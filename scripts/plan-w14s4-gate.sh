@@ -21,7 +21,7 @@
 # layout, colours, spacing, the spoken form; the gui wording (PROVISIONAL); a spec sentence
 # the coverage author did not list; the regtest, Windows, macOS and xvfb jobs (CI on the head);
 # the planted-mutant runs at each GREEN and the controller's mutation gate (the build's
-# commit messages and report); the four older mr plan gates' missing `-D warnings` doc step;
+# commit messages and report); the four older mr plan gates' `-D warnings` doc step (A3's proof);
 # rw's rustdoc errors beyond the ratchet; the toolkit manual (no change expected).
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -42,7 +42,7 @@ bad=0
 fail() { echo "FAIL $*"; bad=1; }
 pass() { echo "PASS $*"; }
 DOC_BASE_refugium_view=66
-DOC_BASE_mr_gui=2
+DOC_BASE_mr_gui=0
 DOC_BASE_refugium_node=2
 
 part1() {
@@ -83,16 +83,23 @@ part3() {
   if ratchet refugium-view $((DOC_BASE_refugium_view + 1)) $DOC_BASE_refugium_view >/dev/null; then
     fail "red proof doc-ratchet: a count one above the base passed"
   else pass "red proof doc-ratchet"; fi
+  if ratchet mr-gui none $DOC_BASE_mr_gui >/dev/null; then
+    fail "red proof doc-ratchet-none: a crate rustdoc never documented passed"
+  else pass "red proof doc-ratchet-none"; fi
 }
 
-ratchet() { # crate count base
+ratchet() { # crate count base; count "none": rustdoc did not document the crate
+  case $2 in ''|*[!0-9]*) echo "FAIL doc ratchet $1: rustdoc did not document it ($2)"; return 1;; esac
   if [ "$2" -gt "$3" ]; then echo "FAIL doc ratchet $1: $2 errors, base $3"; return 1; fi
   echo "PASS doc ratchet $1: $2 errors, base $3"
 }
 
-doc_count() { # crate, in RW_BUILD
-  (cd "$RW_BUILD" && RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p "$1" 2>&1 \
-    | grep -E '^error' | grep -vE 'could not document|aborting due' | wc -l)
+doc_count() { # crate [features], in RW_BUILD: rustdoc's error count, or "none" if it did not document
+  local out
+  if out=$(cd "$RW_BUILD" && RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p "$1" ${2:+--features "$2"} 2>&1); then
+    echo 0; return; fi
+  grep -qF "could not document \`$1\`" <<<"$out" || { echo none; return; }
+  grep -E '^error' <<<"$out" | grep -vE 'could not document|aborting due' | wc -l
 }
 
 listed() { # dir crate binary feature names...  -> count of listed w14s4_ tests
@@ -126,10 +133,11 @@ part4() {
   done | tee "$OUT/filters.out"
   grep -q '^FAIL' "$OUT/filters.out" && bad=1
   texts_check
-  for c in refugium-view:refugium_view mr-gui:mr_gui refugium-node:refugium_node; do
-    local crate=${c%%:*} v=${c##*:} base
+  for c in refugium-view:refugium_view: mr-gui:mr_gui:sitting refugium-node:refugium_node:; do
+    local crate=${c%%:*} rest=${c#*:} base
+    local v=${rest%%:*} feat=${rest#*:}
     eval "base=\$DOC_BASE_$v"
-    local got; got=$(doc_count "$crate")
+    local got; got=$(doc_count "$crate" "$feat")
     ratchet "$crate" "$got" "$base" || bad=1
   done
 }

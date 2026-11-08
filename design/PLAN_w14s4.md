@@ -21,20 +21,26 @@ mr-gui with `--features sitting` and `MUTATION_GATE_JOBS=2`; nextest `-j 8`.
   prefix (`w14s4_root_texts::w14s4_app_root_texts_public`). Erratum PE-1 (below) corrects the spec's
   RED command for this.
 
-## STOP and report (do not choose) when
+## Architect rulings (design/agent-reports/architect-w14s4-plan-stops.md)
 
-- **P1 (r2-m2, ruled by this plan pending confirmation).** S4-7 and S4-8 do not say whether
-  `in/root-1.draws` and `in/root-1.passphrase` are deleted when the root core cannot read a file. The plan
-  writes the recommended answer: deleted, as on any refusal (S4-7's refusal rule), and the part's Next
-  shows S4-T27's form. If the coordinator rules the other way, rows `w14s4_unreadable_file_deletes` and the
-  matching leg of `w14s4_root_core_refusals` change; nothing else does.
-- **P2 (r2-m3).** In a double-launch race the loser may fail its first place only because another live app
-  holds it. The plan keeps the spec as written: a failure in step 2 (a lock another app took first
-  included) fails the place and the start goes on to the next place; only a lock found held in step 1
-  shows S4-T32. If the coordinator wants S4-T32 for the race too, that is a spec change.
-- **P3 (r3-m3).** If the paste test `w14s4_slint_paste_space` shows Slint 1.18.1 does NOT turn a pasted
-  line break into a space in a single-line field, stop: the core would have to refuse or strip an LF in
-  the passphrase, which the spec does not say.
+These bind as the spec does.
+
+- **P1 (r2-m2): deleted.** When the root core cannot read a file, the Next that ran it deletes its own
+  file and every later one, as on any refusal: the draws Next deletes `in/root-1.draws`,
+  `in/root-1.passphrase` and `out/root-1.words`; the passphrase Next deletes `in/root-1.passphrase` and
+  `out/root-1.words`. Files above it stay. The part shows S4-T27's form for the file and keeps its fields.
+- **P2 (r2-m3): fall through (the spec as written).** A failure in step 2, a lock another app took first
+  included, fails the place and the start goes on to the next place; only a lock found held in step 1
+  shows S4-T32.
+- **P3 (r3-m3): the paste row is expected to pass; its fallback is ruled.** Slint 1.18.1's text input
+  replaces each LF with a space when it inserts text into a single-line field (i-slint-core 1.18.1
+  `items/text.rs` L1962-L1963, reached from `paste` at L2100-L2116). If `w14s4_slint_paste_space` fails
+  anyway, the build does not stop: the screen replaces each LF in a passphrase field's text with a space
+  as the field is edited and sets the field's text to the result, so the field holds what the core gets;
+  the row must then pass, and the B4 GREEN commit message says which of the two held. A CR is not
+  replaced (Slint keeps it; FOLLOWUPS `w14s4-p3-pasted-cr`).
+
+## STOP and report (do not choose) when
 - The implementer finds a spec text, a gate output or this plan disagreeing with the code (a pub name,
   a line number, a count), a row that passes before its step (other than the GREEN-only row), or a mutant
   that survives.
@@ -47,7 +53,7 @@ mr-gui with `--features sitting` and `MUTATION_GATE_JOBS=2`; nextest `-j 8`.
 |---|---|---|---|
 | A1 | mr | RED: add `crates/mr-codec/tests/w14s4_root_texts.rs` and its `#[path]` line in `tests/all.rs`; stub nothing | row `w14s4_app_root_texts_public` fails to compile (E0432), commit "RED" |
 | A2 | mr | GREEN: move the items of S4-1 to `mr_codec::app::root`, add the two functions, mr-cli calls them | the row passes; whole mr suite passes unchanged |
-| A3 | mr | byte-identity, docs, FOLLOWUPS: rerun the spec gate with `MR_BUILD_REV`; TRACE row; API inventory line; S4-E5 and `w14s4-note-errata` entries in mr FOLLOWUPS | gate rows A-1 to A-7, A-H pass; `grep` of `app/root.rs` shows no file function |
+| A3 | mr | byte-identity, docs, FOLLOWUPS: rerun the spec gate with `MR_BUILD_REV`; TRACE row; API inventory line; S4-E5 and `w14s4-note-errata` entries in mr FOLLOWUPS; the four older plan gates' doc step gets `-D warnings` (closes mr `plan-gate-cargo-doc-warnings`) | gate rows A-1 to A-7, A-H pass; `grep` of `app/root.rs` shows no file function; each older gate's doc line fails on a planted `<n>` |
 | A4 | mr | full CI locally, mutation gate, PR; coordinator merges | merge commit named |
 | B0 | rw | pin bump: `mr-codec` rev, `Cargo.lock`, `[patch]` miniscript equal to mr's, comment S4-E6; erratum PE-1 on the spec | build still passes without `sitting` |
 | B1 | rw | `sitting` feature, `build.rs` switch, `ui/sitting.slint`, `texts.rs`, `sitting_build.rs` rows, `scripts/sitting-feature-check.sh` and its `--self-test`, CI edits (the `.github` change is inside this reviewed PR) | rows of group B1 RED then GREEN; the check fails once on a scratch `default = ["sitting"]` |
@@ -106,8 +112,10 @@ not product text.
   worktree, for `build`/`green` modes).
 - The rustdoc ratchet: rw's `cargo doc --no-deps` with `-D warnings` already fails at base (measured at
   `a7fbb7e`: refugium-view 66 errors, mr-gui 2, refugium-node 2; filed as `w14s4-rw-doc-baseline`). The
-  gate holds those counts as `DOC_BASE_*` and fails when any crate's count is higher; the new
-  `sitting` modules add zero. The doc gate for mr's Part A is plain `-D warnings` and must be clean.
+  gate holds the counts as `DOC_BASE_*` and fails when any crate's count is higher, or when rustdoc did
+  not document the crate (a cargo error such as an unknown feature). mr-gui, the crate this stage edits,
+  is documented with `--features sitting` and its base is 0: B1 fixes its two base errors. The doc gate
+  for mr's Part A is plain `-D warnings` and must be clean.
 
 ## Deferred minors: disposition (every `w14s4-` follow-up)
 
@@ -122,7 +130,7 @@ DISP w14s4-bi-6 closed GREEN B6 (S4-E7)
 DISP w14s4-bi-7 closed GREEN B6 (S4-E8)
 DISP w14s4-bi-8 closed GREEN B7 (groups B1 to B5 all green, mutation gate, full CI)
 DISP w14s4-bi-9 closed GREEN B1 (the check, its self-test, the CI edits)
-DISP w14s4-bi-10 closed this plan's gate commit (all four mr scripts are owed their own fix; see the report)
+DISP w14s4-bi-10 closed this plan's gate commit (the four older mr gates are fixed in A3)
 DISP w14s4-bi-11 closed this plan's gate going green (a TRACE row per S4-17 test is the row index)
 DISP w14s4-bi-12 parked WORDING_REVIEW, coordinator at landing
 DISP w14s4-bi-13 parked measured notes only; S4-16 closes the pipeline (B1), nothing else to build
@@ -136,14 +144,15 @@ DISP w14s4-r1-m6-sitting-core-dumps parked the file-layer hardening item (child.
 DISP w14s4-r1-n1-red-row-use applied A1 (the test imports with `use`)
 DISP w14s4-r1-n2-prompt-args applied "Names the plan decides" (S4-X3's two lines)
 DISP w14s4-r2-m1-sitting-start-rows closed GREEN B3 rows `w14s4_sitting_dir_dev_inode`, `w14s4_removal_on_return`, `w14s4_launcher_waits_killed_child`
-DISP w14s4-r2-m2-unreadable-file-delete applied B2 row `w14s4_unreadable_file_deletes` (P1: deleted)
-DISP w14s4-r2-m3-race-loser-text applied STOP P2 (spec kept; fall through)
+DISP w14s4-r2-m2-unreadable-file-delete applied B2 row `w14s4_unreadable_file_deletes` (ruling P1: deleted)
+DISP w14s4-r2-m3-race-loser-text applied ruling P2 (spec kept; fall through)
 DISP w14s4-r2-n1-removal-wording parked next spec fold (wording only; B3 row `w14s4_removal_on_return` builds the any-return behaviour)
 DISP w14s4-r3-i1-write-failure-drop closed GREEN B2 rows `w14s4_write_failure_drops_later` and `w14s4_damaged_letters_file`
 DISP w14s4-r3-m1-io-impl applied "Names the plan decides" (`ScriptedIo`)
 DISP w14s4-r3-m2-stale-core-write applied B2 row `w14s4_stale_core_no_write` and the Next-disabled leg of `w14s4_s3_change_drops_results`
-DISP w14s4-r3-m3-slint-paste applied B4 row `w14s4_slint_paste_space` (STOP P3 if it fails)
-DISP w14s4-rw-doc-baseline parked a docs-cleanup stage: the gate ratchets the counts (refugium-view 66, mr-gui 2, refugium-node 2) and the new modules add none
+DISP w14s4-r3-m3-slint-paste applied B4 row `w14s4_slint_paste_space` (ruling P3: its fallback if it fails)
+DISP w14s4-rw-doc-baseline parked a docs-cleanup stage: the gate ratchets refugium-view 66 and refugium-node 2; mr-gui is fixed in B1 (base 0, documented with `--features sitting`)
+DISP w14s4-p3-pasted-cr parked next spec fold (a product point: a pasted CR stays in a passphrase field)
 
 ## Rows
 
@@ -246,6 +255,13 @@ row exists to catch.
   `trace-quote-check.py` and `trace-runs-check.py` pass: run both), the API inventory line (S4-20 item 2),
   S4-E5 in `design/FOLLOWUPS.md`, and `w14s4-note-errata`. No `mr` flag or printed text changes, so the
   toolkit manual has no edit; the `manual-mr` job is run to show it.
+- The older plan gates (mr FOLLOWUPS `plan-gate-cargo-doc-warnings`, closed here, in its own commit):
+  in `scripts/plan-w14s3-gate.sh`, `plan-gift-excision-gate.sh`, `plan-fixed-excision-gate.sh` and
+  `plan-w14s2-s2-gate.sh` the line `run doc cargo doc --locked ...` becomes `run doc env
+  RUSTDOCFLAGS="-D warnings" cargo doc --locked ...` (the rest unchanged). Proof, in the commit message:
+  for each script, `eval "$(grep -m1 '^ *run doc ' <script> | sed 's/^ *run doc //')"` in the Part A
+  worktree fails with a planted `<n>` in a doc comment of `crates/mr-codec/src/app/root.rs` and passes
+  after the plant is reverted.
 
 ### B0: the pin (S4-4, S4-E6)
 
@@ -253,7 +269,8 @@ row exists to catch.
   `[patch]` miniscript rev equals the one in mr's `Cargo.toml` at that commit; the comment is S4-E6 plus the
   "Pinned by git rev to mnemonic-refugium master <short sha> (<PR>)." line. The gate (`build` mode) checks
   the rev is a commit that contains `08b6ccb7` and that no `mr-codec` `features` key appears in any manifest.
-- PE-1 is applied here to the spec (S4-3 and S4-22): the RED command becomes the `codec_tests` form.
+- PE-1 is applied here to the spec (S4-3 and S4-22): the RED command becomes the `codec_tests` form, and
+  S4-3's RED state names the `tests/all.rs` line (without it the file is not compiled and nothing fails).
 
 ### B1: the feature and the build rows (S4-4, S4-16)
 
@@ -270,6 +287,10 @@ row exists to catch.
   and the PR body says so. The Part B build shows the check failing once on a scratch `default =
   ["sitting"]` and passing on the real graph (the commit message pastes both); the catalog row is the
   coordinator's.
+- B1's first commit fixes mr-gui's two base rustdoc errors (doc comments only: the unresolved link to
+  `round_timers::ElapsedRedraw` at `crates/mr-gui/src/restore_round.rs:10` and the ambiguous link to
+  `line` at `crates/mr-gui/src/diagnostics.rs:53`); from then on the gate's mr-gui ratchet is 0 with
+  `--features sitting`.
 
 ### B2: the cores and the file layer (S4-6 to S4-9, S4-12)
 
@@ -278,11 +299,13 @@ row exists to catch.
   the words file written with CRLF; the fingerprint line computed with the wrong passphrase; a letters file
   `B,D,` with a trailing comma; mask 0 for a file `none` vs empty (see damaged row); `in/` made 0755;
   a draws file left after a refusal (S4-R rows).
-- `w14s4_unreadable_file_deletes` (P1). `in/root-1.letters` replaced by a directory (the read fails for any
-  uid): the letters core returns S4-T27's form for that file and `in/root-1.draws`, `in/root-1.passphrase`
-  and `out/root-1.words` do not exist afterwards; then the same with `in/root-1.draws` unreadable: its form
-  is shown, `in/root-1.passphrase` and `out/root-1.words` are deleted. RED: not implemented. Catches: a
-  core that leaves the later files.
+- `w14s4_unreadable_file_deletes` (ruling P1). Leg 1: all four files present from an accepted run, then
+  `in/root-1.letters` replaced by a directory (the read fails for any uid) and the draws Next's core run:
+  its result is S4-T27's form for that path, and `in/root-1.draws`, `in/root-1.passphrase` and
+  `out/root-1.words` do not exist afterwards. Leg 2: all four files present again, then `in/root-1.draws`
+  replaced by a directory and the passphrase Next's core run: S4-T27's form for that path,
+  `in/root-1.passphrase` and `out/root-1.words` do not exist, and `in/root-1.letters` is unchanged. RED:
+  not implemented. Catches: a core that leaves the later files; a core that deletes `in/root-1.letters`.
 - `w14s4_stale_core_no_write` (r3-m2). The core takes a `still_current: &dyn Fn() -> bool`; asked after the
   words are made and immediately before the write, it says false: `out/root-1.words` does not exist and
   the result is the dropped marker; with true the file is written. Catches: a check after the write, no
@@ -322,8 +345,9 @@ All on the testing backend with the file's own `settle` helper. Printed RED:
   S4-17. Plan legs: `_change_drops_results` also asserts the picked source is kept after a letters edit
   (r1-m5) and that the part's Next is disabled until a dropped core has returned (r3-m2).
   `_draws_field_unguarded` asserts the draws field is not a `GuardedField` by element type.
-- `w14s4_slint_paste_space` (r3-m3). Sets a passphrase field's text through the testing backend's paste
-  path with `a` LF `b` and expects `a b`. If it fails, STOP P3.
+- `w14s4_slint_paste_space` (r3-m3). Puts `a` LF `b` on the testing backend's clipboard, focuses the first
+  passphrase field and sends the paste shortcut (setting the `text` property directly skips Slint's
+  insert and proves nothing); expects the field's text `a b`. If it fails, ruling P3's fallback applies.
 
 ### B5: words view and close (S4-10, S4-12)
 
@@ -332,7 +356,7 @@ All on the testing backend with the file's own `settle` helper. Printed RED:
 
 ### B6 and B7: errata, closure
 
-- B6 applies S4-E7 and S4-E8 and the PE-1 text, and sets each FOLLOWUPS closing status below. B7: the
+- B6 applies S4-E7 and S4-E8 (PE-1 is applied in B0), and sets each FOLLOWUPS closing status below. B7: the
   online build's tests, the mutation gate for the Part B diff
   (`MUTATION_GATE_JOBS=2 mutation-gate.sh <wt> <base> --features sitting`), full CI, the PR.
 
@@ -367,6 +391,7 @@ ERRATUM S4-E9 A3 the pointer entry
 PE-1 is this plan's one erratum against the spec (applied in B0):
 
 EDIT PE-1 :: cargo nextest run --locked -p mr-codec --test w14s4_root_texts :: cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'
+EDIT PE-1 :: at 08b6ccb7 with the new test file only, :: at 08b6ccb7 with the new test file and its `#[path]` line in `tests/all.rs` only,
 
 Tests that change: none.
 
@@ -417,10 +442,12 @@ rerun), `green` (everything). Parts:
 2. The spec gate: `scripts/w14s4-spec-gate.sh design/SPEC_w14s4_root.md` and its `--self-test`.
 3. Red proofs: the checker on broken copies (a deleted coverage line, a bad quote, a bad row, a removed
    DISP line, an added CHANGE line, a removed ITEM line, a removed ERRATUM line, a renamed row) each exits
-   1 with its failure line; the doc ratchet with a planted count one above the base fails.
+   1 with its failure line; the doc ratchet with a planted count one above the base fails, and so does
+   one for a crate rustdoc never documented.
 4. Build state: each FILTER's `cargo nextest list` count equals its name count (and a name removed gives a
    mismatch, shown); the `texts.rs` consts equal the spec's `gui` blocks; `cargo doc --no-deps` with
-   `RUSTDOCFLAGS="-D warnings"` per crate: no crate's error count exceeds `DOC_BASE_*`, and mr's is zero.
+   `RUSTDOCFLAGS="-D warnings"` per crate (mr-gui with `--features sitting`): rustdoc documented the crate
+   and its error count does not exceed `DOC_BASE_*` (mr-gui 0), and mr's is zero.
 5. Run (`green`): each group's filter passes with its count (1, 2, 8, 5, 9, 2 tests), the GREEN-only rows
    pass; the checker with `--want-post-edits`; full CI as `RULES.md` "Builds and tests" says: rw
    `cargo fmt --all --check`; `cargo nextest run --locked --workspace --all-targets --no-fail-fast -j 8`
@@ -435,5 +462,6 @@ rerun), `green` (everything). Parts:
 screen layout, colours, spacing and the spoken form; the `gui` wording (PROVISIONAL); a spec sentence the
 coverage author did not list (the checker recounts units, not sentences within a unit); the regtest job, the
 Windows and macOS jobs and the xvfb job (CI on the head); the planted-mutant runs at each GREEN (the
-build's commit messages carry them); that the four older mr plan gates carry `-D warnings` (their own
-fix, filed); rw's pre-existing rustdoc errors beyond the ratchet; the toolkit manual (no change).
+build's commit messages carry them); that the four older mr plan gates carry `-D warnings` (A3 fixes
+them; its commit message shows the proof); rw's pre-existing rustdoc errors beyond the ratchet; the
+toolkit manual (no change).

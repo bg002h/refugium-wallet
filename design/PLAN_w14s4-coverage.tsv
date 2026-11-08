@@ -45,13 +45,13 @@ Not shown anywhere (architect Q2 (d), at coord:coo	S4-5	w14s4_s3_order_on_screen
 - A refusal line clears when a box is ticked or un	S4-6	w14s4_s3_refusal_keeps_or_clears
 - **Options:** S4-T9's three lines, in mr's order 	S4-7	w14s4_s3_toss_rule_pills_only
 - **The toss rule:** S4-T10 shows while Pills is p	S4-7	w14s4_s3_toss_rule_pills_only
-- **The draws field:** one multi-line field; the t	S4-7	w14s4_s3_draws_field_unguarded,w14s4_slint_paste_space
+- **The draws field:** one multi-line field; the t	S4-7	w14s4_s3_draws_field_unguarded
 - **On Next:** the screen writes `in/root-1.draws`	S4-7	w14s4_root_files_layout,w14s4_root_core_rows
 - **A refusal** shows mr-codec's text without mr's	S4-7	w14s4_root_core_refusals
 - **A file the core cannot read** (`in/root-1.lett	S4-7	w14s4_unreadable_file_deletes
 - **Accepted:** the draws are accepted and the pas	S4-7	w14s4_s3_change_drops_results
 - A refusal line clears when the holder edits the 	S4-7	w14s4_s3_refusal_keeps_or_clears
-- Two single-line masked fields, labelled by S4-T1	S4-8	w14s4_s3_passphrase_mismatch,w14s4_s3_order_on_screen
+- Two single-line masked fields, labelled by S4-T1	S4-8	w14s4_s3_passphrase_mismatch,w14s4_s3_order_on_screen,w14s4_slint_paste_space
 - **On Next:** the screen calls `mr_codec::app::ro	S4-8	w14s4_root_core_rows
 - **Mismatch:** refusal S4-R9 under the part; both	S4-8	w14s4_s3_passphrase_mismatch
 - **Match:** the screen writes `in/root-1.passphra	S4-8	w14s4_root_core_rows,w14s4_root_files_layout

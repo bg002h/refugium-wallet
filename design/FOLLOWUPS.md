@@ -4439,4 +4439,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: a docs-cleanup stage
 - Source: design/PLAN_w14s4.md (measured at rw a7fbb7e)
-- Owed: rw's `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings"` fails at base: refugium-view 66 errors, mr-gui 2, refugium-node 2. The stage-4 plan gate ratchets the counts (no crate may rise); the cleanup itself is owed to a later stage. mr's four older plan gates (plan-w14s3-gate.sh, plan-gift-excision-gate.sh, plan-fixed-excision-gate.sh, plan-w14s2-s2-gate.sh) still lack the `-D warnings` doc step (mr FOLLOWUPS `plan-gate-cargo-doc-warnings`).
+- Owed: rw's `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings"` fails at base: refugium-view 66 errors, mr-gui 2, refugium-node 2. The stage-4 plan gate ratchets the counts (no crate may rise; a crate rustdoc did not document fails); stage 4's B1 fixes mr-gui's two (base 0, documented with `--features sitting`); the refugium-view and refugium-node cleanup is owed to a later stage. mr's four older plan gates' `-D warnings` doc step (mr FOLLOWUPS `plan-gate-cargo-doc-warnings`) is fixed in stage 4's A3 (architect-w14s4-plan-stops.md).
+
+## w14s4-p3-pasted-cr
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: the next W-14 stage 4 spec fold
+- Source: design/agent-reports/architect-w14s4-plan-stops.md (P3)
+- Owed: Slint 1.18.1 replaces only LF with a space when text is pasted into a single-line field (i-slint-core `items/text.rs` L1962-L1963); a CR is kept, so a CRLF clipboard puts an invisible CR into the passphrase, and both fields match. Product point, not decided: refuse a CR in the passphrase, turn it into a space, or keep it as S4-8 says ("exactly what the field holds").
