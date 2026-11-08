@@ -132,6 +132,10 @@ CODE_DOCS=(
   # Read by scripts/plan-w14s2-s6-gate.sh (not run by CI).
   design/PLAN_w14s2_s6.md
   design/PLAN_w14s2_s6-coverage.tsv
+  # Read by scripts/w14s4-spec-gate.sh and plan-w14s4-gate.sh (not run by CI).
+  design/SPEC_w14s4_root.md
+  design/PLAN_w14s4.md
+  design/PLAN_w14s4-coverage.tsv
   # Read by scripts/plan-saveload-gate.sh and plan-saveload-check.py (not run by CI).
   design/PLAN_gui_save_load_v0.md
   design/PLAN_gui_save_load_v0-coverage.tsv
