@@ -2972,6 +2972,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: rw#76 run 42405891499 (passed on rerun)
 - Owed: mr-gui tests/launcher_windows.rs:151 `assert_nothing_written` diffs the REAL per-user Temp (Known Folder API) and fails when a concurrent nextest process writes there; seen as the file refugium-shapes-<pid>-<n>.txt from refugium-view src/create/run.rs:78 (create_round tests). Fix by isolating the Temp the test watches or ignoring files from other processes; not part of S5's rows.
 
+## s5-launcher-windows-fix-review-minors
+
+- Tier: S5 (mr-gui tests)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/review-s5-launcher-windows-fix.md M1, M2, M3, N1
+- Owed: (M1) `foreign_subtrees_are_exact` lacks asserts for `.../Local` and `.../Local/Microsoft` (expected false). (M2) `KnownFolders::skipped` re-reads LOCALAPPDATA and `temp_dir()` per entry; hoist once per snapshot (perf only). (M3) the pre-existing `starts_with(std::env::temp_dir())` skip hides a different tree when TEMP is custom; harness-intended, note only. (N1) add a comment at `diagnostic_from_a_terminal_and_from_explorer` that it shares `assert_nothing_written`, since the RED plant could not reach it.
+
 ## s5-wd-m1-word24-file-command
 
 - Tier: S5 (toolkit manual 3C page)
