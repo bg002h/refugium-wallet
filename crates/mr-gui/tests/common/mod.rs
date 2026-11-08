@@ -449,3 +449,16 @@ pub fn shadows(window: &slint::Window) -> Vec<ShadowItem> {
     root.visit_descendants(&mut visit);
     out
 }
+
+/// The bridge's role index for one of mr's role words: `creator` 0,
+/// `cosigner` 1, `heir` 2, `helper` 3 (the order of the Preset rows' role
+/// boxes). Any other word panics.
+pub fn role_index(role: &str) -> i32 {
+    match role {
+        "creator" => 0,
+        "cosigner" => 1,
+        "heir" => 2,
+        "helper" => 3,
+        other => panic!("not a role word: {other:?}"),
+    }
+}

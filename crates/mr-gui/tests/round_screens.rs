@@ -404,13 +404,13 @@ fn create_steps_1_and_2(app: &AppWindow) {
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
     let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_set_role(a, "creator".into());
+    b.invoke_tick_row_role(a, common::role_index("creator"), true);
     b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_letter(a, "B".into());
+    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
     let h = b.invoke_add_participant();
-    b.invoke_set_role(h, "heir".into());
+    b.invoke_tick_row_role(h, common::role_index("heir"), true);
     b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_letter(h, "P".into());
+    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
     b.invoke_choose_seed(0, "B".into());
     b.invoke_choose_seed(1, "P".into());
     b.invoke_set_sibling(true);
@@ -5425,7 +5425,7 @@ fn stop_after(app: &AppWindow, n: &Node) -> Node {
 
 #[test]
 fn walk1_m1_pick_keeps_focus() {
-    // Create step 2, one row: pick a role, tick a seed letter and pick the
+    // Create step 2, one row: tick a role, tick a seed letter and pick the
     // heir's card, each with Space; the focus stays on that control, and
     // Tab goes on to the same row's next stop.
     let sc = ScriptedCore::new().synced(now());
@@ -5438,7 +5438,7 @@ fn walk1_m1_pick_keeps_focus() {
     assert!(b.invoke_open_step(2));
     let mut failures = Vec::new();
     for (label, role) in [
-        ("Heir", AccessibleRole::Tab),
+        ("Heir", AccessibleRole::Checkbox),
         ("B", AccessibleRole::Checkbox),
         ("Open", AccessibleRole::Tab),
     ] {
@@ -6583,8 +6583,8 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
         } else {
             b.invoke_add_participant()
         };
-        b.invoke_set_role(r, role.into());
-        b.invoke_toggle_letter(r, letter.into());
+        b.invoke_tick_row_role(r, common::role_index(role), true);
+        b.invoke_toggle_row_letter(r, common::role_index(role), letter.into());
     }
     for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
         b.invoke_choose_seed(seat as i32, (*l).into());
@@ -7320,9 +7320,9 @@ fn create_rail_on_screen() {
     c.invoke_edit_key(1, REC1.into());
     assert!(c.invoke_open_step(2));
     let ben = slint::Model::row_data(&c.get_rows(), 1).unwrap().id;
-    c.invoke_toggle_letter(ben, "O".into());
+    c.invoke_toggle_row_letter(ben, common::role_index("heir"), "O".into());
     c.invoke_choose_seed(1, "O".into());
-    c.invoke_toggle_letter(ben, "P".into());
+    c.invoke_toggle_row_letter(ben, common::role_index("heir"), "P".into());
     pump_once();
     want_icon(
         &mut failures,
@@ -8222,7 +8222,7 @@ fn create_step5_executor_on_screen() {
     let b = app.global::<CreateBridge>();
     let ben = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
     let eve = b.invoke_add_participant();
-    b.invoke_set_role(eve, "helper".into());
+    b.invoke_tick_row_role(eve, common::role_index("helper"), true);
     b.invoke_set_name(eve, "Eve".into());
     b.invoke_set_heir_card(ben, format!("executor:{eve}").into());
     assert!(b.invoke_open_step(3));

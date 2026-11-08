@@ -297,7 +297,7 @@ fn s4_editor_on_screen() {
     );
     let (iy, ry) = (
         top(&app, PathKind::Emergency.info()),
-        top(&app, "Tick at least two people."),
+        top(&app, "Decaying multisig: Tick at least two people."),
     );
     assert!(
         iy < ry,

@@ -513,6 +513,8 @@ export global CreateBridge {
     callback add-participant() -> int;
     callback remove-participant(int);
     callback set-role(int, string);
+    callback tick-row-role(int, int, bool);
+    callback toggle-row-letter(int, int, string);
     callback set-name(int, string);
     callback toggle-letter(int, string);
     callback set-heir-card(int, string);
