@@ -45,3 +45,42 @@ Question (one): G7's GREEN says `tick-row-role(row, role-index, on)` "replaces `
 10. The mr-gui bridge keeps one role per row through G6 (`on_set_role` ticks one role and unticks the rest).
 
 Counts: groups done 6 of 9 (G0 to G5); STOP 1 (G7); Critical 0, Important 0.
+
+
+## Continuation from G7
+
+Commits (all pushed to build/preset-multi-role, PR rw#87 draft, head c279361dfbcc2ce4288d2570c2b95a4c58c70374):
+- Minor: 5871fc4 (six stale cites re-pointed) after 9ccc6cb (rustfmt of two G1 files, plus the texts.rs cite 124 to 121).
+  `static` at the Minor commit: RESULT 1 failure(s): `deferred-minor with no disposition: s6-preset-kit-save` (see STOP).
+- RED G7 a88037d: `RED G7: 1 rows run, all fail` (log g7-red-gate.txt).
+- GREEN G7 c279361: `green-group G7` RESULT: 0 failure(s): G7 1 pass, G7-kill 4, change-create_round 25, create_menu 10,
+  create_round_behaviour 12, create_menu_behaviour 1, round_screens 3, node_screen 1. Logs in /scratch/cache/build-preset-logs.
+
+Mutants at RED and again at GREEN (same lines, same result): sync_people `!=` killed by pmp_gui_sync_people_identity; bands col 27 `!=`
+and col 45 `!=` each killed by pmp_gui_sync_bands_identity; bands col 37 `&&` to `||` SURVIVES (2 passed).
+
+Findings
+- IMPORTANT: the `&&` to `||` mutant in sync_bands (`o.kind == w.kind && o.id == w.id`) survives. I judge it observably equivalent: the only
+  pill-bearing parts (Units(2,0), NotBefore(5,2)) never share exactly one of kind and id, and the pill repeaters are recreated inside
+  kind-conditional blocks. `s4-mut-gui-focus-survivors` is closed by the plan's "kill rows" line anyway; the controller decides.
+- Kill rows that use `fill_steps_1_and_2` (pmp_gui_path_call_seat_step_only, pmp_gui_mint_worker_clock) fail in RED because the new
+  callbacks have no handler; the plan says they pass on main.
+- The 360 px role-pill wrap leg is dropped from create_step2_rows_on_screen (the four checkboxes follow Build my own's HorizontalLayout);
+  the cursor leg of pm_step2_multi_role_on_screen is a source check (the testing backend cannot observe cursors).
+- Compile-forced helper edit: round_screens.rs `each(r.tick_notices, ...)` now flattens `r.sets[*].notices`.
+- The S6 DISP lines (s6-preset-kit-save, s6-emergency-key-own-kit) are absent from the plan, though the S6 spec fold put both entries in
+  FOLLOWUPS; hence the static failure. s6-emergency-key-own-kit is already closed.
+
+STOP (G8, nothing committed; the G8 edits are in the worktree, uncommitted)
+Applying the plan's Dispositions and Closing commits (42 entries closed or parked, the FIX doc duplicate dropped, "no cites" printed by
+scripts/s4-spec-gate.sh, the two ruled S6 DISP lines added to the plan, s6-preset-kit-save owning phase set) leaves static at
+RESULT: 2 failure(s): the checker's red proofs "removed disposition" and "removed closing line" (scripts/plan-preset-gate.sh lines 68-69)
+remove `DISP preset-spec-r3-m1-pm3-notice-seat-set` and `CLOSE preset-s4-minors-build`, whose entries G8 closes, so the checker no longer
+fails on the removal. After G8 no owed-to-build entry is left, so the "removed closing line" proof has nothing to remove. Which entries or
+fixture the proofs should use is not decided by the plan. Question for the architect: what do these two proofs run against after G8?
+Also decided by me and to check: for `apply G0` and G1 to G7 the status is `closed (GREEN <G> <short sha>)`; for park lines the owning
+phase text is the plan's text after `park` verbatim; s4-spec-r1-m6 (already S3 spec) and preset-mr-heir-check-per-kit (already closed) left
+as they were; the FIX duplicate removed is the definition sentence in the earlier paragraph, keeping its "A plant is..." sentence.
+Not done: G6 (waits for S6), the full `green` gate, the xvfb tests, the wording handover commit message.
+
+Counts: groups done 8 of 9 (G0 to G5, G7; G8 edits uncommitted); STOP 1 (G8); Critical 0, Important 1.
