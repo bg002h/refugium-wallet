@@ -35,7 +35,7 @@ pub mod summary;
 pub mod texts;
 pub mod warnings;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use mr_codec::api::MintedCard;
@@ -507,6 +507,9 @@ struct Minted {
     saved: bool,
     /// The path the latest save wrote ("Saved to <path>.").
     saved_path: Option<PathBuf>,
+    /// The path each kit's latest per-kit save wrote, by the kit's header token and role
+    /// (S6-6); it goes and stays as `saved_path` does.
+    kit_saved: BTreeMap<(String, String), PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 5],
@@ -3252,6 +3255,7 @@ impl CreateModel {
                 let saved = same.is_some_and(|m| m.saved);
                 // "Saved to" goes when a Mint gives another card.
                 let saved_path = same.and_then(|m| m.saved_path.clone());
+                let kit_saved = same.map(|m| m.kit_saved.clone()).unwrap_or_default();
                 let tip = r.tip.unwrap_or(Tip {
                     blocks: 0,
                     mediantime: 0,
@@ -3297,6 +3301,7 @@ impl CreateModel {
                     stdout: r.stdout,
                     saved,
                     saved_path,
+                    kit_saved,
                     consents,
                     creator_letters,
                 });
@@ -3690,9 +3695,22 @@ impl CreateModel {
         }
     }
 
-    /// The per-kit Save (S6-6), stubs for the RED.
-    pub fn kit_save_label(&self, _card: usize) -> &'static str {
-        SAVE_LABEL
+    /// Build my own: step 6's card number `card`, once Minted.
+    fn kit_card(&self, card: usize) -> Option<kits::KitCard> {
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        self.step5()?.cards.into_iter().nth(card)
+    }
+
+    /// A kit card's save button (S6-6): "Save this kit's notes", or "Saved. Save again"
+    /// once that kit's notes were saved.
+    pub fn kit_save_label(&self, card: usize) -> &'static str {
+        if self.kit_saved_to(card).is_some() {
+            menu::SAVED_AGAIN_KIT
+        } else {
+            menu::SAVE_KIT_NOTES
+        }
     }
 
     /// The per-kit Save's gate: the whole-file Save's.
@@ -3700,24 +3718,54 @@ impl CreateModel {
         self.save_gate()
     }
 
-    /// What card `card`'s "Save this kit's notes" writes.
-    pub fn kit_save_text(&self, _card: usize) -> Option<String> {
-        None
+    /// What card `card`'s "Save this kit's notes" writes: what "Show this kit's notes"
+    /// shows, each line ended by a line break.
+    pub fn kit_save_text(&self, card: usize) -> Option<String> {
+        let c = self.kit_card(card)?;
+        Some(c.notes.iter().map(|l| format!("{l}\n")).collect())
     }
 
-    /// Card `card`'s save dialog starts here.
-    pub fn kit_save_dialog_path(&self, _home: &Path, _card: usize) -> Option<PathBuf> {
-        None
+    /// Card `card`'s save dialog starts at `kit-notes-<set id>-<token>.txt` in `home`, or
+    /// `kit-notes-<set id>-<token>-<role>.txt` for a person with more than one kit.
+    pub fn kit_save_dialog_path(&self, home: &Path, card: usize) -> Option<PathBuf> {
+        let c = self.kit_card(card)?;
+        let set = &self.minted.as_ref()?.view.set_id;
+        let name = if c.multi {
+            format!("kit-notes-{set}-{}-{}.txt", c.token, c.role)
+        } else {
+            format!("kit-notes-{set}-{}.txt", c.token)
+        };
+        Some(home.join(name))
     }
 
-    /// "Save" in card `card`'s dialog.
-    pub fn save_kit(&mut self, _card: usize, _path: &Path, _replace: bool) -> SaveResult {
-        SaveResult::NothingToSave
+    /// "Save" (and, with `replace`, the replace question's "Replace") in card `card`'s
+    /// dialog. It does not save the card.
+    pub fn save_kit(&mut self, card: usize, path: &Path, replace: bool) -> SaveResult {
+        let (Some(text), Some(c)) = (self.kit_save_text(card), self.kit_card(card)) else {
+            return SaveResult::NothingToSave;
+        };
+        if !self.kit_save_gate().enabled {
+            return SaveResult::Waits;
+        }
+        if !replace && path.exists() {
+            return SaveResult::AskReplace;
+        }
+        match std::fs::write(path, text.as_bytes()) {
+            Ok(()) => {
+                if let Some(m) = &mut self.minted {
+                    m.kit_saved.insert((c.token, c.role), path.to_path_buf());
+                }
+                SaveResult::Saved
+            }
+            Err(e) => SaveResult::Failed(save_failed(&path.display().to_string(), &e.to_string())),
+        }
     }
 
-    /// "Saved to <path>." on card `card`.
-    pub fn kit_saved_to(&self, _card: usize) -> Option<String> {
-        None
+    /// "Saved to <path>." on card `card`, after its own save.
+    pub fn kit_saved_to(&self, card: usize) -> Option<String> {
+        let c = self.kit_card(card)?;
+        let p = self.minted.as_ref()?.kit_saved.get(&(c.token, c.role))?;
+        Some(fill(SAVED_TO, &[("<path>", &p.display().to_string())]))
     }
 
     /// What "Save as text file…" writes: the kept card's panel lines, in

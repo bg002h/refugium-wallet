@@ -87,6 +87,10 @@ pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
 pub const KIT_EMERGENCY_LINE: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";
 /// The whole-file Save's label once the kept card is saved (S6-T5).
 pub const SAVED_AGAIN_WHOLE: &str = "Saved. Save again…";
+/// A kit card's save button (S6-T6).
+pub const SAVE_KIT_NOTES: &str = "Save this kit's notes";
+/// A kit card's save button once its notes are saved (S6-T7).
+pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
 /// Step 6's closing line (S6-T8, walk K6), under the end note.
 pub const KITS_CLOSING_LINE: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
 /// Step 6's intro (S6-T2, walk K1).
