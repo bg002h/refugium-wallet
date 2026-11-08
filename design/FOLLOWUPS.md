@@ -3447,10 +3447,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-draft-schema
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phases 1 and 4
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 6
 - Owed: The plan fixes the Create draft's JSON schema and schema number (phase 1) and the Restore draft's (phase 4).
+- Closed: P1b GREEN commit: plan D-5 and D-6 fix the Create draft's schema (schema 1, `signet`), built in `crates/refugium-view/src/create/draft.rs` (`to_draft`, `from_draft`, rows `slp1_draft_fields_accounted`, `slp1_draft_schema_refusals`); the Restore draft's schema is fixed by plan D-10 and built in phase 4.
 
 ## saveload-residual-writes
 
@@ -4184,10 +4185,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r3-i1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md I-1
 - Owed: Row slp1_draft_roundtrip is RED on unmodified main and GREEN at P1b with the r3 I-1 text (rename keeps key fields after load; add_person still clears them). Closed by P1b's GREEN commit.
+- Closed: P1b GREEN commit: row `slp1_draft_roundtrip` passes (a rename after the load keeps every key field, `add_person` still clears them).
 
 ## saveload-plan-r3-i2
 

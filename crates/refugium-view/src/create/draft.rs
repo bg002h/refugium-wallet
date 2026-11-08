@@ -1,22 +1,644 @@
 //! The Create draft (SPEC_gui_save_load_v0 SL-4, plan D-5, D-6).
+//!
+//! `to_draft` builds the D-6 JSON by hand; `from_draft` parses all of it
+//! before it changes the model. Each struct is destructured without `..`, so
+//! a field added later breaks the build until D-5's table classes it.
 
-use super::CreateModel;
+use std::collections::BTreeSet;
+
+use serde_json::{Map, Value, json};
+
+use super::keys::KeyField;
+use super::menu::path::{NbMode, Path, PathId, PathKind, Unit};
+use super::menu::people::{People, Person};
+use super::menu::plane::{Plane, Refuge};
+use super::menu::seeds::{Letters, SeedId, SeedKind};
+use super::menu::{Band, RefugeId};
+use super::{CreateModel, Entry, HeirCard, Level, Role, Row, RowId, SlotTable, preset_entry};
+
+/// The schema this build writes (D-6).
+const SCHEMA: u64 = 1;
+
+// ---- writing ---------------------------------------------------------------
+
+fn letter(c: char) -> Value {
+    Value::String(c.to_string())
+}
+
+fn opt_letter(c: Option<char>) -> Value {
+    c.map_or(Value::Null, letter)
+}
+
+fn entry_word(e: Entry) -> &'static str {
+    match e {
+        Entry::Preset => "preset",
+        Entry::BuildMyOwn => "build_my_own",
+    }
+}
+
+fn level_word(l: Level) -> &'static str {
+    match l {
+        Level::Guided => "guided",
+        Level::Advanced => "advanced",
+    }
+}
+
+fn slot_word(s: SlotTable) -> &'static str {
+    match s {
+        SlotTable::None => "none",
+        SlotTable::Classic => "classic",
+    }
+}
+
+fn role_word(r: Role) -> &'static str {
+    match r {
+        Role::Creator => "creator",
+        Role::Cosigner => "cosigner",
+        Role::Heir => "heir",
+        Role::Helper => "helper",
+    }
+}
+
+fn kind_word(k: SeedKind) -> &'static str {
+    match k {
+        SeedKind::Creator => "creator",
+        SeedKind::Cosigner => "cosigner",
+        SeedKind::Heir => "heir",
+        SeedKind::Emergency => "emergency",
+    }
+}
+
+fn path_kind_word(k: PathKind) -> &'static str {
+    match k {
+        PathKind::PrimaryHeir => "primary_heir",
+        PathKind::SecondaryHeir => "secondary_heir",
+        PathKind::Multisig => "multisig",
+        PathKind::Decaying => "decaying",
+        PathKind::Emergency => "emergency",
+    }
+}
+
+fn unit_word(u: Unit) -> &'static str {
+    match u {
+        Unit::Blocks => "blocks",
+        Unit::Days => "days",
+    }
+}
+
+fn nb_word(m: NbMode) -> &'static str {
+    match m {
+        NbMode::Blocks => "blocks",
+        NbMode::Date => "date",
+    }
+}
+
+fn band_word(b: Band) -> &'static str {
+    match b {
+        Band::Everyday => "everyday",
+        Band::Middle => "middle",
+        Band::Vault => "vault",
+    }
+}
+
+fn heir_card_value(h: HeirCard) -> Value {
+    match h {
+        HeirCard::Sealed => json!("sealed"),
+        HeirCard::Open => json!("open"),
+        HeirCard::Executor(id) => json!({ "executor": id.map(|r| r.0) }),
+    }
+}
+
+fn seed_value(s: SeedId) -> Value {
+    let SeedId { person, kind } = s;
+    json!({ "person": person.0, "kind": kind_word(kind) })
+}
+
+fn tagged(seed: SeedId, l: Value) -> Value {
+    json!({ "seed": seed_value(seed), "letter": l })
+}
+
+fn row_value(r: &Row) -> Value {
+    let Row {
+        id,
+        role,
+        number,
+        name,
+        letters,
+        heir_card,
+    } = r;
+    json!({
+        "id": id.0,
+        "role": role.map(role_word),
+        "number": number,
+        "name": name,
+        "letters": letters.iter().map(|c| letter(*c)).collect::<Vec<_>>(),
+        "heir_card": heir_card_value(*heir_card),
+    })
+}
+
+fn person_value(p: &Person) -> Value {
+    let Person {
+        id,
+        name,
+        ticks,
+        numbers,
+        heir_card,
+    } = p;
+    json!({
+        "id": id.0,
+        "name": name,
+        "ticks": ticks,
+        "numbers": numbers,
+        "heir_card": heir_card_value(*heir_card),
+    })
+}
+
+fn people_value(p: &People) -> Value {
+    let People { rows, next_id } = p;
+    json!({
+        "rows": rows.iter().map(person_value).collect::<Vec<_>>(),
+        "next_id": next_id,
+    })
+}
+
+fn path_value(p: &Path) -> Value {
+    let Path {
+        id,
+        kind,
+        people,
+        keys,
+        keys_after,
+        unit,
+        decay,
+        wait_on,
+        wait,
+        nb_on,
+        nb_mode,
+        nb,
+    } = p;
+    json!({
+        "id": id.0,
+        "kind": path_kind_word(*kind),
+        "people": people.iter().map(|r| r.0).collect::<Vec<_>>(),
+        "keys": keys,
+        "keys_after": keys_after,
+        "unit": unit_word(*unit),
+        "decay": decay,
+        "wait_on": wait_on,
+        "wait": wait,
+        "nb_on": nb_on,
+        "nb_mode": nb_word(*nb_mode),
+        "nb": nb,
+    })
+}
+
+fn refuge_value(r: &Refuge) -> Value {
+    let Refuge {
+        id,
+        band,
+        name,
+        paths,
+        classic,
+    } = r;
+    json!({
+        "id": id.0,
+        "band": band_word(*band),
+        "name": name,
+        "paths": paths.iter().map(path_value).collect::<Vec<_>>(),
+        "classic": classic,
+    })
+}
+
+fn plane_value(p: &Plane) -> Value {
+    let Plane {
+        refuges,
+        next_id,
+        next_path,
+    } = p;
+    json!({
+        "refuges": refuges.iter().map(refuge_value).collect::<Vec<_>>(),
+        "next_id": next_id,
+        "next_path": next_path,
+    })
+}
+
+fn letters_value(l: &Letters) -> Value {
+    let Letters { held } = l;
+    json!({
+        "held": held.iter().map(|(s, c)| tagged(*s, letter(*c))).collect::<Vec<_>>(),
+    })
+}
+
+fn key_text(k: &KeyField) -> &str {
+    // `refusal` and `record` are derived on load; `cleared` is a notice.
+    let KeyField {
+        text,
+        refusal: _,
+        cleared: _,
+        record: _,
+    } = k;
+    text
+}
 
 impl CreateModel {
     /// The draft record's bytes: the UTF-8 of the D-6 JSON.
     pub fn to_draft(&self) -> Vec<u8> {
-        unimplemented!()
+        let CreateModel {
+            entry,
+            people,
+            plane,
+            now: _,
+            letters,
+            refusal_tip: _,
+            picker: _,
+            editor: _,
+            plane_notices: _,
+            level,
+            preset,
+            slot,
+            rows,
+            next_id,
+            seats,
+            sibling,
+            cleared: _,
+            first_words,
+            keys,
+            key_ids,
+            current,
+            path: _,
+            generation: _,
+            path_generation: _,
+            consents: _,
+            named: _,
+            latest_names_consent: _,
+            minted: _,
+            mint_cleared: _,
+            shown: _,
+            refused: _,
+            job_text: _,
+            open_details: _,
+            mints_minted: _,
+        } = self;
+        let v = json!({
+            "schema": SCHEMA,
+            "network": "signet",
+            "step": current,
+            "entry": entry_word(*entry),
+            "level": level_word(*level),
+            "preset": preset,
+            "slot": slot_word(*slot),
+            "rows": rows.iter().map(row_value).collect::<Vec<_>>(),
+            "next_id": next_id,
+            "seats": seats.iter().map(|c| opt_letter(*c)).collect::<Vec<_>>(),
+            "sibling": sibling,
+            "first_words": first_words.iter().map(|c| letter(*c)).collect::<Vec<_>>(),
+            "people": people_value(people),
+            "plane": plane_value(plane),
+            "letters": letters_value(letters),
+            "keys": keys.iter().map(key_text).collect::<Vec<_>>(),
+            "key_ids": key_ids.iter().map(|(s, c)| tagged(*s, opt_letter(*c))).collect::<Vec<_>>(),
+        });
+        v.to_string().into_bytes()
+    }
+
+    /// Whether Create has input (SL-0): step 1 has a card chosen.
+    pub fn has_input(&self) -> bool {
+        self.entry == Entry::BuildMyOwn || self.preset.is_some()
     }
 
     /// Load `draft` into this model (D-5); `false` (T14) leaves it unchanged.
     #[must_use]
     pub fn from_draft(&mut self, draft: &[u8]) -> bool {
-        let _ = draft;
-        unimplemented!()
+        match self.parse_draft(draft) {
+            Some(next) => {
+                *self = next;
+                true
+            }
+            None => false,
+        }
     }
 
-    /// Whether Create has input (SL-0): step 1 has a card chosen.
-    pub fn has_input(&self) -> bool {
-        unimplemented!()
+    /// The model the draft gives, or `None` for any T14 outcome.
+    fn parse_draft(&self, draft: &[u8]) -> Option<CreateModel> {
+        let text = std::str::from_utf8(draft).ok()?;
+        let v: Value = serde_json::from_str(text).ok()?;
+        let top = v.as_object()?;
+        if top.get("schema")?.as_u64()? != SCHEMA || top.get("network")?.as_str()? != "signet" {
+            return None;
+        }
+        let mut m = CreateModel::new();
+        m.now = self.now;
+        m.mints_minted = self.mints_minted;
+        m.generation = self.generation + 1;
+        m.path_generation = self.path_generation + 1;
+        if let Some(x) = top.get("entry") {
+            m.entry = match x.as_str()? {
+                "preset" => Entry::Preset,
+                "build_my_own" => Entry::BuildMyOwn,
+                _ => return None,
+            };
+        }
+        if let Some(x) = top.get("level") {
+            m.level = match x.as_str()? {
+                "guided" => Level::Guided,
+                "advanced" => Level::Advanced,
+                _ => return None,
+            };
+        }
+        if let Some(x) = top.get("preset") {
+            m.preset = if x.is_null() {
+                None
+            } else {
+                Some(preset_entry(x.as_str()?)?.0)
+            };
+        }
+        if let Some(x) = top.get("slot") {
+            m.slot = match x.as_str()? {
+                "none" => SlotTable::None,
+                "classic" => SlotTable::Classic,
+                _ => return None,
+            };
+        }
+        if let Some(x) = top.get("rows") {
+            m.rows = x.as_array()?.iter().map(read_row).collect::<Option<_>>()?;
+        }
+        if let Some(x) = top.get("next_id") {
+            m.next_id = u32_of(x)?;
+        }
+        if let Some(x) = top.get("seats") {
+            m.seats = x
+                .as_array()?
+                .iter()
+                .map(read_opt_letter)
+                .collect::<Option<_>>()?;
+        }
+        if let Some(x) = top.get("sibling") {
+            m.sibling = x.as_bool()?;
+        }
+        if let Some(x) = top.get("first_words") {
+            m.first_words = read_letters(x)?;
+        }
+        if let Some(x) = top.get("people") {
+            m.people = read_people(x)?;
+        }
+        if let Some(x) = top.get("plane") {
+            m.plane = read_plane(x)?;
+        }
+        if let Some(x) = top.get("letters") {
+            m.letters = Letters {
+                held: field(x, "held")?
+                    .as_array()?
+                    .iter()
+                    .map(|h| {
+                        Some((
+                            read_seed(field(h, "seed")?)?,
+                            read_letter(field(h, "letter")?)?,
+                        ))
+                    })
+                    .collect::<Option<_>>()?,
+            };
+        }
+        if let Some(x) = top.get("keys") {
+            m.keys = x
+                .as_array()?
+                .iter()
+                .enumerate()
+                .map(|(seat, t)| {
+                    let mut k = KeyField::default();
+                    let _ = k.edit(seat, t.as_str()?);
+                    Some(k)
+                })
+                .collect::<Option<_>>()?;
+        }
+        if let Some(x) = top.get("key_ids") {
+            m.key_ids = x
+                .as_array()?
+                .iter()
+                .map(|h| {
+                    Some((
+                        read_seed(field(h, "seed")?)?,
+                        read_opt_letter(field(h, "letter")?)?,
+                    ))
+                })
+                .collect::<Option<_>>()?;
+        }
+        // Each counter is at least one above the highest loaded id.
+        let above = |max: Option<u32>| max.map_or(0, |n| n.saturating_add(1));
+        m.next_id = m.next_id.max(above(m.rows.iter().map(|r| r.id.0).max()));
+        m.people.next_id = m
+            .people
+            .next_id
+            .max(above(m.people.rows.iter().map(|p| p.id.0).max()));
+        m.plane.next_id = m
+            .plane
+            .next_id
+            .max(above(m.plane.refuges.iter().map(|r| r.id.0).max()));
+        m.plane.next_path = m.plane.next_path.max(above(
+            m.plane
+                .refuges
+                .iter()
+                .flat_map(|r| r.paths.iter().map(|p| p.id.0))
+                .max(),
+        ));
+        if let Some(x) = top.get("step") {
+            let n = u8::try_from(x.as_u64()?)
+                .ok()
+                .filter(|n| (1..=6).contains(n))?;
+            m.current = n;
+        }
+        m.fall_back();
+        Some(m)
     }
+}
+
+// ---- reading ---------------------------------------------------------------
+
+fn field<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
+    v.as_object()?.get(name)
+}
+
+fn u32_of(v: &Value) -> Option<u32> {
+    u32::try_from(v.as_u64()?).ok()
+}
+
+fn read_letter(v: &Value) -> Option<char> {
+    let mut it = v.as_str()?.chars();
+    let c = it.next()?;
+    it.next().is_none().then_some(c)
+}
+
+fn read_opt_letter(v: &Value) -> Option<Option<char>> {
+    if v.is_null() {
+        Some(None)
+    } else {
+        read_letter(v).map(Some)
+    }
+}
+
+fn read_letters(v: &Value) -> Option<BTreeSet<char>> {
+    v.as_array()?.iter().map(read_letter).collect()
+}
+
+fn read_role(v: &Value) -> Option<Role> {
+    Some(match v.as_str()? {
+        "creator" => Role::Creator,
+        "cosigner" => Role::Cosigner,
+        "heir" => Role::Heir,
+        "helper" => Role::Helper,
+        _ => return None,
+    })
+}
+
+fn read_heir_card(v: &Value) -> Option<HeirCard> {
+    if let Some(w) = v.as_str() {
+        return match w {
+            "sealed" => Some(HeirCard::Sealed),
+            "open" => Some(HeirCard::Open),
+            _ => None,
+        };
+    }
+    let o: &Map<String, Value> = v.as_object()?;
+    let id = o.get("executor")?;
+    if o.len() != 1 {
+        return None;
+    }
+    Some(HeirCard::Executor(if id.is_null() {
+        None
+    } else {
+        Some(RowId(u32_of(id)?))
+    }))
+}
+
+fn read_seed(v: &Value) -> Option<SeedId> {
+    let kind = match field(v, "kind")?.as_str()? {
+        "creator" => SeedKind::Creator,
+        "cosigner" => SeedKind::Cosigner,
+        "heir" => SeedKind::Heir,
+        "emergency" => SeedKind::Emergency,
+        _ => return None,
+    };
+    Some(SeedId {
+        person: RowId(u32_of(field(v, "person")?)?),
+        kind,
+    })
+}
+
+fn read_row(v: &Value) -> Option<Row> {
+    let role = field(v, "role")?;
+    Some(Row {
+        id: RowId(u32_of(field(v, "id")?)?),
+        role: if role.is_null() {
+            None
+        } else {
+            Some(read_role(role)?)
+        },
+        number: u32_of(field(v, "number")?)?,
+        name: field(v, "name")?.as_str()?.to_owned(),
+        letters: read_letters(field(v, "letters")?)?,
+        heir_card: read_heir_card(field(v, "heir_card")?)?,
+    })
+}
+
+fn read_four<T: Copy + Default>(v: &Value, one: impl Fn(&Value) -> Option<T>) -> Option<[T; 4]> {
+    let a = v.as_array()?;
+    if a.len() != 4 {
+        return None;
+    }
+    let mut out = [T::default(); 4];
+    for (slot, x) in out.iter_mut().zip(a) {
+        *slot = one(x)?;
+    }
+    Some(out)
+}
+
+fn read_person(v: &Value) -> Option<Person> {
+    Some(Person {
+        id: RowId(u32_of(field(v, "id")?)?),
+        name: field(v, "name")?.as_str()?.to_owned(),
+        ticks: read_four(field(v, "ticks")?, Value::as_bool)?,
+        numbers: read_four(field(v, "numbers")?, u32_of)?,
+        heir_card: read_heir_card(field(v, "heir_card")?)?,
+    })
+}
+
+fn read_people(v: &Value) -> Option<People> {
+    Some(People {
+        rows: field(v, "rows")?
+            .as_array()?
+            .iter()
+            .map(read_person)
+            .collect::<Option<_>>()?,
+        next_id: u32_of(field(v, "next_id")?)?,
+    })
+}
+
+fn read_path(v: &Value) -> Option<Path> {
+    let kind = match field(v, "kind")?.as_str()? {
+        "primary_heir" => PathKind::PrimaryHeir,
+        "secondary_heir" => PathKind::SecondaryHeir,
+        "multisig" => PathKind::Multisig,
+        "decaying" => PathKind::Decaying,
+        "emergency" => PathKind::Emergency,
+        _ => return None,
+    };
+    let unit = match field(v, "unit")?.as_str()? {
+        "blocks" => Unit::Blocks,
+        "days" => Unit::Days,
+        _ => return None,
+    };
+    let nb_mode = match field(v, "nb_mode")?.as_str()? {
+        "blocks" => NbMode::Blocks,
+        "date" => NbMode::Date,
+        _ => return None,
+    };
+    Some(Path {
+        id: PathId(u32_of(field(v, "id")?)?),
+        kind,
+        people: field(v, "people")?
+            .as_array()?
+            .iter()
+            .map(|x| Some(RowId(u32_of(x)?)))
+            .collect::<Option<_>>()?,
+        keys: u32_of(field(v, "keys")?)?,
+        keys_after: u32_of(field(v, "keys_after")?)?,
+        unit,
+        decay: field(v, "decay")?.as_str()?.to_owned(),
+        wait_on: field(v, "wait_on")?.as_bool()?,
+        wait: field(v, "wait")?.as_str()?.to_owned(),
+        nb_on: field(v, "nb_on")?.as_bool()?,
+        nb_mode,
+        nb: field(v, "nb")?.as_str()?.to_owned(),
+    })
+}
+
+fn read_refuge(v: &Value) -> Option<Refuge> {
+    let band = match field(v, "band")?.as_str()? {
+        "everyday" => Band::Everyday,
+        "middle" => Band::Middle,
+        "vault" => Band::Vault,
+        _ => return None,
+    };
+    Some(Refuge {
+        id: RefugeId(u32_of(field(v, "id")?)?),
+        band,
+        name: field(v, "name")?.as_str()?.to_owned(),
+        paths: field(v, "paths")?
+            .as_array()?
+            .iter()
+            .map(read_path)
+            .collect::<Option<_>>()?,
+        classic: field(v, "classic")?.as_bool()?,
+    })
+}
+
+fn read_plane(v: &Value) -> Option<Plane> {
+    Some(Plane {
+        refuges: field(v, "refuges")?
+            .as_array()?
+            .iter()
+            .map(read_refuge)
+            .collect::<Option<_>>()?,
+        next_id: u32_of(field(v, "next_id")?)?,
+        next_path: u32_of(field(v, "next_path")?)?,
+    })
 }

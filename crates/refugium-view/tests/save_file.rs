@@ -1203,19 +1203,15 @@ mod menu_records;
 #[allow(dead_code)]
 mod support;
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 
-use mr_codec::api::{
-    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
-};
+use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, Network as NodeNetwork, Node, NodeState};
 use refugium_view::create::menu::path::{Field, PathKind};
 use refugium_view::create::menu::{Band, RefugeId};
-use refugium_view::create::{
-    CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
-};
+use refugium_view::create::{CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role};
 use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::model::{
     OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
@@ -1423,27 +1419,17 @@ impl FileOps for DenyRead {
     }
 }
 
-// A Mint without a node's mr: the API answers with a card.
+// The real mr, as the Create tests run it.
 struct CardApi;
 
 impl CreateApi for CardApi {
     fn create(
         &self,
-        _req: CreateRequest,
-        _network: MrNetwork,
-        _io: &mut dyn Io,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
     ) -> Outcome<Option<MintedCard>> {
-        Outcome {
-            report: Report::default(),
-            result: Ok((
-                0,
-                Some(MintedCard {
-                    strings: vec!["mr1other".to_owned()],
-                    set_id: "0000000000000001".into(),
-                    digest: "0000000000000002".into(),
-                }),
-            )),
-        }
+        mr_codec::api::create(req, network, io)
     }
 }
 
@@ -1465,7 +1451,10 @@ fn connected() -> (Node, ScriptedCore) {
         "pruned": false, "signet_challenge": "512103ad",
     });
     let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, reply);
-    let mut node = Node::new(NodeNetwork::signet(), PathBuf::from("/nonexistent/signet/.cookie"));
+    let mut node = Node::new(
+        NodeNetwork::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
     let f = sc.factory();
     node.connect_with(&f, &FixedClock(NOW), &|| {
         PathBuf::from("/nonexistent/signet/.cookie")
@@ -1489,6 +1478,14 @@ fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 
 /// Press Mint on `m`; the card is Minted and not saved anywhere.
 fn mint(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
     let mut core = sc.clone();
     big(|| m.mint(node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
     assert!(m.minted().is_some());
@@ -1511,9 +1508,12 @@ fn sl1_save_any_step() {
     let (d, ok) = first_save(&svc, &mut session, draft.clone(), &path, "pw");
     assert!(ok, "{:?}", d.message());
     assert!(session.is_open());
+    // The lock is this window's until it closes; then the file reads back.
+    session.close();
     let f = reopen(&svc, &path, "pw");
-    // Cannot open while this window holds the lock; read after it is released.
-    drop(f);
+    let recs = &f.body().items[0].records;
+    assert_eq!(recs.len(), 1);
+    assert_eq!(recs[0].data, draft);
 }
 
 #[test]
@@ -1611,10 +1611,21 @@ fn sl1_reserved_name_refused() {
         assert_eq!(msg.as_deref(), Some(texts::T6B), "{}", c.display());
     }
     assert_eq!(fs::read_dir(&app).unwrap().count(), 0, "nothing written");
-    assert_eq!(fs::read_dir(&dir).unwrap().filter(|e| {
-        let n = e.as_ref().unwrap().file_name().to_string_lossy().into_owned();
-        n.ends_with(".tmp") || n.ends_with(".lock")
-    }).count(), 0);
+    assert_eq!(
+        fs::read_dir(&dir)
+            .unwrap()
+            .filter(|e| {
+                let n = e
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned();
+                n.ends_with(".tmp") || n.ends_with(".lock")
+            })
+            .count(),
+        0
+    );
     // The same names elsewhere are fine: only the app-data folder's own files.
     let (none, _) = refused(&dir.join("last-save-path"));
     assert!(!none);
@@ -1680,7 +1691,10 @@ fn sl1_reopen_step() {
     assert_eq!(fresh.key_field(0).refusal(), refusal);
     assert_eq!(fresh.key_field(0).text(), "@1=tpubWrongSeat");
     assert_eq!(fresh.key_field(1).record(), m.key_field(1).record());
-    assert_eq!(s2.save_line(fresh.has_input()).text(), Some("Autosave is on: r.dat."));
+    assert_eq!(
+        s2.save_line(fresh.has_input()).text(),
+        Some("Autosave is on: r.dat.")
+    );
 }
 
 #[test]
@@ -1737,7 +1751,10 @@ fn sl1_write_failed() {
     let mut session = SaveSession::new();
     let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
     assert!(ok, "{:?}", d.message());
-    assert_eq!(session.save_line(true).text(), Some("Autosave is on: w.dat."));
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: w.dat.")
+    );
     assert_eq!(close_question(&m, &session), None);
     // A change, and the write fails.
     m.set_sibling_tick(false);
@@ -1795,7 +1812,10 @@ fn slp1_draft_roundtrip() {
         // The draft record: kind 0x0002, tier byte 2, schema 1.
         let f = reopen(&svc, &path, "pw");
         let recs = &f.body().items[0].records;
-        let rec = recs.iter().find(|r| r.kind == 0x0002).expect("a draft record");
+        let rec = recs
+            .iter()
+            .find(|r| r.kind == 0x0002)
+            .expect("a draft record");
         assert_eq!(rec.tier, 2);
         assert_eq!(rec.data, m.to_draft());
         assert_eq!(json_of(&rec.data)["schema"], json!(1));
@@ -1834,7 +1854,14 @@ fn slp1_draft_roundtrip() {
     // The next ids are above every loaded id.
     let next_person = loaded.add_person();
     assert!(!roundtrip(&bmo_full()).people().contains(&next_person));
-    assert!(loaded.people().iter().filter(|p| **p == next_person).count() == 1);
+    assert!(
+        loaded
+            .people()
+            .iter()
+            .filter(|p| **p == next_person)
+            .count()
+            == 1
+    );
     // And adding a person still clears them all.
     assert!((0..loaded.seat_count()).all(|s| loaded.key_field(s).text().is_empty()));
     // A call made before the load gives no result.
@@ -1847,10 +1874,14 @@ fn slp1_draft_roundtrip() {
     let draft = m.to_draft();
     assert!(m.from_draft(&draft));
     m.finish_path_call(done);
-    assert!(m.path_call_due(&node).is_some(), "the old path result is dropped");
+    assert!(
+        m.path_call_due(&node).is_some(),
+        "the old path result is dropped"
+    );
     if let Some(mc) = mint_call {
         let mut core = sc.clone();
-        let done = big(|| refugium_view::create::run::run_mint(mc, &mut core, &FixedClock(NOW), &CardApi));
+        let done =
+            big(|| refugium_view::create::run::run_mint(mc, &mut core, &FixedClock(NOW), &CardApi));
         m.finish_mint(&mut node, done);
         assert!(m.minted().is_none(), "the old Mint result is dropped");
     }
@@ -1859,8 +1890,23 @@ fn slp1_draft_roundtrip() {
 #[test]
 fn slp1_draft_fields_accounted() {
     let top = set_of(&[
-        "schema", "network", "step", "entry", "level", "preset", "slot", "rows", "next_id",
-        "seats", "sibling", "first_words", "people", "plane", "letters", "keys", "key_ids",
+        "schema",
+        "network",
+        "step",
+        "entry",
+        "level",
+        "preset",
+        "slot",
+        "rows",
+        "next_id",
+        "seats",
+        "sibling",
+        "first_words",
+        "people",
+        "plane",
+        "letters",
+        "keys",
+        "key_ids",
     ]);
     let row = set_of(&["id", "role", "number", "name", "letters", "heir_card"]);
     let person = set_of(&["id", "name", "ticks", "numbers", "heir_card"]);
@@ -1868,8 +1914,18 @@ fn slp1_draft_fields_accounted() {
     let plane = set_of(&["refuges", "next_id", "next_path"]);
     let refuge = set_of(&["id", "band", "name", "paths", "classic"]);
     let path = set_of(&[
-        "id", "kind", "people", "keys", "keys_after", "unit", "decay", "wait_on", "wait",
-        "nb_on", "nb_mode", "nb",
+        "id",
+        "kind",
+        "people",
+        "keys",
+        "keys_after",
+        "unit",
+        "decay",
+        "wait_on",
+        "wait",
+        "nb_on",
+        "nb_mode",
+        "nb",
     ]);
     let letters = set_of(&["held"]);
     let held = set_of(&["seed", "letter"]);
@@ -1927,9 +1983,25 @@ fn slp1_draft_no_results() {
     let text = String::from_utf8(m.to_draft()).unwrap();
     let v = json_of(text.as_bytes());
     for forbidden in [
-        "minted", "mint_cleared", "consents", "named", "latest_names_consent", "path", "shown",
-        "refused", "job_text", "refusal_tip", "plane_notices", "cleared", "picker", "editor",
-        "open_details", "now", "mints_minted", "generation", "path_generation",
+        "minted",
+        "mint_cleared",
+        "consents",
+        "named",
+        "latest_names_consent",
+        "path",
+        "shown",
+        "refused",
+        "job_text",
+        "refusal_tip",
+        "plane_notices",
+        "cleared",
+        "picker",
+        "editor",
+        "open_details",
+        "now",
+        "mints_minted",
+        "generation",
+        "path_generation",
     ] {
         assert!(v.get(forbidden).is_none(), "{forbidden} is not a draft key");
     }
@@ -2016,7 +2088,9 @@ fn slp1_save_dialog_gating() {
     assert_eq!(d.save_reason(), None);
     // Empty passwords are allowed, never refused.
     assert_eq!((d.password(), d.again()), ("", ""));
-    let job = d.press_save(&svc, vec![1, 2, 3]).expect("empty passwords pass");
+    let job = d
+        .press_save(&svc, vec![1, 2, 3])
+        .expect("empty passwords pass");
     let mut session = SaveSession::new();
     assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
     session.close();
@@ -2150,7 +2224,11 @@ fn slp1_t14_no_create_draft() {
     let mut v = json_of(&owner_heir().to_draft());
     v["schema"] = json!(2);
     let path = dir.join("future.dat");
-    let rec = Record { kind: KIND_CREATE_DRAFT, tier: 2, data: v.to_string().into_bytes() };
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: v.to_string().into_bytes(),
+    };
     drop(create_file(&svc, &path, "pw", vec![rec]));
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(!ok);
@@ -2204,7 +2282,9 @@ fn slp1_t19_lock_failed() {
     let mut session = SaveSession::new();
     let mut s = SaveDialog::new(&svc);
     s.set_path(&text_of(&fresh));
-    let job = s.press_save(&svc, vec![1]).expect("the lock is taken after T7");
+    let job = s
+        .press_save(&svc, vec![1])
+        .expect("the lock is taken after T7");
     assert!(!s.finish(job.run(), &mut session));
     let want = texts::fill(
         texts::T19,
@@ -2255,7 +2335,10 @@ fn slp1_t20_missing_or_size() {
         assert!(seam::zeroized_drops() >= 1, "{case}: K1 zeroized");
         assert_eq!(
             session.save_line(true),
-            SaveLine::Changed(texts::fill(texts::T20, &[("file name", &format!("{case}.dat"))]))
+            SaveLine::Changed(texts::fill(
+                texts::T20,
+                &[("file name", &format!("{case}.dat"))]
+            ))
         );
     }
 }
@@ -2433,12 +2516,17 @@ fn slp1_save_line_states() {
     assert!(ok, "{:?}", d.message());
     let on = SaveLine::On("Autosave is on: line.dat.".to_owned());
     assert_eq!(session.save_line(true), on);
-    assert_eq!(session.save_line(true).text(), Some("Autosave is on: line.dat."));
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: line.dat.")
+    );
     // 4: a failed save replaces T2, and a success brings it back.
     ops.fail_at(Some(Fail::Write));
     let job = session.begin_save(vec![3; 3]).unwrap();
     session.finish_save(job.run());
-    assert!(matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium could not write ")));
+    assert!(
+        matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium could not write "))
+    );
     ops.fail_at(None);
     let job = session.begin_save(vec![4; 3]).unwrap();
     session.finish_save(job.run());
@@ -2449,8 +2537,16 @@ fn slp1_save_line_states() {
     session.finish_save(job.run());
     let changed = SaveLine::Changed(texts::fill(texts::T20, &[("file name", "line.dat")]));
     assert_eq!(session.save_line(true), changed);
-    assert_eq!(session.save_line(false), SaveLine::Nothing, "no input ends it");
-    assert_eq!(session.save_line(true), SaveLine::NotSaved, "and T1 is back");
+    assert_eq!(
+        session.save_line(false),
+        SaveLine::Nothing,
+        "no input ends it"
+    );
+    assert_eq!(
+        session.save_line(true),
+        SaveLine::NotSaved,
+        "and T1 is back"
+    );
 }
 
 #[test]
@@ -2477,7 +2573,10 @@ fn slp1_close_question_rules() {
     assert_eq!(close_question(&m, &session), Some(CLOSE_QUESTION));
     // The card saved too: nothing.
     let card_path = dir.join("card.txt");
-    assert_eq!(m.save(&card_path, false), refugium_view::create::SaveResult::Saved);
+    assert_eq!(
+        m.save(&card_path, false),
+        refugium_view::create::SaveResult::Saved
+    );
     assert_eq!(close_question(&m, &session), None);
     // The last save failed: T15 again (the card is saved).
     ops.fail_at(Some(Fail::Write));
@@ -2524,7 +2623,11 @@ fn slp1_highest_step_below() {
     assert_eq!(loaded.current_step(), 2);
     // The same through a file.
     let path = dir.join("s.dat");
-    let rec = Record { kind: KIND_CREATE_DRAFT, tier: 2, data: v.to_string().into_bytes() };
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: v.to_string().into_bytes(),
+    };
     drop(create_file(&svc, &path, "pw", vec![rec]));
     let mut session = SaveSession::new();
     let mut create = CreateModel::new();
@@ -2540,5 +2643,4 @@ fn slp1_highest_step_below() {
     assert!(loaded.from_draft(v.to_string().as_bytes()));
     assert!(loaded.current_step() < 5 && loaded.step_open(loaded.current_step()));
     assert_eq!(loaded.entry(), Entry::BuildMyOwn);
-    let _ = (SlotTable::None, VecDeque::<u8>::new(), MrFailure::fail("x"));
 }

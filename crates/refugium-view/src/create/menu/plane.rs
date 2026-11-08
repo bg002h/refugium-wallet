@@ -23,9 +23,9 @@ pub struct Refuge {
 #[derive(Clone, Debug, Default)]
 pub struct Plane {
     /// In the order added.
-    refuges: Vec<Refuge>,
-    next_id: u32,
-    next_path: u32,
+    pub(in crate::create) refuges: Vec<Refuge>,
+    pub(in crate::create) next_id: u32,
+    pub(in crate::create) next_path: u32,
 }
 
 impl Plane {

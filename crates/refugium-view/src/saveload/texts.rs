@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
-//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. Only the texts
-//! the file layer's errors map to are here; the dialog models add the rest.
+//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21 are
+//! here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -19,7 +19,8 @@ pub const T6B: &str = "Refugium uses that name for its own files. Choose another
 /// T7: a save runs.
 pub const T7: &str = "Saving\u{2026}";
 /// T8: Open saved work is refused.
-pub const T8: &str = "This window already has work open. Close Refugium first, then open the file in a new window.";
+pub const T8: &str =
+    "This window already has work open. Close Refugium first, then open the file in a new window.";
 /// T9: the Open dialog's reason while "Open from" names no file.
 pub const T9: &str = "Name the file.";
 /// T10: no file at the path.
@@ -31,7 +32,8 @@ pub const T14: &str = "This file holds nothing this version of Refugium can open
 /// T15: the close question, unsaved Create work.
 pub const T15: &str = "Close Refugium? Your work in Create is not saved.";
 /// T16: the close question, unsaved Create work and an unsaved card.
-pub const T16: &str = "Close Refugium? Your work in Create is not saved, and the card is not saved anywhere.";
+pub const T16: &str =
+    "Close Refugium? Your work in Create is not saved, and the card is not saved anywhere.";
 
 /// T11: the lock is held by another window (Open, and the Save dialog).
 pub const T11: &str = "This file is already open in another mr-gui window. Close it there first.";

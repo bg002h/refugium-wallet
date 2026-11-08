@@ -143,7 +143,7 @@ pub fn join_titles(people: &People, plane: &Plane, ids: &[SeedId]) -> String {
 /// the first letter, from A, that no other seed has (S4-7 "Letter defaults").
 #[derive(Clone, Debug, Default)]
 pub struct Letters {
-    held: Vec<(SeedId, char)>,
+    pub(in crate::create) held: Vec<(SeedId, char)>,
 }
 
 impl Letters {

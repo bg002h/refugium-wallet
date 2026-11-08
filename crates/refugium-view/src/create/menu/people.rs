@@ -10,14 +10,14 @@ use crate::wizard::texts::fill;
 /// One person's row.
 #[derive(Clone, Debug)]
 pub struct Person {
-    id: RowId,
-    name: String,
+    pub(in crate::create) id: RowId,
+    pub(in crate::create) name: String,
     /// Ticked, indexed as [`Role::ALL`].
-    ticks: [bool; 4],
+    pub(in crate::create) ticks: [bool; 4],
     /// The number each ticked role took (0 while unticked; unused for the
     /// Creator).
-    numbers: [u32; 4],
-    heir_card: HeirCard,
+    pub(in crate::create) numbers: [u32; 4],
+    pub(in crate::create) heir_card: HeirCard,
 }
 
 fn index(role: Role) -> usize {
@@ -27,8 +27,8 @@ fn index(role: Role) -> usize {
 /// The people of the Build my own entry.
 #[derive(Clone, Debug)]
 pub struct People {
-    rows: Vec<Person>,
-    next_id: u32,
+    pub(in crate::create) rows: Vec<Person>,
+    pub(in crate::create) next_id: u32,
 }
 
 impl Default for People {
