@@ -19,3 +19,32 @@ No RED commit, no GREEN, no CI run. Tree clean except this report (uncommitted).
 Secret-handling follow-ups: none found.
 
 Counts: 1 Critical-class STOP, 0 Important, 0 other.
+
+## Build after the Names addendum
+
+**⚠ STOP (one item only): FOLLOWUPS `saveload-windows-home` is not done.** Its DISP line allows the change only if it is confined to `ConfigEnv`. Adding `USERPROFILE` to `ConfigEnv` (restore/scan_record.rs) breaks the all-field `ConfigEnv { .. }` literals elsewhere (rescan_offer.rs), so it is not confined. No edit made; the item stays `deferred-minor` and fails closed (on Windows the start path stays `%APPDATA%\Refugium`, a relative "Save to" name resolves against `HOME` only, and is used as typed when `HOME` is unset). Everything else in P1b is built.
+
+Commits (branch build/saveload-p1, pushed after each):
+- 73915b4 `RED P1b`: 31 rows, `unimplemented!()` stubs, gate `red P1b`: `31 rows run, all fail`.
+- 6472fa9 `GREEN P1b`: gate `green-group P1b`: `GREEN P1b-save_file: 31 pass`, `checker --after P1b`, `RESULT: 0 failure(s)`.
+
+Built: `create/draft.rs` (`to_draft`, `from_draft`, `has_input`; every struct destructured without `..`; fields of `Person`, `People`, `Plane`, `Letters`, `KeyField` widened to `pub(in crate::create)`, nothing else in those files), `saveload/model.rs` (Names addendum signatures, struct fields private), texts T1 to T16. FOLLOWUPS closed: `saveload-draft-schema`, `saveload-plan-r3-i1`. The DISP "apply P1b" lines are covered by the rows named in them; no other FOLLOWUPS edit.
+
+Points the plan and spec leave open that I had to read one way (implementer choices, for the architect to confirm; none changes a text a holder sees, except 3):
+1. A missing top-level key in a draft takes `CreateModel::new()`'s value (D-6); a missing key inside a nested object (row, person, refuge, path, tagged seed) is T14, and a `step` outside 1 to 6 is T14.
+2. Save check 3 runs `ops.len`: only `Ok` is T6; any error falls through to the job, where `OpenFile::create` reports it as T17. Open check 1: `NotFound` is T10, any other `len` error is T18.
+3. A lock that fails with `NotFound` (the folder does not exist) shows T17, not T19: SL-7 lists "a folder that does not exist" under write failed, T19 says "a folder that refuses locks". Other lock failures are T19.
+4. After an open, the session's last written draft is the bytes in the file, so a loaded draft that the model normalises differently (a step fell back) is due once and autosave writes it.
+5. `slp1_start_path` tests the home fallback only under `cfg!(windows)`; on Linux the fallback (`config_dir` is `None`) is unreachable through `ConfigEnv`, and I added no in-crate unit test of the private `start_text`.
+6. The app-data folder is created with `std::fs::create_dir_all` in `CreateJob::run` (`FileOps` has no mkdir).
+7. Rows added after GREEN to pin kept behaviour: none, so the planted-fault rule did not apply. The mutation gate is not run by me.
+
+Secret-handling follow-ups (do not gate): the dialogs keep the typed passwords in plain `String` fields (`SaveDialog.password`, `.again`, `OpenDialog.password`) that are cleared on success or T5/T13 but never zeroized, and `Password::new(&str)` is built from a copy; the draft bytes held in the session (`last_written`) are public data (keys are public records).
+
+### CI (build after the Names addendum)
+
+- Run 42469580630 (head 6472fa99): linux and windows jobs failed. Cause: windows-gnu clippy `unused_mut` on `cases` in tests/save_file.rs (the push is under `cfg(unix)`). Fixed in acaeff6a with `#[cfg_attr(not(unix), allow(unused_mut))]`; windows-gnu and native clippy for refugium-view re-run clean locally.
+- Run 42472849961 (head acaeff6aa99944a5087dcf62f4daa68c6a3be035): run decision success; regtest success; deny/codec/unwrap success; real windows (Xvfb) success; linux (nextest, clippy, clippy windows-gnu, fmt) success; windows (nextest, clippy; windows-gnu) SKIPPED (the run decision skipped it on this dispatch; the same lint is covered by the linux job's windows-gnu clippy step, which passed).
+- Gate: `GREEN P1b-save_file: 31 pass`, `RESULT: 0 failure(s)`.
+
+Counts: 1 STOP (saveload-windows-home, that item only), 0C/0I.
