@@ -5721,3 +5721,106 @@ fn s5p_no_bitbox_line() {
         assert!(!format!("{b:?}").contains("BitBox02"), "{b:?}");
     }
 }
+
+// ---- S6: backup kits (Build my own's step 6) ---------------------------------------
+
+/// Row S6-M01's setup (`m15d()`'s) without `m15d()`'s `set_person_heir_card` call: Bob's
+/// Heir mode is never touched. Letters B, M, F, G.
+fn m15d_untouched() -> (CreateModel, RowId, RowId, RowId) {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner, Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Helper]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    let pr = add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    set_wait(&mut m, em, "61215");
+    set_wait(&mut m, pr, "26280");
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(b), 'M'),
+            (emerg(a), 'F'),
+            (heir_seed(b), 'G'),
+        ],
+    );
+    (m, a, b, c)
+}
+
+/// Row S6-M04's setup: Alice Creator (B), Bob and Carol Co-signers (M, G) on a Decaying
+/// multisig that falls to 1 of 3 after 52,560 blocks.
+fn m04() -> CreateModel {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &[a, b, c], PathKind::Decaying);
+    m.set_path_keys(p, 2);
+    m.set_path_keys_after(p, 1);
+    m.set_field(p, Field::DecayWait, "52560");
+    assert_eq!(m.field_refusal(p, Field::DecayWait), None);
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(b), 'M'),
+            (cosigner_seed(c), 'G'),
+        ],
+    );
+    m
+}
+
+/// Whether the panel holds the line `want` (outer spaces removed).
+fn has_line(m: &CreateModel, want: &str) -> bool {
+    panel_lines(m).iter().any(|l| l == want)
+}
+
+const SEALED_BAG: &str = "sealed in a tamper-evident bag";
+
+#[test]
+fn s6_sealing_follows_heir() {
+    // Bob's Heir row is never touched: it sends `heir-card cosigner1=sealed` and the
+    // Heir kit holds the bag.
+    let (mut m, _a, b, _c) = m15d_untouched();
+    assert_eq!(m.person_heir_card(b), HeirCard::Sealed);
+    assert!(
+        m.mint_request(G4_TIP)
+            .heir_card
+            .contains(&"cosigner1=sealed".to_owned()),
+        "{:?}",
+        m.mint_request(G4_TIP).heir_card
+    );
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    assert!(has_line(&m, "kit cosigner1 (heir):"));
+    assert!(panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
+    let s = m.step5().expect("Minted");
+    let heir = s
+        .cards
+        .iter()
+        .find(|c| c.notes[0] == "kit cosigner1 (heir):")
+        .expect("Bob's Heir kit");
+    assert!(heir.sealed, "Bob's Heir kit holds the bag");
+    let cosigner = s
+        .cards
+        .iter()
+        .find(|c| c.notes[0] == "kit cosigner1 (co-signer):")
+        .expect("Bob's Co-signer kit");
+    assert!(!cosigner.sealed);
+    // A Co-signer on a Decaying multisig (row S6-M04) gets no bag.
+    let mut m = m04();
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    assert!(has_line(&m, "kit cosigner1 (co-signer):"));
+    assert!(has_line(&m, "kit cosigner2 (co-signer):"));
+    let s = m.step5().expect("Minted");
+    assert!(s.cards.iter().all(|c| !c.sealed), "no kit is sealed");
+    assert!(
+        s.cards
+            .iter()
+            .all(|c| !c.notes.iter().any(|l| l.contains(SEALED_BAG))),
+        "no line holds the bag"
+    );
+    assert!(!panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
+}
