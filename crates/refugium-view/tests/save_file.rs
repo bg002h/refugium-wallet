@@ -2645,3 +2645,46 @@ fn slp1_highest_step_below() {
     assert!(loaded.current_step() < 5 && loaded.step_open(loaded.current_step()));
     assert_eq!(loaded.entry(), Entry::BuildMyOwn);
 }
+
+// ---- P1d rows ----------------------------------------------------------------
+
+/// The V0 parameters equal the plan's one `KDF_FROZEN ` line (SL-2, SL-E16).
+/// Fails naming the plan while the line is `KDF_FROZEN pending`.
+#[test]
+fn slp1_kdf_frozen_values() {
+    let plan = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/PLAN_gui_save_load_v0.md"
+    );
+    let text = fs::read_to_string(plan).unwrap();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("KDF_FROZEN "))
+        .collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "{plan} must hold exactly one KDF_FROZEN line"
+    );
+    let line = lines[0];
+    assert!(
+        !line.starts_with("KDF_FROZEN pending"),
+        "{plan}: KDF_FROZEN is still pending (the benchmark has not been run and frozen)"
+    );
+    let field = |name: &str| -> u32 {
+        line.split_whitespace()
+            .find_map(|w| w.strip_prefix(name))
+            .unwrap_or_else(|| panic!("{plan}: no {name} in `{line}`"))
+            .parse()
+            .unwrap()
+    };
+    assert_eq!(
+        (field("m_kib="), field("passes="), field("lanes=")),
+        (
+            KdfParams::V0.m_kib,
+            KdfParams::V0.passes,
+            KdfParams::V0.lanes
+        ),
+        "{plan}: the KDF_FROZEN line differs from KdfParams::V0"
+    );
+}
