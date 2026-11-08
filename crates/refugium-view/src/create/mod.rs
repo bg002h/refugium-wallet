@@ -2483,41 +2483,75 @@ impl CreateModel {
             .collect()
     }
 
-    /// The heir rule's refusal for row `r` ("An heir's seeds"), if any.
-    fn heir_text(&self, r: &Row) -> Option<String> {
-        if !r.has(Role::Heir) {
+    /// The heir rule's refusal for row `r` ("An heir's seeds", §PM-4), if
+    /// any, with the role of the set it stands under: the first of Co-signer,
+    /// Heir whose letters fill a seat the text names. A row with Creator
+    /// ticked is passed over (item 5 refuses it first).
+    fn heir_text(&self, r: &Row) -> Option<(Role, String)> {
+        if !r.has(Role::Heir) || r.has(Role::Creator) {
             return None;
         }
         let preset = self.preset?;
-        let bad =
-            seats::heir_any_time_seats(preset, &self.filled_by(&r.sets[role_index(Role::Heir)]));
+        let union: BTreeSet<char> = [Role::Cosigner, Role::Heir]
+            .into_iter()
+            .flat_map(|role| r.sets[role_index(role)].iter().copied())
+            .collect();
+        let bad = seats::heir_any_time_seats(preset, &self.filled_by(&union));
         if bad.is_empty() {
             return None;
         }
+        let under = [Role::Cosigner, Role::Heir]
+            .into_iter()
+            .find(|role| {
+                let own = self.filled_by(&r.sets[role_index(*role)]);
+                bad.iter().any(|s| own.contains(s))
+            })
+            .unwrap_or(Role::Heir);
         let names = bad
             .iter()
             .map(|s| self.seat_name_of(*s))
             .collect::<Vec<_>>()
             .join(", ");
         let title = self.row_title(r.id);
-        Some(fill(
-            HEIR_ANY_TIME,
-            &[("<row title>", &title), ("<seat names>", &names)],
+        Some((
+            under,
+            fill(
+                HEIR_ANY_TIME,
+                &[("<row title>", &title), ("<seat names>", &names)],
+            ),
         ))
     }
 
+    /// The number of roles ticked on row `r`, Executor included.
+    fn ticked(r: &Row) -> usize {
+        r.ticks.iter().filter(|t| **t).count()
+    }
+
     /// The letters of row `r`'s sets that fill no seat, in letter order, each
-    /// with the role of the set that holds it and its text.
+    /// with the role of the set that holds it and its text (S4's for a row
+    /// with one ticked role, PT-5 for two or more).
     fn unused_letter_texts(&self, r: &Row) -> Vec<(Role, String)> {
         let title = self.row_title(r.id);
+        let many = Self::ticked(r) >= 2;
         let mut out: Vec<(char, Role, String)> = Vec::new();
         for role in r.holding() {
             for l in &r.sets[role_index(role)] {
                 if !self.seats.contains(&Some(*l)) {
-                    let text = fill(
-                        LETTER_FILLS_NO_SEAT,
-                        &[("<L>", &l.to_string()), ("<row title>", &title)],
-                    );
+                    let text = if many {
+                        fill(
+                            LETTER_ITEM_ROLE,
+                            &[
+                                ("<L>", &l.to_string()),
+                                ("<row title>", &title),
+                                ("<Role>", role.label()),
+                            ],
+                        )
+                    } else {
+                        fill(
+                            LETTER_FILLS_NO_SEAT,
+                            &[("<L>", &l.to_string()), ("<row title>", &title)],
+                        )
+                    };
                     out.push((*l, role, text));
                 }
             }
@@ -2526,11 +2560,25 @@ impl CreateModel {
         out.into_iter().map(|(_, role, t)| (role, t)).collect()
     }
 
-    /// Whether row `r`'s first ticked role holds a seed set with no letter.
-    fn needs_seeds(r: &Row) -> bool {
-        r.first()
-            .and_then(|f| r.set(f))
-            .is_some_and(BTreeSet::is_empty)
+    /// The seeds item's text for the set of `role` on row `r`.
+    fn seeds_text(&self, r: &Row, role: Role) -> String {
+        let title = self.row_title(r.id);
+        if Self::ticked(r) >= 2 {
+            fill(
+                SEEDS_ITEM_ROLE,
+                &[("<row title>", &title), ("<Role>", role.label())],
+            )
+        } else {
+            fill(TICK_SEEDS, &[("<row title>", &title)])
+        }
+    }
+
+    /// The seat-holding roles of row `r` whose set has no letter, in order.
+    fn empty_sets(r: &Row) -> Vec<Role> {
+        r.holding()
+            .into_iter()
+            .filter(|role| r.sets[role_index(*role)].is_empty())
+            .collect()
     }
 
     /// The rows whose Creator is ticked after the first.
@@ -2543,8 +2591,18 @@ impl CreateModel {
             .collect()
     }
 
-    /// Step 2's gate (§8.3 "Step 2's gate" [D24-E23]), the first of: no row,
-    /// role, no Creator, second Creator, seeds, seat, letter, heir.
+    /// The rows with Creator and another role ticked.
+    fn creator_with_others(&self) -> Vec<RowId> {
+        self.rows
+            .iter()
+            .filter(|r| r.has(Role::Creator) && Self::ticked(r) >= 2)
+            .map(|r| r.id)
+            .collect()
+    }
+
+    /// Step 2's gate (§PM-3, nine items), the first of: no row, no role, no
+    /// Creator, second Creator, Creator with another role, seeds, seat,
+    /// letter, heir.
     pub fn step2_gate(&self) -> Gate {
         if self.rows.is_empty() {
             return Gate::off(ADD_PARTICIPANT_FIRST);
@@ -2561,8 +2619,18 @@ impl CreateModel {
                 &[("<row title>", &self.row_title(*id))],
             ));
         }
-        if let Some(r) = self.rows.iter().find(|r| Self::needs_seeds(r)) {
-            return Gate::off(fill(TICK_SEEDS, &[("<row title>", &self.row_title(r.id))]));
+        if let Some(id) = self.creator_with_others().first() {
+            return Gate::off(fill(
+                menu::GATE_CREATOR_ONLY,
+                &[("<row title>", &self.row_title(*id))],
+            ));
+        }
+        if let Some((r, role)) = self
+            .rows
+            .iter()
+            .find_map(|r| Self::empty_sets(r).first().map(|role| (r, *role)))
+        {
+            return Gate::off(self.seeds_text(r, role));
         }
         if let Some(s) = (0..self.seats.len()).find(|s| self.seats[*s].is_none()) {
             return Gate::off(fill(CHOOSE_SEED, &[("<seat name>", &self.seat_name_of(s))]));
@@ -2575,14 +2643,15 @@ impl CreateModel {
             return Gate::off(t.1);
         }
         if let Some(t) = self.rows.iter().find_map(|r| self.heir_text(r)) {
-            return Gate::off(t);
+            return Gate::off(t.1);
         }
         Gate::on()
     }
 
-    /// The gate notices under row `id`: under its card, the role text or
-    /// the second-Creator text (R-2); under its ticks, the seeds, letter
-    /// and heir texts. One per item that fails.
+    /// The gate notices under row `id`: under its card, the role text, the
+    /// second-Creator text and the Creator-only text (items 2, 4, 5); under
+    /// each set, its hints, then the seeds, letter and heir texts. One per
+    /// item that fails.
     pub fn row_notices(&self, id: RowId) -> RowNotices {
         let Some(r) = self.row(id) else {
             return RowNotices::default();
@@ -2596,7 +2665,11 @@ impl CreateModel {
             n.card
                 .push(fill(ONLY_ONE_CREATOR, &[("<row title>", &title)]));
         }
-        let seeds = Self::needs_seeds(r);
+        if self.creator_with_others().contains(&id) {
+            n.card
+                .push(fill(menu::GATE_CREATOR_ONLY, &[("<row title>", &title)]));
+        }
+        let empty = Self::empty_sets(r);
         let unused = self.unused_letter_texts(r);
         let heir = self.heir_text(r);
         for role in r.holding() {
@@ -2605,8 +2678,8 @@ impl CreateModel {
                 hints.extend(self.letter_disabled_reason(id, role, l));
             }
             let mut notices = Vec::new();
-            if seeds && r.first() == Some(role) {
-                notices.push(fill(TICK_SEEDS, &[("<row title>", &title)]));
+            if empty.contains(&role) {
+                notices.push(self.seeds_text(r, role));
             }
             notices.extend(
                 unused
@@ -2614,8 +2687,8 @@ impl CreateModel {
                     .filter(|(o, _)| *o == role)
                     .map(|(_, t)| t.clone()),
             );
-            if role == Role::Heir {
-                notices.extend(heir.clone());
+            if let Some((_, t)) = heir.as_ref().filter(|(under, _)| *under == role) {
+                notices.push(t.clone());
             }
             n.sets.push(SetNotes {
                 role,
@@ -3023,8 +3096,8 @@ impl CreateModel {
                     (Some(mint(&gate)), None, gate.reason)
                 }
             }
-            // R-7: step 5's Save is step 4's "Save as text file…", its gate
-            // and reason Save's.
+            // R-7: the Save of "What each kit gets" is the "Save as text file…"
+            // of "Check, then mint the card", its gate and reason Save's.
             5 => {
                 let gate = self.save_gate();
                 let save = BarButton {

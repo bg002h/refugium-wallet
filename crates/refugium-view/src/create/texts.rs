@@ -112,7 +112,7 @@ pub const MAKE_CREATOR: &str =
     "Make one person the Creator: the one making this setup, who keeps a seed of it.";
 /// Step 2's gate: a second Creator.
 pub const ONLY_ONE_CREATOR: &str =
-    "Only one person can be the Creator: pick another role for <row title>.";
+    "Only one person can be the Creator: untick Creator for <row title>.";
 /// Step 2's gate: a row (not an Executor's) with no ticked letter.
 pub const TICK_SEEDS: &str = "Tick the seeds <row title> keeps, or remove them.";
 /// Step 2's gate: a seat with no seed.

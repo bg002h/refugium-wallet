@@ -5980,11 +5980,13 @@ fn pm_gate_items() {
         &[("Ann", &[(Creator, "B")]), ("Ben", &[(Cosigner, "M")])],
         &[Some('B'), Some('M')],
     );
+    assert!(m.tick_row_role(ids[1], Cosigner, false));
     assert!(m.tick_row_role(ids[1], Creator, true));
     assert_eq!(m.step2_gate().reason.as_deref(), Some(item4));
     assert_eq!(m.row_notices(ids[1]).card, [item4]);
     assert!(m.row_notices(ids[0]).card.is_empty());
     assert!(m.tick_row_role(ids[1], Creator, false));
+    assert!(m.tick_row_role(ids[1], Cosigner, true));
     assert!(m.tick_row_role(ids[0], Cosigner, true));
     assert_eq!(m.step2_gate().reason.as_deref(), Some(item5));
     assert_eq!(m.row_notices(ids[0]).card, [item5]);
@@ -6048,7 +6050,7 @@ fn pm_gate_items() {
         &[Some('B'), Some('M'), Some('F')],
     );
     let pt5 = "Seed C in Bob's kit (Co-signer) fills no seat: choose it for a seat, or untick it.";
-    assert_eq!(m.choose_seat_seed(3, 'M'), true);
+    assert!(m.choose_seat_seed(3, 'M'));
     assert_eq!(m.step2_gate().reason.as_deref(), Some(pt5));
     assert_eq!(set_notices(&m.row_notices(ids[1])), [pt5]);
     m.toggle_kit_letter(ids[1], Cosigner, 'C');
