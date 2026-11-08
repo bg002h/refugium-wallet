@@ -776,6 +776,7 @@ DISP saveload-plan-r3-m1 apply P1d the fix of review-plan-saveload-r3 M-1 (FOLLO
 DISP saveload-plan-r3-m2 apply P1b the fix of review-plan-saveload-r3 M-2 (FOLLOWUPS saveload-plan-r3-m2)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
+DISP saveload-p1a-secret-review park A5b (plaintext zeroize on drop, 0o600 temp and lock files; secret handling never gates)
 DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)
 
 ## Spec to row coverage
