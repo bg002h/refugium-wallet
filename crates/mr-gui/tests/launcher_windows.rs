@@ -168,7 +168,6 @@ impl Sandbox {
     }
 
     fn run(&self, hooks: &str, args: &[&str]) -> Output {
-        plant_other_process_file();
         self.command(hooks, args).output().unwrap()
     }
 
@@ -697,12 +696,4 @@ fn foreign_shapes_filter_is_exact() {
     assert!(!y("C:/t/refugium-shapes-1-2-3.txt"));
     assert!(!y("C:/t/refugium-shapes-1-2.log"));
     assert!(!y("C:/t/other-1-2.txt"));
-}
-
-// SCRATCH PLANT (dropped before the final commit): a file as another process's
-// refugium-view create test would write it into the real per-user Temp.
-fn plant_other_process_file() {
-    let t = Path::new(&std::env::var_os("LOCALAPPDATA").unwrap()).join("Temp");
-    std::fs::create_dir_all(&t).unwrap();
-    std::fs::write(t.join("refugium-shapes-4000000-0.txt"), b"plant").unwrap();
 }
