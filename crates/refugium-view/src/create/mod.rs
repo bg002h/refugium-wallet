@@ -35,7 +35,7 @@ pub mod summary;
 pub mod texts;
 pub mod warnings;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use mr_codec::api::MintedCard;
@@ -319,6 +319,8 @@ pub struct Step5 {
     pub other_lines: Vec<String>,
     /// The end note (item 6).
     pub end_note: &'static str,
+    /// Build my own's closing line (S6-7), under the end note; none on the Preset entry.
+    pub closing_line: Option<&'static str>,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -505,9 +507,15 @@ struct Minted {
     saved: bool,
     /// The path the latest save wrote ("Saved to <path>.").
     saved_path: Option<PathBuf>,
+    /// The path each kit's latest per-kit save wrote, by the kit's header token and role
+    /// (S6-6); it goes and stays as `saved_path` does.
+    kit_saved: BTreeMap<(String, String), PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 5],
+    /// The Creator's seed letter M and emergency key letter E as the Mint's request had
+    /// them (S6-4); never re-read from the live model.
+    creator_letters: Option<(Option<char>, Option<char>)>,
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -2534,6 +2542,23 @@ impl CreateModel {
 
     // ---- the request -----------------------------------------------------------
 
+    /// Build my own: the Creator's seed letter M and emergency key letter E, as the
+    /// request's seat map has them (S6-4).
+    fn creator_letters(&self) -> Option<(Option<char>, Option<char>)> {
+        let creator = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|id| self.people.roles(*id).contains(&Role::Creator))?;
+        let letter = |emergency: bool| {
+            self.build_seeds()
+                .into_iter()
+                .find(|s| s.person == creator && s.is_emergency() == emergency)
+                .and_then(|s| self.letters.get(s))
+        };
+        Some((letter(false), letter(true)))
+    }
+
     fn inputs(&self) -> run::Inputs {
         if self.entry == Entry::BuildMyOwn {
             return run::Inputs {
@@ -2544,6 +2569,7 @@ impl CreateModel {
                 heir_card: menu::derive::heir_card_values(&self.people),
                 keys: self.keys_values(),
                 consents: self.consents,
+                creator_letters: self.creator_letters(),
                 shapes: Some(run::ShapesSource {
                     people: self.people.clone(),
                     plane: self.plane.clone(),
@@ -2591,6 +2617,7 @@ impl CreateModel {
             heir_card,
             keys: self.keys_values(),
             consents: self.consents,
+            creator_letters: None,
             shapes: None,
         }
     }
@@ -2742,12 +2769,13 @@ impl CreateModel {
     pub fn page_intro(&self, n: u8) -> &'static str {
         let i = usize::from(n).wrapping_sub(1);
         if self.entry == Entry::BuildMyOwn {
-            // Steps 4 to 6 keep today's step 3 to 5 intros (S4-2).
+            // Step 4 keeps today's step 3 intro (S4-2); step 6's is S6-T2 (S6-2).
             return match n {
                 2 => menu::BMO_INTRO_2,
                 3 => menu::BMO_INTRO_3,
                 5 => menu::BMO_INTRO_5,
-                4 | 6 => PAGE_INTROS[i - 1],
+                6 => menu::BMO_INTRO_6,
+                4 => PAGE_INTROS[i - 1],
                 1 => PAGE_INTROS[0],
                 _ => "",
             };
@@ -2812,7 +2840,7 @@ impl CreateModel {
             5 => {
                 let gate = self.save_gate();
                 let save = BarButton {
-                    label: SAVE_LABEL.to_owned(),
+                    label: self.save_label().to_owned(),
                     opens: None,
                     enabled: gate.enabled,
                 };
@@ -3139,7 +3167,7 @@ impl CreateModel {
             }
             (None, Some(result)) => {
                 self.job_text = None;
-                self.take_result(result, done.consents);
+                self.take_result(result, done.consents, done.creator_letters);
             }
             (None, None) => self.job_text = None,
         }
@@ -3215,13 +3243,19 @@ impl CreateModel {
         s
     }
 
-    fn take_result(&mut self, r: run::Called, consents: [bool; 5]) {
+    fn take_result(
+        &mut self,
+        r: run::Called,
+        consents: [bool; 5],
+        creator_letters: Option<(Option<char>, Option<char>)>,
+    ) {
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
                 let saved = same.is_some_and(|m| m.saved);
                 // "Saved to" goes when a Mint gives another card.
                 let saved_path = same.and_then(|m| m.saved_path.clone());
+                let kit_saved = same.map(|m| m.kit_saved.clone()).unwrap_or_default();
                 let tip = r.tip.unwrap_or(Tip {
                     blocks: 0,
                     mediantime: 0,
@@ -3267,7 +3301,9 @@ impl CreateModel {
                     stdout: r.stdout,
                     saved,
                     saved_path,
+                    kit_saved,
                     consents,
+                    creator_letters,
                 });
                 self.shown = None;
                 self.refused = None;
@@ -3649,6 +3685,89 @@ impl CreateModel {
         }
     }
 
+    /// The whole-file Save's label (S6-6): on Build my own, "Saved. Save again…" while the
+    /// kept card is saved, else today's.
+    pub fn save_label(&self) -> &'static str {
+        if self.entry == Entry::BuildMyOwn && self.minted.as_ref().is_some_and(|m| m.saved) {
+            menu::SAVED_AGAIN_WHOLE
+        } else {
+            SAVE_LABEL
+        }
+    }
+
+    /// Build my own: step 6's card number `card`, once Minted.
+    fn kit_card(&self, card: usize) -> Option<kits::KitCard> {
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        self.step5()?.cards.into_iter().nth(card)
+    }
+
+    /// A kit card's save button (S6-6): "Save this kit's notes", or "Saved. Save again"
+    /// once that kit's notes were saved.
+    pub fn kit_save_label(&self, card: usize) -> &'static str {
+        if self.kit_saved_to(card).is_some() {
+            menu::SAVED_AGAIN_KIT
+        } else {
+            menu::SAVE_KIT_NOTES
+        }
+    }
+
+    /// The per-kit Save's gate: the whole-file Save's.
+    pub fn kit_save_gate(&self) -> Gate {
+        self.save_gate()
+    }
+
+    /// What card `card`'s "Save this kit's notes" writes: what "Show this kit's notes"
+    /// shows, each line ended by a line break.
+    pub fn kit_save_text(&self, card: usize) -> Option<String> {
+        let c = self.kit_card(card)?;
+        Some(c.notes.iter().map(|l| format!("{l}\n")).collect())
+    }
+
+    /// Card `card`'s save dialog starts at `kit-notes-<set id>-<token>.txt` in `home`, or
+    /// `kit-notes-<set id>-<token>-<role>.txt` for a person with more than one kit.
+    pub fn kit_save_dialog_path(&self, home: &Path, card: usize) -> Option<PathBuf> {
+        let c = self.kit_card(card)?;
+        let set = &self.minted.as_ref()?.view.set_id;
+        let name = if c.multi {
+            format!("kit-notes-{set}-{}-{}.txt", c.token, c.role)
+        } else {
+            format!("kit-notes-{set}-{}.txt", c.token)
+        };
+        Some(home.join(name))
+    }
+
+    /// "Save" (and, with `replace`, the replace question's "Replace") in card `card`'s
+    /// dialog. It does not save the card.
+    pub fn save_kit(&mut self, card: usize, path: &Path, replace: bool) -> SaveResult {
+        let (Some(text), Some(c)) = (self.kit_save_text(card), self.kit_card(card)) else {
+            return SaveResult::NothingToSave;
+        };
+        if !self.kit_save_gate().enabled {
+            return SaveResult::Waits;
+        }
+        if !replace && path.exists() {
+            return SaveResult::AskReplace;
+        }
+        match std::fs::write(path, text.as_bytes()) {
+            Ok(()) => {
+                if let Some(m) = &mut self.minted {
+                    m.kit_saved.insert((c.token, c.role), path.to_path_buf());
+                }
+                SaveResult::Saved
+            }
+            Err(e) => SaveResult::Failed(save_failed(&path.display().to_string(), &e.to_string())),
+        }
+    }
+
+    /// "Saved to <path>." on card `card`, after its own save.
+    pub fn kit_saved_to(&self, card: usize) -> Option<String> {
+        let c = self.kit_card(card)?;
+        let p = self.minted.as_ref()?.kit_saved.get(&(c.token, c.role))?;
+        Some(fill(SAVED_TO, &[("<path>", &p.display().to_string())]))
+    }
+
     /// What "Save as text file…" writes: the kept card's panel lines, in
     /// order, each ended by a line break, as UTF-8.
     pub fn save_text(&self) -> Option<String> {
@@ -3783,7 +3902,32 @@ impl CreateModel {
                 .map(|s| self.seat_letter(s))
                 .collect(),
         };
-        let k = kits::read(plate_lines, &ctx);
+        let mut k = if self.entry == Entry::BuildMyOwn {
+            kits::read_owning_extras(plate_lines, &ctx)
+        } else {
+            kits::read(plate_lines, &ctx)
+        };
+        // S6-4: the Creator's kit card, when its `ms1 plates:` line lists both letters.
+        if let Some((Some(main), Some(emergency))) = m.creator_letters
+            && let Some(card) = k
+                .cards
+                .iter_mut()
+                .find(|c| c.token == "creator" && c.role == "creator" && !c.plain)
+        {
+            let has = |l: char| {
+                card.tiles
+                    .iter()
+                    .any(|t| t.kind == kits::TileKind::Seed && t.mark == l.to_string())
+            };
+            if has(main) && has(emergency) {
+                let line = fill(
+                    menu::KIT_EMERGENCY_LINE,
+                    &[("<E>", &emergency.to_string()), ("<M>", &main.to_string())],
+                );
+                card.spoken = format!("{}\n{line}", card.spoken);
+                card.emergency_line = Some(line);
+            }
+        }
         Some(Step5 {
             checklist,
             total: k.total,
@@ -3791,6 +3935,7 @@ impl CreateModel {
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             end_note: END_NOTE,
+            closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
         })
     }
 }

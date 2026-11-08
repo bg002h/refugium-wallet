@@ -56,6 +56,9 @@ pub(crate) struct Inputs {
     /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`,
     /// `hot_cold_seed`.
     pub(crate) consents: [bool; 5],
+    /// Build my own: the Creator's seed letter M and emergency key letter E, as the
+    /// request's seat map has them (S6-4).
+    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: what the shapes file is written from at the call's tip.
     pub(crate) shapes: Option<ShapesSource>,
 }
@@ -268,6 +271,8 @@ pub struct MintDone {
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
     pub(crate) consents: [bool; 5],
+    /// The Creator's letters (M, E) the call was made with (S6-4).
+    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: the refusal made before the call, which was not made.
     pub(crate) refusal: Option<String>,
 }
@@ -288,6 +293,7 @@ pub fn run_mint(
         generation,
     } = c;
     let consents = inputs.consents;
+    let creator_letters = inputs.creator_letters;
     let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
@@ -311,6 +317,7 @@ pub fn run_mint(
         result,
         generation,
         consents,
+        creator_letters,
         refusal,
     }
 }
