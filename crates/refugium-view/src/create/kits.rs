@@ -53,6 +53,11 @@ pub struct KitCard {
     pub notes: Vec<String>,
     /// Drawn as a plain "Kit" card.
     pub plain: bool,
+    /// mr's header word for the kit's role: `creator`, `co-signer`, `heir` or
+    /// `helper` (set on a plain card too).
+    pub role: String,
+    /// Two or more kit headers name this token (plain or not).
+    pub multi: bool,
     /// The accessible description (D24-E34 (4)); empty on a plain card.
     pub spoken: String,
 }
@@ -355,6 +360,8 @@ fn card(
         count_line,
         notes,
         plain: false,
+        role: String::new(),
+        multi: false,
         spoken: spoken.join("\n"),
     }
 }

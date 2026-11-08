@@ -5851,3 +5851,277 @@ fn s6_page_title_intro() {
     assert_eq!(m.kicker(6), "STEP VI OF X");
     assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
 }
+
+/// The kit lines of the Minted card's panel, as step 6 reads them (indents kept).
+fn kit_lines(m: &CreateModel) -> Vec<String> {
+    let all: Vec<String> = m
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    let s = all.iter().position(|l| l.starts_with("kit ")).unwrap();
+    let e = all
+        .iter()
+        .position(|l| l == "closing checklist:")
+        .unwrap_or(all.len());
+    all[s..e].to_vec()
+}
+
+/// Row S6-M09's setup (F-M09): Alice Creator B; Bob Heir M with his card kept by Carol;
+/// Carol Heir G, Sealed, and Executor; both heirs on 26,280-block paths.
+fn m09() -> CreateModel {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir, Role::Helper]);
+    m.set_person_heir_card(b, HeirCard::Executor(Some(c)));
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let pb = add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    let pc = add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+    set_wait(&mut m, pb, "26280");
+    set_wait(&mut m, pc, "26280");
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (heir_seed(b), 'M'),
+            (heir_seed(c), 'G'),
+        ],
+    );
+    m
+}
+
+fn minted_cards(mut m: CreateModel) -> (CreateModel, Vec<refugium_view::create::kits::KitCard>) {
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let cards = m.step5().expect("Minted").cards;
+    (m, cards)
+}
+
+#[test]
+fn s6_two_kit_titles() {
+    use refugium_view::create::kits::{KitContext, read};
+    // F-M01: the model is the row's.
+    let (m, ..) = m15d();
+    let (m, cards) = minted_cards(m);
+    for h in [
+        "kit creator (creator):",
+        "kit cosigner1 (co-signer):",
+        "kit cosigner1 (heir):",
+        "card: none (the card and the mk1 plates are with executor helper1)",
+        "kit helper1 (helper):",
+    ] {
+        assert!(has_line(&m, h), "{h}");
+    }
+    let titles: Vec<&str> = cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit (Co-signer)",
+            "Bob's kit (Heir)",
+            "Carol's kit"
+        ]
+    );
+    // Plan leg (a): the role line under a two-kit person's title is unchanged.
+    assert_eq!(cards[1].role_line, "Co-signer · cosigner1 in mr's text");
+    assert_eq!(cards[2].role_line, "Heir · cosigner1 in mr's text");
+    // mr's header word, and whether the person has more than one kit.
+    let roles: Vec<(&str, bool)> = cards.iter().map(|c| (c.role.as_str(), c.multi)).collect();
+    assert_eq!(
+        roles,
+        [
+            ("creator", false),
+            ("co-signer", true),
+            ("heir", true),
+            ("helper", false)
+        ]
+    );
+    // The Executor has one kit: Bob's Heir no-card line is today's.
+    assert_eq!(
+        cards[2].no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Carol's kit.")
+    );
+    // Bob only Heir (one kit): "Bob's kit".
+    let ex = example();
+    let (_m, cards) = minted_cards(ex.m);
+    assert_eq!(cards[1].title, "Bob's kit");
+    assert_eq!(cards[1].role, "heir");
+    assert!(!cards[1].multi);
+    // F-M09: Carol is Heir and Executor, so her two cards carry the role.
+    let (m, cards) = minted_cards(m09());
+    for h in [
+        "kit heir1 (heir):",
+        "card: none (the card and the mk1 plates are with executor heir2)",
+        "kit heir2 (heir):",
+        "kit heir2 (helper):",
+    ] {
+        assert!(has_line(&m, h), "{h}");
+    }
+    let titles: Vec<&str> = cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit",
+            "Carol's kit (Heir)",
+            "Carol's kit (Executor)"
+        ]
+    );
+    assert_eq!(
+        cards[1].no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Carol's kit (Executor).")
+    );
+    // A plain card stays "Kit" (its header's token is no row's), with its role set.
+    let ctx = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        seat_names: vec!["Alice's seed".into()],
+        seat_letters: vec![Some('B')],
+    };
+    let lines: Vec<String> = [
+        "kit heir1 (heir):",
+        "  ms1 plates: seed G",
+        "kit heir1 (co-signer):",
+        "  ms1 plates: seed M",
+    ]
+    .iter()
+    .map(|l| (*l).to_owned())
+    .collect();
+    let k = read(&lines, &ctx);
+    let got: Vec<(&str, &str, bool, bool)> = k
+        .cards
+        .iter()
+        .map(|c| (c.title.as_str(), c.role.as_str(), c.multi, c.plain))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Kit", "heir", true, true),
+            ("Kit", "co-signer", true, true)
+        ]
+    );
+}
+
+#[test]
+fn s6_executor_kit_plain() {
+    use refugium_view::create::kits::{KitCard, KitContext, read};
+    let (m, ..) = m15d();
+    let (m, _) = minted_cards(m);
+    let ctx = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Alice".to_owned()),
+            ("cosigner1".to_owned(), "Bob".to_owned()),
+            ("helper1".to_owned(), "Carol".to_owned()),
+        ],
+        seat_names: vec![
+            "Alice's seed".into(),
+            "Bob's seed".into(),
+            "Alice's emergency key".into(),
+            "Bob's seed".into(),
+        ],
+        seat_letters: vec![Some('B'), Some('M'), Some('F'), Some('G')],
+    };
+    let real = kit_lines(&m);
+    let mk = "  mk1 plates: seats @0, @1, @2, @3";
+    assert!(real.iter().any(|l| l == mk), "{real:?}");
+    let card = |cards: &[KitCard], head: &str| -> KitCard {
+        cards
+            .iter()
+            .find(|c| c.notes[0] == head)
+            .unwrap_or_else(|| panic!("no card {head}"))
+            .clone()
+    };
+    // The helper1 kit names seat @7 (no such seat): it is plain, and so is Bob's Heir card.
+    let bad: Vec<String> = real
+        .iter()
+        .map(|l| {
+            if l == mk {
+                "  mk1 plates: seats @0, @1, @2, @7".to_owned()
+            } else {
+                l.clone()
+            }
+        })
+        .collect();
+    let k = read(&bad, &ctx);
+    let carol = card(&k.cards, "kit helper1 (helper):");
+    let bob = card(&k.cards, "kit cosigner1 (heir):");
+    assert!(
+        bob.plain && bob.title == "Kit",
+        "Bob's card reads: {:?}",
+        bob.notes
+    );
+    assert!(carol.plain && carol.title == "Kit", "{:?}", carol.title);
+    assert!(bob.tiles.is_empty() && bob.no_card_line.is_none());
+    assert!(
+        bob.notes[1].starts_with("  card: none ("),
+        "{:?}",
+        bob.notes
+    );
+    assert!(!card(&k.cards, "kit creator (creator):").plain);
+    assert!(!card(&k.cards, "kit cosigner1 (co-signer):").plain);
+    assert!(k.total.is_none());
+    // The helper1 kit reads: Bob's Heir card reads, no-card line today's.
+    let k = read(&real, &ctx);
+    let bob = card(&k.cards, "kit cosigner1 (heir):");
+    assert!(!bob.plain, "Bob's card reads: {:?}", bob.notes);
+    assert_eq!(
+        bob.no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Carol's kit.")
+    );
+    assert!(k.total.is_some());
+    // No `(helper)` kit at all: Bob's card is plain.
+    let start = real
+        .iter()
+        .position(|l| l == "kit helper1 (helper):")
+        .unwrap();
+    let end = real[start + 1..]
+        .iter()
+        .position(|l| !l.starts_with("  "))
+        .map_or(real.len(), |i| start + 1 + i);
+    let mut none = real.clone();
+    none.drain(start..end);
+    let k = read(&none, &ctx);
+    assert!(card(&k.cards, "kit cosigner1 (heir):").plain);
+    // A `(heir)` kit of the same token is not the Executor's kit (match on `(helper)` only).
+    let mut wrong = real.clone();
+    wrong[start] = "kit helper1 (heir):".to_owned();
+    let k = read(&wrong, &ctx);
+    assert!(card(&k.cards, "kit cosigner1 (heir):").plain);
+    // F-M09: Carol's Heir card still reads when her Executor card is plain.
+    let (m9, _) = minted_cards(m09());
+    let ctx9 = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Alice".to_owned()),
+            ("heir1".to_owned(), "Bob".to_owned()),
+            ("heir2".to_owned(), "Carol".to_owned()),
+        ],
+        seat_names: vec![
+            "Alice's seed".into(),
+            "Bob's seed".into(),
+            "Carol's seed".into(),
+        ],
+        seat_letters: vec![Some('B'), Some('M'), Some('G')],
+    };
+    let real9 = kit_lines(&m9);
+    let bad9: Vec<String> = real9
+        .iter()
+        .map(|l| {
+            if l == "  mk1 plates: seats @0, @1, @2" {
+                "  mk1 plates: seats @0, @1, @7".to_owned()
+            } else {
+                l.clone()
+            }
+        })
+        .collect();
+    assert_ne!(real9, bad9, "{real9:?}");
+    let k = read(&bad9, &ctx9);
+    assert!(card(&k.cards, "kit heir2 (helper):").plain);
+    assert!(card(&k.cards, "kit heir1 (heir):").plain);
+    let carol_heir = card(&k.cards, "kit heir2 (heir):");
+    assert!(!carol_heir.plain);
+    assert_eq!(carol_heir.title, "Carol's kit (Heir)");
+    assert!(k.total.is_none());
+}
