@@ -235,7 +235,7 @@ entry gets `- Status: closed (GREEN <G> <sha>)`, <G> its group and <sha> that GR
 wording handover
 (`preset-wording-review`): the GREEN-commit message of G8 lists PT-1 to PT-6 and the S4 texts of PM-13
 for the controller to add to mnemonic-refugium `design/WORDING_REVIEW.md` (another repo; the build does
-not edit it).
+not edit it). G8's commit also carries `scripts/plan-preset-gate.sh`'s FOLLOWUPS-copy red proofs (architect-preset-g8 Q1).
 
 ## Implementer protocol
 
@@ -456,8 +456,11 @@ mr-gui callbacks); each is added to a
   assert that the nested models keep widget identity and focus across a redraw (a focused field stays
   focused after `sync_bands` and `sync_people`). Proof is the planted mutants of
   `s4-mut-gui-focus-survivors` (the three `sync_bands` mutants and the `sync_people` one, found by
-  function name since the lines move): each must make exactly its row fail; the build report lists the
-  four runs.
+  function name since the lines move): each must make exactly its row fail, except the `sync_bands`
+  part closure's `&&` to `||`, which is equivalent (architect-preset-g8 Q2: only Units, kind 2 id 0, and
+  Not before, kind 5 id 2, carry pills, and no other part shares kind 2, kind 5 or id 2, so the mutant
+  changes only which empty or synced pills model a part holds, never what a drawn pill shows or where
+  the focus is); the build report lists the four runs.
 - **`pmp_gui_path_call_seat_step_only`** (G7, kill; `s4-close-wd-m1`). A `CreateApi` that counts
   `create` calls and passes each to `RealApi`, installed with `CreateHandle::set_api`; on the Guided
   (Preset) entry whose step 2 passes its gate, each count read after `settle`: opening step 1, then step
@@ -522,10 +525,12 @@ DISP preset-plan-r3-m3 apply G5 drop summary.rs kits_sentence's bmo argument and
 DISP preset-plan-r3-m4 apply G2 picker_reason_lines joins labels with ", " and " and " before the last (S4 spec line 290)
 DISP preset-plan-r3-m5 apply G3 set-role maps to tick_row_role; a row's role is its first ticked role
 DISP preset-plan-r3-m6 apply G2 picker_reason_lines is stubbed from G2's text as if listed in Names
+DISP s6-preset-kit-save park the next phase that changes the Preset entry (W71 lifts); this build keeps the whole-file Save
+DISP s6-emergency-key-own-kit park Brian's word (architect-preset-multi-role-redo O7; walk Q1 ruled the Creator holds no other role)
 
 `s6-preset-kit-save` and `s6-emergency-key-own-kit` land with S6 (status deferred, owner this phase). The
-commit that brings S6 in (G0 when S6 is on main at the start, else the merge before G6's RED) adds these
-two lines here, as ruled (architect-preset-plan-r1-fold I-6): `DISP s6-preset-kit-save park the next phase
+S6 spec fold put both entries in FOLLOWUPS before S6 merged, so G8 added the two lines above (architect-preset-g8
+Q3), as ruled (architect-preset-plan-r1-fold I-6): `DISP s6-preset-kit-save park the next phase
 that changes the Preset entry (W71 lifts); this build keeps the whole-file Save` and `DISP
 s6-emergency-key-own-kit park Brian's word (architect-preset-multi-role-redo O7; walk Q1 ruled the Creator
 holds no other role)`, each on its own line. No line parks to this plan's own r1 fold (the checker refuses
@@ -576,7 +581,9 @@ to PE-7 are covered through G1's block (`pmp_texts_in_spec_ui`) and the rows of 
 so every command prints `nix develop .# -c env FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-preset-gate.sh <mode>`):
 
 - `static`: the plan checks (`scripts/plan-preset-check.py`), the spec gate and its `--self-test`, and the
-  red proofs of the checker (broken copies of the coverage file and the plan must fail).
+  red proofs of the checker (broken copies of the coverage file and the plan must fail; the "removed
+  disposition" and "removed closing line" proofs run against a copy of FOLLOWUPS that reopens their
+  entry, so they still fail after G8 closes it, and a control shows the copy passes with the line in place).
 - `build`: the S5-landed check (`create/menu/seedpage.rs` exists), the mr-codec pin, and for each FILTER
   and KILL line the count of names `cargo nextest list` shows, and for each CHANGE line the same. On a
   tree without the build this prints FAIL lines (the gate is RED on unmodified main).

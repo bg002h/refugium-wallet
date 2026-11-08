@@ -67,6 +67,9 @@ part_static() {
   sed 's/^| `pm_gate_items` | view | create_round | G4 | red |$/| `pm_gate_items_x` | view | create_round | G4 | red |/' "$PLAN" > "$w/plan-row"
   grep -v '^DISP preset-spec-r3-m1-pm3-notice-seat-set ' "$PLAN" > "$w/plan-disp"
   grep -v '^CLOSE preset-s4-minors-build ' "$PLAN" > "$w/plan-close"
+  # G8 closes both entries; the two proofs reopen theirs in a copy of FOLLOWUPS so they hold before and after G8
+  sed '/^## preset-spec-r3-m1-pm3-notice-seat-set$/,/^## /s/^- Status: .*/- Status: deferred-minor/' "$FOLLOWUPS" > "$w/fu-disp"
+  sed '/^## preset-s4-minors-build$/,/^## /s/^- Status: .*/- Status: owed-to-build/' "$FOLLOWUPS" > "$w/fu-close"
   grep -v '^CHANGE view create_menu gate_limit_legs ' "$PLAN" > "$w/plan-chg"
   grep -v '^VIA view create_menu gate_limit_legs ' "$PLAN" > "$w/plan-via"
   sed 's/^CHANGE+ view create_round step2_glance G3$/CHANGE+ view create_round step2_glance_no_such G3/' "$PLAN" > "$w/plan-fn"
@@ -82,8 +85,14 @@ part_static() {
   prove "bad coverage quote" "coverage quote not on line" COV="$w/cov-quote"
   prove "bad coverage row" "is not in the index" COV="$w/cov-row"
   prove "wrong row name" "index pm_ rows differ" PLAN="$w/plan-row"
-  prove "removed disposition" "deferred-minor with no disposition" PLAN="$w/plan-disp"
-  prove "removed closing line" "has no CLOSE line" PLAN="$w/plan-close"
+  # control: each copy holds its entry reopened, and with the plan's line in place the checker names no failure for it
+  reopened() { awk -v n="$2" '$0=="## "n{e=1;next} /^## /{e=0} e&&/^- Status: /{print $3}' "$1"; }
+  [ "$(reopened "$w/fu-disp" preset-spec-r3-m1-pm3-notice-seat-set)" = deferred-minor ] && [ "$(reopened "$w/fu-close" preset-s4-minors-build)" = owed-to-build ] \
+    && ! env FOLLOWUPS="$w/fu-disp" python3 -I scripts/plan-preset-check.py 2>&1 | grep -q 'preset-spec-r3-m1-pm3-notice-seat-set' \
+    && ! env FOLLOWUPS="$w/fu-close" python3 -I scripts/plan-preset-check.py 2>&1 | grep -q 'preset-s4-minors-build' \
+    && good "red proof control: the reopened entries pass with their DISP and CLOSE lines" || bad "red proof control: an entry is not reopened, or fails with its line in place"
+  prove "removed disposition" "deferred-minor with no disposition: preset-spec-r3-m1-pm3-notice-seat-set" PLAN="$w/plan-disp" FOLLOWUPS="$w/fu-disp"
+  prove "removed closing line" "owed-to-build preset-s4-minors-build has no CLOSE line" PLAN="$w/plan-close" FOLLOWUPS="$w/fu-close"
   prove "removed CHANGE line" "CHANGE lines differ" PLAN="$w/plan-chg"
   prove "CHANGE name not a fn" "CHANGE test is no fn" PLAN="$w/plan-fn"
   prove "removed VIA line" "is a helper with no VIA line" PLAN="$w/plan-via"
