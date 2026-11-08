@@ -685,6 +685,13 @@ impl CreateModel {
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
         if self.entry == Entry::BuildMyOwn {
+            // A chosen classic whose refuge lost its last lock becomes none
+            // (§PM-13 A2), as a disabled type pill stops being chosen.
+            for r in self.plane.ids() {
+                if self.plane.classic(r) && self.refuge_classic_reason(r).is_some() {
+                    self.plane.set_classic(r, false);
+                }
+            }
             let seeds = self.build_seeds();
             self.letters.sync(&seeds);
             self.sync_menu_seats();
@@ -1271,7 +1278,7 @@ impl CreateModel {
         match kind {
             K::PrimaryHeir | K::SecondaryHeir => {
                 if n != 1 {
-                    return Some("For one heir: tick one person.".to_owned());
+                    return Some("Tick one person, an heir.".to_owned());
                 }
                 let one = pk.ticked[0];
                 if self.people.has(one, Role::Heir) {
@@ -1895,6 +1902,9 @@ impl CreateModel {
 
     /// Set a refuge's Slot table (Advanced's pills none and classic).
     pub fn set_refuge_classic(&mut self, r: menu::RefugeId, on: bool) {
+        if on && self.refuge_classic_reason(r).is_some() {
+            return;
+        }
         if self.plane.set_classic(r, on) {
             self.plane_changed();
         }
@@ -1902,13 +1912,42 @@ impl CreateModel {
 
     /// Why a refuge's classic Slot table pill is disabled (§PM-13 A2); `None`
     /// when it is enabled.
-    pub fn refuge_classic_reason(&self, _r: menu::RefugeId) -> Option<&'static str> {
-        unimplemented!()
+    pub fn refuge_classic_reason(&self, r: menu::RefugeId) -> Option<&'static str> {
+        if !self.plane.ids().contains(&r) {
+            return None;
+        }
+        let locked = self.plane.paths(r).into_iter().any(|p| {
+            self.plane
+                .path(p)
+                .is_some_and(|x| x.kind() == menu::path::PathKind::Decaying || x.wait_on || x.nb_on)
+        });
+        (!locked).then_some(menu::CLASSIC_NEEDS_LOCK)
     }
 
     /// The disabled type pills' reasons, one line per distinct reason (§PM-13 A15).
     pub fn picker_reason_lines(&self) -> Vec<String> {
-        unimplemented!()
+        let mut groups: Vec<(Vec<&'static str>, String)> = Vec::new();
+        for kind in menu::path::PathKind::ALL {
+            let Some(reason) = self.picker_pill_reason(kind) else {
+                continue;
+            };
+            match groups.iter_mut().find(|(_, r)| *r == reason) {
+                Some((labels, _)) => labels.push(kind.label()),
+                None => groups.push((vec![kind.label()], reason)),
+            }
+        }
+        groups
+            .into_iter()
+            .map(|(labels, reason)| {
+                let joined = match labels.split_last() {
+                    Some((last, rest)) if !rest.is_empty() => {
+                        format!("{} and {last}", rest.join(", "))
+                    }
+                    _ => labels.join(""),
+                };
+                format!("{joined}: {reason}")
+            })
+            .collect()
     }
 
     /// Whether a refuge's Slot table is classic.

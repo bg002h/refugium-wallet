@@ -2130,7 +2130,7 @@ template wsh(pk(@0))\nslots none\nname Vault";
     m.set_refuge_classic(r1, true);
     assert!(m.refuge_classic(r1) && !m.refuge_classic(r4));
     let text = m.shapes_text(G4_TIP);
-    assert!(text.contains("slots classic\nname Everyday"));
+    assert!(text.contains("slots classic\ndelta-blocks 52560\nname Everyday"));
     assert_eq!(text.matches("slots classic").count(), 1);
     // Advanced to Guided and back: the Slot table is none (architect
     // s4-build-choices-4 Q3.2). The switch clearing a Minted card cannot be seen yet: a
@@ -3108,8 +3108,11 @@ fn gate_limit_legs() {
     let (mut m, a) = alice_only();
     let e1 = m.add_refuge(Band::Everyday).unwrap();
     let e2 = m.add_refuge(Band::Everyday).unwrap();
-    add_path(&mut m, e1, &[a], PathKind::Multisig);
-    add_path(&mut m, e2, &[a], PathKind::Multisig);
+    // Each has a lock, so classic can be chosen (A2).
+    let p1 = add_path(&mut m, e1, &[a], PathKind::Multisig);
+    set_wait(&mut m, p1, "1000");
+    let p2 = add_path(&mut m, e2, &[a], PathKind::Multisig);
+    set_wait(&mut m, p2, "1000");
     placed(&m, 11);
     let name1 = m.refuge_name(e1);
     let name2 = m.refuge_name(e2);
