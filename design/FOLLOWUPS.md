@@ -3377,7 +3377,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
-- Owed: Phase 1 names the slowest supported machine, raises the KDF to at least 1 s there and freezes v0's values.
+- Owed: Phase 1 measures one unlock of the release build on the reference machine (Intel Core i7-13700K, Linux x86_64, otherwise idle), raises the passes until it takes at least 1 s there and freezes v0's values (SL-E16).
 
 ## saveload-fuzz-target
 
@@ -3417,7 +3417,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 9 and §SL-19
-- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file).
+- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file). The made-name form "Create draft, started <date>" (plan D-16, a Create draft saved while the entry is Preset with none chosen) is on the list.
 
 ## saveload-spec-r1-m1
 

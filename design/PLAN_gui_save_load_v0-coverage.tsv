@@ -63,6 +63,7 @@ SL-7	**Changed.** A save finds the open file mi	slp1_t20_missing_or_size,sl1_fil
 SL-7	**Full.** A Create draft too large for slo	slp1_full_t21
 SL-8	The Open dialog's "Open from" starts with	sl2_last_file,slp2_last_file_written_atomic,slp2_save_dialog_ignores_last,slp2_gui_open_field
 SL-9	**The list.** After a successful open of a	sl3_list,sl3_one_item_direct,slp3_list_local_time,slp3_gui_list_screen
+SL-9	Here an item is one whose item kind this build opens	slp3_unopenable_items_hidden
 SL-9	**Names.** An item's name is made, never a	slp3_item_names,slp3_name_made_at_list
 SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl3_no_delete_finished
 SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items
@@ -106,6 +107,9 @@ SL-16	Architect §6, fixed name, no dialog | Supe	SL-E5,SL-E6
 SL-16	Architect §7, hazards | No spec text affec	slp1_residual_writes_named
 SL-16	Architect N1, forgotten password | Dissolv	sl1_existing_name_refused
 SL-16	Standing rule, secret conflicts warned | Y	SL-E15,slp1_secrets_zeroize_on_drop
+SL-16	Architect plan STOP 1, reference machine | Yes: SL-E16 |	SL-E16,slp1_kdf_frozen_values
+SL-16	Architect plan STOP 2, items this build cannot open | Yes: SL-E17 |	SL-E17,slp3_unopenable_items_hidden
+SL-16	Architect plan STOP 2 and STOP 3, D-15 to D-18 | No spec text affected |	slp3_empty_list_after_last_delete,slp3_name_follows_entry,slp5_gui_mint_with_restore_open,slp5_gui_header_save_after_not_now
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points

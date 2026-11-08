@@ -88,9 +88,7 @@ associated data `refugium-wallet-file` (20 ASCII bytes) followed by the version 
 memory 262,144 KiB (256 MiB), 3 passes, 1 lane, output 40 bytes. P is the first 32 bytes;
 the derived slot index is 1 + (the next 8 bytes read as a little-endian u64, mod 48). The
 parameters are fixed per format version and stored nowhere in the file (architect §1):
-phase 1's build raises the memory or the passes until one unlock takes at least 1 s on
-the slowest supported machine (plan A5a's benchmark), and the values are frozen when v0
-ships. A later version with new parameters is a new format version.
+phase 1's build keeps the memory and raises the passes until one unlock of the release build takes at least 1 s on the reference machine (an Intel Core i7-13700K under Linux x86_64, otherwise idle; plan A5a's benchmark), so at least 1 s on the slowest supported machine too, and the values are frozen when v0 ships. A later version with new parameters is a new format version.
 
 **Seals.** XChaCha20-Poly1305, with a fresh 24-byte nonce from the OS CSPRNG at every seal.
 The associated data of every seal is `refugium-wallet-file`, the version byte 0x00, the slot
@@ -341,6 +339,7 @@ saved step ("Step <n>: <title>", the rail's number and title), and "Last saved <
 <time>" in the computer's local time, `YYYY-MM-DD HH:MM`. Each row has "Open"; a
 draft row also has "Delete". The list's other button is "Go back", which closes the file.
 A file holding exactly one item opens it directly, with no list (at coordinator/journeys/walk-save-load-2026-11-07.md:L49-L50 "a file holding exactly one item opens it directly").
+Here an item is one whose item kind this build opens (a Create draft from phase 1; a Restore draft and a finished setup from phase 4); any other item is kept byte for byte (§SL-2), never listed or counted, and a file holding none this build opens gives T14 (§SL-5).
 
 **Names.** An item's name is made, never asked: a Create draft is named by its
 entry ("Build my own", or the preset's name) and ", started <YYYY-MM-DD>"; a Restore draft
@@ -538,6 +537,8 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E13 (architect §2).** SPEC_ui §8.3 (at design/SPEC_ui_refugium_wallet.md@origin/main:L4295 "This round has no SeedHammer fork, Sitting image, signer transport or profile file,") drops "or profile file": the save file is v0 of it. Why: architect §2, "v0 IS plan A5's profile file".
 - **SL-E14 (walk step 6).** SPEC_ui §12.1 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5475 "and stores nothing but the scan record") from phase 4 also stores a Restore draft in the open file when the holder saves. Why: Brian "Agree" to walk step 6.
 - **SL-E15 (standing rule, 2026-11-07).** SPEC_ui §10.1 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5243-L5244 "The profile passphrase and the RPC password (§4.2, §10.3) use the same widget") holds from A5b; until then v0's password fields are masked stock fields (§SL-2). Why: Brian's standing rule, secret-rule conflicts are warned and the work proceeds, assuming offline.
+- **SL-E16 (architect, plan STOP 1).** Plan §3a (at design/IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main:L330 "A5 names the slowest supported machine and an upper bound for one unlock there") becomes "A5a raises the passes until one unlock of the release build takes at least 1 s on the reference machine"; this spec's §SL-2 and §SL-18 item 4 (at design/SPEC_gui_save_load_v0.md@origin/main:L604 "phase 1 names the slowest supported machine") change to match. Why: no list of supported hardware names a slowest machine, and an unlock on it is never shorter than on any supported machine, so 1 s on one supported machine proves the floor.
+- **SL-E17 (architect, plan STOP 2).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L337 "one row per item in file order") lists, and counts for "exactly one item", only items whose kind this build opens; others are kept and not shown, and a file with none is T14. Why: the format already keeps such records (§SL-2) and T14 already says the file holds nothing this version can open; a row the holder cannot act on adds text and no step.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -577,6 +578,9 @@ One line per ruling: does it contradict existing spec or plan text?
 | Architect §7, hazards | No spec text affected |
 | Architect N1, forgotten password | Dissolved by the walk: save under a new name; no spec text affected |
 | Standing rule, secret conflicts warned | Yes: SL-E15 |
+| Architect plan STOP 1, reference machine | Yes: SL-E16 |
+| Architect plan STOP 2, items this build cannot open | Yes: SL-E17 |
+| Architect plan STOP 2 and STOP 3, D-15 to D-18 | No spec text affected |
 
 ## SL-17 Tests
 
@@ -599,9 +603,9 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E15 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13 and SL-E15 with phase 1, SL-E14 with phase 4).
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E17 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13 and SL-E15 with phase 1, SL-E14 with phase 4).
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
-4. `saveload-kdf-benchmark`: phase 1 names the slowest supported machine, raises the KDF to at least 1 s there, and freezes v0's values.
+4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).
 6. `saveload-draft-schema`: the plan fixes the Create draft's JSON schema (and its schema number) and, in phase 4, the Restore draft's.
 7. `saveload-residual-writes`: the residual-writes list and G-4's no-write test learn the save file, `.lock`, `.tmp` and `last-save-path`.

@@ -96,34 +96,20 @@ Implementer protocol: STOP and report when:
   SL-19's wording list are final; no new text is invented).
 - A stub cannot be written because an item's signature is not in "Names".
 - `cargo deny` refuses a crate that SL-18 item 3 names.
-- STOP-1, STOP-2 or STOP-3 below is still open when its group is due.
+- A STOP of the plan author is open when its group is due (STOP-1, STOP-2 and STOP-3 are ruled: design/agent-reports/architect-saveload-plan-stops.md).
 
 **Open STOPs the plan author raises** (an architect rules; the plan assumes the recommendation where the
 phase needs one and marks it; each group below says which STOP blocks it):
 
-- **STOP-1 (blocks P1d's landing; SL-18 item 4).** The spec says "the slowest supported machine" and
-  "phase 1's build raises the memory or the passes until one unlock takes at least 1 s" there, and says
-  nothing that names the machine. Options: (a) Brian or the architect names one reference machine (model,
-  CPU, RAM, OS) and the build measures on it; (b) the v0 values stay 256 MiB / 3 passes / 1 lane (the
-  spec's own) and the benchmark only proves at least 1 s on the build host, a lower bound. Recommendation:
-  (a), with the freeze as the last P1d commit. Until it is ruled the plan carries `KDF_FROZEN pending`, the
-  P1d gate passes its static part, and `green` fails.
-- **STOP-2 (blocks P3 and nothing before it).** Unspecified: the list's rule for an item of a kind this
-  build does not know (shown with a generic row, hidden, or refused with T14), the zero-item file after
-  the last draft is deleted (the list is empty; or the file is closed with T14), and whether a Create
-  draft's name follows its entry (r1-m4 rest, r3-m6 rest, r1-n2). Recommendation: unknown kind shown as a
-  row named "Unknown item" with Open disabled and no Delete; a zero-item file opens the empty list with
-  Go back only; the name is made once (as SL-9 says) and does not follow the entry.
-- **STOP-3 (blocks P5).** Unspecified: a Mint while a Restore item is open (r3-m3), and the header Save
-  after T24's Not now (r3-m4). Recommendation: a Mint then offers T24 as with no open file and saves the
-  finished setup as a new item; the header Save saves the finished setup, as T24's Save does.
+- **STOP-1 ruled** (design/agent-reports/architect-saveload-plan-stops.md Q1): the reference machine and the release profile (SL-E16, P1d step 4).
+- **STOP-2 and STOP-3 ruled** (same report): SL-E17, D-15 to D-18.
 
 **Decisions the plan makes** (not STOPs; the controller may overrule, only the named group changes). Items
 the spec delegates to the plan are marked (spec).
 
 - **D-1 Phase 1 lands whole.** P1a to P1d are one PR train: each has a RED and a GREEN commit and is gated
   alone, but phase 1 reaches Brian only when P1d has landed (its SPEC_ui pointer and benchmark close
-  SL-18). The coordinator may land P1a to P1c first as one PR if STOP-1 is still open.
+  SL-18). The coordinator may land P1a to P1c first as one PR (STOP-1 is ruled: design/agent-reports/architect-saveload-plan-stops.md).
 - **D-2 Names** as above.
 - **D-3 Row placement.** A TRACE row lives in `refugium-view` when its expected behaviour is a state of
   the models or the bytes of a file; in `mr-gui` when it needs the running window (a control on a screen,
@@ -175,13 +161,17 @@ the spec delegates to the plan are marked (spec).
   that save files, `<name>.lock`, `<name>.tmp` (until renamed) and `last-save-path` are writes the holder's
   save names; the G-4 no-write test (launcher.rs) is unchanged because the launcher never saves, and
   `slp1_residual_writes_named` proves the set of files a save and an open leave.
+- **D-15 Empty list (STOP-2, r1-m4).** When Delete removes the last listed item the list stays, with no rows and its Go back (SL-9 "the list stays"); no text is added. Opened again, such a file gives T14 (D-8, SL-E17).
+- **D-16 Names follow the entry (STOP-2, r1-n2).** Each save of a Create draft item rewrites its name record from the entry then chosen ("Build my own", the preset's name, or "Create draft" while the entry is Preset with none chosen), followed by the ", started <YYYY-MM-DD>" its record already ends with: the local date of the item's first save, never changed. A name record that does not end ", started " and a date is left as it is.
+- **D-17 Mint while Restore's item is open (STOP-3, r3-m3).** With a file open and Restore's item open (a Restore draft or an opened finished setup), Check and mint shows no T23 and a Mint asks no T24; Create's save line reads T8b and the close question asks T16 (SL-10). When Close ends the Restore item, Create's work becomes a new item of the open file at once (SL-10); if Create shows a Minted card, that item is written as the finished setup of SL-11 "After a Mint, an open Create draft" (0x0004, 0x0005, 0x0009 and its name record, no 0x0002), becomes the open item, and from then Create behaves as that paragraph says.
+- **D-18 Header Save after Not now (STOP-3, r3-m4).** While Create shows a Minted card and no file is open, the header Save is T24's Save: the first-save flow (SL-4) whose new file's one item is the finished setup of SL-11 (no 0x0002 record); on success the save line reads T2 and the card counts as saved (SL-11 "The card's close question").
 
 ## Implementer protocol (every group)
 
 1. Worktree under `/scratch/cache`, branch from main with the previous phase landed. `git merge origin/main`
    if main moved. mr-gui tests run inside `nix develop .# -c ...` **without** `$HOME/.cargo/bin` first (the
    gate does this); all other cargo calls use rustup's cargo first. nextest `-j 8`; mutation runs of mr-gui
-   use `MUTATION_GATE_JOBS=2`. Never `--release`; never build under /tmp.
+   use `MUTATION_GATE_JOBS=2`. Never `--release`, except P1d step 4's KDF benchmark (SL-E16); never build under /tmp.
 2. **RED commit**, titled `RED <G>: <title>`: the group's tests (every row of the group, by its row name as
    the test function name) plus the minimum of stubs (`unimplemented!()` bodies from "Names") so they
    compile. `FOLLOWUPS=... scripts/plan-saveload-gate.sh red <G>` must print `<n> rows run, all fail` for
@@ -253,9 +243,7 @@ Owes: SL-18 items 1, 2, 4, 5, 6, 7; r1-m12.
    the cites of the S4, S5, S6 and Preset spec gates that these edits shift, and re-run all four gates.
 3. `fuzz/` (cargo-fuzz crate, outside the workspace: root `Cargo.toml` `exclude`), target `save_body`
    (records, lengths, unknown kinds; asserts one outcome, D-8), seeded with the P1a corpus.
-4. `slp1_kdf_benchmark` (ignored test in `tests/save_file.rs`): prints the milliseconds of one `V0`
-   unlock. STOP-1 decides the machine. The freeze commit sets `KDF_FROZEN` in this plan and the constants
-   in `format.rs` to the same values; it is the last P1d commit.
+4. `slp1_kdf_benchmark` (ignored test in `tests/save_file.rs`, Linux only): fails if the first field of /proc/loadavg is 2.0 or more before or after; runs one warm-up unlock and five timed ones with `V0`; prints each in ms, their minimum, and both load averages. Run on the reference machine (SL-E16) as `cargo nextest run --locked --cargo-profile release -p refugium-view --test save_file --run-ignored only --no-capture slp1_kdf_benchmark` (release, the shipped profile; this is the one run that uses it). From 3 passes and 262,144 KiB the passes rise by one until the minimum is at least 1,000 ms; above 10 passes, STOP. The freeze commit sets `KDF_FROZEN` in this plan and the constants in `format.rs` to the same values and is the last P1d commit. A change of the `argon2` version in Cargo.lock before v0 ships re-runs this step.
 Closes: `saveload-spec-ui-pointer`, `saveload-errata-fold` (P1d clauses), `saveload-kdf-benchmark`,
 `saveload-fuzz-target`, `saveload-residual-writes`; phase 1 lands.
 
@@ -267,9 +255,9 @@ missing file falls back to SL-3's start. Rebase: none beyond P1.
 
 ### P3 Item list, Close, Delete
 
-STOP-2 must be ruled first. Files: `src/saveload/items.rs`, the list screen slint, Close in the header,
+STOP-2 is ruled (SL-E17, D-15, D-16). Files: `src/saveload/items.rs`, the list screen slint, Close in the header,
 T8c, T22, T28. Owes SL-9, r1-m14, r1-n2 (via STOP-2), r2-m6 (parked to Brian).
-RED 14 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
+RED 17 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
 records, the list, Delete, Close (writes a due save first; on failure ends nothing), T8c in place of T8.
 
 ### P4 Restore draft
@@ -281,9 +269,9 @@ setup, T8b, the close question's Restore form (r1-m13 wording parked).
 
 ### P5 Mint replaces the draft
 
-STOP-3 must be ruled first. Files: Create's Check-and-mint screen, `saveload/items.rs`. Owes SL-11, SL-E11's
+STOP-3 is ruled (D-17, D-18). Files: Create's Check-and-mint screen, `saveload/items.rs`. Owes SL-11, SL-E11's
 clause, r3-m3, r3-m4.
-RED 9 rows; GREEN: T23 above Mint, T24 after Mint with no file, the draft record replaced by the card,
+RED 11 rows; GREEN: T23 above Mint, T24 after Mint with no file, the draft record replaced by the card,
 digest and kit notes (0x0009), a change after Mint starts a new draft item, the card question counts
 the file.
 
@@ -386,6 +374,9 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp3_item_names` | view | save_file | P3 |
 | `slp3_name_made_at_list` | view | save_file | P3 |
 | `slp3_list_local_time` | view | save_file | P3 |
+| `slp3_unopenable_items_hidden` | view | save_file | P3 |
+| `slp3_empty_list_after_last_delete` | view | save_file | P3 |
+| `slp3_name_follows_entry` | view | save_file | P3 |
 | `slp3_gui_list_screen` | gui | save_load_behaviour | P3 |
 | `slp3_gui_close_button` | gui | save_load_behaviour | P3 |
 | `sl4_restore_draft` | view | save_file | P4 |
@@ -407,6 +398,8 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `sl5_after_mint_question` | gui | save_load_behaviour | P5 |
 | `slp5_kit_notes_record` | view | save_file | P5 |
 | `slp5_gui_t24_save` | gui | save_load_behaviour | P5 |
+| `slp5_gui_mint_with_restore_open` | gui | save_load_behaviour | P5 |
+| `slp5_gui_header_save_after_not_now` | gui | save_load_behaviour | P5 |
 | `sl6_synced_warning` | view | save_file | P6 |
 | `slp6_sync_component_list` | view | save_file | P6 |
 | `slp6_gui_t25_on_screen` | gui | save_load_behaviour | P6 |
@@ -422,12 +415,12 @@ FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl
 FILTER P1d view save_file slp1_kdf_frozen_values
 FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_dialog_ignores_last
 FILTER P2 gui save_load_behaviour slp2_gui_open_field
-FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_no_delete_finished sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time
+FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_no_delete_finished sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry
 FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button
 FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name slp4_restore_kinds_tiers slp4_restore_draft_public_only
 FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
 FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
-FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save
+FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
 FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list
 FILTER P6 gui save_load_behaviour slp6_gui_t25_on_screen
 FILTER P7 view save_file sl7_weak_password slp7_weak_rule
@@ -549,6 +542,9 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp3_item_names` | Names are made as SL-9 says: entry and ", started YYYY-MM-DD", "Restore, started ...", "Setup " and 8 characters of the set id; 0x0003 holds them (tier 1) | a name asked or not stored |
 | `slp3_name_made_at_list` | An item with no name record gets one made when the list is shown and written at its next save | a nameless row |
 | `slp3_list_local_time` | Last saved reads YYYY-MM-DD HH:MM in the injected zone (+0 and +5:30 cases) | UTC shown |
+| `slp3_unopenable_items_hidden` | A Create draft and an item of item kind 9 open the draft directly, no list; two Create drafts and a kind-9 item list two rows; only kind-9 items give T14 and no file open; a save keeps the kind-9 item's records byte-identical | a row or a count for an item this build cannot open, or that item dropped at save |
+| `slp3_empty_list_after_last_delete` | Deleting the only listed draft leaves the list with no rows and Go back, and the file open; after Go back, opening the file gives T14 | a list that closes itself, a row left, or the file deleted |
+| `slp3_name_follows_entry` | A draft first saved 2026-11-07 with Build my own reads "Build my own, started 2026-11-07"; after choose_preset(P) and a save it reads "<P>, started 2026-11-07"; a draft saved with no preset reads "Create draft, started <date>"; a name not ending ", started YYYY-MM-DD" is unchanged by a save | a stale entry in the name, a changed date, or a name made from nothing |
 | `slp3_gui_list_screen` | The list screen shows rows with Open, Delete only on drafts, and Go back that closes the file | a list the keyboard cannot reach |
 | `slp3_gui_close_button` | With a file open the header shows Close right of Save | Close shown with no file |
 
@@ -580,6 +576,8 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl5_after_mint_question` | SL-14 row | a question that forgets the armed close question |
 | `slp5_kit_notes_record` | The kit-notes record (0x0009, tier 2) holds exactly the text that Save as text file writes, byte for byte | a record rebuilt from other state |
 | `slp5_gui_t24_save` | T24's Save is the first-save flow for a finished setup; the file then holds the finished setup, kit notes and digest | T24 saving the draft |
+| `slp5_gui_mint_with_restore_open` | With a file open and a Restore draft the open item: no T23 above Mint; after Mint no T24 and Create's save line reads T8b; Close then leaves the file holding a finished setup with the card, digest and kit notes and no 0x0002 record; closing the window asks no card question | T24 with a file open, the Minted work saved as a Create draft, or a card question once it is in the file |
+| `slp5_gui_header_save_after_not_now` | After a Mint with no file and Not now, the header Save opens the Save dialog; after it succeeds the file's one item is a finished setup with the card, digest and kit notes and no 0x0002 record, the save line reads T2, and closing asks no card question | a Create draft written, or the card still counted unsaved |
 
 **P6**
 
@@ -631,7 +629,7 @@ VECTOR P1a argon2id RFC9106-section-5.3 0d640df58d78766c08c037a34a8b53c9d01ef045
 VECTOR P1a xchacha20poly1305 draft-irtf-cfrg-xchacha-03-appendix-A.1 c0875924c1c7987947deafd8780acf49
 SLOTS 0:1 47:48 48:1 95:48 18446744073709551615:16 72623859790382856:25
 BENCH view save_file slp1_kdf_benchmark
-KDF_FROZEN pending STOP-1
+KDF_FROZEN pending
 
 Sources run at plan time: RFC 9106 section 5.3 "Argon2id Test Vectors" (Argon2id, version number 19 = 0x13: 32 KiB, 3 passes, 4 lanes,
 tag length 32; password 32 bytes of 0x01, salt 16 of 0x02, secret 8 of 0x03, associated data 12 of 0x04) and draft-irtf-cfrg-xchacha-03
@@ -683,6 +681,11 @@ ERRATA SL-E14 P4
 GONE SL-E14 design/SPEC_ui_refugium_wallet.md and stores nothing but the scan record
 ERRATA SL-E15 P1d
 MANUAL SL-E15 P1d
+ERRATA SL-E16 P1d
+GONE SL-E16 design/IMPLEMENTATION_PLAN_mr_gui_v1.md A5 names the slowest supported machine and an upper bound for one unlock there
+EDIT SL-E16 P1d design/IMPLEMENTATION_PLAN_mr_gui_v1.md A5a raises the passes until one unlock of the release build takes at least 1 s on the reference machine
+ERRATA SL-E17 P3
+MANUAL SL-E17 P3
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 
@@ -700,7 +703,7 @@ checks each group's GONE lines). `saveload-crates` is closed by P1a for the P1 c
 and the gate checks it (CRATE line). `saveload-draft-schema` is closed by P1b for Create; P4's GREEN
 fixes the Restore draft (D-10).
 
-DISP saveload-spec-r1-m4 apply P1b T14 shows in the dialog's message line and the dialog stays open (D-8); the zero-item file waits on STOP-2
+DISP saveload-spec-r1-m4 apply P1b T14 shows in the dialog's message line and the dialog stays open (D-8); the zero-item file keeps an empty list (D-15, row slp3_empty_list_after_last_delete)
 DISP saveload-spec-r1-m5 apply P1a each save rewrites the open item's saved-at (row slp1_saved_at_rewritten)
 DISP saveload-spec-r1-m6 apply P1a an authenticated body that does not parse is T13 (D-8; row slp1_body_parse_outcomes)
 DISP saveload-spec-r1-m7 apply P1b an unknown schema or network is T14 (D-6; row slp1_draft_schema_refusals)
@@ -709,7 +712,7 @@ DISP saveload-spec-r1-m12 apply P1d errata folded by clause (D-12)
 DISP saveload-spec-r1-m14 apply P3 a save rewrites only the open item's records (row slp3_save_keeps_other_items)
 DISP saveload-spec-r1-m15 apply P1b rows for T4, T9, T10, T21, the highest step below, folder creation and T20 by missing file or size
 DISP saveload-spec-r1-m16 apply P1a size check before any read (row slp1_open_size_check_first)
-DISP saveload-spec-r3-m6 apply P1b the T14 row (slp1_t14_no_create_draft); the unknown-kind list rule waits on STOP-2
+DISP saveload-spec-r3-m6 apply P1b the T14 row (slp1_t14_no_create_draft); an item kind this build does not open is kept and not listed (SL-E17, row slp3_unopenable_items_hidden)
 DISP saveload-spec-r3-m7 apply P1c the w38_xvfb constants and the Save label (CONST lines)
 DISP saveload-spec-r1-m1 park architect: spec fold before P1a (the two-window creation race; the T11 text in the Save dialog)
 DISP saveload-spec-r1-m2 park architect: spec fold before P1a (read-only folder remedy)
@@ -717,14 +720,14 @@ DISP saveload-spec-r1-m3 park architect: spec fold before P1a (lock file left by
 DISP saveload-spec-r1-m8 park architect: spec fold before P1c (the 2 s bound on slow media; the test uses a local folder)
 DISP saveload-spec-r1-m9 park wording review (with saveload-add-to-existing-file)
 DISP saveload-spec-r1-m13 park wording review (the both-screens close question text, P4)
-DISP saveload-spec-r1-n2 park architect: STOP-2 before P3
+DISP saveload-spec-r1-n2 apply P3 the name follows the entry (D-16; row slp3_name_follows_entry)
 DISP saveload-spec-r2-m3 park architect: spec fold before P1b (case and path forms of the reserved-name check)
 DISP saveload-spec-r2-m4 park architect: spec fold before P1a (a foreign name.tmp at a first save)
 DISP saveload-spec-r2-m5 park architect: spec fold before P1c (the close-time failure text on the start screen)
 DISP saveload-spec-r2-m6 park Brian (take up only if a walk asks for it)
 DISP saveload-spec-r3-m1 park architect: spec fold before P1b (compare slot 0's body nonce on save)
-DISP saveload-spec-r3-m3 park architect: STOP-3 before P5
-DISP saveload-spec-r3-m4 park architect: STOP-3 before P5
+DISP saveload-spec-r3-m3 apply P5 the Minted work is saved as a finished setup when Close ends Restore's item (D-17; row slp5_gui_mint_with_restore_open)
+DISP saveload-spec-r3-m4 apply P5 the header Save after Not now is T24's Save (D-18; row slp5_gui_header_save_after_not_now)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
 DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)
@@ -746,7 +749,7 @@ unit to have a line, every line to match a unit, and every index row to be used 
 | 1 | saveload-spec-ui-pointer | P1d: EDIT SL-18-1 |
 | 2 | saveload-errata-fold | P1d (and P2, P4, P5 clauses): ERRATA lines |
 | 3 | saveload-crates | P1a (P7 adds zxcvbn): CRATE lines |
-| 4 | saveload-kdf-benchmark | P1d: BENCH and KDF_FROZEN lines; blocked on STOP-1 |
+| 4 | saveload-kdf-benchmark | P1d: BENCH and KDF_FROZEN lines; the freeze is P1d's last commit |
 | 5 | saveload-fuzz-target | P1d: `fuzz/fuzz_targets/save_body.rs` exists; root manifest excludes `fuzz` |
 | 6 | saveload-draft-schema | P1b (Create), P4 (Restore): D-5, D-6, D-10 |
 | 7 | saveload-residual-writes | P1d (SPEC_ui sentence, D-14) and P1c row `slp1_residual_writes_named` |
@@ -784,7 +787,7 @@ lines and the spec gate's TRACE sentences; wording (SL-19 goes to the wording re
 and spoken text on screen; the `fuzz/` crate's compile (it needs nightly and the network; CI does not build
 it); the xvfb, regtest and Windows jobs (CI on the head, `gh workflow run ci.yml --ref <branch>`); the
 mutation gate and planted-mutant runs (the build report lists them); zxcvbn scores (D-11, found at P7); the
-slowest-machine benchmark itself (STOP-1); the toolkit manual and mnemonic-refugium (untouched); that a
+reference-machine benchmark itself (its numbers are in the KDF_FROZEN line); the toolkit manual and mnemonic-refugium (untouched); that a
 RED row would also fail for the wrong implementation named in its "Catches" cell (the phase review reads those).
 
 ## Defects found at plan time (author's list, to the controller)
@@ -793,5 +796,4 @@ RED row would also fail for the wrong implementation named in its "Catches" cell
   by P1d (and S5, Preset and S6) shift those lines, so the unpinned spec gate goes red once any cited file
   changes. `scripts/spec-saveload-gate.sh` gains an optional `SL_BASE_REV` that reads those cites at one
   revision; the plan gate sets it to the sha this plan was written at. The spec itself is unchanged.
-- SL-18 item 4 and the "slowest supported machine" (STOP-1) and the three phase-3 and phase-5 points (STOP-2,
-  STOP-3) are undecided by the spec and its rulings.
+- SL-18 item 4 and three phase-3 and phase-5 points were undecided; ruled in design/agent-reports/architect-saveload-plan-stops.md (SL-E16, SL-E17, D-15 to D-18).

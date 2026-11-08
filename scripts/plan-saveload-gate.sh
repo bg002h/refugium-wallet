@@ -19,7 +19,7 @@
 # It does NOT cover: that a row's expected output is what the spec means beyond the QUOTE lines and the
 # spec gate's TRACE sentences; wording (SL-19 goes to the wording review); layout, focus order, spoken text;
 # the fuzz crate's compile (needs nightly and the network); the xvfb, regtest and Windows jobs (CI on the
-# head); the mutation gate and planted-mutant runs; zxcvbn scores; the slowest-machine KDF benchmark; the
+# head); the mutation gate and planted-mutant runs; zxcvbn scores; the reference-machine KDF benchmark; the
 # toolkit manual and mnemonic-refugium; that a RED row also fails for the wrong implementation named in
 # its "Catches" cell (the phase review reads those).
 set -uo pipefail
@@ -73,6 +73,7 @@ part_static() {
   sed 's/^\(QUOTE [^ ]* \).*/\1This sentence is not in the spec./;t;' "$PLAN" > "$w/plan-quote"
   sed 's/^\(SLOTS [^ :]*\):[0-9]*/\1:99/' "$PLAN" > "$w/plan-slots"
   grep -v '^ERRATA SL-E3 ' "$PLAN" > "$w/plan-errata"
+  sed 's/^KDF_FROZEN .*/KDF_FROZEN m_kib=262144 passes=2 lanes=1 machine=x/' "$PLAN" > "$w/plan-kdf"
   prove() { # label expected-text env...
     local label=$1 want=$2; shift 2
     local o; o=$(env "$@" python3 -I scripts/plan-saveload-check.py 2>&1); local rc=$?
@@ -90,6 +91,7 @@ part_static() {
   prove "QUOTE not in the spec" "not in the spec" PLAN="$w/plan-quote"
   prove "wrong SLOTS" "SLOTS" PLAN="$w/plan-slots"
   prove "removed ERRATA line" "ERRATA lines differ" PLAN="$w/plan-errata"
+  prove "KDF below the floor" "KDF_FROZEN line is neither" PLAN="$w/plan-kdf"
 }
 
 part_build() {
