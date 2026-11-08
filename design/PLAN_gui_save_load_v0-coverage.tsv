@@ -110,6 +110,9 @@ SL-16	Standing rule, secret conflicts warned | Y	SL-E15,slp1_secrets_zeroize_on_
 SL-16	Architect plan STOP 1, reference machine | Yes: SL-E16 |	SL-E16,slp1_kdf_frozen_values
 SL-16	Architect plan STOP 2, items this build cannot open | Yes: SL-E17 |	SL-E17,slp3_unopenable_items_hidden
 SL-16	Architect plan STOP 2 and STOP 3, D-15 to D-18 | No spec text affected |	slp3_empty_list_after_last_delete,slp3_name_follows_entry,slp5_gui_mint_with_restore_open,slp5_gui_header_save_after_not_now
+SL-16	Architect plan r1 I-5, four parked minors | Yes: SL-E18 |	SL-E18,slp1_save_dialog_check_order,sl1_autosave,sl1_reserved_name_refused,sl1_file_changed
+SL-16	Architect plan r1 I-5, r1-m2, r1-m3, r2-m4, r2-m5 | No spec text affected |	NOT:parked or closed by the DISP lines, no spec text
+SL-16	Architect plan r1 I-6, close question from phase 5 | Yes: SL-E19 |	SL-E19,sl1_close_question,sl3_close_card_question
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points

@@ -3431,7 +3431,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 phase 1
+- Owning phase: wording review (saveload-wording-review)
 - Source: design/agent-reports/review-saveload-spec-r1.md M-2
 - Owed: A valid save file in a read-only folder (write-protected stick, backup browser) cannot be opened, since `<name>.lock` cannot be created; it fails closed with T19 and the OS error but no remedy. Decide a remedy (T19 names copying the file to a writable folder, a wording-review item) or an unlocked read-only open.
 
@@ -3439,7 +3439,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 phase 1
+- Owning phase: after save/load v0
 - Source: design/agent-reports/review-saveload-spec-r1.md M-3; design/agent-reports/architect-saveload-spec-r1-fold.md
 - Owed: Open creates `<name>.lock` beside any file the holder points at (a wrong pick, a random file) and never deletes it; and Open of `scan-records` in the app-data folder takes the scan record's own lock while it tries. Decide whether a failed Open removes a lock file it created, and whether Open also refuses T6b's reserved names.
 
@@ -3566,16 +3566,17 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r2-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r2.md M-4
 - Owed: A first Save to `<name>` truncates a foreign file `<name>.tmp` already beside it (§SL-2 writes `<name>.tmp` with a plain create). Decide whether a first save refuses while `<name>.tmp` exists (T6 or T6b; a new text goes on the wording list) or keeps the plain create; a later save may still replace a `.tmp` its own crash left.
+- Closed: architect-saveload-plan-r1 I-5: the plain create stays; a `<name>.tmp` beside a name with no file is this save's own crash leftover.
 
 ## saveload-spec-r2-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 phase 1
+- Owning phase: wording review (saveload-wording-review)
 - Source: design/agent-reports/review-saveload-spec-r2.md M-5
 - Owed: When the window closes while the open item's screen is not shown (the holder on the start screen) and the close-time save fails, the failure's text goes to a save line that is not visible; T15 still asks, so nothing is lost silently, but the holder does not see why. Decide whether the close question shows the failure's text (a wording-review item) or the window shows the item's screen first.
 
