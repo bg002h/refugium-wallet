@@ -3902,7 +3902,11 @@ impl CreateModel {
                 .map(|s| self.seat_letter(s))
                 .collect(),
         };
-        let mut k = kits::read(plate_lines, &ctx);
+        let mut k = if self.entry == Entry::BuildMyOwn {
+            kits::read_owning_extras(plate_lines, &ctx)
+        } else {
+            kits::read(plate_lines, &ctx)
+        };
         // S6-4: the Creator's kit card, when its `ms1 plates:` line lists both letters.
         if let Some((Some(main), Some(emergency))) = m.creator_letters
             && let Some(card) = k

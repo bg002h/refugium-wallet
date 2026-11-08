@@ -1469,5 +1469,14 @@ fn s6_kit_page_on_screen() {
         "a disabled per-kit button opened the dialog"
     );
     assert_eq!(sc.made_jobs().len(), jobs);
+    // The callback itself refuses while a consent waits (the screen's disabled button may not reach it).
+    for card in 0..cards.len() as i32 {
+        b.invoke_open_kit_save(card);
+    }
+    settle(&app);
+    assert!(
+        !b.get_save_open(),
+        "open-kit-save opened the dialog while a consent waits"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }

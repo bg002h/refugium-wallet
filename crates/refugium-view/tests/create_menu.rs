@@ -6570,3 +6570,80 @@ fn s6_kit_save_writes_notes() {
     assert!(!home.join("h.txt").exists());
     assert_eq!(m2.kit_save_label(0), SAVED_KIT, "the saved label stays");
 }
+
+#[test]
+fn s6_creator_only_kit_save_holds_extra_plates() {
+    // S6-6 (S6-E11): on a Creator-only set mr mints extra plates stored with the
+    // creator's copy of a seed; the Creator's kit notes (shown and saved) hold mr's
+    // extra-plate lines, in mr's order, and "Show mr's other plate lines" no longer does.
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    set_wait(&mut m, em, "61215");
+    letters(&mut m, &[(creator_seed(a), 'B'), (emerg(a), 'F')]);
+    let (m, _) = minted_cards(m);
+    let text = m.kit_save_text(0).expect("Alice's kit");
+    let want = [
+        "extra plate, set ",
+        "extra mk1 plate for seat @0 (seed B): store it with the creator's copy of seed F's ms1 plate",
+        "extra plate, set ",
+        "extra mk1 plate for seat @1 (seed F): store it with the creator's copy of seed B's ms1 plate",
+        "for seed B: run `mr verify",
+        "for seed F: run `mr verify",
+        "extra plate for seat @0: `mk encode",
+        "extra plate for seat @1: `mk encode",
+    ];
+    let lines: Vec<&str> = text.lines().collect();
+    let mut at = 0;
+    for w in want {
+        let i = lines[at..]
+            .iter()
+            .position(|l| l.starts_with(w))
+            .unwrap_or_else(|| panic!("Alice's kit notes lack {w:?} (in mr's order)"));
+        at += i + 1;
+    }
+    let s = m.step5().expect("Minted");
+    assert_eq!(
+        s.cards[0]
+            .notes
+            .iter()
+            .map(|l| format!("{l}\n"))
+            .collect::<String>(),
+        text
+    );
+    for l in &s.other_lines {
+        assert!(
+            !(l.starts_with("extra plate")
+                || l.starts_with("extra mk1 plate for seat ")
+                || l.starts_with("for seed ")),
+            "mr's other plate lines still hold {l:?}"
+        );
+    }
+    assert!(
+        s.other_lines
+            .iter()
+            .any(|l| l == "0 kit mk1 plates + 2 extra plates")
+    );
+    // The preset entry's reader (`kits::read`) keeps them in `other_lines` (S6-0: preset unchanged).
+    use refugium_view::create::kits::{KitContext, read};
+    let ctx = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        seat_names: vec!["Alice".to_owned(), "Alice's emergency key".to_owned()],
+        seat_letters: vec![Some('B'), Some('F')],
+    };
+    let k = read(&kit_lines(&m), &ctx);
+    assert!(
+        k.other_lines
+            .iter()
+            .any(|l| l.starts_with("for seed B: run `mr verify")),
+        "{:?}",
+        k.other_lines
+    );
+    assert!(
+        !k.cards[0]
+            .notes
+            .iter()
+            .any(|l| l.starts_with("extra ") || l.starts_with("for seed "))
+    );
+}

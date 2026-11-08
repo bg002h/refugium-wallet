@@ -18,7 +18,7 @@ Checks:
     fenced block) has a line whose quote occurs in it; each quote occurs exactly once in the
     spec; each row is an index row, `existing:<fn>`, `GATE:<id>` (an mr-row, verify-row or
     mr-cmd id of the spec, or `walk-texts`) or `NOT:<owner>`; every S6-11 test is used;
-    S6-12 items 1..8 and S6-10 errata E1..E10 each have a plan line (`ITEM n ...`,
+    S6-12 items 1..8 and S6-10 errata E1..E11 each have a plan line (`ITEM n ...`,
     `ERRATUM S6-En ...`);
  5. every `## s6-` FOLLOWUPS entry has a `DISP <name> <applied|parked|closed|moot> ...` line
     in the plan, and every DISP line names an entry (or the one S0 files);
@@ -112,8 +112,8 @@ for m in re.finditer(r"^\| (mr-gui )?(s6_[a-z_0-9]+) \|", new_part, re.M):
     new.append(("gui" if m.group(1) else "view", m.group(2)))
 if len(existing) != 3:
     fail(f"spec S6-11 existing table has {len(existing)} tests, expected 3")
-if len(new) != 9:
-    fail(f"spec S6-11 new table has {len(new)} tests, expected 9")
+if len(new) != 10:
+    fail(f"spec S6-11 new table has {len(new)} tests, expected 10")
 
 # ---- 1. row index -------------------------------------------------------------------------
 idx = {}
@@ -244,7 +244,7 @@ for n in sorted(need - rows_used):
 for k in range(1, 9):
     if not re.search(rf"^ITEM {k} \S+", plan, re.M):
         fail(f"no `ITEM {k}` line (S6-12 item {k})")
-for k in range(1, 11):
+for k in range(1, 12):
     if not re.search(rf"^ERRATUM S6-E{k} \S+", plan, re.M):
         fail(f"no `ERRATUM S6-E{k}` line (S6-10)")
 

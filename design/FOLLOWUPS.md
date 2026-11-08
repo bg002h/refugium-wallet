@@ -2807,10 +2807,10 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-wording-review
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: closed (mnemonic-refugium PR 161, merge 240b4235: S6-W1 to S6-W5 in design/WORDING_REVIEW.md@240b4235:L2349)
+- Status: open
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
-- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
-- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14); S6-W6 design/agent-reports/review-w14s2-s6-spec-r3.md M-7 (FOLLOWUPS s6-spec-r3-m7); S6-W7 design/agent-reports/whole-diff-s6-s1.md M-1 (ruling architect-s6-wholediff-i1.md Q3, number architect-s6-fold-stops.md STOP 1)
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout). S6-W1 to S6-W5 landed (mnemonic-refugium PR 161, merge 240b4235: design/WORDING_REVIEW.md@240b4235:L2349). Still owed, the coordinator adds them at the S6 landing: S6-W6 Build my own's step 5 "Keep a copy" text ends "Each holder needs their own kit's part (step 5 shows which)." but its kits are on step 6 (FOLLOWUPS s6-spec-r3-m7; plan S6-W6). S6-W7 S6-T2's "A person's kit lets them recover what their own spending paths reach." (§S6-2, Brian's walk-ruled words, K1) overstates an Executor-mode heir's kit (one seed plate; mr's notes say "this kit alone cannot find this set's funds: the card is with executor helper1" in probe heir-m15d) and the Executor's kit (it signs nothing); the card's no-card line corrects it on the same page, so it fails closed; not changed in S6.
 
 ## s6-preset-kit-save
 
@@ -4200,3 +4200,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 7, §S6-3, S6-E7 (walk K2)
 - Owed: SPEC_ui §8.3 gets, directly under the no-card line, the bullet: on Build my own, when the row whose token mr's `card: none` line names has more than one kit, the line (hint role) "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)."; texts.rs gets `NO_CARD_LINE_EXECUTOR_KIT` holding it, listed in WALK2_PR3_SPEC.
+
+## s6-kit-save-target-key
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: the next phase that touches create_round.rs
+- Source: design/agent-reports/whole-diff-s6-s1.md M-2; ruling design/agent-reports/architect-s6-wholediff-i1.md Q2
+- Owed: `SaveTarget::Kit(usize)` (create_round.rs:62-66, :473) binds an open kit dialog to a card index that is resolved again at save time. No path reached today changes the kit order while a dialog is open (a stale Mint result is dropped by the generation check; every input change clears the card; mr orders kits by `--role` order), so it is Minor. Fix: `SaveTarget::Kit { token: String, role: String }`; `save_kit` finds the card by (token, role) and returns `NothingToSave` when none.
+
+## s6-whole-diff-s1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s1.md N-1
+- Owed: mod.rs:3698-3725 `kit_card` runs `step5()` (two `kits::read` passes plus the emergency-line pass) on every call; `refresh` calls it three times per card (`kit_save_text`, `kit_save_label`, `kit_saved_to`).
+
+## s6-whole-diff-s1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s1.md N-2
+- Owed: the installed `mr` is `0.1.0-alpha.1 (08b6ccb7)`, not the spec's Pins `93643997`; the s6 gate does not check the version. The GUI's notes come from mr-codec 93643997 (Cargo.lock); every kit's `mr verify MR1_CARD --network signet --digest <d>` still passed on 08b6ccb7 for all 15 kits of the five probe sets.
+
+## s6-whole-diff-s2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s2.md M1
+- Owed: the test `s6_kit_page_on_screen` leg (e) comment and spec row (e) say "ignores clicks", but its accessible-action clicks never exercise the Rust guard; the I1 leg (`invoke_open_kit_save`) of the same fold does.
+
+## s6-whole-diff-s2-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s2.md N1
+- Owed: `s6_kit_page_on_screen` uses `cards.len() as i32`; a harmless cast.

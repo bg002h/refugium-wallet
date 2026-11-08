@@ -72,7 +72,8 @@ shows" items 1 to 6 as they are, at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d1
 3. The kit cards (item 2), with §S6-3's titles, §S6-4's line on the Creator's kit card,
    §S6-6's per-kit Save and its saved state.
 4. The mk1 note, the closing checklist sentence and its disclosure, and "Show mr's other
-   plate lines" (items 3 to 5, unchanged).
+   plate lines" (items 3 to 5, unchanged but for §S6-6's extra-plate lines, which move to the
+   Creator's kit card).
 5. Item 6's note, "Create ends here in this version: engraving, the closing sitting, signer
    registration and the first address are not part of it." (unchanged).
 6. §S6-7's closing line.
@@ -233,6 +234,17 @@ exactly what "Show this kit's notes" shows: the kit's lines, then the later plat
 belong to it, in mr's order, each ended by a line break, as UTF-8 (whole-file Save's
 form). A plain "Kit" card gets the button too, under its block (it has no "Show this kit's
 notes"); its file name comes from its header line the same way, and it writes its block.
+
+**Extra plates go with the Creator's kit (S6-E11).** When mr mints extra plates (the
+Creator's kit lists every seed; row S6-M10), it stores each with the creator's copy of
+another seed. On Build my own, a plate line that belongs to no kit by §8.3's "Reading a
+kit" and begins `extra plate` (the label `extra plate, set …` and the engrave command
+`extra plate for seat @<j>: …`), `extra mk1 plate for seat ` (where to store it) or
+`for seed ` (its `mr verify` check) belongs to the kit whose header is `kit <token>
+(creator):`, in mr's order among that kit's later lines. So the Creator's kit card shows
+these lines, its Save writes them, and "Show mr's other plate lines" does not hold them.
+The card's "<n> plates" and count line are unchanged (mr's kit line is `mk1 plates: none`;
+"Plates to engrave" counts the extra plates, as today).
 
 After a successful per-kit save, that card's button reads
 
@@ -458,6 +470,26 @@ out kit heir2 (helper):
 out mk1 plates: seats @0, @1, @2
 ```
 
+```mr-row S6-M10 a Creator who holds every seed: mr mints extra plates, each stored with the creator's copy of another seed (§S6-6)
+seats bacon flag
+role creator=creator:B,F
+shape
+template wsh(or_i(pk(@0),and_v(v:pkh(@1),older(61215))))
+slots none
+name Vault
+exit 0
+out kit creator (creator):
+out ms1 plates: seed B, seed F
+out 0 kit mk1 plates + 2 extra plates
+out~ extra plate, set 
+out~ extra mk1 plate for seat @0 (seed B): store it with the creator's copy of seed F's ms1 plate
+out~ extra mk1 plate for seat @1 (seed F): store it with the creator's copy of seed B's ms1 plate
+out~ for seed B: run `mr verify MR1_CARD --network signet --seeds "SEED_F" --keys
+out~ for seed F: run `mr verify MR1_CARD --network signet --seeds "SEED_B" --keys
+out~ extra plate for seat @0: `mk encode
+out~ extra plate for seat @1: `mk encode
+```
+
 `verify-row` blocks take the card and the creator kit's digest from an `mr-row`'s stdout
 (the indented `mr1` chunk lines after `card (<n> chunks):`, and the digest of the creator
 kit's `` `mr verify MR1_CARD --network signet --digest <d>` ``), run that command with the
@@ -500,6 +532,8 @@ One line each: the text, the ruling, why (Brian's words).
 The staging file and the walk ledger (W67's class line) are on another branch; their fold
 is a FOLLOWUPS line (§S6-12 item 4).
 
+- **S6-E11 (whole-diff s1 I-1).** SPEC_ui §8.3's item 5, "While some plate line belongs to no kit card, "Show mr's other plate lines"" (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5102 "While some plate line belongs to no kit card"): on Build my own, mr's extra-plate lines belong to the Creator's kit card (§S6-6), so that disclosure no longer holds them. Why: S6-T8 says "The kit notes name the exact commands", and on a set where mr mints extra plates the Creator's saved kit notes held no command to engrave or check them (architect-s6-wholediff-i1.md).
+
 ## S6-11 Tests
 
 **Existing tests that change** (the gate checks each name exists):
@@ -532,6 +566,7 @@ every kit:
 | s6_emergency_plate_line | §S6-4: S6-T4 on Alice's card only, after the count line, in its spoken description; with letters C and K picked at step 4 it reads "Keep seed plate K in a different place from seed plate C; …"; none with no emergency key; none when Alice's only seed is the emergency key (row S6-M08's setup) |
 | s6_sealing_follows_heir | §S6-5: an Heir row untouched sends `heir-card <token>=sealed` and its card has the bag; a Co-signer on a Decaying multisig (row S6-M04's setup) gets no bag |
 | s6_kit_save_writes_notes | §S6-6: a per-kit save writes the card's notes lines, each ended by `\n`, to the path given; the dialog starts at `kit-notes-<set id>-cosigner1-heir.txt` for Bob's Heir kit and `kit-notes-<set id>-creator.txt` for Alice's; after it the button reads S6-T7 and the card shows "Saved to <path>."; the to-do save line, the close question, the whole-file label and `saved_to()` (step 5's and step 6's whole-file "Saved to" line) are unchanged; disabled with the whole-file reason, keeping its label, while a consent waits; a Mint giving another card restores "Save this kit's notes" and drops the card's "Saved to" line, a Mint giving the same card keeps both; a plain "Kit" card's button starts at its header's token and writes its block |
+| s6_creator_only_kit_save_holds_extra_plates | §S6-6 (S6-E11): a Creator-only set (Alice alone, a Multisig path and an Emergency key path at 61215 blocks, letters B and F): Alice's `kit_save_text(0)` holds, in mr's order, the two `extra plate, set ` labels, `extra mk1 plate for seat @0 (seed B): store it with the creator's copy of seed F's ms1 plate`, the same for @1 with B, ``for seed B: run `mr verify``, ``for seed F: run `mr verify``, ``extra plate for seat @0: `mk encode`` and the same for @1; it equals her card's notes; no line of `other_lines` begins `extra plate`, `extra mk1 plate for seat ` or `for seed `, and `other_lines` still holds `0 kit mk1 plates + 2 extra plates`; `kits::read` (the preset entry's) keeps them in `other_lines` |
 | s6_whole_save_saved_state | §S6-6: before a save "Save as text file…"; after a whole-file save, step 5's and step 6's buttons read S6-T5, still enabled; a failed save leaves the label; a Mint giving another card restores "Save as text file…"; a Mint giving the same card keeps S6-T5; the preset entry's label after a save stays "Save as text file…" |
 | s6_closing_line | §S6-7: S6-T8 once on step 6, after item 6's note and before "Saved to <path>." |
 | mr-gui s6_kit_page_on_screen | §S6-1 to §S6-7 drawn: the title, both buttons in each card's notes row, the K3 line; pressing a card's "Save this kit's notes" opens the save dialog at that kit's name; after a save the button is found by the accessible label "Saved. Save again"; with that card's notes open, its "Saved to" line lies below its buttons row and above the notes block; while a consent waits, no card shows a reason line and each per-kit button's accessible description is the bar's reason |

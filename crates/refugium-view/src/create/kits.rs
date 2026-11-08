@@ -168,6 +168,13 @@ fn owners(line: &str, kits: &[(&str, &str)]) -> Vec<usize> {
         .collect()
 }
 
+/// mr's extra-plate lines (S6-E11): the label, the place, the check and the engrave command.
+fn extra_line(line: &str) -> bool {
+    line.starts_with("extra plate")
+        || line.starts_with("extra mk1 plate for seat ")
+        || line.starts_with("for seed ")
+}
+
 /// mr's `<k> kit mk1 plates + <e> extra plates` line: `<e>`.
 fn extra_plates(line: &str) -> Option<u64> {
     let (left, right) = line.split_once(" + ")?;
@@ -205,6 +212,17 @@ fn kind_part(one: &str, many: &str, items: &[String]) -> Option<String> {
 /// to no kit; and the total, when every kit reads so and mr's total line is
 /// there.
 pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
+    read_with(plate_lines, ctx, false)
+}
+
+/// Build my own (S6-6, S6-E11): [`read`], with mr's extra-plate lines (the
+/// ones no kit owns by §8.3 "Reading a kit") given to the `(creator)` kit, in
+/// mr's order, in place of `other_lines`.
+pub fn read_owning_extras(plate_lines: &[String], ctx: &KitContext) -> Kits {
+    read_with(plate_lines, ctx, true)
+}
+
+fn read_with(plate_lines: &[String], ctx: &KitContext, extras_to_creator: bool) -> Kits {
     // The kits' own lines.
     let mut blocks: Vec<(String, String, Vec<String>)> = Vec::new();
     let mut rest: Vec<&String> = Vec::new();
@@ -229,10 +247,14 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
         .collect();
     let mut later: Vec<Vec<String>> = vec![Vec::new(); blocks.len()];
     let mut other_lines = Vec::new();
+    let creator = kits.iter().position(|(_, r)| *r == "creator");
     for line in rest {
         let own = owners(line, &kits);
         if own.is_empty() {
-            other_lines.push(line.clone());
+            match creator.filter(|_| extras_to_creator && extra_line(line)) {
+                Some(c) => later[c].push(line.clone()),
+                None => other_lines.push(line.clone()),
+            }
         }
         for k in own {
             later[k].push(line.clone());
