@@ -296,7 +296,7 @@ fn minted(app: &AppWindow) {
 
 /// The first Save through the header Save and the dialog.
 fn first_save(app: &AppWindow, path: &Path) {
-    press_id(app, "CreateScreen::header-save");
+    press_id(app, "StartFlowHeader::header-save");
     field(app, "Save to").set_accessible_value(path.display().to_string());
     field(app, "Password, hidden").set_accessible_value(PW);
     field(app, "Password again, hidden").set_accessible_value(PW);
@@ -509,7 +509,7 @@ fn slp1_gui_save_flow() {
     fill_steps_1_and_2(&app);
     // The save line before any save.
     assert!(has_label(&app, texts::T1));
-    press_id(&app, "CreateScreen::header-save");
+    press_id(&app, "StartFlowHeader::header-save");
     // The accessible names, and no value in the password fields.
     let pw = field(&app, "Password, hidden");
     let again = field(&app, "Password again, hidden");
@@ -614,7 +614,7 @@ fn slp1_gui_save_label_disambiguated() {
         "the header Save opened its dialog"
     );
     // The header Save is the other button.
-    press_id(&app, "CreateScreen::header-save");
+    press_id(&app, "StartFlowHeader::header-save");
     assert!(has_field(&app, "Password, hidden"), "no Save dialog");
 }
 
