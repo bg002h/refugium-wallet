@@ -2742,12 +2742,13 @@ impl CreateModel {
     pub fn page_intro(&self, n: u8) -> &'static str {
         let i = usize::from(n).wrapping_sub(1);
         if self.entry == Entry::BuildMyOwn {
-            // Steps 4 to 6 keep today's step 3 to 5 intros (S4-2).
+            // Step 4 keeps today's step 3 intro (S4-2); step 6's is S6-T2 (S6-2).
             return match n {
                 2 => menu::BMO_INTRO_2,
                 3 => menu::BMO_INTRO_3,
                 5 => menu::BMO_INTRO_5,
-                4 | 6 => PAGE_INTROS[i - 1],
+                6 => menu::BMO_INTRO_6,
+                4 => PAGE_INTROS[i - 1],
                 1 => PAGE_INTROS[0],
                 _ => "",
             };

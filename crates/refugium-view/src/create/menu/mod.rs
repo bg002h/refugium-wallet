@@ -41,7 +41,7 @@ pub const BMO_STEP_TITLES: [&str; 10] = [
     "Refuges",
     "Seeds and keys",
     "Check and mint",
-    "Plate plan",
+    "Backup kits",
     "Engrave",
     "Closing sitting",
     "Register signers",
@@ -55,7 +55,7 @@ pub const BMO_PAGE_TITLES: [&str; 6] = [
     "What goes in each refuge?",
     "Bring each seat's public key",
     "Check, then mint the card",
-    "What each kit gets",
+    "Backup kits",
 ];
 
 /// Step 2's instruction (S4-3), in place of today's.
@@ -82,6 +82,9 @@ current preset's names, in seat order, joined by ', '> at step 4: paste each aga
 /// Mint's gate reason while the other-cards tick is unticked (S4-7 "Inherited texts").
 pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
     "Mint waits for your answer about other cards (step 4).";
+
+/// Step 6's intro (S6-T2, walk K1).
+pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
 
 /// The kicker (S4-2): "STEP <n in Roman> OF X".
 pub const BMO_KICKER: &str = "STEP <n in Roman> OF X";
