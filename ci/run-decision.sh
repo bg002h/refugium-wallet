@@ -120,6 +120,8 @@ CODE_DOCS=(
   design/SPEC_w14s2_s4_create.md
   # Read by scripts/s5-spec-gate.sh (not run by CI).
   design/SPEC_w14s2_s5_seeds.md
+  # Read by scripts/s6-spec-gate.sh (not run by CI).
+  design/SPEC_w14s2_s6_kits.md
   # Run by scripts/plan-gate-d23.sh (not run by CI).
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).
