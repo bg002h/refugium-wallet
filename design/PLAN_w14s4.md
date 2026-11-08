@@ -183,6 +183,7 @@ DISP w14s4-plan-r3-m2 parked W-14 s4 build (Cargo.lock refresh command not print
 DISP w14s4-plan-r3-m3 parked W-14 s4 build (only static command printed; MR and MR_BUILD_REV exports unstated)
 DISP w14s4-plan-r3-m4 parked W-14 s4 build (each_filter hides checker errors; build mode can pass with zero filters)
 DISP w14s4-plan-r3-n1 parked W-14 s4 build (tempfile-style directory could read as adding tempfile crate)
+DISP w14s4-plan-r3-i1-code-docs closed GREEN B7 (gate `green` step `rw-code-docs` PASS; policy job green)
 
 ## Rows
 
