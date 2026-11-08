@@ -120,6 +120,8 @@ CODE_DOCS=(
   design/SPEC_w14s2_s4_create.md
   # Read by scripts/s5-spec-gate.sh (not run by CI).
   design/SPEC_w14s2_s5_seeds.md
+  # Read by scripts/spec-saveload-gate.sh (not run by CI).
+  design/SPEC_gui_save_load_v0.md
   # Read by scripts/preset-spec-gate.sh (not run by CI).
   design/SPEC_preset_multi_role.md
   # Read by scripts/s6-spec-gate.sh (not run by CI).
