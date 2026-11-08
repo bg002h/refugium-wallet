@@ -6387,3 +6387,19 @@ fn pm_kit_titles_and_notes() {
         Some("The card and this heir's key plates are in Bob's kit.")
     );
 }
+
+/// Survivor `toggle_kit_letter`'s guard (create/mod.rs): a letter outside A
+/// to P, and a letter for a role the row does not tick, change nothing
+/// (SPEC §PM-1: "Each set is a label and today's A to P ticks"; a row
+/// holds one set per ticked seat-holding role).
+#[test]
+fn survivor_toggle_kit_letter_guard() {
+    let (mut m, alice, _bob, _carol) = pm_example();
+    m.toggle_kit_letter(alice, Role::Creator, 'Z');
+    m.toggle_kit_letter(alice, Role::Creator, '1');
+    assert_eq!(m.kit_letters(alice, Role::Creator), ['B']);
+    // Alice does not tick Heir: the letter must not wait in a hidden set.
+    m.toggle_kit_letter(alice, Role::Heir, 'G');
+    assert!(m.tick_row_role(alice, Role::Heir, true));
+    assert_eq!(m.kit_letters(alice, Role::Heir), Vec::<char>::new());
+}

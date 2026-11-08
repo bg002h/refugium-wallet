@@ -3298,3 +3298,42 @@ fn pmp_gui_mint_worker_clock() {
         b.get_job_text()
     );
 }
+
+/// Survivor `rows` (create_round.rs): each set a row shows carries the
+/// bridge index of its own role, and its ticked letters (SPEC §PM-1: one
+/// set per ticked seat-holding role, in the order Creator, Co-signer, Heir).
+#[test]
+fn survivor_row_sets_carry_their_role_index() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_choose_slot("none".into());
+    assert!(b.invoke_open_step(2));
+    let bob = b.invoke_add_participant();
+    b.invoke_tick_row_role(bob, common::role_index("cosigner"), true);
+    b.invoke_tick_row_role(bob, common::role_index("heir"), true);
+    b.invoke_toggle_row_letter(bob, common::role_index("cosigner"), "M".into());
+    b.invoke_toggle_row_letter(bob, common::role_index("heir"), "G".into());
+    let row = slint::Model::iter(&b.get_rows())
+        .find(|r| r.id == bob)
+        .unwrap();
+    let got: Vec<(i32, Vec<String>)> = slint::Model::iter(&row.sets)
+        .map(|s| {
+            (
+                s.role,
+                slint::Model::iter(&s.letters)
+                    .filter(|l| l.on)
+                    .map(|l| l.letter.to_string())
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (common::role_index("cosigner"), vec!["M".to_owned()]),
+            (common::role_index("heir"), vec!["G".to_owned()]),
+        ]
+    );
+}
