@@ -15,11 +15,14 @@ its `--self-test` pass on this branch (the gate script's static mode runs both).
 (tests seen to fail), then its GREEN commit. Follow `coordinator/RULES.md` and "Implementer protocol".
 
 **What the build changes** (and nothing else): `crates/refugium-view` (`create/mod.rs`'s Preset rows,
-gate, notices, request and summary; `create/texts.rs`; `create/summary.rs`; `create/run.rs`;
+gate, notices, request and summary, and G6's kit notes key; `create/kits.rs`'s `notes_disclosure`, G6;
+`create/texts.rs`; `create/summary.rs`; `create/run.rs`;
 `create/menu/{path,checks,mod}.rs` for the PM-13 texts), `crates/mr-gui` (`src/create_round.rs`'s
 `rows()`, `install` and the callbacks; `ui/round/create.slint`'s `CrRow`; the replaced callbacks' calls
 in `tests/{create_round_behaviour,round_screens,node_screen,w38_xvfb}.rs` and `tests/common/mod.rs`'s
-`role_index`, G7), this repo's `design/`
+`role_index`, G7; `ui/round/create.slint`'s `toggle-kit-notes` callback and the kit card's notes
+button, `src/create_round.rs`'s handler, `notes_open` and `disclosure()`, and the calls in
+`tests/{create_menu_behaviour,round_screens}.rs`, G6), this repo's `design/`
 (`SPEC_ui_refugium_wallet.md` §8.3 additive block, `SPEC_preset_multi_role.md` edit E1 and cite
 re-points, `FIX_w14s2_s4_close.md`, `FOLLOWUPS.md`) and `scripts/s4-spec-gate.sh` (one message).
 **Not touched:** mnemonic-refugium (mr, mr-codec), the toolkit manual (spec PM-12 item 3: no `mr` or
@@ -186,10 +189,33 @@ deleted here.
 
 ### G6 Kit titles, per-kit disclosure (needs S6)
 
-RED: `pm_kit_titles_and_notes`, the changed `create_disclosures_state` and `step5_kit_cards_executor`.
+RED: `pm_kit_titles_and_notes` (panics `not implemented` at `toggle_kit_notes`'s stub), the changed
+`create_disclosures_state` (passes at RED: it builds the key itself) and the G6 CHANGE+ calls. The RED
+commit carries the G6 "Names" items (`notes_disclosure` and `toggle_kit_notes` stubbed `unimplemented!()`),
+the enum change and the whole mr-gui change below, so the workspace compiles; mr-gui tests that draw
+step 5 panic at the stub until GREEN. `red G6` prints `ok   RED G6: 1 rows run, all fail`.
 GREEN: Preset kits with more than one kit title each "<row title>'s kit (<Role>)" through S6's
 `KIT_TITLE_WITH_ROLE`, a one-kit row keeps "<row title>'s kit"; the notes disclosure state is keyed per
-kit (kit key = token plus role word), not per token. The kit step's one text change: a Preset heir's
+kit (kit key = token plus mr's role word, "Names"), not per token; a re-Mint keeps a kit's notes open
+when the new step 5 has a kit of the same token and role word, and any other kit starts closed.
+mr-gui: the kit card's "Show this kit's notes" `toggled` calls `CreateBridge.toggle-kit-notes(root.index)`
+(was `CreateBridge.toggle-details("kit:" + root.kit.token)`); its handler `on_toggle_kit_notes`, beside
+`on_open_kit_save`, turns the number with `usize::try_from` (a negative number does nothing), calls
+`toggle_kit_notes` and redraws; `notes_open` reads `m.details_open(&k.notes_disclosure())`;
+`disclosure()` loses its `kit:` arm (`_ => return None`) and its doc comment ends `"checklist" or "other".`.
+No text a holder sees or hears changes. The `Disclosure` doc comment's "A kit's notes keep theirs by the
+kit's token (R-1)." becomes "A kit's notes keep theirs by the kit's token and role word (§PM-6).", and
+the variant's "Step 5: one kit's notes, by its token." becomes "Step 5: one kit's notes, by its token and
+mr's role word.". Tests that change, and nothing else in them: `create_disclosures_state` (CHANGE):
+`KitNotes("creator".to_owned())` becomes `KitNotes("creator".to_owned(), "creator".to_owned())`, each
+`KitNotes("heir1".to_owned())` becomes `KitNotes("heir1".to_owned(), "heir".to_owned())`,
+`KitNotes("helper1".to_owned())` becomes `KitNotes("helper1".to_owned(), "helper".to_owned())`, and the
+comment "R-1: a kit's notes keep their state by the kit's token." becomes "A kit's notes keep their
+state by the kit's token and role word (§PM-6)."; `s6_kit_page_on_screen` (CHANGE+):
+`b.invoke_toggle_details("kit:cosigner1".into());` becomes `b.invoke_toggle_kit_notes(2);`; `tour`
+(CHANGE+, VIA): `c.invoke_toggle_details("kit:creator".into());` becomes `c.invoke_toggle_kit_notes(0);`.
+`step5_kit_cards_executor` needs no edit (one kit per row; S6 already gives its titles); its CHANGE+
+line stays and the build report says "no edit". The kit step's one text change: a Preset heir's
 no-card line (`NO_CARD_LINE`) is S6's `NO_CARD_LINE_EXECUTOR_KIT` when the Executor row its mode names
 has more than one kit (spec PM-6 "Kit titles"); no kit-step text is added or reworded.
 
@@ -279,6 +305,14 @@ before box ticked, else None (None for an unknown id; the level is not read). `s
 while it is Some changes nothing (no step 3 change), as `picker_choose` ignores a disabled pill. In
 `create/menu/mod.rs`, after `CAP_REASON`: `CLASSIC_NEEDS_LOCK`, QUOTE A2. Model only: mr-gui draws no
 refuge Slot table pill yet (filed at G8, `s4-gui-refuge-slot-table-pill`).
+
+For G6 (architect-preset-g6-kit-key): in `create/mod.rs`, `Disclosure::KitNotes(String, String)` replaces
+`KitNotes(String)`: the kit's token and mr's header role word (`KitCard::role`: `creator`, `co-signer`,
+`heir` or `helper`; never the display word), as S6's `kit_saved` key. In `create/kits.rs`,
+`impl KitCard { pub fn notes_disclosure(&self) -> Disclosure }`, the only place the key is built. On
+`CreateModel`, `toggle_kit_notes(&mut self, card: usize)`: toggles step 5's card `card`'s
+`notes_disclosure()` (either entry; no such card, nothing), R-2 as `toggle_details`. In mr-gui,
+`CreateBridge`'s `callback toggle-kit-notes(int);`, after `open-kit-save(int)`.
 
 In `texts.rs`: `ROW_COSIGNER_DISABLED` (PT-1), `LETTER_IN_OTHER_SET` (PT-2), `SET_LABEL_ROLE` (PT-3),
 `SEEDS_ITEM_ROLE` (PT-4), `LETTER_ITEM_ROLE` (PT-5); `PEOPLE_INSTRUCTION` takes the PT-6 text.
@@ -386,12 +420,15 @@ CHANGE+ gui create_round_behaviour stop_8_inputs_disabled_during_mint G7
 CHANGE+ gui round_screens walk1_m1_pick_keeps_focus G7
 CHANGE+ view create_round create_pr3_texts_are_the_specs G5
 CHANGE+ view create_menu s5p_too_many_seeds G2
+CHANGE+ gui create_menu_behaviour s6_kit_page_on_screen G6
+CHANGE+ gui round_screens tour G6
 
 `slot_table_notice_legs` and `gate_limit_legs` (named in spec PM-10) are helper functions, not tests; the
 gate runs them through the test that calls each (machine-read `VIA` lines: crate, binary, helper, test):
 
 VIA view create_menu slot_table_notice_legs s4_remove_person_removes_paths
 VIA view create_menu gate_limit_legs s4_refuges_gate_order
+VIA gui round_screens tour round_screens_min_target
 
 The helpers `owner_heir`, `same_seed_fixture` and `build` in `tests/create_round.rs` and `create_example`
 in `tests/watch_support/mod.rs` call the old API and change with G3 (they are not tests). Tests other
@@ -447,7 +484,9 @@ mr-gui callbacks); each is added to a
 - **`pm_kit_titles_and_notes`** (G6). Legs as the spec cell; titles come from S6's constant. On row
   PM-08's rows (Alice Creator; Bob Heir and Executor; Carol Heir, card kept by Bob) Carol's no-card line
   is "The card and this heir's key plates are in Bob's kit (Executor)."; with Heir unticked on Bob (one
-  kit) it is "The card and this heir's key plates are in Bob's kit.". Catches a notes disclosure keyed by
+  kit) it is "The card and this heir's key plates are in Bob's kit.". Notes leg: `toggle_kit_notes(i)`, i
+  Bob's Heir card; for every card j, `details_open(&s.cards[j].notes_disclosure())` is `j == i`. RED:
+  panics `not implemented` at `toggle_kit_notes`. Catches a notes disclosure keyed by
   token, and a no-card line naming a kit title no card has.
 - **`pm_step2_multi_role_on_screen`** (G7). Legs: checkboxes drawn and spoken; the disabled letter's
   hint stands above that set's seeds notice; the not-allowed cursor on the disabled Co-signer on
@@ -475,7 +514,8 @@ mr-gui callbacks); each is added to a
 **Planted mutants at each GREEN** (the build report lists them): G3 a re-tick resets the card mode; a
 uniqueness check across rows; G4 item 9 judging only the Heir set, and item 9 not passing over a row
 with Creator ticked; G5 `role` values using the Heir
-set's letters for the Co-signer value; G6 the disclosure key without the role word.
+set's letters for the Co-signer value; G6 the disclosure key without the role word (`notes_disclosure`
+building `KitNotes(self.token.clone(), String::new())`; `pm_kit_titles_and_notes` fails).
 
 ## Dispositions (every deferred-minor FOLLOWUPS line whose owning phase names Preset)
 
