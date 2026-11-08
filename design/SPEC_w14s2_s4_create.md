@@ -73,7 +73,7 @@ entry **Preset**, as today. The rail and steps 2 to 10 then follow the entry (S4
 
 A switch between the two entries keeps each entry's inputs separately for the session.
 It clears every key field, as a step 1 change does today
-(at design/SPEC_ui_refugium_wallet.md:5140 "A change to step 1 (preset or slot table) clears every").
+(at design/SPEC_ui_refugium_wallet.md:5143 "A change to step 1 (preset or slot table) clears every").
 
 Step 1's reason text "Pick a shape for this setup first." stays while no card is chosen.
 
@@ -574,7 +574,7 @@ map, heir cards, no keys). It returns code 1 with
 file this holds too (row S4-M12).
 
 **Key fields after a change** (today's rule
-at design/SPEC_ui_refugium_wallet.md:5140 "Key fields after a change", reread for this
+at design/SPEC_ui_refugium_wallet.md:5143 "Key fields after a change", reread for this
 entry).
 - A seat's key field is kept while the seat's index has the same seed (same person and
   kind, main or emergency) and the same letter.
@@ -674,7 +674,7 @@ It derives seats B, F, G, P and, at tip 324,700, the template
 ## S4-9 Step 5: Check and mint (Build my own)
 
 Mint, its job, its gate and its consents are today's step 4
-(at design/SPEC_ui_refugium_wallet.md:5115 "Gating this round"), with S4-8's request. **Step 3's gate at steps 4 and 5.** The clock moves while steps 4 and 5 are open, so a Not before date that step 3 let through can come to refuse. While step 3's gate (S4-6) is off, Mint's gate reason is that gate's reason, before every reason but a running job's line, and step 4's path line shows the same reason; neither Mint nor the path line call is made (architect s4-build-choices-15 Q1, Q2).
+(at design/SPEC_ui_refugium_wallet.md:5118 "Gating this round"), with S4-8's request. **Step 3's gate at steps 4 and 5.** The clock moves while steps 4 and 5 are open, so a Not before date that step 3 let through can come to refuse. While step 3's gate (S4-6) is off, Mint's gate reason is that gate's reason, before every reason but a running job's line, and step 4's path line shows the same reason; neither Mint nor the path line call is made (architect s4-build-choices-15 Q1, Q2).
 
 **Mint's leads.** Today's leads (at design/SPEC_ui_refugium_wallet.md:4985 "The failure line, after `mr: `") apply, with S4-7's seat names, except:
 - Row 1 (a record not at its seat's path): "at the path step 3 shows for its seat" reads "at the path step 4 shows for its seat", and its n is 4.
