@@ -120,11 +120,18 @@ CODE_DOCS=(
   design/SPEC_w14s2_s4_create.md
   # Read by scripts/s5-spec-gate.sh (not run by CI).
   design/SPEC_w14s2_s5_seeds.md
+  # Read by scripts/spec-saveload-gate.sh (not run by CI).
+  design/SPEC_gui_save_load_v0.md
   # Read by scripts/preset-spec-gate.sh (not run by CI).
   design/SPEC_preset_multi_role.md
   # Read by scripts/plan-preset-gate.sh (not run by CI).
   design/PLAN_preset_multi_role.md
   design/PLAN_preset_multi_role-coverage.tsv
+  # Read by scripts/s6-spec-gate.sh (not run by CI).
+  design/SPEC_w14s2_s6_kits.md
+  # Read by scripts/plan-w14s2-s6-gate.sh (not run by CI).
+  design/PLAN_w14s2_s6.md
+  design/PLAN_w14s2_s6-coverage.tsv
   # Run by scripts/plan-gate-d23.sh (not run by CI).
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).

@@ -2772,6 +2772,389 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
 - Owed: 16-key multi rule has no row.
 
+## s6-emergency-key-own-kit
+
+- Tier: S6 follow-up (mr-gui Create, mr kit rule)
+- Status: deferred
+- Owning phase: Preset multi-role phase (its walk Q1 decides creator second role)
+- Source: coordinator `agent-reports/s6-walk-notes.md` K3 (Brian 2026-11-07: "Let us not forget"); design/SPEC_w14s2_s6_kits.md §S6-12 item 1
+- Owed: a separate emergency-key kit for the creator (seed F in its own kit, apart from main seed B); needs mr to allow a second creator role (row S4-M14 refuses today)
+
+## s6-spec-ui-pointer
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 2
+- Owed: SPEC_ui §8.3 gets "Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md."
+
+## s6-w66-grown-seed-plates
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: the stage that ships grown seeds (mr stage 5a / W-14 stage 3)
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 3, §S6-8
+- Owed: W66 binds that stage: every grown seed gets its own plate in its holder's kit; the parent is a secondary backup only. No grown seed reaches step 6 today (S5-E7).
+
+## s6-staging-ledger-fold
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 4 (erratum S6-E3)
+- Owed: fold S6-E3 into design/W14S2_STAGING.md's S6 goal (L142 at 53776c35, "kits whose paths open only after a wait are sealed") and the walk ledger's W67 class line: sealing follows the Heir role only, each Heir row Sealed by default, Open and Executor kept.
+
+## s6-wording-review
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
+- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+
+## s6-preset-kit-save
+
+- Tier: S6 follow-up (mr-gui Create, preset entry step 5)
+- Status: deferred
+- Owning phase: Preset multi-role phase
+- Source: design/agent-reports/architect-s6-spec-stops.md STOP-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 6, §S6-13
+- Owed: S6 gives walk K5 (per-kit "Save this kit's notes", saved states) and K6 (the closing line) to Build my own only; the preset entry's step 5 keeps today's whole-file Save. That phase's spec decides whether its step 5 takes them: K5's reason (an heir handed the whole file holds every kit's notes) holds there too, more so once a preset person can hold two kits.
+
+## s6-spec-r1-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-1 (fix text there)
+- Owed: §S6-9's refusal table omits pre-empted refusals (heir spends today S4-M11; role-letter refusals).
+
+## s6-spec-r1-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-2 (fix text there)
+- Owed: a per-kit save that replaces the file at the whole-file saved path leaves the whole-file saved state.
+
+## s6-spec-r1-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-3 (fix text there)
+- Owed: §S6-14 counts S6-T6 (Brian's words, walk K5) among the PROVISIONAL words.
+
+## s6-spec-r1-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-4 (fix text there)
+- Owed: §S6-12 item 5 names S6-W1 to S6-W4, but the spec defines only S6-W1 and S6-W2; owning phase differs from FOLLOWUPS s6-wording-review.
+
+## s6-spec-r1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-1 (fix text there)
+- Owed: §S6-13 STOP-2 has a stray "The" before "Ruled (b)." (from fold 3bd8e8d).
+
+## s6-spec-r1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-2 (fix text there)
+- Owed: s6_emergency_plate_line does not say which seed takes letter C and which K.
+
+## s6-spec-r1-n3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-3 (note only)
+- Owed: every card's per-kit button has the same accessible name; told apart only by its groupbox title.
+
+## s6-spec-r2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r2.md M-1
+- Owed: §S6-3's two-kit no-card line when the Executor's own kit is a plain "Kit" card (kits.rs:262 `plain()`): the count rule still gives "(Executor)" while that card is titled "Kit"; decide the line for that case.
+
+## s6-spec-ui-files-written
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md I-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 8, S6-E9
+- Owed: SPEC_ui §10.3 "This round" says Refugium writes exactly five kinds of file, three to a path the holder picks in a save dialog: a minted card's "Save as text file…", Build my own's per-kit "Save this kit's notes" and "Save unsigned PSBT…"; "the text files hold role tokens, never names".
+
+## s6-spec-r3-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-1
+- Owed: M-1 [fold 550f024] §S6-10 has two errata labelled S6-E7 (L490 "S6-E7 (walk K2)", L491 "S6-E7 (W65, W66)"); §S6-12 item 7 and FOLLOWUPS `s6-wording-review` cite "S6-E7" ambiguously. Fix: rename L491's label "- **S6-E7 (W65, W66).**" to "- **S6-E8 (W65, W66).**" (no reference to that erratum exists; grep run).
+
+## s6-spec-r3-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-2
+- Owed: M-2 [fold 550f024] §S6-12 item 7 is `owed-to-build` but has no FOLLOWUPS entry (items 1-6 each have one), and it gives no exact SPEC_ui sentence (only the constant's text is fixed). Fix: append to design/FOLLOWUPS.md "## s6-no-card-line-executor-kit" with "- Tier: S6 (mr-gui Create step 6)", "- Status: owed-to-build", "- Owning phase: S6 build", "- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 7, §S6-3, S6-E7 (walk K2)", "- Owed: SPEC_ui §8.3 gets, directly under the no-card line, the bullet: on Build my own, when the row whose token mr's `card: none` line names has more than one kit, the line (hint role) \"The card and this heir's key plates are in <the Executor row's title>'s kit (Executor).\"; texts.rs gets `NO_CARD_LINE_EXECUTOR_KIT` holding it, listed in WALK2_PR3_SPEC."
+
+## s6-spec-r3-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-3
+- Owed: M-3 [author] §S6-6 L248-249 says the same card minted again "differs only in the re-mint line's `--height` and `--time`"; run: S6-M01 with all five consent flags gives the same card and a re-mint line that also gains "the consent flags (`--same-seed`, `--lockup-slot`, `--lockup-no-window`, `--reorder-slot`, `--hot-cold-seed`)". `tick_consent` re-Mints without clearing (create/mod.rs:3221-3234), so a per-kit saved state can survive a consent tick. The saved line still re-makes the card at its pinned height (it minted then without the flag), so no false state; only the stated reason is incomplete. Fix: replace "differs only in the re-mint line's `--height` and `--time`" with "differs only in the re-mint line's `--height`, `--time` and consent flags".
+
+## s6-spec-r3-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-4
+- Owed: M-4 [author] Uncited cite wrong line: §S6-0 L11 "at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L728 "**Step 6's kit cards** are today's step 5 kit cards"": the anchor is at L725 (`git show 8b0d8d16:design/SPEC_w14s2_s4_create.md | grep -n` gives 725). The gate skips it (no "(at"). Fix: "L728" -> "L725" in that cite (run: with "(at" added the gate reports "ok cite …L725", rc 0). The other four uncited cites (L69, L114, L196, L286) check OK by script.
+
+## s6-spec-r3-m5
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-5
+- Owed: M-5 [author] SPEC_ui D24-E34 (4) (L906-L912) says a kit card's "Tab stops are its "Show this kit's notes" and, open, its notes block"; S6 adds "Save this kit's notes" and the per-kit "Saved to <path>." block (and a plain card's button) with no erratum, and states no Tab order. Derivable from layout (left to right, top to bottom), so Minor. Fix: add to §S6-6 after "Each kit's state is its own.": "On Build my own a kit card's Tab stops are, in order, "Show this kit's notes", "Save this kit's notes", its "Saved to <path>." line while shown, and, open, its notes block; a plain "Kit" card's are its block, its button and its "Saved to <path>." line."
+
+## s6-spec-r3-m6
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-6
+- Owed: M-6 [author] A per-kit save of kit B to the file kit A was saved to (holder edits the path and confirms Replace) leaves A's card showing "Saved. Save again" and "Saved to <path>." while the file holds B's notes. Conditions: path edited away from the default AND Replace confirmed (the replace question warns). Same class as filed s6-spec-r1-m2 (per-kit vs whole-file); extend that entry to kit vs kit.
+
+## s6-spec-r3-m7
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-7
+- Owed: M-7 [pre-existing, S4] On Build my own, step 5's "Keep a copy" text is SPEC_ui's KEEP_COPY_TEXT ending "Each holder needs their own kit's part (step 5 shows which)." (texts.rs:519-522, set for every entry at mr-gui create_round.rs:746), but Build my own's kits are on step 6, beside the per-kit Save S6 adds. S6 re-labels that section's button (S6-E4) but leaves its pointer wrong. Fix (needs a wording choice, so for the coordinator): a Build my own form reading "(step 6 shows which, and saves each kit's notes)", PROVISIONAL as S6-W6.
+
+## s6-spec-r3-m8
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-8
+- Owed: M-8 [author] §S6-12 item 2 places the pointer "under S5's" (FOLLOWUPS s6-spec-ui-pointer); S5's pointer is still owed-to-build (FOLLOWUPS L2591 `s5-spec-ui-pointer`), not in SPEC_ui (only S4's at L4293). Lands fine if S5's build lands first; else the builder must choose. Fix: "under S5's (or, while S5's is absent, under S4's line "The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.")".
+
+## s6-spec-r3-m9
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-9
+- Owed: M-9 [author] Row S6-M07's title says the Executor's kit is "unsealed", but its `out sealed in a tamper-evident bag: …` is heir1's kit and nothing pins helper1's kit (the gate's `out!` is whole-stdout); the row is cited nowhere. Fix: retitle "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit (helper1, no card: none line); the Sealed heir's kit (heir1) holds the bag" (run: gate rc 0, "ok row S6-M07").
+
+## s6-spec-r3-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-1
+- Owed: N-1 [author] §S6-0 L64 "mr names them `creator`, `cosigner1` (two kits) and `helper1` (rows S6-M01, S6-M02)": S6-M02 has no helper1.
+
+## s6-spec-r3-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-2
+- Owed: N-2 [fold 550f024] §S6-12 item 7 cites "texts.rs:702" with no commit; S5's build will move it (cite `@8b0d8d16`).
+
+## s6-spec-r3-n3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-3
+- Owed: N-3 [author] §S6-6 L271-272 "(`Verify`, `Procedure` in at mr:…" reads "in at"; write "in mr:crates/mr-cli/src/main.rs (at mr:…)" so the gate checks the cite.
+
+## s6-spec-gate-tmp-leak
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: coordinator observation 2026-11-07 (171 `/tmp/s6gate-*` dirs on 13764k)
+- Owed: `scripts/s6-spec-gate.sh` keeps its `tempfile.mkdtemp(prefix="s6gate-")` dir whenever the gate fails (L157 removes it only when there are no fails), so every `--self-test` plant leaves one; the `--self-test` `mktemp -d` dir (L264) is never removed. Also both live under /tmp (RULES: never under /tmp for builds; here scratch only). Fix: `trap` cleanup of both dirs, keeping them only with an opt-in env var for debugging.
+
+## s6-plan-r1-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-1
+- Owed: M-1 [fold c3b395e] PLAN:310 "the two-kit leg" is not in the E9 row (Carol's Heir kit is "(when she has one)"): name the leg, fed lines with `kit helper1 (heir):` reading and the helper kit at `@0, @7`, as in the architect's test (`git -C /scratch/cache/w14s2-s6-r2m1-scratch diff`), or the third mutant survives.
+
+## s6-plan-r1-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-2
+- Owed: M-2 [pre-existing] G7 names the mutant "the K3 line drawn on every card" but no G7 leg says the line is found once, inside Alice's card; add that leg.
+
+## s6-plan-r1-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-3
+- Owed: M-3 [pre-existing] G6 leg (e) compares the file to `kit_save_text` (same code path), so a missing last line break in `kit_save_text` survives; compare to the card's notes each followed by `\n` (spec row's wording).
+
+## s6-plan-r1-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-4
+- Owed: M-4 [pre-existing] No row pins that a Preset kit card gets no "Save this kit's notes" (S6-13 STOP-1; KitCardView is shared); add a G7 leg on the Preset `minted_example`.
+
+## s6-plan-r1-m5
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-5
+- Owed: M-5 [pre-existing] check.py section 7 checks the S6 pointer only comes after any "design/SPEC_w14s2_s5_seeds.md." text, not "directly under" S5's pointer (PLAN:387).
+
+## s6-plan-r1-m6
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-6
+- Owed: M-6 [pre-existing] kits::read is shared with the Preset (E7's demotion reaches it), the architect ran only refugium-view, and no GREEN before G8 runs mr-gui `round_screens` (Preset "Eve's kit" no-card line, :8252-8260); G2's GREEN should also run `cargo nextest run --locked -p mr-gui --test round_screens -j 8` so the "unlisted test fails at a GREEN" STOP fires at G2, not G8.
+
+## s6-plan-r1-m7
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-7
+- Owed: M-7 [fold c3b395e] PLAN:437 gives only "Status: closed (GREEN <id>)"; the architect's exact closure line for `s6-spec-r2-m1` (architect-s6-plan-r2m1.md, "FOLLOWUP closure") is not transcribed.
+
+## s6-plan-r1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md N-1
+- Owed: N-1 [pre-existing] G8 "the cite re-points" (PLAN:388) names no cite.
+
+## s6-plan-r1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md N-2
+- Owed: N-2 [pre-existing] E3's check is not printed: `git show 8b0d8d16:design/SPEC_w14s2_s4_create.md | sed -n 725p` (ran: prints the anchor line).
+
+## s6-plan-r2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r2.md M-1
+- Owed: M-1 [4232457] Gates "Modes" list does not name `s0`; the fold record says it does Where: PLAN_w14s2_s6.md:456-458 ("Modes: `static` ..., `build` ..., `red <group>` ..., `green` (everything)"). The commit message and fold-s6-plan-r1.md say the Gates modes list was updated; only the S0 row (:73), the gate header and usage were. Fails closed (the S0 row names the mode and the gate prints usage). Fix: after "`static` (parts 1 to 3), " insert "`s0` (parts 1 to 3 with the post-S0 checks E1 to E9, F1, T1: S0's gate), ".
+
+## s6-plan-r2-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r2.md M-2
+- Owed: M-2 [4232457] G0 "F-M01 built without m15d's call" contradicts the plan's own definition of F-M01 Where: :280-281 against :140 ("F-M01 is `m15d()` (S5's) minted"). Only way to build it is a local copy of m15d()'s body minus the one line (m15d is shared; I did exactly that and it works). The row should say so. Fails closed (the row fails to build or the plant passes visibly). Fix: replace "F-M01 built without m15d's `set_person_heir_card` call" by "F-M01 built from a local copy of `m15d()`'s body without its `set_person_heir_card` call".
+
+## s6-r3-i1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md I-1; ruling architect-s6-plan-r3.md
+- Owed: G7 s6_kit_page_on_screen builds F-M01C through the bridge (`fm01c_on_screen`, with the second GetBlockchainInfo reply before `toggle-consent`) and unticks the consent for leg (e); RED row: G7's printed command `cargo nextest run --locked -p mr-gui --test create_menu_behaviour -E 'test(=s6_kit_page_on_screen)' -j 8` gives `1 test run: 0 passed, 1 failed`; closed by GREEN G7.
+
+## s6-r3-i2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md I-2; ruling architect-s6-plan-r3.md
+- Owed: F-M01C and `tick_now` in create_menu.rs serve G5 leg (a) and G6's "while a consent waits" sentence (refusal read from `mint_shown()`, not `refused()`); RED rows: G5's and G6's printed commands (`-E 'test(=s6_whole_save_saved_state)'`, `-E 'test(=s6_kit_save_writes_notes)'`) each give `1 test run: 0 passed, 1 failed`; closed by GREEN G6.
+
+## s6-r3-i3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md I-3
+- Owed: G2's and G8's SPEC_ui edits move the unpinned `(at design/SPEC_ui_refugium_wallet.md:<line>` cites of `SPEC_w14s2_s4_create.md` and `SPEC_w14s2_s5_seeds.md`; the same GREEN re-points them. RED row: `scripts/s4-spec-gate.sh` on the S5 head plus G2's SPEC_ui bullet gives `failures 3` (two SPEC_ui anchors plus the S5-owed `mod.rs:2027`); after the re-point `failures 1`. Closed by GREEN G8 when `scripts/s4-spec-gate.sh` and `scripts/s5-spec-gate.sh` gain no failure over the S5 head (output pasted in the build report).
+
+## s6-plan-r3-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-1
+- Owed: M-1 [pre-existing, a4f0ee2] PLAN:128-130: the twins grep as printed, run on the S5 head, also lists `crates/mr-gui/tests/round_screens.rs` (7 hits, :5696-8956, all Preset step 4/5 flows), which the parenthetical "(`create_round.rs`, `wizard_model.rs`, `wizard_behaviour.rs`)" omits; fails safe (the gate's twins check reads only the two Build my own files, and editing a Preset test would fail it). Fix: add "`round_screens.rs`" to the list.
+
+## s6-plan-r3-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-2
+- Owed: M-2 [fold c3b395e, Sonnet judgement fold] PLAN:231-232 "There are 7 view rows and 1 gui row": the index (:238-246) has 8 view rows since E9 added `s6_executor_kit_plain`; text only (the gate counts from the index). Fix: "8 view rows".
+
+## s6-plan-r3-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-3
+- Owed: M-3 [pre-existing, a4f0ee2] PLAN:478 "(1, 1 view + 1 gui, 1 + 1, 1, 1, 1, 1 and 1 tests; G0 1 test)": G1 runs 3 view + 1 gui and G2 2 + 1 (the gate computes the right counts: `red G1` gave 3 and 1, `red G2` 2 and 1). Fix: "(G0 1; G1 3 view + 1 gui; G2 2 + 1; G3 to G7 1 each)".
+
+## s6-plan-r3-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-4
+- Owed: M-4 [pre-existing, a4f0ee2] The twins check (gate part 5) flags the comment create_menu_behaviour.rs:1156 ("// Minted: the primary is \"Continue to Plate plan\" ...") inside `s4c_bmo_step5_mint_button_mints`, which the "Notes on the changes" (PLAN:271-272) only tell the implementer to re-press; run on 62e62d0 with G1's test edits it is the one hit. Fails closed with the line named. Fix: add to the s4c note "and its comment's \"Continue to Plate plan\"".
+
+## s6-plan-r3-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md N-1
+- Owed: N-1 [pre-existing] gate `run_group` prints "RED G2 create_round: 1 tests run, all fail" (plural for one).
+
+## s6-plan-r3-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md N-2
+- Owed: N-2 [pre-existing] Stale source comments naming "Continue to Plate plan" on Build my own (refugium-view create/mod.rs:366, create.slint:2177) are in no step.
 ## s5-plan-r1-m1
 
 - Tier: S5 (mr-gui Create step 4)
@@ -2963,6 +3346,286 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
 - Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## saveload-spec-ui-pointer
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 1
+- Owed: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
+
+## saveload-errata-fold
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
+- Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
+
+## saveload-crates
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 7
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
+- Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305), a CSPRNG source and unicode-normalization (already in Cargo.lock through bip39 and mr-codec; the KDF input is NFKD), each passing cargo deny; phase 7 adds zxcvbn.
+
+## saveload-kdf-benchmark
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
+- Owed: Phase 1 names the slowest supported machine, raises the KDF to at least 1 s there and freezes v0's values.
+
+## saveload-fuzz-target
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 5
+- Owed: A fuzz target for the save-file body parser (records, lengths, unknown kinds).
+
+## saveload-draft-schema
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 6
+- Owed: The plan fixes the Create draft's JSON schema and schema number (phase 1) and the Restore draft's (phase 4).
+
+## saveload-residual-writes
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 7
+- Owed: The residual-writes list and G-4's no-write test learn the save file, <name>.lock, <name>.tmp and last-save-path.
+
+## saveload-secret-hardening
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: A5b
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
+- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
+
+## saveload-wording-review
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 9 and §SL-19
+- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file).
+
+## saveload-spec-r1-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-1
+- Owed: "Creation never replaces an existing file" (§SL-2) is unmet in a two-window race (exists check, lock, 1 s KDF, rename over); re-check existence after the KDF and create with a no-replace rename. A Save whose `<name>.lock` is held by another window (its file moved away while open) has no text; show T11 in the Save dialog.
+
+## saveload-spec-r1-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-2
+- Owed: A valid save file in a read-only folder (write-protected stick, backup browser) cannot be opened, since `<name>.lock` cannot be created; it fails closed with T19 and the OS error but no remedy. Decide a remedy (T19 names copying the file to a writable folder, a wording-review item) or an unlocked read-only open.
+
+## saveload-spec-r1-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-3; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: Open creates `<name>.lock` beside any file the holder points at (a wrong pick, a random file) and never deletes it; and Open of `scan-records` in the app-data folder takes the scan record's own lock while it tries. Decide whether a failed Open removes a lock file it created, and whether Open also refuses T6b's reserved names.
+
+## saveload-spec-r1-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r1.md M-4
+- Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
+
+## saveload-spec-r1-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-5
+- Owed: §SL-2's item record "saved at" is not said to be rewritten at each save, yet §SL-9's "Last saved" reads it; say each save rewrites the open item's "saved at".
+
+## saveload-spec-r1-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-6
+- Owed: An authenticated body that does not parse (L over 1,048,364, a record running past L, records before the first item record) has no decided outcome (T13 or T14); name one so the fuzz target asserts one output.
+
+## saveload-spec-r1-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1 (with saveload-draft-schema)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-7
+- Owed: A draft whose schema number this build does not know, or whose network is not this build's, has no decided outcome; saveload-draft-schema names it (T14 or a new text on the wording list).
+
+## saveload-spec-r1-m8
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-8
+- Owed: §SL-4's "no later than 2 seconds" (TRACE sl1_autosave) cannot hold on slow media (each save writes 4 MiB and two fsyncs; slow USB or a network folder); state the bound as 2 s plus the write time, or bound the media the test uses.
+
+## saveload-spec-r1-m9
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (with saveload-add-to-existing-file)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-9
+- Owed: T6's advice "open it" (§SL-4) normally meets T8, since the first Save has Create input, and following T8 (close Refugium) loses the work being saved (T15 warns, so not silent). Revisit T6's advice in the wording review, or with saveload-add-to-existing-file if that is taken up.
+
+## saveload-spec-r1-m10
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-10
+- Owed: The header "Save" shares its accessible name with the kit-notes dialog's and the Save dialog's "Save"; create_round_behaviour.rs `press` takes the first button by label, so create_print_button's `press(&app, "Save")` may hit the header Save. Disambiguate (test helper or names) and give that test's §SL-17 row the reason.
+
+## saveload-spec-r1-m12
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1, 2 and 5
+- Source: design/agent-reports/review-saveload-spec-r1.md M-12
+- Owed: §SL-18 item 2 folds SL-E11 (its phase-5 clause) and SL-E9 (phase 2's last-save-path) with phase 1, before that behaviour exists; split those errata by clause and fold each with the phase that makes it true.
+
+## saveload-spec-r1-m13
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 4 (text: wording review)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-13
+- Owed: The close question's text when both Create and Restore hold unsaved work (§SL-10) is undecided; it is asked either way. Choose the text and put it on the wording list.
+
+## saveload-spec-r1-m14
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-14
+- Owed: §SL-2 keeps only unknown kinds on a save; a phase-1 build saving a file a later phase wrote (several items, known kinds) has no rule keeping the other items. Say a save rewrites only the open item's records and keeps every other item's records byte for byte.
+
+## saveload-spec-r1-m15
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-15
+- Owed: Decided rules with no TRACE row: T4 and T9 disabled, T10, T21 (Full), "the highest step below it", app-data folder creation, T20 by a missing file or a wrong size. Add a row for each.
+
+## saveload-spec-r1-m16
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-16
+- Owed: §SL-2 "Opening" has no size check before reading the whole file, so a multi-GB file picked by mistake is read into memory before T13; check the size (4,194,336 bytes) first.
+
+## saveload-spec-r1-n2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3
+- Source: design/agent-reports/review-saveload-spec-r1.md N-2
+- Owed: A Create draft's name (§SL-9) is made once; switching entry later leaves a stale name. Decide whether the name follows the entry.
+
+## saveload-add-to-existing-file
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0, a convenience step after phase 7 (walk SCOPE: conveniences after the core)
+- Source: design/agent-reports/review-saveload-spec-r1.md Design concern; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: No route saves unsaved Create or Restore work into an existing save file: phase 3's several items are reached only by opening the file first (§SL-9), and T6's "open it" with Create input meets T8. Out of v0's basic scope (no silent loss: T15 warns). A later step may add "Add to an existing file" (Open with unsaved work, the work joining the opened file as a new item); whether to take it up is Brian's.
+
+## saveload-spec-r2-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-3
+- Owed: T6b's reserved-name check (§SL-4, the Save dialog's check 2) compares the path as typed and with case, so `Last-Save-Path` on a case-insensitive file system (macOS, Windows), a roundabout path such as `<app-data>/../<app-data>/last-save-path`, a symlinked app-data folder, or a Windows name with a trailing dot or space reaches a reserved file. State that names are compared without case and paths after resolving the folder (trailing dots and spaces stripped on Windows), and add those cases to sl1_reserved_name_refused.
+
+## saveload-spec-r2-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-4
+- Owed: A first Save to `<name>` truncates a foreign file `<name>.tmp` already beside it (§SL-2 writes `<name>.tmp` with a plain create). Decide whether a first save refuses while `<name>.tmp` exists (T6 or T6b; a new text goes on the wording list) or keeps the plain create; a later save may still replace a `.tmp` its own crash left.
+
+## saveload-spec-r2-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-5
+- Owed: When the window closes while the open item's screen is not shown (the holder on the start screen) and the close-time save fails, the failure's text goes to a save line that is not visible; T15 still asks, so nothing is lost silently, but the holder does not see why. Decide whether the close question shows the failure's text (a wording-review item) or the window shows the item's screen first.
+
+## saveload-spec-r2-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3 (taking it up is a product choice: Brian's)
+- Source: design/agent-reports/review-saveload-spec-r2.md M-6
+- Owed: With a write that fails every time (T17 on a read-only file or folder, T21 too large), the in-app "Close" (§SL-9) never ends the item, so the holder reaches no other item of the file without closing the window (T15 asks; its Close drops the unsaved change knowingly). A "Close without saving" choice after a failed Close would remove the dead end; take it up only if a walk asks for it.
+
+## saveload-spec-r3-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r3.md M-1
+- Owed: §SL-7's "Changed" check compares only presence, size and salt, so a same-salt older or newer copy of the open file (a sync service, a backup restore) is overwritten by the next autosave with no notice; the lock is per computer. Hardening: also compare slot 0's body nonce with the one this window last read or wrote, and show T20 when it differs; add the case to TRACE sl1_file_changed.
+
+## saveload-spec-r3-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 4 and 5
+- Source: design/agent-reports/review-saveload-spec-r3.md M-3
+- Owed: With a file open and a Restore item open (§SL-10), a Mint on Create shows neither T23 nor T24 and no rule saves the Minted setup in the file; the window close question still asks (T16) and in-app Close does not end Create, so nothing is lost silently. Decide whether such a Mint offers T24 or saves the setup as a new item, and add a TRACE row.
+
+## saveload-spec-r3-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 5
+- Source: design/agent-reports/review-saveload-spec-r3.md M-4
+- Owed: After T24's "Not now", with a Minted card showing and no file open, the header Save's first save writes a Create draft (no Mint result), so the card stays "not saved" and the close question still asks; the spec does not say so. Decide: the header Save saves the finished setup as T24's Save does (recommended: one save covers the card, fewest steps), or it writes the draft and the spec says the card stays unsaved. Add a TRACE row either way.
+
+## saveload-spec-r3-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r3.md M-6
+- Owed: Rules with no TRACE row that saveload-spec-r1-m15 does not list: T14 (a file holding no Create draft), and phase 3's list for a file holding an item of a kind this build does not know (shown, hidden or refused: no rule yet). Write the unknown-kind rule, then add a row for each.
+
+## saveload-spec-r3-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
+- Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
 
 ## preset-wording-review
 
@@ -3216,3 +3879,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset multi-role build
 - Source: design/agent-reports/review-preset-plan-r3.md M-6
 - Owed: `picker_reason_lines` is a new public item whose signature is in G2's text, not in "Names", yet STOP rule 3 says stubs come from "Names".
+
+## tempfix-wd-m1-only-untested
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M1
+- Owed: the `only` check of the real-Temp name filter is untested (forcing it true survives); add rows `Temp\ccAbC123\f` and `Temp\refugium-shapes-1-2.txt\f` to `guard_still_flags_a_launcher_write_in_the_real_folders` and raise its expected count from 5 to 7, with a RED row on the forced-true mutant.
+
+## tempfix-wd-m2-rustc-subtree
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M2
+- Owed: the `rustc`+6 match ignores every path beneath that directory; narrow it to the directory itself if a launcher write there ever becomes plausible.
+
+## tempfix-wd-m3-case-sensitive
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M3
+- Owed: the name filter is case-sensitive, so an upper-case `CC...` writer is flagged (fails safe); make it case-insensitive only if such a writer is seen.
