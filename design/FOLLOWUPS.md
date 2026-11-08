@@ -3412,6 +3412,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
 - Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
 
+## saveload-p1a-secret-review
+
+- Tier: save/load v0 (refugium-view saveload, P1a)
+- Status: deferred-minor (secret handling never gates, operator ruling 2026-08-27)
+- Owning phase: A5b (with saveload-secret-hardening)
+- Source: automated security review of the P1a commits (2026-11-08)
+- Owed: (1) decrypted plaintext is not zeroized: `saveload/format.rs` `Record.data` is a plain `Vec<u8>` (built by `data.to_vec()`), and `saveload/file.rs` keeps the decrypted `Body` in `OpenFile` and copies it (`self.body.clone()`) on save; make `Record`/`Body` zeroize on drop and drop the body on close. (2) `saveload/file.rs` `DiskOps::create` uses `File::create`, so the `.tmp` and `.lock` files get umask permissions; on Unix open with `create_new(true)` and mode 0o600.
+
 ## saveload-wording-review
 
 - Tier: save/load v0 (mr-gui, plan A5a)
