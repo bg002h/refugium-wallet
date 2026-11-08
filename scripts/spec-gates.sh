@@ -8,11 +8,15 @@
 # It does NOT check anything itself, and it does not run the plan gates
 # (plan-*-gate.sh) or w14s4-spec-gate.sh (not in the standing list).
 #
-# usage: scripts/spec-gates.sh
+# usage: FOLLOWUPS_FILE=<the follow-ups file> scripts/spec-gates.sh   (SL_BASE_REV optional)
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/.."
+# spec-saveload-gate reads its cites at a pinned commit and needs the follow-ups
+# file from the caller (this script names no docs file: ci/code-docs-check.sh).
+export SL_BASE_REV=${SL_BASE_REV:-9565dc06a13cf1f9da5b21ab5122ffc4d93305b1}
+[ -n "${FOLLOWUPS_FILE:-}" ] || { echo "usage: FOLLOWUPS_FILE=<the follow-ups file> $0" >&2; exit 2; }
 
 GATES=(s4-spec-gate s5-spec-gate s6-spec-gate preset-spec-gate spec-saveload-gate)
 
