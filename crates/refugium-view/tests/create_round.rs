@@ -667,6 +667,15 @@ fn create_step2_role_values() {
     );
     assert_eq!(m.token(rows[0]).as_deref(), Some("heir1"));
     assert_eq!(m.token(rows[3]).as_deref(), Some("helper1"));
+    // A row with two roles: one value per ticked role under its one token,
+    // each with its own set's letters.
+    let eve = rows[3];
+    assert!(m.tick_row_role(eve, Role::Cosigner, true));
+    m.toggle_kit_letter(eve, Role::Cosigner, 'G');
+    let r = m.mint_request(TIP);
+    assert_eq!(m.token(eve).as_deref(), Some("cosigner3"));
+    assert_eq!(&r.role[3..5], ["cosigner3=cosigner:G", "cosigner3=helper"]);
+    assert_eq!(r.role.len(), 7);
     // The typed name never reaches the request.
     let all = format!("{:?}{:?}{:?}", r.role, r.heir_card, r.seat_map);
     for name in ["Hal", "Ann", "Cy", "Eve", "Dee", "Ivy"] {
@@ -2124,14 +2133,14 @@ fn mint_summary_example() {
     assert_eq!(s.heirs, ["Ben's card: sealed in a bag in their kit"]);
     assert_eq!(
         s.kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2: 2 kits."
+        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 2 kits."
     );
     assert_eq!(
         s.copy_text,
         "What Mint makes\nOwner and heir\nYou: any time\nYour heir: from block 1,260,000\nOwner: \
          seed B; held by Ann; key record 9a6a2580\nHeir: seed P; held by Ben; key record \
          5d388376\nBen's card: sealed in a bag in their kit\nMint makes one card (mr1) and the \
-         kit notes of each person at step 2: 2 kits."
+         kit notes of each person at step 2, one kit per role: 2 kits."
     );
     assert_eq!(
         m.mint_summary(LIVE).unwrap().lines[1].text,
@@ -2215,12 +2224,12 @@ fn mint_summary_heir_modes() {
     assert_eq!(heirs(&m), ["Ben's card: kept by Eve"]);
     assert_eq!(
         m.mint_summary(Dating::Unknown).unwrap().kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2: 3 kits."
+        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 3 kits."
     );
     m.set_heir_card(ben, HeirCard::Open);
     assert_eq!(heirs(&m), ["Ben's card: open in their kit"]);
     m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
-    m.one_set_role(eve, Role::Cosigner);
+    assert!(m.tick_row_role(eve, Role::Helper, false));
     assert_eq!(
         heirs(&m),
         ["Ben's card: no way of keeping it is chosen (step 2)"],
@@ -2251,7 +2260,7 @@ fn mint_summary_heir_modes() {
     assert!(s.heirs.is_empty(), "{:?}", s.heirs);
     assert_eq!(
         s.kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2: 1 kit."
+        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 1 kit."
     );
 }
 
@@ -6171,4 +6180,90 @@ fn pm_heir_union() {
             );
         }
     }
+}
+
+// ---- Preset multi-role, G5: the request, item 4 (PM-5, PM-6) ----------------
+
+/// The `role` and `heir-card` lines of the spec's gated mr row `id`.
+fn pm_mr_row(id: &str) -> (Vec<String>, Vec<String>) {
+    let raw = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_preset_multi_role.md"
+    ))
+    .unwrap();
+    let open = format!("```mr-row {id} ");
+    let start = raw.find(&open).unwrap_or_else(|| panic!("{id}: no mr-row"));
+    let body = &raw[start..];
+    let body = &body[body.find('\n').unwrap() + 1..];
+    let body = &body[..body.find("\n```").unwrap()];
+    let pick = |key: &str| -> Vec<String> {
+        body.lines()
+            .filter_map(|l| l.strip_prefix(key))
+            .map(|v| v.trim().to_owned())
+            .collect()
+    };
+    (pick("role "), pick("heir-card "))
+}
+
+#[test]
+fn pm_request_values() {
+    use Role::{Cosigner, Creator, Heir, Helper};
+    // PM-01: the Example.
+    let (m, _, _, _) = pm_example();
+    let (role, heir_card) = pm_mr_row("PM-01");
+    let r = m.mint_request(TIP);
+    assert_eq!(r.role, role);
+    assert_eq!(r.heir_card, heir_card);
+    // PM-04: Heir and Executor on one row.
+    let (m, _) = pm_model(
+        "owner-heir",
+        &[
+            ("Alice", &[(Creator, "B")]),
+            ("Bob", &[(Heir, "P"), (Helper, "")]),
+        ],
+        &[Some('B'), Some('P')],
+    );
+    let (role, _) = pm_mr_row("PM-04");
+    let r = m.mint_request(TIP);
+    assert_eq!(r.role, role);
+    assert_eq!(r.heir_card, ["heir1=sealed"]);
+    // PM-12: a Co-signer who is also the Executor keeping the Heir's card.
+    let (mut m, ids) = pm_model(
+        "2of3-heir",
+        &[
+            ("Alice", &[(Creator, "B")]),
+            ("Bob", &[(Cosigner, "M"), (Helper, "")]),
+            ("Carol", &[(Cosigner, "F")]),
+            ("Dan", &[(Heir, "G")]),
+        ],
+        &[Some('B'), Some('M'), Some('F'), Some('G')],
+    );
+    m.set_heir_card(ids[3], HeirCard::Executor(Some(ids[1])));
+    let (role, heir_card) = pm_mr_row("PM-12");
+    let r = m.mint_request(TIP);
+    assert_eq!(r.role, role);
+    assert_eq!(r.heir_card, heir_card);
+    // The named row unticks Executor: the value is `executor:`.
+    assert!(m.tick_row_role(ids[1], Helper, false));
+    assert_eq!(m.mint_request(TIP).heir_card, ["heir1=executor:"]);
+}
+
+#[test]
+fn pm_item4_role_count() {
+    let (m, _, _, _) = pm_example();
+    assert_eq!(
+        m.mint_summary(Dating::Unknown).unwrap().kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
+         role: 4 kits."
+    );
+    let mut one = CreateModel::new();
+    assert!(one.choose_preset("owner-heir"));
+    let a = one.participants()[0];
+    one.set_name(a, "Ann");
+    one.toggle_kit_letter(a, Role::Creator, 'B');
+    assert_eq!(
+        one.mint_summary(Dating::Unknown).unwrap().kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
+         role: 1 kit."
+    );
 }
