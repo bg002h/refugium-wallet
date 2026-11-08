@@ -3104,3 +3104,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: preset multi-role build
 - Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 N-1
 - Owed: SPEC_ui_refugium_wallet.md:4546 still quotes the old mr text "(the run declares no helper role)", while PM-8 row PM-09 pins mr 93643997's longer text; PE-4 edits that sentence's other words but not the quote. Fix: add to PE-4 "and the quoted mr text reads as row PM-09's".
+
+## preset-plan-r2-m1
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b M-1
+- Owed: Stale counts and a stale group after the row move: PLAN:130 "plus the seven changed `create_menu` tests" (8 CHANGE G2 lines now, and the new row `pm_s4_picker_reason_lines` is not named; fix: "plus `pm_s4_picker_reason_lines` and the eight changed `create_menu` tests"); PLAN:147 "adds the eight G3 rows" (nine since `pm_row_title_lists` moved; fix: "nine"); PLAN:406 "`pm_row_title_lists` (G5)" (fix: "(G3)"); PLAN:82 group table "| G5 | the request, item 4, row-title lists |" (fix: drop ", row-title lists"). The gate (FILTER/index) catches a missing row, so this misleads rather than breaks.
+
+## preset-plan-r2-m2
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b M-2
+- Owed: New row `pm_s4_picker_reason_lines` has no entry in "Row legs" (what it asserts beyond the spec cell and the wrong build it catches); the brief's test "fails on the wrong implementation it names" has nothing to test. Fix: add after the `pm_s4_classic_needs_lock` leg: "- **`pm_s4_picker_reason_lines`** (G2). Legs as the spec cell. RED: the stub panics. Catches one line per disabled pill instead of per distinct reason, lines not in `PathKind::ALL` order, and the heir pills' old text \"For one heir: tick one person.\"."
+
+## preset-plan-r2-m3
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b M-3
+- Owed: Kill-row text not updated for the two added rows: gate header scripts/plan-preset-gate.sh:20 "the four kill-row mutants" and PLAN:415-419 ("the build report lists the four runs") still count only the first two rows' mutants; the two new rows' mutants (`||`, `&SystemClock`) are in no "planted mutants / build report" list. Fix: "the six kill-row mutants" and "the build report lists the six runs (the four above and the two below)".
+
+## preset-plan-r2-m4
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b M-4
+- Owed: SPEC_preset_multi_role.md:518 (PM-10, closed spec) still says `create_texts_are_the_specs` "loses the retired item 4 text"; the fold's PLAN:126 now says G1 does not touch it (it lives in `WALK2_PR3_SPEC`, tested by `create_pr3_texts_are_the_specs`, G5). Contradiction a G1 implementer can trip on. Fix: add to PLAN:126 "(this overrides spec PM-10's 'loses the retired item 4 text' for `create_texts_are_the_specs`; G5 deletes it from `WALK2_PR3_SPEC`)".
+
+## preset-plan-r2-m5
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b M-5
+- Owed: G6-last merge (PLAN:88-98): "resolve conflicts keeping both sides" cannot hold when S6's new tests/code call Row API G3 deleted (`set_role`, `role`); the merge commit then does not compile and the only instruction is the generic STOP. Say so: "S6 code or tests that call a G3-deleted item are ported to the new API in this commit (a STOP only if a test's expectation, not its call, changes)", the wording already used at PLAN:~372.
+
+## preset-plan-r2-n1
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b N-1
+- Owed: PLAN:128 heading "(PM-13 A1, A2, A4, A7, A11, A12)" omits A15, which G2 now implements.
+
+## preset-plan-r2-n2
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b N-2
+- Owed: `picker_reason_lines()` with the picker closed: undecided (the natural result is an empty Vec).
+
+## preset-plan-r2-n3
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b N-3
+- Owed: `pmp_gui_mint_worker_clock` needs a `script()` variant with the Mint tip time at the clock's time and "makes one create call" means a count delta after the earlier path call; one sentence would settle both.
