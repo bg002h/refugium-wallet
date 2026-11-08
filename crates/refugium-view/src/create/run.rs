@@ -63,6 +63,7 @@ pub(crate) struct Inputs {
 /// Build my own's plane, as the shapes file (S4-8) is written from it.
 #[derive(Clone, Debug)]
 pub(crate) struct ShapesSource {
+    pub(crate) people: crate::create::menu::people::People,
     pub(crate) plane: crate::create::menu::plane::Plane,
     pub(crate) advanced: bool,
     pub(crate) now: u64,
@@ -129,8 +130,9 @@ impl Inputs {
         r.preset = self.preset.clone();
         if let Some(s) = &self.shapes {
             let height = tip.map_or(0, |t| t.blocks);
-            let text =
-                crate::create::menu::derive::shapes_file(&s.plane, s.advanced, height, s.now);
+            let text = crate::create::menu::derive::shapes_file(
+                &s.people, &s.plane, s.advanced, height, s.now,
+            );
             r.shapes = write_shapes(&text);
         }
         r.role = self.role.clone();

@@ -55,6 +55,25 @@ export struct CrSeedBlock {
     title: string,
     choices: [CrSeedChoice],
     help: string,
+    // S5-5: the "Show letter <L>'s 128 words" disclosure's title, its flip
+    // text and its 128 lines.
+    words-title: string,
+    words-flip: string,
+    words: [string],
+}
+
+// One piece of a seed's make section (S5-6): a text, or a command line with
+// the spoken label of its Copy button (S5-E9).
+export struct CrPiece {
+    text: string,
+    command: bool,
+    spoken: string,
+}
+
+// One seed's subsection of "Make each seed" (S5-6).
+export struct CrMakeSeed {
+    heading: string,
+    pieces: [CrPiece],
 }
 
 // One refuge of a Build my own "What Mint makes" (S4-9): its name and one
@@ -117,6 +136,12 @@ export struct CrSeat {
     key-cleared: string,
     // "Path: see Show details" (D24-E20).
     see-details: bool,
+    // Build my own's record command (S5-7): its lead, the line, its Copy
+    // button's spoken label and the text under it; empty for a preset.
+    record: string,
+    record-spoken: string,
+    record-lead: string,
+    record-remedy: string,
 }
 
 // One seat's row of "What Mint makes" (D24-E25, P-22): its key record's
@@ -288,6 +313,14 @@ export global CreateBridge {
     // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
     callback set-seed-letter(int, string);
     in property <[CrSeedBlock]> seed-blocks;
+    // Build my own's step 4 (S5-1, S5-2, S5-6, S5-7): the four headings, the
+    // explanation's texts in order, the make section and the signer line.
+    in property <[string]> s5-headings;
+    in property <[string]> explanation;
+    in property <string> make-lead;
+    in property <[CrPiece]> make-program;
+    in property <[CrMakeSeed]> make-seeds;
+    in property <string> signer-line;
     // Build my own's step 3 (S4-4, S4-5).
     in property <[CrBand]> bands;
     in property <string> axis-above;
@@ -1525,12 +1558,47 @@ component MenuPlane inherits VerticalLayout {
     }
 }
 
+component Body inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-size;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+// A command line (S5-E9): a selectable block in monospace with a secondary
+// "Copy" button to its right. Copy puts the line as drawn on the clipboard
+// (RoundBridge.copy: not excluded, not cleared; no command holds a secret).
+component CommandRow inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> spoken;
+    spacing: 12px;
+    SelectableText { text: root.text; horizontal-stretch: 1; }
+    IceButton {
+        label: "Copy";
+        spoken: root.spoken;
+        clicked => { RoundBridge.copy(root.text); }
+    }
+}
+
+// A seed's make section pieces (S5-6): texts and command lines in order.
+component Pieces inherits VerticalLayout {
+    in property <[CrPiece]> pieces;
+    spacing: 8px;
+    for p in root.pieces: VerticalLayout {
+        if !p.command: Body { text: p.text; }
+        if p.command: CommandRow { text: p.text; spoken: p.spoken; }
+    }
+}
+
 // One seed block (S4-7): its title, "Letter" with the pills A to P (the
 // seed's chosen, a taken one disabled with its reason as its description),
 // the help, and the letter table's disclosure once, under the first block.
 component SeedBlock inherits VerticalLayout {
     in property <CrSeedBlock> block;
     in property <int> index;
+    // The words disclosure's state; the block outlasts a letter change, so a
+    // redraw keeps it open or closed as it was (S5-5).
+    in-out property <bool> words-open: false;
     spacing: 8px;
     RowTitle { text: root.block.title; }
     Muted { text: "Letter"; }
@@ -1545,6 +1613,20 @@ component SeedBlock inherits VerticalLayout {
         }
     }
     Muted { text: root.block.help; }
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: root.block.words-title;
+            expandable: true;
+            expanded: root.words-open;
+            clicked => { root.words-open = !root.words-open; }
+        }
+    }
+    if root.words-open: VerticalLayout {
+        spacing: 4px;
+        Body { text: root.block.words-flip; }
+        for w in root.block.words: Mono { text: w; }
+    }
     if root.index == 0: LetterTableDisclosure { }
 }
 
@@ -1558,9 +1640,30 @@ component Step3 inherits VerticalLayout {
     VerticalLayout {
         spacing: 18px;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
-        // Build my own's step 4 (S4-7): the seed blocks first, the key-record
-        // text after the seat blocks.
+        // Build my own's step 4 (S5-1): "Letters and key order" (the
+        // explanation, S5-2), "Your seeds" (the seed blocks, S4-7, S5-5),
+        // "Make each seed" (S5-6), then "Each seat's key" (S5-7) with the seat
+        // blocks; the key-record text comes after them.
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[0]; }
+        if CreateBridge.bmo: VerticalLayout {
+            spacing: 8px;
+            for e in CreateBridge.explanation: Body { text: e; }
+        }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[1]; }
         for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[2]; }
+        if CreateBridge.bmo: VerticalLayout {
+            spacing: 12px;
+            Body { text: CreateBridge.make-lead; }
+            Pieces { pieces: CreateBridge.make-program; }
+            for ms in CreateBridge.make-seeds: VerticalLayout {
+                spacing: 8px;
+                RowTitle { text: ms.heading; }
+                Pieces { pieces: ms.pieces; }
+            }
+        }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[3]; }
+        if CreateBridge.bmo: Muted { text: CreateBridge.signer-line; }
         // The key-record text (hint role; P-12).
         if !CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         for seat[i] in CreateBridge.seats: KeySeatBlock {
@@ -1579,6 +1682,12 @@ component Step3 inherits VerticalLayout {
             }
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
+            if seat.record != "": VerticalLayout {
+                spacing: 8px;
+                Body { text: seat.record-lead; }
+                CommandRow { text: seat.record; spoken: seat.record-spoken; }
+                Muted { text: seat.record-remedy; }
+            }
         }
         if CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         if RoundBridge.mr-running > 0: MrWorking { }

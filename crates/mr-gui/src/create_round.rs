@@ -30,9 +30,9 @@ use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
-    CrLetter, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail,
-    CrRefuge, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRefuge, CrSummaryRow, CrTile,
-    CrWarning, CreateBridge, PanelView,
+    CrLetter, CrMakeSeed, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker,
+    CrPiece, CrPreset, CrRail, CrRefuge, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRefuge,
+    CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -1496,6 +1496,19 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
                 see_details: block.is_some_and(|b| b.see_details),
+                record: block
+                    .and_then(|b| b.record.clone())
+                    .unwrap_or_default()
+                    .into(),
+                record_spoken: block
+                    .and_then(|b| b.record_spoken.clone())
+                    .unwrap_or_default()
+                    .into(),
+                record_lead: block.and_then(|b| b.record_lead).unwrap_or_default().into(),
+                record_remedy: block
+                    .and_then(|b| b.record_remedy.clone())
+                    .unwrap_or_default()
+                    .into(),
             }
         })
         .collect()
@@ -1531,8 +1544,35 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                     .collect::<Vec<_>>(),
             )),
             help: help.into(),
+            words_title: model
+                .seed_words(s)
+                .map_or(String::new(), |w| w.title)
+                .into(),
+            words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
+            words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
         })
         .collect()
+}
+
+/// A make-section piece as the screen takes it.
+fn pieces(v: &[create::menu::seedpage::Piece]) -> ModelRc<CrPiece> {
+    use create::menu::seedpage::Piece;
+    ModelRc::new(VecModel::from(
+        v.iter()
+            .map(|p| match p {
+                Piece::Text(t) => CrPiece {
+                    text: t.as_str().into(),
+                    command: false,
+                    spoken: SharedString::new(),
+                },
+                Piece::Command(c) => CrPiece {
+                    text: c.text.as_str().into(),
+                    command: true,
+                    spoken: c.spoken.as_str().into(),
+                },
+            })
+            .collect::<Vec<_>>(),
+    ))
 }
 
 /// The seed blocks, synced in place so a pressed pill keeps the focus.
@@ -1600,7 +1640,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_kicker(m.kicker(n).into());
         b.set_kicker_spoken(m.kicker_spoken(n).into());
         b.set_page_title(m.page_title(n).into());
-        b.set_page_intro(m.page_intro(n).into());
+        // Build my own's step 4 shows S5-1's text under its title.
+        let s5 = m.step4_page().filter(|_| n == 4);
+        b.set_page_intro(s5.as_ref().map_or(m.page_intro(n), |p| p.intro).into());
         // The action bar (§8.3, D24-E21).
         let bar = m.action_bar(node);
         let back = bar.back.as_ref();
@@ -1673,6 +1715,33 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_cap_reason(m.refuge_cap_reason().unwrap_or_default().into());
         sync_seats(&ctl.seats, seats(m, node));
         sync_seed_blocks(&ctl.seed_blocks, seed_blocks(m));
+        let page = m.step4_page();
+        b.set_s5_headings(strings_of(page.as_ref().map_or(Vec::new(), |p| {
+            p.headings.iter().map(|h| (*h).to_owned()).collect()
+        })));
+        b.set_explanation(strings_of(page.map_or(Vec::new(), |p| {
+            let e = p.explanation;
+            let mut v: Vec<String> = e.paragraphs.iter().map(|x| (*x).to_owned()).collect();
+            v.extend(e.refuges);
+            v.push(e.closing.to_owned());
+            v
+        })));
+        let make = m.make_section();
+        b.set_make_lead(make.as_ref().map_or("", |s| s.lead).into());
+        b.set_make_program(make.as_ref().map_or_else(
+            || ModelRc::new(VecModel::from(Vec::new())),
+            |s| pieces(&s.program),
+        ));
+        b.set_make_seeds(ModelRc::new(VecModel::from(make.map_or(Vec::new(), |s| {
+            s.seeds
+                .into_iter()
+                .map(|x| CrMakeSeed {
+                    heading: x.heading.into(),
+                    pieces: pieces(&x.pieces),
+                })
+                .collect()
+        }))));
+        b.set_signer_line(m.signer_line().unwrap_or_default().into());
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
         let glance = m.glance(create::cards::dating(node));
