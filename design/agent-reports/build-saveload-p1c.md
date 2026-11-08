@@ -73,3 +73,18 @@ Secret-handling follow-ups (never gate): dialog passwords pass through plain Str
 T8 clearing runs from shell::refresh; password accessible value kept out of the model.
 
 Counts: 0 Critical, 2 Important (STOP 1, STOP 2), 0 Minor.
+
+## Fold + finish (fresh builder)
+
+- Commit 1 (docs): architect's texts folded into spec SL-17 table and plan (CHANGE lines, six -> eight at the three
+  places, plan:62-65, rebase-table rows, P1c Files gains `src/round_timers.rs` after `src/create_round.rs`).
+  One addition beyond the report's text, forced by the plan gate ("SL-17 test X has no coverage line"): two
+  `existing:<fn>` lines in `design/PLAN_gui_save_load_v0-coverage.tsv`, in the same form as the six existing ones.
+  Spec gate: 0 failures (cites 67, trace rows 52, errata 19, tests-that-change 8). Plan gate static: 0 failure(s).
+  (Gates need `SL_BASE_REV=9565dc06...` and `FOLLOWUPS=design/FOLLOWUPS.md`.)
+- Commit 2 (code): variantB diff applied cleanly with `git apply --3way`, no hand reproduction.
+- Final head: fmt clean; clippy --workspace --all-targets -D warnings clean; ci/code-docs-check.sh ok;
+  `cargo nextest run --workspace --locked` (/scratch/cache/p1c-nextest3.txt): 872 tests run: 872 passed (1 slow), 15 skipped;
+  `green-group P1c`: 0 failures (/scratch/cache/p1c-green.txt). `.p1c-scratch/` removed. CI not triggered, not undrafted.
+
+Counts: 0 Critical, 0 Important, 0 Minor; 1 Note (coverage-tsv lines added beyond the report's text).
