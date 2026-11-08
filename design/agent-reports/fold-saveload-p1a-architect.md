@@ -28,3 +28,13 @@ as r3-i2 does) is planned for the GREEN commit; not yet edited.
 Not yet run: clippy, full nextest, mr-gui, ci/code-docs-check.sh, CI run (blocked on the STOP).
 
 Counts: 0 Critical, 0 Important, 1 STOP, 5 of 5 rulings folded except GREEN commit.
+
+## GREEN (continuation)
+
+- file.rs diff matched the Q2 ruling's code plus the three doc comments. apply.py --check ok, then applied (6 edits in PLAN/coverage, 3 FOLLOWUPS closes).
+- Gate: `green-group P1a` RESULT: 0 failure(s); fmt, clippy -D warnings, ci/code-docs-check.sh ok; nextest --workspace --locked -j 8 (nix develop): 816 passed, 15 skipped.
+- Commit d2020937cfc66d549ec42ec6343d6d136006ff70 pushed to build/saveload-p1 (rw#86 left draft).
+- CI workflow_dispatch run 42462396282: success. run decision, real windows (Xvfb), regtest, deny/codec/unwrap, windows (nextest, clippy; x86_64-pc-windows-gnu), linux: all success.
+- Note: the push also triggered a pull_request run 42462401233 (not watched).
+
+Counts: 0 Critical; 0 Important; 0 STOP.
