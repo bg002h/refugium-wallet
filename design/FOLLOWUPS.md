@@ -2971,3 +2971,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: rw#76 run 42405891499 (passed on rerun)
 - Owed: mr-gui tests/launcher_windows.rs:151 `assert_nothing_written` diffs the REAL per-user Temp (Known Folder API) and fails when a concurrent nextest process writes there; seen as the file refugium-shapes-<pid>-<n>.txt from refugium-view src/create/run.rs:78 (create_round tests). Fix by isolating the Temp the test watches or ignoring files from other processes; not part of S5's rows.
+
+## s5-wd-m1-word24-file-command
+
+- Tier: S5 (toolkit manual 3C page)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md M1
+- Owed: 3C "Word 24" says to put words 1 to 23 in a file but gives no command to make it (the GUI S1 gives `cat > seed-<L>.txt`). Suggested (not run): "Make the file by running `cat > seed-B.txt`, typing the 23 words, pressing Enter, then Ctrl-D."
+
+## s5-wd-m2-disclosure-name
+
+- Tier: S5 (toolkit manual 3C page)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md M2
+- Owed: 3C says the block is "under 'Your seeds'"; name the disclosure "Show letter <L>'s 128 words" (S5-5 item 3).
+
+## s5-wd-m3-language-flag
+
+- Tier: S5 (toolkit manual 3C page)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md M3
+- Owed: 3C's final-word command passes `--language english`; the GUI's omits it (default english). Align the texts.
+
+## s5-wd-seedpage-dead-fallback
+
+- Tier: S5 (refugium-view seedpage.rs)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md Q1.1
+- Owed: seedpage.rs:181 `unwrap_or(l * 128)` fallback is unreachable (survivor); make it `.expect("block start is in the list")` so the mutant cannot exist.
