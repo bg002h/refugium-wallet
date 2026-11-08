@@ -1626,7 +1626,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m1-same-utc-day
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A1: Mint's refusal reads at least 456 days; L368's same UTC day was folded in 0a843e9; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-1)
 - L363 "457 days" is false for a Mint late on the next UTC day: say "on the same UTC day"; S4-9's "at least 455 days" understates 39,321,000 s (455.1 d).
@@ -1634,7 +1634,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m2-classic-needs-lock
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A2: classic is disabled, with its reason, on a refuge with no lock; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-2)
 - Advanced's "classic" Slot table pill is offered on a refuge with no lock, and mr refuses it (exit 1); disable it, with a reason, on a refuge with no lock.
@@ -1650,7 +1650,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m4-pill-and-field-undecided
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A3: both halves were already decided, S4 L284 and L352, and built)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-4)
 - S4-5: what happens to a chosen type pill that a later tick disables, and whether switching Not before between "Blocks after Mint" and "Date (UTC)" keeps or empties the field, are both undecided.
@@ -1658,7 +1658,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m5-not-before-low-blocks-hint
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A4: the hint's sentence under 4,800 blocks; code owed-to-build `preset-s4-minors-build`; the Date case is `preset-s4-date-not-before-lead`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-5)
 - Not before 1 to about 4,800 blocks after Mint: the path opens at o + 52,560 (probe P02), while the summary says "from 1 blocks after Mint"; the editor hint could say so.
@@ -1667,14 +1667,14 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
 - Status: deferred-minor
-- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Owning phase: S3 spec (with s4-spec-r3-3, W84's epoch move text; design/agent-reports/architect-preset-spec-stops.md STOP-2)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-6)
 - Reachable editor values (65,535 waits plus a Not before of 65,535) put the epoch move at the Mint tip with no step 3 warning, so W84's "move ... in time" can be false when shown.
 
 ## s4-spec-r1-m7-ui-spec-lists
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A6: SPEC_ui §8.3's field list and consent sentence name Build my own's)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-7)
 - S4-13 item 1 does not update SPEC_ui §8.3's own lists (L4812-4817 and the "exactly four" consents at L4833), which are false for Build my own.
@@ -1698,7 +1698,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n1-singular-days-blocks
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A7: 1 block, 1 day, 1 block after Mint; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-1)
 - "<d> days" and "<o> blocks after Mint" print "1 days" and "1 blocks" (S4-5 summary, Warning B).
@@ -1714,7 +1714,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n3-vault-refuge-number
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A8: S4 L701's example is refuge 0, as row S4-M01)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-3)
 - S4-9 item 1's example `refuge 1 "Vault"` differs from S4-8's one-refuge Vault, which is refuge 0.
@@ -1722,7 +1722,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n4-who-is-who-join
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A9: in seat order, as the code builds it)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-4)
 - The "Who is who" join for two or more emergency seats is unstated.
@@ -1730,7 +1730,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n5-secondary-heir-range-2038
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A10: ratified; Blocks after Mint stays open)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-5)
 - The Secondary heir Date range is empty once today + 457 days passes 2038-01-19 (from 2036-10-20).
@@ -1738,7 +1738,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n6-step2-intro-executors
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A11: the intro names executors; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-6)
 - The step 2 intro "Add everyone who will hold a key" ignores executors, who hold none.
@@ -1770,7 +1770,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m3-gate10-remedy
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A12: items 10 and 13 name people who hold a key; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-3)
 - Gate item 10's "remove a person at step 2" does not say one removal may not be enough or that removing an Executor-only person does not help: read "remove a person who keeps a seed at step 2 (and again if this shows again)".
@@ -1794,7 +1794,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-n2-letter-help-wording
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A13: superseded by S5 erratum S5-E6, which replaces the help)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-2)
 - L544's "preferably one that serves no other card" is not something the holder can read off the screen; also add "First check that both letters are right."
@@ -1898,7 +1898,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A1: Mint's refusal reads at least 456 days; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M2)
 - L676-679 and L361: "at least 455 days after the current block's time" while the check is 39,321,000 s = 455.1 days: a date 455.05 days out is refused with text that says it is fine; reachable only when Mint is days after step 3 (two unusual conditions). Say "at least 455 days and 2 hours".
@@ -1922,7 +1922,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-5
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A14: ratified; S4 L646 states the request's letters)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M5)
 - L534 / L550: a Creator whose only path is an Emergency key gets no main-seed block and `creator=creator:<emergency letter>` (probe P2 mints). Undecided whether intended; file the case or add it to gate item 9.
@@ -1970,7 +1970,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A2: classic is disabled, with its reason, on a refuge with no lock; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-2)
 - Advanced's "Slot table: classic" on a refuge with no lock is refused by mr ("preset classic needs a lock ... use preset none", exit 1). It fails closed at Mint. Owed: the build hides or disables classic for a refuge with no wait and no Not before, giving that mr text as the reason.
@@ -1978,7 +1978,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-3
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A12: items 10 and 13 name people who hold a key; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-3)
 - S4-6 gate item 10: ", or remove every emergency key path" cannot fix n = 18 on its own, and "remove a person at step 2" is false advice for an Executor-only person (no seed). Owed: "remove a person who holds a key at step 2".
@@ -2002,7 +2002,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-6
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A1: Mint's refusal reads at least 456 days; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-2)
 - Mint's refusal "at least 455 days after the current block's time": the floor is 39,321,000 s = 455.1 days, so a date exactly 455 days ahead is refused under that text. Owed: "at least 455.1 days (39,321,000 s)" or "more than 455 days".
@@ -2389,7 +2389,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-wd-s1-m1-kit-titles-two-roles
 
 - Tier: S4 build (Build my own, step 6 kit cards)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-6 states walk K2 for kit titles, "<row title>'s kit (<Role>)" for a person with more than one kit; architect O3)
 - Owning phase: the Preset multi-role phase (its spec words the kit titles of a person with several roles; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` M-1.
 - Step 6 kit cards of a person with two roles are all titled "<name>'s kit" (two "Bob's kit" in bmo_multi_roles); they differ only in their role line, and the count lines list seat names that contain ", key 1"/", key 2", so a comma-joined list reads ambiguously. Labels only; fails closed.
@@ -2439,7 +2439,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-1
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 1 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-1
 - Owed: Back from step 4 stays enabled-by-rule when a date Not before has gone by (mod.rs:2667); no spec line decides it. Test `s2_back_from_step_four_when_a_date_has_gone_by` pins today's behaviour.
@@ -2447,7 +2447,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-2
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 2 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-2
 - Owed: setters called with an unchanged value keep a Minted card; no spec line decides it. Test `s2_unchanged_setters_keep_minted_card` pins today's behaviour.
@@ -2455,7 +2455,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-3
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 3 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-3
 - Owed: choosing the same preset again keeps the keys; no spec line decides it. A test in `create_round.rs` pins today's behaviour.
@@ -2463,7 +2463,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-4
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 4 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-4
 - Owed: picker sanitising (`picker_add_reason`, `remove_path`) has no spec line. Test `s2_picker_sanitising_reason_and_editor` pins today's behaviour.
@@ -2471,7 +2471,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-5
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 5 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-5
 - Owed: `template_text` numbering in a second refuge has no spec line. (Test `s2_second_refuge_rows_numbers_and_templates`, create_menu.rs:4018, pins today's behaviour; `template_text` has no caller in crates/*/src.)
@@ -3155,3 +3155,639 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/agent-reports/review-s6-plan-r3.md N-2
 - Owed: N-2 [pre-existing] Stale source comments naming "Continue to Plate plan" on Build my own (refugium-view create/mod.rs:366, create.slint:2177) are in no step.
+## s5-plan-r1-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-1 (fix text there)
+- Owed: S1's kind rule (first path's kind) contradicts S5-3 for a Heir-only person on a Multisig; the plan never says G1 replaces it, so the S1 helper choice follows a dropped rule.
+
+## s5-plan-r1-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-2 (fix text there)
+- Owed: The plan decides, instead of STOPping, that a disclosure's open state follows the seed index; after a seed is inserted an open disclosure moves to another seed. Send to the architect or say state follows seed identity.
+
+## s5-plan-r1-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-3 (fix text there)
+- Owed: Gate part_manual greps search the whole manual, so a signer line in the wrong chapter passes, and the final-word grep already passes today; restrict them to chapter 3C.
+
+## s5-plan-r1-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-4 (fix text there)
+- Owed: FOLLOWUPS line s5-spec-manual-pages closes at GREEN G7 only when step M has merged, but M ships after the GUI PR review, so no step closes it; close it when the step M PR lands.
+
+## s5-plan-r1-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-5 (fix text there)
+- Owed: The Copy-leg recorder is said to be like create_step2_glance_on_screen's, but that one cannot tell copy from copy-excluded and lives in another binary; use a new recorder logging (method, text).
+
+## s5-plan-r1-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-6 (fix text there)
+- Owed: The new manual chapter says Entropia, which fails cspell; it needs a cspell:ignore comment under its H1, and the CI list misses verify-examples, anchor-check and the PDF/HTML builds.
+
+## s5-plan-r1-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-7 (fix text there)
+- Owed: Coverage units (no source choice and no parent warning; no other computer mentioned; record command under its path line) point at rows with no leg for them; add legs or map them NOT:reviewer.
+
+## s5-plan-r1-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-1 (fix text there)
+- Owed: Plan says 'one git worktree off /tmp', readable as branched from /tmp; say not under /tmp.
+
+## s5-plan-r1-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-2 (fix text there)
+- Owed: Plan says G1 rewrites s4_seed_letters' order-and-titles part, but nothing there changes at G1 beyond S1's helpers, which invites an invented rewrite.
+
+## s5-plan-r1-n3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-3 (fix text there)
+- Owed: G4 and G5 public item names are left to follow the existing items although the plan claims to hold the names the implementer would otherwise choose.
+
+## s5-plan-fold-e6-quotes
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: controller check of fold 7fd6497
+- Owed: Plan S0 row E6 has unescaped double quotes inside a table cell (Nit).
+
+## s5-plan-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-1 (fix text there)
+- Owed: The RED proof writes `red-<id>-all.txt` to the worktree root and nothing keeps it out of the commit; write it outside the repo, e.g. under the build-out dir.
+
+## s5-plan-r2-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-2
+- Owed: S1 says Letters and key fields still key on person and emergency-or-not while `SeedId` (derived Eq/Hash) gains a kind; the mechanism (hand-written equality or a pair key) is unstated, and a derived Eq can silently drop a letter when the path-based kind changes, which the same-pass-count proof may not exercise.
+
+## s5-plan-r2-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-3 (fix text there)
+- Owed: The gate's `red` mode checks "0 passed, n failed" but not the failure reason; add each RED row's panic line to the pasted RED proof.
+
+## s5-plan-r2-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-1
+- Owed: Coldcard EDGE "Mk5" sharing the 6.6.1X build is not confirmed in sources found; the signer line is Brian's exact text and stays; recheck when Coinkite documents Mk5.
+
+## s5-plan-r2-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## s5-plan-r3-i1-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md I-1; ruling design/agent-reports/s5-plan-r3-architect.md Q1
+- Owed: `SeatBlock` gets `pub record: Option<String>` (RED G5: `record: None`; GREEN G5: `Some(record_command(s, letter, run::NETWORK))` on a Build-my-own seat with a letter, `None` on a preset). RED row: `scripts/plan-w14s2-s5-gate.sh red G5` prints `RED G5: 4 rows run, all fail` ("4 tests run: 0 passed, 4 failed"), with `s5p_no_bitbox_line` failing at its `record.is_some()` assertion. Closed by the GREEN G5 commit.
+
+## s5-plan-r3-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-1 (fix text there)
+- Owed: S1 gives a person's one seed kind Cosigner for any Multisig or Decaying multisig path; spec S5-3 gives Heir when Co-signer is not one of the person's roles. Implement S5-3's rule at G1 (`s5_role_seeds`' table row catches the S1 wording).
+
+## s5-plan-r3-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-2 (fix text there)
+- Owed: The G7 row lists "cite re-points" while the Implementer protocol re-points in the GREEN that moves the line; follow the protocol (S4 spec cite `create/mod.rs:2027 "fn token"` moves at S1/G1/G5), G7 only re-points what is left.
+
+## s5-plan-r3-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-3
+- Owed: G4/G5/G6 model items other than `record_command` and `SeatBlock.record` (page headings and texts, order lines, seed-block disclosure, make-command lines, Copy spoken texts, signer line) are unnamed; they follow the existing `seat_blocks`/`seed_letter_help` style and the RED commit names them.
+
+## s5-plan-r3-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-4
+- Owed: Coordinator `scripts/catalog/refugium-wallet.tsv` row for `plan-w14s2-s5-check.py` says "E1 to E4 spec edit states"; it checks E1 to E6. Fix the row (coordinator repo).
+
+## s5-plan-r3-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-5 (fix text there)
+- Owed: S0 says to wrap E4's new sentence "over the same three lines" without break points; any break passes the checker (whitespace folded), so use the reviewer's three-line break.
+
+## s5-plan-r3-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-1
+- Owed: The RED proof command writes `red-<id>-all.txt` in the worktree root and sets no CARGO_TARGET_DIR (a second build in `target/`); write to `$OUT/red-<id>-all.txt` with the gate's `CARGO_TARGET_DIR=` prefix. Same item as s5-plan-r2-m1 plus the target dir.
+
+## s5-plan-r3-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## saveload-spec-ui-pointer
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 1
+- Owed: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
+
+## saveload-errata-fold
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
+- Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
+
+## saveload-crates
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 7
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
+- Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305), a CSPRNG source and unicode-normalization (already in Cargo.lock through bip39 and mr-codec; the KDF input is NFKD), each passing cargo deny; phase 7 adds zxcvbn.
+
+## saveload-kdf-benchmark
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
+- Owed: Phase 1 names the slowest supported machine, raises the KDF to at least 1 s there and freezes v0's values.
+
+## saveload-fuzz-target
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 5
+- Owed: A fuzz target for the save-file body parser (records, lengths, unknown kinds).
+
+## saveload-draft-schema
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 6
+- Owed: The plan fixes the Create draft's JSON schema and schema number (phase 1) and the Restore draft's (phase 4).
+
+## saveload-residual-writes
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 7
+- Owed: The residual-writes list and G-4's no-write test learn the save file, <name>.lock, <name>.tmp and last-save-path.
+
+## saveload-secret-hardening
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: A5b
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
+- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
+
+## saveload-wording-review
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 9 and §SL-19
+- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file).
+
+## saveload-spec-r1-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-1
+- Owed: "Creation never replaces an existing file" (§SL-2) is unmet in a two-window race (exists check, lock, 1 s KDF, rename over); re-check existence after the KDF and create with a no-replace rename. A Save whose `<name>.lock` is held by another window (its file moved away while open) has no text; show T11 in the Save dialog.
+
+## saveload-spec-r1-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-2
+- Owed: A valid save file in a read-only folder (write-protected stick, backup browser) cannot be opened, since `<name>.lock` cannot be created; it fails closed with T19 and the OS error but no remedy. Decide a remedy (T19 names copying the file to a writable folder, a wording-review item) or an unlocked read-only open.
+
+## saveload-spec-r1-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-3; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: Open creates `<name>.lock` beside any file the holder points at (a wrong pick, a random file) and never deletes it; and Open of `scan-records` in the app-data folder takes the scan record's own lock while it tries. Decide whether a failed Open removes a lock file it created, and whether Open also refuses T6b's reserved names.
+
+## saveload-spec-r1-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r1.md M-4
+- Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
+
+## saveload-spec-r1-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-5
+- Owed: §SL-2's item record "saved at" is not said to be rewritten at each save, yet §SL-9's "Last saved" reads it; say each save rewrites the open item's "saved at".
+
+## saveload-spec-r1-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-6
+- Owed: An authenticated body that does not parse (L over 1,048,364, a record running past L, records before the first item record) has no decided outcome (T13 or T14); name one so the fuzz target asserts one output.
+
+## saveload-spec-r1-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1 (with saveload-draft-schema)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-7
+- Owed: A draft whose schema number this build does not know, or whose network is not this build's, has no decided outcome; saveload-draft-schema names it (T14 or a new text on the wording list).
+
+## saveload-spec-r1-m8
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-8
+- Owed: §SL-4's "no later than 2 seconds" (TRACE sl1_autosave) cannot hold on slow media (each save writes 4 MiB and two fsyncs; slow USB or a network folder); state the bound as 2 s plus the write time, or bound the media the test uses.
+
+## saveload-spec-r1-m9
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (with saveload-add-to-existing-file)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-9
+- Owed: T6's advice "open it" (§SL-4) normally meets T8, since the first Save has Create input, and following T8 (close Refugium) loses the work being saved (T15 warns, so not silent). Revisit T6's advice in the wording review, or with saveload-add-to-existing-file if that is taken up.
+
+## saveload-spec-r1-m10
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-10
+- Owed: The header "Save" shares its accessible name with the kit-notes dialog's and the Save dialog's "Save"; create_round_behaviour.rs `press` takes the first button by label, so create_print_button's `press(&app, "Save")` may hit the header Save. Disambiguate (test helper or names) and give that test's §SL-17 row the reason.
+
+## saveload-spec-r1-m12
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1, 2 and 5
+- Source: design/agent-reports/review-saveload-spec-r1.md M-12
+- Owed: §SL-18 item 2 folds SL-E11 (its phase-5 clause) and SL-E9 (phase 2's last-save-path) with phase 1, before that behaviour exists; split those errata by clause and fold each with the phase that makes it true.
+
+## saveload-spec-r1-m13
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 4 (text: wording review)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-13
+- Owed: The close question's text when both Create and Restore hold unsaved work (§SL-10) is undecided; it is asked either way. Choose the text and put it on the wording list.
+
+## saveload-spec-r1-m14
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-14
+- Owed: §SL-2 keeps only unknown kinds on a save; a phase-1 build saving a file a later phase wrote (several items, known kinds) has no rule keeping the other items. Say a save rewrites only the open item's records and keeps every other item's records byte for byte.
+
+## saveload-spec-r1-m15
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-15
+- Owed: Decided rules with no TRACE row: T4 and T9 disabled, T10, T21 (Full), "the highest step below it", app-data folder creation, T20 by a missing file or a wrong size. Add a row for each.
+
+## saveload-spec-r1-m16
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-16
+- Owed: §SL-2 "Opening" has no size check before reading the whole file, so a multi-GB file picked by mistake is read into memory before T13; check the size (4,194,336 bytes) first.
+
+## saveload-spec-r1-n2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3
+- Source: design/agent-reports/review-saveload-spec-r1.md N-2
+- Owed: A Create draft's name (§SL-9) is made once; switching entry later leaves a stale name. Decide whether the name follows the entry.
+
+## saveload-add-to-existing-file
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0, a convenience step after phase 7 (walk SCOPE: conveniences after the core)
+- Source: design/agent-reports/review-saveload-spec-r1.md Design concern; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: No route saves unsaved Create or Restore work into an existing save file: phase 3's several items are reached only by opening the file first (§SL-9), and T6's "open it" with Create input meets T8. Out of v0's basic scope (no silent loss: T15 warns). A later step may add "Add to an existing file" (Open with unsaved work, the work joining the opened file as a new item); whether to take it up is Brian's.
+
+## saveload-spec-r2-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-3
+- Owed: T6b's reserved-name check (§SL-4, the Save dialog's check 2) compares the path as typed and with case, so `Last-Save-Path` on a case-insensitive file system (macOS, Windows), a roundabout path such as `<app-data>/../<app-data>/last-save-path`, a symlinked app-data folder, or a Windows name with a trailing dot or space reaches a reserved file. State that names are compared without case and paths after resolving the folder (trailing dots and spaces stripped on Windows), and add those cases to sl1_reserved_name_refused.
+
+## saveload-spec-r2-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-4
+- Owed: A first Save to `<name>` truncates a foreign file `<name>.tmp` already beside it (§SL-2 writes `<name>.tmp` with a plain create). Decide whether a first save refuses while `<name>.tmp` exists (T6 or T6b; a new text goes on the wording list) or keeps the plain create; a later save may still replace a `.tmp` its own crash left.
+
+## saveload-spec-r2-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-5
+- Owed: When the window closes while the open item's screen is not shown (the holder on the start screen) and the close-time save fails, the failure's text goes to a save line that is not visible; T15 still asks, so nothing is lost silently, but the holder does not see why. Decide whether the close question shows the failure's text (a wording-review item) or the window shows the item's screen first.
+
+## saveload-spec-r2-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3 (taking it up is a product choice: Brian's)
+- Source: design/agent-reports/review-saveload-spec-r2.md M-6
+- Owed: With a write that fails every time (T17 on a read-only file or folder, T21 too large), the in-app "Close" (§SL-9) never ends the item, so the holder reaches no other item of the file without closing the window (T15 asks; its Close drops the unsaved change knowingly). A "Close without saving" choice after a failed Close would remove the dead end; take it up only if a walk asks for it.
+
+## saveload-spec-r3-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r3.md M-1
+- Owed: §SL-7's "Changed" check compares only presence, size and salt, so a same-salt older or newer copy of the open file (a sync service, a backup restore) is overwritten by the next autosave with no notice; the lock is per computer. Hardening: also compare slot 0's body nonce with the one this window last read or wrote, and show T20 when it differs; add the case to TRACE sl1_file_changed.
+
+## saveload-spec-r3-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 4 and 5
+- Source: design/agent-reports/review-saveload-spec-r3.md M-3
+- Owed: With a file open and a Restore item open (§SL-10), a Mint on Create shows neither T23 nor T24 and no rule saves the Minted setup in the file; the window close question still asks (T16) and in-app Close does not end Create, so nothing is lost silently. Decide whether such a Mint offers T24 or saves the setup as a new item, and add a TRACE row.
+
+## saveload-spec-r3-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 5
+- Source: design/agent-reports/review-saveload-spec-r3.md M-4
+- Owed: After T24's "Not now", with a Minted card showing and no file open, the header Save's first save writes a Create draft (no Mint result), so the card stays "not saved" and the close question still asks; the spec does not say so. Decide: the header Save saves the finished setup as T24's Save does (recommended: one save covers the card, fewest steps), or it writes the draft and the spec says the card stays unsaved. Add a TRACE row either way.
+
+## saveload-spec-r3-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r3.md M-6
+- Owed: Rules with no TRACE row that saveload-spec-r1-m15 does not list: T14 (a file holding no Create draft), and phase 3's list for a file holding an item of a kind this build does not know (shown, hidden or refused: no rule yet). Write the unknown-kind rule, then add a row for each.
+
+## saveload-spec-r3-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
+- Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
+
+## preset-wording-review
+
+- Tier: Preset multi-role (mr-gui Create step 2)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md §PM-11
+- Owed: the drafted texts PT-1 to PT-6 (the disabled Co-signer reason, the disabled letter reason, the per-role set label, the per-role seeds item, the letter item in K2's form, step 2's instruction), and the S4 texts §PM-13 drafts (A2, A4, A11, A12), go to the one wording review after all specs (memory wording-review-deferred), with the master list once it exists.
+
+## preset-spec-ui-texts
+
+- Tier: Preset multi-role (mr-gui Create step 2)
+- Status: owed-to-build
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md §PM-12 item 1
+- Owed: SPEC_ui §8.3 takes errata PE-1 to PE-7 and the texts PT-1 to PT-6, with the pointer "Multi-role rows of the Preset entry are specified in design/SPEC_preset_multi_role.md.", so `create_texts_are_the_specs` keeps reading every Create text from SPEC_ui. Closed by the build's GREEN commit.
+
+## preset-mr-heir-check-per-kit
+
+- Tier: mr (mr-codec §5c heir check)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build (carry to mr's FOLLOWUPS; owner decided at mr's next §5c edit)
+- Source: architect-preset-multi-role-redo O4; design/SPEC_preset_multi_role.md rows PM-02, PM-10
+- Owed: mr checks the heir rule per role value, not per name: `bob=cosigner:M,F` + `bob=heir:G` on `2of3-heir` mints (exit 0, run 2026-11-07 with mr 93643997). The GUI's step 2 gate refuses it (§PM-4); it fails open only in CLI use.
+
+## preset-spec-ui-executor-quote
+
+- Tier: Preset multi-role (spec text)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md row PM-09
+- Owed: SPEC_ui D24-E33 (8) quotes mr's refusal as "the executor names no helper role (the run declares no helper role)" (run at 922027fe); the installed mr (93643997) prints "the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)". Update the quote with its run commit. Text only; mr still refuses.
+
+## preset-architect-walk-cites
+
+- Tier: Preset multi-role (coordinator report)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: author report design/agent-reports/author-preset-multi-role-spec.md (Nit)
+- Owed: the architect's post-walk report cites the walk notes at the wrong lines: s6-walk-notes "L13" (K2 is at L4 at coordinator 1c4df22b) and s5-walk-notes "L43" (Q14 is at L25). The spec cites the right lines; nothing reads the report's numbers.
+
+## preset-s4-minors-build
+
+- Tier: Preset multi-role (refugium-view Create menu)
+- Status: owed-to-build
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md §PM-12 item 7 (architect design/agent-reports/architect-preset-spec-stops.md STOP-2)
+- Owed: the code for §PM-13 A1 (Mint's refusal "456 days", run.rs), A2 (the classic pill disabled with its reason on a lock-less refuge; a chosen classic becomes none when the last lock goes), A4 (the Blocks after Mint hint's sentence under 4,800 blocks), A7 (the singular phrases at 1), A11 (step 2's Build my own intro) and A12 (gate items 10 and 13), with §PM-10's create_menu rows and test `pm_s4_classic_needs_lock`. Closed by the build's GREEN commit.
+
+## preset-s4-date-not-before-lead
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: architect design/agent-reports/architect-preset-spec-stops.md (STOP-2, A4)
+- Owed: a Date Not before within 30 days of Mint can make Mint start the refuge at its next epoch (as a Blocks after Mint under 4,800 blocks can, §PM-13 A4), but the Date pill's hint says nothing. The bound is a time, not a block count, and depends on the tip's time at Mint; decide whether the Date hint gains a sentence like A4's ("Under 30 days after Mint, …") and draft it for the wording review. No wrong card: Mint still mints a card whose kit notes print the epoch; the holder is only not told before Mint.
+
+## s4-spec-gate-citeless-file-failures
+
+- Tier: S4 (tooling)
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/architect-preset-spec-stops.md Findings (Nit)
+- Owed: `scripts/s4-spec-gate.sh <file>` reports a file with no cites as "failures 3" though no cite failed; say "no cites" instead of counting failures.
+
+## preset-spec-r1-m1-creator-item4-advice
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-1
+- Owed: item 4's "pick another role" advice does not clear a second Creator: Creator stays ticked, so item 4 still fires; the text should name unticking Creator, and the Build my own S4:166 flaw needs the same fix.
+
+## preset-spec-r1-m2-item6-one-set-text
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-2
+- Owed: item 6's one-set text "Tick the seeds <row title> keeps, or remove them." reaches Co-signer+Executor and Heir+Executor rows, where "remove them" also removes the Executor; choose the text by ticked-role count as item 8 does.
+
+## preset-spec-r1-m3-k2-nocard-kit-title
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-3
+- Owed: the K2 no-card line (texts.rs:619 NO_CARD_LINE) names "<row title>'s kit", which matches no card once the Executor row has two kits; the spec says no kit-step text changes, but this one's referent does.
+
+## preset-spec-r1-m4-single-role-exceptions
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-4
+- Owed: the "sees and does exactly what it does today" exception list omits two single-role changes: Co-signer disabled under PT-1 on `owner-heir(-tr)`, and a preset change unticking a lone Co-signer (§PM-2 :152-155); add both.
+
+## preset-spec-r1-n1-pm01-kit-count-cite
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 N-1
+- Owed: the mr-row headers say "four kits" for PM-01; cite PM-01's four `kit` lines as the proof that role values equal kits, since they are gated.
+
+## preset-spec-r2-m1-s4-type-change-unreachable
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 M-1
+- Owed: `design/SPEC_w14s2_s4_create.md:623` "its last Decaying multisig changes type" describes a case no S4 editor allows (no editor changes a path's type); drop or reword the clause.
+
+## preset-spec-r2-n1-last-lock-wording
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 N-1
+- Owed: `design/SPEC_preset_multi_role.md:550` "removing the last lock" should match S4's ticked-box wording.
+
+## preset-spec-r3-m1-pm3-notice-seat-set
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-1
+- Owed: PM-3 "Notices" / PM-4 vs WT-HEIR advice. The item 9 notice stands "under the row's Heir set", but when the offending any-time seeds sit in the row's Co-signer set (the spec's own Example variant: Bob Co-signer M,F + Heir G) the text says "Untick some of them" and the user looking under the Heir set sees only G. Followed literally, unticking G leaves the refusal (M,F remain) and trades it for PT-4. Fails closed, names the seats, "pick another role" also works; needs multi-role plus two Key seats. Fix (design question, not blocking): place the item 9 notice under the first set that holds one of the named seats' seeds, in the order Creator, Co-signer, Heir.
+
+## preset-spec-r3-m2-pm4-creator-heir-notice
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-2
+- Owed: PM-4 vs PM-3 item 9: a row with Creator and Heir ticked. PM-4 says "any of its sets (its Co-signer set and its Heir set; a row with Creator and Heir ticked is refused by item 5 first)". It does not say whether item 9's amber notice also shows for that row (the Creator's set can hold the Owner letter, so the union with the Creator set would also fail). Two amber notices versus one is an implementer choice; the gate is closed either way. Fix wording, add to PM-4 after "refused by item 5 first": "; item 9 judges only a row's Co-signer and Heir sets and shows no notice for a row that also has Creator ticked."
+
+## preset-spec-r3-m3-untick-executor-mr-text
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-3
+- Owed: PM-8 closing paragraph / PM-2: the one unpre-empted refusal reaches the holder as mr's raw text "mr: `--heir-card` value 1: the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)" at step 3's path call, with no remedy naming step 2's "How this heir's card is kept". Fails closed, pre-existing (D24-E33 (8)), now reachable by one more route (untick Executor). Filed as follow-up candidate: a step 2 gate item or a lead text for it.
+
+## preset-spec-r3-n1-ui-quote-mr-text
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 N-1
+- Owed: SPEC_ui_refugium_wallet.md:4546 still quotes the old mr text "(the run declares no helper role)", while PM-8 row PM-09 pins mr 93643997's longer text; PE-4 edits that sentence's other words but not the quote. Fix: add to PE-4 "and the quoted mr text reads as row PM-09's".
+
+## tempfix-wd-m1-only-untested
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M1
+- Owed: the `only` check of the real-Temp name filter is untested (forcing it true survives); add rows `Temp\ccAbC123\f` and `Temp\refugium-shapes-1-2.txt\f` to `guard_still_flags_a_launcher_write_in_the_real_folders` and raise its expected count from 5 to 7, with a RED row on the forced-true mutant.
+
+## tempfix-wd-m2-rustc-subtree
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M2
+- Owed: the `rustc`+6 match ignores every path beneath that directory; narrow it to the directory itself if a launcher write there ever becomes plausible.
+
+## tempfix-wd-m3-case-sensitive
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M3
+- Owed: the name filter is case-sensitive, so an upper-case `CC...` writer is flagged (fails safe); make it case-insensitive only if such a writer is seen.
