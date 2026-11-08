@@ -4504,3 +4504,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 s4 build
 - Source: design/agent-reports/review-w14s4-plan-r1.md (N-2)
 - Owed: N-2 [author] PLAN L225-226 quotes cargo's unknown-feature error with backquotes. cargo 1.92.0 prints `error: the package 'mr-gui' does not contain this feature: sitting` (single quotes).
+
+## w14s4-plan-r2-m1
+
+- Tier: W-14 stage 4 plan review r2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r2.md (M-1)
+- Owed: M-1 [author, touched by fold] PLAN L377 "B6 ... sets each FOLLOWUPS closing status below" contradicts the folded L441-444 ("Each B-step's GREEN sets ... on its entries"; bi-1..-4 by B0; bi-10/-11 by the plan gate). Reword L377 to "B6 sets bi-6 and bi-7".
+
+## w14s4-plan-r2-m2
+
+- Tier: W-14 stage 4 plan review r2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r2.md (M-2)
+- Owed: M-2 [author] gate `red()` L: `each_filter | grep -q ...` under `set -o pipefail` can take SIGPIPE (status 141) and print the false "no FILTER line" FAIL if the producer wrote after grep exited; output is one small write so I could not trigger it (all groups ran); fails closed. Use `each_filter | grep '^FILTER ' >/dev/null`... 
+
+## w14s4-plan-r2-n1
+
+- Tier: W-14 stage 4 plan review r2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r2.md (N-1)
+- Owed: N-1 [fold e3560f2] PLAN L469-470 "each `texts.rs` const" line break leaves `named above equals its spec block` unindented at column 0 in the list item (renders fine in markdown).

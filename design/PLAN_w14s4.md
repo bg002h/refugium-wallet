@@ -105,9 +105,14 @@ not product text.
   (r1-n2).
 - The core wait (r1-m3): the Sitting state holds a running-core count
   (`Arc<(Mutex<usize>, Condvar)>`) raised on the UI thread before `worker::spawn_blocking` and lowered
-  at the end of the `work` closure, on the worker thread after the core's last file call (then
-  `notify_all`), never in `done` (which is dropped once the event loop has ended); Removal waits on
-  the condvar until the count is 0 (no timeout: a core ends with the file call it is in). `worker::spawn_blocking` is unchanged. No carrier is added to a widely called function, so no
+  by a guard value moved into the `work` closure whose `Drop` lowers it and calls `notify_all` (so a
+  core that panics, or a thread that never starts, still lowers it), after the core's last file call,
+  never in `done` (which is dropped once the event loop has ended); every lock uses
+  `unwrap_or_else(PoisonError::into_inner)`, never `unwrap`. The count is `sitting::dir::CoreCount`
+  (`Clone`): `CoreCount::spawn(&self, work, done)` raises it, wraps `work` with the guard and calls
+  `worker::spawn_blocking`; `CoreCount::wait_idle(&self)` waits on the condvar until it is 0 (no timeout:
+  a core ends with the file call it is in); `dir::remove_when_idle(&CoreCount, &Path)` calls `wait_idle`
+  and then removes the directory. `w14s4_core_wait_on_exit` uses exactly these three. `worker::spawn_blocking` is unchanged. No carrier is added to a widely called function, so no
   call-site list is owed.
 - Generation (r3-m2): a `u64` counter bumped by every edit; a core carries the value it started with,
   checks it equal immediately before writing `out/root-1.words`, and returns "dropped" otherwise; the part's
@@ -170,6 +175,9 @@ DISP w14s4-plan-r1-m4 parked W-14 s4 build (green's `1 passed` grep alternation;
 DISP w14s4-plan-r1-m5 parked W-14 s4 build (G-15 generation counter's cross-thread sharing)
 DISP w14s4-plan-r1-m6 parked W-14 s4 build (B1 doc-fix commit order against its RED commit)
 DISP w14s4-plan-r1-n2 parked W-14 s4 build (cargo error quote style in plan L225-226)
+DISP w14s4-plan-r2-m1 parked W-14 s4 build (B6 closing-status sentence contradicts folded B-step rule)
+DISP w14s4-plan-r2-m2 parked W-14 s4 build (red() pipeline can SIGPIPE into a false FAIL)
+DISP w14s4-plan-r2-n1 parked W-14 s4 build (texts.rs bullet continuation line not indented)
 
 ## Rows
 
