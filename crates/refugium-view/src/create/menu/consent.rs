@@ -86,8 +86,14 @@ fn quorum_key(p: &Path, opening: u64, now: u64) -> bool {
 }
 
 /// The seeds mr's hot/cold rule names at a Mint whose tip is (`height`, `time`).
-pub fn hot_cold_seeds(plane: &Plane, height: u64, time: u64, now: u64) -> Vec<SeedId> {
-    let st = seats(plane);
+pub fn hot_cold_seeds(
+    people: &People,
+    plane: &Plane,
+    height: u64,
+    time: u64,
+    now: u64,
+) -> Vec<SeedId> {
+    let st = seats(people, plane);
     let mut soon: Vec<SeedId> = Vec::new();
     let mut quorum: Vec<SeedId> = Vec::new();
     let mut idx = 0usize;
@@ -116,8 +122,8 @@ pub fn hot_cold_seeds(plane: &Plane, height: u64, time: u64, now: u64) -> Vec<Se
 }
 
 /// The tick's label for these seeds.
-pub fn hot_cold_label(people: &People, seeds: &[SeedId]) -> String {
-    let titles = join_titles(people, seeds);
+pub fn hot_cold_label(people: &People, plane: &Plane, seeds: &[SeedId]) -> String {
+    let titles = join_titles(people, plane, seeds);
     if seeds.len() == 1 {
         ONE.replace("<seed title>", &titles)
     } else {

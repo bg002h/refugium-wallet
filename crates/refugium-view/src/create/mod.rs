@@ -456,6 +456,14 @@ pub struct SeatBlock {
     /// "Path: see Show details": mr's line is shown but gives no path for
     /// this seat [D24-E20].
     pub see_details: bool,
+    /// Build my own's record command (S5-7); `None` for a preset.
+    pub record: Option<String>,
+    /// The record command's Copy button's spoken label (S5-E9).
+    pub record_spoken: Option<String>,
+    /// The lead above the record command (S5-7).
+    pub record_lead: Option<&'static str>,
+    /// The text under the record command (S5-7).
+    pub record_remedy: Option<String>,
 }
 
 /// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
@@ -586,6 +594,19 @@ fn preset_entry(name: &str) -> Option<&'static (&'static str, &'static str, &'st
     TEMPLATE_PRESETS.iter().find(|(n, _, _)| *n == name)
 }
 
+/// The record command of seat `seat` made from the seed of letter `letter` on
+/// `net` (S5-7).
+pub fn record_command(seat: usize, letter: char, net: mr_codec::api::Network) -> String {
+    let c = net.coin_type();
+    let net = match net {
+        mr_codec::api::Network::Main => "mainnet",
+        other => other.as_str(),
+    };
+    format!(
+        "[ \"$(wc -w < seed-{letter}.txt)\" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path \"m/270028'/{c}'/{seat}'\" --network {net} < seed-{letter}.txt | awk '/^fingerprint:/{{f=$2}} /^xpub:/{{x=$2}} END{{if(f==\"\"||x==\"\"){{exit 1}}; print \"[\" f \"/270028h/{c}h/{seat}h]\" x}}'"
+    )
+}
+
 /// The seed-letter table step 2 shows: mr's header line and its 16 lines
 /// from `mr_codec::seeds::block_table()`, each indented two spaces.
 pub fn letter_table() -> Vec<String> {
@@ -693,15 +714,21 @@ impl CreateModel {
     /// field is kept while its seat's index has the same seed and letter,
     /// else cleared (S4-7 "Key fields after a change").
     fn sync_menu_seats(&mut self) {
-        let ids: Vec<(menu::seeds::SeedId, Option<char>)> = menu::derive::seats(&self.plane)
-            .seats
-            .into_iter()
-            .map(|s| (s, self.letters.get(s)))
-            .collect();
+        let ids: Vec<(menu::seeds::SeedId, Option<char>)> =
+            menu::derive::seats(&self.people, &self.plane)
+                .seats
+                .into_iter()
+                .map(|s| (s, self.letters.get(s)))
+                .collect();
+        let new_seeds = self.build_seeds();
+        let old_seeds: Vec<menu::seeds::SeedId> = self.key_ids.iter().map(|(s, _)| *s).collect();
         let mut held = Vec::new();
-        for (i, id) in ids.iter().enumerate() {
-            if self.key_ids.get(i) != Some(id) && self.keys.get_mut(i).is_some_and(KeyField::clear)
-            {
+        for (i, (s, l)) in ids.iter().enumerate() {
+            // The same seed (S5-3's Identity) under the same letter keeps its field.
+            let same = self.key_ids.get(i).is_some_and(|(o, ol)| {
+                ol == l && menu::seeds::carry(&old_seeds, &new_seeds, *o) == Some(*s)
+            });
+            if !same && self.keys.get_mut(i).is_some_and(KeyField::clear) {
                 held.push(i);
             }
         }
@@ -1705,7 +1732,7 @@ impl CreateModel {
 
     /// A seed's title: "<row title>'s seed" or "<row title>'s emergency key".
     pub fn seed_title(&self, s: menu::seeds::SeedId) -> String {
-        menu::seeds::title(&self.people, s)
+        menu::seeds::title(&self.people, &self.plane, s)
     }
 
     /// A seed's letter.
@@ -1722,12 +1749,12 @@ impl CreateModel {
         changed
     }
 
-    /// Why `l` is disabled for `s`: "<L> is <other seed's title>'s letter."
+    /// Why `l` is disabled for `s` (S5-4): the letter is another seed's.
     pub fn seed_letter_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
         let other = self.letters.other_with(s, l)?;
         Some(format!(
-            "{l} is {}'s letter.",
-            menu::seeds::title(&self.people, other)
+            "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a card never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
+            menu::seeds::title(&self.people, &self.plane, other)
         ))
     }
 
@@ -1738,17 +1765,77 @@ impl CreateModel {
 
     /// Each seat's seed, in seat order (S4-8 "Seats").
     pub fn seat_seeds(&self) -> Vec<menu::seeds::SeedId> {
-        menu::derive::seats(&self.plane).seats
+        menu::derive::seats(&self.people, &self.plane).seats
+    }
+
+    /// Step 4's page parts (S5-1, S5-2); `None` on a preset card.
+    pub fn step4_page(&self) -> Option<menu::seedpage::Step4Page> {
+        use menu::seedpage as sp;
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let st = menu::derive::seats(&self.people, &self.plane);
+        Some(sp::Step4Page {
+            intro: sp::INTRO,
+            headings: sp::HEADINGS,
+            explanation: sp::Explanation {
+                paragraphs: sp::PARAGRAPHS,
+                refuges: sp::refuge_lines(&self.people, &self.plane, &st, self.now),
+                closing: sp::CLOSING,
+            },
+        })
+    }
+
+    /// The "Make each seed" section (S5-6); `None` on a preset card.
+    pub fn make_section(&self) -> Option<menu::seedpage::MakeSection> {
+        use menu::seedpage as sp;
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let seeds = self
+            .build_seeds()
+            .into_iter()
+            .filter_map(|s| {
+                let l = self.letters.get(s)?;
+                Some(sp::MakeSeed {
+                    heading: format!("{} (letter {l})", self.seed_title(s)),
+                    pieces: sp::seed_pieces(l),
+                })
+            })
+            .collect();
+        Some(sp::MakeSection {
+            lead: sp::LEAD,
+            program: sp::program(),
+            seeds,
+        })
+    }
+
+    /// The signer line (S5-7), once on the page; `None` on a preset card.
+    pub fn signer_line(&self) -> Option<&'static str> {
+        (self.entry == Entry::BuildMyOwn).then_some(menu::seedpage::SIGNER)
+    }
+
+    /// A seed block's word-list disclosure (S5-5); `None` for a seed not on the card.
+    pub fn seed_words(&self, s: menu::seeds::SeedId) -> Option<menu::seedpage::SeedWords> {
+        let l = self.letters.get(s)?;
+        Some(menu::seedpage::SeedWords {
+            title: format!("Show letter {l}'s 128 words"),
+            flip: menu::seedpage::FLIP,
+            lines: menu::seedpage::words_lines(l),
+        })
     }
 
     /// The seat map: each seat's seed letter, comma-separated.
     pub fn seat_map_text(&self) -> String {
-        menu::derive::seat_map(&menu::derive::seats(&self.plane), &self.letters)
+        menu::derive::seat_map(
+            &menu::derive::seats(&self.people, &self.plane),
+            &self.letters,
+        )
     }
 
     /// A refuge's template at a Mint whose tip is `tip` (empty with no path).
     pub fn template_text(&self, r: menu::RefugeId, tip: Tip) -> String {
-        let st = menu::derive::seats(&self.plane);
+        let st = menu::derive::seats(&self.people, &self.plane);
         let mut first = 0;
         for rf in self.plane.ordered() {
             if rf.id == r {
@@ -1762,6 +1849,7 @@ impl CreateModel {
     /// The shapes file at `tip`.
     pub fn shapes_text(&self, tip: Tip) -> String {
         menu::derive::shapes_file(
+            &self.people,
             &self.plane,
             self.level == Level::Advanced,
             tip.blocks,
@@ -1771,13 +1859,20 @@ impl CreateModel {
 
     /// The seeds mr's hot/cold rule names at a Mint whose tip is `tip` (S4-8).
     pub fn hot_cold_seeds(&self, tip: Tip) -> Vec<menu::seeds::SeedId> {
-        menu::consent::hot_cold_seeds(&self.plane, tip.blocks, tip.mediantime, self.now)
+        menu::consent::hot_cold_seeds(
+            &self.people,
+            &self.plane,
+            tip.blocks,
+            tip.mediantime,
+            self.now,
+        )
     }
 
     /// The `hot_cold_seed` tick's label at `tip`; `None` when no seed is named.
     pub fn hot_cold_label(&self, tip: Tip) -> Option<String> {
         let seeds = self.hot_cold_seeds(tip);
-        (!seeds.is_empty()).then(|| menu::consent::hot_cold_label(&self.people, &seeds))
+        (!seeds.is_empty())
+            .then(|| menu::consent::hot_cold_label(&self.people, &self.plane, &seeds))
     }
 
     /// A refusal's lines at `tip`: each consent whose flag a line holds is
@@ -1863,7 +1958,7 @@ impl CreateModel {
     /// The template's seats.
     pub fn seat_count(&self) -> usize {
         if self.entry == Entry::BuildMyOwn {
-            return menu::derive::seats(&self.plane).seats.len();
+            return menu::derive::seats(&self.people, &self.plane).seats.len();
         }
         self.preset
             .and_then(preset_entry)
@@ -2036,7 +2131,7 @@ impl CreateModel {
     /// Seat `seat`'s seed letter.
     pub fn seat_letter(&self, seat: usize) -> Option<char> {
         if self.entry == Entry::BuildMyOwn {
-            let st = menu::derive::seats(&self.plane).seats;
+            let st = menu::derive::seats(&self.people, &self.plane).seats;
             return self.letters.get(*st.get(seat)?);
         }
         self.seats.get(seat).copied().flatten()
@@ -2180,7 +2275,12 @@ impl CreateModel {
     /// Seat `seat`'s name by the current preset.
     fn seat_name_of(&self, seat: usize) -> String {
         if self.entry == Entry::BuildMyOwn {
-            return menu::derive::seat_name(&self.people, &menu::derive::seats(&self.plane), seat);
+            return menu::derive::seat_name(
+                &self.people,
+                &self.plane,
+                &menu::derive::seats(&self.people, &self.plane),
+                seat,
+            );
         }
         self.preset
             .and_then(|p| seats::seat_name(p, seat))
@@ -2439,12 +2539,13 @@ impl CreateModel {
             return run::Inputs {
                 template_preset: None,
                 preset: None,
-                role: menu::derive::role_values(&self.people, &self.letters),
+                role: menu::derive::role_values(&self.people, &self.plane, &self.letters),
                 seat_map: self.seat_map_text(),
                 heir_card: menu::derive::heir_card_values(&self.people),
                 keys: self.keys_values(),
                 consents: self.consents,
                 shapes: Some(run::ShapesSource {
+                    people: self.people.clone(),
                     plane: self.plane.clone(),
                     advanced: self.level == Level::Advanced,
                     now: self.now,
@@ -2900,7 +3001,7 @@ impl CreateModel {
             _ => None,
         };
         let bmo = self.entry == Entry::BuildMyOwn;
-        let bmo_seats = menu::derive::seats(&self.plane);
+        let bmo_seats = menu::derive::seats(&self.people, &self.plane);
         let spends = menu::derive::spends(&self.plane, &bmo_seats);
         (0..self.seat_count())
             .map(|s| {
@@ -2918,6 +3019,12 @@ impl CreateModel {
                         .unwrap_or_default()
                 };
                 let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
+                let record = if bmo {
+                    self.seat_letter(s)
+                        .map(|l| record_command(s, l, run::NETWORK))
+                } else {
+                    None
+                };
                 SeatBlock {
                     see_details: line.is_some() && path.is_none(),
                     line: fill(
@@ -2934,6 +3041,15 @@ impl CreateModel {
                     path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
                     spends: bmo.then(|| spends[s].clone()),
+                    record: record.clone(),
+                    record_spoken: record
+                        .as_ref()
+                        .map(|_| format!("Copy the key record command for {name}")),
+                    record_lead: record.as_ref().map(|_| menu::seedpage::RLEAD),
+                    record_remedy: record
+                        .as_ref()
+                        .and(self.seat_letter(s))
+                        .map(|l| menu::seedpage::RREM.replace("<L>", &l.to_string())),
                 }
             })
             .collect()
@@ -3086,9 +3202,9 @@ impl CreateModel {
             })
             .collect();
         let mut s = format!("In mr's lines: {}", pairs.join(", "));
-        let seats = menu::derive::seats(&self.plane);
+        let seats = menu::derive::seats(&self.people, &self.plane);
         for (i, sd) in seats.seats.iter().enumerate() {
-            if sd.emergency {
+            if sd.is_emergency() {
                 s.push_str(&format!(
                     "; @{i} is {}'s emergency key",
                     self.people.title(sd.person)
@@ -3296,7 +3412,7 @@ impl CreateModel {
             let c = cards::preset_card(self.preset?, dating)?;
             (c.title, c.lines)
         };
-        let bmo_seats = menu::derive::seats(&self.plane);
+        let bmo_seats = menu::derive::seats(&self.people, &self.plane);
         let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
             .map(|s| {
                 let (seed, held_by) = match self.seat_letter(s) {

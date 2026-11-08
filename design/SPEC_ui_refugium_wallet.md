@@ -4292,6 +4292,8 @@ main content, unreadable as an answer (W-6, W-21, W-26, W-41).
 
 The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.
 
+Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md.
+
 This round has no SeedHammer fork, Sitting image, signer transport or profile file,
 so the create wizard runs steps 1 to 5 and stops after step 5 with the card minted
 (*pending* MD23-2). Every seed is **made by its holder**, the creator's own included,

@@ -2591,7 +2591,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-ui-pointer
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S5 build
 - Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 1
 - Owed: SPEC_ui §8.3 gets "Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md."
@@ -2679,7 +2679,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-r3-i1-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-spec-r3.md I-1 (folded 07bec64)
 - Owed: RED rows S5-C10 (21-word file -> no record, exit 1) and the word-count remedies are built and tested in s5_record_command; closed by its GREEN commit.
@@ -2687,7 +2687,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-r3-i2-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S5 build
 - Source: design/agent-reports/s5-r3-architect.md I-2 (folded 07bec64)
 - Owed: the page's mnemonic >= 0.106.0 line and `mnemonic --version` (row S5-C00) and the 'not found' line are built and tested; closed by its GREEN commit.
@@ -2695,7 +2695,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-r3-i3-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G1)
 - Owning phase: S5 build
 - Source: design/agent-reports/s5-r3-architect.md I-3 (folded 07bec64)
 - Owed: erratum S5-E8: a lone seed keeps its letter and key field on a kind change; s5_role_seeds RED cases (Dave G kept vs B/cleared; one seed -> two) built; closed by its GREEN commit.
@@ -3286,7 +3286,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-plan-r3-i1-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-plan-r3.md I-1; ruling design/agent-reports/s5-plan-r3-architect.md Q1
 - Owed: `SeatBlock` gets `pub record: Option<String>` (RED G5: `record: None`; GREEN G5: `Some(record_command(s, letter, run::NETWORK))` on a Build-my-own seat with a letter, `None` on a preset). RED row: `scripts/plan-w14s2-s5-gate.sh red G5` prints `RED G5: 4 rows run, all fail` ("4 tests run: 0 passed, 4 failed"), with `s5p_no_bitbox_line` failing at its `record.is_some()` assertion. Closed by the GREEN G5 commit.
@@ -3346,6 +3346,62 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
 - Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## launcher-windows-real-temp-race
+
+- Tier: S5 (mr-gui tests)
+- Status: closed by the GREEN commit (architect ruling launcher-windows-foreign-files: launcher_windows skips FOREIGN_SUBTREES, Temp and Microsoft\PowerShell, of the real %LOCALAPPDATA%)
+- Owning phase: S5 build
+- Source: rw#76 run 42405891499 (passed on rerun)
+- Owed: mr-gui tests/launcher_windows.rs:151 `assert_nothing_written` diffs the REAL per-user Temp (Known Folder API) and fails when a concurrent nextest process writes there; seen as the file refugium-shapes-<pid>-<n>.txt from refugium-view src/create/run.rs:78 (create_round tests). Fix by isolating the Temp the test watches or ignoring files from other processes; not part of S5's rows.
+
+## s5-launcher-windows-fix-review-minors
+
+- Tier: S5 (mr-gui tests)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/review-s5-launcher-windows-fix.md M1, M2, M3, N1
+- Owed: (M1) `foreign_subtrees_are_exact` lacks asserts for `.../Local` and `.../Local/Microsoft` (expected false). (M2) `KnownFolders::skipped` re-reads LOCALAPPDATA and `temp_dir()` per entry; hoist once per snapshot (perf only). (M3) the pre-existing `starts_with(std::env::temp_dir())` skip hides a different tree when TEMP is custom; harness-intended, note only. (N1) add a comment at `diagnostic_from_a_terminal_and_from_explorer` that it shares `assert_nothing_written`, since the RED plant could not reach it.
+
+## s5-merge-resolution-review-minors
+
+- Tier: S5 (mr-gui tests)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/review-s5-merge-resolution.md M1, M2, N1
+- Owed: (M1) the merged skip no longer flags a launcher write to a non-writer-named file in the real %LOCALAPPDATA%\Temp (rw#81 did); the child's own temp is redirected, so this needs an explicit Known Folder call; architect accepted, record only. (M2) the Temp/PowerShell plant RED was not re-run on the merged file (CI 42458988869 green with no plant). (N1) nothing exercises `changed_since` flagging a write in a non-skipped real root (e.g. `LOCALAPPDATA\shader-cache.bin`); add a positive guard test.
+
+## s5-wd-m1-word24-file-command
+
+- Tier: S5 (toolkit manual 3C page)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md M1
+- Owed: 3C "Word 24" says to put words 1 to 23 in a file but gives no command to make it (the GUI S1 gives `cat > seed-<L>.txt`). Suggested (not run): "Make the file by running `cat > seed-B.txt`, typing the 23 words, pressing Enter, then Ctrl-D."
+
+## s5-wd-m2-disclosure-name
+
+- Tier: S5 (toolkit manual 3C page)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md M2
+- Owed: 3C says the block is "under 'Your seeds'"; name the disclosure "Show letter <L>'s 128 words" (S5-5 item 3).
+
+## s5-wd-m3-language-flag
+
+- Tier: S5 (toolkit manual 3C page)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md M3
+- Owed: 3C's final-word command passes `--language english`; the GUI's omits it (default english). Align the texts.
+
+## s5-wd-seedpage-dead-fallback
+
+- Tier: S5 (refugium-view seedpage.rs)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/whole-diff-w14s2-s5.md Q1.1
+- Owed: seedpage.rs:181 `unwrap_or(l * 128)` fallback is unreachable (survivor); make it `.expect("block start is in the list")` so the mutant cannot exist.
 
 ## saveload-spec-ui-pointer
 
@@ -4036,7 +4092,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## tempfix-wd-m1-only-untested
 
 - Tier: mr-gui launcher tests (Windows)
-- Status: deferred-minor
+- Status: closed (moot: the by-name filter it describes was removed when S5's merge 1ea098c took the architect-ruled subtree skip, design/agent-reports/architect-launcher-windows-foreign-files.md)
 - Owning phase: none (ownerless test-hygiene residue; batch at end)
 - Source: design/agent-reports/whole-diff-directfix-temp-race.md M1
 - Owed: the `only` check of the real-Temp name filter is untested (forcing it true survives); add rows `Temp\ccAbC123\f` and `Temp\refugium-shapes-1-2.txt\f` to `guard_still_flags_a_launcher_write_in_the_real_folders` and raise its expected count from 5 to 7, with a RED row on the forced-true mutant.
@@ -4044,7 +4100,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## tempfix-wd-m2-rustc-subtree
 
 - Tier: mr-gui launcher tests (Windows)
-- Status: deferred-minor
+- Status: closed (moot: the by-name filter it describes was removed when S5's merge 1ea098c took the architect-ruled subtree skip, design/agent-reports/architect-launcher-windows-foreign-files.md)
 - Owning phase: none (ownerless test-hygiene residue; batch at end)
 - Source: design/agent-reports/whole-diff-directfix-temp-race.md M2
 - Owed: the `rustc`+6 match ignores every path beneath that directory; narrow it to the directory itself if a launcher write there ever becomes plausible.
@@ -4052,7 +4108,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## tempfix-wd-m3-case-sensitive
 
 - Tier: mr-gui launcher tests (Windows)
-- Status: deferred-minor
+- Status: closed (moot: the by-name filter it describes was removed when S5's merge 1ea098c took the architect-ruled subtree skip, design/agent-reports/architect-launcher-windows-foreign-files.md)
 - Owning phase: none (ownerless test-hygiene residue; batch at end)
 - Source: design/agent-reports/whole-diff-directfix-temp-race.md M3
 - Owed: the name filter is case-sensitive, so an upper-case `CC...` writer is flagged (fails safe); make it case-insensitive only if such a writer is seen.

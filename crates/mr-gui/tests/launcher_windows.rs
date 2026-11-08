@@ -12,7 +12,8 @@
 //!   changes).
 //! - Nothing is written under the profile, AppData or temp directories: the
 //!   redirected ones, and the real `%LOCALAPPDATA%`/`%APPDATA%` too, which the
-//!   Known Folder API returns whatever the environment says.
+//!   Known Folder API returns whatever the environment says (except
+//!   [`FOREIGN_SUBTREES`], which other processes on the account write).
 #![cfg(windows)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -40,49 +41,8 @@ struct Sandbox {
 /// dependency writing through them (a driver's shader cache, a crash
 /// collector) would land here unseen by the watched tree (R2 A-M6). The
 /// test's own temp dir and target dir are left out: the harness writes there.
-///
-/// The shared runner's real `<root>\Temp` is written all the time by other
-/// processes (the C toolchain's `cc*` scratch files, `rustc*` link
-/// directories, other test binaries' `refugium-shapes-*.txt`), so inside
-/// `<root>\Temp` a change is attributed to those writers by name and
-/// ignored ([`foreign_temp_writer`]); anything else there, and everything
-/// elsewhere under the roots, still counts as the launcher's.
-struct KnownFolders {
-    roots: Vec<PathBuf>,
-    skip: Vec<PathBuf>,
-    files: std::collections::BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>,
-}
-
-/// Whether `rel`, a path below `<root>\Temp`, is the work of a writer that
-/// is not the launcher: `cc` plus six letters or digits, bare or with a
-/// `.cdtor.c`/`.cdtor.o` suffix (gcc), anything under `rustc` plus six letters
-/// or digits (rustc's link directory), or `refugium-shapes-<pid>-<n>.txt`
-/// (`refugium-view`'s `write_shapes`, from the test binaries running beside).
-fn foreign_temp_writer(rel: &Path) -> bool {
-    let Some(first) = rel.components().next().and_then(|c| c.as_os_str().to_str()) else {
-        return false;
-    };
-    let six = |s: &str| s.len() == 6 && s.bytes().all(|b| b.is_ascii_alphanumeric());
-    let only = rel.components().count() == 1;
-    if let Some(r) = first.strip_prefix("rustc") {
-        return six(r);
-    }
-    if let Some(r) = first.strip_prefix("cc") {
-        let stem = r.split('.').next().unwrap_or("");
-        let suffix = &r[stem.len()..];
-        return only && six(stem) && ["", ".cdtor.c", ".cdtor.o"].contains(&suffix);
-    }
-    if let Some(r) = first.strip_prefix("refugium-shapes-") {
-        let Some(r) = r.strip_suffix(".txt") else {
-            return false;
-        };
-        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-        return only
-            && r.split_once('-')
-                .is_some_and(|(p, n)| digits(p) && digits(n));
-    }
-    false
-}
+/// So are [`FOREIGN_SUBTREES`] of the real %LOCALAPPDATA%.
+struct KnownFolders(std::collections::BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>);
 
 impl KnownFolders {
     fn roots() -> Vec<PathBuf> {
@@ -93,32 +53,22 @@ impl KnownFolders {
             .collect()
     }
 
-    fn skipped(&self, p: &Path) -> bool {
-        self.skip.iter().any(|s| p.starts_with(s))
-            || self.roots.iter().any(|r| {
-                p.strip_prefix(r.join("Temp"))
-                    .is_ok_and(foreign_temp_writer)
-            })
+    fn skipped(p: &Path) -> bool {
+        let tmp = std::env::temp_dir();
+        p.starts_with(&tmp)
+            || p.starts_with(env!("CARGO_TARGET_TMPDIR"))
+            || std::env::var_os("LOCALAPPDATA")
+                .is_some_and(|l| under_foreign_subtree(Path::new(&l), p))
     }
 
     fn snapshot() -> Self {
-        Self::snapshot_of(
-            Self::roots(),
-            vec![
-                std::env::temp_dir(),
-                PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
-            ],
-        )
-    }
-
-    fn snapshot_of(roots: Vec<PathBuf>, skip: Vec<PathBuf>) -> Self {
         fn scan(dir: &Path, out: &mut KnownFolders) {
             let Ok(rd) = std::fs::read_dir(dir) else {
                 return; // unreadable (ACLs): nothing to compare there
             };
             for e in rd.flatten() {
                 let p = e.path();
-                if out.skipped(&p) {
+                if KnownFolders::skipped(&p) {
                     continue;
                 }
                 let Ok(m) = std::fs::symlink_metadata(&p) else {
@@ -127,16 +77,12 @@ impl KnownFolders {
                 if m.is_dir() {
                     scan(&p, out);
                 } else {
-                    out.files.insert(p, (m.len(), m.modified().ok()));
+                    out.0.insert(p, (m.len(), m.modified().ok()));
                 }
             }
         }
-        let mut k = KnownFolders {
-            roots,
-            skip,
-            files: Default::default(),
-        };
-        for r in k.roots.clone() {
+        let mut k = KnownFolders(Default::default());
+        for r in Self::roots() {
             scan(&r, &mut k);
         }
         k
@@ -144,13 +90,39 @@ impl KnownFolders {
 
     /// Files added or changed since `self` was taken.
     fn changed_since(&self) -> Vec<PathBuf> {
-        let now = Self::snapshot_of(self.roots.clone(), self.skip.clone());
-        now.files
+        let now = Self::snapshot();
+        now.0
             .into_iter()
-            .filter(|(p, v)| self.files.get(p) != Some(v))
+            .filter(|(p, v)| self.0.get(p) != Some(v))
             .map(|(p, _)| p)
             .collect()
     }
+}
+
+/// Subtrees of the real `%LOCALAPPDATA%` that other processes on this account
+/// write while a test runs (on CI: the other runner services on the VM, all
+/// NETWORK SERVICE). An entry is admitted only if the child cannot write there
+/// unseen:
+/// - `Temp`: the child's temp path comes from GetTempPath2W, which reads TMP,
+///   then TEMP, then USERPROFILE (all redirected into `watched`), never the
+///   Known Folder, so a child temp file is caught by `walk`.
+/// - `Microsoft\PowerShell`: PowerShell's startup and module caches. On
+///   Windows the launcher starts only its own exe, never PowerShell.
+const FOREIGN_SUBTREES: [&[&str]; 2] = [&["Temp"], &["Microsoft", "PowerShell"]];
+
+/// `p` is `local` + one of [`FOREIGN_SUBTREES`] (the directory itself or below
+/// it), by whole path components, ignoring ASCII case.
+fn under_foreign_subtree(local: &Path, p: &Path) -> bool {
+    let Ok(rel) = p.strip_prefix(local) else {
+        return false;
+    };
+    let rel: Vec<_> = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect();
+    FOREIGN_SUBTREES
+        .iter()
+        .any(|t| rel.len() >= t.len() && t.iter().zip(&rel).all(|(a, b)| b.eq_ignore_ascii_case(a)))
 }
 
 impl Sandbox {
@@ -718,57 +690,20 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     explorer.assert_nothing_written();
 }
 
-/// A scratch "real" root with a `Temp` directory, for the guard's own tests.
-fn fake_root(name: &str) -> PathBuf {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join("launcher-windows-guard")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("Temp")).unwrap();
-    root
-}
-
 #[test]
-fn guard_ignores_unrelated_writers_in_the_real_temp() {
-    let root = fake_root("unrelated");
-    let k = KnownFolders::snapshot_of(vec![root.clone()], vec![]);
-    let t = root.join("Temp");
-    // Other processes writing at once: gcc, rustc, a sibling test binary.
-    let writers: Vec<_> = (0..4)
-        .map(|i| {
-            let t = t.clone();
-            std::thread::spawn(move || {
-                std::fs::write(t.join(format!("ccAbC12{i}")), b"x").unwrap();
-                std::fs::write(t.join(format!("ccAbC12{i}.cdtor.o")), b"x").unwrap();
-                std::fs::create_dir_all(t.join(format!("rustcAbC12{i}"))).unwrap();
-                std::fs::write(t.join(format!("rustcAbC12{i}")).join("symbols.o"), b"x").unwrap();
-                std::fs::write(
-                    t.join(format!("refugium-shapes-{}-{i}.txt", 4000 + i)),
-                    b"x",
-                )
-                .unwrap();
-            })
-        })
-        .collect();
-    for w in writers {
-        w.join().unwrap();
-    }
-    assert_eq!(k.changed_since(), Vec::<PathBuf>::new());
-}
-
-#[test]
-fn guard_still_flags_a_launcher_write_in_the_real_folders() {
-    let root = fake_root("launcher");
-    let k = KnownFolders::snapshot_of(vec![root.clone()], vec![]);
-    for p in [
-        root.join("Temp").join("launcher-cache.bin"),
-        root.join("Temp").join("ccshort"),
-        root.join("Temp").join("refugium-shapes-x-0.txt"),
-        root.join("Temp").join("sub").join("ccAbC123"),
-        root.join("shader-cache.bin"),
-    ] {
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(&p, b"x").unwrap();
-    }
-    assert_eq!(k.changed_since().len(), 5);
+fn foreign_subtrees_are_exact() {
+    let l = Path::new("C:/u/AppData/Local");
+    let y = |p: &str| under_foreign_subtree(l, Path::new(p));
+    assert!(y("C:/u/AppData/Local/Temp"));
+    assert!(y("C:/u/AppData/Local/Temp/refugium-shapes-1-2.txt"));
+    assert!(y("C:/u/AppData/Local/TEMP/sub/x.bin"));
+    assert!(y(
+        "C:/u/AppData/Local/Microsoft/PowerShell/StartupProfileData-NonInteractive"
+    ));
+    assert!(!y("C:/u/AppData/Local/Tempest/x"));
+    assert!(!y("C:/u/AppData/Local/Microsoft/PowerShellX/y"));
+    assert!(!y("C:/u/AppData/Local/Microsoft/x"));
+    assert!(!y("C:/u/AppData/Local/x/Temp/y"));
+    assert!(!y("C:/u/AppData/Roaming/Temp/x"));
+    assert!(!y("C:/u/AppData/Local/refugium-shapes-1-2.txt"));
 }
