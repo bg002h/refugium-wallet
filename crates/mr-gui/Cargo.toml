@@ -77,6 +77,10 @@ i-slint-backend-testing = { workspace = true }
 serde_json = "1.0.151"
 i-slint-core = { workspace = true }
 skrifa = { workspace = true }
+# tests/save_load_behaviour.rs: the fast key-derivation parameters the saveload
+# rows run with (the production ones take seconds); a dev-dependency only, so
+# the shipped binary never has them.
+refugium-view = { workspace = true, features = ["test-kdf"] }
 
 # tests/atspi_state.rs (walk1 M-3): the AT-SPI states the patched
 # accesskit_atspi_common gives a disabled button. Both crates are already in the

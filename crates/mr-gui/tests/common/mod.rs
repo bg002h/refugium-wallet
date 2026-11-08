@@ -449,3 +449,18 @@ pub fn shadows(window: &slint::Window) -> Vec<ShadowItem> {
     root.visit_descendants(&mut visit);
     out
 }
+
+/// The default action of the one element with the qualified id `id` (for
+/// example `CreateScreen::kit-notes-save`): the way to press one of two
+/// buttons that share a label.
+pub fn press_id(root: &impl i_slint_backend_testing::ElementRoot, id: &str) {
+    let mut found = ElementHandle::find_by_element_id(root, id);
+    let element = found
+        .next()
+        .unwrap_or_else(|| panic!("no element with id {id:?}"));
+    assert!(
+        found.next().is_none(),
+        "more than one element with id {id:?}"
+    );
+    element.invoke_accessible_default_action();
+}

@@ -90,6 +90,14 @@ impl CreateHandle {
     pub fn set_clock(&self, clock: Arc<dyn Clock>) {
         self.ctl.borrow_mut().clock = clock;
     }
+
+    /// The file system, clock, random source and key-derivation parameters
+    /// the save and open dialogs and the autosave use: tests give their own;
+    /// the app keeps `SaveServices::production()`.
+    pub fn set_services(&self, services: refugium_view::saveload::file::SaveServices) {
+        let _ = services;
+        unimplemented!("P1c GREEN")
+    }
 }
 
 /// The home directory the save dialog starts in.

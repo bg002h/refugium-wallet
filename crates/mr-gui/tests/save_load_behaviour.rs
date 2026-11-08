@@ -1,0 +1,652 @@
+//! Save and load v0, group P1c (`design/PLAN_gui_save_load_v0.md`): the start
+//! screen's fourth button, the header Save and its line, the Save and Open
+//! dialogs, the saves on a worker thread, the autosave timer and the close
+//! request, on Slint's testing backend with its mock time (a timer runs only
+//! when a test moves the clock). Every file goes under CARGO_TARGET_TMPDIR,
+//! with the services' folder environment pointing there too.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::collections::BTreeSet;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use common::{by_label, has_label, press_id};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
+use mr_gui::clock::InstantClock;
+use mr_gui::shell;
+use mr_gui::ui::{
+    AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock as NodeClock, SystemClock};
+use refugium_view::create;
+use refugium_view::fixtures;
+use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::saveload::file::{
+    Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
+};
+use refugium_view::saveload::format::{KIND_CREATE_DRAFT, KdfParams, Password};
+use refugium_view::saveload::texts;
+use serde_json::json;
+use slint::ComponentHandle;
+use slint::platform::WindowEvent;
+
+const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
+const TIP_TIME: u64 = 1_790_985_704;
+const PW: &str = "correct horse";
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+/// A Connect that gives Synced, then one Mint tip read that passes.
+fn script() -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    sc
+}
+
+/// Slint's testing backend with mock time, once per test binary.
+fn init() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_mock_time);
+}
+
+// ---- the file system the rows inject ------------------------------------------------
+
+/// What a row can break or slow in the file system.
+#[derive(Default)]
+struct Knobs {
+    fail_write: AtomicBool,
+    delay_ms: AtomicU64,
+}
+
+struct NoLock;
+impl LockGuard for NoLock {}
+
+/// The real file system, with a write that can fail or take time, and a lock
+/// that can be left out (the rows' reader opens a file a window holds).
+struct TestOps {
+    knobs: Arc<Knobs>,
+    locks: bool,
+}
+
+impl FileOps for TestOps {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        if self.knobs.fail_write.load(Ordering::SeqCst) {
+            return Err(io::Error::other("disk full"));
+        }
+        let ms = self.knobs.delay_ms.load(Ordering::SeqCst);
+        if ms > 0 {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        if self.locks {
+            StdOps.lock(path)
+        } else {
+            Ok(Box::new(NoLock))
+        }
+    }
+}
+
+struct FixedClock;
+impl Clock for FixedClock {
+    fn now_secs(&self) -> u64 {
+        1_000
+    }
+}
+
+/// A test root (emptied first): `home` and `cfg` are the services' folders.
+fn root(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("save_load_behaviour")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("home")).unwrap();
+    std::fs::create_dir_all(d.join("cfg")).unwrap();
+    d
+}
+
+fn services(dir: &Path, knobs: &Arc<Knobs>, locks: bool) -> SaveServices {
+    let home = dir.join("home").to_string_lossy().into_owned();
+    let cfg = dir.join("cfg").to_string_lossy().into_owned();
+    SaveServices {
+        clock: Arc::new(FixedClock),
+        ops: Arc::new(TestOps {
+            knobs: knobs.clone(),
+            locks,
+        }),
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(cfg.clone()),
+            home: Some(home),
+            appdata: Some(cfg),
+        },
+    }
+}
+
+/// The draft text a file holds, read by a window-less reader that takes no lock.
+fn file_draft(dir: &Path, path: &Path) -> String {
+    let svc = services(dir, &Arc::new(Knobs::default()), false);
+    let file = OpenFile::open(&svc, path, Password::new(PW)).expect("the reader opens the file");
+    let data = file
+        .body()
+        .items
+        .iter()
+        .flat_map(|i| i.records.iter())
+        .find(|r| r.kind == KIND_CREATE_DRAFT)
+        .map(|r| r.data.clone())
+        .expect("a Create draft");
+    String::from_utf8_lossy(&data).into_owned()
+}
+
+// ---- the window -----------------------------------------------------------------------
+
+/// The window over a scripted Core; `services` as the row gives them (none:
+/// the app's own).
+fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    if let Some(svc) = svc {
+        installed.create.set_services(svc);
+    }
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+fn route(app: &AppWindow) -> Route {
+    app.global::<ShellBridge>().get_route()
+}
+
+/// Process the window's queued events until `cond` holds (the testing
+/// backend's mock time runs no timer by itself).
+fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        if cond(app) {
+            return;
+        }
+        assert!(Instant::now() < until, "timed out: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn idle(a: &AppWindow) -> bool {
+    !a.global::<NodeBridge>().get_job_running()
+        && a.global::<RoundBridge>().get_mr_running() == 0
+        && !a.global::<SaveLoadBridge>().get_running()
+}
+
+fn settle(app: &AppWindow) {
+    pump_until(app, "a job did not end", idle);
+}
+
+fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+fn press(app: &AppWindow, label: &str) {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+fn field(app: &AppWindow, label: &str) -> ElementHandle {
+    by_role(app, AccessibleRole::TextInput, label).unwrap_or_else(|| panic!("no field {label:?}"))
+}
+
+fn has_field(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::TextInput, label).is_some()
+}
+
+fn request_close(app: &AppWindow) {
+    app.window().dispatch_event(WindowEvent::CloseRequested);
+}
+
+/// Start up (a Connect that gives Synced), then open the round's Create.
+fn open_create(sc: &ScriptedCore, svc: SaveServices) -> AppWindow {
+    let app = app_with(sc, Some(svc));
+    shell::start_up_connect(&app);
+    settle(&app);
+    assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    app
+}
+
+/// Steps 1 and 2 of UI §8.3's example, through the screens' callbacks.
+fn fill_steps_1_and_2(app: &AppWindow) {
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
+    b.invoke_set_role(a, "creator".into());
+    b.invoke_set_name(a, "Ann".into());
+    b.invoke_toggle_letter(a, "B".into());
+    let h = b.invoke_add_participant();
+    b.invoke_set_role(h, "heir".into());
+    b.invoke_set_name(h, "Ben".into());
+    b.invoke_toggle_letter(h, "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+}
+
+/// The example, minted.
+fn minted(app: &AppWindow) {
+    fill_steps_1_and_2(app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    press(app, "Mint");
+    settle(app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+}
+
+/// The first Save through the header Save and the dialog.
+fn first_save(app: &AppWindow, path: &Path) {
+    press_id(app, "CreateScreen::header-save");
+    field(app, "Save to").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    field(app, "Password again, hidden").set_accessible_value(PW);
+    press_id(app, "SlSaveDialog::save-button");
+    settle(app);
+    assert!(!has_field(app, "Save to"), "the Save dialog stays open");
+}
+
+/// A change to the first participant's name.
+fn rename(app: &AppWindow, name: &str) {
+    let b = app.global::<CreateBridge>();
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
+    b.invoke_set_name(a, name.into());
+}
+
+/// A window with Create filled to step 2 and saved to `<dir>/home/work.dat`.
+fn saved_window(name: &str, locks: bool) -> (AppWindow, PathBuf, PathBuf, Arc<Knobs>) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, locks));
+    fill_steps_1_and_2(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    (app, dir, path, knobs)
+}
+
+// ---- the rows ---------------------------------------------------------------------------
+
+#[test]
+fn sl1_open_button() {
+    // The app's own services: the button is on the start screen before any
+    // file is touched.
+    let app = app_with(&script(), None);
+    assert_eq!(route(&app), Route::Start);
+    let buttons: Vec<String> = common::dump(&app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Button)
+        .map(|n| n.label)
+        .collect();
+    assert_eq!(
+        buttons,
+        [
+            "Create a setup",
+            "Open a setup from its plates",
+            "Open saved work",
+            "Connect to your node"
+        ]
+    );
+}
+
+#[test]
+fn sl1_open_refused_with_work() {
+    let dir = root("refused");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    // Control: with nothing open and no input, the button opens the dialog.
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    assert!(!has_label(&app, texts::T8));
+    press(&app, "Go back");
+    assert!(!has_field(&app, "Open from"));
+    // Create has input: T8, no dialog.
+    press(&app, "Create a setup");
+    fill_steps_1_and_2(&app);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, texts::T8), "no T8 with Create input");
+    assert!(!has_field(&app, "Open from"), "a dialog over work");
+    // Leaving the start screen clears T8.
+    press(&app, "Create a setup");
+    assert!(!has_label(&app, texts::T8), "T8 left on another screen");
+    press(&app, "Back to start");
+    assert!(!has_label(&app, texts::T8), "T8 came back by itself");
+    // With an open file: T8, no dialog.
+    press(&app, "Create a setup");
+    first_save(&app, &dir.join("home").join("work.dat"));
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, texts::T8), "no T8 with an open file");
+    assert!(!has_field(&app, "Open from"), "a dialog over an open file");
+}
+
+#[test]
+fn sl1_autosave() {
+    let (app, dir, path, _knobs) = saved_window("autosave", true);
+    // One change: in the file 2 s later with no prompt.
+    rename(&app, "Ann1");
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    assert!(
+        file_draft(&dir, &path).contains("Ann1"),
+        "the change is not in the file"
+    );
+    assert!(!has_field(&app, "Save to"), "autosave asked");
+    assert!(!has_field(&app, "Password, hidden"), "autosave asked");
+    // A change every 0.5 s for 10 s: none out of the file for more than 2 s.
+    let mut oldest_unsaved: Option<u64> = None;
+    let mut clock_ms = 0u64;
+    for i in 0..20u64 {
+        let name = format!("Ann{}", 100 + i);
+        rename(&app, &name);
+        oldest_unsaved.get_or_insert(clock_ms);
+        mock_elapsed_time(Duration::from_millis(500));
+        clock_ms += 500;
+        settle(&app);
+        let held = file_draft(&dir, &path);
+        let newest_in_file = (0..=i)
+            .rev()
+            .find(|k| held.contains(&format!("Ann{}", 100 + k)));
+        if newest_in_file == Some(i) {
+            oldest_unsaved = None;
+        }
+        if let Some(since) = oldest_unsaved {
+            assert!(
+                clock_ms - since <= 2000,
+                "a change was out of the file for {} ms",
+                clock_ms - since
+            );
+        }
+    }
+}
+
+#[test]
+fn sl1_close_due_save() {
+    // A change 0.5 s before close is in the file after close.
+    let (app, dir, path, _knobs) = saved_window("close_due", true);
+    rename(&app, "Ann7");
+    mock_elapsed_time(Duration::from_millis(500));
+    request_close(&app);
+    pump_until(&app, "the window did not close", |a| {
+        !a.window().is_visible()
+    });
+    assert!(
+        file_draft(&dir, &path).contains("Ann7"),
+        "the due save was skipped"
+    );
+
+    // The write made to fail: close asks T15 and the window stays until Close.
+    let (app, dir, path, knobs) = saved_window("close_fails", true);
+    rename(&app, "Ann8");
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    request_close(&app);
+    pump_until(&app, "no close question", |a| has_label(a, texts::T15));
+    assert!(app.window().is_visible(), "closed after a failed save");
+    assert!(!file_draft(&dir, &path).contains("Ann8"));
+    press(&app, "Close");
+    assert!(!app.window().is_visible(), "Close did not close");
+
+    // A failed autosave, no further change, the write fixed: close writes
+    // the change and asks nothing.
+    let (app, dir, path, knobs) = saved_window("close_fixed", true);
+    rename(&app, "Ann9");
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    mock_elapsed_time(Duration::from_millis(1000));
+    settle(&app);
+    assert!(!file_draft(&dir, &path).contains("Ann9"));
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    request_close(&app);
+    pump_until(&app, "the window did not close", |a| {
+        !a.window().is_visible()
+    });
+    assert!(!has_label(&app, texts::T15));
+    assert!(
+        file_draft(&dir, &path).contains("Ann9"),
+        "the change was not written"
+    );
+}
+
+#[test]
+fn sl1_close_question() {
+    // T15: work, no file, no card.
+    let dir = root("question_t15");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(has_label(&app, texts::T15));
+    assert!(!has_label(&app, texts::T16));
+    press(&app, "Go back");
+
+    // T16: work and a card, no file.
+    let dir = root("question_t16");
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    request_close(&app);
+    assert!(has_label(&app, texts::T16));
+    press(&app, "Go back");
+    // Today's text: the card, a file open and healthy.
+    first_save(&app, &dir.join("home").join("work.dat"));
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(has_label(&app, create::CLOSE_QUESTION));
+    assert!(!has_label(&app, texts::T15) && !has_label(&app, texts::T16));
+    press(&app, "Go back");
+
+    // None: an open file whose saves succeed.
+    let (app, _dir, _path, _knobs) = saved_window("question_none", true);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "asked with a healthy open file");
+}
+
+#[test]
+fn slp1_gui_save_flow() {
+    let dir = root("save_flow");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    // The save line before any save.
+    assert!(has_label(&app, texts::T1));
+    press_id(&app, "CreateScreen::header-save");
+    // The accessible names, and no value in the password fields.
+    let pw = field(&app, "Password, hidden");
+    let again = field(&app, "Password again, hidden");
+    assert!(has_label(&app, texts::T3));
+    let path = dir.join("home").join("work.dat");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    pw.set_accessible_value("hunter2 hunter2");
+    again.set_accessible_value("hunter2 hunter2");
+    assert_eq!(pw.accessible_value().unwrap_or_default(), "");
+    assert_eq!(again.accessible_value().unwrap_or_default(), "");
+    let leaked = common::dump(&app)
+        .into_iter()
+        .any(|n| n.value.contains("hunter2") || n.label.contains("hunter2"));
+    assert!(!leaked, "the password reached the accessibility tree");
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(!has_field(&app, "Save to"), "the dialog stays open");
+    assert!(path.is_file(), "no file");
+    let line = texts::fill(texts::T2, &[("file name", "work.dat")]);
+    assert!(has_label(&app, &line), "no save line {line:?}");
+}
+
+#[test]
+fn slp1_gui_open_flow() {
+    let (first, dir, path, knobs) = saved_window("open_flow", true);
+    request_close(&first);
+    assert!(!first.window().is_visible());
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    // A wrong password: T13, the field cleared, the dialog stays.
+    field(&app, "Password, hidden").set_accessible_value("not the password");
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert!(has_label(&app, texts::T13), "no T13");
+    assert!(has_field(&app, "Open from"), "the dialog closed on T13");
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_password(), "");
+    // The right one: Create, on its saved step.
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert!(!has_field(&app, "Open from"));
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2);
+}
+
+#[test]
+fn slp1_gui_save_off_ui_thread() {
+    let (app, _dir, _path, knobs) = saved_window("off_thread", true);
+    knobs.delay_ms.store(1000, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    mock_elapsed_time(Duration::from_millis(1000));
+    // The save runs on a worker: the event loop is free at once.
+    assert!(
+        app.global::<SaveLoadBridge>().get_running(),
+        "no save running"
+    );
+    let started = Instant::now();
+    let name = field(&app, "Name");
+    name.set_accessible_value("Ann2");
+    pump_until(&app, "the key did not reach the field", |a| {
+        by_role(a, AccessibleRole::TextInput, "Name")
+            .and_then(|f| f.accessible_value())
+            .is_some_and(|v| v.as_str() == "Ann2")
+    });
+    assert!(
+        started.elapsed() < Duration::from_millis(100),
+        "the field waited {:?} on the save",
+        started.elapsed()
+    );
+    assert!(
+        app.global::<SaveLoadBridge>().get_running(),
+        "the save ended first"
+    );
+    knobs.delay_ms.store(0, Ordering::SeqCst);
+    settle(&app);
+}
+
+#[test]
+fn slp1_gui_save_label_disambiguated() {
+    let dir = root("label");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    // Two buttons share the label Save once the kit-notes dialog is open.
+    press(&app, "Save as text file…");
+    let saves = ElementHandle::find_by_accessible_label(&app, "Save")
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .count();
+    assert!(
+        saves >= 2,
+        "the header Save and the kit-notes Save: {saves}"
+    );
+    let path = dir.join("home").join("kit-notes.txt");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    press_id(&app, "CreateScreen::kit-notes-save");
+    assert!(path.is_file(), "the kit-notes Save did not save the notes");
+    assert!(
+        !has_field(&app, "Password, hidden"),
+        "the header Save opened its dialog"
+    );
+    // The header Save is the other button.
+    press_id(&app, "CreateScreen::header-save");
+    assert!(has_field(&app, "Password, hidden"), "no Save dialog");
+}
+
+#[test]
+fn slp1_residual_writes_named() {
+    let (first, dir, path, knobs) = saved_window("residual", true);
+    assert_eq!(path.parent().unwrap(), dir.join("home"));
+    request_close(&first);
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value("work.dat");
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    let mut files = BTreeSet::new();
+    let mut stack = vec![dir.clone()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let e = e.unwrap();
+            if e.file_type().unwrap().is_dir() {
+                stack.push(e.path());
+            } else {
+                files.insert(e.path().strip_prefix(&dir).unwrap().to_path_buf());
+            }
+        }
+    }
+    let want: BTreeSet<PathBuf> = ["home/work.dat", "home/work.dat.lock"]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+    assert_eq!(files, want, "files under the root");
+}

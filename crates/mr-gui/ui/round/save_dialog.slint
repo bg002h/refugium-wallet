@@ -1,0 +1,12 @@
+// Save and load (plan_gui_save_load_v0, P1c): the bridge the Save and Open
+// dialogs and the header Save talk through. RED stub: the properties the
+// rows read; GREEN adds the dialogs.
+export global SaveLoadBridge {
+    // A create, open or later save job runs.
+    in property <bool> running;
+    in-out property <string> save-to;
+    in-out property <string> save-password;
+    in-out property <string> save-again;
+    in-out property <string> open-from;
+    in-out property <string> open-password;
+}
