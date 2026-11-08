@@ -145,13 +145,18 @@ echo "unwrap-deny: static checks passed"
 [ "${1:-}" = "--static-only" ] && exit 0
 
 scratch="${CARGO_TARGET_DIR:-$root/target}/unwrap-plant"
+# The plants build into a target directory of their own: cargo hashes a path
+# crate by its workspace-relative path, so a plant (a copy of the tree, maybe
+# from another branch) built into the shared directory leaves artefacts that a
+# later build of the real tree reuses as fresh (CI run 42475984620).
+plant_target="${CARGO_TARGET_DIR:-$root/target}/unwrap-plant-target"
 plant() { # crate-relative file, crate name
   rm -rf "$scratch"
   mkdir -p "$scratch"
   git ls-files -z | xargs -0 -I{} cp --parents {} "$scratch"/
   printf '\npub fn __planted_unwrap() -> u8 {\n    Some(1u8).unwrap()\n}\n' >> "$scratch/$1"
   # --color never: the log is grepped below (CI sets CARGO_TERM_COLOR=always).
-  if (cd "$scratch" && cargo clippy --locked --color never -p "$2" --lib -- -D warnings) > "$scratch.log" 2>&1; then
+  if (cd "$scratch" && CARGO_TARGET_DIR="$plant_target" cargo clippy --locked --color never -p "$2" --lib -- -D warnings) > "$scratch.log" 2>&1; then
     echo "unwrap-deny: a planted unwrap() in $1 PASSED clippy" >&2
     exit 1
   fi

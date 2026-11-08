@@ -359,6 +359,7 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh
+      - run: bash scripts/check-unwrap-deny-plant-target-test.sh
       - name: Test the run decision (ci/run-decision.sh)
         run: bash ci/run-decision-test.sh
       - name: No code reads a docs file the run decision skips
