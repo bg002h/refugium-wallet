@@ -1429,9 +1429,7 @@ fn s6_kit_page_on_screen() {
     );
     // Its "Saved to" line lies below its buttons row and above its notes (notes open).
     let saved_kit = format!("Saved to {}.", kit_file.display());
-    for t in ["cosigner1"] {
-        b.invoke_toggle_details(format!("kit:{t}").into());
-    }
+    b.invoke_toggle_details("kit:cosigner1".into());
     settle(&app);
     let card = slint::Model::row_data(&b.get_kit_cards(), 2).unwrap();
     assert!(card.notes_open);

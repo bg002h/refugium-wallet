@@ -3087,7 +3087,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-r3-i1
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S6 build
 - Source: design/agent-reports/review-s6-plan-r3.md I-1; ruling architect-s6-plan-r3.md
 - Owed: G7 s6_kit_page_on_screen builds F-M01C through the bridge (`fm01c_on_screen`, with the second GetBlockchainInfo reply before `toggle-consent`) and unticks the consent for leg (e); RED row: G7's printed command `cargo nextest run --locked -p mr-gui --test create_menu_behaviour -E 'test(=s6_kit_page_on_screen)' -j 8` gives `1 test run: 0 passed, 1 failed`; closed by GREEN G7.
