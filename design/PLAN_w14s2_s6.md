@@ -18,7 +18,7 @@ the spec, the coverage map and FOLLOWUPS); the `green` mode fails if S5's pointe
 SPEC_ui (FOLLOWUPS `s6-spec-r3-m8`), and then the build STOPs. S4 is built. Slint 1.18.1, Rust 1.92.0.
 mr-codec's pin does not change (this delta makes no `mr` call and no `mr` argument). The installed
 `mr` is `mr 0.1.0-alpha.1 (93643997)`; the spec gate ran against it (after S0: 15 cites, 8 texts, 10 W,
-9 mr rows, 4 subcommands, 0 failures).
+9 mr rows, 4 subcommands, 0 failures; after the I-1 fold: 16 cites, 10 mr rows).
 
 **S6 steps that touch files S5 changes** (the implementer re-reads each after S5 landed; the code
 cites below are from the pre-S5 tree, so find every item by name, never by line):
@@ -176,7 +176,7 @@ DISP s6-emergency-key-own-kit parked Preset multi-role phase (needs mr to allow 
 DISP s6-spec-ui-pointer closed GREEN G8 (S6-12 item 2)
 DISP s6-w66-grown-seed-plates parked the stage that ships grown seeds (S6-8, S6-12 item 3)
 DISP s6-staging-ledger-fold parked the coordinator at landing: the staging file and the walk ledger live on other branches (S6-12 item 4)
-DISP s6-wording-review parked WORDING_REVIEW, coordinator at landing: S6-W1 to S6-W5 and S6-W6 (below)
+DISP s6-wording-review parked WORDING_REVIEW, coordinator at landing: S6-W1 to S6-W5 landed (PR 161); S6-W6 (below) and S6-W7 (FOLLOWUPS entry) owed
 DISP s6-preset-kit-save parked Preset multi-role phase (S6-13 STOP-1)
 DISP s6-spec-r1-m1 parked next S6 spec fold: adds a table row and a sentence to S6-9, a spec change; the answer "None" holds
 DISP s6-spec-r1-m2 parked next S6 spec fold: what a stale saved state shows is a product point; a row would choose it
@@ -221,6 +221,11 @@ DISP s6-plan-r3-m4 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
 DISP s6-plan-r3-n1 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
 DISP s6-plan-r3-n2 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
 DISP s6-no-card-line-executor-kit closed GREEN G2 (filed by S0 F1)
+DISP s6-kit-save-target-key parked the next phase that touches create_round.rs (deferred-minor, whole-diff-s6-s1.md M-2, architect-s6-wholediff-i1.md Q2)
+DISP s6-whole-diff-s1-n1 parked W14S2 end-of-cycle (deferred-minor, whole-diff-s6-s1.md N-1)
+DISP s6-whole-diff-s1-n2 parked W14S2 end-of-cycle (deferred-minor, whole-diff-s6-s1.md N-2)
+DISP s6-whole-diff-s2-m1 parked W14S2 end-of-cycle (deferred-minor, whole-diff-s6-s2.md M1)
+DISP s6-whole-diff-s2-n1 parked W14S2 end-of-cycle (deferred-minor, whole-diff-s6-s2.md N1)
 
 **S6-W6** (new, for the coordinator's WORDING_REVIEW list): step 5's "Keep a copy" text on Build my own ends
 "Each holder needs their own kit's part (step 5 shows which)." but the kits are on step 6 beside the per-kit
@@ -237,7 +242,7 @@ the model methods the rows call that do not exist yet are stubs added by the RED
 (`unimplemented!()`, so those rows panic "not implemented" at the first call). The G7 row fails at its
 first lookup of an element that is not drawn (the title "Backup kits" is drawn since G1's GREEN, so the row
 asserts it first and then looks up the first card's "Save this kit's notes" button, which is not found: the
-helper panics naming that label). `s6_sealing_follows_heir` passes at its commit (G0). There are 7 view rows and 1
+helper panics naming that label). `s6_sealing_follows_heir` passes at its commit (G0). There are 8 view rows and 1
 gui row.
 
 **Row index** (machine-read by the gate; one line per row: row, crate, group):
@@ -252,6 +257,7 @@ gui row.
 | `s6_closing_line` | view | G4 |
 | `s6_whole_save_saved_state` | view | G5 |
 | `s6_kit_save_writes_notes` | view | G6 |
+| `s6_creator_only_kit_save_holds_extra_plates` | view | G6 |
 | `s6_kit_page_on_screen` | gui | G7 |
 
 GREENONLY s6_sealing_follows_heir
@@ -264,7 +270,7 @@ FILTER G2 view create_menu s6_two_kit_titles s6_executor_kit_plain
 FILTER G3 view create_menu s6_emergency_plate_line
 FILTER G4 view create_menu s6_closing_line
 FILTER G5 view create_menu s6_whole_save_saved_state
-FILTER G6 view create_menu s6_kit_save_writes_notes
+FILTER G6 view create_menu s6_kit_save_writes_notes s6_creator_only_kit_save_holds_extra_plates
 FILTER G7 gui create_menu_behaviour s6_kit_page_on_screen
 
 **Tests that change** (machine-read: the three of S6-11, and the one this plan adds with `CHANGE+`;
@@ -386,6 +392,13 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   bytes equal `kit_save_text` and "Show this kit's notes" (a plain card: its block); mutant: a trailing line
   break missing on the last line. Printed RED command: `cargo nextest run --locked -p refugium-view --test
   create_menu -E 'test(=s6_kit_save_writes_notes)' -j 8` gives `1 test run: 0 passed, 1 failed`.
+- `s6_creator_only_kit_save_holds_extra_plates` (fold I1, after G8: commits `RED I1: …` and `GREEN I1: …`;
+  S6-E11). As S6-11. Plan legs: (a) Alice's kit notes hold mr's eight extra-plate lines in mr's order;
+  mutant: `step5` calling `kits::read` for Build my own; (b) each prefix counts; mutants: `for seed ` or
+  `extra mk1 plate for seat ` dropped from `extra_line`; (c) the preset reader keeps them in
+  `other_lines`; mutant: `read` passing `true`. Printed RED command: `cargo nextest run --locked -p
+  refugium-view --test create_menu -E 'test(=s6_creator_only_kit_save_holds_extra_plates)' -j 8` gives
+  `1 test run: 0 passed, 1 failed` with `Alice's kit notes lack "extra plate, set " (in mr's order)`.
 
 ### G7: mr-gui (S6-1 to S6-7 drawn)
 
@@ -432,6 +445,7 @@ ERRATUM S6-E7 G2 the two-kit no-card line (the first "S6-E7"; the second is E8 a
 ERRATUM S6-E8 G0 no spec text affected (W65, W66): nothing to build
 ERRATUM S6-E9 G8 SPEC_ui section 10.3 (the per-kit file is a fifth kind)
 ERRATUM S6-E10 G2 a no-card line naming an unreadable Executor kit: that kit is plain too
+ERRATUM S6-E11 G6 mr's extra-plate lines belong to the Creator's kit (fold I1, architect-s6-wholediff-i1.md)
 
 ## Coverage map
 
@@ -442,7 +456,7 @@ of the `text S6-T..` blocks with the walk notes) or `NOT:<owner>`, several joine
 that each of the spec's 48 units (paragraph, list item, table row, fenced block) has a line, every quote
 occurs, every row resolves, and every S6-11 test is used by some line. A unit with several sentences has
 one line per sentence the author listed; the checker cannot see a sentence the author left out. Not this
-plan's: S6-1 items 2, 4 and 5 (unchanged from step 5, SPEC_ui section 8.3); the PROVISIONAL words (WORDING_
+plan's: S6-1 items 2 and 5, and item 4 but for its extra-plate lines (unchanged from step 5, SPEC_ui section 8.3); the PROVISIONAL words (WORDING_
 REVIEW); W63 and W66 (S6-8: no change, grown-seed stage).
 Before S0 runs, the checker reads the spec with S0's E7 to E9 applied in memory, so the E7 coverage line (which quotes the E7 paragraph) and the 48th unit are checked now and again after S0 (E1 to E6 change no quote).
 

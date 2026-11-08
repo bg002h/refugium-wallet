@@ -608,6 +608,8 @@ pub const PATH_SEE_DETAILS: &str = "Path: see Show details";
 pub const PLATES_TO_ENGRAVE: &str = "Plates to engrave: <total>";
 /// A kit card's title.
 pub const KIT_TITLE: &str = "<row title>'s kit";
+/// A kit card's title when its person has more than one kit (S6-3).
+pub const KIT_TITLE_WITH_ROLE: &str = "<row title>'s kit (<role>)";
 /// A plain kit card's title.
 pub const KIT_PLAIN_TITLE: &str = "Kit";
 /// A kit card's role line.
@@ -617,6 +619,10 @@ pub const SEALED_TAG: &str = "SEALED";
 /// A kit that holds no card.
 pub const NO_CARD_LINE: &str =
     "The card and this heir's key plates are in <the Executor row's title>'s kit.";
+/// A kit that holds no card, when the Executor row's person has more than one kit
+/// (S6-3, Build my own only).
+pub const NO_CARD_LINE_EXECUTOR_KIT: &str =
+    "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor).";
 /// A kit's notes, closed.
 pub const SHOW_KIT_NOTES: &str = "Show this kit's notes";
 /// A kit's notes, open.
@@ -700,6 +706,7 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 KIT_ROLE_LINE", KIT_ROLE_LINE),
     ("§8.3 SEALED_TAG", SEALED_TAG),
     ("§8.3 NO_CARD_LINE", NO_CARD_LINE),
+    ("§8.3 NO_CARD_LINE_EXECUTOR_KIT", NO_CARD_LINE_EXECUTOR_KIT),
     ("§8.3 SHOW_KIT_NOTES", SHOW_KIT_NOTES),
     ("§8.3 HIDE_KIT_NOTES", HIDE_KIT_NOTES),
     ("§8.3 CHECKLIST_SENTENCE", CHECKLIST_SENTENCE),
