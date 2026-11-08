@@ -4568,3 +4568,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 s4 build
 - Source: design/agent-reports/review-w14s4-plan-r3.md (N-1)
 - Owed: N-1 [author] plan protocol 6 (L85): "tempfile-style directory" under `target/` could be read as adding the `tempfile` crate (not an mr-gui dev-dependency; `--locked` then fails); B2 names `env!("CARGO_TARGET_TMPDIR")`, say B3 uses it too.
+
+## w14s4-plan-r3-i1-code-docs
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md I-1 (folded as exact text, f9f11ee)
+- Owed: the gate script no longer names the follow-ups docs file; the build's `green` run of `scripts/plan-w14s4-gate.sh` shows its `rw-code-docs` step PASS (`bash ci/code-docs-check.sh` -> "code-docs check: ok") on the Part B head, and the policy job is green there. Closed by its GREEN commit.
