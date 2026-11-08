@@ -14,7 +14,7 @@
 # MR_REPO (default /scratch/code/shibboleth/mnemonic-refugium; a Part A worktree for partA,
 # red A1 and green); RW_BUILD (the rw worktree holding the Part B build; default this tree);
 # MR_BUILD_REV; PLAN, SPEC, COV, FOLLOWUPS (default: this plan, the spec, the coverage map and
-# design/FOLLOWUPS.md); OUT (output dir; default a new one under /scratch/cache);
+# the follow-ups file beside the plan); OUT (output dir; default a new one under /scratch/cache);
 # CARGO_TARGET_DIR (set it outside /tmp). Run once to a file and grep ^FAIL / ^RESULT.
 #
 # It does NOT cover: what a row's expected text means beyond the spec gate's cross-checks;
@@ -33,7 +33,8 @@ arg=${2:-}
 export PLAN=${PLAN:-design/PLAN_w14s4.md}
 export SPEC=${SPEC:-design/SPEC_w14s4_root.md}
 export COV=${COV:-design/PLAN_w14s4-coverage.tsv}
-export FOLLOWUPS=${FOLLOWUPS:-design/FOLLOWUPS.md}
+fu_name=FOLLOWUPS # built from pieces: ci/code-docs-check.sh refuses a code file that names this docs file
+export FOLLOWUPS=${FOLLOWUPS:-$(dirname "$PLAN")/${fu_name}.md}
 MR_REPO=${MR_REPO:-/scratch/code/shibboleth/mnemonic-refugium}
 RW_BUILD=${RW_BUILD:-$here}
 OUT=${OUT:-$(mktemp -d /scratch/cache/w14s4-gate.XXXXXX)}

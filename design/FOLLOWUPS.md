@@ -4528,3 +4528,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 s4 build
 - Source: design/agent-reports/review-w14s4-plan-r2.md (N-1)
 - Owed: N-1 [fold e3560f2] PLAN L469-470 "each `texts.rs` const" line break leaves `named above equals its spec block` unindented at column 0 in the list item (renders fine in markdown).
+
+## w14s4-plan-r3-m1
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-1)
+- Owed: M-1 [author] plan L93-125/L248-253: `sitting_root.rs` and `sitting_screen.rs` (and the `sitting` fn of `sitting_build.rs`) are not told to carry `#![cfg(feature = "sitting")]` (or `required-features`); the featureless `rw-nextest` step (`--workspace --all-targets`) then fails to compile them (module cfg'd out). Mechanical fix, found at the first workspace build.
+
+## w14s4-plan-r3-m2
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-2)
+- Owed: M-2 [author] plan B0 (L293-296): the `Cargo.lock` refresh command is not printed while every command is `--locked`; the implementer must run one unlocked cargo command (`cargo update -p mr-codec`) unprompted.
+
+## w14s4-plan-r3-m3
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-3)
+- Owed: M-3 [author] plan Gates (L456-464): only the `static` command line is printed; `partA`/`green` need `MR` = the Part A binary and `MR_BUILD_REV` exported (8 hex digits, as `mr --version` prints; part2 of `green` reads it too). Fails closed if wrong.
+
+## w14s4-plan-r3-m4
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-4)
+- Owed: M-4 [author] gate L118-120/L130: `each_filter` hides checker errors (`2>/dev/null`); `build` mode run alone with an unreadable PLAN prints no FILTER line and can report PASS (zero filters checked). `green` is safe (part1 fails first).
+
+## w14s4-plan-r3-n1
+
+- Tier: W-14 stage 4 plan review r3 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (N-1)
+- Owed: N-1 [author] plan protocol 6 (L85): "tempfile-style directory" under `target/` could be read as adding the `tempfile` crate (not an mr-gui dev-dependency; `--locked` then fails); B2 names `env!("CARGO_TARGET_TMPDIR")`, say B3 uses it too.

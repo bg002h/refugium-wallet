@@ -178,6 +178,11 @@ DISP w14s4-plan-r1-n2 parked W-14 s4 build (cargo error quote style in plan L225
 DISP w14s4-plan-r2-m1 parked W-14 s4 build (B6 closing-status sentence contradicts folded B-step rule)
 DISP w14s4-plan-r2-m2 parked W-14 s4 build (red() pipeline can SIGPIPE into a false FAIL)
 DISP w14s4-plan-r2-n1 parked W-14 s4 build (texts.rs bullet continuation line not indented)
+DISP w14s4-plan-r3-m1 parked W-14 s4 build (sitting-feature files lack cfg gate; featureless workspace build fails)
+DISP w14s4-plan-r3-m2 parked W-14 s4 build (Cargo.lock refresh command not printed under --locked)
+DISP w14s4-plan-r3-m3 parked W-14 s4 build (only static command printed; MR and MR_BUILD_REV exports unstated)
+DISP w14s4-plan-r3-m4 parked W-14 s4 build (each_filter hides checker errors; build mode can pass with zero filters)
+DISP w14s4-plan-r3-n1 parked W-14 s4 build (tempfile-style directory could read as adding tempfile crate)
 
 ## Rows
 
