@@ -508,6 +508,9 @@ struct Minted {
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 5],
+    /// The Creator's seed letter M and emergency key letter E as the Mint's request had
+    /// them (S6-4); never re-read from the live model.
+    creator_letters: Option<(Option<char>, Option<char>)>,
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -2534,6 +2537,23 @@ impl CreateModel {
 
     // ---- the request -----------------------------------------------------------
 
+    /// Build my own: the Creator's seed letter M and emergency key letter E, as the
+    /// request's seat map has them (S6-4).
+    fn creator_letters(&self) -> Option<(Option<char>, Option<char>)> {
+        let creator = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|id| self.people.roles(*id).contains(&Role::Creator))?;
+        let letter = |emergency: bool| {
+            self.build_seeds()
+                .into_iter()
+                .find(|s| s.person == creator && s.is_emergency() == emergency)
+                .and_then(|s| self.letters.get(s))
+        };
+        Some((letter(false), letter(true)))
+    }
+
     fn inputs(&self) -> run::Inputs {
         if self.entry == Entry::BuildMyOwn {
             return run::Inputs {
@@ -2544,6 +2564,7 @@ impl CreateModel {
                 heir_card: menu::derive::heir_card_values(&self.people),
                 keys: self.keys_values(),
                 consents: self.consents,
+                creator_letters: self.creator_letters(),
                 shapes: Some(run::ShapesSource {
                     people: self.people.clone(),
                     plane: self.plane.clone(),
@@ -2591,6 +2612,7 @@ impl CreateModel {
             heir_card,
             keys: self.keys_values(),
             consents: self.consents,
+            creator_letters: None,
             shapes: None,
         }
     }
@@ -3140,7 +3162,7 @@ impl CreateModel {
             }
             (None, Some(result)) => {
                 self.job_text = None;
-                self.take_result(result, done.consents);
+                self.take_result(result, done.consents, done.creator_letters);
             }
             (None, None) => self.job_text = None,
         }
@@ -3216,7 +3238,12 @@ impl CreateModel {
         s
     }
 
-    fn take_result(&mut self, r: run::Called, consents: [bool; 5]) {
+    fn take_result(
+        &mut self,
+        r: run::Called,
+        consents: [bool; 5],
+        creator_letters: Option<(Option<char>, Option<char>)>,
+    ) {
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
@@ -3269,6 +3296,7 @@ impl CreateModel {
                     saved,
                     saved_path,
                     consents,
+                    creator_letters,
                 });
                 self.shown = None;
                 self.refused = None;
@@ -3784,7 +3812,28 @@ impl CreateModel {
                 .map(|s| self.seat_letter(s))
                 .collect(),
         };
-        let k = kits::read(plate_lines, &ctx);
+        let mut k = kits::read(plate_lines, &ctx);
+        // S6-4: the Creator's kit card, when its `ms1 plates:` line lists both letters.
+        if let Some((Some(main), Some(emergency))) = m.creator_letters
+            && let Some(card) = k
+                .cards
+                .iter_mut()
+                .find(|c| c.token == "creator" && c.role == "creator" && !c.plain)
+        {
+            let has = |l: char| {
+                card.tiles
+                    .iter()
+                    .any(|t| t.kind == kits::TileKind::Seed && t.mark == l.to_string())
+            };
+            if has(main) && has(emergency) {
+                let line = fill(
+                    menu::KIT_EMERGENCY_LINE,
+                    &[("<E>", &emergency.to_string()), ("<M>", &main.to_string())],
+                );
+                card.spoken = format!("{}\n{line}", card.spoken);
+                card.emergency_line = Some(line);
+            }
+        }
         Some(Step5 {
             checklist,
             total: k.total,

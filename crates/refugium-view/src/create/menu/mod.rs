@@ -83,6 +83,8 @@ current preset's names, in seat order, joined by ', '> at step 4: paste each aga
 pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
     "Mint waits for your answer about other cards (step 4).";
 
+/// The Creator's kit card's emergency plate line (S6-4), with `<E>` and `<M>` put in.
+pub const KIT_EMERGENCY_LINE: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";
 /// Step 6's intro (S6-T2, walk K1).
 pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
 
