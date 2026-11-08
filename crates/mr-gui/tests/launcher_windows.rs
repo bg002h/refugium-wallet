@@ -140,6 +140,7 @@ impl Sandbox {
     }
 
     fn run(&self, hooks: &str, args: &[&str]) -> Output {
+        plant_other_process_file();
         self.command(hooks, args).output().unwrap()
     }
 
@@ -657,4 +658,12 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     assert_eq!(clean_run.code, Some(0));
     assert_eq!(clean_run.shown, None, "a clean run showed a message box");
     explorer.assert_nothing_written();
+}
+
+// SCRATCH PLANT (dropped before the final commit): a file as another process's
+// refugium-view create test would write it into the real per-user Temp.
+fn plant_other_process_file() {
+    let t = Path::new(&std::env::var_os("LOCALAPPDATA").unwrap()).join("Temp");
+    std::fs::create_dir_all(&t).unwrap();
+    std::fs::write(t.join("refugium-shapes-4000000-0.txt"), b"plant").unwrap();
 }
