@@ -159,8 +159,8 @@ that role; unticking frees it
   chosen is no change (§PM-7 line 3).
 - **An heir's card mode when Heir is unticked and ticked again:** the row keeps the mode it
   had; ticking Heir again does not reset it to Sealed (§PM-13). Only the mode's own control
-  sets it (at crates/refugium-view/src/create/mod.rs:2107 "pub fn set_heir_card") (at crates/refugium-view/src/create/menu/people.rs:168 "pub fn set_heir_card"),
-  and the summary before Mint names it (at crates/refugium-view/src/create/mod.rs:3481 "match r.heir_card {").
+  sets it (at crates/refugium-view/src/create/mod.rs:2291 "pub fn set_heir_card") (at crates/refugium-view/src/create/menu/people.rs:168 "pub fn set_heir_card"),
+  and the summary before Mint names it (at crates/refugium-view/src/create/mod.rs:3772 "match r.heir_card {").
 
 ## PM-3 Step 2's gate
 
@@ -282,7 +282,7 @@ Today's behaviour, ratified as spec (walk Q7, Brian "A"); no code changes, and e
 line's test already pins it.
 1. **Back.** In both entries, the action bar's "Back to <previous step>" is enabled
    whenever the step it opens is open
-   (at crates/refugium-view/src/create/mod.rs:2768 "enabled: self.step_open(n - 1)"). So in Build my own, after a date Not before
+   (at crates/refugium-view/src/create/mod.rs:3059 "enabled: self.step_open(n - 1)"). So in Build my own, after a date Not before
    at step 3 has gone by, step 4's Back to step 3 stays enabled while step 3's gate
    refuses the date, and the holder can go back and mend it
    (create_menu::s2_back_from_step_four_when_a_date_has_gone_by).
@@ -599,8 +599,8 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
 
 - **An heir's card mode after Heir is unticked and ticked again: kept** (§PM-2). The
   row keeps the mode it had; it does not return to Sealed. Why: today's code in both
-  entries already keeps it, since only the mode's own control writes it (at crates/refugium-view/src/create/mod.rs:2107 "pub fn set_heir_card"),
-  and the summary before Mint names each heir's mode (at crates/refugium-view/src/create/mod.rs:3481 "match r.heir_card {"),
+  entries already keeps it, since only the mode's own control writes it (at crates/refugium-view/src/create/mod.rs:2291 "pub fn set_heir_card"),
+  and the summary before Mint names each heir's mode (at crates/refugium-view/src/create/mod.rs:3772 "match r.heir_card {"),
   so a kept mode cannot reach a card unseen; a reset would cost a re-click after every
   stray untick (memory minimize-user-work).
 - **The 18 group A S4 spec Minors are ruled here** (architect s4-close Q1, (at coord:coordinator/agent-reports/architect-s4-close.md@1c4df22b:13 "The 18 spec lines go to")).
@@ -617,7 +617,7 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
     A chosen classic then becomes none, as a disabled type pill stops being chosen (at design/SPEC_w14s2_s4_create.md:284 "it is no longer chosen").
   - A3 (`s4-spec-r1-m4-pill-and-field-undecided`): stale; both halves are in the spec
     (S4-5's pill rule above and (at design/SPEC_w14s2_s4_create.md:352 "Choosing the other pill empties the field"))
-    and in the code (at crates/refugium-view/src/create/menu/path.rs:402 "self.nb.clear();").
+    and in the code (at crates/refugium-view/src/create/menu/path.rs:404 "self.nb.clear();").
   - A4 (`s4-spec-r1-m5-not-before-low-blocks-hint`): under 4,800 blocks the Blocks after
     Mint hint adds a sentence (at design/SPEC_w14s2_s4_create.md:361 "the card may start this refuge at its next epoch").
     Mint's lead is 30 days (at design/SPEC_ui_refugium_wallet.md:4815 "`min_lead` 30"),
