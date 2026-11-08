@@ -468,6 +468,14 @@ DISP preset-spec-r3-m2-pm4-creator-heir-notice apply G4 item 9 passes over a row
 DISP preset-spec-r3-m3-untick-executor-mr-text park the next phase that changes the Preset entry (W71 lifts); ruled there as a step 2 gate item; mr's step 3 refusal fails closed meanwhile
 DISP preset-spec-r3-n1-ui-quote-mr-text apply G1 same edit as preset-spec-ui-executor-quote
 DISP s4-spec-r1-m6-epoch-move-no-warning park S3 spec
+DISP preset-plan-r2-m1 apply G2 the FOLLOWUPS entry's corrected counts and group (the gate's FILTER/index is authoritative)
+DISP preset-plan-r2-m2 apply G2 the FOLLOWUPS entry's leg for pm_s4_picker_reason_lines
+DISP preset-plan-r2-m3 apply G8 the build report lists the six kill-row runs; the gate header counts six
+DISP preset-plan-r2-m4 apply G1 G1 leaves create_texts_are_the_specs alone; G5 deletes the item 4 text from WALK2_PR3_SPEC
+DISP preset-plan-r2-m5 apply G6 S6 code or tests calling a G3-deleted item are ported to the new API in the merge commit
+DISP preset-plan-r2-n1 apply G8 close: heading omission only (G2 implements A15)
+DISP preset-plan-r2-n2 apply G2 picker_reason_lines() with the picker closed returns an empty Vec
+DISP preset-plan-r2-n3 apply G7 the FOLLOWUPS entry's script() variant and count-delta reading
 
 `s6-preset-kit-save` and `s6-emergency-key-own-kit` land with S6 (status deferred, owner this phase). The
 commit that brings S6 in (G0 when S6 is on main at the start, else the merge before G6's RED) adds these
