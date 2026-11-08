@@ -212,8 +212,7 @@ accessible description. `s4_editor_on_screen`'s `top(&app, "Tick at least two pe
 ### G8 Housekeeping (no rows)
 
 Named text edits and the FOLLOWUPS lines of "Dispositions" and "Closing commits" (an `apply` line's
-entry gets `- Status: closed (GREEN <G> <sha>)`, <G> its group and <sha> that GREEN commit, G8's own for
-`apply G8`; a `park` line's entry keeps its status and its `- Owning phase:` becomes the owner named); the
+entry gets `- Status: closed (GREEN <G> <sha>)`, <G> its group and <sha> that GREEN commit; for `apply G8` (and for G6's lines when G6 runs last, whose GREEN commit writes them) a commit cannot name its own sha, so the entry reads `- Status: closed (GREEN <G>)`, as existing entries do; a `park` line's entry keeps its status and its `- Owning phase:` becomes the owner named); the
 wording handover
 (`preset-wording-review`): the GREEN-commit message of G8 lists PT-1 to PT-6 and the S4 texts of PM-13
 for the controller to add to mnemonic-refugium `design/WORDING_REVIEW.md` (another repo; the build does
