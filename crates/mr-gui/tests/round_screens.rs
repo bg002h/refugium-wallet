@@ -2829,7 +2829,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     some("create-cleared-notice", c.get_cleared_notice(), &mut out);
                     for r in c.get_rows().iter() {
                         each(r.card_notices, "create-gate-notice", &mut out);
-                        each(r.tick_notices, "create-gate-notice", &mut out);
+                        for s in r.sets.iter() {
+                            each(s.notices, "create-gate-notice", &mut out);
+                        }
                     }
                     for s in c.get_seats().iter() {
                         some("create-gate-notice", s.seat_notice, &mut out);

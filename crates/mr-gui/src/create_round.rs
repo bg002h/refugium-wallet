@@ -31,8 +31,8 @@ use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
     CrLetter, CrMakeSeed, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker,
-    CrPiece, CrPreset, CrRail, CrRefuge, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRefuge,
-    CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
+    CrPiece, CrPreset, CrRail, CrRefuge, CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice,
+    CrSet, CrSummaryRefuge, CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -200,21 +200,13 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_set_role(move |id, role| {
+    b.on_tick_row_role(move |id, role, on| {
         if !editable(&c) {
             redraw(&w, &c);
             return;
         }
-        if let (Some(id), Some(role)) = (row_id(id), Role::from_name(&role)) {
-            // Until G7 draws checkboxes the bridge keeps one role per row.
-            let model = &mut c.borrow_mut().model;
-            if model.tick_row_role(id, role, true) || model.roles(id).contains(&role) {
-                for other in Role::ALL {
-                    if other != role {
-                        model.tick_row_role(id, other, false);
-                    }
-                }
-            }
+        if let (Some(id), Some(role)) = (row_id(id), role_at(role)) {
+            c.borrow_mut().model.tick_row_role(id, role, on);
         }
         redraw(&w, &c);
     });
@@ -230,16 +222,13 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_letter(move |id, l| {
+    b.on_toggle_row_letter(move |id, role, l| {
         if !editable(&c) {
             redraw(&w, &c);
             return;
         }
-        if let (Some(id), Some(l)) = (row_id(id), l.chars().next()) {
-            let model = &mut c.borrow_mut().model;
-            if let Some(role) = model.roles(id).into_iter().find(|r| *r != Role::Helper) {
-                model.toggle_kit_letter(id, role, l);
-            }
+        if let (Some(id), Some(role), Some(l)) = (row_id(id), role_at(role), l.chars().next()) {
+            c.borrow_mut().model.toggle_kit_letter(id, role, l);
         }
         redraw(&w, &c);
     });
@@ -281,10 +270,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             redraw(&w, &c);
             return;
         }
-        let role = usize::try_from(role)
-            .ok()
-            .and_then(|i| Role::ALL.get(i).copied());
-        if let (Some(id), Some(role)) = (row_id(id), role) {
+        if let (Some(id), Some(role)) = (row_id(id), role_at(role)) {
             c.borrow_mut().model.tick_role(id, role, on);
         }
         redraw(&w, &c);
@@ -801,6 +787,13 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
     }
 }
 
+/// The role at an index of Creator, Co-signer, Heir, Executor.
+fn role_at(i: i32) -> Option<Role> {
+    usize::try_from(i)
+        .ok()
+        .and_then(|i| Role::ALL.get(i).copied())
+}
+
 /// Step 2's rows, synced in place: a row that keeps its id keeps its role,
 /// letter and heir-card models, updated row by row, so the controls they
 /// draw stay the same elements and keyboard focus stays on the one the
@@ -812,13 +805,20 @@ fn sync_rows(m: &VecModel<CrRow>, want: Vec<CrRow>) {
         .enumerate()
         .map(|(i, mut w)| {
             if let Some(old) = m.row_data(i).filter(|o| o.id == w.id) {
-                w.roles = keep(&old.roles, &w.roles);
-                w.letters = keep(&old.letters, &w.letters);
+                w.boxes = keep(&old.boxes, &w.boxes);
                 w.modes = keep(&old.modes, &w.modes);
-                // The notices too: a fresh model made the row differ, and
-                // Slint then drew its ticks again and dropped the focus.
+                // The sets too, each with its letters, hints and notices: a
+                // fresh model made the row differ, and Slint then drew its
+                // ticks again and dropped the focus.
+                w.sets = keep_with(&old.sets, &w.sets, |o, mut w| {
+                    if o.role == w.role {
+                        w.letters = keep(&o.letters, &w.letters);
+                        w.hints = keep(&o.hints, &w.hints);
+                        w.notices = keep(&o.notices, &w.notices);
+                    }
+                    w
+                });
                 w.card_notices = keep(&old.card_notices, &w.card_notices);
-                w.tick_notices = keep(&old.tick_notices, &w.tick_notices);
             }
             w
         })
@@ -1027,6 +1027,7 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
         kinds: ModelRc::new(VecModel::from(kinds)),
         add_enabled: model.picker_add_enabled(),
         add_reason: model.picker_add_reason().unwrap_or_default().into(),
+        reason_lines: strings_of(model.picker_reason_lines()),
     }
 }
 
@@ -1383,36 +1384,63 @@ fn sync_people(m: &VecModel<CrPerson>, want: Vec<CrPerson>) {
 }
 
 fn rows(model: &CreateModel) -> Vec<CrRow> {
-    let helpers: Vec<RowId> = model
-        .participants()
-        .into_iter()
-        .filter(|r| model.roles(*r).contains(&Role::Helper))
-        .collect();
     model
         .participants()
         .into_iter()
         .map(|id| {
-            let role = model.roles(id).first().copied();
+            let ticked = model.roles(id);
             let title = model.row_title(id);
-            let roles: Vec<CrChoice> = Role::ALL
+            let boxes: Vec<CrRoleBox> = Role::ALL
                 .iter()
-                .map(|r| CrChoice {
-                    label: r.label().into(),
-                    value: r.name().into(),
-                    selected: role == Some(*r),
+                .map(|r| {
+                    let why = model.role_disabled(*r);
+                    CrRoleBox {
+                        label: r.label().into(),
+                        on: ticked.contains(r),
+                        enabled: why.is_none(),
+                        reason: why.unwrap_or_default().into(),
+                    }
                 })
                 .collect();
-            let held = role
+            let mut notices = model.row_notices(id);
+            // One set per ticked seat-holding role, in role order.
+            let sets: Vec<CrSet> = ticked
+                .iter()
+                .copied()
                 .filter(|r| *r != Role::Helper)
-                .map(|r| model.kit_letters(id, r))
-                .unwrap_or_default();
-            let letters: Vec<CrLetter> = ('A'..='P')
-                .map(|l| CrLetter {
-                    letter: l.to_string().into(),
-                    on: held.contains(&l),
+                .map(|role| {
+                    let held = model.kit_letters(id, role);
+                    let letters: Vec<CrLetter> = ('A'..='P')
+                        .map(|l| {
+                            let why = model.letter_disabled_reason(id, role, l);
+                            CrLetter {
+                                letter: l.to_string().into(),
+                                on: held.contains(&l),
+                                enabled: why.is_none(),
+                                reason: why.unwrap_or_default().into(),
+                            }
+                        })
+                        .collect();
+                    let notes = notices
+                        .sets
+                        .iter_mut()
+                        .find(|s| s.role == role)
+                        .map(|n| (std::mem::take(&mut n.hints), std::mem::take(&mut n.notices)))
+                        .unwrap_or_default();
+                    CrSet {
+                        role: Role::ALL
+                            .iter()
+                            .position(|r| *r == role)
+                            .map_or(0, |i| id_i32(u32::try_from(i).unwrap_or(0))),
+                        label: model.set_label(id, role).into(),
+                        letters: ModelRc::new(VecModel::from(letters)),
+                        hints: strings_of(notes.0),
+                        notices: strings_of(notes.1),
+                    }
                 })
                 .collect();
             let mode = model.heir_card(id);
+            let others = model.executors_for(id);
             let mut modes = vec![
                 CrChoice {
                     label: "Sealed".into(),
@@ -1425,7 +1453,7 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
                     selected: mode == HeirCard::Open,
                 },
             ];
-            for h in &helpers {
+            for h in &others {
                 modes.push(CrChoice {
                     label: format!("Executor: {}", model.row_title(*h)).into(),
                     value: format!("executor:{}", h.0).into(),
@@ -1437,28 +1465,23 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
             let mode_line = match mode {
                 HeirCard::Sealed => create::SEALED_LINE.to_owned(),
                 HeirCard::Open => create::OPEN_LINE.to_owned(),
-                HeirCard::Executor(Some(h)) if helpers.contains(&h) => fill(
+                HeirCard::Executor(Some(h)) if others.contains(&h) => fill(
                     create::EXECUTOR_LINE,
                     &[("<that row's title>", &model.row_title(h))],
                 ),
                 HeirCard::Executor(_) => String::new(),
             };
-            let notices = model.row_notices(id);
             CrRow {
                 id: i32::try_from(id.0).unwrap_or(i32::MAX),
                 remove_spoken: fill(create::REMOVE_SPOKEN, &[("<row title>", &title)]).into(),
                 title: title.into(),
-                roles: ModelRc::new(VecModel::from(roles)),
+                boxes: ModelRc::new(VecModel::from(boxes)),
                 name: model.name(id).into(),
-                letters: ModelRc::new(VecModel::from(letters)),
-                is_heir: role == Some(Role::Heir),
-                is_executor: role == Some(Role::Helper),
+                sets: ModelRc::new(VecModel::from(sets)),
+                is_heir: ticked.contains(&Role::Heir),
                 modes: ModelRc::new(VecModel::from(modes)),
                 mode_line: mode_line.into(),
                 card_notices: strings_of(notices.card),
-                tick_notices: strings_of(
-                    notices.sets.into_iter().flat_map(|s| s.notices).collect(),
-                ),
             }
         })
         .collect()
