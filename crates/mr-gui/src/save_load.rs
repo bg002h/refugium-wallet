@@ -6,35 +6,25 @@
 //! ([`worker::spawn_blocking`]), never on the event loop, and come back
 //! through a channel and `SaveLoadBridge.job-ended`, as a Mint does.
 //!
-//! The autosave timer lives here, not in `round_timers.rs`: that module holds
-//! the timers a screen owns outright (the elapsed-time redraw, the clipboard's
-//! clear), each started by one action; this one is started by the first due
-//! change of Create's draft, which only the Create controller sees, and it
-//! needs the controller's state when it fires. It is a `slint::Timer`
-//! single-shot like `round_timers::ClipboardClear`, so the Slint testing
-//! backend's mock time drives it (`MonotonicClock` only reads time and fires
-//! nothing).
+//! The autosave's one-shot is `round_timers::AutosaveDelay`; this module
+//! starts it on the first due change of Create's draft.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::Duration;
 
 use refugium_view::saveload::file::{CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::model::{
     OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, close_question,
 };
 use refugium_view::saveload::texts;
-use slint::{CloseRequestResponse, ComponentHandle, Timer, TimerMode};
+use slint::{CloseRequestResponse, ComponentHandle};
 
 use crate::create_round::{Ctl, Shared, refresh};
+use crate::round_timers::AutosaveDelay;
 use crate::ui::{AppWindow, CreateBridge, Route, SaveLoadBridge, ShellBridge};
 use crate::{diag, worker};
-
-/// A change is in the file no later than this after the first due change
-/// (half of the spec's 2 s bound; SL-4).
-pub(crate) const AUTOSAVE_DELAY: Duration = Duration::from_secs(1);
 
 /// What a worker thread hands back.
 pub(crate) enum JobDone {
@@ -52,7 +42,7 @@ pub(crate) struct SaveState {
     session: SaveSession,
     save_dialog: Option<SaveDialog>,
     open_dialog: Option<OpenDialog>,
-    timer: Timer,
+    timer: AutosaveDelay,
     tx: Sender<JobDone>,
     rx: Receiver<JobDone>,
     /// Jobs started and not yet drained.
@@ -71,7 +61,7 @@ impl SaveState {
             session: SaveSession::new(),
             save_dialog: None,
             open_dialog: None,
-            timer: Timer::default(),
+            timer: AutosaveDelay::default(),
             tx,
             rx,
             jobs: 0,
@@ -194,11 +184,9 @@ pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
     let draft = ctl.model.to_draft();
     if ctl.save.session.is_due(&draft) && !ctl.save.saving && !ctl.save.timer.running() {
         let (w, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
-        ctl.save
-            .timer
-            .start(TimerMode::SingleShot, AUTOSAVE_DELAY, move || {
-                autosave(&w, &weak_ctl);
-            });
+        ctl.save.timer.start(move || {
+            autosave(&w, &weak_ctl);
+        });
     }
 }
 

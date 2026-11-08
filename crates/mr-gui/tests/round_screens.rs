@@ -5204,12 +5204,23 @@ fn tab_until(app: &AppWindow, target: &str, max: usize) -> Result<TabWalk, Strin
             .map_err(|e| format!("after Tab {}: {e}; seen {seen:?}", seen.len() + 1))?;
         let (top, bottom) = content_area(app)?;
         let ring = common::focus_rings(app)[0];
+        // The header's controls (Back to start and the header Save) never
+        // scroll: they are always in view.
+        let in_header_save = ElementHandle::find_by_element_id(app, "StartFlowHeader::header-save")
+            .next()
+            .is_some_and(|e| {
+                let (p, z) = (e.absolute_position(), e.size());
+                n.x >= p.x - 0.5
+                    && n.y >= p.y - 0.5
+                    && n.x + n.w <= p.x + z.width + 0.5
+                    && n.y + n.h <= p.y + z.height + 0.5
+            });
         let off = if ring.3 > bottom - top {
             ring.1 < top - 0.5 || ring.1 > bottom - 40.0
         } else {
             ring.1 < top - 0.5 || ring.1 + ring.3 > bottom + 0.5
         };
-        if n.label != "Back to start" && off {
+        if n.label != "Back to start" && !in_header_save && off {
             out_of_view.push(format!(
                 "Tab {}: the ring on {:?} at {ring:?} is outside the content area {top}..{bottom}",
                 seen.len() + 1,
@@ -7671,7 +7682,9 @@ fn create_minted_save_on_screen() {
     let path = dir.join("kit.txt");
     let _ = std::fs::remove_file(&path);
     field.set_accessible_value(path.display().to_string());
-    press(&app, "Save");
+    // Two buttons are labelled Save (the header's and the dialog's): the
+    // dialog's by its element id (save/load r1-m10).
+    common::press_id(&app, "CreateScreen::kit-notes-save");
     pump_once();
     assert!(path.is_file(), "nothing saved");
     let saved = format!("Saved to {}.", path.display());

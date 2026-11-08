@@ -258,6 +258,8 @@ component StartFlowHeader inherits Rectangle {
     callback back();
     // The header Save (save/load P1c): only the Create route turns it on.
     in property <bool> save-shown: false;
+    // The save line (SL-4), under the header Save; empty: no line.
+    in property <string> save-line;
     callback save();
     min-height: 72px;
     // At the AppWindow's minimum width the brand's words and "Back to start"
@@ -265,6 +267,7 @@ component StartFlowHeader inherits Rectangle {
     property <bool> compact: root.width < 480px;
     background: Theme.panel-deep;
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    VerticalLayout {
     HorizontalLayout {
         padding-left: 20px;
         padding-right: 20px;
@@ -282,6 +285,20 @@ component StartFlowHeader inherits Rectangle {
             icon: "M15 6l-6 6 6 6";
             clicked => { root.back(); }
         }
+    }
+    // The save line (SL-4), in the hint role, under the header Save.
+    if root.save-shown && root.save-line != "": HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-bottom: 8px;
+        Text {
+            text: root.save-line;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
     }
 }
 
@@ -350,6 +367,7 @@ export component AppWindow inherits Window {
             StartFlowHeader {
                 back => { root.switch-profile(); }
                 save-shown: true;
+                save-line: SaveLoadBridge.save-line;
                 save => { SaveLoadBridge.header-save(); }
             }
             CreateScreen { vertical-stretch: 1; }

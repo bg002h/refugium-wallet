@@ -2378,21 +2378,6 @@ export component CreateScreen inherits Rectangle {
         }
     }
     VerticalLayout {
-        // The save line (SL-4), in the hint role, under the header Save.
-        if SaveLoadBridge.save-line != "": Rectangle {
-            background: Theme.panel-deep;
-            min-height: save-line-text.preferred-height + 12px;
-            save-line-text := Text {
-                x: 20px;
-                y: 6px;
-                width: parent.width - 40px;
-                text: SaveLoadBridge.save-line;
-                font-family: Theme.body;
-                font-size: Theme.body-min;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-            }
-        }
         HorizontalLayout {
             vertical-stretch: 1;
             if !root.narrow: Rectangle {
