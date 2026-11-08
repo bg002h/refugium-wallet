@@ -2,11 +2,16 @@
 //! size check, the lock, the atomic write, and the [`FileOps`] seam through
 //! which a test injects a failure at create, write, flush, rename or lock.
 
-use std::io;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::format::{Body, KdfParams, Password, Record};
+use super::format::{
+    self, BODY0_OFFSET, Body, FILE_SIZE, Item, KdfParams, NONCE_LEN, PART_BODY, PART_WRAP,
+    Password, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes, WRAP_LEN,
+};
 use crate::restore::scan_record::ConfigEnv;
 
 /// The clock: Unix seconds.
@@ -63,27 +68,65 @@ pub trait FileOps: Send + Sync {
 /// The real file system.
 pub struct StdOps;
 
+/// A file being written to disk.
+struct DiskFile(File);
+
+impl WriteFile for DiskFile {
+    fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        Write::write_all(&mut self.0, bytes)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.sync_all()
+    }
+}
+
+/// The lock on a lock file; closing the file (or the process ending) lets go.
+struct DiskLock {
+    _file: File,
+}
+
+impl LockGuard for DiskLock {}
+
 impl FileOps for StdOps {
-    fn len(&self, _path: &Path) -> io::Result<u64> {
-        unimplemented!()
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        fs::metadata(path).map(|m| m.len())
     }
-    fn read(&self, _path: &Path) -> io::Result<Vec<u8>> {
-        unimplemented!()
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        fs::read(path)
     }
-    fn create(&self, _path: &Path) -> io::Result<Box<dyn WriteFile>> {
-        unimplemented!()
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        Ok(Box::new(DiskFile(File::create(path)?)))
     }
-    fn rename(&self, _from: &Path, _to: &Path) -> io::Result<()> {
-        unimplemented!()
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
     }
-    fn sync_dir(&self, _dir: &Path) -> io::Result<()> {
-        unimplemented!()
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        // A folder cannot be opened as a file on Windows.
+        #[cfg(unix)]
+        {
+            File::open(dir)?.sync_all()
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = dir;
+            Ok(())
+        }
     }
-    fn remove(&self, _path: &Path) -> io::Result<()> {
-        unimplemented!()
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        fs::remove_file(path)
     }
-    fn lock(&self, _path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
-        unimplemented!()
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        let file = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(path)
+            .map_err(LockError::Failed)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Box::new(DiskLock { _file: file })),
+            Err(fs::TryLockError::WouldBlock) => Err(LockError::Held),
+            Err(fs::TryLockError::Error(e)) => Err(LockError::Failed(e)),
+        }
     }
 }
 
@@ -92,7 +135,9 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now_secs(&self) -> u64 {
-        unimplemented!()
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
     }
 }
 
@@ -100,8 +145,11 @@ impl Clock for SystemClock {
 pub struct OsRandom;
 
 impl Random for OsRandom {
-    fn fill(&self, _buf: &mut [u8]) {
-        unimplemented!()
+    fn fill(&self, buf: &mut [u8]) {
+        // No key or nonce may come from a failed generator: stop the thread.
+        if let Err(e) = getrandom::fill(buf) {
+            panic!("the OS random source failed: {e}");
+        }
     }
 }
 
@@ -125,7 +173,13 @@ impl SaveServices {
     /// The production services: the real file system, clock and CSPRNG, the
     /// production KDF parameters and this process's environment.
     pub fn production() -> Self {
-        unimplemented!()
+        SaveServices {
+            clock: Arc::new(SystemClock),
+            ops: Arc::new(StdOps),
+            kdf: KdfParams::V0,
+            random: Arc::new(OsRandom),
+            env: ConfigEnv::from_process(),
+        }
     }
 }
 
@@ -176,21 +230,78 @@ pub enum SaveError {
 
 /// The save file this window opened or created: its lock and its key.
 pub struct OpenFile {
-    _private: (),
+    svc: SaveServices,
+    path: PathBuf,
+    lock: Option<Box<dyn LockGuard>>,
+    k1: Option<SecretBytes>,
+    salt: [u8; SALT_LEN],
+    body_nonce: [u8; NONCE_LEN],
+    body: Body,
 }
 
 impl Drop for OpenFile {
-    fn drop(&mut self) {}
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+/// The whole file name with `suffix` appended.
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    path.with_file_name(name)
 }
 
 /// The lock file's path: the whole file name with `.lock` appended.
-pub fn lock_path(_path: &Path) -> PathBuf {
-    unimplemented!()
+pub fn lock_path(path: &Path) -> PathBuf {
+    with_suffix(path, ".lock")
 }
 
 /// The temporary file's path: the whole file name with `.tmp` appended.
-pub fn tmp_path(_path: &Path) -> PathBuf {
-    unimplemented!()
+pub fn tmp_path(path: &Path) -> PathBuf {
+    with_suffix(path, ".tmp")
+}
+
+/// The folder a path is in (the current folder for a bare name).
+fn folder(path: &Path) -> &Path {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    }
+}
+
+/// Count one wrap trial for the test seam.
+fn trial() {
+    #[cfg(any(test, feature = "test-kdf"))]
+    format::seam::note_wrap_trial();
+}
+
+/// Write `bytes` to the temporary file: create, write, flush. On any failure
+/// the temporary file is removed.
+fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> io::Result<()> {
+    let written = svc.ops.create(tmp).and_then(|mut w| {
+        w.write_all(bytes)?;
+        w.flush()
+    });
+    if written.is_err() {
+        let _ = svc.ops.remove(tmp);
+    }
+    written
+}
+
+/// Rename the temporary file over `path`, removing it on failure, then flush
+/// the folder (best effort, as the scan record does).
+fn finish_rename(svc: &SaveServices, tmp: &Path, path: &Path) -> io::Result<()> {
+    if let Err(e) = svc.ops.rename(tmp, path) {
+        let _ = svc.ops.remove(tmp);
+        return Err(e);
+    }
+    let _ = svc.ops.sync_dir(folder(path));
+    Ok(())
+}
+
+fn take_lock(svc: &SaveServices, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+    svc.ops.lock(&lock_path(path))
 }
 
 impl OpenFile {
@@ -199,38 +310,168 @@ impl OpenFile {
     /// the key derivation and keeps it across the last existence check and the
     /// rename.
     pub fn create(
-        _svc: &SaveServices,
-        _path: &Path,
-        _password: Password,
-        _kind: u8,
-        _records: Vec<Record>,
+        svc: &SaveServices,
+        path: &Path,
+        password: Password,
+        kind: u8,
+        records: Vec<Record>,
     ) -> Result<OpenFile, CreateError> {
-        unimplemented!()
+        let lock = take_lock(svc, path).map_err(|e| match e {
+            LockError::Held => CreateError::LockHeld,
+            LockError::Failed(e) => CreateError::LockFailed(e),
+        })?;
+        match svc.ops.len(path) {
+            Ok(_) => return Err(CreateError::Exists),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(CreateError::Write(e)),
+        }
+        let mut id = [0u8; 16];
+        svc.random.fill(&mut id);
+        let body = Body {
+            items: vec![Item {
+                id,
+                kind,
+                saved_at: svc.clock.now_secs(),
+                records,
+            }],
+        };
+        let plain = SecretBytes::new(body.encode().map_err(|_| CreateError::Full)?);
+
+        // The whole file from the CSPRNG; the salt is kept; slot 0 is sealed
+        // over its part of it.
+        let mut file = vec![0u8; FILE_SIZE];
+        svc.random.fill(&mut file);
+        let mut salt = [0u8; SALT_LEN];
+        salt.copy_from_slice(&file[..SALT_LEN]);
+        let derived = format::derive(&svc.kdf, &password, &salt)
+            .map_err(|e| CreateError::Write(io::Error::other(e.0)))?;
+        drop(password);
+        let mut k1_bytes = vec![0u8; 32];
+        svc.random.fill(&mut k1_bytes);
+        let k1 = SecretBytes::new(k1_bytes);
+        let (Some(p), Some(k1_key)) = (derived.p.as_key(), k1.as_key()) else {
+            return Err(CreateError::Write(io::Error::other("key length")));
+        };
+        let wrap = format::seal(
+            p,
+            svc.random.as_ref(),
+            &format::aad(0, PART_WRAP, &salt),
+            format::wrap_plaintext(k1_key).as_slice(),
+        );
+        let body_block = format::seal(
+            k1_key,
+            svc.random.as_ref(),
+            &format::aad(0, PART_BODY, &salt),
+            plain.as_slice(),
+        );
+        drop(derived);
+        drop(plain);
+        file[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN].copy_from_slice(&wrap);
+        file[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&body_block);
+        let mut body_nonce = [0u8; NONCE_LEN];
+        body_nonce.copy_from_slice(&body_block[..NONCE_LEN]);
+
+        let tmp = tmp_path(path);
+        write_tmp(svc, &tmp, &file).map_err(CreateError::Write)?;
+        // The last check, under the lock, just before the rename.
+        if svc.ops.len(path).is_ok() {
+            let _ = svc.ops.remove(&tmp);
+            return Err(CreateError::Exists);
+        }
+        finish_rename(svc, &tmp, path).map_err(CreateError::Write)?;
+        Ok(OpenFile {
+            svc: svc.clone(),
+            path: path.to_path_buf(),
+            lock: Some(lock),
+            k1: Some(k1),
+            salt,
+            body_nonce,
+            body,
+        })
     }
 
     /// Open the file at `path` under `password`: the existence and lock checks
     /// first, the size check before any read, then the key derivation.
     pub fn open(
-        _svc: &SaveServices,
-        _path: &Path,
-        _password: Password,
+        svc: &SaveServices,
+        path: &Path,
+        password: Password,
     ) -> Result<OpenFile, OpenError> {
-        unimplemented!()
+        let len = svc.ops.len(path).map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound {
+                OpenError::Missing
+            } else {
+                OpenError::Read(e)
+            }
+        })?;
+        let lock = take_lock(svc, path).map_err(|e| match e {
+            LockError::Held => OpenError::LockHeld,
+            LockError::Failed(e) => OpenError::LockFailed(e),
+        })?;
+        if len != FILE_SIZE as u64 {
+            return Err(OpenError::Unreadable);
+        }
+        let bytes = svc.ops.read(path).map_err(OpenError::Read)?;
+        if bytes.len() != FILE_SIZE {
+            return Err(OpenError::Unreadable);
+        }
+        let mut salt = [0u8; SALT_LEN];
+        salt.copy_from_slice(&bytes[..SALT_LEN]);
+        let derived = format::derive(&svc.kdf, &password, &salt)
+            .map_err(|e| OpenError::Read(io::Error::other(e.0)))?;
+        drop(password);
+        let Some(p) = derived.p.as_key() else {
+            return Err(OpenError::Unreadable);
+        };
+        // Both trials always run, so the work does not depend on the password.
+        trial();
+        let wrap0 = format::open_block(
+            p,
+            &format::aad(0, PART_WRAP, &salt),
+            &bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN],
+        );
+        trial();
+        let at = format::slot_offset(derived.slot);
+        let _derived_slot = format::open_block(
+            p,
+            &format::aad(derived.slot, PART_WRAP, &salt),
+            &bytes[at..at + WRAP_LEN],
+        );
+        drop(derived);
+        let k1 = wrap0
+            .and_then(|w| w.as_slice().get(..32).map(|k| SecretBytes::new(k.to_vec())))
+            .ok_or(OpenError::Unreadable)?;
+        let k1_key = k1.as_key().ok_or(OpenError::Unreadable)?;
+        let block = &bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN];
+        let plain = format::open_block(k1_key, &format::aad(0, PART_BODY, &salt), block)
+            .ok_or(OpenError::Unreadable)?;
+        let body = Body::parse(plain.as_slice()).map_err(|_| OpenError::Unreadable)?;
+        let mut body_nonce = [0u8; NONCE_LEN];
+        body_nonce.copy_from_slice(&block[..NONCE_LEN]);
+        Ok(OpenFile {
+            svc: svc.clone(),
+            path: path.to_path_buf(),
+            lock: Some(lock),
+            k1: Some(k1),
+            salt,
+            body_nonce,
+            body,
+        })
     }
 
     /// The path this file was opened or created at.
     pub fn path(&self) -> &Path {
-        unimplemented!()
+        &self.path
     }
 
     /// The body as this window last read or wrote it.
     pub fn body(&self) -> &Body {
-        unimplemented!()
+        &self.body
     }
 
     /// Whether the file is still the open file (not closed, not `Changed`).
     pub fn is_open(&self) -> bool {
-        unimplemented!()
+        self.lock.is_some() && self.k1.is_some()
     }
 
     /// Save item `item`: its known records (those of a kind in
@@ -238,19 +479,74 @@ impl OpenFile {
     /// (extra new ones are appended to the item, missing ones dropped); every
     /// other record is kept byte for byte; its saved-at becomes the clock's.
     /// Only slot 0's body is rewritten.
-    pub fn save(&mut self, _item: [u8; 16], _records: &[Record]) -> Result<(), SaveError> {
-        unimplemented!()
+    pub fn save(&mut self, item: [u8; 16], records: &[Record]) -> Result<(), SaveError> {
+        if !self.is_open() {
+            return Err(SaveError::Changed);
+        }
+        let mut bytes = match self.svc.ops.read(&self.path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(self.changed()),
+            Err(e) => return Err(SaveError::Read(e)),
+        };
+        let same = bytes.len() == FILE_SIZE
+            && bytes[..SALT_LEN] == self.salt
+            && bytes[BODY0_OFFSET..BODY0_OFFSET + NONCE_LEN] == self.body_nonce;
+        if !same {
+            return Err(self.changed());
+        }
+        let Some(at) = self.body.items.iter().position(|i| i.id == item) else {
+            return Err(self.changed());
+        };
+        let mut body = self.body.clone();
+        let target = &mut body.items[at];
+        target.saved_at = self.svc.clock.now_secs();
+        let mut fresh = records.iter();
+        let mut merged: Vec<Record> = Vec::new();
+        for old in &target.records {
+            if KNOWN_KINDS.contains(&old.kind) {
+                merged.extend(fresh.next().cloned());
+            } else {
+                merged.push(old.clone());
+            }
+        }
+        merged.extend(fresh.cloned());
+        target.records = merged;
+        let plain = SecretBytes::new(body.encode().map_err(|_| SaveError::Full)?);
+        let Some(k1) = self.k1.as_ref().and_then(SecretBytes::as_key) else {
+            return Err(SaveError::Changed);
+        };
+        let block = format::seal(
+            k1,
+            self.svc.random.as_ref(),
+            &format::aad(0, PART_BODY, &self.salt),
+            plain.as_slice(),
+        );
+        drop(plain);
+        bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&block);
+        let tmp = tmp_path(&self.path);
+        write_tmp(&self.svc, &tmp, &bytes).map_err(SaveError::Write)?;
+        finish_rename(&self.svc, &tmp, &self.path).map_err(SaveError::Write)?;
+        self.body = body;
+        self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);
+        Ok(())
+    }
+
+    /// The file changed under this window: it is no longer open.
+    fn changed(&mut self) -> SaveError {
+        self.close();
+        SaveError::Changed
     }
 
     /// Release the lock and zeroize K1. The file is no longer open.
     pub fn close(&mut self) {
-        unimplemented!()
+        self.k1 = None;
+        self.lock = None;
     }
 
     /// The secret buffers this file holds, for a test seam: not for use.
     #[doc(hidden)]
     pub fn k1_is_held(&self) -> bool {
-        unimplemented!()
+        self.k1.is_some()
     }
 }
 
