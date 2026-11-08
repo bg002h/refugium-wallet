@@ -1,0 +1,126 @@
+SL-2	The layout, keys and seals are the archite	sl1_file_size_fixed
+SL-2	**Layout.** A save file is exactly 4,194,3	sl1_file_size_fixed
+SL-2	0 | 32 | salt, from the OS CSPRNG at creat	sl1_save_keeps_other_bytes
+SL-2	32 | 1,048,576 | slot 0 (tier 1) |	sl1_file_size_fixed
+SL-2	1,048,608 | 48 × 65,536 | hidden slots 1 t	sl1_file_size_fixed,sl1_save_keeps_other_bytes
+SL-2	Each slot is a wrap block of 168 bytes (no	slp1_wrap_plaintext_layout,sl1_file_size_fixed
+SL-2	**Key derivation.** Argon2id (version 0x13	sl1_kdf_params,slp1_argon2id_rfc9106_vector,slp1_slot_index_arithmetic,sl1_password_nfkd,slp1_kdf_frozen_values
+SL-2	**Seals.** XChaCha20-Poly1305, with a fres	slp1_xchacha_vector,slp1_seal_aad_binds_place
+SL-2	**Keys.** At creation, K1 is 32 bytes from	sl1_wrap_k1,slp1_wrap_plaintext_layout
+SL-2	**Opening.** Opening runs the key derivati	sl1_open_constant_work,sl1_wrong_password,slp1_open_size_check_first
+SL-2	**Body.** The body plaintext is a little-e	slp1_body_parse_outcomes,sl1_unknown_kinds_kept,slp1_body_parser_never_panics
+SL-2	0x0001 | item | 1 | item id (16 bytes from	slp1_saved_at_rewritten,slp1_draft_roundtrip
+SL-2	0x0002 | Create draft | 2 | the draft (§SL	slp1_draft_roundtrip
+SL-2	The Create draft's home tier is 2 because	slp1_draft_roundtrip
+SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size
+SL-2	**Creating.** A new save file's 4,194,336	sl1_file_size_fixed,sl1_existing_name_refused,sl1_atomic_write
+SL-2	**The lock.** While a window has a save fi	sl1_lock_second_window,sl1_lock_released_on_exit,slp1_lock_file_empty_never_deleted,slp1_close_releases_lock
+SL-2	**Secrets in memory (warned, proceeding).*	slp1_secrets_zeroize_on_drop
+SL-3	**One dialog form.** Save and Open use the	slp1_gui_save_flow,slp1_gui_open_flow
+SL-3	**The starting folder.** Both dialogs' pat	slp1_start_path
+SL-3	**The name.** The holder names the file: t	slp1_name_as_typed,sl1_first_save_dialog
+SL-3	**Folders.** Save creates the app-data fol	slp1_folder_creation
+SL-4	**The control.** Every Create screen shows	slp1_gui_save_flow,sl1_save_any_step
+SL-4	**What a Create draft holds.** Every value	slp1_draft_roundtrip,slp1_draft_fields_accounted,slp1_draft_no_results,slp1_draft_schema_refusals
+SL-4	**The save line**, in the hint role, not a	slp1_save_line_states
+SL-4	No open file and Create has input: T1 "Not	sl1_not_saved_note
+SL-4	No open file and Create has no input: noth	sl1_not_saved_note
+SL-4	An open file whose last save wrote: T2 "Au	slp1_save_line_states,slp1_gui_save_flow
+SL-4	An open file whose last save failed: that	sl1_write_failed
+SL-4	No open file because a save ended in T20 (	sl1_file_changed
+SL-4	**The first Save** (no open file). Pressin	slp1_gui_save_flow
+SL-4	The field "Save to" (the path, §SL-3), the	sl1_first_save_dialog,slp1_gui_save_flow
+SL-4	Under the password fields, T3 "Forgetting	slp1_gui_save_flow
+SL-4	Buttons "Save" (primary) and "Go back". "S	slp1_save_dialog_gating
+SL-4	Pressing the dialog's "Save" checks, in th	slp1_save_dialog_check_order
+SL-4	The two password fields differ: T5 "The tw	sl1_password_mismatch,sl1_empty_password
+SL-4	The name ends with `.tmp` or `.lock`, or t	sl1_reserved_name_refused
+SL-4	A file exists at the path: T6 "That file e	sl1_existing_name_refused
+SL-4	Otherwise the dialog shows T7 "Saving…" wi	slp1_gui_save_flow,slp1_t19_lock_failed,slp1_tmp_removed_on_failure,sl1_write_failed
+SL-4	A save file is never written over: choosin	sl1_existing_name_refused
+SL-4	"Go back" closes the dialog and writes not	sl1_cancel_keeps_warning
+SL-4	**Later saves and autosave.** After the fi	sl1_autosave,sl1_close_due_save,slp1_autosave_due_rules,slp1_gui_save_off_ui_thread,sl1_close_question
+SL-5	**The button.** The start screen gains "Op	sl1_open_button
+SL-5	**Refused while work is open.** Pressing "	sl1_open_refused_with_work,slp1_open_refusal_rules
+SL-5	**The Open dialog**, a modal: the field "O	slp1_open_dialog_gating,slp1_gui_open_flow
+SL-5	Pressing "Open" checks, in this order:	slp1_t11_before_kdf
+SL-5	No file at the path: T10 "There is no file	slp1_open_dialog_gating
+SL-5	The lock is held by another window: T11 "T	sl1_lock_second_window,slp1_t11_before_kdf
+SL-5	Otherwise the dialog shows T12 "Opening…"	sl1_wrong_password,slp1_t18_read_failed,slp1_gui_open_flow
+SL-5	**What opens.** On success the file is the	sl1_reopen_step,slp1_highest_step_below,slp1_t14_no_create_draft
+SL-6	**One open file.** A window has at most on	slp1_open_refusal_rules,sl3_t8c_with_open_item
+SL-6	**The close question.** Closing Refugium a	slp1_close_question_rules
+SL-6	Create has input and no file is open, or t	slp1_close_question_rules,sl1_close_question,sl1_cancel_keeps_warning
+SL-6	A Minted card is not saved as a text file	slp1_close_question_rules,sl1_close_question
+SL-6	Both: T16 "Close Refugium? Your work in Cr	slp1_close_question_rules,sl1_close_question
+SL-6	The buttons are today's "Close" and "Go ba	sl1_close_question,sl4_other_screen_unsaved
+SL-6	**Lock and key at close.** Closing the win	slp1_close_releases_lock
+SL-7	Each text is shown where the action was ta	slp1_t18_read_failed,sl1_write_failed
+SL-7	**Write failed** (no space, permission, a	sl1_write_failed
+SL-7	**Read failed** (Open, or a save's read):	slp1_t18_read_failed
+SL-7	**Lock failed** for a reason other than an	slp1_t19_lock_failed
+SL-7	**Changed.** A save finds the open file mi	slp1_t20_missing_or_size,sl1_file_changed
+SL-7	**Full.** A Create draft too large for slo	slp1_full_t21
+SL-8	The Open dialog's "Open from" starts with	sl2_last_file,slp2_last_file_written_atomic,slp2_save_dialog_ignores_last,slp2_gui_open_field
+SL-9	**The list.** After a successful open of a	sl3_list,sl3_one_item_direct,slp3_list_local_time,slp3_gui_list_screen
+SL-9	**Names.** An item's name is made, never a	slp3_item_names,slp3_name_made_at_list
+SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl3_no_delete_finished
+SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items
+SL-10	Restore's screens get the same header Save	slp4_gui_restore_save,slp4_restore_kinds_tiers,slp4_restore_draft_public_only,sl4_restore_draft
+SL-10	Only one item is open at a time. Save on R	sl4_one_open_item,sl4_other_screen_unsaved,sl4_open_refused_restore_input
+SL-10	**Finishing.** When Restore's step 6 reach	sl4_restore_finished,sl4_finished_setup_read_only,sl5_create_made_opens_plates,sl4_finished_setup_name,sl5_create_finished_setup_name
+SL-11	**Before Mint, no open file.** On Check an	sl5_mint_warning
+SL-11	**After a Mint, no open file.** The questi	sl5_after_mint_question,slp5_gui_t24_save
+SL-11	**After a Mint, an open Create draft.** Th	sl5_draft_replaced,sl5_change_after_mint_new_item,slp5_kit_notes_record
+SL-11	**The card's close question.** A Minted ca	sl5_card_saved_in_file
+SL-12	While the Save dialog's "Save to" path has	sl6_synced_warning,slp6_sync_component_list,slp6_gui_t25_on_screen
+SL-13	While the Save dialog's "Password" is shor	sl7_weak_password,slp7_weak_rule,slp7_gui_t26_on_screen
+SL-16	One line per ruling: does it contradict ex	NOT:SL-16 header line, not a rule
+SL-16	Walk step 1, Create draft of inputs | No s	slp1_draft_roundtrip
+SL-16	Walk step 1, Save on every Create and Rest	slp1_gui_save_flow,slp4_gui_restore_save
+SL-16	Walk step 1, Mint replaces the draft | No	sl5_draft_replaced
+SL-16	Walk step 1 (i), close warning | Yes: SL-E	sl1_close_question,SL-E11
+SL-16	Walk step 1 (ii), close first | No spec te	sl1_open_refused_with_work
+SL-16	Walk step 1 (iii), save on any step | No s	sl1_save_any_step
+SL-16	Walk step 2 (a), weak password warned | Ye	sl7_weak_password,SL-E2,SL-E7
+SL-16	Walk step 2 (b), mismatch refused | No spe	sl1_password_mismatch
+SL-16	Walk step 2 (d), cancel | No spec text aff	sl1_cancel_keeps_warning
+SL-16	Walk step 2, holder-named files, existing	sl1_existing_name_refused,SL-E5,SL-E6
+SL-16	Walk step 2, autosave | No spec text affec	sl1_autosave
+SL-16	Walk step 3, "Open saved work" | Yes: SL-E	sl1_open_button,SL-E12
+SL-16	Walk step 3 (a), last file | Yes: SL-E9 (t	sl2_last_file,SL-E9
+SL-16	Walk step 3 (b), wrong password text, unli	sl1_wrong_password
+SL-16	Walk step 3 (c), list, one item opens dire	sl3_list,sl3_one_item_direct
+SL-16	Walk step 3 (d), Delete on drafts | No spe	sl3_delete_draft
+SL-16	Walk step 4, no crash copy before the firs	sl1_not_saved_note
+SL-16	Walk step 5, Mint warning and question | Y	sl5_mint_warning,sl5_after_mint_question,SL-E11
+SL-16	Walk step 6, Restore draft | Yes: SL-E14 |	sl4_restore_draft,SL-E14
+SL-16	Walk step 7, second window refused, OS loc	sl1_lock_second_window
+SL-16	Walk SCOPE, phases | No spec text affected	NOT:this plan's group order (the groups table follows SL-1)
+SL-16	Architect §1, KDF fixed per version | Yes:	sl1_kdf_params,SL-E1,SL-E7
+SL-16	Architect §2, one format, A5 split | Yes:	SL-E3,SL-E4,SL-E9,SL-E10,SL-E13
+SL-16	Architect §3, layout and XChaCha20-Poly130	sl1_file_size_fixed,SL-E3
+SL-16	Architect §4, contents and home tiers | No	slp1_draft_roundtrip
+SL-16	Architect §5, write rule | No spec text af	sl1_atomic_write,sl1_file_changed
+SL-16	Architect §6, fixed name, no dialog | Supe	SL-E5,SL-E6
+SL-16	Architect §7, hazards | No spec text affec	slp1_residual_writes_named
+SL-16	Architect N1, forgotten password | Dissolv	sl1_existing_name_refused
+SL-16	Standing rule, secret conflicts warned | Y	SL-E15,slp1_secrets_zeroize_on_drop
+SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
+SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
+SL-17	round_entry_points	existing:round_entry_points
+SL-17	create_close_question_unsaved	existing:create_close_question_unsaved
+SL-17	create_print_button	existing:create_print_button,slp1_gui_save_label_disambiguated
+SL-17	fold_r1_i2_close_question_on_every_route	existing:fold_r1_i2_close_question_on_every_route
+SL-17	one per TRACE row	NOT:the Row index table (every TRACE row is an index row)
+SL-17	Each is RED before its build step	NOT:Implementer protocol (RED commit, then GREEN)
+SL-17	The plan adds the parser	ITEM:saveload-fuzz-target
+SL-18	saveload-spec-ui-pointer	ITEM:saveload-spec-ui-pointer
+SL-18	saveload-errata-fold	ITEM:saveload-errata-fold
+SL-18	saveload-crates	ITEM:saveload-crates
+SL-18	saveload-kdf-benchmark	ITEM:saveload-kdf-benchmark
+SL-18	saveload-fuzz-target	ITEM:saveload-fuzz-target
+SL-18	saveload-draft-schema	ITEM:saveload-draft-schema
+SL-18	saveload-residual-writes	ITEM:saveload-residual-writes
+SL-18	saveload-secret-hardening	ITEM:saveload-secret-hardening
+SL-18	saveload-wording-review	ITEM:saveload-wording-review
