@@ -4448,3 +4448,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the next W-14 stage 4 spec fold
 - Source: design/agent-reports/architect-w14s4-plan-stops.md (P3)
 - Owed: Slint 1.18.1 replaces only LF with a space when text is pasted into a single-line field (i-slint-core `items/text.rs` L1962-L1963); a CR is kept, so a CRLF clipboard puts an invisible CR into the passphrase, and both fields match. Product point, not decided: refuse a CR in the passphrase, turn it into a space, or keep it as S4-8 says ("exactly what the field holds").
+
+## w14s4-plan-r1-m1
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-1)
+- Owed: M-1 [fold 1c2860b] PLAN L376: ITEM 10 still says "the four mr scripts are owed a fix, see the report", but the fold's DISP bi-10 makes A3 fix them. Point ITEM 10 at A3.
+
+## w14s4-plan-r1-m2
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-2)
+- Owed: M-2 [author] FOLLOWUPS `w14s4-m-catalog-row` still reads deferred-minor, though DISP says it was applied and coordinator commit 6e412ce4 closed it.
+
+## w14s4-plan-r1-m3
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-3)
+- Owed: M-3 [author] The build mode's pin check accepts any rev that contains 08b6ccb7, not 08b6ccb7 itself. The compile then fails closed, so this is not a wrong PASS.
+
+## w14s4-plan-r1-m4
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-4)
+- Owed: M-4 [author] green's `1 test run: 1 passed` grep alternation is loose. part4's per-name counts mitigate it.
+
+## w14s4-plan-r1-m5
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-5)
+- Owed: M-5 [author] The generation counter (G-15, late results dropped) is read on the worker side, but the plan does not say how it is shared across threads (it needs an `AtomicU64` or a copy taken on the UI thread).
+
+## w14s4-plan-r1-m6
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-6)
+- Owed: M-6 [author] B1's "first commit" fixes the 2 mr-gui doc errors, so its order against B1's RED commit is ambiguous. Say "before the RED commit" or "in the GREEN commit".
+
+## w14s4-plan-r1-n2
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (N-2)
+- Owed: N-2 [author] PLAN L225-226 quotes cargo's unknown-feature error with backquotes. cargo 1.92.0 prints `error: the package 'mr-gui' does not contain this feature: sitting` (single quotes).

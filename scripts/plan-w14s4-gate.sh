@@ -4,8 +4,8 @@
 # Modes:
 #   static        parts 1 to 3: plan checks, the spec gate (+ its self-test), red proofs
 #   build         part 4 in RW_BUILD: the pin, FILTER list counts, texts vs the spec, doc ratchet
-#   red <group>   the group's FILTER rows ALL fail (a RED commit's proof); groups A1, B1..B5
-#                 (A1 runs in MR_REPO). B1's `none` row and GREEN-only rows are expected to pass.
+#   red <group>   each FILTER row of the group runs and fails (GREENONLY rows pass; A1 fails with E0432,
+#                 B1's sitting row at cargo); groups A1, B1..B5 (A1 runs in MR_REPO)
 #   partA         A3: the spec gate's mr rows A-1..A-7, A-H on the Part A build (MR_BUILD_REV),
 #                 A1's filter, mr doc with -D warnings
 #   green         static (post-edits) + partA + build + part 5 (every group passes, full CI)
@@ -19,7 +19,8 @@
 #
 # It does NOT cover: what a row's expected text means beyond the spec gate's cross-checks;
 # layout, colours, spacing, the spoken form; the gui wording (PROVISIONAL); a spec sentence
-# the coverage author did not list; the regtest, Windows, macOS and xvfb jobs (CI on the head);
+# the coverage author did not list; the regtest, Windows, macOS and xvfb jobs and mr's
+# vendor-freshness and manual-mr jobs (CI on the head);
 # the planted-mutant runs at each GREEN and the controller's mutation gate (the build's
 # commit messages and report); the four older mr plan gates' `-D warnings` doc step (A3's proof);
 # rw's rustdoc errors beyond the ratchet; the toolkit manual (no change expected).
@@ -145,28 +146,30 @@ part4() {
 texts_check() {
   local f="$RW_BUILD/crates/mr-gui/src/sitting/texts.rs"
   [ -f "$f" ] || { fail "build: $f does not exist"; return; }
-  python3 - "$SPEC" "$f" <<'PY' && pass "build: texts.rs holds every spec text line and a const per id" || fail "build: texts.rs differs from the spec's text blocks"
+  python3 - "$SPEC" "$f" <<'PY' && pass "build: texts.rs holds a const equal to each gui, arch, T11, T12 and X3 block" || fail "build: texts.rs differs from the spec's text blocks"
 import re, sys
 spec = open(sys.argv[1], encoding="utf-8").read()
 rs = open(sys.argv[2], encoding="utf-8").read()
-flat = rs.replace('\\"', '"').replace("\\\\", "\\")
+def unesc(s):
+    return re.sub(r'\\(u\{[0-9a-fA-F]+\}|.)', lambda m: chr(int(m.group(1)[2:-1], 16)) if m.group(1).startswith("u{") else {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), s)
 bad = 0
 for m in re.finditer(r"^```text S4-([TRX]\d+) (\S+)[^\n]*\n(.*?)^```", spec, re.M | re.S):
     ident, kind, body = m.groups()
-    if kind == "arch" and ident.startswith("T") is False:
-        pass
-    if not re.search(rf"pub const {ident}\b", rs):
-        print("missing const", ident); bad = 1
-    for l in body.split("\n"):
-        l = l.strip()
-        if l and l not in flat:
-            print("missing line of", ident, repr(l[:50])); bad = 1
+    if kind not in ("gui", "arch") and ident not in ("T11", "T12", "X3"):
+        continue
+    c = re.search(rf'pub const {ident}: &str =\s*"((?:[^"\\]|\\.)*)";', rs)
+    if not c:
+        print("missing const", ident); bad = 1; continue
+    if unesc(c.group(1)) != body.rstrip("\n"):
+        print("const differs from the spec block", ident, repr(unesc(c.group(1))[:50])); bad = 1
 sys.exit(bad)
 PY
 }
 
-red() { # group
-  local g=$1 any=0
+red() { # group: every row runs and fails, a GREENONLY row passes; A1 and B1 (sitting) fail at cargo
+  local g=$1 gonly
+  each_filter | grep -q "^FILTER $g " || { fail "red $g: no FILTER line for group $g"; return; }
+  gonly=" $(sed -nE 's/^GREENONLY (w14s4_[a-z_0-9]+)$/\1/p' "$PLAN" | tr '\n' ' ') "
   each_filter | while read -r _ fg crate bin feat n names; do
     [ "$fg" = "$g" ] || continue
     dir=$RW_BUILD; [ "$crate" = mr-codec ] && dir=$MR_REPO
@@ -176,13 +179,20 @@ red() { # group
     done
     expr=${expr# | }
     f=""; [ "$feat" = sitting ] && f="--features sitting"
-    (cd "$dir" && cargo nextest run --locked -p "$crate" $f --test "$bin" -E "$expr" -j 8 --no-fail-fast >"$OUT/red-$g-$bin-$feat.out" 2>&1)
-    ran=$(grep -cE '^\s+(PASS|FAIL) ' "$OUT/red-$g-$bin-$feat.out")
-    passed=$(grep -cE '^\s+PASS ' "$OUT/red-$g-$bin-$feat.out")
-    if [ "$feat" = none ] && [ "$crate" = mr-gui ]; then
-      [ "$passed" = "$n" ] && echo "PASS red $g $bin (none): GREEN-only row passes ($passed of $n)" || echo "FAIL red $g $bin (none): $passed of $n pass"
-    elif [ "$passed" = 0 ]; then echo "PASS red $g $bin ($feat): $n rows, none passes (ran $ran)"
-    else echo "FAIL red $g $bin ($feat): $passed rows pass, all must fail"; fi
+    o="$OUT/red-$g-$bin-$feat.out"
+    (cd "$dir" && cargo nextest run --locked -p "$crate" $f --test "$bin" -E "$expr" -j 8 --no-fail-fast >"$o" 2>&1)
+    if [ "$g" = A1 ]; then
+      grep -q 'error\[E0432\]' "$o" && echo "PASS red A1: E0432" || echo "FAIL red A1: no E0432"; continue; fi
+    if [ "$g" = B1 ] && [ "$feat" = sitting ]; then
+      grep -q 'does not contain this feature: sitting' "$o" && echo "PASS red B1 (sitting): no such feature" \
+        || echo "FAIL red B1 (sitting): cargo did not refuse the feature"; continue; fi
+    for nm in $names; do
+      if [[ "$gonly" == *" $nm "* ]]; then
+        grep -qE "^ +PASS .*[ :]$nm\$" "$o" && echo "PASS red $g $nm: GREEN-only row passes" || echo "FAIL red $g $nm: GREEN-only row did not pass"
+      else
+        grep -qE "^ +FAIL .*[ :]$nm\$" "$o" && echo "PASS red $g $nm: runs and fails" || echo "FAIL red $g $nm: did not run and fail"
+      fi
+    done
   done | tee "$OUT/red-$g.out"
   grep -q '^FAIL' "$OUT/red-$g.out" && bad=1
 }
@@ -197,6 +207,8 @@ partA() {
     && grep -q '1 test run: 1 passed' "$OUT/partA-a1.out" && pass "partA: A1 passes (1 test run: 1 passed)" || fail "partA: A1 run"
   (cd "$MR_REPO" && RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --document-private-items --all-features >"$OUT/partA-doc.out" 2>&1) \
     && pass "partA: mr cargo doc -D warnings" || fail "partA: mr cargo doc -D warnings"
+  n=$(git -C "$MR_REPO" show 08b6ccb7:crates/mr-codec/src/app/root.rs | grep -c 'fs::'); m=$(grep -c 'fs::' "$MR_REPO/crates/mr-codec/src/app/root.rs")
+  [ "$m" = "$n" ] && pass "partA: app/root.rs has $m fs:: (as at 08b6ccb7)" || fail "partA: app/root.rs has $m fs::, $n at 08b6ccb7"
   if grep -rE 'const (NONE_WARNING|TOSS_RULE|ENGRAVE)\b|fn (mask_of_letters|mask_letters)\b' "$MR_REPO/crates/mr-cli/src" >/dev/null 2>&1; then
     fail "partA: mr-cli still defines a moved item"; else pass "partA: mr-cli defines none of the moved items"; fi
 }
@@ -230,10 +242,16 @@ green() {
   step rw-codec-check-self "$RW_BUILD" bash scripts/codec-check.sh --self-test
   step rw-run-decision-test "$RW_BUILD" bash ci/run-decision-test.sh
   step rw-code-docs "$RW_BUILD" bash ci/code-docs-check.sh
+  step rw-doctest "$RW_BUILD" cargo test --locked --workspace --doc
+  step rw-deny-self "$RW_BUILD" nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
+  step rw-unwrap-deny "$RW_BUILD" bash scripts/check-unwrap-deny.sh
   step mr-fmt "$MR_REPO" cargo fmt --all --check
-  step mr-clippy "$MR_REPO" cargo clippy --locked --workspace --all-targets -- -D warnings
-  step mr-nextest "$MR_REPO" cargo nextest run --locked --workspace --no-fail-fast -j 8
+  step mr-clippy "$MR_REPO" cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+  step mr-nextest "$MR_REPO" cargo nextest run --locked --workspace --all-targets --all-features --no-fail-fast -j 8
+  step mr-doctest "$MR_REPO" cargo test --locked --workspace --doc --all-features
   step mr-trace-quote "$MR_REPO" python3 scripts/trace-quote-check.py
+  step mr-trace-runs "$MR_REPO" python3 scripts/trace-runs-check.py
+  step mr-code-docs "$MR_REPO" bash ci/code-docs-check.sh
 }
 
 case $mode in

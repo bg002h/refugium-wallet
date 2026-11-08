@@ -78,7 +78,10 @@ its RED commit stops the step (STOP).
    their own `settle` helper (helpers are per test file; `sitting_screen.rs` has its own).
 4. Secrets: signet test seeds and the spec's inputs only; nothing in logs or messages; no model ids.
 5. A new hand-written module carries `#![deny(clippy::unwrap_used, clippy::expect_used)]` and is under
-   `#[cfg(feature = "sitting")]`.
+   `feature = "sitting"`: `crates/mr-gui/src/sitting/mod.rs` starts with the inner attribute
+   `#![cfg(feature = "sitting")]` and `lib.rs` gains the plain line `pub mod sitting;`
+   (`scripts/check-unwrap-deny.sh` refuses any other `lib.rs` line); each use of it outside the
+   module (the Sitting branch of `child::run_ui_child`) carries `#[cfg(feature = "sitting")]`.
 6. Every test that touches a sitting directory uses a `tempfile`-style directory under `target/` (never
    `/run`); cores take the directory as `&Path`.
 
@@ -88,16 +91,23 @@ The spec leaves these to the build; the plan fixes them so every implementer and
 not product text.
 
 - Module tree `crates/mr-gui/src/sitting/`: `mod.rs` (state, `run`), `texts.rs`, `files.rs`, `root.rs`
-  (the cores), `dir.rs` (places, lock, removal), `screen.rs` (glue). Texts are `pub const T1 ... T32`,
-  `R1 ... R9`, `X1 ... X3` named exactly like the spec's block ids (`S4-T5` is `T5`), under the
-  `gui` blocks' provisional wording.
+  (the cores), `dir.rs` (places, lock, removal), `screen.rs` (glue). Texts: `texts.rs` holds a `pub const` named
+  like the spec's block id (`S4-T1` is `T1`) for every `gui` and `arch` block and for T11, T12 and X3
+  (mr-cli's prompts, which mr-codec does not export), each equal to its block (a block of several lines
+  is one `&str` joined by `\n`), under the `gui` blocks' provisional wording. No other text is copied:
+  T5, T10 and T23 are `mr_codec::app::root::{NONE_WARNING, TOSS_RULE, ENGRAVE}`, T13 is
+  `mr_codec::error::T22_ROOT_FORM`, T14 is `screen_fingerprint_line`'s line, T21 and T22 are
+  `plate_letters_line`'s, T24 is `mr_codec::error::destroy_line()`, and R1 to R9 are the
+  `mr_codec::Error` the core returns, shown as S4-7 and S4-8 say.
 - The mr-gui `Io` (r1-m2, r3-m1): no new `Io` impl. The root core builds
   `mr_codec::app::io::ScriptedIo::new(<first>\n<second>\n)` from a `Zeroizing<String>` and reads its
   `stderr()` for the T13 line. `ask_root_passphrase(io, 1, X3 line 1, X3 line 2)` takes S4-X3's two lines
   (r1-n2).
-- The core wait (r1-m3): the Sitting state holds a running-core count (`Rc<Cell<usize>>`) raised before
-  `worker::spawn_blocking` and lowered by the `done` closure; Removal pumps the event loop until the count is
-  0 (no timeout: a core ends with the file call it is in). `worker::spawn_blocking` is unchanged. No carrier is added to a widely called function, so no
+- The core wait (r1-m3): the Sitting state holds a running-core count
+  (`Arc<(Mutex<usize>, Condvar)>`) raised on the UI thread before `worker::spawn_blocking` and lowered
+  at the end of the `work` closure, on the worker thread after the core's last file call (then
+  `notify_all`), never in `done` (which is dropped once the event loop has ended); Removal waits on
+  the condvar until the count is 0 (no timeout: a core ends with the file call it is in). `worker::spawn_blocking` is unchanged. No carrier is added to a widely called function, so no
   call-site list is owed.
 - Generation (r3-m2): a `u64` counter bumped by every edit; a core carries the value it started with,
   checks it equal immediately before writing `out/root-1.words`, and returns "dropped" otherwise; the part's
@@ -153,6 +163,13 @@ DISP w14s4-r3-m2-stale-core-write applied B2 row `w14s4_stale_core_no_write` and
 DISP w14s4-r3-m3-slint-paste applied B4 row `w14s4_slint_paste_space` (ruling P3: its fallback if it fails)
 DISP w14s4-rw-doc-baseline parked a docs-cleanup stage: the gate ratchets refugium-view 66 and refugium-node 2; mr-gui is fixed in B1 (base 0, documented with `--features sitting`)
 DISP w14s4-p3-pasted-cr parked next spec fold (a product point: a pasted CR stays in a passphrase field)
+DISP w14s4-plan-r1-m1 parked W-14 s4 build (ITEM 10 should point at A3; text only)
+DISP w14s4-plan-r1-m2 parked W-14 s4 build (stale deferred-minor status of `w14s4-m-catalog-row`)
+DISP w14s4-plan-r1-m3 parked W-14 s4 build (build pin check accepts descendants of 08b6ccb7; compile fails closed)
+DISP w14s4-plan-r1-m4 parked W-14 s4 build (green's `1 passed` grep alternation; part4 per-name counts mitigate)
+DISP w14s4-plan-r1-m5 parked W-14 s4 build (G-15 generation counter's cross-thread sharing)
+DISP w14s4-plan-r1-m6 parked W-14 s4 build (B1 doc-fix commit order against its RED commit)
+DISP w14s4-plan-r1-n2 parked W-14 s4 build (cargo error quote style in plan L225-226)
 
 ## Rows
 
@@ -278,8 +295,9 @@ row exists to catch.
   sitting --test sitting_build -E 'test(=w14s4_sitting_binary_has_sitting_texts)' -j 8` fails at cargo (no
   such feature). Catches: a `sitting = []` with no `build.rs` switch (the binary then holds no S4-T2).
 - `w14s4_online_binary_lacks_sitting_texts`. GREEN-only (it passes before the feature exists: the online
-  binary never held the texts). Its named mutant: removing the `#[cfg(feature = "sitting")]` from the
-  `texts` module in `lib.rs` makes the online binary hold S4-T10 and the row fails; the B1 GREEN commit
+  binary never held the texts). Its named mutant: `std::hint::black_box(mr_codec::app::root::TOSS_RULE);` planted as the
+  first statement of `child::run_ui_child` makes the online binary hold S4-T10 and the row fails
+  (removing a module's `cfg` alone does not: the linker drops a text no online code reaches); the B1 GREEN commit
   message shows the planted run failing, then the revert. Runs without `--features sitting`:
   `cargo nextest run --locked -p mr-gui --test sitting_build -E 'test(=w14s4_online_binary_lacks_sitting_texts)' -j 8`.
 - `scripts/sitting-feature-check.sh` and `--self-test` (S4-16), the policy job running both, the Linux job's
@@ -420,8 +438,10 @@ the build reviewer reads them); the `gui` wording (PROVISIONAL, WORDING_REVIEW).
 | `w14s4-bi-11` | this plan's gate going green |
 | `w14s4-r3-i1-write-failure-drop` | GREEN B2 |
 
-Each closing GREEN sets `Status: closed (GREEN <id>)` on its entry in the repo that holds it (A-steps in
-mr, B-steps in rw). The others are `deferred-minor` and stay parked (table above).
+Every `w14s4-` entry is in rw's `design/FOLLOWUPS.md`. Each B-step's GREEN sets `Status: closed
+(GREEN <id>)` on its entries; Part A's entries (`w14s4-bi-1` to `-4`) are set by B0's commit to
+`Status: closed (GREEN A2/A3, mr <Part A merge sha>)`. Part A edits mr's own FOLLOWUPS only (S4-E5,
+`w14s4-note-errata`, `plan-gate-cargo-doc-warnings`). The others are `deferred-minor` and stay parked (table above).
 
 ## Gates
 
@@ -430,8 +450,9 @@ the worktree root once to a file and grep it:
 `MR=<mr built at 08b6ccb7> scripts/plan-w14s4-gate.sh static > /scratch/cache/w14s4-gate.out 2>&1`, then
 `grep -E '^(FAIL|RESULT)' /scratch/cache/w14s4-gate.out`. (PLAN, SPEC and COV default to this plan, the
 spec and the coverage map; they are on `CODE_DOCS` in `ci/run-decision.sh` and in both `ci.yml` filters.)
-Modes: `static` (parts 1 to 3), `build` (part 4, in `RW_BUILD`), `red <group>` (the group's FILTER rows
-exist and ALL fail; B1's `none` row and the GREEN-only rows are expected to pass), `partA` (A3's mr
+Modes: `static` (parts 1 to 3), `build` (part 4, in `RW_BUILD`), `red <group>`
+(each FILTER row runs and fails, except A1 (E0432) and B1's sitting row (no such feature), which fail at
+cargo; the GREEN-only rows must pass), `partA` (A3's mr
 rerun), `green` (everything). Parts:
 
 1. Plan checks (`scripts/plan-w14s4-check.py`): the row index equals S4-3's and S4-17's tests plus the
@@ -445,7 +466,8 @@ rerun), `green` (everything). Parts:
    1 with its failure line; the doc ratchet with a planted count one above the base fails, and so does
    one for a crate rustdoc never documented.
 4. Build state: each FILTER's `cargo nextest list` count equals its name count (and a name removed gives a
-   mismatch, shown); the `texts.rs` consts equal the spec's `gui` blocks; `cargo doc --no-deps` with
+   mismatch, shown); each `texts.rs` const
+named above equals its spec block; `cargo doc --no-deps` with
    `RUSTDOCFLAGS="-D warnings"` per crate (mr-gui with `--features sitting`): rustdoc documented the crate
    and its error count does not exceed `DOC_BASE_*` (mr-gui 0), and mr's is zero.
 5. Run (`green`): each group's filter passes with its count (1, 2, 8, 5, 9, 2 tests), the GREEN-only rows
@@ -454,14 +476,15 @@ rerun), `green` (everything). Parts:
    and with `-p mr-gui --features sitting --all-targets`; `cargo clippy --locked --workspace --all-targets
    -- -D warnings` and with `--features sitting`; the policy job's scripts (`scripts/sitting-feature-check.sh`
    and `--self-test`, `scripts/deny.sh --self-test`, `scripts/codec-check.sh` and `--self-test`,
-   `ci/run-decision-test.sh`, `ci/code-docs-check.sh`); mr: fmt, clippy, nextest on the workspace, doc
-   `-D warnings`, vendor-freshness, `manual-mr`, `trace-quote-check.py`, `trace-runs-check.py`. The build's
+   `ci/run-decision-test.sh`, `ci/code-docs-check.sh`); rw doctests and `scripts/check-unwrap-deny.sh`; mr: fmt, clippy and nextest with
+   `--all-targets --all-features`, doctests, doc `-D warnings` (partA), `trace-quote-check.py`,
+   `trace-runs-check.py`, `ci/code-docs-check.sh`. The build's
    gate is full CI plus the controller's mutation gate.
 
 **Does not cover:** whether a row's expected text is what the spec means beyond the spec gate's cross-checks;
 screen layout, colours, spacing and the spoken form; the `gui` wording (PROVISIONAL); a spec sentence the
-coverage author did not list (the checker recounts units, not sentences within a unit); the regtest job, the
-Windows and macOS jobs and the xvfb job (CI on the head); the planted-mutant runs at each GREEN (the
+coverage author did not list (the checker recounts units, not sentences within a unit); the regtest job, the Windows and macOS
+   jobs, the xvfb job and mr's vendor-freshness and `manual-mr` jobs (CI on the head); the planted-mutant runs at each GREEN (the
 build's commit messages carry them); that the four older mr plan gates carry `-D warnings` (A3 fixes
 them; its commit message shows the proof); rw's pre-existing rustdoc errors beyond the ratchet; the
 toolkit manual (no change).
