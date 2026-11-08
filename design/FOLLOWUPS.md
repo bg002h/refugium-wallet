@@ -3628,6 +3628,158 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
 - Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
 
+## saveload-plan-r1-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-1
+- Owed: The fold's open flag, graded Minor: SL-18 item 2's parenthetical (spec :606) omits SL-E16 (P1d) and SL-E17 (P3), and P1d step 2 (plan :241) also lists "SL-E1..SL-E13 and SL-E15" without SL-E16. Fails closed: the ERRATA/GONE/EDIT lines name it and `checker --after P1d` FAILs "EDIT SL-E16: quote absent". Fix: step 2 reads "SL-E1..SL-E13, SL-E15 and SL-E16"; the spec parenthetical gains "SL-E16 with phase 1, SL-E17 with phase 3 (already in this spec)". The spec half (SL-18 item 2) is folded by SL-E18/E19 in the plan r1 fold; the plan half (P1d step 2) remains.
+
+## saveload-plan-r1-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-2
+- Owed: Protocol rule 7 ("New wording is never invented") conflicts with P1d step 2: SL-E2, E3, E4, E9 (P1d clause), E11 (P1d clause), E12, E13 and E14 have a GONE line but no EDIT and no MANUAL, so the implementer writes their new SPEC_ui/plan text and no line tells the phase review to read it. Fix: mark each GONE-only erratum MANUAL as well, and add "rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words".
+
+## saveload-plan-r1-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-3
+- Owed: Plan :97 STOP "A stub cannot be written because an item's signature is not in Names": Names gives no function signatures at all, so read literally it fires at every RED. Fix: "Names fixes the module, type and test names; function signatures are the implementer's."
+
+## saveload-plan-r1-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-4
+- Owed: The KDF_FROZEN line's format (`KDF_FROZEN m_kib=262144 passes=<3..10> lanes=1 machine=<text>`) appears only in plan-saveload-check.py:396, not in the plan; and plan :790 says "its numbers are in the KDF_FROZEN line" when the format has no timings. Fails closed (checker message). Fix: write the format into P1d step 4. The I-4 fold writes the KDF_FROZEN format into P1d step 4; what remains is the "numbers are in the KDF_FROZEN line" sentence in the gate section.
+
+## saveload-plan-r1-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-5
+- Owed: `sl1_wrong_password`'s Catches cell (:448) asks for the same timing for a truncated file, while `slp1_open_size_check_first` (:454) wants the size check "before any read"; it is undecided whether a wrong-size open still runs the KDF. Both fail closed. Fix: state "a wrong-size file still runs the KDF and both wrap trials before T13" (or drop "or timing").
+
+## saveload-plan-r1-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-6
+- Owed: `slp1_open_size_check_first`'s "sparse 8 GiB file" is not sparse on NTFS by default (set_len allocates), which strains the Windows runner's disk; "under 1 s" is a wall-clock assertion on a loaded machine. Fix: 8 GiB on Unix only; on Windows a 5 MiB file and assert no read through the `FileOps` seam.
+
+## saveload-plan-r1-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-7
+- Owed: P1d step 2 re-points cites in the S4, S5, S6 and Preset spec files, which "What the build changes" (:35-43) does not list. Fix: list `design/SPEC_w14s2_s4_create.md`, `_s5_seeds.md`, `_s6_kits.md`, `SPEC_preset_multi_role.md` (cite lines only).
+
+## saveload-plan-r1-m8
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-8
+- Owed: D-14 says G-4's no-write test is unchanged, where SL-18 item 7 says it "learn[s]" the new files. The reason holds (the launcher never saves), but the plan overrides the spec with no erratum. Fix: an SL-18 item 7 erratum line, or a one-sentence note in launcher.rs naming `slp1_residual_writes_named` as the save-side proof.
+
+## saveload-plan-r1-m9
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-9
+- Owed: SPEC_ui at P1d gains "a folder that looks synced is warned", "a weak password is warned" (SL-E6, E7) and D-14's `last-save-path`, which are built only in P6, P7 and P2. For two to five phases the SPEC_ui states behaviour main does not have. Fix: fold those clauses with P6, P7 and P2, as D-12 does for E9, E11 and E14.
+
+## saveload-plan-r1-m10
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-10
+- Owed: D-1 lets the coordinator land P1a to P1c before the freeze. A file saved on main in that window (V0 at 3 passes) does not open after the freeze raises the passes (the parameters are not in the file). Signet drafts only. Fix: "until KDF_FROZEN is set, no build of main is handed to Brian" or "P1a..P1c land behind P1d".
+
+## saveload-plan-r1-m11
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-11
+- Owed: slp1_kdf_frozen_values reads the plan file at test time, so moving or archiving the plan breaks a production test; nothing trips "argon2 version changed in Cargo.lock" (:246). Fix: pin the frozen values in a test constant with a comment citing the plan, and add a cargo-deny/lock grep tripwire.
+
+## saveload-plan-r1-m12
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r1.md M-12
+- Owed: If a directory path is given to Open or Save, which text shows is undecided (T10, T13, T6 or T17). It fails closed. Conditions: a directory typed as the file name, and a picker that returns it. Fix: "a path that is a directory gives T10 (open) / T17 (save)".
+
+## saveload-plan-r1-m13
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r1.md M-13
+- Owed: If creating `<name>.lock` fails on permission, it is undecided whether T19 or T17 shows. It fails closed. Conditions: a folder writable for the file but not for new files, and a save into it. Fix: "a lock that cannot be created gives T17".
+
+## saveload-plan-r1-m14
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-14
+- Owed: A test placed inside a `mod` block gets a path-qualified name, so the FILTER `test(=name)` lists 0 and the gate fails closed. No line tells the implementer this. Fix: "row tests sit at the top level of their test file".
+
+## saveload-plan-r1-m15
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-15
+- Owed: No row asserts the item record's 25-byte layout byte for byte (only round trips), so a symmetric layout error would pass. Fix: add the field offsets to `slp1_format_layout`'s Catches cell.
+
+## saveload-plan-r1-n1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r1.md N-1
+- Owed: Rebase table :75 "T15/T16 compose `create::CLOSE_QUESTION` by name": T16 is not a composition of that text. D-9's "returns ... `create::CLOSE_QUESTION`" is the meaning.
+
+## saveload-plan-r1-n2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md N-2
+- Owed: plan-saveload-check.py:22 docstring "every spec erratum SL-E1..E15" is stale (it now compares the full set, 17).
+
+## saveload-plan-r1-n3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P3
+- Source: design/agent-reports/review-plan-saveload-r1.md N-3
+- Owed: `MANUAL SL-E17 P3` sends the phase review to an erratum that is already folded into this spec (SL-9 :342) and touches no other file.
+
+## saveload-plan-r1-n4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1c
+- Source: design/agent-reports/review-plan-saveload-r1.md N-4
+- Owed: Row `slp1_gui_save_label_disambiguated` tests a test helper and fails at RED only because the helper is a stub (a pin, not behaviour). Row `slp1_kdf_frozen_values` is a text pin by design.
+
 ## preset-wording-review
 
 - Tier: Preset multi-role (mr-gui Create step 2)
