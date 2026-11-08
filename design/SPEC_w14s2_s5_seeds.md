@@ -595,7 +595,8 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 2. (`owed-to-build`) Toolkit manual (mnemonic-toolkit `docs/manual`): the signer line with
    its Coldcard EDGE firmware text (walk Q13) and a "Making a lettered seed" page (W58: word 1 by 7 flips from the
    block; words 2 to 23 by 22 pill draws, or dice by W60's rule (1 to 4 = 2 bits 00 to
-   11, 5 = 0, 6 = 1) or coins, 11 bits per word; word 24 by 3 flips among
+   11, 5 = 0, 6 = 1; a last roll past the 11th bit gives only its first bit, nothing
+   carried to the next word) or coins, 11 bits per word; word 24 by 3 flips among
    `mnemonic final-word`'s 8). No `mr` or `md-cli` flag or printed text changes here.
 3. (`deferred-minor`, S5) Secret hardening (memory offline-secret-conflicts-warn-proceed):
    seed files stay on the GUI machine after step 4, and `cat > file` input may be kept
