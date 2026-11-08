@@ -1016,10 +1016,16 @@ fn step2_letter_loss() {
     let eve = m.add_participant();
     m.one_set_role(eve, Role::Helper);
     m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
-    m.one_set_role(eve, Role::Cosigner);
-    m.one_toggle(eve, 'B');
+    // Co-signer is disabled on `owner-heir`: eve becomes a second heir (heir2)
+    // holding Ben's seed, and stops being an Executor.
+    assert!(m.tick_row_role(eve, Role::Heir, true));
+    m.toggle_kit_letter(eve, Role::Heir, 'P');
+    assert!(m.tick_row_role(eve, Role::Helper, false));
     assert_eq!(m.heir_card(ben), HeirCard::Executor(Some(eve)));
-    assert_eq!(m.path_request(TIP).heir_card, ["heir1=executor:"]);
+    assert_eq!(
+        m.path_request(TIP).heir_card,
+        ["heir1=executor:", "heir2=sealed"]
+    );
     open_step3(&mut m, &node, &api);
     match m.path_line(&node) {
         PathLine::Other { shown, .. } => assert!(

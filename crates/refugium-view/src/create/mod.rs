@@ -491,13 +491,65 @@ pub struct FirstWordCheck {
 #[derive(Clone, Debug)]
 struct Row {
     id: RowId,
-    role: Option<Role>,
-    /// The token's number, fixed when the row took its role (STOP 6); 0
-    /// while it has none, and unused for the creator.
-    number: u32,
+    /// Which roles are ticked, in the order of `Role::ALL`.
+    ticks: [bool; 4],
+    /// The token's number for each ticked role, fixed when the role was
+    /// ticked (STOP 6); 0 while it is not ticked.
+    numbers: [u32; 4],
     name: String,
-    letters: BTreeSet<char>,
+    /// The tick set of each seat-holding role: Creator, Co-signer, Heir.
+    sets: [BTreeSet<char>; 3],
     heir_card: HeirCard,
+}
+
+/// A role's place in `Role::ALL`.
+fn role_index(role: Role) -> usize {
+    match role {
+        Role::Creator => 0,
+        Role::Cosigner => 1,
+        Role::Heir => 2,
+        Role::Helper => 3,
+    }
+}
+
+impl Row {
+    fn new(id: RowId) -> Row {
+        Row {
+            id,
+            ticks: [false; 4],
+            numbers: [0; 4],
+            name: String::new(),
+            sets: Default::default(),
+            heir_card: HeirCard::Sealed,
+        }
+    }
+
+    fn has(&self, role: Role) -> bool {
+        self.ticks[role_index(role)]
+    }
+
+    /// The first ticked role, in the order Creator, Co-signer, Heir, Executor.
+    fn first(&self) -> Option<Role> {
+        Role::ALL.into_iter().find(|r| self.has(*r))
+    }
+
+    /// The tick set of a seat-holding role; none for the Executor.
+    fn set(&self, role: Role) -> Option<&BTreeSet<char>> {
+        (role != Role::Helper).then(|| &self.sets[role_index(role)])
+    }
+
+    /// Every letter ticked in any set.
+    fn all_letters(&self) -> BTreeSet<char> {
+        self.sets.iter().flatten().copied().collect()
+    }
+
+    /// The ticked seat-holding roles, in order.
+    fn holding(&self) -> Vec<Role> {
+        [Role::Creator, Role::Cosigner, Role::Heir]
+            .into_iter()
+            .filter(|r| self.has(*r))
+            .collect()
+    }
 }
 
 /// The cleared-keys notice's state (§8.3 "Cleared keys notice").
@@ -657,13 +709,10 @@ impl CreateModel {
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
-            rows: vec![Row {
-                id: RowId(0),
-                role: Some(Role::Creator),
-                number: 0,
-                name: String::new(),
-                letters: BTreeSet::new(),
-                heir_card: HeirCard::Sealed,
+            rows: vec![{
+                let mut r = Row::new(RowId(0));
+                r.ticks[role_index(Role::Creator)] = true;
+                r
             }],
             next_id: 1,
             seats: Vec::new(),
@@ -818,6 +867,16 @@ impl CreateModel {
         if !self.clear_all_keys().is_empty() {
             self.cleared = Some(ClearedNotice::Step1);
         }
+        // A preset with no Co-signer seats unticks Co-signer on every row
+        // (§PM-2); the keys are cleared already, so no seat notice follows.
+        if self.role_disabled(Role::Cosigner).is_some() {
+            for r in &mut self.rows {
+                r.ticks[role_index(Role::Cosigner)] = false;
+                r.numbers[role_index(Role::Cosigner)] = 0;
+                r.sets[role_index(Role::Cosigner)].clear();
+            }
+            self.letter_loss();
+        }
         // Brian 2026-10-23 (plan r1 M-4): a refused Mint's result goes too,
         // so its lead never names the new setup's seats for mr's old line.
         self.shown = None;
@@ -826,7 +885,9 @@ impl CreateModel {
 
     /// Whether some kit holds `letter`.
     fn held(&self, letter: char) -> bool {
-        self.rows.iter().any(|r| r.letters.contains(&letter))
+        self.rows
+            .iter()
+            .any(|r| r.sets.iter().any(|s| s.contains(&letter)))
     }
 
     /// A letter no kit holds any longer leaves every seat that chose it
@@ -2045,14 +2106,7 @@ impl CreateModel {
     pub fn add_participant(&mut self) -> RowId {
         let id = RowId(self.next_id);
         self.next_id += 1;
-        self.rows.push(Row {
-            id,
-            role: None,
-            number: 0,
-            name: String::new(),
-            letters: BTreeSet::new(),
-            heir_card: HeirCard::Sealed,
-        });
+        self.rows.push(Row::new(id));
         let held = self.clear_all_keys();
         self.note_cleared(held);
         self.changed(true);
@@ -2071,30 +2125,50 @@ impl CreateModel {
         }
     }
 
-    /// A row's role.
-    pub fn role(&self, id: RowId) -> Option<Role> {
-        self.row(id).and_then(|r| r.role)
+    /// A row's ticked roles, in the order Creator, Co-signer, Heir, Executor.
+    pub fn roles(&self, id: RowId) -> Vec<Role> {
+        self.row(id)
+            .map(|r| Role::ALL.into_iter().filter(|x| r.has(*x)).collect())
+            .unwrap_or_default()
     }
 
-    /// Set a row's role. A row that takes a role it does not hold takes
-    /// that role's lowest number no other row holds (STOP 6, Brian
-    /// 2026-10-20: B with the lowest free number reused). A row that takes
-    /// the Executor role loses its ticks, each with an untick's effects
-    /// (§8.3 [D24-E23]).
-    pub fn set_role(&mut self, id: RowId, role: Role) {
-        if self.row(id).is_none_or(|r| r.role == Some(role)) {
-            return;
+    /// Tick or untick a role on a row; whether anything changed. Ticking
+    /// takes the role's lowest number no other row holds (STOP 6) and adds
+    /// its empty set; unticking unticks the set's letters, each with an
+    /// untick's effects, and frees the number (§PM-2). A disabled role
+    /// cannot be ticked.
+    pub fn tick_row_role(&mut self, id: RowId, role: Role, on: bool) -> bool {
+        if on && self.role_disabled(role).is_some() {
+            return false;
         }
-        let number = self.lowest_free_number(role, id);
+        if self.row(id).is_none_or(|r| r.has(role) == on) {
+            return false;
+        }
+        let number = if on {
+            self.lowest_free_number(role, id)
+        } else {
+            0
+        };
         if let Some(r) = self.row_mut(id) {
-            r.role = Some(role);
-            r.number = number;
-            if role == Role::Helper {
-                r.letters.clear();
+            let i = role_index(role);
+            r.ticks[i] = on;
+            r.numbers[i] = number;
+            if !on && role != Role::Helper {
+                r.sets[i].clear();
             }
         }
-        self.letter_loss();
+        if !on {
+            self.letter_loss();
+        }
         self.changed(true);
+        true
+    }
+
+    /// Why `role`'s checkbox is disabled in the chosen preset (PT-1): the
+    /// presets with no Key seat have no Co-signer.
+    pub fn role_disabled(&self, role: Role) -> Option<String> {
+        (role == Role::Cosigner && matches!(self.preset, Some("owner-heir" | "owner-heir-tr")))
+            .then(|| ROW_COSIGNER_DISABLED.to_owned())
     }
 
     /// The lowest number from 1 that no row but `except` holds for `role`.
@@ -2103,7 +2177,7 @@ impl CreateModel {
         while self
             .rows
             .iter()
-            .any(|r| r.id != except && r.role == Some(role) && r.number == n)
+            .any(|r| r.id != except && r.has(role) && r.numbers[role_index(role)] == n)
         {
             n += 1;
         }
@@ -2130,44 +2204,82 @@ impl CreateModel {
         }
     }
 
-    /// A row's ticked roles, in the order Creator, Co-signer, Heir, Executor.
-    pub fn roles(&self, _id: RowId) -> Vec<Role> {
-        unimplemented!("G3 GREEN")
+    /// The letters of the seeds in the set of `role` on a row (none for the
+    /// Executor or an unticked role).
+    pub fn kit_letters(&self, id: RowId, role: Role) -> Vec<char> {
+        self.row(id)
+            .and_then(|r| r.set(role))
+            .map(|set| set.iter().copied().collect())
+            .unwrap_or_default()
     }
 
-    /// Tick or untick a role on a row; whether anything changed.
-    pub fn tick_row_role(&mut self, _id: RowId, _role: Role, _on: bool) -> bool {
-        unimplemented!("G3 GREEN")
+    /// Add or remove one letter (A to P) of the set of `role` on a row; the
+    /// Executor has no set, and a letter ticked in another set of the row
+    /// cannot be ticked (§PM-1). A letter no kit holds any longer leaves
+    /// its seats.
+    pub fn toggle_kit_letter(&mut self, id: RowId, role: Role, letter: char) {
+        let l = letter.to_ascii_uppercase();
+        if !('A'..='P').contains(&l) || self.row(id).is_none_or(|r| !r.has(role)) {
+            return;
+        }
+        let ticked = self
+            .row(id)
+            .and_then(|r| r.set(role))
+            .is_some_and(|s| s.contains(&l));
+        if !ticked && self.letter_disabled_reason(id, role, l).is_some() {
+            return;
+        }
+        let changed = self.row_mut(id).is_some_and(|r| {
+            if role == Role::Helper {
+                return false;
+            }
+            let set = &mut r.sets[role_index(role)];
+            if !set.remove(&l) {
+                set.insert(l);
+            }
+            true
+        });
+        if changed {
+            self.letter_loss();
+            self.changed(true);
+        }
     }
 
-    /// Why `role`'s checkbox is disabled in the chosen preset (PT-1).
-    pub fn role_disabled(&self, _role: Role) -> Option<String> {
-        unimplemented!("G3 GREEN")
+    /// Why `letter` is disabled in the set of `role` on a row (PT-2): it is
+    /// ticked in another set of the same row.
+    pub fn letter_disabled_reason(&self, id: RowId, role: Role, letter: char) -> Option<String> {
+        let r = self.row(id)?;
+        let l = letter.to_ascii_uppercase();
+        let holder = [Role::Creator, Role::Cosigner, Role::Heir]
+            .into_iter()
+            .find(|o| *o != role && r.set(*o).is_some_and(|s| s.contains(&l)))?;
+        Some(fill(
+            LETTER_IN_OTHER_SET,
+            &[
+                ("<L>", &l.to_string()),
+                ("<row title>", &self.row_title(id)),
+                ("<Role>", holder.label()),
+            ],
+        ))
     }
 
-    /// The letters of the set of `role` on a row.
-    pub fn kit_letters(&self, _id: RowId, _role: Role) -> Vec<char> {
-        unimplemented!("G3 GREEN")
-    }
-
-    /// Add or remove one letter (A to P) of the set of `role` on a row.
-    pub fn toggle_kit_letter(&mut self, _id: RowId, _role: Role, _letter: char) {
-        unimplemented!("G3 GREEN")
-    }
-
-    /// Why `letter` is disabled in the set of `role` on a row (PT-2).
-    pub fn letter_disabled_reason(&self, _id: RowId, _role: Role, _letter: char) -> Option<String> {
-        unimplemented!("G3 GREEN")
-    }
-
-    /// The label of the set of `role` on a row.
-    pub fn set_label(&self, _id: RowId, _role: Role) -> String {
-        unimplemented!("G3 GREEN")
+    /// The label of the set of `role` on a row: "Seeds this person keeps"
+    /// for a row with one set, PT-3 otherwise.
+    pub fn set_label(&self, id: RowId, role: Role) -> String {
+        if self.row(id).is_some_and(|r| r.holding().len() >= 2) {
+            fill(SET_LABEL_ROLE, &[("<Role>", role.label())])
+        } else {
+            SEEDS_LABEL.to_owned()
+        }
     }
 
     /// The other rows with Executor ticked, in row order.
-    pub fn executors_for(&self, _id: RowId) -> Vec<RowId> {
-        unimplemented!("G3 GREEN")
+    pub fn executors_for(&self, id: RowId) -> Vec<RowId> {
+        self.rows
+            .iter()
+            .filter(|r| r.id != id && r.has(Role::Helper))
+            .map(|r| r.id)
+            .collect()
     }
 
     /// A row's card mode (heirs only).
@@ -2193,11 +2305,11 @@ impl CreateModel {
     /// other).
     pub fn token(&self, id: RowId) -> Option<String> {
         let row = self.row(id)?;
-        let role = row.role?;
+        let role = row.first()?;
         if role == Role::Creator {
             return Some("creator".to_owned());
         }
-        Some(format!("{}{}", role.name(), row.number))
+        Some(format!("{}{}", role.name(), row.numbers[role_index(role)]))
     }
 
     /// Seat `seat`'s seed letter.
@@ -2230,10 +2342,10 @@ impl CreateModel {
         if !r.name.is_empty() {
             return r.name.clone();
         }
-        match r.role {
+        match r.first() {
             None => NEW_PARTICIPANT.to_owned(),
             Some(Role::Creator) => Role::Creator.label().to_owned(),
-            Some(role) => format!("{} {}", role.label(), r.number),
+            Some(role) => format!("{} {}", role.label(), r.numbers[role_index(role)]),
         }
     }
 
@@ -2250,7 +2362,7 @@ impl CreateModel {
         }
         self.rows
             .iter()
-            .filter(|r| r.letters.contains(&letter))
+            .filter(|r| r.sets.iter().any(|s| s.contains(&letter)))
             .map(|r| self.row_title(r.id))
             .collect::<Vec<_>>()
             .join(", ")
@@ -2258,10 +2370,7 @@ impl CreateModel {
 
     /// Every letter ticked in any kit, in letter order.
     fn ticked_letters(&self) -> BTreeSet<char> {
-        self.rows
-            .iter()
-            .flat_map(|r| r.letters.iter().copied())
-            .collect()
+        self.rows.iter().flat_map(|r| r.all_letters()).collect()
     }
 
     /// The first seat in seat order other than `seat` that chose `letter`.
@@ -2367,20 +2476,21 @@ impl CreateModel {
             .collect()
     }
 
-    /// The seats a row's letters fill, in seat order.
-    fn filled_by(&self, r: &Row) -> Vec<usize> {
+    /// The seats the letters of `set` fill, in seat order.
+    fn filled_by(&self, set: &BTreeSet<char>) -> Vec<usize> {
         (0..self.seats.len())
-            .filter(|s| self.seats[*s].is_some_and(|l| r.letters.contains(&l)))
+            .filter(|s| self.seats[*s].is_some_and(|l| set.contains(&l)))
             .collect()
     }
 
     /// The heir rule's refusal for row `r` ("An heir's seeds"), if any.
     fn heir_text(&self, r: &Row) -> Option<String> {
-        if r.role != Some(Role::Heir) {
+        if !r.has(Role::Heir) {
             return None;
         }
         let preset = self.preset?;
-        let bad = seats::heir_any_time_seats(preset, &self.filled_by(r));
+        let bad =
+            seats::heir_any_time_seats(preset, &self.filled_by(&r.sets[role_index(Role::Heir)]));
         if bad.is_empty() {
             return None;
         }
@@ -2396,31 +2506,38 @@ impl CreateModel {
         ))
     }
 
-    /// The letters of row `r`'s kit that fill no seat, each as its text.
-    fn unused_letter_texts(&self, r: &Row) -> Vec<String> {
+    /// The letters of row `r`'s sets that fill no seat, in letter order, each
+    /// with the role of the set that holds it and its text.
+    fn unused_letter_texts(&self, r: &Row) -> Vec<(Role, String)> {
         let title = self.row_title(r.id);
-        r.letters
-            .iter()
-            .filter(|l| !self.seats.contains(&Some(**l)))
-            .map(|l| {
-                fill(
-                    LETTER_FILLS_NO_SEAT,
-                    &[("<L>", &l.to_string()), ("<row title>", &title)],
-                )
-            })
-            .collect()
+        let mut out: Vec<(char, Role, String)> = Vec::new();
+        for role in r.holding() {
+            for l in &r.sets[role_index(role)] {
+                if !self.seats.contains(&Some(*l)) {
+                    let text = fill(
+                        LETTER_FILLS_NO_SEAT,
+                        &[("<L>", &l.to_string()), ("<row title>", &title)],
+                    );
+                    out.push((*l, role, text));
+                }
+            }
+        }
+        out.sort_by_key(|(l, _, _)| *l);
+        out.into_iter().map(|(_, role, t)| (role, t)).collect()
     }
 
-    /// Whether row `r` must tick a seed and has none.
+    /// Whether row `r`'s first ticked role holds a seed set with no letter.
     fn needs_seeds(r: &Row) -> bool {
-        r.role != Some(Role::Helper) && r.letters.is_empty()
+        r.first()
+            .and_then(|f| r.set(f))
+            .is_some_and(BTreeSet::is_empty)
     }
 
-    /// The rows whose role is Creator after the first.
+    /// The rows whose Creator is ticked after the first.
     fn later_creators(&self) -> Vec<RowId> {
         self.rows
             .iter()
-            .filter(|r| r.role == Some(Role::Creator))
+            .filter(|r| r.has(Role::Creator))
             .skip(1)
             .map(|r| r.id)
             .collect()
@@ -2432,10 +2549,10 @@ impl CreateModel {
         if self.rows.is_empty() {
             return Gate::off(ADD_PARTICIPANT_FIRST);
         }
-        if let Some(r) = self.rows.iter().find(|r| r.role.is_none()) {
+        if let Some(r) = self.rows.iter().find(|r| r.first().is_none()) {
             return Gate::off(fill(PICK_ROLE, &[("<row title>", &self.row_title(r.id))]));
         }
-        if !self.rows.iter().any(|r| r.role == Some(Role::Creator)) {
+        if !self.rows.iter().any(|r| r.has(Role::Creator)) {
             return Gate::off(MAKE_CREATOR);
         }
         if let Some(id) = self.later_creators().first() {
@@ -2455,7 +2572,7 @@ impl CreateModel {
             .iter()
             .find_map(|r| self.unused_letter_texts(r).into_iter().next())
         {
-            return Gate::off(t);
+            return Gate::off(t.1);
         }
         if let Some(t) = self.rows.iter().find_map(|r| self.heir_text(r)) {
             return Gate::off(t);
@@ -2472,19 +2589,41 @@ impl CreateModel {
         };
         let title = self.row_title(id);
         let mut n = RowNotices::default();
-        if r.role.is_none() {
+        if r.first().is_none() {
             n.card.push(fill(PICK_ROLE, &[("<row title>", &title)]));
         }
         if self.later_creators().contains(&id) {
             n.card
                 .push(fill(ONLY_ONE_CREATOR, &[("<row title>", &title)]));
         }
-        n.sets = self.set_notes_stub();
+        let seeds = Self::needs_seeds(r);
+        let unused = self.unused_letter_texts(r);
+        let heir = self.heir_text(r);
+        for role in r.holding() {
+            let mut hints = Vec::new();
+            for l in 'A'..='P' {
+                hints.extend(self.letter_disabled_reason(id, role, l));
+            }
+            let mut notices = Vec::new();
+            if seeds && r.first() == Some(role) {
+                notices.push(fill(TICK_SEEDS, &[("<row title>", &title)]));
+            }
+            notices.extend(
+                unused
+                    .iter()
+                    .filter(|(o, _)| *o == role)
+                    .map(|(_, t)| t.clone()),
+            );
+            if role == Role::Heir {
+                notices.extend(heir.clone());
+            }
+            n.sets.push(SetNotes {
+                role,
+                hints,
+                notices,
+            });
+        }
         n
-    }
-
-    fn set_notes_stub(&self) -> Vec<SetNotes> {
-        unimplemented!("G3 GREEN")
     }
 
     /// The gate notice under seat `seat`'s block: "Choose the seed for …"
@@ -2627,13 +2766,18 @@ impl CreateModel {
         let mut role = Vec::new();
         let mut heir_card = Vec::new();
         for r in &self.rows {
-            let (Some(kind), Some(token)) = (r.role, self.token(r.id)) else {
+            let (Some(kind), Some(token)) = (r.first(), self.token(r.id)) else {
                 continue;
             };
             if kind == Role::Helper {
                 role.push(format!("{token}=helper"));
             } else {
-                let letters: Vec<String> = r.letters.iter().map(char::to_string).collect();
+                let letters: Vec<String> = r
+                    .set(kind)
+                    .into_iter()
+                    .flatten()
+                    .map(char::to_string)
+                    .collect();
                 role.push(format!("{token}={}:{}", kind.name(), letters.join(",")));
             }
             if kind == Role::Heir {
@@ -2642,7 +2786,7 @@ impl CreateModel {
                     HeirCard::Open => "open".to_owned(),
                     HeirCard::Executor(h) => {
                         let helper = h
-                            .filter(|h| self.role(*h) == Some(Role::Helper))
+                            .filter(|h| self.roles(*h).contains(&Role::Helper))
                             .and_then(|h| self.token(h))
                             .unwrap_or_default();
                         format!("executor:{helper}")
@@ -3546,14 +3690,14 @@ impl CreateModel {
         let heirs: Vec<String> = self
             .rows
             .iter()
-            .filter(|r| !bmo && r.role == Some(Role::Heir))
+            .filter(|r| !bmo && r.has(Role::Heir))
             .map(|r| {
                 let title = self.row_title(r.id);
                 let t = [("<row title>", title.as_str())];
                 match r.heir_card {
                     HeirCard::Sealed => fill(HEIR_SEALED, &t),
                     HeirCard::Open => fill(HEIR_OPEN, &t),
-                    HeirCard::Executor(Some(h)) if self.role(h) == Some(Role::Helper) => fill(
+                    HeirCard::Executor(Some(h)) if self.roles(h).contains(&Role::Helper) => fill(
                         HEIR_EXECUTOR,
                         &[
                             ("<row title>", title.as_str()),
