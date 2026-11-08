@@ -6200,6 +6200,92 @@ fn s6_emergency_plate_line() {
     let k = read(&lines, &ctx);
     assert!(k.cards[0].plain);
     assert_eq!(k.cards[0].emergency_line, None);
+    // Mutation-gate legs (S6-4 "when, and only when, that kit's `ms1 plates:` line lists
+    // both `seed <E>` and `seed <M>`" and "It shows on no other kit"): mr's lines edited
+    // through a `CreateApi` that runs the real call.
+    let (_m, cards) = minted_with(example().m, |out| {
+        edit_creator_ms1(out, "  ms1 plates: seed B");
+    });
+    assert_eq!(cards[0].title, "Alice's kit");
+    assert_eq!(
+        cards[0].emergency_line, None,
+        "only the main seed's plate is listed"
+    );
+    assert!(!cards[0].spoken.contains("Keep seed plate"));
+    let (_m, cards) = minted_with(example().m, |out| {
+        edit_creator_ms1(out, "  ms1 plates: seed G");
+    });
+    assert_eq!(
+        cards[0].emergency_line, None,
+        "neither of the Creator's seed plates is listed"
+    );
+    // An earlier non-plain kit of the Creator's token and another role takes no line; the
+    // Creator's own kit still does.
+    let (_m, cards) = minted_with(example().m, |out| {
+        let at = out
+            .iter()
+            .position(|l| l == "kit creator (creator):")
+            .unwrap();
+        for (i, l) in [
+            "kit creator (co-signer):",
+            "  ms1 plates: seed B, seed F",
+            "  mk1 plates: seats @0",
+        ]
+        .iter()
+        .enumerate()
+        {
+            out.insert(at + i, (*l).to_owned());
+        }
+    });
+    let other = cards
+        .iter()
+        .find(|c| c.token == "creator" && c.role == "co-signer")
+        .expect("the inserted kit reads");
+    assert!(!other.plain, "{other:?}");
+    assert_eq!(other.emergency_line, None);
+    let own = cards
+        .iter()
+        .find(|c| c.token == "creator" && c.role == "creator")
+        .expect("the Creator's kit");
+    assert_eq!(own.emergency_line, Some(s6_t4('F', 'B')));
+}
+
+/// Replace the Creator's kit's `ms1 plates:` line in mr's output lines.
+fn edit_creator_ms1(out: &mut [String], with: &str) {
+    let at = out
+        .iter()
+        .position(|l| l == "kit creator (creator):")
+        .unwrap();
+    let i = (at..out.len())
+        .find(|i| out[*i].starts_with("  ms1 plates:"))
+        .unwrap();
+    out[i] = with.to_owned();
+}
+
+/// The real `api::create`, its stdout lines edited by `f`.
+struct Edited<F: Fn(&mut Vec<String>) + Send + Sync>(F);
+
+impl<F: Fn(&mut Vec<String>) + Send + Sync> CreateApi for Edited<F> {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: mr_api::Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut o = mr_api::create(req, network, io);
+        (self.0)(&mut o.report.out);
+        o
+    }
+}
+
+fn minted_with<F: Fn(&mut Vec<String>) + Send + Sync>(
+    mut m: CreateModel,
+    f: F,
+) -> (CreateModel, Vec<refugium_view::create::kits::KitCard>) {
+    ready(&mut m);
+    mint_now(&mut m, &Edited(f));
+    let cards = m.step5().expect("Minted").cards;
+    (m, cards)
 }
 
 const S6_T8: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
