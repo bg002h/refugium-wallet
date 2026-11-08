@@ -4223,7 +4223,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: W-14 stage 4, mr step 1 (Part A)
 - Source: design/SPEC_w14s4_root.md S4-20
-- Owed: mr FOLLOWUPS gains w14s4-note-errata pointing at S4-E1 to S4-E4 (the W-14 note is frozen; the spec holds their text). Closed by the commit that adds it.
+- Owed: mr FOLLOWUPS gains w14s4-note-errata pointing at S4-E1 to S4-E4 and S4-E9 (the W-14 note is frozen; the spec holds their text). Closed by the commit that adds it.
 
 ## w14s4-bi-5
 
@@ -4287,7 +4287,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
-- Owed: WORDING_REVIEW: the PROVISIONAL gui blocks S4-T1, T8, T9, T17 to T20, T25 to T27 go to mr WORDING_REVIEW.md at landing.
+- Owed: WORDING_REVIEW: the PROVISIONAL gui blocks S4-T1, T8, T9, T17 to T20, T25 to T32 go to mr WORDING_REVIEW.md at landing.
 
 ## w14s4-bi-13
 
@@ -4320,3 +4320,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: scripts/w14s4-spec-gate.sh needs its row in the coordinator's scripts/catalog/refugium-wallet.tsv (another repo; the coordinator adds it).
+
+## w14s4-r1-m2-gui-io-methods
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-2
+- Owed: S4-8 names two of mr-codec `Io`'s seven required methods (mr crates/mr-codec/src/app/io.rs L11-L30). The build either gives the other five trivial bodies (a refusing `Failure` where the method returns a `Result`, `false` for `stdout_is_terminal`; none is called by `ask_root_passphrase`) or uses `mr_codec::app::io::ScriptedIo::new("<first>\n<second>\n")` and its `stderr()`, and says which in the plan.
+
+## w14s4-r1-m3-core-wait
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-3
+- Owed: S4-12 Removal "waits for any running core to return": `worker::spawn_blocking` returns no handle (crates/mr-gui/src/worker.rs L25-L41). The plan names the mechanism (a running-core count the done path lowers, or a variant returning the `JoinHandle`).
+
+## w14s4-r1-m5-source-kept
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-5
+- Owed: S4-11 keeps "what the holder typed in every field" but does not say the picked source is kept after a letters edit; row G-15 ("after Next three times") assumes it is. The build keeps the picked source; the next spec fold adds "and the picked source".
+
+## w14s4-r1-m6-sitting-core-dumps
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor (secret handling: logged, never gating)
+- Owning phase: W-14 stage 4 build (with the note's file-layer hardening item)
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-6
+- Owed: the Sitting UI child runs with core dumps on while it holds the draws, passphrase and words (crates/mr-gui/src/child.rs L155 `TODO(plan A5)`), and a killed run leaves `in/root-1.draws` and `in/root-1.passphrase` on the RAM disk until the next start. File with the file-layer hardening item.
+
+## w14s4-r1-n1-red-row-use
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md N-1
+- Owed: S4-3's RED row "error E0432 (unresolved imports)" holds only if the test imports the items with `use`; inline paths give E0425. The test imports them with `use`.
+
+## w14s4-r1-n2-prompt-args
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md N-2
+- Owed: S4-8 `ask_root_passphrase(io, 1, …, …)` leaves the two prompt arguments unnamed; the build passes S4-X3's two lines (the GUI `Io` ignores them).

@@ -167,8 +167,10 @@ API spec's inventory line and a TRACE row are owed (§S4-20 items 1, 2).
   "sitting")]`; each new hand-written module carries `#![deny(clippy::unwrap_used,
   clippy::expect_used)]` (`scripts/check-unwrap-deny.sh`). The Sitting `.slint` files are
   compiled only when `build.rs` sees `CARGO_FEATURE_SITTING`: with it set, `build.rs`
-  compiles a Sitting root file that imports what it needs from the online UI and adds the
-  Sitting window, in place of `ui/app.slint` (at rw:crates/mr-gui/build.rs@a7fbb7e:L28 "slint_build::compile_with_config(\"ui/app.slint\", config)");
+  compiles `ui/sitting.slint` in place of `ui/app.slint` (at rw:crates/mr-gui/build.rs@a7fbb7e:L28 "slint_build::compile_with_config(\"ui/app.slint\", config)"):
+  its first line is `export * from "app.slint";`, so every type the library and its
+  existing tests name is still generated (Slint 1.18.1 allows one such line per file), and
+  it then exports the Sitting window;
   without it, `build.rs` compiles exactly `ui/app.slint` as today, and no Sitting `.slint`
   file is read.
 - **The Sitting's inputs are its own widgets** (M9, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L24 "`field_guard` and `GuardedField` stay unchanged"):
@@ -176,8 +178,19 @@ API spec's inventory line and a TRACE row are owed (§S4-20 items 1, 2).
   do not pass `field_guard::check`; every other field, in both builds, is unchanged.
 - **The online build is unchanged:** without `sitting`, `mr-gui` builds, starts and
   behaves exactly as at a7fbb7e (the release builds without features, at rw:flake.nix@a7fbb7e:L182 "cargo zigbuild --release --locked --offline -p mr-gui").
-- **The start:** with `sitting`, `main` runs today's launcher steps (`--version`, the
-  library check) and then opens the Sitting window instead of the online window. The
+- **The start:** with `sitting`, the launcher is unchanged (`--version`, the library check,
+  the renderer fallback, the first-frame timeout, the crash and start-failure texts), and
+  so are `--check-libs`, `--screenshot` and the message child. Only the UI child
+  (`child::run_ui_child`) changes: after its test hooks and backend selection it runs the
+  directory step of §S4-12, then creates the Sitting window in place of `AppWindow` (the
+  window shows S3, or the step's S4-T31 or S4-T32 lines) and arms the first-frame signal on
+  it as today (`arm_first_frame_signal`); none of the online set-up after `AppWindow::new`
+  runs. The UI child holds the directory's lock, and removes the directory (§S4-12
+  **Removal**) whenever `run_ui_child` returns after making it; a child that ends any other
+  way (a panic, or the launcher's kill after a hang before the first frame) may leave a
+  leftover, which the next child's directory step removes. The launcher waits for a killed
+  child to end before it starts the next, so the fallback child never meets the first
+  child's lock. The
   Sitting window holds S3 (§S4-5) and the words view (§S4-10) only; nothing in it opens an
   online screen.
 - **Where the files live** (M8, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L23 "only the Sitting binary's start names `/run/refugium-sitting/` (created 0700)"):
@@ -258,9 +271,13 @@ S4-X1, and the prompts' ", then an empty line to end:" (S4-X2). mr's usage refus
   correction (architect Q2 (d), at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L37 "A count/character refusal keeps the field for correction; `RootDrawsNotMixed` and `RootPublished` clear it (new draws needed).").
   A refusal never shows the passphrase part (mr asks no passphrase after a refusal: test
   fi_mr_root_refused_count_asks_no_passphrase).
+- **A file the core cannot read** (`in/root-1.letters` or `in/root-1.draws`): S4-T27's form
+  for that file is the part's refusal line; the field is kept as typed and nothing is
+  accepted.
 - **Accepted:** the draws are accepted and the passphrase part shows. The entropy is not
   kept: the root core makes it again from the files after the passphrase (§S4-8).
-- A refusal line clears when the field is edited or another source is picked, and is
+- A refusal line clears when the holder edits the field (the screen's own clearing after
+  S4-R7 or S4-R8 is not an edit) or picks another source, and is
   replaced by the next Next's result.
 
 ## S4-8 The passphrase, twice
@@ -286,8 +303,11 @@ S4-X1, and the prompts' ", then an empty line to end:" (S4-X2). mr's usage refus
   fingerprint only, as in `mr root`).
 - Any error from the root core (a file it cannot read or write, or an mr-codec error, which
   the draws already accepted make unreachable in practice) shows under the passphrase part
-  as its refusal line (S4-T25's form for a file, else the `Failure` message), keeps both
+  as its refusal line (S4-T25's form for a file it cannot write, S4-T27's for one it cannot read, else the `Failure` message), keeps both
   fields, and shows no result.
+- The passphrase part's refusal line (S4-R9, or a root core error) stays until the holder
+  edits either passphrase field (the screen's own clearing after S4-R9 is not an edit),
+  and is replaced by the next Next's result.
 
 ## S4-9 Fingerprint, passphrase note, Show the words
 
@@ -340,7 +360,7 @@ shown for inputs that are no longer on screen.
 
 - **Where** (STOP 4): the Sitting binary's start makes `/run/refugium-sitting/` (mode 0700) with
   `in/` and `out/` (0700) inside it (note §3.6, at mr:design/DESIGN_w14_refugium_roles_seeds.md@08b6ccb7:L818-L819 "`/run/refugium-sitting/` on the live image's RAM disk, mode 0700, created when the Sitting build starts"; erratum S4-E9). The start's directory step takes its places as a list (`&[PathBuf]`);
-  `main` passes two, in order: `/run/refugium-sitting/`, then
+  the UI child passes two, in order: `/run/refugium-sitting/`, then
   `$XDG_RUNTIME_DIR/refugium-sitting/` when `XDG_RUNTIME_DIR` is set to an absolute path.
   On an ordinary Linux desktop `/run` is root's, so a Sitting build run by a user gets the
   second, a per-user RAM disk on systemd systems. For each place, in order:
@@ -354,6 +374,11 @@ shown for inputs that are no longer on screen.
      it (`std::fs::File::try_lock`, a `flock`; the kernel drops it when the process ends,
      even on a kill), holds the lock until the app exits, and makes `in/` and `out/`
      (0700). Any failure here fails this place.
+  After each lock it takes (step 1's and step 2's), the start checks that the path still
+  names the directory it locked (the locked handle's device and inode equal those of
+  `std::fs::symlink_metadata` of the path) and otherwise fails this place: between one
+  start's making and its locking, a second start could take the new directory for a
+  leftover and replace it.
 
   The first place that does not fail is the sitting directory. When every place fails,
   the window shows S4-T31 once per place, with its path and reason, and nothing else;
@@ -996,7 +1021,7 @@ letters B,D
 source pills
 draws $P
 passphrase (empty) (empty)
-then untick D, tick C
+then untick B and D, tick C
 expects the result and the source, draws and passphrase parts' acceptance gone; out/root-1.words, in/root-1.draws and in/root-1.passphrase deleted; every field's text kept; after Next three times, the result of row A-5
 fp 3c69d3d5
 words anxiety above thank settle tragic oblige moon violin pulp jewel female rent chief million staff riot attend hole crunch wise employ mouse kitchen elegant
@@ -1208,25 +1233,25 @@ STOP 1 (a); STOP 2 (a); STOP 3 (a); STOP 4 (c) and (d), with a lock that refuses
 directory another running Sitting app holds (§S4-12); STOP 5 (b), asking on any input,
 not only when words exist (§S4-12); STOP 6 (a). The options below are the record.
 
-- **STOP-1. Where the G14 line shows.** Architect Q1 lists it on S3 before the words view
+- **STOP 1. Where the G14 line shows.** Architect Q1 lists it on S3 before the words view
   ("sees the fingerprint line, the passphrase note and the G14 line, then the words view
   shows the 24 words … with the engrave and destroy lines"); architect Q2 (d) orders it
   after the words ("words, G14 line, ENGRAVE, `destroy_line()`"). Options: (a) the words
   view, after the words (Q2 (d), and `mr root`'s order); (b) S3, after the passphrase
   note. Recommendation (a): Q2 (d) is the explicit order, and `mr root` prints G14 after
   the words.
-- **STOP-2. What a passphrase mismatch (T7) keeps.** `mr root` exits (exit 1), so the
+- **STOP 2. What a passphrase mismatch (T7) keeps.** `mr root` exits (exit 1), so the
   holder retypes everything; the architect gives the text, not what the GUI keeps.
   Options: (a) clear both passphrase fields, keep letters and draws accepted; (b) clear
   only the repeat; (c) keep both fields. Recommendation (a): which field was mistyped is
   unknown, and retyping both is two fields, not the draws (`minimize-user-work`).
-- **STOP-3. Editing a part after a later part was accepted.** Correctness requires the
+- **STOP 3. Editing a part after a later part was accepted.** Correctness requires the
   later results go (wallet result-invalidation rule); what the holder keeps is undecided.
   Options: (a) every part stays editable; an edit drops the later parts' acceptance, files
   and the result, keeps all typed text (§S4-11); (b) as (a), but also clears the passphrase
   fields; (c) accepted parts lock, with a "Change" button that clears everything below.
   Recommendation (a): the fewest steps after a stray click, and no stale result.
-- **STOP-4. The sitting directory: failures and leftovers.** On an ordinary Linux desktop
+- **STOP 4. The sitting directory: failures and leftovers.** On an ordinary Linux desktop
   `/run` is root's, so a Sitting build run by a user cannot make `/run/refugium-sitting/`
   (the first testable build runs exactly there); a crash or kill leaves the directory for
   the next start. Options for the location: (a) `/run/refugium-sitting/` only; if it
@@ -1237,14 +1262,14 @@ not only when words exist (§S4-12); STOP 6 (a). The options below are the recor
   removes it. Recommendation (c) and (d): (c) keeps the note's path where it can be made
   and lets a holder test on a desktop (needs an erratum to note §3.6); (d) because the
   leftover is this app's own secret data, which the sitting's wipe deletes anyway.
-- **STOP-5. Leaving the words view and closing the app.** Options: (a) the words view has
+- **STOP 5. Leaving the words view and closing the app.** Options: (a) the words view has
   only S4-T26 (back to S3, everything kept), and closing the window removes the directory
   at once; (b) as (a), and closing the window while words exist asks first ("Close? The
   root's words are removed from this computer; write them down first." / Close / Cancel);
   (c) also "Make another root" (against "one root per sitting"). Recommendation (b): a
   stray close would cost the holder all their draws again (`minimize-user-work`, "survives
   a stray click").
-- **STOP-6. Selectable words.** May the holder select and copy the words in the words view
+- **STOP 6. Selectable words.** May the holder select and copy the words in the words view
   (clipboard on the offline computer)? Options: (a) plain, unselectable text (copying to
   paper only, walk 7); (b) selectable. Recommendation (a): the words leave the computer on
   paper only, and the clipboard is one more place to wipe. §S4-10 is written as (a).
