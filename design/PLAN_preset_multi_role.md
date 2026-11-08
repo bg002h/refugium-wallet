@@ -36,7 +36,7 @@ S5's build changes (diff stat against main): `crates/refugium-view/src/create/mo
 - G0: `SPEC_w14s2_s4_create.md` and `SPEC_ui_refugium_wallet.md` (the spec's cites point into both; S5
   shifts their lines, so G0 re-points).
 - G1: `SPEC_ui_refugium_wallet.md` (additive block; S5 edited it by two lines), `crates/mr-gui/ui/round/create.slint` (the step 2 instruction literal, plan r3 I-1).
-- G2: `create/run.rs`, `create/menu/checks.rs`, `create/mod.rs`, `tests/create_menu.rs`.
+- G2: `create/run.rs`, `create/menu/checks.rs`, `create/menu/mod.rs`, `create/mod.rs`, `tests/create_menu.rs`.
 - G3, G4, G5: `create/mod.rs`; G3 also `mr-gui/src/create_round.rs` only through the compile-forced
   callers (G7 owns the bridge).
 - G7: `mr-gui/src/create_round.rs`, `ui/round/create.slint`.
@@ -253,6 +253,13 @@ In `crates/refugium-view/src/create/mod.rs`, on `CreateModel` (Preset rows; Buil
 - `RowNotices { card: Vec<String>, sets: Vec<SetNotes> }` replaces `ticks`; `SetNotes { role: Role,
   hints: Vec<String>, notices: Vec<String> }`.
 
+For G2 (§PM-13 A2), on `CreateModel`: `refuge_classic_reason(r: RefugeId) -> Option<&'static str>`:
+`Some(CLASSIC_NEEDS_LOCK)` for a refuge none of whose paths is a Decaying multisig or has its wait or Not
+before box ticked, else None (None for an unknown id; the level is not read). `set_refuge_classic(r, true)`
+while it is Some changes nothing (no step 3 change), as `picker_choose` ignores a disabled pill. In
+`create/menu/mod.rs`, after `CAP_REASON`: `CLASSIC_NEEDS_LOCK`, QUOTE A2. Model only: mr-gui draws no
+refuge Slot table pill yet (filed at G8, `s4-gui-refuge-slot-table-pill`).
+
 In `texts.rs`: `ROW_COSIGNER_DISABLED` (PT-1), `LETTER_IN_OTHER_SET` (PT-2), `SET_LABEL_ROLE` (PT-3),
 `SEEDS_ITEM_ROLE` (PT-4), `LETTER_ITEM_ROLE` (PT-5); `PEOPLE_INSTRUCTION` takes the PT-6 text.
 
@@ -365,8 +372,9 @@ than those in the CHANGE lines that call a removed item are found by the compile
   PT-6 and AT-ITEM4 as a text block; the mr quote carrying "and no executor role without letters".
   RED: first assertion (pointer missing). Catches texts added to code but not to SPEC_ui, and a block
   that paraphrases.
-- **`pm_s4_classic_needs_lock`** (G2). Legs as the spec cell. RED: first assertion (classic enabled on a
-  lock-less refuge). Catches disabling classic by refuge kind instead of by lock, a chosen classic left
+- **`pm_s4_classic_needs_lock`** (G2). Legs as the spec cell, the reason equal to QUOTE A2, and
+  `set_refuge_classic(r, true)` on the disabled pill leaving it none. RED: panics `not implemented` at the
+  `refuge_classic_reason` stub (first assertion: a lock-less refuge's reason). Catches disabling classic by refuge kind instead of by lock, a chosen classic left
   chosen when the last lock goes, and emptying the wait field clearing classic.
 - **`pm_roles_checkboxes`** (G3). Legs: `roles` order; one set labelled "Seeds this person keeps", two
   labelled with PT-3 for the set's role; Executor no set; `PEOPLE_INSTRUCTION` equals PT-6. Catches sets
@@ -519,6 +527,7 @@ QUOTE PT-5 Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a
 QUOTE PT-6 Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.
 QUOTE AT-ITEM4 Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.
 QUOTE WT-K2 Bob's kit (Co-signer)
+QUOTE A2 Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.
 
 ## Coverage map
 
