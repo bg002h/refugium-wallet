@@ -481,9 +481,6 @@ pub const HEIR_OPEN: &str = "<row title>'s card: open in their kit";
 pub const HEIR_EXECUTOR: &str = "<row title>'s card: kept by <that Executor row's title>";
 /// An Heir row's line while its mode names no Executor row (D24-E34 (6)).
 pub const HEIR_NO_MODE: &str = "<row title>'s card: no way of keeping it is chosen (step 2)";
-/// Item 4's sentence.
-pub const SUMMARY_KITS: &str =
-    "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits.";
 /// "Copy", spoken (P-18d).
 pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
 
@@ -680,7 +677,6 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 HEIR_OPEN", HEIR_OPEN),
     ("§8.3 HEIR_EXECUTOR", HEIR_EXECUTOR),
     ("§8.3 HEIR_NO_MODE", HEIR_NO_MODE),
-    ("§8.3 SUMMARY_KITS", SUMMARY_KITS),
     ("§8.3 SUMMARY_COPY_SPOKEN", SUMMARY_COPY_SPOKEN),
     ("§8.3 MINT_REFUSED", MINT_REFUSED),
     ("§8.3 LEAD_WRONG_PATH", LEAD_WRONG_PATH),

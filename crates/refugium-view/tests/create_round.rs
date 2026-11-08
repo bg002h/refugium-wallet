@@ -4982,7 +4982,6 @@ fn create_pr3_texts_are_the_specs() {
         "HEIR_OPEN",
         "HEIR_EXECUTOR",
         "HEIR_NO_MODE",
-        "SUMMARY_KITS",
         "SUMMARY_COPY_SPOKEN",
         "MINT_REFUSED",
         "LEAD_WRONG_PATH",

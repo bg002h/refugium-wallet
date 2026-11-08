@@ -2839,21 +2839,23 @@ impl CreateModel {
         let mut role = Vec::new();
         let mut heir_card = Vec::new();
         for r in &self.rows {
-            let (Some(kind), Some(token)) = (r.first(), self.token(r.id)) else {
+            let (Some(_), Some(token)) = (r.first(), self.token(r.id)) else {
                 continue;
             };
-            if kind == Role::Helper {
-                role.push(format!("{token}=helper"));
-            } else {
-                let letters: Vec<String> = r
-                    .set(kind)
-                    .into_iter()
-                    .flatten()
-                    .map(char::to_string)
-                    .collect();
-                role.push(format!("{token}={}:{}", kind.name(), letters.join(",")));
+            for kind in Role::ALL.into_iter().filter(|k| r.has(*k)) {
+                if kind == Role::Helper {
+                    role.push(format!("{token}=helper"));
+                } else {
+                    let letters: Vec<String> = r
+                        .set(kind)
+                        .into_iter()
+                        .flatten()
+                        .map(char::to_string)
+                        .collect();
+                    role.push(format!("{token}={}:{}", kind.name(), letters.join(",")));
+                }
             }
-            if kind == Role::Heir {
+            if r.has(Role::Heir) {
                 let mode = match r.heir_card {
                     HeirCard::Sealed => "sealed".to_owned(),
                     HeirCard::Open => "open".to_owned(),
@@ -3800,11 +3802,7 @@ impl CreateModel {
         } else {
             Vec::new()
         };
-        let kits = if bmo {
-            summary::kits_sentence(self.inputs().role.len(), true)
-        } else {
-            summary::kits_sentence(self.rows.len(), false)
-        };
+        let kits = summary::kits_sentence(self.inputs().role.len());
         let mut copy = vec![SUMMARY_TITLE.to_owned()];
         if bmo {
             for r in &refuges {
