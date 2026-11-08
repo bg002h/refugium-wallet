@@ -2967,7 +2967,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## launcher-windows-real-temp-race
 
 - Tier: S5 (mr-gui tests)
-- Status: deferred-minor
+- Status: closed by the GREEN commit (architect ruling launcher-windows-foreign-files: launcher_windows skips FOREIGN_SUBTREES, Temp and Microsoft\PowerShell, of the real %LOCALAPPDATA%)
 - Owning phase: S5 build
 - Source: rw#76 run 42405891499 (passed on rerun)
 - Owed: mr-gui tests/launcher_windows.rs:151 `assert_nothing_written` diffs the REAL per-user Temp (Known Folder API) and fails when a concurrent nextest process writes there; seen as the file refugium-shapes-<pid>-<n>.txt from refugium-view src/create/run.rs:78 (create_round tests). Fix by isolating the Temp the test watches or ignoring files from other processes; not part of S5's rows.

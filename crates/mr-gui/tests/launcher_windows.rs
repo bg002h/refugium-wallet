@@ -12,7 +12,8 @@
 //!   changes).
 //! - Nothing is written under the profile, AppData or temp directories: the
 //!   redirected ones, and the real `%LOCALAPPDATA%`/`%APPDATA%` too, which the
-//!   Known Folder API returns whatever the environment says.
+//!   Known Folder API returns whatever the environment says (except
+//!   [`FOREIGN_SUBTREES`], which other processes on the account write).
 #![cfg(windows)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -40,6 +41,7 @@ struct Sandbox {
 /// dependency writing through them (a driver's shader cache, a crash
 /// collector) would land here unseen by the watched tree (R2 A-M6). The
 /// test's own temp dir and target dir are left out: the harness writes there.
+/// So are [`FOREIGN_SUBTREES`] of the real %LOCALAPPDATA%.
 struct KnownFolders(std::collections::BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>);
 
 impl KnownFolders {
@@ -53,7 +55,10 @@ impl KnownFolders {
 
     fn skipped(p: &Path) -> bool {
         let tmp = std::env::temp_dir();
-        p.starts_with(&tmp) || p.starts_with(env!("CARGO_TARGET_TMPDIR"))
+        p.starts_with(&tmp)
+            || p.starts_with(env!("CARGO_TARGET_TMPDIR"))
+            || std::env::var_os("LOCALAPPDATA")
+                .is_some_and(|l| under_foreign_subtree(Path::new(&l), p))
     }
 
     fn snapshot() -> Self {
@@ -89,37 +94,35 @@ impl KnownFolders {
         now.0
             .into_iter()
             .filter(|(p, v)| self.0.get(p) != Some(v))
-            .filter(|(p, _)| !is_foreign_shapes_file(p))
             .map(|(p, _)| p)
             .collect()
     }
 }
 
-/// `refugium-shapes-<pid>-<n>.txt`, the scratch file refugium-view's create
-/// tests write under the OS temp dir (`write_shapes`), which a concurrent
-/// nextest process may put in the real Temp while this test runs. The child
-/// under test has TEMP redirected into the watched tree, so any such file it
-/// wrote lands there (caught by `walk`); only this exact name shape is
-/// ignored in the real folders, nothing else.
-fn is_foreign_shapes_file(p: &Path) -> bool {
-    let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+/// Subtrees of the real `%LOCALAPPDATA%` that other processes on this account
+/// write while a test runs (on CI: the other runner services on the VM, all
+/// NETWORK SERVICE). An entry is admitted only if the child cannot write there
+/// unseen:
+/// - `Temp`: the child's temp path comes from GetTempPath2W, which reads TMP,
+///   then TEMP, then USERPROFILE (all redirected into `watched`), never the
+///   Known Folder, so a child temp file is caught by `walk`.
+/// - `Microsoft\PowerShell`: PowerShell's startup and module caches. On
+///   Windows the launcher starts only its own exe, never PowerShell.
+const FOREIGN_SUBTREES: [&[&str]; 2] = [&["Temp"], &["Microsoft", "PowerShell"]];
+
+/// `p` is `local` + one of [`FOREIGN_SUBTREES`] (the directory itself or below
+/// it), by whole path components, ignoring ASCII case.
+fn under_foreign_subtree(local: &Path, p: &Path) -> bool {
+    let Ok(rel) = p.strip_prefix(local) else {
         return false;
     };
-    let Some(rest) = name
-        .strip_prefix("refugium-shapes-")
-        .and_then(|r| r.strip_suffix(".txt"))
-    else {
-        return false;
-    };
-    match rest.split_once('-') {
-        Some((pid, n)) => {
-            !pid.is_empty()
-                && !n.is_empty()
-                && pid.bytes().all(|b| b.is_ascii_digit())
-                && n.bytes().all(|b| b.is_ascii_digit())
-        }
-        None => false,
-    }
+    let rel: Vec<_> = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect();
+    FOREIGN_SUBTREES
+        .iter()
+        .any(|t| rel.len() >= t.len() && t.iter().zip(&rel).all(|(a, b)| b.eq_ignore_ascii_case(a)))
 }
 
 impl Sandbox {
@@ -690,14 +693,21 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
 }
 
 #[test]
-fn foreign_shapes_filter_is_exact() {
-    let y = |n: &str| is_foreign_shapes_file(Path::new(n));
-    assert!(y("C:/t/refugium-shapes-123-0.txt"));
-    assert!(!y("C:/t/refugium-shapes-123.txt"));
-    assert!(!y("C:/t/refugium-shapes-x-0.txt"));
-    assert!(!y("C:/t/refugium-shapes-1-2-3.txt"));
-    assert!(!y("C:/t/refugium-shapes-1-2.log"));
-    assert!(!y("C:/t/other-1-2.txt"));
+fn foreign_subtrees_are_exact() {
+    let l = Path::new("C:/u/AppData/Local");
+    let y = |p: &str| under_foreign_subtree(l, Path::new(p));
+    assert!(y("C:/u/AppData/Local/Temp"));
+    assert!(y("C:/u/AppData/Local/Temp/refugium-shapes-1-2.txt"));
+    assert!(y("C:/u/AppData/Local/TEMP/sub/x.bin"));
+    assert!(y(
+        "C:/u/AppData/Local/Microsoft/PowerShell/StartupProfileData-NonInteractive"
+    ));
+    assert!(!y("C:/u/AppData/Local/Tempest/x"));
+    assert!(!y("C:/u/AppData/Local/Microsoft/PowerShellX/y"));
+    assert!(!y("C:/u/AppData/Local/Microsoft/x"));
+    assert!(!y("C:/u/AppData/Local/x/Temp/y"));
+    assert!(!y("C:/u/AppData/Roaming/Temp/x"));
+    assert!(!y("C:/u/AppData/Local/refugium-shapes-1-2.txt"));
 }
 
 // SCRATCH PLANT (dropped before the final commit): files as other processes on
