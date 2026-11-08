@@ -28,7 +28,8 @@
 #    (needle; the old command shows none), and a cargo error (non-zero exit,
 #    empty stdout: a bare grep pipeline would pass);
 #  7 every backquoted `mr SUBCOMMAND` is a subcommand of mr's Command enum;
-#  8 no ```sh or ```bash block; not-run commands are listed NOT RUN.
+#  8 no ```sh or ```bash block; not-run commands are listed NOT RUN;
+#  9 no "pending STOP" marker followed by a number is left (every STOP ruled).
 #
 # Does NOT cover: layout, colours or the spoken form; the wording of `gui`
 # blocks; that any build follows the spec; the new tests (not yet written);
@@ -131,8 +132,8 @@ for info, _ in blocks:
         bad("a ```" + info + " block (commands go in mr-cmd rows or not-run)")
 
 # ---- 1: cites ----
-CITE = re.compile(r'\bat (rw|mr|coord):([\w./-]+)@([0-9a-f]{7,40}):L(\d+)(?:-L(\d+))?\s+"((?:[^"\\]|\\.)+)"')
-loose = len(re.findall(r"\bat (?:rw|mr|coord):", spec))
+CITE = re.compile(r'\b[Aa]t (rw|mr|coord):([\w./-]+)@([0-9a-f]{7,40}):L(\d+)(?:-L(\d+))?\s+"((?:[^"\\]|\\.)+)"')
+loose = len(re.findall(r"\b[Aa]t (?:rw|mr|coord):", spec))
 cites = CITE.findall(spec)
 if loose != len(cites):
     bad(f"cites: {loose} cite-like 'at REPO:' but {len(cites)} parse")
@@ -423,6 +424,10 @@ for v in re.findall(r"^    ([A-Z]\w*)", body, re.M):
 for s in sorted(set(re.findall(r"`mr ([a-z][a-z0-9-]*)", spec))):
     (ok if s in subs else bad)(f"subcommand mr {s}" + ("" if s in subs else " not in Command"))
 
+# ---- 9: no open STOP ----
+left = re.findall(r"pending STOP[- ]?\d", spec)
+(ok if not left else bad)(f"no open STOP marker ({len(left)} 'pending STOP' left)")
+
 # ---- 8: not-run ----
 for info, lines in blocks:
     if info == "not-run":
@@ -456,6 +461,8 @@ P = [
  ("sh-block", "## S4-22 ", "```sh\necho hi\n```\n\n## S4-22 "),
  ("undefined-id", "## S4-22 ", "S4-T99\n\n## S4-22 "),
  ("loose-cite", "## S4-22 ", "at mr:nowhere\n\n## S4-22 "),
+ ("open-stop", "## S4-22 ", "(pending STOP 7)\n\n## S4-22 "),
+ ("erratum-cite", 'L819 "removed by the sitting\'s wipe"', 'L819 "removed by the sitting\'s wipX"'),
 ]
 with open(sys.argv[2], "w") as f:
     for name, old, new in P:

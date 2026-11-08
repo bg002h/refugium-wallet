@@ -2,9 +2,9 @@
 
 Status: draft 1 for review (spec round 1). Branch `spec/w14s4-root`, base refugium-wallet
 origin/main a7fbb7e. The walk (items 1 to 10) is closed and binds; the architect's rulings
-(Q1 to Q6, M1 to M12) bind and override anything older. Six points neither decides are
-STOPs (§S4-21); the rows they touch say "pending STOP-n" and carry the recommended
-behaviour, to be confirmed or replaced by the ruling.
+(Q1 to Q6, M1 to M12) bind and override anything older. Six points neither decides were
+STOPs; the architect ruled them (§S4-21, design/agent-reports/architect-w14s4-spec-stops.md),
+and those rulings bind as the ones above do.
 
 ## S4-0 Form, scope and sources
 
@@ -182,7 +182,7 @@ API spec's inventory line and a TRACE row are owed (§S4-20 items 1, 2).
   online screen.
 - **Where the files live** (M8, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L23 "only the Sitting binary's start names `/run/refugium-sitting/` (created 0700)"):
   every Sitting core takes the sitting directory as a `&Path` argument; only the Sitting
-  binary's start names `/run/refugium-sitting/` (§S4-12, pending STOP-4); tests pass a
+  binary's start names `/run/refugium-sitting/` and its fallback (§S4-12); tests pass a
   temporary directory under `env!("CARGO_TARGET_TMPDIR")`.
 - **Blocking work:** each core runs through `worker::spawn_blocking` (at rw:crates/mr-gui/src/worker.rs@a7fbb7e:L25 "pub fn spawn_blocking<T, W, D>(work: W, done: D)"),
   never on the UI thread. While a core runs, that part's Next is disabled. Each request
@@ -275,7 +275,8 @@ S4-X1, and the prompts' ", then an empty line to end:" (S4-X2). mr's usage refus
   `RootPassphraseRepeat(1)` when the two differ (at mr:crates/mr-codec/src/app/root.rs@08b6ccb7:L19-L21 "return Err(mr_codec::Error::RootPassphraseRepeat(root).into());"),
   and passes T22's root form to `stderr_line` when they match and are not empty (at mr:crates/mr-codec/src/app/root.rs@08b6ccb7:L22-L24 "io.stderr_line(T22_ROOT_FORM);").
 - **Mismatch:** refusal S4-R9 under the part; both passphrase fields are cleared, the
-  letters and draws stay accepted, and no file is written (pending STOP-2).
+  letters and draws stay accepted, and no file is written (STOP 2: which field was
+  mistyped is unknown, so both are typed again; the draws are not).
 - **Match:** the screen writes `in/root-1.passphrase` (§S4-12); then the root core, on a
   worker thread, reads the three input files, calls `root_from_draws` again (the same
   entropy), `screen_fingerprint_line(&entropy, &passphrase)` (Part A) and
@@ -306,17 +307,18 @@ Opened by S4-T18. It reads `out/root-1.words` (walk 10, at coord:coordinator/age
 1. The title S4-T19 and the line S4-T20.
 2. The 24 words, each with its number, "1. <word>" to "24. <word>", in three columns of
    eight read down (1 to 8, 9 to 16, 17 to 24); the screen reader reads them 1 to 24.
-   Words are plain text.
-3. The G14 line: `plate_letters_line(mask)` (S4-T21 for B and D, S4-T22 for No letter)
-   (pending STOP-1).
+   Words are plain text the holder cannot select or copy (STOP 6): they leave the
+   computer on paper only.
+3. The G14 line: `plate_letters_line(mask)` (S4-T21 for B and D, S4-T22 for No letter),
+   after the words, as `mr root` prints it (STOP 1); S3 does not show it.
 4. S4-T23 (ENGRAVE).
 5. S4-T24 (`destroy_line()`).
-6. The words view's controls (pending STOP-5): a button S4-T26 that returns to S3 with
-   every field and result as it was.
+6. The words view's one control (STOP 5): a button S4-T26 that returns to S3 with every
+   field and result as it was. There is no "make another root" (one root per sitting).
 
 If the file cannot be read, the words view shows only S4-T27's form and the button S4-T26.
 
-## S4-11 Changing an input (pending STOP-3)
+## S4-11 Changing an input (STOP 3)
 
 Every part stays editable after it is accepted. Ticking or unticking a box, picking another
 source, editing the draws field or editing either passphrase field makes the screen's
@@ -336,8 +338,27 @@ shown for inputs that are no longer on screen.
 
 ## S4-12 The sitting directory (file layer)
 
-- **Where:** the Sitting binary's start makes `/run/refugium-sitting/` (mode 0700) with
-  `in/` and `out/` (0700) inside it (note §3.6, at mr:design/DESIGN_w14_refugium_roles_seeds.md@08b6ccb7:L818-L819 "`/run/refugium-sitting/` on the live image's RAM disk, mode 0700, created when the Sitting build starts"); what it does when that fails, or when the directory is already there, is pending STOP-4 (recommendation there).
+- **Where** (STOP 4): the Sitting binary's start makes `/run/refugium-sitting/` (mode 0700) with
+  `in/` and `out/` (0700) inside it (note §3.6, at mr:design/DESIGN_w14_refugium_roles_seeds.md@08b6ccb7:L818-L819 "`/run/refugium-sitting/` on the live image's RAM disk, mode 0700, created when the Sitting build starts"; erratum S4-E9). The start's directory step takes its places as a list (`&[PathBuf]`);
+  `main` passes two, in order: `/run/refugium-sitting/`, then
+  `$XDG_RUNTIME_DIR/refugium-sitting/` when `XDG_RUNTIME_DIR` is set to an absolute path.
+  On an ordinary Linux desktop `/run` is root's, so a Sitting build run by a user gets the
+  second, a per-user RAM disk on systemd systems. For each place, in order:
+  1. If something is at the path already: a directory (not a symlink) on which the start
+     takes the lock of step 2 is a leftover of a killed run, and the start removes it whole
+     and goes on to step 2; a directory whose lock is held belongs to another running
+     Sitting app, and the window shows S4-T32 for that path and nothing else (no next
+     place); anything else there (a symlink, a file, a directory it cannot open or remove)
+     fails this place.
+  2. It makes the directory, sets its mode to 0700, opens it and takes an exclusive lock on
+     it (`std::fs::File::try_lock`, a `flock`; the kernel drops it when the process ends,
+     even on a kill), holds the lock until the app exits, and makes `in/` and `out/`
+     (0700). Any failure here fails this place.
+
+  The first place that does not fail is the sitting directory. When every place fails,
+  the window shows S4-T31 once per place, with its path and reason, and nothing else;
+  closing it exits. The lock keeps a second Sitting app (a double launch) from removing
+  or writing the first one's files, whose root core would otherwise read the other's draws.
 - **The four files** (architect Q1, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L9 "`in/root-1.letters`, `in/root-1.draws`, `in/root-1.passphrase`, `out/root-1.words`"), each mode 0600, UTF-8, LF line ends, each written whole (truncated first) by one Next:
 
 | File | Holds, exactly | Written by | Read by |
@@ -359,7 +380,13 @@ shown for inputs that are no longer on screen.
 - **Removal:** when the Sitting app exits normally (its window closed, or quit), it waits
   for any running core to return and removes the whole directory (architect Q1, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L9 "directory removed on the app's exit (S6 is deferred)").
   A killed process cannot remove it; it lives on the RAM disk until power-off, and the next
-  start handles it (pending STOP-4).
+  start removes it (**Where**, step 1).
+- **Closing asks first** (STOP 5): closing the window while S3 holds any input (a ticked
+  box, a picked source, or text in any field) keeps the window open and shows S4-T28 with
+  two buttons, S4-T30 then S4-T29; S4-T30 has the focus and is the default (Enter and
+  Escape choose it). S4-T29 exits the app (the removal above); S4-T30 closes only the
+  question. With no input, closing exits at once. A stray close then costs one click, not
+  the draws.
 - Nothing written here is public except `in/root-1.letters`; nothing goes to a plan stick
   (stage 4 has none).
 
@@ -487,11 +514,32 @@ error text.)
 ```text S4-T26 gui
 Back to Make a root
 ```
-(pending STOP-5)
 
 ```text S4-T27 gui
 could not read <path>: <the system's reason>
 ```
+
+```text S4-T28 gui
+Close Make a root? What you entered here, and the root's words if they were made, are removed from this computer: write the words down first.
+```
+
+```text S4-T29 gui
+Close
+```
+
+```text S4-T30 gui
+Cancel
+```
+
+```text S4-T31 gui
+could not make <path>: <the system's reason>
+```
+
+```text S4-T32 gui
+another Sitting app is using <path>: close it first
+```
+(`<path>` is the place's full path; `<the system's reason>` is the operating system's
+error text.)
 
 **Refusals** (draws part S4-R1 to S4-R8, passphrase part S4-R9):
 
@@ -939,7 +987,7 @@ source pills
 draws $P
 passphrase ab ac
 refusal @S4-R9
-clears both passphrase fields; keeps letters and draws accepted; no in/root-1.passphrase; no result (pending STOP-2)
+clears both passphrase fields; keeps letters and draws accepted; no in/root-1.passphrase; no result
 ```
 
 ```gui-row G-15
@@ -949,7 +997,7 @@ source pills
 draws $P
 passphrase (empty) (empty)
 then untick D, tick C
-expects the result and the source, draws and passphrase parts' acceptance gone; out/root-1.words, in/root-1.draws and in/root-1.passphrase deleted; every field's text kept (pending STOP-3); after Next three times, the result of row A-5
+expects the result and the source, draws and passphrase parts' acceptance gone; out/root-1.words, in/root-1.draws and in/root-1.passphrase deleted; every field's text kept; after Next three times, the result of row A-5
 fp 3c69d3d5
 words anxiety above thank settle tragic oblige moon violin pulp jewel female rent chief million staff riot attend hole crunch wise employ mouse kitchen elegant
 ```
@@ -1012,9 +1060,11 @@ per build. Each is RED before its build step.
 | w14s4_s3_toss_rule_pills_only | sitting_screen.rs | S4-T10 only while Pills is picked; each source's label |
 | w14s4_s3_draws_field_unguarded | sitting_screen.rs | the draws field keeps input P (22 BIP-39 words) as typed: it is no `GuardedField` (M9) |
 | w14s4_s3_refusal_keeps_or_clears | sitting_screen.rs | rows G-8, G-12 on screen |
-| w14s4_s3_passphrase_mismatch | sitting_screen.rs | row G-14 on screen (pending STOP-2) |
-| w14s4_s3_change_drops_results | sitting_screen.rs | row G-15, and a late core result for an older generation is dropped (pending STOP-3) |
-| w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (pending STOP-1, STOP-5) |
+| w14s4_s3_passphrase_mismatch | sitting_screen.rs | row G-14 on screen |
+| w14s4_s3_change_drops_results | sitting_screen.rs | row G-15, and a late core result for an older generation is dropped |
+| w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (the G14 line after the words; the words not selectable; S4-T26 the only button) |
+| w14s4_sitting_dir_start | sitting_root.rs | §S4-12 **Where**, with two temp-dir places: a leftover directory holding files is removed and made again empty, 0700, locked; a directory locked through another open handle gives S4-T32 and is left as it was; a symlink at the first place falls to the second; both places failing give S4-T31 twice |
+| w14s4_close_asks | sitting_screen.rs | §S4-12 **Closing asks first**: a close with no input exits; with a box ticked it shows S4-T28, S4-T30, S4-T29; S4-T30 keeps every field and the window; S4-T29 exits |
 | w14s4_online_binary_lacks_sitting_texts | sitting_build.rs | without `sitting`: the bytes of `CARGO_BIN_EXE_mr-gui` hold neither S4-T2 nor S4-T10 |
 | w14s4_sitting_binary_has_sitting_texts | sitting_build.rs | with `sitting`: they hold both (the control that the scan can see them) |
 
@@ -1096,6 +1146,14 @@ not edited (memory `w14-staged`).
   removes that directory when it exits." Justification: the Sitting build is a second
   writer the paragraph does not know (architect Q1's file layer). SPEC_ui §4.6.1 needs no
   erratum: it is the online app's (at rw:design/SPEC_ui_refugium_wallet.md@a7fbb7e:L2949 "#### 4.6.1 The online app").
+- **S4-E9** (note §3.6, mr). At mr:design/DESIGN_w14_refugium_roles_seeds.md@08b6ccb7:L818-L819 "`/run/refugium-sitting/` on the live image's RAM disk, mode 0700, created when the Sitting build starts"
+  read: "`/run/refugium-sitting/` on the live image's RAM disk, or, when that cannot be
+  made (a Sitting build run by a user, not root), `$XDG_RUNTIME_DIR/refugium-sitting/`,
+  mode 0700 and locked while the app runs, created when the Sitting build starts (a
+  leftover of a killed run is removed first; one another running Sitting app holds is
+  refused)" (S4-E3 still applies to the rest of L819). Justification: on an ordinary Linux
+  desktop `/run` is root's, so the first testable build could not start as a user; the
+  fallback is a per-user RAM disk, and only the start names either path (STOP 4).
 
 ## S4-19 Deferred
 
@@ -1107,7 +1165,7 @@ not edited (memory `w14-staged`).
 | §3.7 sentences: the root no-card route, T20c/T20r, TX10, the addendum pointer | the own-root form (unscheduled: Brian's) |
 | §3.7 `--parent -` half and MD34's sentence | stage 5a |
 | S4, S5m, grown seeds and their files | stages 5a and 5b |
-| the hardening of the file layer (secret handling) | the note's existing deferred FOLLOWUPS item |
+| the hardening of the file layer (secret handling), with a check that the fallback place of §S4-12 is a RAM disk (`XDG_RUNTIME_DIR` is trusted to be one) | the note's existing deferred FOLLOWUPS item |
 
 (Architect Q1, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L12-L15 "new phase **W-14 Sitting seed making**", and Q4.)
 
@@ -1122,7 +1180,7 @@ not edited (memory `w14-staged`).
    mr-cli's root.rs, `NONE_WARNING`, `TOSS_RULE`, `ENGRAVE`, `mask_of_letters`,
    `mask_letters`, and the new `plate_letters_line` and `screen_fingerprint_line`".
 3. (mr) S4-E5 in `design/FOLLOWUPS.md`.
-4. (mr) A FOLLOWUPS entry `w14s4-note-errata` pointing at S4-E1 to S4-E4 (the note is
+4. (mr) A FOLLOWUPS entry `w14s4-note-errata` pointing at S4-E1 to S4-E4 and S4-E9 (the note is
    frozen; this spec holds their text).
 5. (wallet, Part B) The rev bump, `Cargo.lock` and S4-E6 (§S4-4).
 6. (wallet, Part B) S4-E7 in `design/IMPLEMENTATION_PLAN_mr_gui_v1.md`.
@@ -1138,12 +1196,17 @@ not edited (memory `w14-staged`).
     gate (copied from `plan-w14s3-gate.sh`) carries it too (architect Q1 item 3, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L10 "`plan-gate-cargo-doc-warnings` fix before the stage-4 plan gate").
 11. (wallet, plan) The stage-4 plan names a TRACE row per new test of §S4-17.
 12. (`deferred-minor`, w14-stage4) WORDING_REVIEW: the `gui` blocks S4-T1, T8, T9, T17 to
-    T20, T25 to T27 go to mr `design/WORDING_REVIEW.md` (the coordinator, at landing).
+    T20, T25 to T32 go to mr `design/WORDING_REVIEW.md` (the coordinator, at landing).
 13. (`deferred-minor`, w14-stage4) Architect report inaccuracies, measured: T7 runs without
     a tty (row R-12); `fj1_base`/`fj2_base` hold no `mr root` run; the Q3 pipeline passes
     when cargo fails (§S4-16 closes it).
 
-## S4-21 STOPs (open; not chosen)
+## S4-21 STOPs (ruled)
+
+Ruled by the architect on 2026-11-08 (design/agent-reports/architect-w14s4-spec-stops.md):
+STOP 1 (a); STOP 2 (a); STOP 3 (a); STOP 4 (c) and (d), with a lock that refuses a
+directory another running Sitting app holds (§S4-12); STOP 5 (b), asking on any input,
+not only when words exist (§S4-12); STOP 6 (a). The options below are the record.
 
 - **STOP-1. Where the G14 line shows.** Architect Q1 lists it on S3 before the words view
   ("sees the fingerprint line, the passphrase note and the G14 line, then the words view
@@ -1184,8 +1247,7 @@ not edited (memory `w14-staged`).
 - **STOP-6. Selectable words.** May the holder select and copy the words in the words view
   (clipboard on the offline computer)? Options: (a) plain, unselectable text (copying to
   paper only, walk 7); (b) selectable. Recommendation (a): the words leave the computer on
-  paper only, and the clipboard is one more place to wipe. §S4-10 is written as (a),
-  pending STOP-6.
+  paper only, and the clipboard is one more place to wipe. §S4-10 is written as (a).
 
 ## S4-22 What the gate checks and does not
 
@@ -1208,7 +1270,8 @@ check; each must fail). Env: `MR` (default `mr`), `MR_REPO`, `COORD_REPO`, `MR_B
    sitting`, `default = ["sitting"]`, the old command, and a cargo error;
 7. every `mr <subcommand>` in backquotes is a subcommand of mr's `Command` enum at
    `mr-rev`;
-8. it lists the `not-run` commands as NOT RUN (build-owed).
+8. it lists the `not-run` commands as NOT RUN (build-owed);
+9. no marker `pending STOP` followed by a number is left (every STOP is ruled).
 
 ```not-run
 cargo nextest run --locked -p mr-codec --test w14s4_root_texts
