@@ -38,3 +38,20 @@ profile with `debug-assertions = true` for this one run (changes the shipped-pro
 - Secret-handling follow-ups: none found.
 
 counts: Critical 0, Important 1 (STOP: release build of the bench file), Minor 0
+
+## Reference-machine benchmark (controller, 2026-11-08 22:59)
+
+Command: `cargo nextest run --locked --cargo-profile release -p refugium-view --test kdf_benchmark --run-ignored only --no-capture slp1_kdf_benchmark` at 3beffbb.
+
+```
+passes=3 min of 5 323 ms
+passes=4 min of 5 415 ms
+passes=5 min of 5 506 ms
+passes=6 min of 5 598 ms
+passes=7 min of 5 685 ms
+passes=8 min of 5 763 ms
+passes=9 min of 5 852 ms
+passes=10 min of 5 948 ms
+passes=11 min of 5 1026 ms
+KDF_FROZEN m_kib=262144 passes=11 lanes=1 machine=13th Gen Intel(R) Core(TM) i7-13700K, Linux x86_64, release profile; min of 5 1026 ms; load 0.68/1.52
+```
