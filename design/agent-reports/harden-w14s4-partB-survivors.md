@@ -16,3 +16,11 @@ No STOP.
 ## Gate 1 (survivors re-run, --features sitting, head 6b8e2bc)
 mutation-gate 6b8e2bcb vs 32812feb: caught 8, MISSED 1, timeout 0, unviable 0. The one missed is dir.rs:241 try_place guard (graded EQUIVALENT above). The 5 prior timeouts were NOT covered by this re-run (--missed-from selects the 6 missed only); not chased per coordinator.
 Clippy fix after the first gate run: sitting_root.rs `[run.clone()]` -> `std::slice::from_ref(&run)` (cloned_ref_to_slice_refs); full gate re-run on the final head below.
+
+## Gate 2 (fold diff vs 8e1a6d75, --features sitting, head 1497db0)
+mutation-gate 1497db02 vs 8e1a6d75: caught 1, MISSED 0, timeout 0, unviable 1. No new survivor.
+
+## Final-head checks (1497db0)
+fmt, nextest sitting 838/838, nextest plain 814/814, clippy sitting and plain clean, plan check 27 rows 0 failures.
+
+Counts: 0 Critical, 0 Important, 0 Minor (5 killed, 1 equivalent, 0 STOP).
