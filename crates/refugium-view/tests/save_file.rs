@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, CreateError, FileOps, LockError, LockGuard, OpenError, OpenFile, OsRandom, Random,
-    SaveError, SaveServices, StdOps, WriteFile, lock_path, tmp_path,
+    SaveError, SaveServices, StdOps, SystemClock, WriteFile, lock_path, tmp_path,
 };
 use refugium_view::saveload::format::{
     self, BODY_PLAINTEXT_LEN, BODY0_OFFSET, Body, BodyError, FILE_SIZE, HIDDEN_BODY_PLAINTEXT_LEN,
@@ -1609,6 +1609,9 @@ fn sl1_reserved_name_refused() {
         let link = dir.join("link");
         std::os::unix::fs::symlink(&app, &link).unwrap();
         cases.push(link.join("scan-records"));
+        // Through the link and a folder that does not exist, then `..`: the
+        // resolved folder is still the app-data folder.
+        cases.push(link.join("nowhere").join("..").join("scan-records"));
     }
     for c in &cases {
         let (none, msg) = refused(c);
@@ -2707,4 +2710,316 @@ fn slp1_kdf_frozen_values() {
         ),
         "{plan}: the KDF_FROZEN line differs from KdfParams::V0"
     );
+}
+
+/// Load `edited` (a draft with one word changed) and require the byte-identical
+/// draft back (SL-4: a draft the build wrote loads whole).
+fn loads_whole(what: &str, edited: &Value) {
+    let bytes = edited.to_string().into_bytes();
+    let mut m = CreateModel::new();
+    assert!(m.from_draft(&bytes), "{what}: the draft loads");
+    assert_eq!(m.to_draft(), bytes, "{what}: the byte-identical draft");
+}
+
+// SL-4 "What a Create draft holds" (D-6): every word the build writes for a
+// kind, unit, mode, band, heir card, seed kind or slot table loads again.
+#[test]
+fn slp1_draft_every_word_loads() {
+    let base = json_of(&bmo_full().to_draft());
+    let with = |edit: &dyn Fn(&mut Value)| {
+        let mut v = base.clone();
+        edit(&mut v);
+        v
+    };
+    for kind in ["secondary_heir", "decaying", "emergency"] {
+        loads_whole(
+            kind,
+            &with(&|v| v["plane"]["refuges"][0]["paths"][1]["kind"] = json!(kind)),
+        );
+    }
+    loads_whole(
+        "days",
+        &with(&|v| v["plane"]["refuges"][0]["paths"][1]["unit"] = json!("days")),
+    );
+    loads_whole(
+        "date",
+        &with(&|v| v["plane"]["refuges"][0]["paths"][1]["nb_mode"] = json!("date")),
+    );
+    loads_whole(
+        "middle",
+        &with(&|v| v["plane"]["refuges"][1]["band"] = json!("middle")),
+    );
+    for kind in ["cosigner", "emergency"] {
+        loads_whole(
+            kind,
+            &with(&|v| v["letters"]["held"][0]["seed"]["kind"] = json!(kind)),
+        );
+    }
+    loads_whole(
+        "open",
+        &with(&|v| v["people"]["rows"][0]["heir_card"] = json!("open")),
+    );
+    let mut ex = json_of(&example().to_draft());
+    ex["slot"] = json!("classic");
+    loads_whole("classic", &ex);
+}
+
+/// Mint `m` (begun before `between` runs on it) and give the model the result.
+fn mint_across(m: &mut CreateModel, between: impl FnOnce(&mut CreateModel)) -> bool {
+    let (mut node, sc) = connected();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let call = m.begin_mint(&mut node).expect("the Mint begins");
+    between(m);
+    let mut core = sc.clone();
+    let done =
+        big(|| refugium_view::create::run::run_mint(call, &mut core, &FixedClock(NOW), &CardApi));
+    m.finish_mint(&mut node, done);
+    m.minted().is_some()
+}
+
+// SL-5 "What opens" (D-5): a Mint begun before a load gives no result after it.
+// The control (no load between) keeps the card, so the drop is the load's.
+#[test]
+fn slp1_draft_load_drops_old_mint() {
+    assert!(mint_across(&mut example(), |_| {}), "control: the card");
+    assert!(
+        !mint_across(&mut example(), |m| {
+            let draft = m.to_draft();
+            assert!(m.from_draft(&draft));
+        }),
+        "the old Mint result is dropped"
+    );
+}
+
+// ---- survivors of the P1 mutation gate (f56b64d vs cabc794e) --------------------
+
+// SL-2 "Layout": slot 0 at 32, slot k (1 to 48) at 32 + 1,048,576 + (k - 1) x
+// 65,536; a slot index above 48 is held at 48.
+#[test]
+fn slp1_slot_offset_table() {
+    assert_eq!(format::slot_offset(0), 32);
+    assert_eq!(format::slot_offset(1), 1_048_608);
+    assert_eq!(format::slot_offset(2), 1_048_608 + 65_536);
+    assert_eq!(format::slot_offset(3), 1_048_608 + 2 * 65_536);
+    assert_eq!(format::slot_offset(48), 1_048_608 + 47 * 65_536);
+    assert_eq!(format::slot_offset(49), format::slot_offset(48));
+}
+
+// SL-2 "Blocks": a block is a 24-byte nonce, the ciphertext and a 16-byte tag,
+// so the shortest block (40 bytes) holds an empty plaintext; a shorter one
+// opens to nothing and never panics.
+#[test]
+fn slp1_open_block_lengths() {
+    let key = [9u8; 32];
+    let aad = [1u8, 2, 3];
+    let block = format::seal(&key, &OsRandom, &aad, &[]);
+    assert_eq!(block.len(), 40);
+    let opened = format::open_block(&key, &aad, &block).expect("an empty plaintext opens");
+    assert!(opened.as_slice().is_empty());
+    for len in [0usize, 1, 7, 8, 10, 23, 24, 39] {
+        assert!(
+            format::open_block(&key, &aad, &block[..len]).is_none(),
+            "{len} bytes"
+        );
+    }
+}
+
+// SL-2 "Body": L may be exactly RECORDS_MAX, and a last record may be only its
+// 7-byte header (empty data).
+#[test]
+fn slp1_body_parse_bounds() {
+    let mut recs = item_record_bytes(1, 1, 5);
+    let fill = RECORDS_MAX - recs.len() - 7;
+    recs.extend(record_bytes(2, 2, &vec![0xEE; fill]));
+    assert_eq!(recs.len(), RECORDS_MAX);
+    let full = Body::parse(&body_with_l(RECORDS_MAX as u32, &recs)).expect("L = RECORDS_MAX");
+    assert_eq!(full.items[0].records.len(), 1);
+    assert_eq!(full.items[0].records[0].data.len(), fill);
+    let mut recs = item_record_bytes(1, 1, 5);
+    recs.extend(record_bytes(2, 2, &[]));
+    let tail = Body::parse(&body_with_l(recs.len() as u32, &recs)).expect("a header-only record");
+    assert_eq!(tail.items[0].records.len(), 1);
+    assert!(tail.items[0].records[0].data.is_empty());
+}
+
+// The test seam's skip: while set, the KDF returns zeros without running, so
+// P is 32 zero bytes and the slot is 1 (SL-2 "Key derivation", D-7).
+#[test]
+fn slp1_skip_kdf_returns_zeros() {
+    seam::reset();
+    seam::skip_kdf(true);
+    let derived = format::derive(&KdfParams::V0, &pw("pw"), &[7u8; SALT_LEN]);
+    seam::skip_kdf(false);
+    let d = derived.expect("derive");
+    assert_eq!(d.p.as_slice(), &[0u8; 32][..]);
+    assert_eq!(d.slot, 1);
+    assert_eq!(seam::kdf_calls(), 1);
+}
+
+// The real services: the clock reads the wall clock, the CSPRNG fills the
+// whole buffer afresh, and a folder that cannot be opened cannot be flushed
+// (SL-2 "Atomic writes": the folder is flushed after the rename).
+#[test]
+fn slp1_real_services() {
+    assert!(SystemClock.now_secs() > 1_700_000_000, "the wall clock");
+    let (mut a, mut b) = ([0u8; 32], [0u8; 32]);
+    OsRandom.fill(&mut a);
+    OsRandom.fill(&mut b);
+    assert_ne!(a, [0u8; 32]);
+    assert_ne!(a, b);
+    let dir = scratch("real-services");
+    assert!(StdOps.sync_dir(&dir).is_ok());
+    #[cfg(unix)]
+    assert!(StdOps.sync_dir(&dir.join("not-a-folder")).is_err());
+}
+
+// SL-5 checks: no file is T10 (`Missing`), any other stat failure is a read
+// failure (T18, `Read`).
+#[test]
+fn slp1_open_missing_or_unreadable() {
+    let dir = scratch("open-kinds");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(1_000));
+    let path = dir.join("o.dat");
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("pw")).err(),
+        Some(OpenError::Missing)
+    ));
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    ops.fail_at(Some(Fail::Stat));
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("pw")).err(),
+        Some(OpenError::Read(_))
+    ));
+}
+
+/// `StdOps` whose reads can be switched off after the file is open.
+struct ReadSwitch(std::sync::atomic::AtomicBool);
+
+impl FileOps for ReadSwitch {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        if self.0.load(Ordering::SeqCst) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "injected read failure",
+            ));
+        }
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+}
+
+// SL-7 "Changed" is only a missing file; a read that fails otherwise is T18
+// (`Read`) and the file stays open.
+#[test]
+fn slp1_save_read_failure_is_not_changed() {
+    let dir = scratch("save-read");
+    let ops = Arc::new(ReadSwitch(std::sync::atomic::AtomicBool::new(false)));
+    let svc = services(ops.clone(), TestClock::at(1_000));
+    let path = dir.join("r.dat");
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 4)]);
+    let id = item_id(&f);
+    ops.0.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        f.save(id, &[draft(2, 4)]),
+        Err(SaveError::Read(_))
+    ));
+    assert!(f.is_open(), "a failed read does not close the file");
+    ops.0.store(false, Ordering::SeqCst);
+    f.save(id, &[draft(3, 4)]).unwrap();
+}
+
+// SL-4 / SL-5: a dialog that is busy, or whose path names no file, presses
+// nothing and shows no message (T4 and T9 are the buttons' reasons).
+#[test]
+fn slp1_dialog_busy_or_unnamed() {
+    let dir = scratch("busy-unnamed");
+    let svc = std_p1b(&dir);
+    let path = dir.join("b.dat");
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("a");
+    d.set_again("a");
+    let job = d.press_save(&svc, vec![1]).expect("the checks pass");
+    assert!(d.busy());
+    assert!(d.press_save(&svc, vec![1]).is_none(), "busy: no second job");
+    drop(job);
+    for unnamed in ["", &format!("{}/", dir.display())] {
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(unnamed);
+        assert!(d.press_save(&svc, vec![1]).is_none(), "{unnamed:?}");
+        assert_eq!(d.message(), None, "{unnamed:?}");
+        let mut o = OpenDialog::new(&svc);
+        o.set_path(unnamed);
+        assert!(o.press_open(&svc).is_none(), "{unnamed:?}");
+        assert_eq!(o.message(), None, "{unnamed:?}");
+    }
+    // An open dialog that is busy does not press again.
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    let mut o = OpenDialog::new(&svc);
+    o.set_path(&text_of(&path));
+    o.set_password("pw");
+    let job = o.press_open(&svc).expect("the checks pass");
+    assert!(o.busy());
+    assert!(o.press_open(&svc).is_none(), "busy: no second job");
+    drop(job);
+}
+
+// SL-5 check 1: no file is T10, but a stat that fails otherwise is T18.
+#[test]
+fn slp1_open_stat_failure_is_t18() {
+    let dir = scratch("open-t18-stat");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let path = dir.join("s.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    ops.fail_at(Some(Fail::Stat));
+    let mut o = OpenDialog::new(&svc);
+    o.set_path(&text_of(&path));
+    assert!(o.press_open(&svc).is_none());
+    let want = texts::fill(
+        texts::T18,
+        &[("path", &shown(&path)), ("error", "injected stat failure")],
+    );
+    assert_eq!(o.message(), Some(want.as_str()));
+}
+
+// SL-4 "The name": a name that ends with a separator names no file.
+#[test]
+fn slp1_trailing_separator_names_no_file() {
+    let dir = scratch("sep");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    d.set_path("some/folder/");
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    #[cfg(windows)]
+    {
+        d.set_path("some\\folder\\");
+        assert!(!d.save_enabled());
+    }
 }

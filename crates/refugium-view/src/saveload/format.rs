@@ -504,3 +504,23 @@ pub mod seam {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::seam;
+
+    // The seam counts a drop that read non-zero after zeroizing; no real
+    // buffer does that, so the count is driven directly.
+    #[test]
+    fn slp1_seam_counts_unzeroed_drops() {
+        seam::reset();
+        assert_eq!(seam::unzeroed_drops(), 0);
+        seam::note_drop(false);
+        assert_eq!(seam::unzeroed_drops(), 1);
+        seam::note_drop(false);
+        assert_eq!(seam::unzeroed_drops(), 2);
+        seam::note_drop(true);
+        assert_eq!(seam::unzeroed_drops(), 2);
+        assert_eq!(seam::zeroized_drops(), 1);
+    }
+}

@@ -370,6 +370,11 @@ fn sl1_open_refused_with_work() {
     // Leaving the start screen clears T8.
     press(&app, "Create a setup");
     assert!(!has_label(&app, texts::T8), "T8 left on another screen");
+    assert_eq!(
+        app.global::<SaveLoadBridge>().get_open_refusal(),
+        "",
+        "the bridge still holds T8 off the start screen"
+    );
     press(&app, "Back to start");
     assert!(!has_label(&app, texts::T8), "T8 came back by itself");
     // With an open file: T8, no dialog.
@@ -649,4 +654,57 @@ fn slp1_residual_writes_named() {
         .map(PathBuf::from)
         .collect();
     assert_eq!(files, want, "files under the root");
+}
+
+// SL-4 / SL-5: the password fields are empty whenever a dialog is left, at
+// success and at "Go back" (the bridge holds no password after the dialog).
+#[test]
+fn slp1_gui_password_fields_cleared() {
+    let dir = root("fields_cleared");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<SaveLoadBridge>();
+    let path = dir.join("home").join("work.dat");
+    // Save dialog, "Go back".
+    press_id(&app, "StartFlowHeader::header-save");
+    field(&app, "Password, hidden").set_accessible_value("hunter2");
+    field(&app, "Password again, hidden").set_accessible_value("hunter2");
+    assert_eq!(
+        (b.get_save_password(), b.get_save_again()),
+        ("hunter2".into(), "hunter2".into())
+    );
+    b.invoke_save_cancel();
+    settle(&app);
+    assert_eq!(b.get_save_password(), "", "Go back clears Password");
+    assert_eq!(b.get_save_again(), "", "Go back clears Password again");
+    // Save dialog, success.
+    press_id(&app, "StartFlowHeader::header-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(path.is_file());
+    assert_eq!(b.get_save_password(), "", "a saved file clears Password");
+    assert_eq!(b.get_save_again(), "", "a saved file clears Password again");
+    request_close(&app);
+    // Open dialog, "Go back", then success.
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    let b = app.global::<SaveLoadBridge>();
+    press(&app, "Open saved work");
+    field(&app, "Password, hidden").set_accessible_value("hunter2");
+    assert_eq!(b.get_open_password(), "hunter2");
+    b.invoke_open_cancel();
+    settle(&app);
+    assert_eq!(b.get_open_password(), "", "Go back clears Password");
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert!(!has_field(&app, "Open from"));
+    assert_eq!(b.get_open_password(), "", "an opened file clears Password");
 }

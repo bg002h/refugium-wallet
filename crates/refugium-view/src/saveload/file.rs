@@ -564,3 +564,18 @@ impl OpenFile {
 /// The record kinds this build owns (SL-2's phase 1 kinds): a save replaces
 /// these within the open item and keeps every other kind.
 pub const KNOWN_KINDS: &[u16] = &[super::format::KIND_CREATE_DRAFT];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // SL-2 "Atomic writes": the folder flushed after the rename is the path's
+    // folder, or the current folder for a bare name.
+    #[test]
+    fn slp1_folder_of_a_path() {
+        assert_eq!(folder(Path::new("work.dat")), Path::new("."));
+        assert_eq!(folder(Path::new("a/work.dat")), Path::new("a"));
+        assert_eq!(folder(Path::new("/a/b/work.dat")), Path::new("/a/b"));
+        assert_eq!(folder(Path::new("/work.dat")), Path::new("/"));
+    }
+}

@@ -697,3 +697,16 @@ pub fn close_question(create: &CreateModel, session: &SaveSession) -> Option<&'s
         (false, false) => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // SL-3: the folder a typed path is in, the current folder for a bare name.
+    #[test]
+    fn slp1_folder_of_a_typed_path() {
+        assert_eq!(folder_of(Path::new("work.dat")), Path::new("."));
+        assert_eq!(folder_of(Path::new("a/work.dat")), Path::new("a"));
+        assert_eq!(folder_of(Path::new("/a/b/work.dat")), Path::new("/a/b"));
+    }
+}
