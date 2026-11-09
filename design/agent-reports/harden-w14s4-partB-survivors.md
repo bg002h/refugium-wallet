@@ -1,4 +1,4 @@
-# harden-w14s4-partB-survivors (report, uncommitted)
+# harden-w14s4-partB-survivors
 
 Base ced6561. Tests only; no production code touched. New assertions were added to existing TRACE rows (no new row, so the coverage TSV is unchanged).
 
@@ -12,3 +12,7 @@ Base ced6561. Tests only; no production code touched. New assertions were added 
 6. screen.rs:282 `||` -> `&&` (pass1 / pass2): KILLED by kinds `pass1-text` (and `pass2-text`). Same sentence. Mutant FAIL (red-wire282.txt).
 
 No STOP.
+
+## Gate 1 (survivors re-run, --features sitting, head 6b8e2bc)
+mutation-gate 6b8e2bcb vs 32812feb: caught 8, MISSED 1, timeout 0, unviable 0. The one missed is dir.rs:241 try_place guard (graded EQUIVALENT above). The 5 prior timeouts were NOT covered by this re-run (--missed-from selects the 6 missed only); not chased per coordinator.
+Clippy fix after the first gate run: sitting_root.rs `[run.clone()]` -> `std::slice::from_ref(&run)` (cloned_ref_to_slice_refs); full gate re-run on the final head below.
