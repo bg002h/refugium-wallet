@@ -9,6 +9,7 @@ use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
 use super::format::{KIND_CREATE_DRAFT, Password, Record};
+use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20,
     T21, fill,
@@ -68,7 +69,7 @@ fn start_text(svc: &SaveServices) -> String {
 
 /// The typed path, used as typed; a relative path is relative to the home
 /// directory (SL-3).
-fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
+pub(super) fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
     let p = PathBuf::from(text);
     match (&svc.env.home, p.is_relative()) {
         (Some(h), true) => PathBuf::from(h).join(p),
@@ -129,8 +130,10 @@ fn is_reserved(svc: &SaveServices, path: &Path) -> bool {
     if name.ends_with(".tmp") || name.ends_with(".lock") {
         return true;
     }
-    let own =
-        name == "last-save-path" || name == "scan-records" || name.starts_with("scan-records.");
+    let own = name == "last-save-path"
+        || name == "cookie-paths"
+        || name == "scan-records"
+        || name.starts_with("scan-records.");
     if !own {
         return false;
     }
@@ -319,13 +322,18 @@ impl CreateJob {
             tier: 2,
             data: self.draft,
         };
-        OpenFile::create(
+        let made = OpenFile::create(
             &self.svc,
             &self.path,
             self.password,
             ITEM_KIND_CREATE,
             vec![record],
-        )
+        );
+        // SL-8: the new file is the last file; on this worker, not the event loop.
+        if made.is_ok() {
+            last::write(&self.svc, &self.path);
+        }
+        made
     }
 }
 
@@ -338,17 +346,20 @@ pub struct OpenDialog {
     message: Option<String>,
     busy: bool,
     resolved: PathBuf,
+    typed: PathBuf,
 }
 
 impl OpenDialog {
-    /// A new dialog, "Open from" at SL-3's start.
+    /// A new dialog, "Open from" at the last file when it still exists
+    /// (SL-8), else at SL-3's start.
     pub fn new(svc: &SaveServices) -> OpenDialog {
         OpenDialog {
-            path: start_text(svc),
+            path: last::read(svc).unwrap_or_else(|| start_text(svc)),
             password: String::new(),
             message: None,
             busy: false,
             resolved: PathBuf::new(),
+            typed: PathBuf::new(),
         }
     }
 
@@ -431,6 +442,7 @@ impl OpenDialog {
         }
         self.message = Some(T12.to_owned());
         self.busy = true;
+        self.typed = typed_path(svc, &self.path);
         self.resolved = path.clone();
         Some(OpenJob {
             svc: svc.clone(),
@@ -469,7 +481,8 @@ impl OpenDialog {
                     _ => T14.to_owned(),
                 }
             }
-            Err(OpenError::Missing) => fill(T10, &[("path", &path.display().to_string())]),
+            // T10 keeps the typed path (ruling Q2), even when a link's target went.
+            Err(OpenError::Missing) => fill(T10, &[("path", &self.typed.display().to_string())]),
             Err(OpenError::LockHeld) => T11.to_owned(),
             Err(OpenError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(OpenError::Read(e)) => with_error(T18, &path, &e),
@@ -493,7 +506,12 @@ pub struct OpenJob {
 impl OpenJob {
     /// Run it.
     pub fn run(self) -> Result<OpenFile, OpenError> {
-        OpenFile::open(&self.svc, &self.path, self.password)
+        let opened = OpenFile::open(&self.svc, &self.path, self.password);
+        // SL-8: the opened file is the last file; on this worker, not the event loop.
+        if opened.is_ok() {
+            last::write(&self.svc, &self.path);
+        }
+        opened
     }
 }
 

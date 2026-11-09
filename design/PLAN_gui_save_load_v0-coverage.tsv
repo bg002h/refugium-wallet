@@ -115,6 +115,7 @@ SL-16	Architect plan r1 I-5, r1-m2, r1-m3, r2-m4, r2-m5 | No spec text affected 
 SL-16	Architect plan r1 I-6, close question from phase 5 | Yes: SL-E19 |	SL-E19,sl1_close_question,sl3_close_card_question
 SL-16	Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |	SL-E20,slp1_tmp_left_over_replaced,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
 SL-16	Architect whole-diff r1 Q3, s1 I-2 and s2 I-1 to I-4 | No spec text affected |	NOT:tests and the plan gate only, no spec text
+SL-16	Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |	SL-E21,sl1_reserved_name_refused
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points

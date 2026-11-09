@@ -5434,7 +5434,7 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   KConfig). The addendum's G-4 no-write test covers the helpers, and whatever it finds is
   added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05 09:20Z) [R41-N6]. Save files, `<name>.lock`, `<name>.tmp` (until renamed) and `last-save-path` are writes the holder's save names; the G-4 no-write test is unchanged because the launcher never saves.
 
-- **This round (draft 23).** Refugium stores nothing between sessions but the save files the holder names (v0, design/SPEC_gui_save_load_v0.md), the scan record [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly six kinds of file: save files at the paths the holder names, with `<name>.lock` and, while one is replaced, `<name>.tmp` beside each; three only to a path the holder
+- **This round (draft 23).** Refugium stores nothing between sessions but the save files the holder names (v0, design/SPEC_gui_save_load_v0.md), the scan record [D24-E6], the remembered cookie files [D24-E17] and the last save file's path. It writes exactly seven kinds of file: save files at the paths the holder names, with `<name>.lock` and, while one is replaced, `<name>.tmp` beside each; three only to a path the holder
   picks in a save dialog, a minted card's "Save as text file…" (§8.3), a Build my own
   kit card's "Save this kit's notes" (design/SPEC_w14s2_s6_kits.md §S6-6) and "Save
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
@@ -5442,10 +5442,12 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   wallet, the time its last scan ended, the port and the cookie file's path, with
   its lock file `scan-records.lock` (empty, except that while a process holds the
   lock it names that process: its id, start time and computer [D24-E10]) and, while
-  it is replaced, `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]; and the
+  it is replaced, `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]; the
   remembered cookie files, `cookie-paths` in the same folder, with `cookie-paths.tmp`
   beside it while it is replaced (§4.2.1 "Remembered cookie files"), which holds
-  cookie-file paths only [D24-E17]. None holds a secret (no seed reaches this computer this round), and the text files hold
+  cookie-file paths only [D24-E17]; and the last save file's path, `last-save-path` in
+  the same folder, with `last-save-path.tmp` beside it while it is replaced
+  (design/SPEC_gui_save_load_v0.md §SL-8), which holds that one path. None holds a secret (no seed reaches this computer this round), and the text files hold
   role tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
   in Core's data directory.
 
