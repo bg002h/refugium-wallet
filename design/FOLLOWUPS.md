@@ -4552,6 +4552,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset follow-up (next phase touching create_round)
 - Source: design/agent-reports/whole-diff-preset-s2.md N-1 (wording)
 - Owed: create_menu.rs A4 row expects "About less than 1 hour after Mint." (reads awkwardly; pre-existing phrase builder). Wording item: also owed to mnemonic-refugium design/WORDING_REVIEW.md Part B (master list) at its next batch.
+
 ## w14s4-rw-doc-baseline
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)

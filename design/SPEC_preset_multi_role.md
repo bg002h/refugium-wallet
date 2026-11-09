@@ -607,7 +607,7 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
   Their code is §PM-12 item 7; the drafted texts go to the wording review (§PM-11).
   - A1 (`s4-spec-r1-m1-same-utc-day`, `s4-spec-r3-2`, `s4-spec-r4-6`): Mint's refusal
     reads "456 days" (at design/SPEC_w14s2_s4_create.md:687 "its date must be at least 456 days after the current block's time").
-    The check is 39,321,000 s, 455.104 days (at crates/refugium-view/src/create/run.rs:97 "SECONDARY_DATE_GAP: u64 = 39_321_000"):
+    The check is 39,321,000 s, 455.104 days (at crates/refugium-view/src/create/run.rs:109 "SECONDARY_DATE_GAP: u64 = 39_321_000"):
     every refused date is under 456 days out, and every date 456 days out passes. m1's
     other half is already in the spec (at design/SPEC_w14s2_s4_create.md:368 "past any Mint on the same UTC day").
     The Date field's "at least 455 days after Mint" stays: Mint enforces it.
