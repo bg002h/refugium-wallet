@@ -40,6 +40,8 @@ const NB_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 525,60
 const NB_BLOCKS_REFUSAL_SECONDARY: &str = "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint.";
 const NB_DATE_REFUSAL: &str =
     "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
+/// The sentence the Blocks after Mint hint adds under 4,800 blocks (§PM-13 A4).
+const NB_LOW_BLOCKS_HINT: &str = "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
 const NB_DATE_REFUSAL_SECONDARY: &str = "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint.";
 
 /// A path's id (stable while it exists, unique on the card).
@@ -518,10 +520,15 @@ impl Path {
             Field::NotBefore => match self.nb_mode {
                 NbMode::Blocks => {
                     let o = parse_whole(&self.nb).unwrap_or(0);
-                    format!(
+                    let about = format!(
                         "About {} after Mint.",
                         wait_text(u32::try_from(o).unwrap_or(u32::MAX))
-                    )
+                    );
+                    if o < 4_800 {
+                        format!("{about} {NB_LOW_BLOCKS_HINT}")
+                    } else {
+                        about
+                    }
                 }
                 NbMode::Date => NB_DATE_HINT.to_owned(),
             },
@@ -604,8 +611,13 @@ impl Path {
 
     fn wait_phrase(&self, v: u32) -> String {
         match self.unit {
-            Unit::Blocks => format!("{} blocks (about {})", commas(u64::from(v)), wait_text(v)),
-            Unit::Days => format!("{v} days"),
+            Unit::Blocks => format!(
+                "{} {} (about {})",
+                commas(u64::from(v)),
+                if v == 1 { "block" } else { "blocks" },
+                wait_text(v)
+            ),
+            Unit::Days => format!("{v} {}", if v == 1 { "day" } else { "days" }),
         }
     }
 
@@ -614,10 +626,14 @@ impl Path {
             return None;
         }
         Some(match self.nb_mode {
-            NbMode::Blocks => format!(
-                "{} blocks after Mint",
-                commas(parse_whole(&self.nb).unwrap_or(0))
-            ),
+            NbMode::Blocks => {
+                let o = parse_whole(&self.nb).unwrap_or(0);
+                format!(
+                    "{} {} after Mint",
+                    commas(o),
+                    if o == 1 { "block" } else { "blocks" }
+                )
+            }
             NbMode::Date => format!("{} (UTC)", self.nb),
         })
     }

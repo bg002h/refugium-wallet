@@ -326,11 +326,11 @@ fn s4_people_gate_order() {
     m.tick_role(b, Role::Creator, true);
     assert_eq!(
         gate(&m).as_deref(),
-        Some("Only one person can be the Creator: pick another role for Bob.")
+        Some("Only one person can be the Creator: untick Creator for Bob.")
     );
     assert_eq!(
         m.person_notices(b),
-        ["Only one person can be the Creator: pick another role for Bob."]
+        ["Only one person can be the Creator: untick Creator for Bob."]
     );
     assert_eq!(m.person_notices(a), Vec::<String>::new());
     // 5: the Creator with another role (item 5 comes after item 4).
@@ -347,7 +347,7 @@ fn s4_people_gate_order() {
     m.tick_role(b, Role::Creator, true);
     assert_eq!(
         gate(&m).as_deref(),
-        Some("Only one person can be the Creator: pick another role for Bob.")
+        Some("Only one person can be the Creator: untick Creator for Bob.")
     );
     m.tick_role(b, Role::Creator, false);
     m.tick_role(a, Role::Helper, false);
@@ -649,7 +649,7 @@ fn s4_picker_type_gating() {
     let m = &mut w.m;
     m.open_picker(w.vault);
     // Nothing ticked: heirs "tick one person", Multisig and Decaying ask for people.
-    let one_heir = "For one heir: tick one person.";
+    let one_heir = "Tick one person, an heir.";
     assert_eq!(
         m.picker_pill_reason(PathKind::PrimaryHeir).as_deref(),
         Some(one_heir)
@@ -855,6 +855,25 @@ fn s4_editor_field_refusals() {
         m.field_hint(p, Field::NotBefore).as_deref(),
         Some("About 82 days after Mint.")
     );
+    // A4: under 4,800 blocks the hint adds its sentence.
+    let low = "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
+    for (t, base, sentence) in [
+        ("4799", "About 29 days after Mint.", true),
+        ("1", "About less than 1 hour after Mint.", true),
+        ("4800", "About 30 days after Mint.", false),
+    ] {
+        m.set_field(p, Field::NotBefore, t);
+        let want = if sentence {
+            format!("{base} {low}")
+        } else {
+            base.to_owned()
+        };
+        assert_eq!(
+            m.field_hint(p, Field::NotBefore).as_deref(),
+            Some(want.as_str()),
+            "{t}"
+        );
+    }
     // Not before, Date: after today (2026-10-03) and no later than 2038-01-19.
     m.set_nb_mode(p, NbMode::Date);
     assert_eq!(m.field_text(p, Field::NotBefore), "");
@@ -1071,6 +1090,22 @@ fn s4_path_summaries() {
     assert_eq!(
         m.path_summary(two),
         "Multisig: Alice and Bob together, from 2030-05-01 (UTC), and 30 days after each deposit"
+    );
+    // A7: at 1 the phrases are singular.
+    let one = add_path(m, v, &[a, b], PathKind::Multisig);
+    m.set_wait_on(one, true);
+    m.set_field(one, Field::Wait, "1");
+    m.set_nb_on(one, true);
+    m.set_field(one, Field::NotBefore, "1");
+    assert_eq!(
+        m.path_summary(one),
+        "Multisig: Alice and Bob together, from 1 block after Mint, and 1 block (about less than 1 hour) after each deposit"
+    );
+    m.set_path_unit(one, Unit::Days);
+    m.set_field(one, Field::Wait, "1");
+    assert_eq!(
+        m.path_summary(one),
+        "Multisig: Alice and Bob together, from 1 block after Mint, and 1 day after each deposit"
     );
     // Decaying: "<k0> of <names> <when0>, then <k1> of them once a coin has waited <w1>".
     let dp = add_path(m, v, &[a, b, d], PathKind::Decaying);
@@ -1320,18 +1355,24 @@ fn slot_table_notice_legs() {
     let (b, v) = (w.bob, w.vault);
     let m = &mut w.m;
     m.set_level(Level::Advanced);
+    let keep = add_path(m, v, &[w.alice], PathKind::Multisig);
+    set_wait(m, keep, "1000");
     add_path(m, v, &[b], PathKind::PrimaryHeir);
     m.remove_person(b);
     assert_eq!(m.plane_notices(), notice);
     m.set_refuge_classic(v, true);
+    assert!(m.refuge_classic(v));
     assert!(m.plane_notices().is_empty(), "the pill is a step 3 change");
     let mut w = world();
     let (b, v) = (w.bob, w.vault);
     let m = &mut w.m;
     m.set_level(Level::Advanced);
+    let keep = add_path(m, v, &[w.alice], PathKind::Multisig);
+    set_wait(m, keep, "1000");
     m.set_refuge_classic(v, true);
     add_path(m, v, &[b], PathKind::PrimaryHeir);
     m.remove_person(b);
+    assert!(m.refuge_classic(v), "the refuge keeps a lock");
     assert_eq!(m.plane_notices(), notice);
     m.set_level(Level::Guided);
     assert!(!m.refuge_classic(v));
@@ -2083,17 +2124,21 @@ template wsh(pk(@0))\nslots none\nname Vault";
     assert_eq!(m.shapes_text(G4_TIP).trim_end_matches('\n'), want);
     // Advanced's Slot table: classic writes `slots classic`.
     m.set_level(Level::Advanced);
+    // A2: a refuge with no lock cannot be classic; one with a lock can.
     m.set_refuge_classic(r4, true);
-    assert!(m.refuge_classic(r4) && !m.refuge_classic(r1));
+    assert!(!m.refuge_classic(r4), "r4 has no lock");
+    m.set_refuge_classic(r1, true);
+    assert!(m.refuge_classic(r1) && !m.refuge_classic(r4));
     let text = m.shapes_text(G4_TIP);
-    assert!(text.contains("slots classic\nname Vault"));
+    assert!(text.contains("slots classic\ndelta-blocks 52560\nname Everyday"));
     assert_eq!(text.matches("slots classic").count(), 1);
     // Advanced to Guided and back: the Slot table is none (architect
     // s4-build-choices-4 Q3.2). The switch clearing a Minted card cannot be seen yet: a
     // Build my own model has no seat to key until step 4 is built (round h report).
     let (mut m, a) = alice_only();
     let v = m.add_refuge(Band::Vault).unwrap();
-    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let lp = add_path(&mut m, v, &[a], PathKind::Multisig);
+    set_wait(&mut m, lp, "1000");
     letters(&mut m, &[(creator_seed(a), 'B')]);
     m.set_level(Level::Advanced);
     m.set_refuge_classic(v, true);
@@ -2972,7 +3017,7 @@ fn gate_limit_legs() {
     assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
     let last = person(&mut m, "C15", &[Role::Cosigner]);
     add_path(&mut m, v, &[last], PathKind::Multisig);
-    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2.";
+    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -2983,7 +3028,27 @@ fn gate_limit_legs() {
     set_wait(&mut m, em, "61215");
     let items = m.refuges_gate_items();
     assert!(
-        items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2, or remove every emergency key path."),
+        items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer."),
+        "{items:?}"
+    );
+    // A12: the emergency key remedy only at 17 seeds, with the Creator's emergency key.
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for i in 0..14 {
+        let c = person(&mut m, &format!("E{i}"), &[Role::Cosigner]);
+        add_path(&mut m, v, &[c], PathKind::Multisig);
+    }
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    set_wait(&mut m, em, "61215");
+    assert_eq!(m.build_seeds().len(), 16);
+    assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
+    let last = person(&mut m, "E14", &[Role::Cosigner]);
+    add_path(&mut m, v, &[last], PathKind::Multisig);
+    assert_eq!(m.build_seeds().len(), 17);
+    let items = m.refuges_gate_items();
+    assert!(
+        items.iter().any(|i| i.n == 10 && i.text == "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer, or remove every emergency key path."),
         "{items:?}"
     );
     // Item 13: row S4-M22's refuge (33 seats) and not row S4-M22b's (32), nor two
@@ -3023,7 +3088,7 @@ fn gate_limit_legs() {
     let it = item13(&m).expect("33 seats");
     assert_eq!(
         it.text,
-        "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2."
+        "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
     );
     assert!(it.refuge.is_none());
     placed(&m, 13);
@@ -3043,8 +3108,11 @@ fn gate_limit_legs() {
     let (mut m, a) = alice_only();
     let e1 = m.add_refuge(Band::Everyday).unwrap();
     let e2 = m.add_refuge(Band::Everyday).unwrap();
-    add_path(&mut m, e1, &[a], PathKind::Multisig);
-    add_path(&mut m, e2, &[a], PathKind::Multisig);
+    // Each has a lock, so classic can be chosen (A2).
+    let p1 = add_path(&mut m, e1, &[a], PathKind::Multisig);
+    set_wait(&mut m, p1, "1000");
+    let p2 = add_path(&mut m, e2, &[a], PathKind::Multisig);
+    set_wait(&mut m, p2, "1000");
     placed(&m, 11);
     let name1 = m.refuge_name(e1);
     let name2 = m.refuge_name(e2);
@@ -3117,8 +3185,9 @@ fn s4p_page_intros_and_statuses() {
     let (alice, bob, carol, dan, v) = (w.alice, w.bob, w.carol, w.dan, w.vault);
     let m = &mut w.m;
     assert!(
-        m.page_intro(2)
-            .starts_with("Add everyone who will hold a key, starting with yourself")
+        m.page_intro(2).starts_with(
+            "Add everyone who will hold a key or be an executor, starting with yourself"
+        )
     );
     assert!(
         m.page_intro(3)
@@ -3462,7 +3531,7 @@ fn mint_now(m: &mut CreateModel, api: &dyn CreateApi) {
 #[test]
 fn s4_secondary_date_mint_refusal() {
     let now = 1_788_264_000;
-    const TEXT: &str = "Spending path 2 of Vault: its date must be at least 455 days after the current block's time. Pick a later date at step 3.";
+    const TEXT: &str = "Spending path 2 of Vault: its date must be at least 456 days after the current block's time. Pick a later date at step 3.";
     let run = |median: u64| {
         let mut m = bmo();
         m.set_now(now);
@@ -5273,7 +5342,7 @@ fn s5p_too_many_seeds() {
     let h2 = person(&mut m, "H2", &[Role::Heir]);
     add_path(&mut m, v, &[h2], PathKind::SecondaryHeir);
     assert_eq!(m.build_seeds().len(), 17);
-    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2.";
+    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -5721,6 +5790,115 @@ fn s5p_no_bitbox_line() {
         assert!(b.record.is_some());
         assert!(!format!("{b:?}").contains("BitBox02"), "{b:?}");
     }
+}
+
+// ---- Preset G2: the S4 Minors (PM-13 A2, A15) ---------------------------------
+
+#[test]
+fn pm_s4_classic_needs_lock() {
+    const A2: &str =
+        "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    m.set_level(Level::Advanced);
+    // A refuge with no path, then one whose only path has neither box ticked.
+    assert_eq!(m.refuge_classic_reason(v), Some(A2));
+    assert_eq!(refugium_view::create::menu::CLASSIC_NEEDS_LOCK, A2);
+    let p = add_path(&mut m, v, &[a], PathKind::Multisig);
+    assert_eq!(m.refuge_classic_reason(v), Some(A2));
+    // A click on the disabled pill is ignored.
+    m.set_refuge_classic(v, true);
+    assert!(!m.refuge_classic(v));
+    // An unknown refuge has no reason.
+    let gone = m.add_refuge(Band::Middle).unwrap();
+    m.remove_refuge(gone);
+    assert_eq!(m.refuge_classic_reason(gone), None);
+    // Ticking a wait box enables it, whatever the field holds.
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "");
+    assert_eq!(m.refuge_classic_reason(v), None);
+    m.set_refuge_classic(v, true);
+    assert!(m.refuge_classic(v));
+    // Switching Waits counted in, or emptying the wait field, keeps classic.
+    m.set_path_unit(p, Unit::Days);
+    assert!(m.refuge_classic(v));
+    m.set_field(p, Field::Wait, "30");
+    m.set_field(p, Field::Wait, "");
+    assert!(m.refuge_classic(v));
+    // Unticking the last box makes the pill none, a step 3 change.
+    m.set_wait_on(p, false);
+    assert_eq!(m.refuge_classic_reason(v), Some(A2));
+    assert!(!m.refuge_classic(v));
+    assert!(m.plane_notices().is_empty());
+    // A Not before counts; so does a Decaying multisig, a Primary heir and a Secondary heir.
+    m.set_nb_on(p, true);
+    assert_eq!(m.refuge_classic_reason(v), None);
+    m.set_nb_on(p, false);
+    for kind in [
+        PathKind::PrimaryHeir,
+        PathKind::SecondaryHeir,
+        PathKind::Decaying,
+    ] {
+        let h = person(&mut m, "Hal", &[Role::Heir, Role::Cosigner]);
+        let r = m.add_refuge(Band::Everyday).unwrap();
+        let who: Vec<RowId> = if kind == PathKind::Decaying {
+            vec![a, h]
+        } else {
+            vec![h]
+        };
+        add_path(&mut m, r, &who, kind);
+        assert_eq!(m.refuge_classic_reason(r), None, "{kind:?}");
+    }
+    // Removing the last lock's path, and a person who held it, also makes it none.
+    let (mut m, a) = alice_only();
+    let h = person(&mut m, "Hal", &[Role::Heir]);
+    let r = m.add_refuge(Band::Vault).unwrap();
+    m.set_level(Level::Advanced);
+    add_path(&mut m, r, &[a], PathKind::Multisig);
+    let hp = add_path(&mut m, r, &[h], PathKind::PrimaryHeir);
+    m.set_refuge_classic(r, true);
+    assert!(m.refuge_classic(r));
+    m.remove_path(hp);
+    assert!(!m.refuge_classic(r));
+    let hp = add_path(&mut m, r, &[h], PathKind::PrimaryHeir);
+    m.set_refuge_classic(r, true);
+    assert!(m.refuge_classic(r));
+    m.remove_person(h);
+    assert!(!m.refuge_classic(r));
+    let _ = hp;
+    assert!(!m.shapes_text(G4_TIP).contains("slots classic"));
+}
+
+#[test]
+fn pm_s4_picker_reason_lines() {
+    let mut w = world();
+    let (a, b) = (w.alice, w.bob);
+    let m = &mut w.m;
+    m.open_picker(w.vault);
+    assert_eq!(
+        m.picker_reason_lines(),
+        [
+            "Primary heir and Secondary heir: Tick one person, an heir.",
+            "Multisig: Tick at least one person.",
+            "Decaying multisig: Tick at least two people.",
+            "Emergency key: For you alone: tick only Alice.",
+        ]
+    );
+    m.picker_tick(b, true);
+    assert_eq!(
+        m.picker_reason_lines(),
+        [
+            "Decaying multisig: Tick at least two people.",
+            "Emergency key: For you alone: tick only Alice.",
+        ]
+    );
+    assert_eq!(m.picker_pill_reason(PathKind::PrimaryHeir).as_deref(), None);
+    m.picker_tick(b, false);
+    assert_eq!(
+        m.picker_pill_reason(PathKind::PrimaryHeir).as_deref(),
+        Some("Tick one person, an heir.")
+    );
+    let _ = a;
 }
 
 // ---- S6: backup kits (Build my own's step 6) ---------------------------------------
@@ -6304,13 +6482,13 @@ fn s6_closing_line() {
     let mut p = CreateModel::new();
     assert!(p.choose_preset("owner-heir"));
     let a = p.participants()[0];
-    p.set_role(a, Role::Creator);
+    p.tick_row_role(a, Role::Creator, true);
     p.set_name(a, "Ann");
-    p.toggle_kit_letter(a, 'B');
+    p.toggle_kit_letter(a, Role::Creator, 'B');
     let b = p.add_participant();
-    p.set_role(b, Role::Heir);
+    p.tick_row_role(b, Role::Heir, true);
     p.set_name(b, "Ben");
-    p.toggle_kit_letter(b, 'P');
+    p.toggle_kit_letter(b, Role::Heir, 'P');
     assert!(p.choose_seat_seed(0, 'B'));
     assert!(p.choose_seat_seed(1, 'P'));
     ready(&mut p);
@@ -6401,13 +6579,13 @@ fn s6_whole_save_saved_state() {
     let mut p = CreateModel::new();
     assert!(p.choose_preset("owner-heir"));
     let a = p.participants()[0];
-    p.set_role(a, Role::Creator);
+    p.tick_row_role(a, Role::Creator, true);
     p.set_name(a, "Ann");
-    p.toggle_kit_letter(a, 'B');
+    p.toggle_kit_letter(a, Role::Creator, 'B');
     let b = p.add_participant();
-    p.set_role(b, Role::Heir);
+    p.tick_row_role(b, Role::Heir, true);
     p.set_name(b, "Ben");
-    p.toggle_kit_letter(b, 'P');
+    p.toggle_kit_letter(b, Role::Heir, 'P');
     assert!(p.choose_seat_seed(0, 'B'));
     assert!(p.choose_seat_seed(1, 'P'));
     ready(&mut p);

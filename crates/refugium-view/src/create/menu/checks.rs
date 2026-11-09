@@ -357,8 +357,8 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         v.push(item(
             10,
             format!(
-                "This card needs {n} seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2{}.",
-                if emergency {
+                "This card needs {n} seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer{}.",
+                if emergency && n == 17 {
                     ", or remove every emergency key path"
                 } else {
                     ""
@@ -408,7 +408,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         v.push(item(
             13,
             format!(
-                "This card needs {seats_n} seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2."
+                "This card needs {seats_n} seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
             ),
             None,
             None,

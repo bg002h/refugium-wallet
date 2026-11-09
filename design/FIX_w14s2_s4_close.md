@@ -997,7 +997,7 @@ diff --git a/crates/mr-gui/tests/create_round_behaviour.rs b/crates/mr-gui/tests
 
 ## 7. RED rows
 
-Each row's command runs from the tree root, in the `nix develop .#` devShell. The gate runs each one as printed. "RED tree" is main plus the T and R blocks, with no D block. "Proof tree" is main plus every block. A plant is a one-line edit the gate makes and then reverts.
+Each row's command runs from the tree root, in the `nix develop .#` devShell. The gate runs each one as printed.
 
 "RED tree" is main plus the T and R blocks, with no D block. "Proof tree" is main plus every block. A plant is a one-line `sed -i` edit that the gate makes and then reverts:
 
