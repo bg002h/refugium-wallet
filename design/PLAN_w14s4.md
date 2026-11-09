@@ -55,11 +55,11 @@ These bind as the spec does.
 | A2 | mr | GREEN: move the items of S4-1 to `mr_codec::app::root`, add the two functions, mr-cli calls them, and lists input P as root fixture FGP (PE-2) | the row passes; whole mr suite passes unchanged |
 | A3 | mr | byte-identity, docs, FOLLOWUPS: rerun the spec gate with `MR_BUILD_REV`; TRACE row; API inventory line; S4-E5 and `w14s4-note-errata` entries in mr FOLLOWUPS; the four older plan gates' doc step gets `-D warnings` (closes mr `plan-gate-cargo-doc-warnings`) | gate rows A-1 to A-7, A-H pass; `grep` of `app/root.rs` shows no file function; each older gate's doc line fails on a planted `<n>` |
 | A4 | mr | full CI locally, mutation gate, PR; coordinator merges | merge commit named |
-| B0 | rw | pin bump: `mr-codec` rev, `Cargo.lock`, `[patch]` miniscript equal to mr's, comment S4-E6; errata PE-1 and PE-2 on the spec | build still passes without `sitting` |
-| B1 | rw | `sitting` feature, `build.rs` switch, `ui/sitting.slint`, `texts.rs`, `sitting_build.rs` rows, `scripts/sitting-feature-check.sh` and its `--self-test`, CI edits (the `.github` change is inside this reviewed PR) | rows of group B1 RED then GREEN; the check fails once on a scratch `default = ["sitting"]` |
+| B0 | rw | pin bump: `mr-codec` rev, `Cargo.lock`, `[patch]` miniscript equal to mr's, comment S4-E6; errata PE-1, PE-2 and PE-3 on the spec; mr's new `CreateRequest` field in `create_request_fields_exhaustive` and SPEC_ui §8.3 (PE-4) | build still passes without `sitting` |
+| B1 | rw | `sitting` feature, `build.rs` switch, `ui/sitting.slint`, `texts.rs`, `sitting_build.rs` rows, `scripts/sitting-feature-check.sh` and its `--self-test`, CI edits (the `.github` change is inside this reviewed PR) | rows of group B1 RED then GREEN (`w14s4_sitting_binary_has_sitting_texts`: GREEN at B4, see B1); the check fails once on a scratch `default = ["sitting"]` |
 | B2 | rw | file layer and the root cores (`sitting_root.rs` rows) | group B2 rows RED then GREEN |
 | B3 | rw | the Sitting start: places, flock, dev/inode, removal on return, core wait, launcher wait | group B3 rows RED then GREEN |
-| B4 | rw | S3 on screen (`sitting_screen.rs` rows), paste test | group B4 rows RED then GREEN |
+| B4 | rw | S3 on screen (`sitting_screen.rs` rows), paste test | group B4 rows RED then GREEN; `w14s4_sitting_binary_has_sitting_texts` passes |
 | B5 | rw | words view and close-asks | group B5 rows RED then GREEN |
 | B6 | rw | errata S4-E7, S4-E8 in the plan and UI docs, WORDING pointer, catalog | check lines show the new text |
 | B7 | rw | full CI, mutation gate with `--features sitting`, PR | gate `green` mode passes |
@@ -98,7 +98,9 @@ not product text.
   T5, T10 and T23 are `mr_codec::app::root::{NONE_WARNING, TOSS_RULE, ENGRAVE}`, T13 is
   `mr_codec::error::T22_ROOT_FORM`, T14 is `screen_fingerprint_line`'s line, T21 and T22 are
   `plate_letters_line`'s, T24 is `mr_codec::error::destroy_line()`, and R1 to R9 are the
-  `mr_codec::Error` the core returns, shown as S4-7 and S4-8 say.
+  `mr_codec::Error` the core returns, shown as S4-7 and S4-8 say. The Sitting window gets every S4 text from
+  Rust (these consts and mr-codec's), through `SittingBridge` or `SittingWindow` properties; no Sitting
+  `.slint` file (`ui/sitting.slint`, `ui/sitting/*.slint`) holds an S4 text as a literal.
 - The mr-gui `Io` (r1-m2, r3-m1): no new `Io` impl. The root core builds
   `mr_codec::app::io::ScriptedIo::new(<first>\n<second>\n)` from a `Zeroizing<String>` and reads its
   `stderr()` for the T13 line. `ask_root_passphrase(io, 1, X3 line 1, X3 line 2)` takes S4-X3's two lines
@@ -131,6 +133,70 @@ not product text.
   not document the crate (a cargo error such as an unknown feature). mr-gui, the crate this stage edits,
   is documented with `--features sitting` and its base is 0: B1 fixes its two base errors. The doc gate
   for mr's Part A is plain `-D warnings` and must be clean.
+- Every name below is fixed; any name NOT listed here and not used by a row (a private item, a field, a Slint
+  sub-component or a bridge property no test reads, an extra `ui/sitting/*.slint` file imported by `ui/sitting.slint`)
+  is the builder's choice and is not a STOP.
+- `sitting/mod.rs`: `pub mod texts; pub mod files; pub mod root; pub mod dir; pub mod screen;`,
+  `pub fn run() -> std::process::ExitCode` (called by `child::run_ui_child` after `select_backend`, under
+  `#[cfg(feature = "sitting")]`; it is `run_with(&dir::default_places(std::env::var_os("XDG_RUNTIME_DIR").as_deref()), ..)`
+  whose body makes the `SittingWindow`, calls `screen::open`, `arm_first_frame_signal(&window, true)` and runs it), and
+  `pub fn run_with(places: &[PathBuf], body: impl FnOnce(&Result<dir::Sitting, dir::StartError>) -> ExitCode) -> ExitCode`
+  (after `body` returns, an `Ok` sitting's directory goes through `dir::remove_when_idle`; then the lock drops). The
+  removal row passes `ExitCode::SUCCESS` and `ExitCode::from(3)` (child.rs's private `START_FAILED`, unchanged).
+- `texts.rs` also holds `pub const NOT_LETTERS: &str = "not a list of letters";` (S4-12's reason; the gate's
+  texts check ignores extra consts).
+- `files.rs`: `pub enum Part { Letters, Draws, Passphrase, Words }` (`Copy`, `Ord` in that order);
+  `impl Part { pub fn path(self, dir: &Path) -> PathBuf }` (`in/root-1.letters`, `in/root-1.draws`,
+  `in/root-1.passphrase`, `out/root-1.words`); `pub fn write_part(dir: &Path, part: Part, text: &str) -> Result<(), FileError>`
+  (0600, truncated, whole); `pub fn read_part(dir: &Path, part: Part) -> Result<Zeroizing<String>, FileError>`;
+  `pub fn delete_from(dir: &Path, part: Part)` (that part's file and every later one; a missing file is no error);
+  `pub fn letters_text(mask: u16) -> String` (`none\n` for 0, else the set letters B … P joined by `,`, then `\n`);
+  `pub fn letters_mask(text: &str) -> Result<u16, NotLetters>` (exactly one final LF and no other LF; before it,
+  `none` gives 0, or a `,`-list whose every item is one byte `B`..=`P` gives `mask_of_letters` of the items; else
+  `Err`); `pub struct NotLetters;` (`Display` = `texts::NOT_LETTERS`); `pub enum FileError { Write { path: PathBuf,
+  reason: String }, Read { path: PathBuf, reason: String } }` whose `Display` is S4-T25's / S4-T27's form with
+  `path.display()` (the reason is the `io::Error`'s text, or `NOT_LETTERS`).
+- `root.rs` (the cores; each takes the sitting directory as `dir: &Path`):
+  `pub struct LetterTicks { pub letters: [bool; 15], pub none: bool }` (`letters[0]` is B … `letters[14]` P);
+  `pub struct Refusal { pub line: String, pub clear: bool }` (`clear`: the screen clears the part's field(s));
+  `pub fn letters_next(dir, ticks: &LetterTicks) -> Result<u16, Refusal>` (S4-T6/T7 unwritten; else writes
+  `letters_text(mask)` and returns the mask; a write failure is S4-T25 and `delete_from(dir, Part::Draws)`);
+  `pub fn draws_next(dir, draws: &str) -> Result<(), Refusal>` (writes the draws file, adding LF when missing;
+  failure as above with `Part::Passphrase`); `pub fn draws_core(dir, source: mr_codec::root::Source) -> Result<(), Refusal>`
+  (worker; reads letters through `letters_mask` and draws, calls `root_from_draws`; any refusal, read failure included,
+  does `delete_from(dir, Part::Draws)`; `clear` only for `RootDrawsNotMixed` and `RootPublished`);
+  `pub struct Asked { pub passphrase: Zeroizing<String>, pub t13: Option<String> }`;
+  `pub fn passphrase_next(dir, first: &str, again: &str) -> Result<Asked, Refusal>` (UI thread: `ScriptedIo`,
+  `ask_root_passphrase(io, 1, X3 line 1, X3 line 2)`; S4-R9 is `clear: true` and `delete_from(dir, Part::Passphrase)`; on a
+  match writes the passphrase file, failure as above with `Part::Words`);
+  `pub enum RootOutcome { Made(RootMade), Refused(Refusal), Dropped }`, `pub struct RootMade { pub fingerprint: String }`;
+  `pub fn root_core(dir, source: Source, still_current: &dyn Fn() -> bool) -> RootOutcome` (worker; reads the three
+  files; a read failure is S4-T27 and `delete_from(dir, Part::Passphrase)`; `still_current()` false → `Dropped`, no
+  write; a words write failure is S4-T25 and `delete_from(dir, Part::Words)`);
+  `pub struct WordsView { pub words: Zeroizing<Vec<String>>, pub plate_line: String }`;
+  `pub fn words_view(dir) -> Result<WordsView, String>` (the `Err` is the S4-T27 line).
+- `dir.rs`: `CoreCount` is `#[derive(Clone, Default)]` with `pub fn new() -> CoreCount` and the plan's
+  `pub fn spawn<T, W, D>(&self, work: W, done: D) -> Result<(), worker::WorkerError>` (bounds as `worker::spawn_blocking`)
+  and `pub fn wait_idle(&self)`; `pub fn remove_when_idle(cores: &CoreCount, path: &Path) -> std::io::Result<()>`;
+  `pub struct Sitting` (private fields: path, the locked `File`, a `CoreCount`) with `pub fn path(&self) -> &Path` and
+  `pub fn cores(&self) -> &CoreCount`; `pub enum StartError { InUse(PathBuf), AllFailed(Vec<(PathBuf, std::io::Error)>) }`
+  with `pub fn lines(&self) -> Vec<String>` (S4-T32 once, or S4-T31 once per place, `<path>` = `path.display()`);
+  a place that fails with no OS error (a symlink or file there, the dev/inode check) carries
+  `std::io::Error::from(std::io::ErrorKind::AlreadyExists)`; `pub fn default_places(xdg_runtime_dir: Option<&std::ffi::OsStr>)
+  -> Vec<PathBuf>` (`/run/refugium-sitting`, then `<xdg>/refugium-sitting` when absolute);
+  `pub fn start_with(places: &[PathBuf], hook: &mut dyn FnMut(&Path)) -> Result<Sitting, StartError>` (`hook(place)`
+  after each lock, before the dev/inode check); `start(places)` is `start_with(places, &mut |_| {})`.
+- `screen.rs`: `pub type CoreGate = std::sync::Arc<dyn Fn() + Send + Sync>;` (called on the worker at the start of
+  `draws_core`'s and `root_core`'s work: a test blocks it to hold a core);
+  `pub fn open(window: &SittingWindow, start: &Result<dir::Sitting, dir::StartError>)` and
+  `pub fn open_with(window: &SittingWindow, start: &Result<dir::Sitting, dir::StartError>, gate: CoreGate)` (`Err`: the
+  window shows `lines()` only; `open` uses a no-op gate).
+- `ui/sitting.slint` (via `mr_gui::ui`): `export component SittingWindow inherits Window`; `export global SittingBridge`
+  with `in-out property <int> cores-pending` (raised on the UI thread before each `CoreCount::spawn`, lowered in that
+  core's `done`, a dropped result included; the tests' `settle` waits for 0; a part's Next is disabled while its core
+  is pending). Element ids declared directly in `SittingWindow`: `letters-next`, `draws-next`, `passphrase-next`
+  (tests: `ElementHandle::find_by_element_id(&w, "SittingWindow::draws-next")`). Every other control is found by its
+  accessible label (S4-5 L224-L226); `_draws_field_unguarded` asserts no element of type `GuardedField` in the window.
 
 ## Deferred minors: disposition (every `w14s4-` follow-up)
 
@@ -249,7 +315,7 @@ FILTER B3 mr-gui sitting_root sitting w14s4_sitting_dir_start w14s4_sitting_dir_
 FILTER B4 mr-gui sitting_screen sitting w14s4_s3_checklist_boxes w14s4_s3_order_on_screen w14s4_s3_none_warning_on_tick w14s4_s3_toss_rule_pills_only w14s4_s3_draws_field_unguarded w14s4_s3_refusal_keeps_or_clears w14s4_s3_passphrase_mismatch w14s4_s3_change_drops_results w14s4_slint_paste_space
 FILTER B5 mr-gui sitting_screen sitting w14s4_words_view_rows w14s4_close_asks
 
-Existing tests that change: none (S4-17). `CHANGE` lines: none; the checker fails if one appears.
+Existing tests that change: none from the Sitting (S4-17); the rev bump changes one, `create_request_fields_exhaustive` (B0, PE-4). `CHANGE` lines: none (they list Sitting changes); the checker fails if one appears.
 
 **Common to every Part B RED:** the RED commit adds the test file(s) and stubs whose bodies are
 `unimplemented!()` (the `sitting` module tree, the screen's `open`), so a row panics "not implemented" at its
@@ -301,13 +367,29 @@ row exists to catch.
   "Pinned by git rev to mnemonic-refugium master <short sha> (<PR>)." line. The gate (`build` mode) checks
   the rev is a commit that contains `08b6ccb7` and that no `mr-codec` `features` key appears in any manifest.
 - PE-1 is applied here to the spec (S4-3 and S4-22): the RED command becomes the `codec_tests` form, and
-  S4-3's RED state names the `tests/all.rs` line (without it the file is not compiled and nothing fails). PE-2 names the root fixture A2 adds (S4-3).
+  S4-3's RED state names the `tests/all.rs` line (without it the file is not compiled and nothing fails). PE-2 names the root fixture A2 adds (S4-3). PE-3 records Part A's doc-comment amendment to `mask_of_letters` (S4-1; mr FOLLOWUPS `w14s4-partA-mask-domain-erratum`, source mr `design/agent-reports/whole-diff-w14s4-partA-s1.md` I1).
+- PE-4: mr's `CreateRequest` gained `accept_grown_cosigner` between 93643997 and 32dab049 (mr-codec `app/request.rs`
+  L57-L58; 73 fields become 74). The wallet leaves it at its default, `false`: mr reads it only in
+  `rootrun::grown_guards`, which runs only when `root` is non-empty (mr-codec `app/create.rs` L1689, L2141, L2234),
+  and the wallet never sets `root` (SPEC_ui §8.3). `crates/refugium-view/tests/create_round.rs`
+  `create_request_fields_exhaustive` destructures `accept_grown_cosigner` after `root_first_card` and, after the
+  `root_first_card` assert, asserts `assert_eq!(*accept_grown_cosigner, d.accept_grown_cosigner, "{case}");` and
+  `assert!(!*accept_grown_cosigner, "{case}");`. SPEC_ui §8.3 "Fields left at their default this round":
+  `` `root_first_card`, `root_letters`, `` becomes `` `root_first_card`, `accept_grown_cosigner`, `root_letters`, ``
+  and `names all 73 of` becomes `names all 74 of`.
 
 ### B1: the feature and the build rows (S4-4, S4-16)
 
-- `w14s4_sitting_binary_has_sitting_texts`. As S4-17. RED: `cargo nextest run --locked -p mr-gui --features
+- `w14s4_sitting_binary_has_sitting_texts`. As S4-17. Leg: no Sitting `.slint` file (`ui/sitting.slint`,
+  `ui/sitting/*.slint`) holds S4-T2 or S4-T10. RED: `cargo nextest run --locked -p mr-gui --features
   sitting --test sitting_build -E 'test(=w14s4_sitting_binary_has_sitting_texts)' -j 8` fails at cargo (no
-  such feature). Catches: a `sitting = []` with no `build.rs` switch (the binary then holds no S4-T2).
+  such feature). It is the one B1 row that is not GREEN at B1: no B1 code reaches `texts::T2` or `TOSS_RULE`,
+  so the linker drops both and the same command fails with `the sitting binary lacks S4-T2` (B1's GREEN
+  commit message pastes that run). It turns GREEN at B4's GREEN commit, the first whose `main` reaches both
+  (B3's `run_ui_child` Sitting branch calls `sitting::run`; B4's `screen::open` sets the heading from
+  `texts::T2` and the pills' rule from `TOSS_RULE`); B4's GREEN commit message pastes it passing. Until then
+  the Linux job's `--features sitting` nextest fails on this row only. Catches: a Sitting window whose texts
+  the binary never reaches (the scan finds no S4-T2), and either text copied as a `.slint` literal (the leg).
 - `w14s4_online_binary_lacks_sitting_texts`. GREEN-only (it passes before the feature exists: the online
   binary never held the texts). Its named mutant: `std::hint::black_box(mr_codec::app::root::TOSS_RULE);` planted as the
   first statement of `child::run_ui_child` makes the online binary hold S4-T10 and the row fails
@@ -346,9 +428,16 @@ row exists to catch.
   the letters Next with `in/root-1.letters` a directory (unwritable): S4-T25 is the refusal, nothing
   accepted, and `in/root-1.draws`, `in/root-1.passphrase`, `out/root-1.words` are deleted, no result.
   Catches: a write failure that keeps the old later files.
-- `w14s4_damaged_letters_file` (r3-i1). `in/root-1.letters` holding empty, `x`, `B;D`, `A` and `B,,D`: each
-  gives S4-T27's form with "not a list of letters", never mask 0; `none` gives 0. Catches: empty file read
-  as `none`.
+- `w14s4_damaged_letters_file` (r3-i1; mr `w14s4-partA-mask-domain-erratum`). Leg 1, through `root::draws_core(dir, Source::Pills)`
+  with a valid `in/root-1.draws` (input P): `in/root-1.letters` holding each of empty, `x\n`, `B;D\n`, `A\n`, `B,,D\n`,
+  `b,d\n`, `None\n`, `BX\n`, `1\n`, `none,B\n`, `B,none\n`, `B,D\r\n`, `B,D` (no final LF) and `B,D\n\n` gives
+  `Err(Refusal { line: "could not read <dir>/in/root-1.letters: not a list of letters", clear: false })` (S4-T27's form,
+  `<dir>` the temp directory), never `Ok`, and `in/root-1.draws` does not exist afterwards. Leg 2, `files::letters_mask`
+  alone: each text of leg 1 is `Err(NotLetters)`; `none\n` is `Ok(0)`; `B,D\n`, `D,B\n` and `B,B,D\n` are `Ok(0x5000)`;
+  `P\n` is `Ok(0x0001)`; and `letters_mask(&letters_text(m)) == Ok(m)` for every `m` in `0..=0x7fff`. RED: not
+  implemented. Catches: an empty file read as `none`; items passed to `mr_codec::app::root::mask_of_letters` unchecked
+  (`x` and `b,d` give mask 0, `None` N's bit, `BX` B's, `1` a panic); a first-byte-only or case-blind check; a reader that
+  accepts a file without its final LF.
 
 ### B3: the start (S4-4 The start, S4-12 Where and Removal)
 
@@ -420,13 +509,15 @@ ERRATUM S4-E7 B6 the IMPLEMENTATION_PLAN edits
 ERRATUM S4-E8 B6 SPEC_ui section 10.3
 ERRATUM S4-E9 A3 the pointer entry
 
-PE-1 and PE-2 are this plan's errata against the spec (applied in B0):
+PE-1 to PE-4 are this plan's errata against the spec (applied in B0):
 
 EDIT PE-1 :: cargo nextest run --locked -p mr-codec --test w14s4_root_texts :: cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'
 EDIT PE-1 :: at 08b6ccb7 with the new test file only, :: at 08b6ccb7 with the new test file and its `#[path]` line in `tests/all.rs` only,
 EDIT PE-2 :: **New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`): :: **New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`; it holds input P, so Part A lists input P in mr's `crates/mr-cli/tests/root_fixtures/mod.rs` as fixture input `FGP`, in `FIXTURE_INPUTS` and `TEST_FIXTURE_TAILS`, or mr's published-root scan `fi_root_scan_every_letter_a_phrase_is_listed` fails; no test function changes):
+EDIT PE-3 :: u16") | body unchanged | :: u16") | body unchanged; Part A's fold extended its doc comment with its input domain (erratum PE-3: each item must be exactly one of "B" … "P" or "none", which it does not check: any other item adds no bit, adds the bit of its first byte, or panics), so mr-gui reaches it only through `sitting::files::letters_mask` (§S4-12) |
+EDIT PE-4 :: **Existing tests that change:** none. Without `sitting` the app is unchanged (§S4-4), and :: **Existing tests that change:** one, from the rev bump (§S4-4), not from the Sitting: mr's `CreateRequest` gained `accept_grown_cosigner`, so refugium-view's `create_request_fields_exhaustive` destructures it and checks it is left at its default, `false` (erratum PE-4). Without `sitting` the app is unchanged (§S4-4), and
 
-Tests that change: none.
+Tests that change: one, PE-4's `create_request_fields_exhaustive` (B0).
 
 ## Coverage map
 

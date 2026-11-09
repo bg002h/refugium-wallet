@@ -72,7 +72,7 @@ does not change.
 | `pub const NONE_WARNING: &str` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L29 "const NONE_WARNING: &str") | unchanged: S4-T5 |
 | `pub const TOSS_RULE: &str` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L32 "const TOSS_RULE: &str") | unchanged: S4-T10 |
 | `pub const ENGRAVE: &str` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L35 "const ENGRAVE: &str") | unchanged: S4-T23 |
-| `pub fn mask_of_letters(letters: &[String]) -> u16` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L63 "pub fn mask_of_letters(letters: &[String]) -> u16") | body unchanged |
+| `pub fn mask_of_letters(letters: &[String]) -> u16` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L63 "pub fn mask_of_letters(letters: &[String]) -> u16") | body unchanged; Part A's fold extended its doc comment with its input domain (erratum PE-3: each item must be exactly one of "B" … "P" or "none", which it does not check: any other item adds no bit, adds the bit of its first byte, or panics), so mr-gui reaches it only through `sitting::files::letters_mask` (§S4-12) |
 | `pub fn mask_letters(mask: u16) -> String` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L73 "pub fn mask_letters(mask: u16) -> String") | body unchanged (it calls `mr_codec::header::letter_char` and `mr_codec::seeds::and_list`, both pub) |
 | `pub fn plate_letters_line(mask: u16) -> String` (new) | the two G14 lines, (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L138-L142 "if none {") | `mask == 0`: the none form, S4-T22, exactly; otherwise `format!` of the letters form with `mask_letters(mask)` in place of the list, exactly as L141 (S4-T21 for `0x5000`) |
 | `pub fn screen_fingerprint_line(entropy: &[u8; 32], passphrase: &str) -> Result<String, mr_codec::Error>` (new) | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L131-L135 "let fp = root_master(&entropy, &pass)?.fingerprint(&Secp256k1::new());") | `root_master(entropy, passphrase)?`'s fingerprint, formatted exactly as L134 (S4-T14 for row A-1); the error is `root_master`'s |
@@ -1075,7 +1075,7 @@ old cargo tree -e features -p mr-gui
 
 ## S4-17 Tests
 
-**Existing tests that change:** none. Without `sitting` the app is unchanged (§S4-4), and
+**Existing tests that change:** one, from the rev bump (§S4-4), not from the Sitting: mr's `CreateRequest` gained `accept_grown_cosigner`, so refugium-view's `create_request_fields_exhaustive` destructures it and checks it is left at its default, `false` (erratum PE-4). Without `sitting` the app is unchanged (§S4-4), and
 no wallet test names the feature, the comment or the files.
 
 **New tests** (TRACE row names). `crates/mr-gui/tests/sitting_root.rs` and

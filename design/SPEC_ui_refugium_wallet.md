@@ -4817,7 +4817,7 @@ of that role holds [D24-E4]). Each kit card of step 5 names its row and its toke
 `Default` is by hand, `min_lead` 30, every other field its type's default):
 `shapes`, `room`, `addendum_to`, `supersedes`, `replace`, `card`,
 `no_other_addenda`, `no_other_retired_cards`, `shape_flag_order` (fold J); `root`,
-`root_label_set_id`, `root_first_card`, `root_letters`, `seeds`, `passphrase`,
+`root_label_set_id`, `root_first_card`, `accept_grown_cosigner`, `root_letters`, `seeds`, `passphrase`,
 `accept_12_word`, `word1` (no seed on this computer); `hot_child`, `hot`, `hot_on`,
 `hot_record`, `hot_key`, `hot_parent_passphrase`, `hot_parent_fp`, `retire_child`,
 `first_hot_child`, `compromised`, `hot_cold_seed`, `heir_holds_hot_path`,
@@ -4828,7 +4828,7 @@ Fingerprints TLV stays on, §8 step 4), `accept_typed_letter` (needed only on a 
 without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
 `accept_stub_mismatch`, `accept_tip`, `far_slot`, `open_slot`, `accept_set_end`,
 `accept_anchor`, `grown`, `accept_late_unlock`. With the fields the steps set and the four consents below, this
-names all 73 of `CreateRequest`'s fields. Build my own sets `shapes` and offers `hot_cold_seed` as a fifth consent (design/SPEC_w14s2_s4_create.md S4-8).
+names all 74 of `CreateRequest`'s fields. Build my own sets `shapes` and offers `hot_cold_seed` as a fifth consent (design/SPEC_w14s2_s4_create.md S4-8).
 
 **Consents at step 4.** A consent field is set only after mr refuses for want of it
 and the holder, in Advanced, ticks the box that names it; the tick runs a Mint
