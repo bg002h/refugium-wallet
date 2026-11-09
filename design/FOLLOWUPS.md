@@ -4240,7 +4240,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
 - Status: deferred-minor
-- Owning phase: save/load v0 build, P1a
+- Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-1)
 - Owed: slp1_tmp_symlink_refused (save_file.rs near L1236) asserts only `r.is_err()`, so a symlink `.tmp` giving `SaveError::Write` instead of `TmpInTheWay` passes; pin it with `matches!(r, Err(SaveError::TmpInTheWay(_)))`.
 
@@ -4256,7 +4256,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
 - Status: deferred-minor
-- Owning phase: save/load v0 build, P1b
+- Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-3)
 - Owed: D2 survives: a draft step outside 1..=6 gives T14 (draft.rs:440), but PLAN D-6 names no step range and SL-5 ("the highest step below it that can") reads the other way for step 7. Both outcomes fail closed; a file from a later build with steps 7-9 is needed to reach it. Fix: state the rule in D-6 and add `step: 7` and `step: 0` cases to slp1_draft_schema_refusals.
 
@@ -4264,7 +4264,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
 - Status: deferred-minor
-- Owning phase: save/load v0 build, P1b
+- Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-4)
 - Owed: when the link target is removed between press_open and the job (a race, through a link), `OpenDialog::finish` builds T10 from `self.resolved` (model.rs:448, 470), naming the target, while ruling Q2 says "T10 keeps the typed path". Fails closed.
 
@@ -4272,7 +4272,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
 - Status: deferred-minor
-- Owning phase: save/load v0 build, P1c
+- Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-5)
 - Owed: slp1_gui_save_off_ui_thread (mr-gui save_load_behaviour.rs:586) has a 100 ms wall-clock bound and flaked in CI (fold report); raise the bound against the 1000 ms delay knob (for example 500 ms) or assert ordering only.
 
@@ -4280,7 +4280,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (whole-diff review round 2, Nit)
 - Status: deferred-minor
-- Owning phase: save/load v0 build, P1b
+- Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-1)
 - Owed: D4: `mints_minted` is not carried on load (draft.rs:324-327) and nothing tests it; the effect is scroll-only.
 
