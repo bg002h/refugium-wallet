@@ -597,7 +597,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl1_first_save_dialog` | SL-14 row | a default file name, or the home folder when the app-data folder exists |
 | `sl1_password_mismatch` | SL-14 row | a mismatch that keeps the password text or clears the path |
 | `sl1_existing_name_refused` | SL-14 row | a save over an existing file |
-| `sl1_reserved_name_refused` | SL-14 row | an own file (scan-records, last-save-path, x.tmp, x.lock) accepted as a save name; `LAST-SAVE-PATH` or a `..` path into the app-data folder accepted (SL-E18) |
+| `sl1_reserved_name_refused` | SL-14 row | an own file (scan-records, last-save-path, cookie-paths, x.tmp, x.lock) accepted as a save name; `LAST-SAVE-PATH`, `Cookie-Paths` or a `..` path into the app-data folder accepted (SL-E18, SL-E21) |
 | `sl1_cancel_keeps_warning` | SL-14 row | Go back clearing the unsaved note |
 | `sl1_not_saved_note` | SL-14 row | T1 shown before a card is chosen, or not after |
 | `sl1_reopen_step` | SL-14 row | a reopen at step 1, or with the refusals gone |
@@ -827,6 +827,7 @@ MANUAL SL-E17 P3
 ERRATA SL-E18 P1b
 ERRATA SL-E19 P5
 ERRATA SL-E20 P1a,P1b
+ERRATA SL-E21 P2
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 

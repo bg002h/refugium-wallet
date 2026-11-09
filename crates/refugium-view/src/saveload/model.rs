@@ -130,8 +130,10 @@ fn is_reserved(svc: &SaveServices, path: &Path) -> bool {
     if name.ends_with(".tmp") || name.ends_with(".lock") {
         return true;
     }
-    let own =
-        name == "last-save-path" || name == "scan-records" || name.starts_with("scan-records.");
+    let own = name == "last-save-path"
+        || name == "cookie-paths"
+        || name == "scan-records"
+        || name.starts_with("scan-records.");
     if !own {
         return false;
     }
