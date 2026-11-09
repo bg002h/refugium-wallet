@@ -47,7 +47,7 @@ SL-5	Pressing "Open" checks, in this order:	slp1_t11_before_kdf
 SL-5	No file at the path: T10 "There is no file	slp1_open_dialog_gating,slp1_texts_match_spec
 SL-5	The lock is held by another window: T11 "T	sl1_lock_second_window,slp1_t11_before_kdf,slp1_texts_match_spec
 SL-5	Otherwise the dialog shows T12 "Opening…"	sl1_wrong_password,slp1_t18_read_failed,slp1_gui_open_flow,slp1_kdf_error_fails_closed,slp1_texts_match_spec
-SL-5	**What opens.** On success the file is the	sl1_reopen_step,slp1_highest_step_below,slp1_t14_no_create_draft,slp1_texts_match_spec,slp1_gui_reopen_runs_calls
+SL-5	**What opens.** On success the file is the	sl1_reopen_step,slp1_highest_step_below,slp1_t14_no_create_draft,slp1_open_first_create_item,slp1_open_saves_to_opened_item,slp1_texts_match_spec,slp1_gui_reopen_runs_calls
 SL-6	**One open file.** A window has at most on	slp1_open_refusal_rules,sl3_t8c_with_open_item
 SL-6	**The close question.** Closing Refugium a	slp1_close_question_rules
 SL-6	Create has input and no file is open, or t	slp1_close_question_rules,sl1_close_question,sl1_cancel_keeps_warning,slp1_texts_match_spec

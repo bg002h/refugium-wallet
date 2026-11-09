@@ -2385,6 +2385,132 @@ fn slp1_t14_no_create_draft() {
 }
 
 #[test]
+fn slp1_open_first_create_item() {
+    // SL-5 "What opens": Phase 1 opens the file's first Create draft item and saves go back
+    // to it; an item of another kind before it is kept as it is.
+    let dir = scratch("p1b-first-create");
+    let svc = std_p1b(&dir);
+    let path = dir.join("two.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(9, 4)]));
+    let other = Item {
+        id: [1; 16],
+        kind: 3,
+        saved_at: 5,
+        records: vec![
+            unknown(1),
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: example().to_draft(),
+            },
+        ],
+    };
+    let wanted = owner_heir().to_draft();
+    let body = Body {
+        items: vec![
+            other.clone(),
+            Item {
+                id: [2; 16],
+                kind: 1,
+                saved_at: 6,
+                records: vec![Record {
+                    kind: KIND_CREATE_DRAFT,
+                    tier: 2,
+                    data: wanted.clone(),
+                }],
+            },
+        ],
+    };
+    reseal_body(&path, "pw", &body.encode().unwrap());
+    let mut create = CreateModel::new();
+    let mut session = SaveSession::new();
+    let (_d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "the Create item opens");
+    assert_eq!(
+        create.to_draft(),
+        wanted,
+        "the Create item's draft, not the other item's"
+    );
+    let a = create.participants()[0];
+    create.set_name(a, "Zed");
+    let edited = create.to_draft();
+    assert_ne!(edited, wanted);
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    drop(session);
+    let f = reopen(&svc, &path, "pw");
+    let items = &f.body().items;
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0], other, "the other item is kept as it is");
+    assert_eq!(items[1].id, [2; 16]);
+    assert_eq!(
+        items[1].records,
+        vec![Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: edited,
+        }]
+    );
+}
+
+#[test]
+fn slp1_open_saves_to_opened_item() {
+    // SL-5 "What opens": a save goes back to the item whose draft was opened, even when a
+    // Create item without a draft comes first.
+    let dir = scratch("p1b-opened-item");
+    let svc = std_p1b(&dir);
+    let path = dir.join("two.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(9, 4)]));
+    let empty = Item {
+        id: [1; 16],
+        kind: 1,
+        saved_at: 5,
+        records: vec![unknown(1)],
+    };
+    let wanted = owner_heir().to_draft();
+    let body = Body {
+        items: vec![
+            empty.clone(),
+            Item {
+                id: [2; 16],
+                kind: 1,
+                saved_at: 6,
+                records: vec![Record {
+                    kind: KIND_CREATE_DRAFT,
+                    tier: 2,
+                    data: wanted.clone(),
+                }],
+            },
+        ],
+    };
+    reseal_body(&path, "pw", &body.encode().unwrap());
+    let mut create = CreateModel::new();
+    let mut session = SaveSession::new();
+    let (_d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "the item with a Create draft opens");
+    assert_eq!(create.to_draft(), wanted);
+    let a = create.participants()[0];
+    create.set_name(a, "Zed");
+    let edited = create.to_draft();
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    drop(session);
+    let f = reopen(&svc, &path, "pw");
+    let items = &f.body().items;
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0], empty, "the draftless item is kept as it is");
+    assert_eq!(
+        items[1].records,
+        vec![Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: edited,
+        }],
+        "the opened item holds the edit"
+    );
+}
+
+#[test]
 fn slp1_t18_read_failed() {
     let dir = scratch("p1b-t18");
     let svc = std_p1b(&dir);
