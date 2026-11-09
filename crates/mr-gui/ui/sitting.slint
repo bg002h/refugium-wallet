@@ -1,0 +1,12 @@
+export * from "app.slint";
+
+// The Sitting build's window (W-14 stage 4, S4-4, S4-5). B1 holds only the
+// names the tests construct; the screens arrive with B4 and B5.
+export global SittingBridge {
+    // Raised on the UI thread before each core is spawned and lowered in that
+    // core's `done` (a dropped result included); the tests' `settle` waits for 0.
+    in-out property <int> cores-pending: 0;
+}
+
+export component SittingWindow inherits Window {
+}
