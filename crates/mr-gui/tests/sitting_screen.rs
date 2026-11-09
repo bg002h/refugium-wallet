@@ -20,7 +20,7 @@ use mr_gui::sitting::screen::{self, CoreGate};
 use mr_gui::sitting::texts;
 use mr_gui::ui::{SittingBridge, SittingWindow};
 use slint::platform::{Key, WindowEvent};
-use slint::{ComponentHandle, Timer, TimerMode};
+use slint::{ComponentHandle, Model, Timer, TimerMode};
 
 use common::{by_label, has_label};
 
@@ -549,4 +549,219 @@ fn w14s4_slint_paste_space() {
         text: Key::Control.into(),
     });
     assert_eq!(bridge(&e.w).get_pass1().as_str(), "a b");
+}
+
+const G1_WORDS: &str = "anxiety above thank settle tragic oblige moon violin pulp jewel female rent chief million staff riot attend hole crunch wise employ mouse kitchen elegant";
+const G2_WORDS: &str = "abandon above thank settle tragic oblige moon violin pulp jewel female rent chief million staff riot attend hole crunch wise employ mouse kitchen enlist";
+const T21_BD: &str = "this plate names letters B and D: the letters you PLAN to grow from it; its first card may grow any letter B … P from it, and that card and its kit notes list every letter it grows";
+const T22_NONE: &str = "this plate names no letter: its first card may grow any letter B … P from it, and that card and its kit notes list every letter it grows";
+
+/// Check one words view: the lines in reading order, the words in three
+/// columns of eight read down, only T26 pressable, nothing selectable.
+fn check_words_view(e: &Env, words: &str, g14: &str) {
+    press(&e.w, texts::T18);
+    let nodes = common::dump(&e.w);
+    let idx = |label: &str| {
+        nodes
+            .iter()
+            .position(|n| n.label == label)
+            .unwrap_or_else(|| panic!("not shown: {label}"))
+    };
+    let list: Vec<&str> = words.split(' ').collect();
+    assert_eq!(list.len(), 24);
+    let mut at = vec![idx(texts::T19), idx(texts::T20)];
+    for (i, w) in list.iter().enumerate() {
+        at.push(idx(&format!("{}. {w}", i + 1)));
+    }
+    at.push(idx(g14));
+    at.push(idx(&mr_codec::app::root::ENGRAVE.to_string()));
+    at.push(idx(&mr_codec::error::destroy_line()));
+    at.push(idx(texts::T26));
+    assert!(at.windows(2).all(|p| p[0] < p[1]), "reading order: {at:?}");
+    // Three columns of eight, read down.
+    let pos: Vec<(f32, f32)> = (0..24)
+        .map(|i| (nodes[at[2 + i]].x, nodes[at[2 + i]].y))
+        .collect();
+    for c in 0..3 {
+        for k in 1..8 {
+            assert_eq!(pos[c * 8 + k].0, pos[c * 8].0, "column {c} shares x");
+            assert!(
+                pos[c * 8 + k].1 > pos[c * 8 + k - 1].1,
+                "column {c} reads down"
+            );
+        }
+        if c > 0 {
+            assert!(pos[c * 8].0 > pos[(c - 1) * 8].0, "columns go right");
+        }
+    }
+    // Not selectable: every word is a plain text, and no text input shows.
+    for i in 0..24 {
+        assert_eq!(nodes[at[2 + i]].role, AccessibleRole::Text);
+    }
+    assert!(!nodes.iter().any(|n| n.role == AccessibleRole::TextInput));
+    assert!(
+        !nodes
+            .iter()
+            .any(|n| n.value.contains(list[0]) && n.role != AccessibleRole::Text)
+    );
+    // T26 is the only button.
+    let buttons: Vec<&str> = nodes
+        .iter()
+        .filter(|n| n.role == AccessibleRole::Button)
+        .map(|n| n.label.as_str())
+        .collect();
+    assert_eq!(buttons, vec![texts::T26]);
+}
+
+#[test]
+fn w14s4_words_view_rows() {
+    // G-1: letters B and D, pills, empty passphrase.
+    let e = env("words-g1");
+    to_result(&e, &["B", "D"], "");
+    assert_eq!(read(&e.dir, "out/root-1.words").trim_end(), G1_WORDS);
+    check_words_view(&e, G1_WORDS, T21_BD);
+    assert_eq!(
+        mr_codec::app::root::plate_letters_line(mr_codec::app::root::mask_of_letters(&[
+            "B".to_string(),
+            "D".to_string()
+        ])),
+        T21_BD
+    );
+    // T26 returns to S3 with every field and result as it was.
+    press(&e.w, texts::T26);
+    assert!(has_label(&e.w, G1_FP));
+    assert!(has_label(&e.w, texts::T18));
+    assert!(!has_label(&e.w, texts::T19));
+    assert_eq!(bridge(&e.w).get_draws_text().as_str(), P);
+    assert!(bridge(&e.w).get_ticks().row_data(0).unwrap_or(false));
+    // G-2: No letter, passphrase ab.
+    let e2 = env("words-g2");
+    press(&e2.w, texts::T4);
+    to_result(&e2, &[], "ab");
+    check_words_view(&e2, G2_WORDS, T22_NONE);
+    // A words file the core cannot read: only S4-T27's form and T26.
+    let e3 = env("words-unreadable");
+    to_result(&e3, &["B", "D"], "");
+    let path = e3.dir.join("out/root-1.words");
+    std::fs::remove_file(&path).expect("remove");
+    press(&e3.w, texts::T18);
+    let nodes = common::dump(&e3.w);
+    let want_prefix = format!("could not read {}: ", path.display());
+    assert!(nodes.iter().any(|n| n.label.starts_with(&want_prefix)));
+    assert!(
+        !nodes
+            .iter()
+            .any(|n| n.label == texts::T19 || n.label == T21_BD)
+    );
+    let buttons: Vec<&str> = nodes
+        .iter()
+        .filter(|n| n.role == AccessibleRole::Button)
+        .map(|n| n.label.as_str())
+        .collect();
+    assert_eq!(buttons, vec![texts::T26]);
+}
+
+fn close_request(w: &SittingWindow) {
+    w.window().dispatch_event(WindowEvent::CloseRequested);
+}
+
+fn key(w: &SittingWindow, k: Key) {
+    w.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    w.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+}
+
+#[test]
+fn w14s4_close_asks() {
+    // No input: closing exits at once.
+    let e = env("close-none");
+    close_request(&e.w);
+    assert!(!e.w.window().is_visible());
+
+    // Each kind of input asks first.
+    let kinds: [(&str, fn(&Env)); 4] = [
+        ("box", |e| press(&e.w, "B")),
+        ("source", |e| {
+            press(&e.w, "B");
+            press_id(&e.w, "letters-next");
+            press(&e.w, option(PILLS));
+            // Only the picked source is left as input.
+            press(&e.w, "B");
+        }),
+        ("draws", |e| {
+            press(&e.w, "B");
+            press_id(&e.w, "letters-next");
+            press(&e.w, option(COINS));
+            type_into(&e.w, draws_label(COINS), "H");
+        }),
+        ("pass", |e| {
+            to_draws(e, &["B"], PILLS, P);
+            type_into(&e.w, pass_label(0), "x");
+        }),
+    ];
+    for (name, make) in kinds {
+        let e = env(&format!("close-{name}"));
+        make(&e);
+        close_request(&e.w);
+        assert!(e.w.window().is_visible(), "{name}: window stays open");
+        let nodes = common::dump(&e.w);
+        let at = |l: &str| {
+            nodes
+                .iter()
+                .position(|n| n.label == l)
+                .unwrap_or_else(|| panic!("{name}: no {l}"))
+        };
+        assert!(
+            at(texts::T28) < at(texts::T30) && at(texts::T30) < at(texts::T29),
+            "{name}: order"
+        );
+        // Cancel keeps every field and the window; Enter and Escape choose it.
+        let before = (
+            bridge(&e.w).get_draws_text().to_string(),
+            bridge(&e.w).get_source(),
+            (0..16)
+                .map(|i| bridge(&e.w).get_ticks().row_data(i).unwrap_or(false))
+                .collect::<Vec<_>>(),
+            bridge(&e.w).get_letters_ok(),
+            bridge(&e.w).get_pass1().to_string(),
+        );
+        let after = |e: &Env| {
+            (
+                bridge(&e.w).get_draws_text().to_string(),
+                bridge(&e.w).get_source(),
+                (0..16)
+                    .map(|i| bridge(&e.w).get_ticks().row_data(i).unwrap_or(false))
+                    .collect::<Vec<_>>(),
+                bridge(&e.w).get_letters_ok(),
+                bridge(&e.w).get_pass1().to_string(),
+            )
+        };
+        key(&e.w, Key::Return);
+        assert!(e.w.window().is_visible());
+        assert!(
+            !has_label(&e.w, texts::T28),
+            "{name}: Enter closes the question"
+        );
+        assert_eq!(before, after(&e));
+        close_request(&e.w);
+        key(&e.w, Key::Escape);
+        assert!(e.w.window().is_visible());
+        assert!(
+            !has_label(&e.w, texts::T28),
+            "{name}: Escape closes the question"
+        );
+        close_request(&e.w);
+        press(&e.w, texts::T30);
+        assert!(e.w.window().is_visible());
+        assert!(
+            !has_label(&e.w, texts::T28),
+            "{name}: T30 closes the question"
+        );
+        assert_eq!(before, after(&e));
+        // Close exits.
+        close_request(&e.w);
+        press(&e.w, texts::T29);
+        assert!(!e.w.window().is_visible(), "{name}: T29 exits");
+    }
 }

@@ -237,3 +237,18 @@ pub fn root_core(dir: &Path, source: Source, still_current: &dyn Fn() -> bool) -
     }
     RootOutcome::Made(RootMade { fingerprint })
 }
+
+/// What the words view shows (S4-10).
+pub struct WordsView {
+    /// The words, in order, without numbers.
+    pub words: Zeroizing<Vec<String>>,
+    /// The G14 line, `plate_letters_line` of the letters file's mask.
+    pub plate_line: String,
+}
+
+/// Read `out/root-1.words` and the letters file for the words view. The `Err`
+/// is S4-T27's line.
+pub fn words_view(dir: &Path) -> Result<WordsView, String> {
+    let _ = dir;
+    unimplemented!("B5")
+}
