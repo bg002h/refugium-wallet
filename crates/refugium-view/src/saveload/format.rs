@@ -73,7 +73,7 @@ impl KdfParams {
     /// benchmark.
     pub const V0: KdfParams = KdfParams {
         m_kib: 262_144,
-        passes: 3,
+        passes: 11,
         lanes: 1,
     };
     /// Cheap values for tests.

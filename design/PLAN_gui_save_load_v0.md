@@ -745,7 +745,7 @@ VECTOR P1a argon2id RFC9106-section-5.3 0d640df58d78766c08c037a34a8b53c9d01ef045
 VECTOR P1a xchacha20poly1305 draft-irtf-cfrg-xchacha-03-appendix-A.1 c0875924c1c7987947deafd8780acf49
 SLOTS 0:1 47:48 48:1 95:48 18446744073709551615:16 72623859790382856:25
 BENCH view kdf_benchmark slp1_kdf_benchmark
-KDF_FROZEN pending
+KDF_FROZEN m_kib=262144 passes=11 lanes=1 machine=13th Gen Intel(R) Core(TM) i7-13700K, Linux x86_64, release profile; min of 5 1026 ms; load 0.68/1.52
 
 Sources run at plan time: RFC 9106 section 5.3 "Argon2id Test Vectors" (Argon2id, version number 19 = 0x13: 32 KiB, 3 passes, 4 lanes,
 tag length 32; password 32 bytes of 0x01, salt 16 of 0x02, secret 8 of 0x03, associated data 12 of 0x04) and draft-irtf-cfrg-xchacha-03

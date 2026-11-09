@@ -319,7 +319,7 @@ fn sl1_kdf_params() {
             KdfParams::V0.passes,
             KdfParams::V0.lanes
         ),
-        (262_144, 3, 1)
+        (262_144, 11, 1)
     );
     assert_eq!(KDF_OUT_LEN, 40);
     let dir = scratch("kdfparams");
