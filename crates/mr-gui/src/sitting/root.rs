@@ -7,7 +7,9 @@ use std::path::Path;
 
 use mr_codec::app::common::Failure;
 use mr_codec::app::io::ScriptedIo;
-use mr_codec::app::root::{ask_root_passphrase, mask_of_letters, screen_fingerprint_line};
+use mr_codec::app::root::{
+    ask_root_passphrase, mask_of_letters, plate_letters_line, screen_fingerprint_line,
+};
 use mr_codec::root::{Source, root_from_draws};
 use mr_codec::seeds::{Seed, SeedLanguage};
 use zeroize::Zeroizing;
@@ -249,6 +251,11 @@ pub struct WordsView {
 /// Read `out/root-1.words` and the letters file for the words view. The `Err`
 /// is S4-T27's line.
 pub fn words_view(dir: &Path) -> Result<WordsView, String> {
-    let _ = dir;
-    unimplemented!("B5")
+    let mask = read_mask(dir).map_err(|e| e.to_string())?;
+    let text = files::read_part(dir, Part::Words).map_err(|e| e.to_string())?;
+    let words = Zeroizing::new(text.split_whitespace().map(str::to_owned).collect());
+    Ok(WordsView {
+        words,
+        plate_line: plate_letters_line(mask),
+    })
 }

@@ -9,7 +9,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use mr_codec::app::root::{NONE_WARNING, TOSS_RULE};
+use mr_codec::app::root::{ENGRAVE, NONE_WARNING, TOSS_RULE};
+use mr_codec::error::destroy_line;
 use mr_codec::root::Source;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
@@ -79,6 +80,14 @@ pub fn open_with(
         source_heading: texts::T8.into(),
         toss_rule: TOSS_RULE.into(),
         show_words: texts::T18.into(),
+        words_title: texts::T19.into(),
+        words_intro: texts::T20.into(),
+        engrave: ENGRAVE.into(),
+        destroy: destroy_line().into(),
+        back: texts::T26.into(),
+        close_ask: texts::T28.into(),
+        close_yes: texts::T29.into(),
+        close_no: texts::T30.into(),
     });
     let letters: Vec<String> = (b'B'..=b'P').map(|c| char::from(c).to_string()).collect();
     b.set_letters(ModelRc::new(VecModel::from(
@@ -232,6 +241,84 @@ fn wire(b: &SittingBridge<'_>, st: &Shared) {
 
     let s = st.clone();
     b.on_passphrase_next(move || passphrase_next(&s));
+
+    let s = st.clone();
+    b.on_show_words(move || show_words(&s));
+
+    let s = st.clone();
+    b.on_words_back(move || {
+        with_bridge(&s, |b| {
+            // The words leave the screen's memory with the view.
+            b.set_word_items(ModelRc::new(VecModel::<SharedString>::default()));
+            b.set_words_error("".into());
+            b.set_words_open(false);
+        });
+    });
+
+    let s = st.clone();
+    b.on_close_cancel(move || {
+        with_bridge(&s, |b| b.set_close_ask(false));
+    });
+
+    let s = st.clone();
+    b.on_close_confirm(move || {
+        let w = s.borrow().weak.upgrade();
+        if let Some(w) = w {
+            let _ = w.hide();
+        }
+    });
+
+    // The window's close: asks first while S3 holds any input (S4-12).
+    let w = st.borrow().weak.upgrade();
+    if let Some(w) = w {
+        let s = st.clone();
+        w.window().on_close_requested(move || {
+            let asks = with_bridge(&s, |b| {
+                let held = s.borrow().ticks.letters.iter().any(|t| *t)
+                    || s.borrow().ticks.none
+                    || b.get_source() >= 0
+                    || !b.get_draws_text().is_empty()
+                    || !b.get_pass1().is_empty()
+                    || !b.get_pass2().is_empty();
+                if held {
+                    b.set_close_ask(true);
+                }
+                held
+            })
+            .unwrap_or(false);
+            if asks {
+                slint::CloseRequestResponse::KeepWindowShown
+            } else {
+                slint::CloseRequestResponse::HideWindow
+            }
+        });
+    }
+}
+
+/// Open the words view: read the words file; a failure shows S4-T27's line only.
+fn show_words(st: &Shared) {
+    let dir = st.borrow().dir.clone();
+    let view = root::words_view(&dir);
+    with_bridge(st, |b| {
+        match view {
+            Ok(v) => {
+                let items: Vec<SharedString> = v
+                    .words
+                    .iter()
+                    .enumerate()
+                    .map(|(i, w)| SharedString::from(format!("{}. {w}", i + 1)))
+                    .collect();
+                b.set_word_items(ModelRc::new(VecModel::from(items)));
+                b.set_plate_line(v.plate_line.into());
+                b.set_words_error("".into());
+            }
+            Err(line) => {
+                b.set_word_items(ModelRc::new(VecModel::<SharedString>::default()));
+                b.set_words_error(line.into());
+            }
+        }
+        b.set_words_open(true);
+    });
 }
 
 /// Raise the pending count for a core about to be spawned.

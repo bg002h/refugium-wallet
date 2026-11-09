@@ -574,7 +574,7 @@ fn check_words_view(e: &Env, words: &str, g14: &str) {
         at.push(idx(&format!("{}. {w}", i + 1)));
     }
     at.push(idx(g14));
-    at.push(idx(&mr_codec::app::root::ENGRAVE.to_string()));
+    at.push(idx(mr_codec::app::root::ENGRAVE));
     at.push(idx(&mr_codec::error::destroy_line()));
     at.push(idx(texts::T26));
     assert!(at.windows(2).all(|p| p[0] < p[1]), "reading order: {at:?}");
@@ -659,6 +659,20 @@ fn w14s4_words_view_rows() {
         .map(|n| n.label.as_str())
         .collect();
     assert_eq!(buttons, vec![texts::T26]);
+    // The letters file (the G14 line's source) unreadable: the same form.
+    let e4 = env("words-no-letters");
+    to_result(&e4, &["B", "D"], "");
+    let lpath = e4.dir.join("in/root-1.letters");
+    std::fs::remove_file(&lpath).expect("remove");
+    press(&e4.w, texts::T18);
+    let nodes = common::dump(&e4.w);
+    let want_prefix = format!("could not read {}: ", lpath.display());
+    assert!(nodes.iter().any(|n| n.label.starts_with(&want_prefix)));
+    assert!(
+        !nodes
+            .iter()
+            .any(|n| n.label == texts::T19 || n.label == T21_BD)
+    );
 }
 
 fn close_request(w: &SittingWindow) {
@@ -674,13 +688,14 @@ fn key(w: &SittingWindow, k: Key) {
 
 #[test]
 fn w14s4_close_asks() {
-    // No input: closing exits at once.
-    let e = env("close-none");
-    close_request(&e.w);
-    assert!(!e.w.window().is_visible());
-
     // Each kind of input asks first.
-    let kinds: [(&str, fn(&Env)); 4] = [
+    type Kind = (&'static str, fn(&Env));
+    let kinds: [Kind; 4] = [
+        // First: it runs a core, and a hidden window ends the event loop `settle` runs.
+        ("pass", |e| {
+            to_draws(e, &["B", "D"], PILLS, P);
+            type_into(&e.w, pass_label(0), "x");
+        }),
         ("box", |e| press(&e.w, "B")),
         ("source", |e| {
             press(&e.w, "B");
@@ -694,10 +709,6 @@ fn w14s4_close_asks() {
             press_id(&e.w, "letters-next");
             press(&e.w, option(COINS));
             type_into(&e.w, draws_label(COINS), "H");
-        }),
-        ("pass", |e| {
-            to_draws(e, &["B"], PILLS, P);
-            type_into(&e.w, pass_label(0), "x");
         }),
     ];
     for (name, make) in kinds {
@@ -764,4 +775,9 @@ fn w14s4_close_asks() {
         press(&e.w, texts::T29);
         assert!(!e.w.window().is_visible(), "{name}: T29 exits");
     }
+
+    // No input: closing exits at once.
+    let e = env("close-none");
+    close_request(&e.w);
+    assert!(!e.w.window().is_visible());
 }

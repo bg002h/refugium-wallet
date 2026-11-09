@@ -18,6 +18,14 @@ export struct SittingTexts {
     source-heading: string,
     toss-rule: string,
     show-words: string,
+    words-title: string,
+    words-intro: string,
+    engrave: string,
+    destroy: string,
+    back: string,
+    close-ask: string,
+    close-yes: string,
+    close-no: string,
 }
 
 export global SittingBridge {
@@ -60,6 +68,19 @@ export global SittingBridge {
     callback pass-changed(int, string);
     callback passphrase-next();
     callback show-words();
+
+    // The words view (S4-10): the numbered words ("1. word"), the G14 line,
+    // or the one error line; shown in place of S3.
+    in property <bool> words-open;
+    in property <[string]> word-items;
+    in property <string> plate-line;
+    in property <string> words-error;
+    callback words-back();
+
+    // Closing asks first (S4-12).
+    in property <bool> close-ask;
+    callback close-cancel();
+    callback close-confirm();
 }
 
 // One field: a label over a text input. `secret` masks it.
@@ -146,7 +167,7 @@ export component SittingWindow inherits Window {
                 spacing: 10px;
                 for l in SittingBridge.fatal-lines: Line { text: l; }
             }
-            if SittingBridge.fatal-lines.length == 0: VerticalLayout {
+            if SittingBridge.fatal-lines.length == 0 && !SittingBridge.words-open && !SittingBridge.close-ask: VerticalLayout {
                 spacing: 18px;
 
                 PageTitle { text: SittingBridge.t.title; }
@@ -258,6 +279,66 @@ export component SittingWindow inherits Window {
                         }
                     }
                 }
+            }
+
+            // The words view.
+            if SittingBridge.fatal-lines.length == 0 && SittingBridge.words-open && !SittingBridge.close-ask: VerticalLayout {
+                spacing: 14px;
+                if SittingBridge.words-error != "": Line { text: SittingBridge.words-error; }
+                if SittingBridge.words-error == "": PageTitle { text: SittingBridge.t.words-title; }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.t.words-intro; }
+                if SittingBridge.words-error == "": HorizontalLayout {
+                    spacing: 32px;
+                    alignment: start;
+                    for c in [0, 1, 2]: VerticalLayout {
+                        spacing: 6px;
+                        for k in [0, 1, 2, 3, 4, 5, 6, 7]: Line {
+                            visible: c * 8 + k < SittingBridge.word-items.length;
+                            text: c * 8 + k < SittingBridge.word-items.length ? SittingBridge.word-items[c * 8 + k] : "";
+                            font-family: Theme.mono;
+                        }
+                    }
+                }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.plate-line; }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.t.engrave; }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.t.destroy; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: SittingBridge.t.back;
+                        primary: true;
+                        clicked => { SittingBridge.words-back(); }
+                    }
+                }
+            }
+
+            // Closing asks first: Cancel has the focus and is the default.
+            if SittingBridge.fatal-lines.length == 0 && SittingBridge.close-ask: FocusScope {
+                key-pressed(e) => {
+                    if e.text == Key.Escape {
+                        SittingBridge.close-cancel();
+                        return accept;
+                    }
+                    reject
+                }
+                VerticalLayout {
+                    spacing: 14px;
+                    Line { text: SittingBridge.t.close-ask; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        close-no := IceButton {
+                            label: SittingBridge.t.close-no;
+                            primary: true;
+                            clicked => { SittingBridge.close-cancel(); }
+                        }
+                        close-yes := IceButton {
+                            label: SittingBridge.t.close-yes;
+                            clicked => { SittingBridge.close-confirm(); }
+                        }
+                    }
+                }
+                init => { close-no.focus(); }
             }
         }
     }
