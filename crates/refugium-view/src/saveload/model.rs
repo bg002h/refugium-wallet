@@ -344,6 +344,7 @@ pub struct OpenDialog {
     message: Option<String>,
     busy: bool,
     resolved: PathBuf,
+    typed: PathBuf,
 }
 
 impl OpenDialog {
@@ -356,6 +357,7 @@ impl OpenDialog {
             message: None,
             busy: false,
             resolved: PathBuf::new(),
+            typed: PathBuf::new(),
         }
     }
 
@@ -438,6 +440,7 @@ impl OpenDialog {
         }
         self.message = Some(T12.to_owned());
         self.busy = true;
+        self.typed = typed_path(svc, &self.path);
         self.resolved = path.clone();
         Some(OpenJob {
             svc: svc.clone(),
@@ -476,7 +479,8 @@ impl OpenDialog {
                     _ => T14.to_owned(),
                 }
             }
-            Err(OpenError::Missing) => fill(T10, &[("path", &path.display().to_string())]),
+            // T10 keeps the typed path (ruling Q2), even when a link's target went.
+            Err(OpenError::Missing) => fill(T10, &[("path", &self.typed.display().to_string())]),
             Err(OpenError::LockHeld) => T11.to_owned(),
             Err(OpenError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(OpenError::Read(e)) => with_error(T18, &path, &e),

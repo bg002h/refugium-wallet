@@ -357,7 +357,7 @@ Closes: `saveload-spec-ui-pointer`, `saveload-errata-fold` (P1d clauses), `savel
 
 Files: `src/saveload/last.rs`; the Open dialog's start path. Owes SL-8, SL-E9's clause (D-12).
 RED 4 rows; GREEN `last-save-path` written as SL-2 writes after each first save and open; unreadable or
-missing file falls back to SL-3's start. Earlier rows it changes: `slp1_residual_writes_named` (its expected set gains `last-save-path`, SL-8).
+missing file falls back to SL-3's start. Settled by architect-saveload-p2-stops: the line is `<path>` and a line end (a missing line end or `\r\n` is read too); an empty, unreadable or non-UTF-8 file, or a path that no longer names a regular file, gives SL-3's start; the first save stores the typed path made absolute, the open the path it opened (a path that is itself a link resolved, SL-E20); it is written on the worker after `OpenFile::create` or `OpenFile::open` returns Ok (an open that then ends in T14 counts: the file was opened); a path that cannot be one line, or a write that fails, removes `last-save-path` (never an older file), silently and without failing the save or open; the app-data folder is created for it. Earlier rows it changes: `slp1_residual_writes_named` (its expected set gains `last-save-path`, SL-8), `slp1_symlinked_file_texts` (r2s2-m4: the target removed during the Open gives T10 naming the link) and `slp1_draft_load_drops_old_mint` (r2s2-n1: a load keeps `mints_minted`).
 
 ### P3 Item list, Close, Delete
 
@@ -658,7 +658,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | Row | Expected | Catches |
 |---|---|---|
 | `sl2_last_file` | SL-14 row | a last path that is not used, or one used when the file is gone |
-| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains | a plain write |
+| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it | a plain write, or an older file kept as the last |
 | `slp2_save_dialog_ignores_last` | The Save dialog starts as SL-3 says even with last-save-path set | the Save dialog preset with an existing file |
 | `slp2_gui_open_field` | The Open dialog's field shows the last path on screen after a restart of the window | a field set only in the model |
 
@@ -902,9 +902,9 @@ DISP saveload-whole-diff-r2s1-n1 park after v0 (two hard links to one save file 
 DISP saveload-whole-diff-r2s2-m1 apply P2 the fix of whole-diff-saveload-r2-s2 M-1 (row slp1_tmp_symlink_refused pins TmpInTheWay; FOLLOWUPS saveload-whole-diff-r2s2-m1)
 DISP saveload-whole-diff-r2s2-m2 apply P3 the fix of whole-diff-saveload-r2-s2 M-2 (a row for the save merge appending records the old item lacks; FOLLOWUPS saveload-whole-diff-r2s2-m2)
 DISP saveload-whole-diff-r2s2-m3 apply P2 the fix of whole-diff-saveload-r2-s2 M-3 (D-6 states the step range; slp1_draft_schema_refusals gains step 7 and step 0; FOLLOWUPS saveload-whole-diff-r2s2-m3)
-DISP saveload-whole-diff-r2s2-m4 apply P2 the fix of whole-diff-saveload-r2-s2 M-4 (T10 names the typed path when the link target is removed during the Open; FOLLOWUPS saveload-whole-diff-r2s2-m4)
+DISP saveload-whole-diff-r2s2-m4 apply P2 the fix of whole-diff-saveload-r2-s2 M-4 (T10 names the typed path when the link target is removed during the Open; row slp1_symlinked_file_texts gains the case; FOLLOWUPS saveload-whole-diff-r2s2-m4)
 DISP saveload-whole-diff-r2s2-m5 apply P2 the fix of whole-diff-saveload-r2-s2 M-5 (row slp1_gui_save_off_ui_thread bound against the 1000 ms delay knob; FOLLOWUPS saveload-whole-diff-r2s2-m5)
-DISP saveload-whole-diff-r2s2-n1 apply P2 the fix of whole-diff-saveload-r2-s2 N-1 (a row for mints_minted carried on load; FOLLOWUPS saveload-whole-diff-r2s2-n1)
+DISP saveload-whole-diff-r2s2-n1 apply P2 the fix of whole-diff-saveload-r2-s2 N-1 (a row for mints_minted carried on load: slp1_draft_load_drops_old_mint gains it; FOLLOWUPS saveload-whole-diff-r2s2-n1)
 DISP saveload-whole-diff-r2s2-n2 park after v0 (the r1 fold report's gh rerun line lacks -R; a report text, nothing to build; FOLLOWUPS saveload-whole-diff-r2s2-n2)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)

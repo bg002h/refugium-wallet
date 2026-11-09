@@ -2,8 +2,9 @@
 //! this computer opened or created, kept as `last-save-path` in the app-data
 //! folder, one UTF-8 line, written as SL-2 writes (`.tmp`, flush, rename).
 //! The Open dialog starts with it while that file still exists; the Save
-//! dialog never uses it. A failure to read or write it is silent: it is a
-//! convenience, and the work it follows has already succeeded.
+//! dialog never uses it. A failure to read or write it is silent (a failed
+//! write removes the old line): it is a convenience, and the work it follows
+//! has already succeeded.
 
 use std::path::Path;
 
@@ -31,21 +32,24 @@ pub(super) fn read(svc: &SaveServices) -> Option<String> {
 }
 
 /// Make `path` the last file. A path that is not UTF-8 or holds a line end
-/// cannot be one line, so it is not kept.
+/// cannot be one line, so it is not kept. A last file not kept removes the
+/// old line: SL-8 starts at the last file or at SL-3's start, never at an
+/// older file.
 pub(super) fn write(svc: &SaveServices, path: &Path) {
     let Some(app) = config_dir(ConfigOs::this(), &svc.env) else {
         return;
     };
-    let Some(text) = path.to_str().filter(|t| !t.contains(['\n', '\r'])) else {
-        return;
-    };
-    if std::fs::create_dir_all(&app).is_err() {
-        return;
-    }
     let target = app.join(FILE);
     let tmp = tmp_path(&target);
-    let line = format!("{text}\n");
-    if write_tmp(svc, &tmp, line.as_bytes()).is_ok() {
-        let _ = finish_rename(svc, &tmp, &target);
+    let kept = path
+        .to_str()
+        .filter(|t| !t.contains(['\n', '\r']))
+        .is_some_and(|text| {
+            std::fs::create_dir_all(&app).is_ok()
+                && write_tmp(svc, &tmp, format!("{text}\n").as_bytes()).is_ok()
+                && finish_rename(svc, &tmp, &target).is_ok()
+        });
+    if !kept {
+        let _ = svc.ops.remove(&target);
     }
 }

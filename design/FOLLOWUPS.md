@@ -4242,7 +4242,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: closed (GREEN P2)
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-1)
-- Owed: slp1_tmp_symlink_refused (save_file.rs near L1236) asserts only `r.is_err()`, so a symlink `.tmp` giving `SaveError::Write` instead of `TmpInTheWay` passes; pin it with `matches!(r, Err(SaveError::TmpInTheWay(_)))`.
+- Owed: slp1_tmp_symlink_refused (save_file.rs near L1236) asserts only `r.is_err()`, so a symlink `.tmp` giving `CreateError::Write` instead of `TmpInTheWay` passes; pin it with `matches!(r, Err(CreateError::TmpInTheWay(_)))` (the row calls `OpenFile::create`; the review wrote `SaveError`, corrected by architect-saveload-p2-stops).
 
 ## saveload-whole-diff-r2s2-m2
 
@@ -4263,7 +4263,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-m4
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-4)
 - Owed: when the link target is removed between press_open and the job (a race, through a link), `OpenDialog::finish` builds T10 from `self.resolved` (model.rs:448, 470), naming the target, while ruling Q2 says "T10 keeps the typed path". Fails closed.
@@ -4279,10 +4279,10 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-n1
 
 - Tier: save/load v0 (whole-diff review round 2, Nit)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-1)
-- Owed: D4: `mints_minted` is not carried on load (draft.rs:324-327) and nothing tests it; the effect is scroll-only.
+- Owed: D4: the mutant that drops `mints_minted` on load (draft.rs:325, `m.mints_minted = self.mints_minted`) survives because nothing tests it; the code carries it; the effect is scroll-only.
 
 ## saveload-whole-diff-r2s2-n2
 
