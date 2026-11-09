@@ -4220,6 +4220,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/review-plan-saveload-r3.md M-2
 - Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
 
+## saveload-whole-diff-r1b-m1
+
+- Tier: save/load v0 (refugium-view tests, P1b)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/architect-saveload-whole-diff-r1b.md (Minor)
+- Owed: `bmo_full`'s vault classic call (`set_refuge_classic(vault, true)`, save_file.rs near L1463) is made before the vault has a lock and does nothing (mod.rs `set_refuge_classic` refuses without a lock), although `bmo_full`'s doc says "every input group set". `bmo_every_field` covers classic, so `bmo_full` is left alone (11 call sites, byte-identical rows depend on it).
+
 ## s6-no-card-line-executor-kit
 
 - Tier: S6 (mr-gui Create step 6)

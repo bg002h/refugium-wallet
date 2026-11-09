@@ -708,3 +708,36 @@ fn slp1_gui_password_fields_cleared() {
     assert!(!has_field(&app, "Open from"));
     assert_eq!(b.get_open_password(), "", "an opened file clears Password");
 }
+
+// SL-5 "What opens": reopening on the seat step runs step 3's path line call again.
+#[test]
+fn slp1_gui_reopen_runs_calls() {
+    let dir = root("s1_reopen_seat");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    assert_eq!(b.get_path_state(), 1, "before save: {}", b.get_path_text());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    request_close(&app);
+    settle(&app);
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 3);
+    assert_eq!(
+        b.get_path_state(),
+        1,
+        "after reopen the path line is: {:?}",
+        b.get_path_text()
+    );
+}

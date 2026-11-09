@@ -88,6 +88,8 @@ enum Fail {
     StatAfterTmp,
     /// The folder flush fails.
     SyncDir,
+    /// The existence check says NotFound until a `create` is in the log (a file appears during the key derivation).
+    MissingBeforeTmp,
 }
 
 /// `StdOps` with one injected failure, a log of what was done and a read count.
@@ -148,6 +150,14 @@ impl WriteFile for TestWrite {
 
 impl FileOps for TestOps {
     fn len(&self, path: &Path) -> io::Result<u64> {
+        if self.failing(Fail::MissingBeforeTmp)
+            && !self.log().iter().any(|e| e.starts_with("create "))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "injected: not there yet",
+            ));
+        }
         let after_tmp =
             self.failing(Fail::StatAfterTmp) && self.log().iter().any(|e| e.starts_with("create "));
         if self.failing(Fail::Stat) || after_tmp {
@@ -1193,6 +1203,116 @@ fn slp1_folder_flush_error_ignored() {
     assert_eq!(g.body().items[0].records, vec![draft(3, 11)]);
 }
 
+#[test]
+fn slp1_tmp_left_over_replaced() {
+    let d = scratch("tmp-left-over");
+    let svc = std_services();
+    let path = d.join("work.dat");
+    fs::write(tmp_path(&path), b"cut off by a crash").unwrap();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    assert_eq!(fs::metadata(&path).unwrap().len(), FILE_SIZE as u64);
+    assert!(!tmp_path(&path).exists(), "the leftover .tmp is gone");
+    fs::write(d.join("victim.txt"), b"other file").unwrap();
+    fs::hard_link(d.join("victim.txt"), tmp_path(&path)).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 10)]).unwrap();
+    assert_eq!(
+        fs::read(d.join("victim.txt")).unwrap().len(),
+        10,
+        "the .tmp's other name was written through"
+    );
+    assert!(!tmp_path(&path).exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn slp1_tmp_symlink_refused() {
+    let d = scratch("tmp-symlink");
+    let svc = std_services();
+    let path = d.join("work.dat");
+    fs::write(d.join("victim.txt"), b"other file").unwrap();
+    std::os::unix::fs::symlink(d.join("victim.txt"), tmp_path(&path)).unwrap();
+    let r = OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]);
+    assert!(r.is_err(), "the save went through the link");
+    drop(r);
+    assert_eq!(fs::read(d.join("victim.txt")).unwrap().len(), 10);
+    assert!(
+        fs::symlink_metadata(tmp_path(&path))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert!(!path.exists() && lock_is_free(&path));
+}
+
+#[cfg(unix)]
+#[test]
+fn slp1_symlinked_file_one_lock() {
+    let d = scratch("filelink");
+    fs::create_dir_all(d.join("usb")).unwrap();
+    let real = d.join("usb").join("work.dat");
+    drop(OpenFile::create(&std_services(), &real, pw("pw"), 1, vec![draft(1, 10)]).unwrap());
+    let link = d.join("work.dat");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let before = fs::read(&real).unwrap();
+    let mut a = OpenFile::open(&std_services(), &link, pw("pw")).unwrap();
+    let second = OpenFile::open(&std_services(), &real, pw("pw"));
+    let second_opened = second.is_ok();
+    drop(second);
+    let id = a.body().items[0].id;
+    a.save(
+        id,
+        &[Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: b"{\"new\":1}".to_vec(),
+        }],
+    )
+    .unwrap();
+    let link_is_link = fs::symlink_metadata(&link)
+        .unwrap()
+        .file_type()
+        .is_symlink();
+    let real_changed = fs::read(&real).unwrap() != before;
+    assert!(
+        !second_opened && link_is_link && real_changed,
+        "second window on the target opened: {second_opened}; link still a link: {link_is_link}; target got the save: {real_changed}"
+    );
+}
+
+#[test]
+fn slp1_create_rechecks_before_rename() {
+    let dir = scratch("recheck");
+    let path = dir.join("work.dat");
+    drop(create_file(
+        &std_services(),
+        &path,
+        "pw",
+        vec![draft(1, 10)],
+    ));
+    let whole = fs::read(&path).unwrap();
+    let ops = TestOps::new();
+    ops.fail_at(Some(Fail::MissingBeforeTmp));
+    let r = OpenFile::create(
+        &services(ops.clone(), TestClock::at(1)),
+        &path,
+        pw("pw"),
+        1,
+        vec![draft(2, 10)],
+    );
+    assert!(
+        matches!(r, Err(CreateError::Exists)),
+        "{:?}",
+        r.as_ref().err()
+    );
+    drop(r);
+    assert!(
+        fs::read(&path).unwrap() == whole,
+        "the file that appeared was replaced"
+    );
+    assert!(!tmp_path(&path).exists() && lock_is_free(&path));
+}
+
 // ---- P1b rows: the draft, the dialog models, the save line ------------------
 //
 // Support for the P1b rows. Signet test keys only (`support`, `menu_records`).
@@ -1209,9 +1329,11 @@ use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, Network as NodeNetwork, Node, NodeState};
-use refugium_view::create::menu::path::{Field, PathKind};
+use refugium_view::create::menu::path::{Field, NbMode, PathKind, Unit};
 use refugium_view::create::menu::{Band, RefugeId};
-use refugium_view::create::{CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role};
+use refugium_view::create::{
+    CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
+};
 use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::model::{
     OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
@@ -3021,5 +3143,353 @@ fn slp1_trailing_separator_names_no_file() {
     {
         d.set_path("some\\folder\\");
         assert!(!d.save_enabled());
+    }
+}
+
+#[test]
+fn slp1_tmp_in_the_way_t17_names_it() {
+    let dir = scratch("p1b-tmp-in-the-way");
+    let svc = std_p1b(&dir);
+    let path = dir.join("work.dat");
+    let tmp = tmp_path(&path);
+    let m = example();
+    let head = format!("Refugium could not write {}: ", shown(&tmp));
+    fs::create_dir_all(&tmp).unwrap();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(
+        !ok && d.message().is_some_and(|t| t.starts_with(&head)),
+        "{:?}",
+        d.message()
+    );
+    assert!(tmp.is_dir() && !path.exists() && lock_is_free(&path));
+    fs::remove_dir(&tmp).unwrap();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    fs::create_dir_all(&tmp).unwrap();
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    let line = session.save_line(true).text().map(str::to_owned);
+    assert!(
+        line.as_deref().is_some_and(|t| t.starts_with(&head)),
+        "{line:?}"
+    );
+    assert!(session.is_open() && tmp.is_dir());
+    fs::remove_dir(&tmp).unwrap();
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: work.dat.")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn slp1_symlinked_file_texts() {
+    let dir = scratch("p1b-symlinked-texts");
+    let svc = std_p1b(&dir);
+    fs::create_dir_all(dir.join("usb")).unwrap();
+    let real = dir.join("usb").join("real.dat");
+    let link = dir.join("work.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, example().to_draft(), &real, "pw");
+    assert!(ok, "{:?}", d.message());
+    drop(session);
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &link, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: real.dat.")
+    );
+    assert!(!lock_path(&link).exists(), "a lock file beside the link");
+}
+
+#[test]
+fn slp1_texts_match_spec() {
+    let spec = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_gui_save_load_v0.md"
+    ))
+    .unwrap();
+    let spec = spec.split_whitespace().collect::<Vec<_>>().join(" ");
+    use texts::*;
+    let all = [
+        ("T1", T1),
+        ("T2", T2),
+        ("T3", T3),
+        ("T4", T4),
+        ("T5", T5),
+        ("T6", T6),
+        ("T6b", T6B),
+        ("T7", T7),
+        ("T8", T8),
+        ("T9", T9),
+        ("T10", T10),
+        ("T11", T11),
+        ("T12", T12),
+        ("T13", T13),
+        ("T14", T14),
+        ("T15", T15),
+        ("T16", T16),
+        ("T17", T17),
+        ("T18", T18),
+        ("T19", T19),
+        ("T20", T20),
+        ("T21", T21),
+    ];
+    for (id, code) in all {
+        let key = format!("{id} \"");
+        let at = spec
+            .match_indices(&key)
+            .map(|(i, _)| i)
+            .find(|&i| !spec[..i].ends_with(|c: char| c.is_alphanumeric()))
+            .unwrap_or_else(|| panic!("{id}: no `{key}` in the spec"))
+            + key.len();
+        let want = &spec[at..at + spec[at..].find('"').unwrap()];
+        let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(code, want, "{id}: code \"{code}\", spec \"{want}\"");
+    }
+}
+
+/// Every input the draft writes, through the model's own accessors (s2 I-2).
+fn inputs(m: &CreateModel) -> Vec<String> {
+    let mut v = vec![format!(
+        "{:?}",
+        (
+            m.level(),
+            m.entry(),
+            m.preset(),
+            m.slot_table(),
+            m.current_step(),
+            m.sibling_tick()
+        )
+    )];
+    v.push(format!(
+        "seats {:?} keys {:?}",
+        (0..m.seat_count())
+            .map(|s| m.seat_letter(s))
+            .collect::<Vec<_>>(),
+        m.keys_values()
+    ));
+    v.push(format!("first words {:?}", m.first_word_checks()));
+    v.push(format!(
+        "letters {:?}",
+        m.build_seeds()
+            .iter()
+            .map(|s| (*s, m.seed_letter(*s)))
+            .collect::<Vec<_>>()
+    ));
+    for r in m.participants() {
+        v.push(format!(
+            "row {:?}",
+            (
+                r,
+                m.name(r),
+                m.roles(r),
+                m.token(r),
+                m.heir_card(r),
+                Role::ALL.map(|role| m.kit_letters(r, role))
+            )
+        ));
+    }
+    for p in m.people() {
+        v.push(format!(
+            "person {:?}",
+            (
+                p,
+                m.person_name(p),
+                m.person_roles(p),
+                m.person_title(p),
+                m.person_heir_card(p)
+            )
+        ));
+    }
+    for r in m.refuges() {
+        v.push(format!(
+            "refuge {:?}",
+            (r, m.refuge_band(r), m.refuge_name(r), m.refuge_classic(r))
+        ));
+        for p in m.paths(r) {
+            v.push(format!(
+                "path {:?}",
+                (
+                    p,
+                    m.path_kind(p),
+                    m.path_people(p),
+                    m.path_keys(p),
+                    m.path_keys_after(p),
+                    m.path_unit(p)
+                )
+            ));
+            v.push(format!(
+                "path {:?}",
+                (
+                    m.field_text(p, Field::DecayWait),
+                    m.wait_on(p),
+                    m.field_text(p, Field::Wait),
+                    m.nb_on(p),
+                    m.nb_mode(p),
+                    m.field_text(p, Field::NotBefore)
+                )
+            ));
+        }
+    }
+    v
+}
+/// The same edits on a model and on its loaded copy: a plane change that moves no seat (key_ids keep
+/// the key fields), then one of everything added (each next id).
+fn after_edits(m: &mut CreateModel) -> Vec<String> {
+    let mut v = Vec::new();
+    if let Some(p) = m
+        .refuges()
+        .first()
+        .and_then(|r| m.paths(*r).first().copied())
+    {
+        m.set_field(p, Field::Wait, "301");
+        v.push(format!("kept {:?}", m.keys_values()));
+    }
+    v.push(format!("row {:?}", m.add_participant()));
+    v.push(format!("person {:?}", m.add_person()));
+    let r = m.add_refuge(Band::Middle);
+    v.push(format!("refuge {r:?}"));
+    if let (Some(r), Some(&p)) = (r, m.people().first()) {
+        m.open_picker(r);
+        m.picker_tick(p, true);
+        m.picker_choose(PathKind::Multisig);
+        v.push(format!("path {:?}", m.picker_add()));
+    }
+    v
+}
+/// `bmo_full` with the inputs it leaves at defaults set: every path field takes two values.
+fn bmo_every_field() -> CreateModel {
+    let mut m = bmo_full();
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    let who = |m: &CreateModel, n: &str| {
+        m.people()
+            .into_iter()
+            .find(|p| m.person_name(*p) == n)
+            .unwrap()
+    };
+    let (alice, bob) = (who(&m, "Alice"), who(&m, "Bob"));
+    let dan = m.add_person();
+    m.set_person_name(dan, "Dan");
+    m.tick_role(dan, Role::Cosigner, true);
+    let day = m
+        .refuges()
+        .into_iter()
+        .find(|r| m.refuge_band(*r) == Some(Band::Everyday))
+        .unwrap();
+    m.open_picker(day);
+    for p in [alice, bob, dan] {
+        m.picker_tick(p, true);
+    }
+    m.picker_choose(PathKind::Decaying);
+    let dec = m.picker_add().expect("the decaying path is added");
+    m.set_path_keys(dec, 3);
+    m.set_path_keys_after(dec, 2);
+    m.set_path_unit(dec, Unit::Days);
+    m.set_field(dec, Field::DecayWait, "30");
+    m.set_wait_on(dec, true);
+    m.set_field(dec, Field::Wait, "10");
+    m.set_nb_on(dec, true);
+    m.set_nb_mode(dec, NbMode::Date);
+    m.set_field(dec, Field::NotBefore, "2030-05-01");
+    assert_eq!(
+        (
+            m.slot_table(),
+            m.path_keys(dec),
+            m.path_keys_after(dec),
+            m.path_unit(dec),
+            m.wait_on(dec),
+            m.nb_on(dec),
+            m.nb_mode(dec)
+        ),
+        (
+            SlotTable::Classic,
+            3,
+            2,
+            Unit::Days,
+            true,
+            true,
+            NbMode::Date
+        ),
+        "every setter took"
+    );
+    // The inputs no other fixture moves off one value: a Classic refuge, a person titled by their
+    // number, a removed highest id under each next id, and a step after 1 (architect r1b).
+    m.set_refuge_classic(day, true);
+    let nameless = m.add_person();
+    m.tick_role(nameless, Role::Cosigner, true);
+    let row = m.add_participant();
+    m.remove_participant(row);
+    let gone = m.add_person();
+    m.remove_person(gone);
+    let mid = m.add_refuge(Band::Middle).expect("the refuge is added");
+    m.open_picker(mid);
+    m.picker_tick(alice, true);
+    m.picker_choose(PathKind::Multisig);
+    let path = m.picker_add().expect("the path is added");
+    m.remove_refuge(mid);
+    assert!(m.open_step(2), "step 2 opens");
+    assert_eq!(
+        (
+            m.refuge_classic(day),
+            m.person_title(nameless),
+            m.participants().contains(&row),
+            m.people().contains(&gone),
+            m.refuges().contains(&mid),
+            m.refuges().into_iter().any(|r| m.paths(r).contains(&path)),
+            m.current_step()
+        ),
+        (
+            true,
+            "Co-signer 2".to_owned(),
+            false,
+            false,
+            false,
+            false,
+            2
+        ),
+        "classic, numbered title, the gaps and the step took"
+    );
+    m
+}
+/// The example with Ben's card open (a row heir card off its default).
+fn example_open() -> CreateModel {
+    let mut m = example();
+    let ben = m.participants()[1];
+    m.set_heir_card(ben, HeirCard::Open);
+    assert_eq!(m.heir_card(ben), HeirCard::Open);
+    m
+}
+#[test]
+fn slp1_draft_inputs_survive() {
+    for (name, mut m) in [
+        ("bmo_full", bmo_full()),
+        ("bmo_every_field", bmo_every_field()),
+        ("example", example()),
+        ("example_open", example_open()),
+    ] {
+        let mut loaded = roundtrip(&m);
+        assert_eq!(
+            inputs(&loaded),
+            inputs(&m),
+            "{name}: an input read back changed"
+        );
+        let edits = after_edits(&mut m);
+        if m.entry() == Entry::BuildMyOwn {
+            assert!(
+                edits[0].starts_with("kept ") && edits.last().unwrap().starts_with("path Some("),
+                "{name}: {edits:?}"
+            );
+        }
+        assert_eq!(
+            after_edits(&mut loaded),
+            edits,
+            "{name}: kept keys or next ids differ after the load"
+        );
     }
 }
