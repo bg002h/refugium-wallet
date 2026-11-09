@@ -3147,7 +3147,9 @@ fn pm_step2_multi_role_on_screen() {
     let src = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/round/create.slint"),
     )
-    .unwrap();
+    .unwrap()
+    // A Windows checkout may end lines with CRLF.
+    .replace("\r\n", "\n");
     let tickbox = &src[src.find("export component TickBox").unwrap()..];
     let tickbox = &tickbox[..tickbox.find("\n}\n").unwrap()];
     if !tickbox.contains("mouse-cursor: root.enabled ? pointer : not-allowed;") {

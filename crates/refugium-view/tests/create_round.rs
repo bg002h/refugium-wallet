@@ -2659,7 +2659,9 @@ fn pmp_texts_in_spec_ui() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../design/SPEC_ui_refugium_wallet.md"
     ))
-    .unwrap();
+    .unwrap()
+    // A Windows checkout may end lines with CRLF.
+    .replace("\r\n", "\n");
     let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     let folded = fold(&raw);
     assert!(
