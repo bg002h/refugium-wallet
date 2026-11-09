@@ -4228,6 +4228,70 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/architect-saveload-whole-diff-r1b.md (Minor)
 - Owed: `bmo_full`'s vault classic call (`set_refuge_classic(vault, true)`, save_file.rs near L1463) is made before the vault has a lock and does nothing (mod.rs `set_refuge_classic` refuses without a lock), although `bmo_full`'s doc says "every input group set". `bmo_every_field` covers classic, so `bmo_full` is left alone (11 call sites, byte-identical rows depend on it).
 
+## saveload-whole-diff-r2s1-n1
+
+- Tier: save/load v0 (whole-diff review round 2, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/whole-diff-saveload-r2-s1.md (N-1)
+- Owed: two hard links to one save file still give two names and two locks (file.rs open/lock), so two windows can each autosave their own name and the first rename splits the inode; nothing is lost, but a holder could think the two names are one file. Outside SL-E20's symlink scope; predates the r1 fold.
+
+## saveload-whole-diff-r2s2-m1
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1a
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-1)
+- Owed: slp1_tmp_symlink_refused (save_file.rs near L1236) asserts only `r.is_err()`, so a symlink `.tmp` giving `SaveError::Write` instead of `TmpInTheWay` passes; pin it with `matches!(r, Err(SaveError::TmpInTheWay(_)))`.
+
+## saveload-whole-diff-r2s2-m2
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P3
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-2)
+- Owed: F5 survives: the save merge's append of records the old item lacks (file.rs:564, `merged.extend`) is untested; after the I-1 fix it is unreachable in P1 because the opened item always holds the draft record, so P3 (multi-item files) adds the row.
+
+## saveload-whole-diff-r2s2-m3
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1b
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-3)
+- Owed: D2 survives: a draft step outside 1..=6 gives T14 (draft.rs:440), but PLAN D-6 names no step range and SL-5 ("the highest step below it that can") reads the other way for step 7. Both outcomes fail closed; a file from a later build with steps 7-9 is needed to reach it. Fix: state the rule in D-6 and add `step: 7` and `step: 0` cases to slp1_draft_schema_refusals.
+
+## saveload-whole-diff-r2s2-m4
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1b
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-4)
+- Owed: when the link target is removed between press_open and the job (a race, through a link), `OpenDialog::finish` builds T10 from `self.resolved` (model.rs:448, 470), naming the target, while ruling Q2 says "T10 keeps the typed path". Fails closed.
+
+## saveload-whole-diff-r2s2-m5
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1c
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-5)
+- Owed: slp1_gui_save_off_ui_thread (mr-gui save_load_behaviour.rs:586) has a 100 ms wall-clock bound and flaked in CI (fold report); raise the bound against the 1000 ms delay knob (for example 500 ms) or assert ordering only.
+
+## saveload-whole-diff-r2s2-n1
+
+- Tier: save/load v0 (whole-diff review round 2, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1b
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-1)
+- Owed: D4: `mints_minted` is not carried on load (draft.rs:324-327) and nothing tests it; the effect is scroll-only.
+
+## saveload-whole-diff-r2s2-n2
+
+- Tier: save/load v0 (whole-diff review round 2, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-2)
+- Owed: the fold report prints `gh run rerun 42619821949 --failed` without `-R bg002h/refugium-wallet`.
+
 ## s6-no-card-line-executor-kit
 
 - Tier: S6 (mr-gui Create step 6)
