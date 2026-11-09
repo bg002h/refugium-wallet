@@ -524,3 +524,304 @@ fn w14s4_damaged_letters_file() {
     }
     assert_eq!(NotLetters.to_string(), "not a list of letters");
 }
+
+// ---- B3: the start, the removal, the core wait (S4-4 The start, S4-12 Where, Removal)
+
+use std::process::ExitCode;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
+
+use mr_gui::launcher::{Supervised, supervise_process};
+use mr_gui::protocol::Record;
+use mr_gui::sitting::dir::{self, CoreCount, StartError};
+
+const T32_TAIL: &str = ": close it first";
+
+/// Two (or more) fresh places under the target temp directory.
+fn places(name: &str, n: usize) -> Vec<PathBuf> {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("w14s4-{name}"));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).expect("base");
+    (0..n).map(|i| base.join(format!("place{i}"))).collect()
+}
+
+fn ls(p: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(p)
+        .expect("read_dir")
+        .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+/// Whether another handle on `p` is refused its lock.
+fn locked_elsewhere(p: &Path) -> bool {
+    let f = std::fs::File::open(p).expect("open dir");
+    matches!(f.try_lock(), Err(std::fs::TryLockError::WouldBlock))
+}
+
+fn same_code(a: ExitCode, b: ExitCode) -> bool {
+    format!("{a:?}") == format!("{b:?}")
+}
+
+#[test]
+fn w14s4_sitting_dir_start() {
+    // A fresh place: made 0700 with in/ and out/ 0700, locked.
+    let p = places("dir-start-fresh", 2);
+    let s = dir::start(&p).expect("start");
+    assert_eq!(s.path(), p[0]);
+    assert_eq!(ls(&p[0]), ["in", "out"]);
+    #[cfg(unix)]
+    for d in [p[0].clone(), p[0].join("in"), p[0].join("out")] {
+        assert_eq!(mode_of(&d), 0o700, "{}", d.display());
+    }
+    assert!(locked_elsewhere(&p[0]));
+    assert!(!p[1].exists(), "the second place is not made");
+    drop(s);
+    assert!(!locked_elsewhere(&p[0]), "the lock goes with the value");
+
+    // A leftover holding files is removed and made again empty, 0700, locked.
+    let p = places("dir-start-leftover", 2);
+    std::fs::create_dir_all(p[0].join("in")).expect("leftover");
+    std::fs::write(p[0].join("in").join("root-1.draws"), "old\n").expect("file");
+    std::fs::write(p[0].join("stray"), "x").expect("file");
+    set_mode(&p[0], 0o755);
+    let s = dir::start(&p).expect("start over a leftover");
+    assert_eq!(s.path(), p[0]);
+    assert_eq!(ls(&p[0]), ["in", "out"]);
+    assert!(ls(&p[0].join("in")).is_empty() && ls(&p[0].join("out")).is_empty());
+    #[cfg(unix)]
+    assert_eq!(mode_of(&p[0]), 0o700);
+    assert!(locked_elsewhere(&p[0]));
+    drop(s);
+
+    // A directory locked through another open handle: S4-T32, left as it was,
+    // and no next place.
+    let p = places("dir-start-locked", 2);
+    std::fs::create_dir_all(p[0].join("in")).expect("dir");
+    std::fs::write(p[0].join("in").join("root-1.draws"), "live\n").expect("file");
+    let other = std::fs::File::open(&p[0]).expect("open");
+    other.lock().expect("lock");
+    let Err(e) = dir::start(&p) else {
+        panic!("a locked place was taken");
+    };
+    assert!(matches!(&e, StartError::InUse(x) if *x == p[0]), "{e:?}");
+    assert_eq!(
+        e.lines(),
+        [format!(
+            "another Sitting app is using {}{T32_TAIL}",
+            p[0].display()
+        )]
+    );
+    assert_eq!(read_to(&p[0].join("in").join("root-1.draws")), "live\n");
+    assert!(!p[1].exists());
+    drop(other);
+
+    // A symlink at the first place falls to the second; the link and its
+    // target are left as they were.
+    let p = places("dir-start-symlink", 2);
+    let target = p[0].with_file_name("target");
+    std::fs::create_dir_all(&target).expect("target");
+    std::fs::write(target.join("keep"), "k").expect("file");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&target, &p[0]).expect("symlink");
+        let s = dir::start(&p).expect("second place");
+        assert_eq!(s.path(), p[1]);
+        assert!(
+            std::fs::symlink_metadata(&p[0])
+                .expect("link")
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(ls(&target), ["keep"]);
+        drop(s);
+    }
+
+    // Both places failing: S4-T31 once per place, each place left as it was.
+    let p = places("dir-start-both-fail", 2);
+    std::fs::write(&p[0], "a file").expect("file");
+    std::fs::write(&p[1], "another file").expect("file");
+    let Err(e) = dir::start(&p) else {
+        panic!("a file was taken as a place");
+    };
+    let lines = e.lines();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for (line, place) in lines.iter().zip(&p) {
+        let want = format!("could not make {}: ", place.display());
+        assert!(line.starts_with(&want), "{line}");
+        assert!(line.len() > want.len(), "{line}");
+    }
+    assert_eq!(read_to(&p[0]), "a file");
+    assert_eq!(read_to(&p[1]), "another file");
+}
+
+fn read_to(p: &Path) -> String {
+    std::fs::read_to_string(p).expect("read")
+}
+
+#[test]
+fn w14s4_sitting_dir_dev_inode() {
+    // Leg 1: a fresh place; the hook runs after the lock and replaces the
+    // path (the locked directory is renamed away, a new directory made).
+    let p = places("dir-inode-fresh", 2);
+    let first = p[0].clone();
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut hook = |place: &Path| {
+        seen.push(place.to_path_buf());
+        if place == first {
+            std::fs::rename(place, place.with_extension("moved")).expect("rename away");
+            std::fs::create_dir(place).expect("replace");
+            std::fs::write(place.join("theirs"), "t").expect("file");
+        }
+    };
+    let s = dir::start_with(&p, &mut hook).expect("the next place");
+    assert_eq!(s.path(), p[1]);
+    // The replacing directory is left as it is.
+    assert_eq!(ls(&p[0]), ["theirs"]);
+    assert!(p[0].with_extension("moved").exists());
+    drop(s);
+    assert_eq!(
+        seen, p,
+        "the hook ran after each lock, once per place tried"
+    );
+
+    // Leg 2: a leftover; the hook after step 1's lock replaces the path.
+    let p = places("dir-inode-leftover", 2);
+    std::fs::create_dir_all(p[0].join("in")).expect("leftover");
+    let first = p[0].clone();
+    let mut calls = 0;
+    let mut hook = |place: &Path| {
+        calls += 1;
+        if calls == 1 && place == first {
+            std::fs::rename(place, place.with_extension("moved")).expect("rename away");
+            std::fs::create_dir(place).expect("replace");
+            std::fs::write(place.join("theirs"), "t").expect("file");
+        }
+    };
+    let s = dir::start_with(&p, &mut hook).expect("the next place");
+    assert_eq!(s.path(), p[1]);
+    assert_eq!(
+        ls(&p[0]),
+        ["theirs"],
+        "the replacing directory is not removed"
+    );
+}
+
+#[test]
+fn w14s4_removal_on_return() {
+    for code in [ExitCode::SUCCESS, ExitCode::from(3)] {
+        let p = places("removal", 3);
+        // The first place fails (a file), the second is chosen, the third is
+        // never touched.
+        std::fs::write(&p[0], "not a dir").expect("file");
+        let chosen = Arc::new(Mutex::new(None::<PathBuf>));
+        let c2 = chosen.clone();
+        let got = mr_gui::sitting::run_with(&p, move |start| {
+            let s = start.as_ref().expect("a place");
+            *c2.lock().expect("lock") = Some(s.path().to_path_buf());
+            std::fs::write(s.path().join("in").join("root-1.draws"), "d\n").expect("file");
+            code
+        });
+        assert!(same_code(got, code), "the body's code is returned");
+        assert_eq!(
+            chosen.lock().expect("lock").as_deref(),
+            Some(p[1].as_path())
+        );
+        assert!(!p[1].exists(), "the chosen directory is removed");
+        assert_eq!(
+            read_to(&p[0]),
+            "not a dir",
+            "a place it did not choose is left"
+        );
+        assert!(!p[2].exists());
+    }
+    // A directory it did not choose (another app's) is left whole.
+    let p = places("removal-not-chosen", 1);
+    std::fs::create_dir_all(p[0].join("in")).expect("dir");
+    std::fs::write(p[0].join("in").join("root-1.draws"), "live\n").expect("file");
+    let other = std::fs::File::open(&p[0]).expect("open");
+    other.lock().expect("lock");
+    let got = mr_gui::sitting::run_with(&p, |start| {
+        assert!(matches!(start, Err(StartError::InUse(_))));
+        ExitCode::from(3)
+    });
+    assert!(same_code(got, ExitCode::from(3)));
+    assert_eq!(read_to(&p[0].join("in").join("root-1.draws")), "live\n");
+    drop(other);
+}
+
+/// The fake child of the launcher row: it records the calls it gets.
+struct Fake(Arc<Mutex<Vec<&'static str>>>);
+
+impl Supervised for Fake {
+    fn pid(&self) -> u32 {
+        1
+    }
+    fn poll_exit(&mut self) -> std::io::Result<Option<bool>> {
+        Ok(None)
+    }
+    fn wait_exit(&mut self) -> std::io::Result<bool> {
+        self.0.lock().expect("log").push("wait_exit");
+        Ok(true)
+    }
+    fn kill_now(&mut self) {
+        self.0.lock().expect("log").push("kill_now");
+    }
+}
+
+#[test]
+fn w14s4_launcher_waits_killed_child() {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let mut child = Fake(log.clone());
+    let (tx, rx) = mpsc::channel::<Record>();
+    let end = supervise_process(&mut child, &rx, Duration::from_millis(1)).expect("ended");
+    drop(tx);
+    assert!(matches!(
+        end,
+        mr_gui::launcher::ChildEnd::BeforeFrame {
+            timed_out: true,
+            ..
+        }
+    ));
+    // Killed, then waited for, before `supervise_process` returned.
+    assert_eq!(*log.lock().expect("log"), ["kill_now", "wait_exit"]);
+}
+
+#[test]
+fn w14s4_core_wait_on_exit() {
+    let p = places("core-wait", 1);
+    std::fs::create_dir_all(&p[0]).expect("dir");
+    let cores = CoreCount::new();
+    let (release, hold) = mpsc::channel::<()>();
+    let (running_tx, running) = mpsc::channel::<()>();
+    cores
+        .spawn(
+            move || {
+                running_tx.send(()).expect("running");
+                hold.recv().expect("released");
+            },
+            |()| {},
+        )
+        .expect("spawn");
+    running.recv().expect("the core runs");
+    // The exit is requested on another thread: it must not remove yet.
+    let (c2, path) = (cores.clone(), p[0].clone());
+    let (requested_tx, requested) = mpsc::channel::<()>();
+    let remover = std::thread::spawn(move || {
+        requested_tx.send(()).expect("requested");
+        dir::remove_when_idle(&c2, &path)
+    });
+    requested.recv().expect("requested");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(p[0].exists(), "removed while a core was running");
+    release.send(()).expect("release");
+    remover.join().expect("join").expect("removed");
+    assert!(!p[0].exists(), "not removed after the core returned");
+    // A panicking core still lowers the count.
+    let cores = CoreCount::new();
+    cores
+        .spawn(|| panic!("a core panics"), |()| {})
+        .expect("spawn");
+    cores.wait_idle();
+}
