@@ -393,7 +393,7 @@ if not fails:
 
 # ---- 8. after a group
 kf = [l for l in PL if l.startswith("KDF_FROZEN ")]
-if len(kf) != 1 or not (kf[0].startswith("KDF_FROZEN pending") or re.match(r"^KDF_FROZEN m_kib=262144 passes=([3-9]|10) lanes=1 machine=.+", kf[0])):
+if len(kf) != 1 or not (kf[0].startswith("KDF_FROZEN pending") or re.match(r"^KDF_FROZEN m_kib=262144 passes=([3-9]|1[0-9]|20) lanes=1 machine=.+", kf[0])):
     fail("KDF_FROZEN line is neither `pending` nor `m_kib=.. passes=.. lanes=1 machine=..`")
 if after:
     lock = open("Cargo.lock", encoding="utf-8").read()

@@ -35,6 +35,15 @@ base64 = "0.23.1"
 # names this computer. gethostname 1.1.0 is already in Cargo.lock (x11rb's),
 # so no crate new to the graph.
 gethostname = "1.1.0"
+# Save/load v0 (SL-2, SL-18 item 3, plan D-13): the file's key derivation,
+# seals, CSPRNG and secret hygiene. getrandom is the 0.3 line the lock already
+# carries for winit and ms-codec; unicode-normalization (NFKD) and zeroize are
+# already in Cargo.lock through bip39 and mr-codec.
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc"] }
+chacha20poly1305 = { version = "0.10.1", default-features = false, features = ["alloc"] }
+getrandom = "0.3.4"
+unicode-normalization = "0.1.25"
+zeroize = "1.9.0"
 
 [target.'cfg(unix)'.dependencies]
 # Erratum D24-E10: `statfs` (is the config folder on a network file system?)
@@ -54,7 +63,14 @@ windows-sys = { version = "0.52", features = [
     "Win32_System_Threading",
 ] }
 
+[dev-dependencies]
+# SL-2/D-2: the cheap `KdfParams::TEST` and the counting seam exist behind
+# `test-kdf`; this crate's own tests turn it on (never `required-features`).
+refugium-view = { path = ".", features = ["test-kdf"] }
+
 [features]
+# Save/load v0: `KdfParams::TEST` and the KDF/wrap/zeroize counting seam.
+test-kdf = []
 # PMD-1: forwards refugium-node's Regtest network value to the regtest rows
 # (scripts/regtest.sh only; no Cargo.toml enables it).
 test-regtest = ["refugium-node/test-regtest"]

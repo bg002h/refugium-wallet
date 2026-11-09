@@ -327,7 +327,7 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
 | Coldcard Q SeedQR temporary-seed fingerprint check (§8 step 7, Advanced) | H0 | H0 row |
 | 96-digit Standard SeedQR within the fork's QR size cap | F5 | F5 vector |
 | Write-protect stick models (§4.6.2, Advanced) | H0 tests candidate models with a raw write; S2 lists the ones that passed | H0 row; S2 list |
-| KDF, passphrase strength floor, auto-lock (§10.3) | A5: Argon2id, 256 MiB, 3 passes, 1 lane, raised until one unlock takes at least 1 s on the slowest supported machine; floor: zxcvbn score 3 or more and 12 characters or more; auto-lock after 10 minutes idle and on system sleep. The parameters are stored in the file's header, so they can be raised later; A5 names the slowest supported machine and an upper bound for one unlock there | A5 tests and benchmark |
+| KDF, passphrase strength floor, auto-lock (§10.3) | A5a: Argon2id, 256 MiB, 3 passes, 1 lane; a weak password is warned, never refused, below zxcvbn score 3 or below 12 characters (SPEC_gui_save_load_v0 §SL-13); A5b: auto-lock after 10 minutes idle and on system sleep. The parameters are fixed per format version; a new version raises them; A5a raises the passes until one unlock of the release build takes at least 1 s on the reference machine | A5 tests and benchmark |
 | The RP2350-E10 absolute block in the expected flash map (§4.4) | picotool 2.3.1's `load` (default build, with RP2350 A2 support) skips a UF2's RP2350-E10 absolute block (default location `0x10ffff00`) and only records its address; S4 confirms on the 16 MB mimic board what an install leaves there (on E3a's 4 MB Pico 2 that address aliases), and the expected map states it | S4's dump after an install on a mimic board; the expected map in S4's table |
 | T2 Macs (§4.6.2) | Not supported (Brian, 01:55) | Draft 19 text |
 | White-label and other retail OTP rows (§14 item 8, §4.4) | Erratum 7; H0 records, by raw read and by row address, every row §3b names: `CRIT0` (0x038 to 0x03f), `CRIT1` (0x040 to 0x047), `BOOT_FLAGS1` (0x04b to 0x04d), the boot-key rows (0x080 to 0x0bf), `BOOT_FLAGS0` (0x048 to 0x04a), `FLASH_DEVINFO` (0x054), `USB_BOOT_FLAGS` (0x059 to 0x05b), `USB_WHITE_LABEL_ADDR` (0x05c) and the white-label structure it points to, and the page locks of all 64 pages (0xf80 to 0xfff); it adds them to mnemonic-engrave's hardware inventory. §3b classes every bit as fixed or revision, defines the revision id and its recording rule; S4's outcome table states every precheck and image-check outcome (UI brainstorm rulings 2026-10-05 04:00Z, 04:15Z, 04:40Z, 04:55Z and 06:30Z) | H0 row; S4's outcome table, every row provoked |
@@ -1595,9 +1595,7 @@ rejection; a run stopped between the write and the node's answer leaving the rec
 the next start finding it and looking the txid up, both when the node has the
 transaction and when it does not. Risk set (funds).
 
-**A5. Local state and secrets.** Encrypted profile file (Argon2id + ChaCha20-Poly1305,
-parameters in §3a), passphrase strength floor and auto-lock (§3a), format version,
-atomic writes, backup-location checks per OS at each start; secret buffers in a small
+**A5. Local state and secrets.** A5 splits in two. A5a is the save-file container, its KDF, XChaCha20-Poly1305, the weak-password warning, atomic writes, the lock and the parser fuzz target (design/SPEC_gui_save_load_v0.md). A5b is the secret arena, dump controls, auto-lock (§3a), backup-location checks per OS at each start and the hot seed, due when a secret first enters the file; its text follows: secret buffers in a small
 arena locked page by page (`mlock`/`VirtualLock`, `madvise(MADV_DONTDUMP)`,
 `prctl(PR_SET_DUMPABLE, 0)`, which makes the kernel skip the dump, and
 `setrlimit(RLIMIT_CORE, 0)` as defence in depth: the kernel ignores the core limit for a
@@ -1606,13 +1604,10 @@ not; a lock failure is a stated warning, not a crash), zeroized on drop; crash a
 dumps off while a secret is held (the A5 implementer names the Windows and macOS
 crash-dump controls, citing the vendor's documentation, before A5's tests are written);
 the hot seed passes only through `hot_public_record`, the online build's one seed call
-(M0d); clipboard rules per OS (concealed types; Linux says what it cannot do). Depends:
-A0, M0d (`hot_public_record`). Done when: unit tests; a fuzz target for the file parser;
-a test that the arena is locked and that the app starts under the default 8 MiB
+(M0d); clipboard rules per OS (concealed types; Linux says what it cannot do). Depends: A0, M0d (`hot_public_record`), A5a. Done when: unit tests; a test that the arena is locked and that the app starts under the default 8 MiB
 `RLIMIT_MEMLOCK` and under 64 KiB; a test that forces a lock failure and finds the
 stated warning; a test that both dump calls were made; a test per OS of the named
-crash-dump control; a test that the hot-seed path calls no other seed function; the KDF
-benchmark. Risk set (hot seed).
+crash-dump control; a test that the hot-seed path calls no other seed function (the file parser's fuzz target and the KDF benchmark are A5a's). Risk set (hot seed).
 
 **A6. Payload manifest and digest.** From the minted strings: the ordered manifest, the
 cut at card boundaries (never splitting a card, chunked cards included), the 255-record
@@ -4543,7 +4538,8 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | A3a | A0 |
 | A3b | A3a, M0b, H0 |
 | A4 | M0b, A1, A5 |
-| A5 | A0, M0d |
+| A5a | A0 |
+| A5b | A0, M0d, A5a |
 | A8 | A0 |
 | A6 | A0, E1, E2, M0b |
 | A7 | A0, M-1 |

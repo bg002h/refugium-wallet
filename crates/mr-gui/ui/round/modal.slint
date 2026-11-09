@@ -1,0 +1,30 @@
+import { Theme } from "../theme.slint";
+
+// A modal over the screen: nothing below it takes a press.
+export component Modal inherits Rectangle {
+    background: #050B17E0;
+    TouchArea { }
+    // The dialog is 720 px wide, or the window less 16 px each side, so its
+    // fields fill it (walk1 N-4: the path field was 150 px wide).
+    HorizontalLayout {
+        alignment: center;
+        padding-left: 16px;
+        padding-right: 16px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                preferred-width: 720px;
+                max-width: 720px;
+                border-radius: 14px;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.control-edge;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 14px;
+                    @children
+                }
+            }
+        }
+    }
+}

@@ -13,10 +13,10 @@ const SLIP132: [&str; 8] = [
 /// One seat's key field.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyField {
-    text: String,
-    refusal: Option<String>,
-    cleared: bool,
-    record: Option<String>,
+    pub(in crate::create) text: String,
+    pub(in crate::create) refusal: Option<String>,
+    pub(in crate::create) cleared: bool,
+    pub(in crate::create) record: Option<String>,
 }
 
 /// An empty field, for a seat the template does not have.

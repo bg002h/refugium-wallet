@@ -1,0 +1,186 @@
+// Save and load (plan_gui_save_load_v0, P1c): the bridge the Save and Open
+// dialogs, the header Save, the save line and the start screen's "Open saved
+// work" talk through, and the two dialogs. Every rule and text is
+// refugium-view's `saveload` model (src/save_load.rs sets this bridge).
+import { Theme } from "../theme.slint";
+import { FocusRing, IceButton } from "../widgets.slint";
+import { GuardedField, SelectableNotice } from "parts.slint";
+import { Modal } from "modal.slint";
+
+export global SaveLoadBridge {
+    // A create, open or later save job runs.
+    in property <bool> running;
+    // The save line under the header Save (SL-4), empty for none.
+    in property <string> save-line;
+    // T8, under "Open saved work" on the start screen.
+    in property <string> open-refusal;
+    // T3, under the Save dialog's password fields.
+    in property <string> save-warning;
+    // The reasons of a disabled Save and Open (T4, T9).
+    in property <string> save-reason;
+    in property <string> open-reason;
+
+    in property <bool> save-open;
+    in-out property <string> save-to;
+    in-out property <string> save-password;
+    in-out property <string> save-again;
+    in property <string> save-message;
+    in property <bool> save-busy;
+
+    in property <bool> open-open;
+    in-out property <string> open-from;
+    in-out property <string> open-password;
+    in property <string> open-message;
+    in property <bool> open-busy;
+
+    // Whether the typed text names a file (not empty, no trailing separator).
+    pure callback names-a-file(string) -> bool;
+
+    // The header Save and the start screen's "Open saved work".
+    callback header-save();
+    callback open-saved-work();
+    callback save-press();
+    callback save-cancel();
+    callback open-press();
+    callback open-cancel();
+    // A job ended on its worker thread (Rust drains its channel).
+    callback job-ended();
+    // The shell left the start screen: T8 goes (SL-5).
+    callback left-start();
+}
+
+// A masked password field: a stock text input whose accessible name is its
+// label and ", hidden", and which exposes no value (SL-4; SPEC_ui §10.1's
+// secret widget does not exist yet, SL-E15).
+component SecretField inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in-out property <string> text;
+    spacing: 6px;
+    Text {
+        text: root.label;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        accessible-role: none;
+    }
+    frame := Rectangle {
+        min-height: Theme.min-target;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.control-edge;
+        background: Theme.panel-deep;
+        input := TextInput {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            vertical-alignment: center;
+            text <=> root.text;
+            single-line: true;
+            wrap: no-wrap;
+            input-type: password;
+            enabled: root.enabled;
+            accessible-enabled: root.enabled;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            accessible-label: root.label + ", hidden";
+            accessible-value: "";
+        }
+        if input.has-focus: FocusRing {
+            x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
+            radius: 10px;
+        }
+    }
+}
+
+// The first Save (SL-4): a modal over the screen.
+export component SlSaveDialog inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        GuardedField {
+            label: "Save to";
+            in-page: false;
+            enabled: !SaveLoadBridge.save-busy;
+            text <=> SaveLoadBridge.save-to;
+        }
+        SecretField {
+            label: "Password";
+            enabled: !SaveLoadBridge.save-busy;
+            text <=> SaveLoadBridge.save-password;
+        }
+        SecretField {
+            label: "Password again";
+            enabled: !SaveLoadBridge.save-busy;
+            text <=> SaveLoadBridge.save-again;
+        }
+        Text {
+            text: SaveLoadBridge.save-warning;
+            color: Theme.text;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
+        if SaveLoadBridge.save-message != "": SelectableNotice { text: SaveLoadBridge.save-message; in-page: false; }
+        if !SaveLoadBridge.names-a-file(SaveLoadBridge.save-to): Text {
+            text: SaveLoadBridge.save-reason;
+            color: Theme.text-muted;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            save-button := IceButton {
+                label: "Save";
+                primary: true;
+                enabled: !SaveLoadBridge.save-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.save-to);
+                clicked => { SaveLoadBridge.save-press(); }
+            }
+            IceButton {
+                label: "Go back";
+                enabled: !SaveLoadBridge.save-busy;
+                clicked => { SaveLoadBridge.save-cancel(); }
+            }
+        }
+    }
+}
+
+// Open saved work (SL-5): a modal over the start screen.
+export component SlOpenDialog inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        GuardedField {
+            label: "Open from";
+            in-page: false;
+            enabled: !SaveLoadBridge.open-busy;
+            text <=> SaveLoadBridge.open-from;
+        }
+        SecretField {
+            label: "Password";
+            enabled: !SaveLoadBridge.open-busy;
+            text <=> SaveLoadBridge.open-password;
+        }
+        if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
+        if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
+            text: SaveLoadBridge.open-reason;
+            color: Theme.text-muted;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            open-button := IceButton {
+                label: "Open";
+                primary: true;
+                enabled: !SaveLoadBridge.open-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.open-from);
+                clicked => { SaveLoadBridge.open-press(); }
+            }
+            IceButton {
+                label: "Go back";
+                enabled: !SaveLoadBridge.open-busy;
+                clicked => { SaveLoadBridge.open-cancel(); }
+            }
+        }
+    }
+}

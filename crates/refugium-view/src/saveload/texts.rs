@@ -1,0 +1,60 @@
+//! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
+//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21 are
+//! here (T3 is shown by the dialog's view).
+
+/// T1: no open file and Create has input.
+pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
+/// T2: autosave is on.
+pub const T2: &str = "Autosave is on: <file name>.";
+/// T3: under the Save dialog's password fields.
+pub const T3: &str = "Forgetting this password loses the work saved in this file, never funds: your plates restore every setup.";
+/// T4: the Save dialog's reason while "Save to" names no file.
+pub const T4: &str = "Name the file.";
+/// T5: the two passwords differ.
+pub const T5: &str = "The two passwords differ. Type the password again in both fields.";
+/// T6: a file exists at the path.
+pub const T6: &str = "That file exists: open it, or choose another name";
+/// T6b: the name is one Refugium uses for its own files.
+pub const T6B: &str = "Refugium uses that name for its own files. Choose another name.";
+/// T7: a save runs.
+pub const T7: &str = "Saving\u{2026}";
+/// T8: Open saved work is refused.
+pub const T8: &str =
+    "This window already has work open. Close Refugium first, then open the file in a new window.";
+/// T9: the Open dialog's reason while "Open from" names no file.
+pub const T9: &str = "Name the file.";
+/// T10: no file at the path.
+pub const T10: &str = "There is no file at <path>.";
+/// T12: an open runs.
+pub const T12: &str = "Opening\u{2026}";
+/// T14: the file holds nothing this version can open.
+pub const T14: &str = "This file holds nothing this version of Refugium can open.";
+/// T15: the close question, unsaved Create work.
+pub const T15: &str = "Close Refugium? Your work in Create is not saved.";
+/// T16: the close question, unsaved Create work and an unsaved card.
+pub const T16: &str =
+    "Close Refugium? Your work in Create is not saved, and the card is not saved anywhere.";
+
+/// T11: the lock is held by another window (Open, and the Save dialog).
+pub const T11: &str = "This file is already open in another mr-gui window. Close it there first.";
+/// T13: the one failure of opening.
+pub const T13: &str = "Wrong password, or this is not a readable mr-gui save file.";
+/// T17: a write failed.
+pub const T17: &str = "Refugium could not write <path>: <error>.";
+/// T18: a read failed.
+pub const T18: &str = "Refugium could not read <path>: <error>.";
+/// T19: the lock failed for a reason other than another window.
+pub const T19: &str = "Refugium could not lock <path>: <error>.";
+/// T20: the open file changed or moved.
+pub const T20: &str = "Not saved: <file name> changed or moved since it was opened. Save again to save your work in a new file.";
+/// T21: the work is too large for a save file.
+pub const T21: &str = "Not saved: this work is too large for a save file.";
+
+/// `text` with each `<name>` of `pairs` replaced by its value.
+pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
+    let mut out = text.to_owned();
+    for (name, value) in pairs {
+        out = out.replace(&format!("<{name}>"), value);
+    }
+    out
+}

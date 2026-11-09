@@ -26,6 +26,7 @@ pub mod node;
 pub mod profile;
 pub mod restore;
 pub mod route;
+pub mod saveload;
 pub mod send;
 pub mod texts;
 pub mod wizard;
