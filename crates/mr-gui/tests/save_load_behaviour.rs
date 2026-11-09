@@ -28,7 +28,7 @@ use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, SystemClock};
 use refugium_view::create;
 use refugium_view::fixtures;
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
 };
@@ -583,7 +583,7 @@ fn slp1_gui_save_off_ui_thread() {
             .is_some_and(|v| v.as_str() == "Ann2")
     });
     assert!(
-        started.elapsed() < Duration::from_millis(100),
+        started.elapsed() < Duration::from_millis(500),
         "the field waited {:?} on the save",
         started.elapsed()
     );
@@ -649,10 +649,17 @@ fn slp1_residual_writes_named() {
             }
         }
     }
-    let want: BTreeSet<PathBuf> = ["home/work.dat", "home/work.dat.lock"]
-        .iter()
-        .map(PathBuf::from)
-        .collect();
+    // From P2 the app-data folder also holds `last-save-path` (SL-8).
+    let last = config_dir(ConfigOs::this(), &services(&dir, &knobs, true).env)
+        .expect("the test environment gives an app-data folder")
+        .join("last-save-path");
+    let want: BTreeSet<PathBuf> = [
+        PathBuf::from("home/work.dat"),
+        PathBuf::from("home/work.dat.lock"),
+        last.strip_prefix(&dir).unwrap().to_path_buf(),
+    ]
+    .into_iter()
+    .collect();
     assert_eq!(files, want, "files under the root");
 }
 

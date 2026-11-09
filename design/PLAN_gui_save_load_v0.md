@@ -57,7 +57,7 @@ the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github
 - `SaveServices`: one handle (clock, `FileOps`, `KdfParams`, random source, and the folder environment `restore::scan_record::ConfigEnv` from which SL-3's app-data folder and home directory come; production: `ConfigEnv::from_process()`) that `mr-gui` receives through a
   setter on the bridge (`CreateHandle::set_services`); `create_round::install` starts with the production one (`SaveServices::production()`), as it starts with `RealApi`.
 - mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows; the `BENCH` test alone is in `tests/kdf_benchmark.rs`),
-  mr-gui `tests/save_load_behaviour.rs` (all `gui` rows). Existing helpers are reused (`app_with`, `settle`,
+  mr-gui `tests/save_load_behaviour.rs` (all `gui` rows; every gui row that builds `SaveServices` builds them with a test ConfigEnv under CARGO_TARGET_TMPDIR). Existing helpers are reused (`app_with`, `settle`,
   `open_create`, `press`, `request_close`, `ScriptedCore`).
 - The autosave timer is `round_timers::AutosaveDelay`, a one-shot of 1 s (half of the 2 s
   bound) started by the first due change, a `slint::Timer` single-shot like
@@ -233,7 +233,7 @@ the spec delegates to the plan are marked (spec).
   derive, no new crate). Top level: `schema` (number, 1), `network` (`"signet"`), `step` (the number
   `current_step()` gives), and one key per input group by field name. Enums are the variant's name in
   lower snake case; options are `null` or the value; a struct is a JSON object of its fields by name (`SeedId` and `Row` included, as they are at P1b's base); `HeirCard::Executor` is `{"executor": <row id or null>}`; a letter is a one-character string; an id (RowId, PathId, RefugeId) is its number; a set is an array in ascending order; an Option<char> is a one-character string or null; a tuple is an object of its parts (`Letters.held` and `key_ids`: `{"seed": <SeedId>, "letter": ...}`); `ticks` and `numbers` (of `Person` and of `Row`) are arrays of four in `Role::ALL` order; a `Row`'s `sets` is an array of three sets, in the order Creator, Co-signer, Heir, and each of a row's six keys is required. S5 and Preset's G3 (which changed `Row`) reached main before P1b and no build that wrote a draft had shipped, so schema 1 is the `SeedId` and `Row` of P1b's merged base, with no reader of any earlier shape (architect saveload-merge-row Q1). Text is a JSON string (key text as typed).
-  Loading: a `schema` other than 1, a `network` other than `signet`, a wrong-typed value or an unknown enum
+  Loading: a `schema` other than 1, a `network` other than `signet`, a `step` outside 1 to 6, a wrong-typed value or an unknown enum
   word gives T14 (it holds nothing this version can open); a missing key takes the field's default; an extra
   key is ignored. A changed meaning of a field bumps `schema`; a build reads every schema it ever wrote.
   r1-m7 is closed this way.
@@ -642,9 +642,9 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl1_close_question` | SL-14 row | T15 where the card text applies, or a question with a healthy open file |
 | `slp1_gui_save_flow` | Header Save opens the dialog; typing a name and two passwords and pressing Save closes it and the save line reads T2; the accessible names read Save, Password, hidden and Password again, hidden without values | a dialog that echoes the password to the accessibility tree |
 | `slp1_gui_open_flow` | Open saved work, a name and the password opens Create on its saved step; a wrong password shows T13, clears the field and the dialog stays | a dialog that closes on T13 |
-| `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 100 ms | a save run on the event loop |
+| `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 500 ms | a save run on the event loop |
 | `slp1_gui_save_label_disambiguated` | create_print_button's press reaches the kit-notes Save and not the header Save (r1-m10) | a test that takes the first Save by label |
-| `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home and XDG config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
+| `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home, XDG and APPDATA config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
 | `slp1_gui_reopen_runs_calls` | A draft saved on the seat step with the path line shown reopens on step 3 with the path line call run again (`path-state` 1) | a reopen that says the path shows once the node is synced with the node Synced ("after reopen the path line is") |
 
 **P1d**

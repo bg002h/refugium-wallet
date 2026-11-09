@@ -1233,7 +1233,10 @@ fn slp1_tmp_symlink_refused() {
     fs::write(d.join("victim.txt"), b"other file").unwrap();
     std::os::unix::fs::symlink(d.join("victim.txt"), tmp_path(&path)).unwrap();
     let r = OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]);
-    assert!(r.is_err(), "the save went through the link");
+    assert!(
+        matches!(r, Err(CreateError::TmpInTheWay(_))),
+        "the save went through the link, or refused with another error"
+    );
     drop(r);
     assert_eq!(fs::read(d.join("victim.txt")).unwrap().len(), 10);
     assert!(
@@ -2169,6 +2172,9 @@ fn slp1_draft_schema_refusals() {
     refused(&with("schema", json!(2)));
     refused(&with("schema", json!("1")));
     refused(&with("network", json!("mainnet")));
+    // D-6: a step outside 1 to 6 is T14.
+    refused(&with("step", json!(7)));
+    refused(&with("step", json!(0)));
     refused(&with("level", json!(5)));
     refused(&with("level", json!("expert")));
     refused(&with("entry", json!("somewhere")));

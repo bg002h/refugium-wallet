@@ -4149,7 +4149,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 plan, P2
 - Source: design/agent-reports/review-plan-saveload-r2.md M-2
 - Owed: Row `slp1_residual_writes_named` (line 528) sets "home and XDG config folders"; on Windows `config_dir` reads `appdata` (scan_record.rs:625) and on macOS Library/Application Support, so from P2 the expected `last-save-path` is absent there. Windows job is advisory; fails closed. Say "home, XDG and APPDATA".
@@ -4173,7 +4173,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 plan, P2
 - Source: design/agent-reports/review-plan-saveload-r2.md M-5
 - Owed: Only the residual row is told to use a test ConfigEnv; other P1c/P2 gui rows that build SaveServices (save_flow, open_flow, reopen) are not, and from P2 would write `last-save-path` in the real config folder. Add "every gui row builds SaveServices with that ConfigEnv".
@@ -4239,7 +4239,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-m1
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-1)
 - Owed: slp1_tmp_symlink_refused (save_file.rs near L1236) asserts only `r.is_err()`, so a symlink `.tmp` giving `SaveError::Write` instead of `TmpInTheWay` passes; pin it with `matches!(r, Err(SaveError::TmpInTheWay(_)))`.
@@ -4255,7 +4255,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-m3
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-3)
 - Owed: D2 survives: a draft step outside 1..=6 gives T14 (draft.rs:440), but PLAN D-6 names no step range and SL-5 ("the highest step below it that can") reads the other way for step 7. Both outcomes fail closed; a file from a later build with steps 7-9 is needed to reach it. Fix: state the rule in D-6 and add `step: 7` and `step: 0` cases to slp1_draft_schema_refusals.
@@ -4271,7 +4271,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-m5
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
-- Status: deferred-minor
+- Status: closed (GREEN P2)
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-5)
 - Owed: slp1_gui_save_off_ui_thread (mr-gui save_load_behaviour.rs:586) has a 100 ms wall-clock bound and flaked in CI (fold report); raise the bound against the 1000 ms delay knob (for example 500 ms) or assert ordering only.
