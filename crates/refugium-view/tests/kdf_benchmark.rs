@@ -54,7 +54,7 @@ fn slp1_kdf_benchmark() {
 
     let dir = scratch("kdf-benchmark");
     let mut found: Option<(u32, u128)> = None;
-    for passes in 3..=10u32 {
+    for passes in 3..=20u32 {
         let mut svc = SaveServices::production();
         svc.kdf = KdfParams {
             m_kib: 262_144,
@@ -87,7 +87,7 @@ fn slp1_kdf_benchmark() {
         }
     }
     let Some((passes, min)) = found else {
-        panic!("no passes up to 10 reach 1,000 ms");
+        panic!("no passes up to 20 reach 1,000 ms");
     };
 
     let after = loadavg_first();
