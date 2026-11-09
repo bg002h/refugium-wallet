@@ -4244,7 +4244,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-1
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN A2/A3, mr 32dab049)
 - Owning phase: W-14 stage 4, mr step 1 (Part A)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: mr: the move and the two new functions of S4-1 into mr_codec::app::root; test w14s4_app_root_texts_public RED (E0432) then GREEN; its TRACE row in mr TRACE_mr_v0_1.md; the whole mr suite and this spec's gate rows A-1 to A-7, A-H pass on the PR's mr (gate rerun with MR_BUILD_REV). Closed by Part A's GREEN commit.
@@ -4252,7 +4252,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-2
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN A2/A3, mr 32dab049)
 - Owning phase: W-14 stage 4, mr step 1 (Part A)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: mr SPEC_mr_codec_api.md inventory line L134 gains the moved and new app/root.rs items (S4-20 item 2 text). Closed by Part A's GREEN commit.
@@ -4260,7 +4260,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-3
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN A2/A3, mr 32dab049)
 - Owning phase: W-14 stage 4, mr step 1 (Part A)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: mr FOLLOWUPS mr-gui-m0-library-api M0d takes erratum S4-E5 (MD13 (c) sentence; feature gating, marker and compile-fail test void). Closed by the commit that applies it.
@@ -4268,7 +4268,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-4
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN A2/A3, mr 32dab049)
 - Owning phase: W-14 stage 4, mr step 1 (Part A)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: mr FOLLOWUPS gains w14s4-note-errata pointing at S4-E1 to S4-E4 and S4-E9 (the W-14 note is frozen; the spec holds their text). Closed by the commit that adds it.
@@ -4276,7 +4276,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-5
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN B0)
 - Owning phase: W-14 stage 4, mr-gui (Part B)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: Wallet Cargo.toml mr-codec rev 93643997 -> Part A's merge, Cargo.lock, comment S4-E6; the [patch] miniscript rev equals mr's at that commit. Closed by Part B's GREEN commit.

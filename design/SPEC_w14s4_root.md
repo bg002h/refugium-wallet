@@ -137,14 +137,14 @@ stdout and stderr: the Part A build reruns the gate with `MR` set to its own `mr
 
 **Existing tests that change:** none.
 
-**New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`):
+**New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`; it holds input P, so Part A lists input P in mr's `crates/mr-cli/tests/root_fixtures/mod.rs` as fixture input `FGP`, in `FIXTURE_INPUTS` and `TEST_FIXTURE_TAILS`, or mr's published-root scan `fi_root_scan_every_letter_a_phrase_is_listed` fails; no test function changes):
 
 | Test | Asserts |
 |---|---|
 | w14s4_app_root_texts_public | `mr_codec::app::root::NONE_WARNING`, `TOSS_RULE` and `ENGRAVE` equal S4-T5, S4-T10 and S4-T23 (literal copies in the test); `mask_of_letters` of `["B","D"]` is `0x5000`, of `["C"]` `0x2000`, of `["none"]` `0`; `mask_letters(0x5000)` is "B and D", `mask_letters(0x7000)` "B, C and D"; `plate_letters_line(0x5000)`, `(0x2000)`, `(0x7000)` and `(0)` equal rows A-1's, A-5's, A-6's and A-2's first stdout lines; `screen_fingerprint_line` of `root_from_draws(Source::Pills, <input P>, 0x5000)` with passphrase "" equals S4-T14, and with `0` and "ab" row A-2's fingerprint line |
 
-RED row (NOT RUN by the gate; the build runs it): at 08b6ccb7 with the new test file only,
-`cargo nextest run --locked -p mr-codec --test w14s4_root_texts` fails to compile with
+RED row (NOT RUN by the gate; the build runs it): at 08b6ccb7 with the new test file and its `#[path]` line in `tests/all.rs` only,
+`cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'` fails to compile with
 error E0432 (unresolved imports of the new `mr_codec::app::root` items). GREEN: it passes
 after the move, and the whole mr suite passes unchanged.
 
@@ -1308,7 +1308,7 @@ check; each must fail). Env: `MR` (default `mr`), `MR_REPO`, `COORD_REPO`, `MR_B
 9. no marker `pending STOP` followed by a number is left (every STOP is ruled).
 
 ```not-run
-cargo nextest run --locked -p mr-codec --test w14s4_root_texts
+cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'
 cargo nextest run --locked -p mr-gui --features sitting --all-targets --no-fail-fast
 cargo clippy --locked -p mr-gui --features sitting --all-targets -- -D warnings
 bash scripts/sitting-feature-check.sh
