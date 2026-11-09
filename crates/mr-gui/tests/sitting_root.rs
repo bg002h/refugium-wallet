@@ -464,6 +464,34 @@ fn w14s4_write_failure_drops_later() {
     for part in [Part::Draws, Part::Passphrase, Part::Words] {
         assert!(!exists(&dir, part), "{part:?}");
     }
+    // The draws file is unwritable: S4-T25, the passphrase file and the words go, the letters file stays.
+    let dir = sitting("write-failure-draws");
+    let (_, out) = run(&dir, r);
+    assert!(matches!(out, RootOutcome::Made(_)));
+    std::fs::remove_file(Part::Draws.path(&dir)).expect("rm");
+    std::fs::create_dir(Part::Draws.path(&dir)).expect("dir in place");
+    let got = root::draws_next(&dir, &r.draws).expect_err("refused");
+    assert!(got.line.starts_with(&format!(
+        "could not write {}: ",
+        Part::Draws.path(&dir).display()
+    )));
+    assert!(!exists(&dir, Part::Passphrase) && !exists(&dir, Part::Words));
+    assert!(exists(&dir, Part::Letters));
+    // The passphrase file is unwritable: the words go; the letters and draws stay.
+    let dir = sitting("write-failure-pass");
+    let (_, out) = run(&dir, r);
+    assert!(matches!(out, RootOutcome::Made(_)));
+    std::fs::remove_file(Part::Passphrase.path(&dir)).expect("rm");
+    std::fs::create_dir(Part::Passphrase.path(&dir)).expect("dir in place");
+    let got = root::passphrase_next(&dir, r.pass.0, r.pass.1)
+        .err()
+        .expect("refused");
+    assert!(got.line.starts_with(&format!(
+        "could not write {}: ",
+        Part::Passphrase.path(&dir).display()
+    )));
+    assert!(!exists(&dir, Part::Words));
+    assert!(exists(&dir, Part::Letters) && exists(&dir, Part::Draws));
 }
 
 #[test]

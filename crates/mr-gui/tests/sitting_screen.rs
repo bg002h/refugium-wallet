@@ -512,6 +512,27 @@ fn w14s4_s3_change_drops_results() {
     assert!(!has_label(&e.w, texts::T18));
     assert!(!exists(&e.dir, "out/root-1.words"));
     assert!(id_enabled(&e.w, "passphrase-next"));
+
+    // An edit of a passphrase field after the result deletes the words file (S4-11).
+    let e = env("change-pass-deletes-words");
+    to_result(&e, &["B", "D"], "");
+    assert!(exists(&e.dir, "out/root-1.words"));
+    type_into(&e.w, pass_label(0), "x");
+    assert!(!exists(&e.dir, "out/root-1.words"));
+    assert!(exists(&e.dir, "in/root-1.draws"));
+
+    // A root core still running when the letters change refuses (its files went):
+    // that stale refusal is dropped, not shown under the passphrase part.
+    let e = env_with("change-late-root-refused", holding(&hold));
+    to_draws(&e, &["B", "D"], PILLS, P);
+    type_into(&e.w, pass_label(0), "ab");
+    type_into(&e.w, pass_label(1), "ab");
+    hold.store(true, Ordering::SeqCst);
+    press_id(&e.w, "passphrase-next");
+    press(&e.w, "C");
+    hold.store(false, Ordering::SeqCst);
+    settle(&e.w);
+    assert_eq!(bridge(&e.w).get_pass_refusal().as_str(), "");
 }
 
 #[test]
@@ -734,13 +755,14 @@ fn w14s4_close_asks() {
     }
     // Each kind of input asks first.
     type Kind = (&'static str, fn(&Env));
-    let kinds: [Kind; 7] = [
+    let kinds: [Kind; 8] = [
         // First: it runs a core, and a hidden window ends the event loop `settle` runs.
         ("pass", |e| {
             to_draws(e, &["B", "D"], PILLS, P);
             type_into(&e.w, pass_label(0), "x");
         }),
         ("box", |e| press(&e.w, "B")),
+        ("none-box", |e| press(&e.w, texts::T4)),
         // Each text field alone asks (S4-12 **Closing asks first**: "text in any
         // field"), set on the bridge so no source or box is also held.
         ("draws-text", |e| bridge(&e.w).set_draws_text("H".into())),
