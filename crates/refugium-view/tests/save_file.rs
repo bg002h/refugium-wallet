@@ -1293,13 +1293,17 @@ fn owner_heir() -> CreateModel {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("owner-heir"));
     let a = m.participants()[0];
-    m.set_role(a, Role::Creator);
+    assert_eq!(
+        m.roles(a),
+        vec![Role::Creator],
+        "the preset ticks the first row Creator"
+    );
     m.set_name(a, "Ann");
-    m.toggle_kit_letter(a, 'B');
+    m.toggle_kit_letter(a, Role::Creator, 'B');
     let b = m.add_participant();
-    m.set_role(b, Role::Heir);
+    assert!(m.tick_row_role(b, Role::Heir, true));
     m.set_name(b, "Ben");
-    m.toggle_kit_letter(b, 'P');
+    m.toggle_kit_letter(b, Role::Heir, 'P');
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
@@ -1909,7 +1913,7 @@ fn slp1_draft_fields_accounted() {
         "keys",
         "key_ids",
     ]);
-    let row = set_of(&["id", "role", "number", "name", "letters", "heir_card"]);
+    let row = set_of(&["id", "ticks", "numbers", "name", "sets", "heir_card"]);
     let person = set_of(&["id", "name", "ticks", "numbers", "heir_card"]);
     let people = set_of(&["rows", "next_id"]);
     let plane = set_of(&["refuges", "next_id", "next_path"]);
@@ -1936,6 +1940,9 @@ fn slp1_draft_fields_accounted() {
         assert_eq!(keys_of(&v), top);
         for r in v["rows"].as_array().unwrap() {
             assert_eq!(keys_of(r), row);
+            assert_eq!(r["ticks"].as_array().unwrap().len(), 4);
+            assert_eq!(r["numbers"].as_array().unwrap().len(), 4);
+            assert_eq!(r["sets"].as_array().unwrap().len(), 3);
         }
         assert!(!v["rows"].as_array().unwrap().is_empty());
         assert!(v["keys"].as_array().unwrap().iter().all(Value::is_string));
@@ -2044,8 +2051,21 @@ fn slp1_draft_schema_refusals() {
     refused(&with("sibling", json!("yes")));
     refused(&with("rows", json!({"id": 1})));
     let mut deep = good.clone();
-    deep["rows"][0]["role"] = json!("king");
+    deep["rows"][0]["sets"] = json!([[], []]);
     refused(&deep);
+    let mut deep = good.clone();
+    deep["rows"][0]["sets"][0] = json!(["ab"]);
+    refused(&deep);
+    let mut deep = good.clone();
+    deep["rows"][0]["ticks"] = json!([true, false, false]);
+    refused(&deep);
+    // A row of the pre-Preset shape (role, number, letters) is T14.
+    let mut old = good.clone();
+    old["rows"][0] = json!({
+        "id": 1, "role": "creator", "number": 1, "name": "",
+        "letters": ["A"], "heir_card": "sealed"
+    });
+    refused(&old);
     refused(&json!([1, 2]));
     // Not JSON, not UTF-8.
     let mut m = owner_heir();

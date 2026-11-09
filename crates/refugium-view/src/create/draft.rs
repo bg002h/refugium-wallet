@@ -14,7 +14,7 @@ use super::menu::people::{People, Person};
 use super::menu::plane::{Plane, Refuge};
 use super::menu::seeds::{Letters, SeedId, SeedKind};
 use super::menu::{Band, RefugeId};
-use super::{CreateModel, Entry, HeirCard, Level, Role, Row, RowId, SlotTable, preset_entry};
+use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_entry};
 
 /// The schema this build writes (D-6).
 const SCHEMA: u64 = 1;
@@ -47,15 +47,6 @@ fn slot_word(s: SlotTable) -> &'static str {
     match s {
         SlotTable::None => "none",
         SlotTable::Classic => "classic",
-    }
-}
-
-fn role_word(r: Role) -> &'static str {
-    match r {
-        Role::Creator => "creator",
-        Role::Cosigner => "cosigner",
-        Role::Heir => "heir",
-        Role::Helper => "helper",
     }
 }
 
@@ -120,18 +111,21 @@ fn tagged(seed: SeedId, l: Value) -> Value {
 fn row_value(r: &Row) -> Value {
     let Row {
         id,
-        role,
-        number,
+        ticks,
+        numbers,
         name,
-        letters,
+        sets,
         heir_card,
     } = r;
     json!({
         "id": id.0,
-        "role": role.map(role_word),
-        "number": number,
+        "ticks": ticks,
+        "numbers": numbers,
         "name": name,
-        "letters": letters.iter().map(|c| letter(*c)).collect::<Vec<_>>(),
+        "sets": sets
+            .iter()
+            .map(|s| s.iter().map(|c| letter(*c)).collect::<Vec<_>>())
+            .collect::<Vec<_>>(),
         "heir_card": heir_card_value(*heir_card),
     })
 }
@@ -479,16 +473,6 @@ fn read_letters(v: &Value) -> Option<BTreeSet<char>> {
     v.as_array()?.iter().map(read_letter).collect()
 }
 
-fn read_role(v: &Value) -> Option<Role> {
-    Some(match v.as_str()? {
-        "creator" => Role::Creator,
-        "cosigner" => Role::Cosigner,
-        "heir" => Role::Heir,
-        "helper" => Role::Helper,
-        _ => return None,
-    })
-}
-
 fn read_heir_card(v: &Value) -> Option<HeirCard> {
     if let Some(w) = v.as_str() {
         return match w {
@@ -524,17 +508,20 @@ fn read_seed(v: &Value) -> Option<SeedId> {
 }
 
 fn read_row(v: &Value) -> Option<Row> {
-    let role = field(v, "role")?;
+    let sets = field(v, "sets")?.as_array()?;
+    if sets.len() != 3 {
+        return None;
+    }
+    let mut out: [BTreeSet<char>; 3] = Default::default();
+    for (slot, x) in out.iter_mut().zip(sets) {
+        *slot = read_letters(x)?;
+    }
     Some(Row {
         id: RowId(u32_of(field(v, "id")?)?),
-        role: if role.is_null() {
-            None
-        } else {
-            Some(read_role(role)?)
-        },
-        number: u32_of(field(v, "number")?)?,
+        ticks: read_four(field(v, "ticks")?, Value::as_bool)?,
+        numbers: read_four(field(v, "numbers")?, u32_of)?,
         name: field(v, "name")?.as_str()?.to_owned(),
-        letters: read_letters(field(v, "letters")?)?,
+        sets: out,
         heir_card: read_heir_card(field(v, "heir_card")?)?,
     })
 }
