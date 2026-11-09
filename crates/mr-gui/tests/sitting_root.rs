@@ -654,6 +654,19 @@ fn w14s4_sitting_dir_start() {
     }
     assert_eq!(read_to(&p[0]), "a file");
     assert_eq!(read_to(&p[1]), "another file");
+
+    // The places in order (S4-12 **Where**): `/run/refugium-sitting`, then
+    // `$XDG_RUNTIME_DIR/refugium-sitting` only when that is absolute.
+    let run = PathBuf::from("/run/refugium-sitting");
+    assert_eq!(dir::default_places(None), std::slice::from_ref(&run));
+    assert_eq!(
+        dir::default_places(Some(std::ffi::OsStr::new("relative/dir"))),
+        std::slice::from_ref(&run)
+    );
+    assert_eq!(
+        dir::default_places(Some(std::ffi::OsStr::new("/run/user/1000"))),
+        [run, PathBuf::from("/run/user/1000/refugium-sitting")]
+    );
 }
 
 fn read_to(p: &Path) -> String {
@@ -824,4 +837,28 @@ fn w14s4_core_wait_on_exit() {
         .spawn(|| panic!("a core panics"), |()| {})
         .expect("spawn");
     cores.wait_idle();
+    // The Sitting's own count is the one its removal waits on (S4-12 **Removal**).
+    let p = places("core-wait-sitting", 1);
+    let sitting = dir::start(&p).expect("start");
+    let (release, hold) = mpsc::channel::<()>();
+    let (running_tx, running) = mpsc::channel::<()>();
+    sitting
+        .cores()
+        .spawn(
+            move || {
+                running_tx.send(()).expect("running");
+                hold.recv().expect("released");
+            },
+            |()| {},
+        )
+        .expect("spawn");
+    running.recv().expect("the core runs");
+    let (c2, path) = (sitting.cores().clone(), p[0].clone());
+    let remover = std::thread::spawn(move || dir::remove_when_idle(&c2, &path));
+    std::thread::sleep(Duration::from_millis(300));
+    let kept = p[0].exists();
+    release.send(()).expect("release");
+    remover.join().expect("join").expect("removed");
+    assert!(kept, "removed while a core of the Sitting's count ran");
+    assert!(!p[0].exists());
 }

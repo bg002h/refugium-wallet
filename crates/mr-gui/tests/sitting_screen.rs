@@ -734,13 +734,18 @@ fn w14s4_close_asks() {
     }
     // Each kind of input asks first.
     type Kind = (&'static str, fn(&Env));
-    let kinds: [Kind; 4] = [
+    let kinds: [Kind; 7] = [
         // First: it runs a core, and a hidden window ends the event loop `settle` runs.
         ("pass", |e| {
             to_draws(e, &["B", "D"], PILLS, P);
             type_into(&e.w, pass_label(0), "x");
         }),
         ("box", |e| press(&e.w, "B")),
+        // Each text field alone asks (S4-12 **Closing asks first**: "text in any
+        // field"), set on the bridge so no source or box is also held.
+        ("draws-text", |e| bridge(&e.w).set_draws_text("H".into())),
+        ("pass1-text", |e| bridge(&e.w).set_pass1("x".into())),
+        ("pass2-text", |e| bridge(&e.w).set_pass2("x".into())),
         ("source", |e| {
             press(&e.w, "B");
             press_id(&e.w, "letters-next");
