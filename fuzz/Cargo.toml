@@ -1,0 +1,27 @@
+[package]
+name = "refugium-view-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+refugium-view = { path = "../crates/refugium-view" }
+
+# Outside the root workspace (the root Cargo.toml excludes `fuzz`).
+[workspace]
+
+[[bin]]
+name = "save_body"
+path = "fuzz_targets/save_body.rs"
+test = false
+doc = false
+bench = false
+
+# The root manifest's [patch], repeated: a fuzz workspace does not inherit it.
+[patch.crates-io]
+miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
+accesskit_atspi_common = { path = "../third_party/accesskit_atspi_common" }

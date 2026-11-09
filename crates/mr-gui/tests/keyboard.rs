@@ -90,14 +90,15 @@ fn keyboard_only_from_start_to_a_screen() {
     );
 
     // Start screen (PMD-6, rewritten in D23-2; D23-3 adds "Create a setup"):
-    // its three buttons.
+    // its four buttons (save/load P1c adds "Open saved work").
     let order = traverse(&app, &window);
-    assert_eq!(order.len(), 3);
+    assert_eq!(order.len(), 4);
     assert_eq!(
         order,
         [
             "Create a setup",
             "Open a setup from its plates",
+            "Open saved work",
             "Connect to your node"
         ]
     );

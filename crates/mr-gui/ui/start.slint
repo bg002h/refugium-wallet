@@ -1,13 +1,16 @@
 // The start screen, this round (UI §6 "This round", ruling PMD-6): one
 // Signet profile, so no profile picker and no lost-computer report; "Open a
 // setup from its plates" and "Connect to your node", after "Create a setup"
-// (D23-3).
+// (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
 import { Theme } from "theme.slint";
 import { Brand, Kicker, IceButton } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
     callback create-setup();
     callback open-from-plates();
+    callback open-saved-work();
+    // T8, under the button, while the start screen shows it (SL-5).
+    in property <string> open-refusal;
     callback connect-node();
 
     Flickable {
@@ -36,6 +39,17 @@ export component StartScreen inherits Rectangle {
                         HorizontalLayout {
                             alignment: start;
                             IceButton { label: "Open a setup from its plates"; clicked => { root.open-from-plates(); } }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
+                        }
+                        if root.open-refusal != "": Text {
+                            text: root.open-refusal;
+                            font-family: Theme.body;
+                            font-size: Theme.body-min;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
                         }
                         HorizontalLayout {
                             alignment: start;

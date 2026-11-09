@@ -457,12 +457,14 @@ fn wired(renderer: &str, screen: &str, want: &[&str]) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-const START: [&str; 3] = [
+const START: [&str; 4] = [
     "Create a setup",
     "Open a setup from its plates",
+    "Open saved work",
     "Connect to your node",
 ];
-const MINT_PAGE: [&str; 4] = [
+const MINT_PAGE: [&str; 5] = [
+    "Save",
     "Back to start",
     "Step 1, Setup, reached, done",
     "Step 2, People and roles, reached, done",

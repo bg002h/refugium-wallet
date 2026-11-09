@@ -3406,10 +3406,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-ui-pointer
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 1
 - Owed: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
+- Closed: P1d GREEN: SPEC_ui §10.3 carries "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." (plan EDIT SL-18-1, checked by `plan-saveload-check.py --after P1d`).
 
 ## saveload-errata-fold
 
@@ -3418,6 +3419,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 4
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
 - Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
+- P1d part closed: SL-E1 to SL-E13 and SL-E15 folded into SPEC_ui and the mr-gui v1 plan (the P2, P4 and P5 clauses of SL-E9, SL-E14 and SL-E11 remain, with their groups; SL-E8, SL-E10 and SL-E15 are read by the phase review).
 
 ## saveload-crates
 
@@ -3426,6 +3428,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 7
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
 - Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305), a CSPRNG source and unicode-normalization (already in Cargo.lock through bip39 and mr-codec; the KDF input is NFKD), each passing cargo deny; phase 7 adds zxcvbn.
+- P1a part closed: argon2 0.5.3, chacha20poly1305 0.10.1, getrandom 0.3.4, unicode-normalization 0.1.25 and zeroize 1.9.0 added to refugium-view after `bash scripts/deny.sh` passed (advisories, bans and sources ok); only zxcvbn (phase 7) remains owed.
 
 ## saveload-kdf-benchmark
 
@@ -3438,26 +3441,29 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-fuzz-target
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 5
 - Owed: A fuzz target for the save-file body parser (records, lengths, unknown kinds).
+- Closed: P1d GREEN: `fuzz/fuzz_targets/save_body.rs` (cargo-fuzz crate outside the workspace, seeded with the P1a corpus); the root manifest excludes `fuzz`.
 
 ## saveload-draft-schema
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phases 1 and 4
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 6
 - Owed: The plan fixes the Create draft's JSON schema and schema number (phase 1) and the Restore draft's (phase 4).
+- Closed: P1b GREEN commit: plan D-5 and D-6 fix the Create draft's schema (schema 1, `signet`), built in `crates/refugium-view/src/create/draft.rs` (`to_draft`, `from_draft`, rows `slp1_draft_fields_accounted`, `slp1_draft_schema_refusals`); the Restore draft's schema is fixed by plan D-10 and built in phase 4.
 
 ## saveload-residual-writes
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 7
 - Owed: The residual-writes list and G-4's no-write test learn the save file, <name>.lock, <name>.tmp and last-save-path.
+- Closed: P1d GREEN: SPEC_ui §10.3 "Residual writes" gains D-14's sentence; the save-side proof is row `slp1_residual_writes_named` (P1c).
 
 ## saveload-secret-hardening
 
@@ -3465,7 +3471,23 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: A5b
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
-- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
+- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07); (P1c) the Save and Open dialogs' passwords pass through plain `String` model and `SaveLoadBridge` properties.
+
+## saveload-p1a-secret-review
+
+- Tier: save/load v0 (refugium-view saveload, P1a)
+- Status: deferred-minor (secret handling never gates, operator ruling 2026-08-27)
+- Owning phase: A5b (with saveload-secret-hardening)
+- Source: automated security review of the P1a commits (2026-11-08)
+- Owed: (1) decrypted plaintext is not zeroized: `saveload/format.rs` `Record.data` is a plain `Vec<u8>` (built by `data.to_vec()`), and `saveload/file.rs` keeps the decrypted `Body` in `OpenFile` and copies it (`self.body.clone()`) on save; make `Record`/`Body` zeroize on drop and drop the body on close. (2) `saveload/file.rs` `DiskOps::create` uses `File::create`, so the `.tmp` and `.lock` files get umask permissions; on Unix open with `create_new(true)` and mode 0o600.
+
+## saveload-windows-home
+
+- Tier: save/load v0 (refugium-view saveload)
+- Status: deferred-minor
+- Owning phase: end of save/load cycle
+- Source: design/agent-reports/architect-saveload-names.md (Minor)
+- Owed: `ConfigEnv` holds `HOME` but not `USERPROFILE` (scan_record.rs:568-586), so on Windows a relative "Save to" name resolves against the process's current folder and the start path has no home folder (it stays `%APPDATA%\Refugium`). Fixing it touches `ConfigEnv`, which the scan record shares. Not a wrong card, binding or address.
 
 ## saveload-wording-review
 
@@ -3719,18 +3741,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-5
 - Owed: `sl1_wrong_password`'s Catches cell (:448) asks for the same timing for a truncated file, while `slp1_open_size_check_first` (:454) wants the size check "before any read"; it is undecided whether a wrong-size open still runs the KDF. Both fail closed. Fix: state "a wrong-size file still runs the KDF and both wrap trials before T13" (or drop "or timing").
+- Closed: P1a GREEN commit: architect-saveload-p1a Q5(a): a wrong-size file gives T13 with no key derivation (its size is public); `sl1_wrong_password`'s Catches cell asks the same timing only for a wrong and a right password on a whole file.
 
 ## saveload-plan-r1-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-6
 - Owed: `slp1_open_size_check_first`'s "sparse 8 GiB file" is not sparse on NTFS by default (set_len allocates), which strains the Windows runner's disk; "under 1 s" is a wall-clock assertion on a loaded machine. Fix: 8 GiB on Unix only; on Windows a 5 MiB file and assert no read through the `FileOps` seam.
+- Closed: P1a GREEN commit: architect-saveload-p1a Q5(c): `slp1_open_size_check_first` uses a sparse 8 GiB file on Unix only and a 5 MiB file on Windows, asserts no read through `FileOps` on every size, and keeps the 1 s bound (no key derivation and no read run).
 
 ## saveload-plan-r1-m7
 
@@ -3799,10 +3823,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-m15
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-15
 - Owed: No row asserts the item record's 25-byte layout byte for byte (only round trips), so a symmetric layout error would pass. Fix: add the field offsets to `slp1_format_layout`'s Catches cell.
+- Closed: P1a GREEN commit: architect-saveload-p1a Q5(b): `slp1_body_parse_outcomes` asserts the item record's layout field by field in parse and in encode (no row `slp1_format_layout` exists).
 
 ## saveload-plan-r1-n1
 
@@ -4164,18 +4189,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r3-i1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md I-1
 - Owed: Row slp1_draft_roundtrip is RED on unmodified main and GREEN at P1b with the r3 I-1 text (rename keeps key fields after load; add_person still clears them). Closed by P1b's GREEN commit.
+- Closed: P1b GREEN commit: row `slp1_draft_roundtrip` passes (a rename after the load keeps every key field, `add_person` still clears them).
 
 ## saveload-plan-r3-i2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r3.md I-2
 - Owed: bash ci/code-docs-check.sh passes on every phase head (it was red at 721313a; fixed by the r3 fold). Closed by P1a's GREEN commit.
+- Closed: P1a GREEN commit: `bash ci/code-docs-check.sh` prints "code-docs check: ok" on the head.
 
 ## saveload-plan-r3-m1
 
@@ -4192,6 +4219,78 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md M-2
 - Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
+
+## saveload-whole-diff-r1b-m1
+
+- Tier: save/load v0 (refugium-view tests, P1b)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/architect-saveload-whole-diff-r1b.md (Minor)
+- Owed: `bmo_full`'s vault classic call (`set_refuge_classic(vault, true)`, save_file.rs near L1463) is made before the vault has a lock and does nothing (mod.rs `set_refuge_classic` refuses without a lock), although `bmo_full`'s doc says "every input group set". `bmo_every_field` covers classic, so `bmo_full` is left alone (11 call sites, byte-identical rows depend on it).
+
+## saveload-whole-diff-r2s1-n1
+
+- Tier: save/load v0 (whole-diff review round 2, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/whole-diff-saveload-r2-s1.md (N-1)
+- Owed: two hard links to one save file still give two names and two locks (file.rs open/lock), so two windows can each autosave their own name and the first rename splits the inode; nothing is lost, but a holder could think the two names are one file. Outside SL-E20's symlink scope; predates the r1 fold.
+
+## saveload-whole-diff-r2s2-m1
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1a
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-1)
+- Owed: slp1_tmp_symlink_refused (save_file.rs near L1236) asserts only `r.is_err()`, so a symlink `.tmp` giving `SaveError::Write` instead of `TmpInTheWay` passes; pin it with `matches!(r, Err(SaveError::TmpInTheWay(_)))`.
+
+## saveload-whole-diff-r2s2-m2
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P3
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-2)
+- Owed: F5 survives: the save merge's append of records the old item lacks (file.rs:564, `merged.extend`) is untested; after the I-1 fix it is unreachable in P1 because the opened item always holds the draft record, so P3 (multi-item files) adds the row.
+
+## saveload-whole-diff-r2s2-m3
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1b
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-3)
+- Owed: D2 survives: a draft step outside 1..=6 gives T14 (draft.rs:440), but PLAN D-6 names no step range and SL-5 ("the highest step below it that can") reads the other way for step 7. Both outcomes fail closed; a file from a later build with steps 7-9 is needed to reach it. Fix: state the rule in D-6 and add `step: 7` and `step: 0` cases to slp1_draft_schema_refusals.
+
+## saveload-whole-diff-r2s2-m4
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1b
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-4)
+- Owed: when the link target is removed between press_open and the job (a race, through a link), `OpenDialog::finish` builds T10 from `self.resolved` (model.rs:448, 470), naming the target, while ruling Q2 says "T10 keeps the typed path". Fails closed.
+
+## saveload-whole-diff-r2s2-m5
+
+- Tier: save/load v0 (whole-diff review round 2, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1c
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-5)
+- Owed: slp1_gui_save_off_ui_thread (mr-gui save_load_behaviour.rs:586) has a 100 ms wall-clock bound and flaked in CI (fold report); raise the bound against the 1000 ms delay knob (for example 500 ms) or assert ordering only.
+
+## saveload-whole-diff-r2s2-n1
+
+- Tier: save/load v0 (whole-diff review round 2, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, P1b
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-1)
+- Owed: D4: `mints_minted` is not carried on load (draft.rs:324-327) and nothing tests it; the effect is scroll-only.
+
+## saveload-whole-diff-r2s2-n2
+
+- Tier: save/load v0 (whole-diff review round 2, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-2)
+- Owed: the fold report prints `gh run rerun 42619821949 --failed` without `-R bg002h/refugium-wallet`.
 
 ## s6-no-card-line-executor-kit
 

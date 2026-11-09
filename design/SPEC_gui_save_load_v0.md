@@ -126,6 +126,7 @@ beside it, flushes it, renames it over the file, and flushes the folder (Unix), 
 record does (at crates/refugium-view/src/restore/scan_record.rs:L526-L545 "File::create(&tmp)").
 The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension).
 A save never writes bytes outside [32, 1,048,608) differently from the bytes it read.
+The `.tmp` is created new, so an entry already at its name is never written through: a regular file there (what a save cut off by a crash leaves; the window holds the lock) is removed and the `.tmp` created once more; anything else (a symbolic link, a folder), or a failure of that removal or second creation, fails the save with T17 whose `<path>` is the `.tmp`, and leaves the entry as it is.
 
 **Creating.** A new save file's 4,194,336 bytes come from the OS CSPRNG; then the salt is
 kept, K1 is made, slot 0's wrap and body are sealed, and the file is written as above
@@ -138,6 +139,7 @@ The OS releases it when the window closes or the process ends, a crash included,
 is never stale. The lock is on a separate file because each save renames a new file into
 place. No log line, recent-files entry or OS recent-document registration names a save
 file (architect §7).
+A path that is itself a symbolic link is resolved once, when the file is opened: the lock, every read, the `.tmp` and the rename are beside the file it names, and every text that names the open file names that file.
 
 **Secrets in memory (warned, proceeding).** The password is dropped (zeroized) when its
 key derivation ends; P is zeroized after the wraps are tried; K1 is zeroized when the open
@@ -540,6 +542,7 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E17 (architect, plan STOP 2).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L337 "one row per item in file order") lists, and counts for "exactly one item", only items whose kind this build opens; others are kept and not shown, and a file with none is T14. Why: the format already keeps such records (§SL-2) and T14 already says the file holds nothing this version can open; a row the holder cannot act on adds text and no step.
 - **SL-E18 (architect, plan r1 I-5).** §SL-2 "Creating", §SL-4's check 2, step 4 and autosave bound, and §SL-7 "Changed" (at design/SPEC_gui_save_load_v0.md@origin/main:L213 "begins `scan-records.`") gain: the lock held across the first save's re-check and rename, with T11 in the Save dialog; reserved names compared without case and after resolving the folder; the 2 s bound stated for saves under 1 s; and the slot 0 nonce in "Changed". Why: each closes a case where a file is overwritten or work lost, using texts the spec already has (FOLLOWUPS saveload-spec-r1-m1, r1-m8, r2-m3, r3-m1).
 - **SL-E19 (architect, plan r1 I-6).** §SL-9's T28 (at design/SPEC_gui_save_load_v0.md@origin/main:L360 "When Close would end Create while") and §SL-6's card-only close question apply with a file open in phases 1 to 4 only; from phase 5 the Mint-time save holds the card in the file, so neither can be asked, and phase 5 removes Close's T28 branch. Why: §SL-11 "The card's close question" makes the card saved; a question no route reaches cannot be tested.
+- **SL-E20 (architect, whole-diff r1 Q1, Q2).** §SL-2 "Writing" (at design/SPEC_gui_save_load_v0.md@origin/main:L129 "The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension).") and "The lock" (at design/SPEC_gui_save_load_v0.md@origin/main:L140-L141 "The lock is on a separate file because each save renames a new file into place.") gain: the `.tmp` created new, a regular file left at its name removed first, any other entry a T17 naming the `.tmp`; and a save file opened through a symbolic link resolved once, its lock, `.tmp`, rename and texts beside and naming the file it names. Why: each closes a case where a save wrote through a file or link the holder never named, or two windows held one file under two locks (whole-diff s1 I-1, I-3), using texts the spec already has.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -585,6 +588,8 @@ One line per ruling: does it contradict existing spec or plan text?
 | Architect plan r1 I-5, four parked minors | Yes: SL-E18 |
 | Architect plan r1 I-5, r1-m2, r1-m3, r2-m4, r2-m5 | No spec text affected |
 | Architect plan r1 I-6, close question from phase 5 | Yes: SL-E19 |
+| Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |
+| Architect whole-diff r1 Q3, s1 I-2 and s2 I-1 to I-4 | No spec text affected |
 
 ## SL-17 Tests
 
@@ -598,6 +603,8 @@ One line per ruling: does it contradict existing spec or plan text?
 | mr-gui create_round_behaviour::create_close_question_unsaved | §SL-6: the Minted fixture has unsaved Create input, so the question is T16 |
 | mr-gui create_round_behaviour::create_print_button | §SL-6: after the text-file save, closing still asks T15 (the draft is not saved) |
 | mr-gui create_round_behaviour::fold_r1_i2_close_question_on_every_route | §SL-6: the question's text is T16 |
+| mr-gui round_screens::create_minted_save_on_screen | §SL-4: the header Save is a second button labelled "Save"; the kit-notes Save is pressed by its id |
+| mr-gui round_screens::walk1_i1_save_by_tab_from_copy_all | §SL-4: the header Save is a Tab stop in the header, always in view like "Back to start" |
 
 **New tests**: one per TRACE row (§SL-14), named by its rule id. Rows of phase 1 that test
 the format live in a new refugium-view `tests/save_file.rs`; the screen rows in a new mr-gui
@@ -607,7 +614,7 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E19 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16 and SL-E18 with phase 1, SL-E14 with phase 4, SL-E17 with phase 3, SL-E19 with phase 5; SL-E17 to SL-E19 edit only this spec).
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E20 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18 and SL-E20 with phase 1, SL-E14 with phase 4, SL-E17 with phase 3, SL-E19 with phase 5; SL-E17 to SL-E20 edit only this spec).
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
 4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).

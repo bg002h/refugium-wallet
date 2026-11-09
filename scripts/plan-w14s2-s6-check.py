@@ -287,11 +287,11 @@ if green_docs:
                 "(the row whose token mr's `card: none` line names);")
     if ui.count(bullet) != 1 or old_line not in ui or ui.index(old_line) > ui.index(bullet):
         fail("SPEC_ui: the two-kit no-card bullet is not directly under the existing one (S6-12 item 7)")
-    five = ("It writes exactly five kinds of file: three only to a path the holder picks in a save dialog, "
+    five = ("three only to a path the holder picks in a save dialog, "
             "a minted card's \"Save as text file…\" (§8.3), a Build my own kit card's \"Save this kit's notes\" "
             "(design/SPEC_w14s2_s6_kits.md §S6-6) and \"Save unsigned PSBT…\" (§12.3); and the scan record,")
     if five not in ui or "It writes exactly four kinds of file" in ui:
-        fail("SPEC_ui section 10.3 lacks the five-kinds text (S6-12 item 8)")
+        fail("SPEC_ui section 10.3 lacks the kit-notes file in its list (S6-12 item 8)")
     if "and the text files hold role tokens, never names" not in ui or "and the text file holds role tokens" in ui:
         fail("SPEC_ui section 10.3: 'the text files hold role tokens, never names' (S6-12 item 8)")
 

@@ -1,0 +1,719 @@
+//! The Save and Open dialog models, the save line, the autosave state and the
+//! close question (SPEC_gui_save_load_v0 SL-3 to SL-7).
+
+use std::ffi::OsString;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+
+use super::file::{
+    CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
+};
+use super::format::{KIND_CREATE_DRAFT, Password, Record};
+use super::texts::{
+    T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20,
+    T21, fill,
+};
+use crate::create::{CLOSE_QUESTION, CreateModel};
+use crate::restore::scan_record::{ConfigOs, config_dir};
+
+/// The item kind of a Create draft (D-5).
+const ITEM_KIND_CREATE: u8 = 1;
+
+/// The save line under the header Save (SL-4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveLine {
+    /// No open file and Create has no input.
+    Nothing,
+    /// T1.
+    NotSaved,
+    /// T2, filled.
+    On(String),
+    /// The last save's SL-7 text (T17, T18 or T21), filled.
+    Failed(String),
+    /// T20, filled.
+    Changed(String),
+}
+
+impl SaveLine {
+    /// The line's text; `None` for [`SaveLine::Nothing`].
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            SaveLine::Nothing => None,
+            SaveLine::NotSaved => Some(T1),
+            SaveLine::On(t) | SaveLine::Failed(t) | SaveLine::Changed(t) => Some(t),
+        }
+    }
+}
+
+// ---- paths -------------------------------------------------------------------
+
+fn is_sep(c: char) -> bool {
+    c == '/' || c == std::path::MAIN_SEPARATOR
+}
+
+/// Whether `text` names no file: empty, or ends with a separator.
+fn names_no_file(text: &str) -> bool {
+    text.is_empty() || text.ends_with(is_sep)
+}
+
+/// SL-3's start text: the app-data folder and a separator, else the home
+/// directory and a separator, else nothing.
+fn start_text(svc: &SaveServices) -> String {
+    let dir =
+        config_dir(ConfigOs::this(), &svc.env).or_else(|| svc.env.home.as_ref().map(PathBuf::from));
+    dir.map_or_else(String::new, |d| {
+        format!("{}{}", d.display(), std::path::MAIN_SEPARATOR)
+    })
+}
+
+/// The typed path, used as typed; a relative path is relative to the home
+/// directory (SL-3).
+fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
+    let p = PathBuf::from(text);
+    match (&svc.env.home, p.is_relative()) {
+        (Some(h), true) => PathBuf::from(h).join(p),
+        _ => p,
+    }
+}
+
+/// `p` with `.` and `..` resolved: the longest existing prefix by the file
+/// system (symbolic links followed), the rest lexically.
+fn resolve(p: &Path) -> PathBuf {
+    let mut existing = p.to_path_buf();
+    let mut rest: Vec<OsString> = Vec::new();
+    let base = loop {
+        if let Ok(c) = std::fs::canonicalize(&existing) {
+            break c;
+        }
+        match (existing.file_name(), existing.parent()) {
+            (Some(n), Some(parent)) => {
+                rest.push(n.to_os_string());
+                existing = parent.to_path_buf();
+            }
+            (None, Some(parent))
+                if existing.components().next_back() == Some(Component::ParentDir) =>
+            {
+                rest.push(OsString::from(".."));
+                existing = parent.to_path_buf();
+            }
+            _ => break existing,
+        }
+    };
+    let mut out = base;
+    for part in rest.into_iter().rev() {
+        if part == ".." {
+            out.pop();
+        } else if part != "." {
+            out.push(part);
+        }
+    }
+    out
+}
+
+fn folder_of(path: &Path) -> PathBuf {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => PathBuf::from("."),
+    }
+}
+
+/// SL-4 check 2: a name Refugium uses for its own files.
+fn is_reserved(svc: &SaveServices, path: &Path) -> bool {
+    let Some(name) = path.file_name() else {
+        return false;
+    };
+    let mut name = name.to_string_lossy().to_lowercase();
+    if cfg!(windows) {
+        name = name.trim_end_matches(['.', ' ']).to_owned();
+    }
+    if name.ends_with(".tmp") || name.ends_with(".lock") {
+        return true;
+    }
+    let own =
+        name == "last-save-path" || name == "scan-records" || name.starts_with("scan-records.");
+    if !own {
+        return false;
+    }
+    config_dir(ConfigOs::this(), &svc.env)
+        .is_some_and(|app| resolve(&app) == resolve(&folder_of(path)))
+}
+
+fn file_name_of(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
+    fill(
+        text,
+        &[
+            ("path", &path.display().to_string()),
+            ("error", &e.to_string()),
+        ],
+    )
+}
+
+// ---- the Save dialog -----------------------------------------------------------
+
+/// The Save dialog (SL-4 "The first Save").
+pub struct SaveDialog {
+    path: String,
+    password: String,
+    again: String,
+    message: Option<String>,
+    busy: bool,
+    resolved: PathBuf,
+    draft: Vec<u8>,
+}
+
+impl SaveDialog {
+    /// A new dialog, "Save to" at SL-3's start.
+    pub fn new(svc: &SaveServices) -> SaveDialog {
+        SaveDialog {
+            path: start_text(svc),
+            password: String::new(),
+            again: String::new(),
+            message: None,
+            busy: false,
+            resolved: PathBuf::new(),
+            draft: Vec::new(),
+        }
+    }
+
+    /// "Save to".
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// Set "Save to".
+    pub fn set_path(&mut self, text: &str) {
+        self.path = text.to_owned();
+    }
+
+    /// "Password".
+    pub fn password(&self) -> &str {
+        &self.password
+    }
+
+    /// Set "Password".
+    pub fn set_password(&mut self, text: &str) {
+        self.password = text.to_owned();
+    }
+
+    /// "Password again".
+    pub fn again(&self) -> &str {
+        &self.again
+    }
+
+    /// Set "Password again".
+    pub fn set_again(&mut self, text: &str) {
+        self.again = text.to_owned();
+    }
+
+    /// Whether "Save" is enabled.
+    pub fn save_enabled(&self) -> bool {
+        !self.busy && !names_no_file(&self.path)
+    }
+
+    /// T4 while "Save to" names no file.
+    pub fn save_reason(&self) -> Option<&'static str> {
+        names_no_file(&self.path).then_some(T4)
+    }
+
+    /// The message line.
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
+    }
+
+    /// Whether a create job runs (T7, buttons disabled).
+    pub fn busy(&self) -> bool {
+        self.busy
+    }
+
+    /// Press "Save" with Create's draft: SL-4's checks 1 to 3 at once.
+    pub fn press_save(&mut self, svc: &SaveServices, draft: Vec<u8>) -> Option<CreateJob> {
+        if self.busy || names_no_file(&self.path) {
+            return None;
+        }
+        if self.password != self.again {
+            self.message = Some(T5.to_owned());
+            self.password.clear();
+            self.again.clear();
+            return None;
+        }
+        let path = typed_path(svc, &self.path);
+        if is_reserved(svc, &path) {
+            self.message = Some(T6B.to_owned());
+            return None;
+        }
+        if svc.ops.len(&path).is_ok() {
+            self.message = Some(T6.to_owned());
+            return None;
+        }
+        self.message = Some(T7.to_owned());
+        self.busy = true;
+        self.resolved = path.clone();
+        self.draft = draft.clone();
+        Some(CreateJob {
+            svc: svc.clone(),
+            path,
+            password: Password::new(&self.password),
+            draft,
+        })
+    }
+
+    /// The job's result; `true` when the dialog closes.
+    pub fn finish(
+        &mut self,
+        done: Result<OpenFile, CreateError>,
+        session: &mut SaveSession,
+    ) -> bool {
+        self.busy = false;
+        let path = self.resolved.clone();
+        let text = match done {
+            Ok(file) => {
+                let item = file.body().items.first().map_or([0; 16], |i| i.id);
+                session.install(file, item, std::mem::take(&mut self.draft));
+                self.message = None;
+                self.password.clear();
+                self.again.clear();
+                return true;
+            }
+            Err(CreateError::Exists) => T6.to_owned(),
+            Err(CreateError::LockHeld) => T11.to_owned(),
+            // A folder that does not exist cannot take the file (SL-7, write failed).
+            Err(CreateError::LockFailed(e)) if e.kind() == io::ErrorKind::NotFound => {
+                with_error(T17, &path, &e)
+            }
+            Err(CreateError::LockFailed(e)) => with_error(T19, &path, &e),
+            Err(CreateError::Full) => T21.to_owned(),
+            Err(CreateError::Write(e)) => with_error(T17, &path, &e),
+            Err(CreateError::TmpInTheWay(e)) => with_error(T17, &tmp_path(&path), &e),
+        };
+        self.message = Some(text);
+        false
+    }
+}
+
+/// The first save's slow part, for a worker thread.
+pub struct CreateJob {
+    svc: SaveServices,
+    path: PathBuf,
+    password: Password,
+    draft: Vec<u8>,
+}
+
+impl CreateJob {
+    /// Run it.
+    pub fn run(self) -> Result<OpenFile, CreateError> {
+        // SL-3: the app-data folder is created when the path's folder is it.
+        if let Some(app) = config_dir(ConfigOs::this(), &self.svc.env) {
+            let folder = folder_of(&self.path);
+            if !folder.exists() && resolve(&folder) == resolve(&app) {
+                std::fs::create_dir_all(&folder).map_err(CreateError::Write)?;
+            }
+        }
+        let record = Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: self.draft,
+        };
+        OpenFile::create(
+            &self.svc,
+            &self.path,
+            self.password,
+            ITEM_KIND_CREATE,
+            vec![record],
+        )
+    }
+}
+
+// ---- the Open dialog -------------------------------------------------------------
+
+/// The Open dialog (SL-5).
+pub struct OpenDialog {
+    path: String,
+    password: String,
+    message: Option<String>,
+    busy: bool,
+    resolved: PathBuf,
+}
+
+impl OpenDialog {
+    /// A new dialog, "Open from" at SL-3's start.
+    pub fn new(svc: &SaveServices) -> OpenDialog {
+        OpenDialog {
+            path: start_text(svc),
+            password: String::new(),
+            message: None,
+            busy: false,
+            resolved: PathBuf::new(),
+        }
+    }
+
+    /// "Open from".
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// Set "Open from".
+    pub fn set_path(&mut self, text: &str) {
+        self.path = text.to_owned();
+    }
+
+    /// "Password".
+    pub fn password(&self) -> &str {
+        &self.password
+    }
+
+    /// Set "Password".
+    pub fn set_password(&mut self, text: &str) {
+        self.password = text.to_owned();
+    }
+
+    /// Whether "Open" is enabled.
+    pub fn open_enabled(&self) -> bool {
+        !self.busy && !names_no_file(&self.path)
+    }
+
+    /// T9.
+    pub fn open_reason(&self) -> Option<&'static str> {
+        names_no_file(&self.path).then_some(T9)
+    }
+
+    /// The message line.
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
+    }
+
+    /// Whether an open job runs (T12).
+    pub fn busy(&self) -> bool {
+        self.busy
+    }
+
+    /// Press "Open": SL-5's checks 1 and 2 at once.
+    pub fn press_open(&mut self, svc: &SaveServices) -> Option<OpenJob> {
+        if self.busy || names_no_file(&self.path) {
+            return None;
+        }
+        let path = typed_path(svc, &self.path);
+        match svc.ops.len(&path) {
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                self.message = Some(fill(T10, &[("path", &path.display().to_string())]));
+                return None;
+            }
+            Err(e) => {
+                self.message = Some(with_error(T18, &path, &e));
+                return None;
+            }
+        }
+        let path = match svc.ops.resolve(&path) {
+            Ok(p) => p,
+            Err(e) => {
+                self.message = Some(with_error(T18, &path, &e));
+                return None;
+            }
+        };
+        // The lock is probed before any key derivation, so a held lock costs
+        // no wait.
+        match svc.ops.lock(&lock_path(&path)) {
+            Ok(guard) => drop(guard),
+            Err(LockError::Held) => {
+                self.message = Some(T11.to_owned());
+                return None;
+            }
+            Err(LockError::Failed(e)) => {
+                self.message = Some(with_error(T19, &path, &e));
+                return None;
+            }
+        }
+        self.message = Some(T12.to_owned());
+        self.busy = true;
+        self.resolved = path.clone();
+        Some(OpenJob {
+            svc: svc.clone(),
+            path,
+            password: Password::new(&self.password),
+        })
+    }
+
+    /// The job's result; `true` when the dialog closes.
+    pub fn finish(
+        &mut self,
+        done: Result<OpenFile, OpenError>,
+        create: &mut CreateModel,
+        session: &mut SaveSession,
+    ) -> bool {
+        self.busy = false;
+        let path = self.resolved.clone();
+        let text = match done {
+            Ok(file) => {
+                let draft = file.body().items.iter().find_map(|item| {
+                    if item.kind != ITEM_KIND_CREATE {
+                        return None;
+                    }
+                    item.records
+                        .iter()
+                        .find(|r| r.kind == KIND_CREATE_DRAFT)
+                        .map(|r| (item.id, r.data.clone()))
+                });
+                match draft {
+                    Some((item, data)) if create.from_draft(&data) => {
+                        session.install(file, item, data);
+                        self.message = None;
+                        return true;
+                    }
+                    // T14: the file is dropped, so its lock is released.
+                    _ => T14.to_owned(),
+                }
+            }
+            Err(OpenError::Missing) => fill(T10, &[("path", &path.display().to_string())]),
+            Err(OpenError::LockHeld) => T11.to_owned(),
+            Err(OpenError::LockFailed(e)) => with_error(T19, &path, &e),
+            Err(OpenError::Read(e)) => with_error(T18, &path, &e),
+            Err(OpenError::Unreadable) => {
+                self.password.clear();
+                T13.to_owned()
+            }
+        };
+        self.message = Some(text);
+        false
+    }
+}
+
+/// Open's slow part.
+pub struct OpenJob {
+    svc: SaveServices,
+    path: PathBuf,
+    password: Password,
+}
+
+impl OpenJob {
+    /// Run it.
+    pub fn run(self) -> Result<OpenFile, OpenError> {
+        OpenFile::open(&self.svc, &self.path, self.password)
+    }
+}
+
+// ---- the session -------------------------------------------------------------------
+
+/// The window's open file, its autosave state and the start screen's T8.
+pub struct SaveSession {
+    /// The open file; `None` while a save job holds it.
+    file: Option<OpenFile>,
+    item: [u8; 16],
+    file_name: String,
+    running: bool,
+    /// The draft the last successful save (or the open) wrote.
+    last_written: Option<Vec<u8>>,
+    /// The filled SL-7 text of the last save, when it failed.
+    last_error: Option<String>,
+    /// T20 filled, until a save succeeds or Create has no input.
+    latch: Option<String>,
+    t8: bool,
+}
+
+impl Default for SaveSession {
+    fn default() -> Self {
+        SaveSession::new()
+    }
+}
+
+impl SaveSession {
+    /// No open file.
+    pub fn new() -> SaveSession {
+        SaveSession {
+            file: None,
+            item: [0; 16],
+            file_name: String::new(),
+            running: false,
+            last_written: None,
+            last_error: None,
+            latch: None,
+            t8: false,
+        }
+    }
+
+    /// `file` becomes the open file; `item` is the item whose draft was opened and `draft` what it holds.
+    fn install(&mut self, file: OpenFile, item: [u8; 16], draft: Vec<u8>) {
+        self.item = item;
+        self.file_name = file_name_of(file.path());
+        self.file = Some(file);
+        self.running = false;
+        self.last_written = Some(draft);
+        self.last_error = None;
+        self.latch = None;
+        self.t8 = false;
+    }
+
+    /// Whether a file is open (true while a save runs).
+    pub fn is_open(&self) -> bool {
+        self.file.is_some() || self.running
+    }
+
+    /// The save line; `has_input` false ends the T20 latch.
+    pub fn save_line(&mut self, has_input: bool) -> SaveLine {
+        if !has_input {
+            self.latch = None;
+        }
+        if self.is_open() {
+            return match &self.last_error {
+                Some(t) => SaveLine::Failed(t.clone()),
+                None => SaveLine::On(fill(T2, &[("file name", &self.file_name)])),
+            };
+        }
+        if let Some(t) = &self.latch {
+            return SaveLine::Changed(t.clone());
+        }
+        if has_input {
+            SaveLine::NotSaved
+        } else {
+            SaveLine::Nothing
+        }
+    }
+
+    /// Whether `draft` is not yet written.
+    pub fn is_due(&self, draft: &[u8]) -> bool {
+        self.is_open() && self.last_written.as_deref() != Some(draft)
+    }
+
+    /// Start a save; `None` with no open file or while a save runs.
+    pub fn begin_save(&mut self, draft: Vec<u8>) -> Option<SaveJob> {
+        if self.running {
+            return None;
+        }
+        let file = self.file.take()?;
+        self.running = true;
+        Some(SaveJob {
+            file,
+            item: self.item,
+            draft,
+        })
+    }
+
+    /// A save's result.
+    pub fn finish_save(&mut self, done: SaveDone) {
+        let SaveDone {
+            mut file,
+            draft,
+            result,
+        } = done;
+        self.running = false;
+        let path = file.path().to_path_buf();
+        match result {
+            Ok(()) => {
+                self.last_written = Some(draft);
+                self.last_error = None;
+            }
+            Err(SaveError::Changed) => {
+                file.close();
+                drop(file);
+                self.latch = Some(fill(T20, &[("file name", &file_name_of(&path))]));
+                self.last_error = None;
+                self.last_written = None;
+                return;
+            }
+            Err(SaveError::Full) => self.last_error = Some(T21.to_owned()),
+            Err(SaveError::Read(e)) => self.last_error = Some(with_error(T18, &path, &e)),
+            Err(SaveError::Write(e)) => self.last_error = Some(with_error(T17, &path, &e)),
+            Err(SaveError::TmpInTheWay(e)) => {
+                self.last_error = Some(with_error(T17, &tmp_path(&path), &e))
+            }
+        }
+        self.file = Some(file);
+    }
+
+    /// Close: release the lock and zeroize K1.
+    pub fn close(&mut self) {
+        if let Some(mut file) = self.file.take() {
+            file.close();
+        }
+        self.running = false;
+        self.last_written = None;
+        self.last_error = None;
+    }
+
+    /// Press "Open saved work": the dialog, or `None` with T8.
+    pub fn press_open(&mut self, svc: &SaveServices, create: &CreateModel) -> Option<OpenDialog> {
+        if self.is_open() || create.has_input() {
+            self.t8 = true;
+            return None;
+        }
+        self.t8 = false;
+        Some(OpenDialog::new(svc))
+    }
+
+    /// T8, while the start screen shows it.
+    pub fn open_refusal(&self) -> Option<&'static str> {
+        self.t8.then_some(T8)
+    }
+
+    /// Leaving the start screen clears T8.
+    pub fn leave_start(&mut self) {
+        self.t8 = false;
+    }
+}
+
+/// A later save, for a worker thread; it holds the open file while it runs.
+pub struct SaveJob {
+    file: OpenFile,
+    item: [u8; 16],
+    draft: Vec<u8>,
+}
+
+impl SaveJob {
+    /// Run it.
+    pub fn run(self) -> SaveDone {
+        let SaveJob {
+            mut file,
+            item,
+            draft,
+        } = self;
+        let record = Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: draft.clone(),
+        };
+        let result = file.save(item, &[record]);
+        SaveDone {
+            file,
+            draft,
+            result,
+        }
+    }
+}
+
+/// A later save's result.
+pub struct SaveDone {
+    file: OpenFile,
+    draft: Vec<u8>,
+    result: Result<(), SaveError>,
+}
+
+/// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The
+/// caller first writes any due save.
+pub fn close_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str> {
+    let work = create.has_input() && (!session.is_open() || session.last_error.is_some());
+    let card = create.needs_close_question();
+    match (work, card) {
+        (true, true) => Some(T16),
+        (true, false) => Some(T15),
+        (false, true) => Some(CLOSE_QUESTION),
+        (false, false) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // SL-3: the folder a typed path is in, the current folder for a bare name.
+    #[test]
+    fn slp1_folder_of_a_typed_path() {
+        assert_eq!(folder_of(Path::new("work.dat")), Path::new("."));
+        assert_eq!(folder_of(Path::new("a/work.dat")), Path::new("a"));
+        assert_eq!(folder_of(Path::new("/a/b/work.dat")), Path::new("/a/b"));
+    }
+}

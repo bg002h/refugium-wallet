@@ -73,6 +73,32 @@ impl ClipboardClear {
     }
 }
 
+/// The autosave of an open save file (save/load SL-4): a change is in the
+/// file no later than this after the first due change (half of the spec's
+/// 2 s bound).
+pub const AUTOSAVE_DELAY: Duration = Duration::from_secs(1);
+
+/// The autosave's one-shot: started by the first due change of Create's
+/// draft, it runs `save` once, [`AUTOSAVE_DELAY`] later. It makes no Core
+/// call: the save writes a local file on a worker thread.
+#[derive(Default)]
+pub struct AutosaveDelay {
+    timer: Timer,
+}
+
+impl AutosaveDelay {
+    /// Run `save` in [`AUTOSAVE_DELAY`].
+    pub fn start(&self, save: impl FnMut() + 'static) {
+        self.timer
+            .start(TimerMode::SingleShot, AUTOSAVE_DELAY, save);
+    }
+
+    /// Whether a save waits.
+    pub fn running(&self) -> bool {
+        self.timer.running()
+    }
+}
+
 /// The scan record's lock wait's pause (erratum D24-E10): a write that
 /// cannot take the lock sleeps its worker thread between tries
 /// (`refugium_view::restore::lock_diag::LOCK_POLL`), so step 6 can show who

@@ -1,0 +1,3621 @@
+//! Save/load v0, groups P1a and P1b (design/PLAN_gui_save_load_v0.md): P1a is
+//! the file format, crypto, lock and atomic write; P1b (the section "P1b rows"
+//! below) is the Create draft, the Save and Open dialog models, the save line,
+//! autosave rules and the close question. Every `#[test]` here is one TRACE row of the
+//! plan, named exactly as the plan's row index names it, at the top level of
+//! this file (a test inside a `mod` gets a path-qualified name and the gate's
+//! `test(=name)` filter would list none).
+//!
+//! The two vector rows copy published vectors; they are never computed by
+//! hand:
+//! - `slp1_argon2id_rfc9106_vector`: RFC 9106 section 5.3 "Argon2id Test
+//!   Vectors" (version number 19; 32 KiB, 3 passes, 4 lanes, tag length 32).
+//! - `slp1_xchacha_vector`: draft-irtf-cfrg-xchacha-03 Appendix A.1 "Example
+//!   and Test Vector for AEAD_XCHACHA20_POLY1305" (an IETF draft, not an RFC).
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::fs;
+use std::io::{self, BufRead, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::saveload::file::{
+    Clock, CreateError, FileOps, LockError, LockGuard, OpenError, OpenFile, OsRandom, Random,
+    SaveError, SaveServices, StdOps, SystemClock, WriteFile, lock_path, tmp_path,
+};
+use refugium_view::saveload::format::{
+    self, BODY_PLAINTEXT_LEN, BODY0_OFFSET, Body, BodyError, FILE_SIZE, HIDDEN_BODY_PLAINTEXT_LEN,
+    HIDDEN_SLOT_LEN, HIDDEN_SLOTS, Item, KDF_OUT_LEN, KIND_CREATE_DRAFT, KdfParams, PART_BODY,
+    PART_WRAP, Password, RECORDS_MAX, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes,
+    WRAP_LEN, WRAP_PLAINTEXT_LEN, seam,
+};
+use refugium_view::saveload::texts;
+
+// ---- helpers ---------------------------------------------------------------
+
+/// A fresh scratch folder under Cargo's test tmpdir (never `/tmp`).
+fn scratch(name: &str) -> PathBuf {
+    let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("save-file")
+        .join(name);
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn hex(s: &str) -> Vec<u8> {
+    let s: String = s.split_whitespace().collect();
+    (0..s.len() / 2)
+        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+        .collect()
+}
+
+fn pw(text: &str) -> Password {
+    Password::new(text)
+}
+
+struct TestClock(AtomicU64);
+
+impl TestClock {
+    fn at(secs: u64) -> Arc<TestClock> {
+        Arc::new(TestClock(AtomicU64::new(secs)))
+    }
+    fn set(&self, secs: u64) {
+        self.0.store(secs, Ordering::SeqCst);
+    }
+}
+
+impl Clock for TestClock {
+    fn now_secs(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Fail {
+    Create,
+    Write,
+    Flush,
+    Rename,
+    Lock,
+    /// Every existence check (`len`) fails.
+    Stat,
+    /// The existence check fails once a `create` is in the log (the last check).
+    StatAfterTmp,
+    /// The folder flush fails.
+    SyncDir,
+    /// The existence check says NotFound until a `create` is in the log (a file appears during the key derivation).
+    MissingBeforeTmp,
+}
+
+/// `StdOps` with one injected failure, a log of what was done and a read count.
+struct TestOps {
+    fail: Mutex<Option<Fail>>,
+    reads: AtomicUsize,
+    log: Mutex<Vec<String>>,
+}
+
+impl TestOps {
+    fn new() -> Arc<TestOps> {
+        Arc::new(TestOps {
+            fail: Mutex::new(None),
+            reads: AtomicUsize::new(0),
+            log: Mutex::new(Vec::new()),
+        })
+    }
+    fn fail_at(&self, f: Option<Fail>) {
+        *self.fail.lock().unwrap() = f;
+    }
+    fn failing(&self, f: Fail) -> bool {
+        *self.fail.lock().unwrap() == Some(f)
+    }
+    fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+    fn note(&self, s: String) {
+        self.log.lock().unwrap().push(s);
+    }
+}
+
+fn injected(what: &str) -> io::Error {
+    io::Error::other(format!("injected {what} failure"))
+}
+
+struct TestWrite {
+    inner: Box<dyn WriteFile>,
+    fail_write: bool,
+    fail_flush: bool,
+}
+
+impl WriteFile for TestWrite {
+    fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if self.fail_write {
+            // A partly written file, as a full disk leaves one.
+            self.inner.write_all(&bytes[..bytes.len().min(1000)])?;
+            return Err(injected("write"));
+        }
+        self.inner.write_all(bytes)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        if self.fail_flush {
+            return Err(injected("flush"));
+        }
+        self.inner.flush()
+    }
+}
+
+impl FileOps for TestOps {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        if self.failing(Fail::MissingBeforeTmp)
+            && !self.log().iter().any(|e| e.starts_with("create "))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "injected: not there yet",
+            ));
+        }
+        let after_tmp =
+            self.failing(Fail::StatAfterTmp) && self.log().iter().any(|e| e.starts_with("create "));
+        if self.failing(Fail::Stat) || after_tmp {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "injected stat failure",
+            ));
+        }
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        self.note(format!(
+            "create {}",
+            path.file_name().unwrap().to_string_lossy()
+        ));
+        if self.failing(Fail::Create) {
+            return Err(injected("create"));
+        }
+        Ok(Box::new(TestWrite {
+            inner: StdOps.create(path)?,
+            fail_write: self.failing(Fail::Write),
+            fail_flush: self.failing(Fail::Flush),
+        }))
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.note(format!(
+            "rename {} {}",
+            from.file_name().unwrap().to_string_lossy(),
+            to.file_name().unwrap().to_string_lossy()
+        ));
+        if self.failing(Fail::Rename) {
+            return Err(injected("rename"));
+        }
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        self.note("sync_dir".to_owned());
+        if self.failing(Fail::SyncDir) {
+            return Err(injected("sync_dir"));
+        }
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        if self.failing(Fail::Lock) {
+            return Err(LockError::Failed(injected("lock")));
+        }
+        StdOps.lock(path)
+    }
+}
+
+fn services(ops: Arc<dyn FileOps>, clock: Arc<dyn Clock>) -> SaveServices {
+    SaveServices {
+        clock,
+        ops,
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv::default(),
+    }
+}
+
+fn std_services() -> SaveServices {
+    services(Arc::new(StdOps), TestClock::at(1_000))
+}
+
+fn draft(fill: u8, len: usize) -> Record {
+    Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: vec![fill; len],
+    }
+}
+
+fn unknown(fill: u8) -> Record {
+    Record {
+        kind: 0x7fff,
+        tier: 3,
+        data: vec![fill; 17],
+    }
+}
+
+fn create_file(svc: &SaveServices, path: &Path, password: &str, records: Vec<Record>) -> OpenFile {
+    OpenFile::create(svc, path, pw(password), 1, records).unwrap()
+}
+
+fn item_id(f: &OpenFile) -> [u8; 16] {
+    f.body().items[0].id
+}
+
+/// K1 of the file at `bytes`, unwrapped with `password`.
+fn k1_of(bytes: &[u8], password: &str) -> [u8; 32] {
+    let salt: [u8; SALT_LEN] = bytes[..SALT_LEN].try_into().unwrap();
+    let d = format::derive(&KdfParams::TEST, &pw(password), &salt).unwrap();
+    let p: [u8; 32] = d.p.as_slice().try_into().unwrap();
+    let wrap = &bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN];
+    let plain = format::open_block(&p, &format::aad(0, PART_WRAP, &salt), wrap).unwrap();
+    plain.as_slice()[..32].try_into().unwrap()
+}
+
+/// Replace slot 0's body of the file at `path` with a block sealing `plaintext`.
+fn reseal_body(path: &Path, password: &str, plaintext: &[u8]) {
+    let mut bytes = fs::read(path).unwrap();
+    let salt: [u8; SALT_LEN] = bytes[..SALT_LEN].try_into().unwrap();
+    let k1 = k1_of(&bytes, password);
+    let block = format::seal(&k1, &OsRandom, &format::aad(0, PART_BODY, &salt), plaintext);
+    bytes[BODY0_OFFSET..BODY0_OFFSET + block.len()].copy_from_slice(&block);
+    fs::write(path, bytes).unwrap();
+}
+
+fn body_with_l(l: u32, records: &[u8]) -> Vec<u8> {
+    let mut v = vec![0u8; BODY_PLAINTEXT_LEN];
+    v[..4].copy_from_slice(&l.to_le_bytes());
+    v[4..4 + records.len()].copy_from_slice(records);
+    v
+}
+
+fn record_bytes(kind: u16, tier: u8, data: &[u8]) -> Vec<u8> {
+    let mut v = kind.to_le_bytes().to_vec();
+    v.push(tier);
+    v.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    v.extend_from_slice(data);
+    v
+}
+
+fn item_record_bytes(id: u8, kind: u8, saved_at: u64) -> Vec<u8> {
+    let mut data = vec![id; 16];
+    data.push(kind);
+    data.extend_from_slice(&saved_at.to_le_bytes());
+    record_bytes(1, 1, &data)
+}
+
+fn lock_is_free(path: &Path) -> bool {
+    StdOps.lock(&lock_path(path)).is_ok()
+}
+
+// ---- rows: the format ------------------------------------------------------
+
+#[test]
+fn sl1_file_size_fixed() {
+    let dir = scratch("size");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    assert_eq!(FILE_SIZE, 4_194_336);
+    assert_eq!(fs::metadata(&path).unwrap().len(), 4_194_336);
+    assert_eq!(
+        SALT_LEN + SLOT0_LEN + HIDDEN_SLOTS * HIDDEN_SLOT_LEN,
+        FILE_SIZE,
+        "the layout adds up to the fixed size"
+    );
+    let id = item_id(&f);
+    for (n, len) in [(2u8, 1000usize), (3, 50_000), (4, 3)] {
+        f.save(id, &[draft(n, len)]).unwrap();
+        assert_eq!(fs::metadata(&path).unwrap().len(), 4_194_336);
+    }
+}
+
+#[test]
+fn sl1_kdf_params() {
+    assert_eq!(
+        (
+            KdfParams::V0.m_kib,
+            KdfParams::V0.passes,
+            KdfParams::V0.lanes
+        ),
+        (262_144, 11, 1)
+    );
+    assert_eq!(KDF_OUT_LEN, 40);
+    let dir = scratch("kdfparams");
+    seam::reset();
+    seam::skip_kdf(true);
+    let mut svc = std_services();
+    svc.kdf = KdfParams::V0;
+    let path = dir.join("v0.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    seam::skip_kdf(false);
+    assert_eq!(seam::kdf_calls(), 1);
+    assert_eq!(seam::kdf_last(), Some(KdfParams::V0));
+    // The file holds no parameter: a file made with other parameters is the
+    // same size and the salt is the only header.
+    let other = dir.join("test.dat");
+    drop(create_file(
+        &std_services(),
+        &other,
+        "pw",
+        vec![draft(1, 4)],
+    ));
+    assert_eq!(seam::kdf_last(), Some(KdfParams::TEST));
+    assert_eq!(
+        fs::metadata(&path).unwrap().len(),
+        fs::metadata(&other).unwrap().len()
+    );
+}
+
+#[test]
+fn sl1_wrap_k1() {
+    let dir = scratch("wrapk1");
+    let path = dir.join("work.dat");
+    drop(create_file(
+        &std_services(),
+        &path,
+        "pw",
+        vec![draft(5, 20)],
+    ));
+    let bytes = fs::read(&path).unwrap();
+    let salt: [u8; SALT_LEN] = bytes[..SALT_LEN].try_into().unwrap();
+    let d = format::derive(&KdfParams::TEST, &pw("pw"), &salt).unwrap();
+    let p: [u8; 32] = d.p.as_slice().try_into().unwrap();
+    let k1 = k1_of(&bytes, "pw");
+    assert_ne!(k1, p, "K1 is its own key, not the password's");
+    let body = &bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN];
+    let aad = format::aad(0, PART_BODY, &salt);
+    assert!(
+        format::open_block(&k1, &aad, body).is_some(),
+        "the body opens with K1"
+    );
+    assert!(
+        format::open_block(&p, &aad, body).is_none(),
+        "and not with P"
+    );
+}
+
+#[test]
+fn sl1_open_constant_work() {
+    let dir = scratch("constwork");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "right", vec![draft(1, 8)]));
+    seam::reset();
+    let f = OpenFile::open(&svc, &path, pw("right")).unwrap();
+    assert_eq!((seam::kdf_calls(), seam::wrap_trials()), (1, 2));
+    drop(f);
+    seam::reset();
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("wrong")),
+        Err(OpenError::Unreadable)
+    ));
+    assert_eq!((seam::kdf_calls(), seam::wrap_trials()), (1, 2));
+}
+
+#[test]
+fn sl1_unknown_kinds_kept() {
+    let dir = scratch("unknown");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut f = create_file(
+        &svc,
+        &path,
+        "pw",
+        vec![unknown(0xa1), draft(1, 10), unknown(0xb2)],
+    );
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 99)]).unwrap();
+    f.close();
+    let f = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    let kinds: Vec<(u16, u8, Vec<u8>)> = f.body().items[0]
+        .records
+        .iter()
+        .map(|r| (r.kind, r.tier, r.data.clone()))
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            (0x7fff, 3, vec![0xa1; 17]),
+            (KIND_CREATE_DRAFT, 2, vec![2; 99]),
+            (0x7fff, 3, vec![0xb2; 17]),
+        ],
+        "the unknown records stay byte for byte, in their place"
+    );
+}
+
+#[test]
+fn sl1_save_keeps_other_bytes() {
+    let dir = scratch("otherbytes");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let before = fs::read(&path).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(9, 70_000)]).unwrap();
+    let after = fs::read(&path).unwrap();
+    assert_eq!(before.len(), after.len());
+    assert_eq!(before[..32], after[..32], "the salt");
+    assert_eq!(
+        before[32..BODY0_OFFSET],
+        after[32..BODY0_OFFSET],
+        "slot 0's wrap"
+    );
+    assert_ne!(
+        before[BODY0_OFFSET..1_048_608],
+        after[BODY0_OFFSET..1_048_608]
+    );
+    assert_eq!(
+        before[1_048_608..],
+        after[1_048_608..],
+        "hidden slots and the tail"
+    );
+}
+
+#[test]
+fn sl1_atomic_write() {
+    let dir = scratch("atomic");
+    let path = dir.join("work.dat");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(5));
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let id = item_id(&f);
+    ops.log.lock().unwrap().clear();
+    f.save(id, &[draft(2, 10)]).unwrap();
+    let log = ops.log();
+    assert_eq!(
+        log,
+        vec![
+            "create work.dat.tmp".to_owned(),
+            "rename work.dat.tmp work.dat".to_owned(),
+            "sync_dir".to_owned()
+        ],
+        "tmp is the whole name plus .tmp (never work.tmp), then rename, then the folder"
+    );
+    assert_eq!(tmp_path(&path), dir.join("work.dat.tmp"));
+    assert!(!tmp_path(&path).exists());
+    // A failed rename leaves the old file whole.
+    let whole = fs::read(&path).unwrap();
+    ops.fail_at(Some(Fail::Rename));
+    assert!(matches!(
+        f.save(id, &[draft(3, 10)]),
+        Err(SaveError::Write(_))
+    ));
+    assert_eq!(fs::read(&path).unwrap(), whole);
+    assert!(!tmp_path(&path).exists());
+}
+
+#[test]
+fn sl1_lock_second_window() {
+    let dir = scratch("lock2");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut first = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    seam::reset();
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("pw")),
+        Err(OpenError::LockHeld)
+    ));
+    assert_eq!(seam::kdf_calls(), 0, "T11 comes before any key derivation");
+    assert_eq!(
+        texts::T11,
+        "This file is already open in another mr-gui window. Close it there first."
+    );
+    first.close();
+    assert!(OpenFile::open(&svc, &path, pw("pw")).is_ok());
+}
+
+#[test]
+fn sl1_lock_released_on_exit() {
+    if let Ok(path) = std::env::var("SAVE_FILE_LOCK_CHILD") {
+        // The child: hold the lock until killed.
+        let guard = StdOps.lock(Path::new(&path)).expect("child lock");
+        println!("LOCKED");
+        io::stdout().flush().unwrap();
+        std::thread::sleep(Duration::from_secs(120));
+        drop(guard);
+        return;
+    }
+    let dir = scratch("lockexit");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 10)]));
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "sl1_lock_released_on_exit", "--nocapture"])
+        .env("SAVE_FILE_LOCK_CHILD", lock_path(&path))
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = io::BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut locked = false;
+    for line in lines.by_ref() {
+        if line.unwrap().trim() == "LOCKED" {
+            locked = true;
+            break;
+        }
+    }
+    assert!(locked, "the child never took the lock");
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("pw")),
+        Err(OpenError::LockHeld)
+    ));
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(
+        OpenFile::open(&svc, &path, pw("pw")).is_ok(),
+        "a killed holder leaves no stale lock"
+    );
+}
+
+#[test]
+fn sl1_password_nfkd() {
+    let dir = scratch("nfkd");
+    let svc = std_services();
+    let composed = "caf\u{e9}";
+    let decomposed = "cafe\u{301}";
+    let a = dir.join("a.dat");
+    drop(create_file(&svc, &a, composed, vec![draft(1, 4)]));
+    assert!(OpenFile::open(&svc, &a, pw(decomposed)).is_ok());
+    let b = dir.join("b.dat");
+    drop(create_file(&svc, &b, decomposed, vec![draft(1, 4)]));
+    assert!(OpenFile::open(&svc, &b, pw(composed)).is_ok());
+    assert!(matches!(
+        OpenFile::open(&svc, &a, pw("cafe")),
+        Err(OpenError::Unreadable)
+    ));
+}
+
+#[test]
+fn sl1_empty_password() {
+    let dir = scratch("emptypw");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "", vec![draft(4, 12)]));
+    let f = OpenFile::open(&svc, &path, pw("")).unwrap();
+    assert_eq!(f.body().items[0].records[0], draft(4, 12));
+}
+
+#[test]
+fn sl1_wrong_password() {
+    let dir = scratch("wrongpw");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "right", vec![draft(1, 8)]));
+    for attempt in 0..5 {
+        let r = OpenFile::open(&svc, &path, pw(&format!("wrong{attempt}")));
+        match r {
+            Err(OpenError::Unreadable) => {}
+            _ => panic!("a wrong password must give the one failure"),
+        }
+        assert!(lock_is_free(&path), "the lock is released after T13");
+    }
+    assert_eq!(
+        texts::T13,
+        "Wrong password, or this is not a readable mr-gui save file."
+    );
+    // A truncated file and a random file give the same failure.
+    let bytes = fs::read(&path).unwrap();
+    let cut = dir.join("cut.dat");
+    fs::write(&cut, &bytes[..1000]).unwrap();
+    assert!(matches!(
+        OpenFile::open(&svc, &cut, pw("right")),
+        Err(OpenError::Unreadable)
+    ));
+    assert!(lock_is_free(&cut));
+    let rnd = dir.join("random.dat");
+    let mut junk = vec![0u8; FILE_SIZE];
+    OsRandom.fill(&mut junk);
+    fs::write(&rnd, &junk).unwrap();
+    assert!(matches!(
+        OpenFile::open(&svc, &rnd, pw("right")),
+        Err(OpenError::Unreadable)
+    ));
+    assert!(lock_is_free(&rnd));
+    assert!(OpenFile::open(&svc, &path, pw("right")).is_ok());
+}
+
+// ---- rows: the plan's own --------------------------------------------------
+
+#[test]
+fn slp1_argon2id_rfc9106_vector() {
+    // RFC 9106 section 5.3 "Argon2id Test Vectors" (version number 19):
+    // Memory 32 KiB, Passes 3, Parallelism 4 lanes, Tag length 32 bytes.
+    let password = [0x01u8; 32];
+    let salt = [0x02u8; 16];
+    let secret = [0x03u8; 8];
+    let ad = [0x04u8; 12];
+    let params = KdfParams {
+        m_kib: 32,
+        passes: 3,
+        lanes: 4,
+    };
+    let mut tag = [0u8; 32];
+    format::argon2id(&password, &salt, &secret, &ad, &params, &mut tag).unwrap();
+    let want = hex("0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659");
+    assert_eq!(tag.to_vec(), want);
+}
+
+#[test]
+fn slp1_xchacha_vector() {
+    // draft-irtf-cfrg-xchacha-03 Appendix A.1 "Example and Test Vector for
+    // AEAD_XCHACHA20_POLY1305".
+    let plaintext = hex(
+        "4c616469657320616e642047656e746c656d656e206f662074686520636c617373206f66202739393a204966204920636f756c64206f6666657220796f75206f6e6c79206f6e652074697020666f7220746865206675747572652c2073756e73637265656e20776f756c642062652069742e",
+    );
+    let aad = hex("50515253c0c1c2c3c4c5c6c7");
+    let key: [u8; 32] = hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")
+        .try_into()
+        .unwrap();
+    let nonce: [u8; 24] = hex("404142434445464748494a4b4c4d4e4f5051525354555657")
+        .try_into()
+        .unwrap();
+    let mut want = hex(
+        "bd6d179d3e83d43b9576579493c0e939572a1700252bfaccbed2902c21396cbb731c7f1b0b4aa6440bf3a82f4eda7e39ae64c6708c54c216cb96b72e1213b4522f8c9ba40db5d945b11b69b982c1bb9e3f3fac2bc369488f76b2383565d3fff921f9664c97637da9768812f615c68b13b52e",
+    );
+    want.extend(hex("c0875924c1c7987947deafd8780acf49"));
+    let sealed = format::seal_with_nonce(&key, &nonce, &aad, &plaintext);
+    assert_eq!(sealed, want);
+    let opened = format::open_with_nonce(&key, &nonce, &aad, &want).unwrap();
+    assert_eq!(opened.as_slice(), plaintext.as_slice());
+}
+
+#[test]
+fn slp1_slot_index_arithmetic() {
+    // SLOTS pairs `u64:slot` of the plan's D-7.
+    let slots: [(u64, u16); 6] = [
+        (0, 1),
+        (47, 48),
+        (48, 1),
+        (95, 48),
+        (18_446_744_073_709_551_615, 16),
+        (72_623_859_790_382_856, 25),
+    ];
+    for (n, want) in slots {
+        let mut out = [0u8; KDF_OUT_LEN];
+        for (i, b) in out.iter_mut().take(32).enumerate() {
+            *b = i as u8 + 1;
+        }
+        out[32..].copy_from_slice(&n.to_le_bytes());
+        let d = format::split_kdf_output(&out);
+        assert_eq!(d.slot, want, "u64 {n}");
+        let expect_p: Vec<u8> = (1..=32).collect();
+        assert_eq!(d.p.as_slice(), expect_p.as_slice(), "P is bytes 0..32");
+    }
+    // The big-endian reading of the same 8 bytes would give another slot.
+    let mut out = [0u8; KDF_OUT_LEN];
+    out[32..].copy_from_slice(&72_623_859_790_382_856u64.to_le_bytes());
+    assert_eq!(format::split_kdf_output(&out).slot, 25);
+}
+
+#[test]
+fn slp1_wrap_plaintext_layout() {
+    let dir = scratch("wraplayout");
+    let path = dir.join("work.dat");
+    drop(create_file(
+        &std_services(),
+        &path,
+        "pw",
+        vec![draft(1, 10)],
+    ));
+    let bytes = fs::read(&path).unwrap();
+    let salt: [u8; SALT_LEN] = bytes[..SALT_LEN].try_into().unwrap();
+    let d = format::derive(&KdfParams::TEST, &pw("pw"), &salt).unwrap();
+    let p: [u8; 32] = d.p.as_slice().try_into().unwrap();
+    let wrap = &bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN];
+    let plain = format::open_block(&p, &format::aad(0, PART_WRAP, &salt), wrap).unwrap();
+    assert_eq!(plain.as_slice().len(), WRAP_PLAINTEXT_LEN);
+    assert_eq!(WRAP_PLAINTEXT_LEN, 128);
+    assert!(
+        plain.as_slice()[32..].iter().all(|b| *b == 0),
+        "after K1: 64 zero bytes, two u16 zeros, 28 zero bytes"
+    );
+    let k1: [u8; 32] = plain.as_slice()[..32].try_into().unwrap();
+    assert_eq!(format::wrap_plaintext(&k1).as_slice(), plain.as_slice());
+    // The body sizes the layout names.
+    assert_eq!(BODY_PLAINTEXT_LEN, 1_048_368);
+    assert_eq!(HIDDEN_BODY_PLAINTEXT_LEN, 65_328);
+}
+
+#[test]
+fn slp1_seal_aad_binds_place() {
+    let salt = [7u8; SALT_LEN];
+    let key = [9u8; 32];
+    // The AAD's layout (SL-2 "Seals").
+    let mut want = b"refugium-wallet-file".to_vec();
+    want.push(0x00);
+    want.extend_from_slice(&5u16.to_le_bytes());
+    want.push(PART_WRAP);
+    want.extend_from_slice(&salt);
+    assert_eq!(format::aad(5, PART_WRAP, &salt), want);
+    let block = format::seal(&key, &OsRandom, &want, b"payload");
+    assert_eq!(
+        format::open_block(&key, &want, &block).unwrap().as_slice(),
+        b"payload"
+    );
+    assert!(format::open_block(&key, &format::aad(6, PART_WRAP, &salt), &block).is_none());
+    assert!(format::open_block(&key, &format::aad(5, PART_BODY, &salt), &block).is_none());
+    let mut other_version = want.clone();
+    other_version[20] = 0x01;
+    assert!(format::open_block(&key, &other_version, &block).is_none());
+    assert!(
+        format::open_block(&key, &format::aad(5, PART_WRAP, &[8u8; SALT_LEN]), &block).is_none()
+    );
+}
+
+#[test]
+fn slp1_open_size_check_first() {
+    let dir = scratch("sizecheck");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(1));
+    let mut sizes: Vec<u64> = vec![0, 1, 31, 32, 4_194_335, 4_194_337];
+    if cfg!(unix) {
+        sizes.push(8 * 1024 * 1024 * 1024);
+    } else {
+        sizes.push(5 * 1024 * 1024);
+    }
+    for (i, size) in sizes.into_iter().enumerate() {
+        let path = dir.join(format!("f{i}.dat"));
+        fs::File::create(&path).unwrap().set_len(size).unwrap();
+        let started = Instant::now();
+        let r = OpenFile::open(&svc, &path, pw("pw"));
+        assert!(matches!(r, Err(OpenError::Unreadable)), "size {size}");
+        assert!(started.elapsed() < Duration::from_secs(1), "size {size}");
+        assert_eq!(
+            ops.reads.load(Ordering::SeqCst),
+            0,
+            "no read of a file of size {size}"
+        );
+        assert!(lock_is_free(&path));
+    }
+}
+
+#[test]
+fn slp1_body_parse_outcomes() {
+    // Body level.
+    assert_eq!(
+        Body::parse(&body_with_l(1_048_365, &[])),
+        Err(BodyError::LengthTooLarge)
+    );
+    assert!(
+        Body::parse(&body_with_l(1_048_364, &[])).is_err(),
+        "no item record yet"
+    );
+    let mut item = item_record_bytes(1, 1, 77);
+    assert_eq!(
+        item.len(),
+        7 + 25,
+        "the item record is a header and 25 bytes"
+    );
+    // Layout, byte for byte: id at 0..16, item kind at 16, saved-at at 17..25.
+    assert_eq!(&item[..7], &[0x01, 0x00, 0x01, 25, 0, 0, 0]);
+    assert_eq!(&item[7..23], &[1u8; 16]);
+    assert_eq!(item[23], 1);
+    assert_eq!(&item[24..32], &77u64.to_le_bytes());
+    // A record running past L.
+    let mut over = item.clone();
+    over.extend(record_bytes(2, 2, &[0; 10]));
+    assert_eq!(
+        Body::parse(&body_with_l(over.len() as u32 - 3, &over)),
+        Err(BodyError::RecordOverrun)
+    );
+    // Records before the first item record.
+    let before = record_bytes(2, 2, &[1, 2, 3]);
+    assert_eq!(
+        Body::parse(&body_with_l(before.len() as u32, &before)),
+        Err(BodyError::BeforeFirstItem)
+    );
+    // An item record of the wrong length.
+    let bad_item = record_bytes(1, 1, &[0; 24]);
+    assert_eq!(
+        Body::parse(&body_with_l(bad_item.len() as u32, &bad_item)),
+        Err(BodyError::BadItemRecord)
+    );
+    // A body of zero records is valid.
+    assert_eq!(Body::parse(&body_with_l(0, &[])), Ok(Body::default()));
+    // A valid body round-trips.
+    item.extend(record_bytes(2, 2, &[5; 40]));
+    let parsed = Body::parse(&body_with_l(item.len() as u32, &item)).unwrap();
+    assert_eq!(parsed.items.len(), 1);
+    assert_eq!(
+        parsed.encode().unwrap(),
+        body_with_l(item.len() as u32, &item)
+    );
+    // The layout, field by field, in both directions (a symmetric error fails here).
+    let probe = item_record_bytes(0xA5, 2, 0x1122_3344_5566_7788);
+    let one = Body::parse(&body_with_l(probe.len() as u32, &probe)).unwrap();
+    assert_eq!(one.items.len(), 1);
+    assert_eq!(one.items[0].id, [0xA5u8; 16]);
+    assert_eq!(one.items[0].kind, 2);
+    assert_eq!(one.items[0].saved_at, 0x1122_3344_5566_7788);
+    let built = Body {
+        items: vec![Item {
+            id: [0xA5; 16],
+            kind: 2,
+            saved_at: 0x1122_3344_5566_7788,
+            records: vec![],
+        }],
+    };
+    assert_eq!(
+        built.encode().unwrap(),
+        body_with_l(probe.len() as u32, &probe)
+    );
+
+    // File level: an authenticated body that does not parse is T13 and the
+    // lock is released (D-8); a body of zero records opens.
+    let dir = scratch("bodyparse");
+    let svc = std_services();
+    for (name, plain) in [
+        ("toolarge", body_with_l(1_048_365, &[])),
+        ("overrun", body_with_l(over.len() as u32 - 3, &over)),
+        ("before", body_with_l(before.len() as u32, &before)),
+    ] {
+        let path = dir.join(format!("{name}.dat"));
+        drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+        reseal_body(&path, "pw", &plain);
+        assert!(
+            matches!(
+                OpenFile::open(&svc, &path, pw("pw")),
+                Err(OpenError::Unreadable)
+            ),
+            "{name}"
+        );
+        assert!(lock_is_free(&path), "{name}: lock released");
+    }
+    let empty = dir.join("empty.dat");
+    drop(create_file(&svc, &empty, "pw", vec![draft(1, 4)]));
+    reseal_body(&empty, "pw", &body_with_l(0, &[]));
+    let f = OpenFile::open(&svc, &empty, pw("pw")).unwrap();
+    assert!(f.body().items.is_empty());
+}
+
+#[test]
+fn slp1_full_t21() {
+    let dir = scratch("full");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    // The item record is 32 bytes and a record's header 7: this draft fills
+    // the records area exactly.
+    let exact = RECORDS_MAX - 32 - 7;
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, exact)]);
+    let id = item_id(&f);
+    let whole = fs::read(&path).unwrap();
+    assert!(matches!(
+        f.save(id, &[draft(2, exact + 1)]),
+        Err(SaveError::Full)
+    ));
+    assert_eq!(fs::read(&path).unwrap(), whole, "nothing is written");
+    assert!(!tmp_path(&path).exists());
+    assert_eq!(
+        texts::T21,
+        "Not saved: this work is too large for a save file."
+    );
+    f.save(id, &[draft(3, exact)]).unwrap();
+    // The first save of too much work writes no file.
+    let none = dir.join("none.dat");
+    assert!(matches!(
+        OpenFile::create(&svc, &none, pw("pw"), 1, vec![draft(1, exact + 1)]),
+        Err(CreateError::Full)
+    ));
+    assert!(!none.exists());
+    assert!(!tmp_path(&none).exists());
+}
+
+#[test]
+fn slp1_tmp_removed_on_failure() {
+    let dir = scratch("tmpgone");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(1));
+    let path = dir.join("work.dat");
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let id = item_id(&f);
+    let whole = fs::read(&path).unwrap();
+    for step in [Fail::Create, Fail::Write, Fail::Flush, Fail::Rename] {
+        ops.fail_at(Some(step));
+        assert!(
+            matches!(f.save(id, &[draft(2, 10)]), Err(SaveError::Write(_))),
+            "save at {step:?}"
+        );
+        assert!(!tmp_path(&path).exists(), "no tmp after {step:?}");
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            whole,
+            "old file whole after {step:?}"
+        );
+        // A new file fails the same way and leaves nothing.
+        let fresh = dir.join(format!("fresh-{step:?}.dat"));
+        assert!(
+            matches!(
+                OpenFile::create(&svc, &fresh, pw("pw"), 1, vec![draft(1, 10)]),
+                Err(CreateError::Write(_))
+            ),
+            "create at {step:?}"
+        );
+        assert!(!tmp_path(&fresh).exists(), "no tmp after create {step:?}");
+        assert!(!fresh.exists(), "no file after create {step:?}");
+    }
+    ops.fail_at(None);
+    f.save(id, &[draft(2, 10)]).unwrap();
+    // A lock refused is T19's error and creates nothing.
+    ops.fail_at(Some(Fail::Lock));
+    let locked = dir.join("lockfail.dat");
+    assert!(matches!(
+        OpenFile::create(&svc, &locked, pw("pw"), 1, vec![draft(1, 1)]),
+        Err(CreateError::LockFailed(_))
+    ));
+    assert!(!locked.exists());
+}
+
+#[test]
+fn slp1_saved_at_rewritten() {
+    let dir = scratch("savedat");
+    let path = dir.join("work.dat");
+    let clock = TestClock::at(1_000);
+    let svc = services(Arc::new(StdOps), clock.clone());
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    assert_eq!(f.body().items[0].saved_at, 1_000);
+    let id = item_id(&f);
+    for t in [2_000u64, 3_000] {
+        clock.set(t);
+        f.save(id, &[draft(2, 10)]).unwrap();
+        assert_eq!(f.body().items[0].saved_at, t);
+        f.close();
+        let reopened = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+        assert_eq!(
+            reopened.body().items[0].saved_at,
+            t,
+            "and it is in the file"
+        );
+        drop(reopened);
+        f = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    }
+}
+
+#[test]
+fn slp1_secrets_zeroize_on_drop() {
+    seam::reset();
+    {
+        let _password = pw("hunter2");
+        let _p = SecretBytes::new(vec![7u8; 32]);
+    }
+    assert_eq!(seam::zeroized_drops(), 2);
+    assert_eq!(seam::unzeroed_drops(), 0);
+    let dir = scratch("zeroize");
+    let path = dir.join("work.dat");
+    seam::reset();
+    let mut f = create_file(&std_services(), &path, "pw", vec![draft(1, 10)]);
+    // The password and P are gone once the key derivation and wraps end.
+    let while_open = seam::zeroized_drops();
+    assert!(
+        while_open >= 2,
+        "password and P zeroized before the file closes"
+    );
+    assert!(f.k1_is_held());
+    f.close();
+    assert!(!f.k1_is_held());
+    assert!(seam::zeroized_drops() > while_open, "K1 zeroized at close");
+    assert_eq!(seam::unzeroed_drops(), 0);
+}
+
+#[test]
+fn slp1_lock_file_empty_never_deleted() {
+    let dir = scratch("lockfile");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let lock = lock_path(&path);
+    assert_eq!(lock, dir.join("work.dat.lock"));
+    assert_eq!(fs::metadata(&lock).unwrap().len(), 0);
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 10)]).unwrap();
+    assert_eq!(fs::metadata(&lock).unwrap().len(), 0);
+    f.close();
+    assert!(lock.exists(), "never deleted");
+    assert_eq!(fs::metadata(&lock).unwrap().len(), 0);
+    drop(OpenFile::open(&svc, &path, pw("pw")).unwrap());
+    assert!(lock.exists());
+    assert_eq!(fs::metadata(&lock).unwrap().len(), 0);
+}
+
+#[test]
+fn slp1_body_parser_never_panics() {
+    let mut corpus: Vec<Vec<u8>> = vec![
+        Vec::new(),
+        vec![0xff; BODY_PLAINTEXT_LEN],
+        vec![0xff; 3],
+        vec![0u8; BODY_PLAINTEXT_LEN],
+    ];
+    for l in [0u32, 1, 1_048_364, 1_048_365, u32::MAX] {
+        corpus.push(body_with_l(l, &[]));
+        corpus.push(body_with_l(l, &[0xff; 64]));
+    }
+    // Lengths at u32 max inside a record, after a valid item record.
+    let mut item = item_record_bytes(1, 1, 5);
+    let mut huge = item.clone();
+    huge.extend_from_slice(&[2, 0, 2, 0xff, 0xff, 0xff, 0xff]);
+    corpus.push(body_with_l(huge.len() as u32, &huge));
+    // Truncations of a valid body.
+    item.extend(record_bytes(2, 2, &[7; 100]));
+    let valid = body_with_l(item.len() as u32, &item);
+    for cut in [
+        0,
+        1,
+        3,
+        4,
+        5,
+        10,
+        11,
+        35,
+        36,
+        100,
+        143,
+        1000,
+        BODY_PLAINTEXT_LEN - 1,
+    ] {
+        corpus.push(valid[..cut].to_vec());
+    }
+    // Every kind byte as a first record, and as a record after an item.
+    for kind in 0..=255u8 {
+        let rec = record_bytes(u16::from(kind), 2, &[1, 2, 3]);
+        corpus.push(body_with_l(rec.len() as u32, &rec));
+        let mut after = item_record_bytes(1, 1, 5);
+        after.extend(rec);
+        corpus.push(body_with_l(after.len() as u32, &after));
+    }
+    let first: Vec<String> = corpus
+        .iter()
+        .map(|c| format!("{:?}", Body::parse(c)))
+        .collect();
+    for _ in 0..10 {
+        let again: Vec<String> = corpus
+            .iter()
+            .map(|c| format!("{:?}", Body::parse(c)))
+            .collect();
+        assert_eq!(first, again);
+    }
+    assert!(first.iter().any(|r| r.starts_with("Ok")));
+    assert!(first.iter().any(|r| r.starts_with("Err")));
+}
+
+// ---- rows added after the P1a GREEN, from the architect's ruling -----------
+
+fn no_create_logged(ops: &TestOps) -> bool {
+    !ops.log().iter().any(|e| e.starts_with("create "))
+}
+
+#[test]
+fn slp1_save_unknown_item_changed() {
+    let dir = scratch("unknownitem");
+    let path = dir.join("work.dat");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(5));
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let id = item_id(&f);
+    let before = fs::read(&path).unwrap();
+    ops.log.lock().unwrap().clear();
+    assert!(matches!(
+        f.save([0xEE; 16], &[draft(2, 10)]),
+        Err(SaveError::Changed)
+    ));
+    assert!(!f.is_open());
+    assert!(!f.k1_is_held());
+    assert!(lock_is_free(&path));
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(!tmp_path(&path).exists());
+    assert!(no_create_logged(&ops));
+    assert!(matches!(
+        f.save(id, &[draft(3, 10)]),
+        Err(SaveError::Changed)
+    ));
+}
+
+#[test]
+fn slp1_create_stat_error_fails_closed() {
+    let dir = scratch("staterror");
+    for (name, fault) in [("a", Fail::Stat), ("b", Fail::StatAfterTmp)] {
+        let path = dir.join(format!("{name}.dat"));
+        let ops = TestOps::new();
+        let svc = services(ops.clone(), TestClock::at(5));
+        ops.fail_at(Some(fault));
+        match OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]) {
+            Err(CreateError::Write(e)) => {
+                assert_eq!(e.kind(), io::ErrorKind::PermissionDenied, "{name}");
+            }
+            other => panic!("{name}: expected Write, got {:?}", other.map(|_| ())),
+        }
+        if fault == Fail::Stat {
+            assert!(no_create_logged(&ops), "{name}: nothing created");
+        }
+        assert!(!path.exists(), "{name}: no file");
+        assert!(!tmp_path(&path).exists(), "{name}: no tmp");
+        assert!(lock_is_free(&path), "{name}: lock free");
+    }
+}
+
+#[test]
+fn slp1_kdf_error_fails_closed() {
+    let dir = scratch("kdferror");
+    let bad = KdfParams {
+        m_kib: 1,
+        passes: 1,
+        lanes: 1,
+    };
+    let ops = TestOps::new();
+    let svc = SaveServices {
+        ops: ops.clone(),
+        kdf: bad,
+        ..std_services()
+    };
+    let path = dir.join("a.dat");
+    assert!(matches!(
+        OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]),
+        Err(CreateError::Write(_))
+    ));
+    assert!(no_create_logged(&ops));
+    assert!(!path.exists());
+    assert!(lock_is_free(&path));
+    let made = dir.join("b.dat");
+    drop(create_file(
+        &std_services(),
+        &made,
+        "pw",
+        vec![draft(1, 10)],
+    ));
+    assert!(matches!(
+        OpenFile::open(&svc, &made, pw("pw")),
+        Err(OpenError::Read(_))
+    ));
+    assert!(lock_is_free(&made));
+}
+
+#[test]
+fn slp1_folder_flush_error_ignored() {
+    let dir = scratch("flusherror");
+    let path = dir.join("work.dat");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(5));
+    ops.fail_at(Some(Fail::SyncDir));
+    let mut f = OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 10)]).unwrap();
+    f.save(id, &[draft(3, 11)]).unwrap();
+    let log = ops.log();
+    let renames = log.iter().filter(|e| e.starts_with("rename ")).count();
+    assert_eq!(renames, 3, "create and two saves");
+    for (i, e) in log.iter().enumerate() {
+        if e.starts_with("rename ") {
+            assert_eq!(log[i + 1], "sync_dir", "a folder flush after each rename");
+        }
+    }
+    ops.fail_at(None);
+    drop(f);
+    let g = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    assert_eq!(g.body().items[0].records, vec![draft(3, 11)]);
+}
+
+#[test]
+fn slp1_tmp_left_over_replaced() {
+    let d = scratch("tmp-left-over");
+    let svc = std_services();
+    let path = d.join("work.dat");
+    fs::write(tmp_path(&path), b"cut off by a crash").unwrap();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    assert_eq!(fs::metadata(&path).unwrap().len(), FILE_SIZE as u64);
+    assert!(!tmp_path(&path).exists(), "the leftover .tmp is gone");
+    fs::write(d.join("victim.txt"), b"other file").unwrap();
+    fs::hard_link(d.join("victim.txt"), tmp_path(&path)).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 10)]).unwrap();
+    assert_eq!(
+        fs::read(d.join("victim.txt")).unwrap().len(),
+        10,
+        "the .tmp's other name was written through"
+    );
+    assert!(!tmp_path(&path).exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn slp1_tmp_symlink_refused() {
+    let d = scratch("tmp-symlink");
+    let svc = std_services();
+    let path = d.join("work.dat");
+    fs::write(d.join("victim.txt"), b"other file").unwrap();
+    std::os::unix::fs::symlink(d.join("victim.txt"), tmp_path(&path)).unwrap();
+    let r = OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]);
+    assert!(r.is_err(), "the save went through the link");
+    drop(r);
+    assert_eq!(fs::read(d.join("victim.txt")).unwrap().len(), 10);
+    assert!(
+        fs::symlink_metadata(tmp_path(&path))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert!(!path.exists() && lock_is_free(&path));
+}
+
+#[cfg(unix)]
+#[test]
+fn slp1_symlinked_file_one_lock() {
+    let d = scratch("filelink");
+    fs::create_dir_all(d.join("usb")).unwrap();
+    let real = d.join("usb").join("work.dat");
+    drop(OpenFile::create(&std_services(), &real, pw("pw"), 1, vec![draft(1, 10)]).unwrap());
+    let link = d.join("work.dat");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let before = fs::read(&real).unwrap();
+    let mut a = OpenFile::open(&std_services(), &link, pw("pw")).unwrap();
+    let second = OpenFile::open(&std_services(), &real, pw("pw"));
+    let second_opened = second.is_ok();
+    drop(second);
+    let id = a.body().items[0].id;
+    a.save(
+        id,
+        &[Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: b"{\"new\":1}".to_vec(),
+        }],
+    )
+    .unwrap();
+    let link_is_link = fs::symlink_metadata(&link)
+        .unwrap()
+        .file_type()
+        .is_symlink();
+    let real_changed = fs::read(&real).unwrap() != before;
+    assert!(
+        !second_opened && link_is_link && real_changed,
+        "second window on the target opened: {second_opened}; link still a link: {link_is_link}; target got the save: {real_changed}"
+    );
+}
+
+#[test]
+fn slp1_create_rechecks_before_rename() {
+    let dir = scratch("recheck");
+    let path = dir.join("work.dat");
+    drop(create_file(
+        &std_services(),
+        &path,
+        "pw",
+        vec![draft(1, 10)],
+    ));
+    let whole = fs::read(&path).unwrap();
+    let ops = TestOps::new();
+    ops.fail_at(Some(Fail::MissingBeforeTmp));
+    let r = OpenFile::create(
+        &services(ops.clone(), TestClock::at(1)),
+        &path,
+        pw("pw"),
+        1,
+        vec![draft(2, 10)],
+    );
+    assert!(
+        matches!(r, Err(CreateError::Exists)),
+        "{:?}",
+        r.as_ref().err()
+    );
+    drop(r);
+    assert!(
+        fs::read(&path).unwrap() == whole,
+        "the file that appeared was replaced"
+    );
+    assert!(!tmp_path(&path).exists() && lock_is_free(&path));
+}
+
+// ---- P1b rows: the draft, the dialog models, the save line ------------------
+//
+// Support for the P1b rows. Signet test keys only (`support`, `menu_records`).
+
+#[allow(dead_code)]
+#[path = "support/menu_records.rs"]
+mod menu_records;
+#[allow(dead_code)]
+mod support;
+
+use std::collections::BTreeSet;
+
+use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock as NodeClock, Network as NodeNetwork, Node, NodeState};
+use refugium_view::create::menu::path::{Field, NbMode, PathKind, Unit};
+use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::{
+    CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
+};
+use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+use refugium_view::saveload::model::{
+    OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
+};
+use serde_json::{Value, json};
+
+const SEP: char = std::path::MAIN_SEPARATOR;
+
+/// Services over `dir`: the app-data folder is `dir/cfg/refugium` (Unix) or
+/// `dir/cfg/Refugium` (Windows), not created; the home folder is `dir/home`.
+fn p1b_services(dir: &Path, ops: Arc<dyn FileOps>) -> SaveServices {
+    let home = dir.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let cfg = dir.join("cfg");
+    SaveServices {
+        clock: TestClock::at(1_000),
+        ops,
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(cfg.to_string_lossy().into_owned()),
+            home: Some(home.to_string_lossy().into_owned()),
+            appdata: Some(cfg.to_string_lossy().into_owned()),
+        },
+    }
+}
+
+fn std_p1b(dir: &Path) -> SaveServices {
+    p1b_services(dir, Arc::new(StdOps))
+}
+
+fn app_dir(svc: &SaveServices) -> PathBuf {
+    config_dir(ConfigOs::this(), &svc.env).unwrap()
+}
+
+fn text_of(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+/// The first save through the dialog; the dialog after `finish`.
+fn first_save(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    draft: Vec<u8>,
+    path: &Path,
+    password: &str,
+) -> (SaveDialog, bool) {
+    let mut d = SaveDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password(password);
+    d.set_again(password);
+    let job = d.press_save(svc, draft).expect("the checks pass");
+    assert!(d.busy());
+    assert_eq!(d.message(), Some(texts::T7));
+    let ok = d.finish(job.run(), session);
+    (d, ok)
+}
+
+/// Open `path` through the dialog into `create` and `session`.
+fn open_saved(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    create: &mut CreateModel,
+    path: &Path,
+    password: &str,
+) -> (OpenDialog, bool) {
+    let mut d = OpenDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password(password);
+    let job = d.press_open(svc).expect("the checks pass");
+    assert!(d.busy());
+    assert_eq!(d.message(), Some(texts::T12));
+    let ok = d.finish(job.run(), create, session);
+    (d, ok)
+}
+
+/// UI 8.3's example, steps 1 and 2: `owner-heir`, a creator (B) and an heir (P).
+fn owner_heir() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let a = m.participants()[0];
+    assert_eq!(
+        m.roles(a),
+        vec![Role::Creator],
+        "the preset ticks the first row Creator"
+    );
+    m.set_name(a, "Ann");
+    m.toggle_kit_letter(a, Role::Creator, 'B');
+    let b = m.add_participant();
+    assert!(m.tick_row_role(b, Role::Heir, true));
+    m.set_name(b, "Ben");
+    m.toggle_kit_letter(b, Role::Heir, 'P');
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    m
+}
+
+/// The example with its two key records.
+fn example() -> CreateModel {
+    let mut m = owner_heir();
+    m.edit_key(0, support::REC0);
+    m.edit_key(1, support::REC1);
+    m
+}
+
+/// A Build my own model with every input group set.
+fn bmo_full() -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_build_my_own());
+    m.set_now(1_790_986_000);
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Heir, true);
+    let eve = m.add_person();
+    m.set_person_name(eve, "Eve");
+    m.tick_role(eve, Role::Helper, true);
+    m.set_person_heir_card(bob, HeirCard::Executor(Some(eve)));
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(vault, "Deep vault");
+    m.set_refuge_classic(vault, true);
+    let day = m.add_refuge(Band::Everyday).unwrap();
+    let add = |m: &mut CreateModel, r: RefugeId, who: &[_], kind| {
+        m.open_picker(r);
+        for p in who {
+            m.picker_tick(*p, true);
+        }
+        m.picker_choose(kind);
+        m.picker_add().expect("the path is added")
+    };
+    let multi = add(&mut m, vault, &[alice, bob], PathKind::Multisig);
+    m.set_path_keys(multi, 2);
+    let heir = add(&mut m, vault, &[bob], PathKind::PrimaryHeir);
+    m.set_field(heir, Field::Wait, "300");
+    m.set_nb_on(heir, true);
+    m.set_field(heir, Field::NotBefore, "500000");
+    add(&mut m, day, &[alice], PathKind::Multisig);
+    let seeds = m.build_seeds();
+    assert!(m.set_seed_letter(seeds[0], 'M'));
+    for s in 0..m.seat_count() {
+        let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    m
+}
+
+fn json_of(draft: &[u8]) -> Value {
+    serde_json::from_slice(draft).unwrap()
+}
+
+fn keys_of(v: &Value) -> BTreeSet<String> {
+    v.as_object().unwrap().keys().cloned().collect()
+}
+
+fn set_of(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// A path as the dialogs print it.
+fn shown(p: &Path) -> String {
+    p.display().to_string()
+}
+
+fn file_name_of(p: &Path) -> String {
+    p.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+/// `OpenFile::open` of the file at `path`, for what the save wrote.
+fn reopen(svc: &SaveServices, path: &Path, password: &str) -> OpenFile {
+    OpenFile::open(svc, path, pw(password)).unwrap()
+}
+
+/// A file system whose reads are refused (permission denied).
+struct DenyRead;
+
+impl FileOps for DenyRead {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, _path: &Path) -> io::Result<Vec<u8>> {
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "injected read failure",
+        ))
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+}
+
+// The real mr, as the Create tests run it.
+struct CardApi;
+
+impl CreateApi for CardApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        mr_codec::api::create(req, network, io)
+    }
+}
+
+const NOW: u64 = 1_790_986_000;
+
+struct FixedClock(u64);
+
+impl NodeClock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+/// A node a Connect gave Synced, with its script.
+fn connected() -> (Node, ScriptedCore) {
+    let reply = json!({
+        "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+        "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, reply);
+    let mut node = Node::new(
+        NodeNetwork::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
+    let f = sc.factory();
+    node.connect_with(&f, &FixedClock(NOW), &|| {
+        PathBuf::from("/nonexistent/signet/.cookie")
+    })
+    .unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// Run `f` on a thread with the stack mr needs.
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// Press Mint on `m`; the card is Minted and not saved anywhere.
+fn mint(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let mut core = sc.clone();
+    big(|| m.mint(node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
+    assert!(m.minted().is_some());
+}
+
+// ---- P1b rows: sl1 -----------------------------------------------------------
+
+#[test]
+fn sl1_save_any_step() {
+    let dir = scratch("p1b-any-step");
+    let svc = std_p1b(&dir);
+    // Step 3 with a key field showing a refusal.
+    let mut m = owner_heir();
+    assert!(m.open_step(3));
+    m.edit_key(0, "@1=tpubWrongSeat");
+    assert!(m.key_field(0).refusal().is_some(), "a refusal shows");
+    let draft = m.to_draft();
+    let path = dir.join("any-step.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, draft.clone(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.is_open());
+    // The lock is this window's until it closes; then the file reads back.
+    session.close();
+    let f = reopen(&svc, &path, "pw");
+    let recs = &f.body().items[0].records;
+    assert_eq!(recs.len(), 1);
+    assert_eq!(recs[0].data, draft);
+}
+
+#[test]
+fn sl1_first_save_dialog() {
+    let dir = scratch("p1b-first-dialog");
+    let svc = std_p1b(&dir);
+    let want = format!("{}{SEP}", app_dir(&svc).display());
+    // The app-data folder is absent.
+    let d = SaveDialog::new(&svc);
+    assert_eq!(d.path(), want);
+    assert_eq!((d.password(), d.again()), ("", ""));
+    assert!(!d.busy());
+    // The app-data folder exists: still it, never the home folder.
+    fs::create_dir_all(app_dir(&svc)).unwrap();
+    let d = SaveDialog::new(&svc);
+    assert_eq!(d.path(), want);
+    assert!(!d.path().starts_with(&text_of(&dir.join("home"))));
+    // No default name: nothing follows the separator.
+    assert!(d.path().ends_with(SEP));
+}
+
+#[test]
+fn sl1_password_mismatch() {
+    let dir = scratch("p1b-mismatch");
+    let svc = std_p1b(&dir);
+    let path = dir.join("m.dat");
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("one");
+    d.set_again("two");
+    assert!(d.press_save(&svc, vec![1]).is_none());
+    assert_eq!(d.message(), Some(texts::T5));
+    assert_eq!((d.password(), d.again()), ("", ""));
+    assert_eq!(d.path(), text_of(&path));
+    assert!(!d.busy());
+    assert!(!path.exists());
+    assert!(!lock_path(&path).exists());
+}
+
+#[test]
+fn sl1_existing_name_refused() {
+    let dir = scratch("p1b-existing");
+    let svc = std_p1b(&dir);
+    let path = dir.join("old.dat");
+    let mut s0 = SaveSession::new();
+    let (_, ok) = first_save(&svc, &mut s0, vec![7; 9], &path, "pw");
+    assert!(ok);
+    s0.close();
+    let before = fs::read(&path).unwrap();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("secret");
+    d.set_again("secret");
+    assert!(d.press_save(&svc, vec![8; 9]).is_none());
+    assert_eq!(d.message(), Some(texts::T6));
+    assert_eq!((d.password(), d.again()), ("secret", "secret"));
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn sl1_reserved_name_refused() {
+    let dir = scratch("p1b-reserved");
+    let svc = std_p1b(&dir);
+    let app = app_dir(&svc);
+    fs::create_dir_all(&app).unwrap();
+    let refused = |path: &Path| {
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(&text_of(path));
+        let job = d.press_save(&svc, vec![1]);
+        let was = d.message().map(str::to_owned);
+        (job.is_none(), was)
+    };
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut cases: Vec<PathBuf> = vec![
+        dir.join("x.tmp"),
+        dir.join("x.lock"),
+        dir.join("X.TMP"),
+        dir.join("x.Lock"),
+        app.join("last-save-path"),
+        app.join("scan-records"),
+        app.join("LAST-SAVE-PATH"),
+        app.join("Scan-Records.old"),
+        // `..` into the app-data folder, through a folder that does not exist.
+        app.join("nowhere").join("..").join("LAST-SAVE-PATH"),
+        app.join("..").join(file_name_of(&app)).join("scan-records"),
+    ];
+    #[cfg(unix)]
+    {
+        let link = dir.join("link");
+        std::os::unix::fs::symlink(&app, &link).unwrap();
+        cases.push(link.join("scan-records"));
+        // Through the link and a folder that does not exist, then `..`: the
+        // resolved folder is still the app-data folder.
+        cases.push(link.join("nowhere").join("..").join("scan-records"));
+    }
+    for c in &cases {
+        let (none, msg) = refused(c);
+        assert!(none, "{}", c.display());
+        assert_eq!(msg.as_deref(), Some(texts::T6B), "{}", c.display());
+    }
+    assert_eq!(fs::read_dir(&app).unwrap().count(), 0, "nothing written");
+    assert_eq!(
+        fs::read_dir(&dir)
+            .unwrap()
+            .filter(|e| {
+                let n = e
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned();
+                n.ends_with(".tmp") || n.ends_with(".lock")
+            })
+            .count(),
+        0
+    );
+    // The same names elsewhere are fine: only the app-data folder's own files.
+    let (none, _) = refused(&dir.join("last-save-path"));
+    assert!(!none);
+    let (none, _) = refused(&dir.join("scan-records"));
+    assert!(!none);
+}
+
+#[test]
+fn sl1_cancel_keeps_warning() {
+    let dir = scratch("p1b-cancel");
+    let svc = std_p1b(&dir);
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&dir.join("never.dat")));
+    d.set_password("a");
+    d.set_again("a");
+    // Go back: the dialog is dropped; nothing was pressed or written.
+    drop(d);
+    assert!(!dir.join("never.dat").exists());
+    assert!(!session.is_open());
+    assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
+    assert_eq!(session.save_line(m.has_input()).text(), Some(texts::T1));
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+}
+
+#[test]
+fn sl1_not_saved_note() {
+    let mut session = SaveSession::new();
+    let mut m = CreateModel::new();
+    assert!(!m.has_input());
+    assert_eq!(session.save_line(m.has_input()), SaveLine::Nothing);
+    assert_eq!(session.save_line(m.has_input()).text(), None);
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.has_input());
+    assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
+    assert_eq!(texts::T1, "Not saved yet. Save once to turn on autosave.");
+    let mut b = CreateModel::new();
+    assert!(b.choose_build_my_own());
+    assert!(b.has_input());
+}
+
+#[test]
+fn sl1_reopen_step() {
+    let dir = scratch("p1b-reopen");
+    let svc = std_p1b(&dir);
+    let mut m = example();
+    assert!(m.open_step(3));
+    m.edit_key(0, "@1=tpubWrongSeat");
+    let refusal = m.key_field(0).refusal();
+    assert!(refusal.is_some());
+    let path = dir.join("r.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+    let mut s2 = SaveSession::new();
+    let mut fresh = CreateModel::new();
+    let (d, ok) = open_saved(&svc, &mut s2, &mut fresh, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(fresh.current_step(), 3);
+    assert_eq!(fresh.key_field(0).refusal(), refusal);
+    assert_eq!(fresh.key_field(0).text(), "@1=tpubWrongSeat");
+    assert_eq!(fresh.key_field(1).record(), m.key_field(1).record());
+    assert_eq!(
+        s2.save_line(fresh.has_input()).text(),
+        Some("Autosave is on: r.dat.")
+    );
+}
+
+#[test]
+fn sl1_file_changed() {
+    let dir = scratch("p1b-changed");
+    let svc = std_p1b(&dir);
+    let m = owner_heir();
+    for case in ["salt", "nonce"] {
+        let path = dir.join(format!("{case}.dat"));
+        let mut session = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+        assert!(ok, "{:?}", d.message());
+        let mut bytes = fs::read(&path).unwrap();
+        match case {
+            // Another salt.
+            "salt" => bytes[0] ^= 0xff,
+            // The same salt, a copy with another slot 0 body nonce.
+            _ => bytes[BODY0_OFFSET] ^= 0xff,
+        }
+        fs::write(&path, &bytes).unwrap();
+        let mut m2 = owner_heir();
+        m2.set_sibling_tick(false);
+        let job = session.begin_save(m2.to_draft()).expect("a file is open");
+        session.finish_save(job.run());
+        assert_eq!(fs::read(&path).unwrap(), bytes, "{case}: nothing written");
+        assert!(!tmp_path(&path).exists());
+        assert!(!session.is_open(), "{case}: no longer the open file");
+        assert!(lock_is_free(&path), "{case}: lock released");
+        let want = texts::fill(texts::T20, &[("file name", &format!("{case}.dat"))]);
+        let line = session.save_line(true);
+        assert_eq!(line, SaveLine::Changed(want.clone()));
+        assert_eq!(line.text(), Some(want.as_str()));
+        // T20 stays, in place of T1, while Create has input.
+        assert_eq!(session.save_line(true), SaveLine::Changed(want));
+        // The next Save is a first save, and its success clears T20.
+        let second = dir.join(format!("{case}-2.dat"));
+        let (d, ok) = first_save(&svc, &mut session, m2.to_draft(), &second, "pw2");
+        assert!(ok, "{:?}", d.message());
+        assert_eq!(
+            session.save_line(true),
+            SaveLine::On(format!("Autosave is on: {case}-2.dat."))
+        );
+        session.close();
+    }
+}
+
+#[test]
+fn sl1_write_failed() {
+    let dir = scratch("p1b-write-failed");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let path = dir.join("w.dat");
+    let mut m = example();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: w.dat.")
+    );
+    assert_eq!(close_question(&m, &session), None);
+    // A change, and the write fails.
+    m.set_sibling_tick(false);
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    let want = texts::fill(
+        texts::T17,
+        &[("path", &shown(&path)), ("error", "injected write failure")],
+    );
+    assert_eq!(session.save_line(true), SaveLine::Failed(want.clone()));
+    assert_eq!(session.save_line(true).text(), Some(want.as_str()));
+    assert!(session.is_open(), "the file is still the open file");
+    assert!(session.is_due(&m.to_draft()), "the change stays due");
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    // A later save succeeds and clears it.
+    ops.fail_at(None);
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line(true),
+        SaveLine::On("Autosave is on: w.dat.".to_owned())
+    );
+    assert!(!session.is_due(&m.to_draft()));
+    assert_eq!(close_question(&m, &session), None);
+}
+
+// ---- P1b rows: slp1, the draft -----------------------------------------------
+
+/// Everything a draft round trip must keep, as the model shows it.
+fn roundtrip(m: &CreateModel) -> CreateModel {
+    let draft = m.to_draft();
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(&draft));
+    assert_eq!(loaded.to_draft(), draft, "the byte-identical draft");
+    loaded
+}
+
+#[test]
+fn slp1_draft_roundtrip() {
+    let dir = scratch("p1b-roundtrip");
+    let svc = std_p1b(&dir);
+    // The preset entry, every group set.
+    let mut ex = example();
+    ex.set_level(Level::Advanced);
+    assert!(ex.choose_preset("owner-heir"));
+    assert!(ex.open_step(2));
+    let bmo = bmo_full();
+    for (name, m) in [("preset", ex), ("bmo", bmo)] {
+        let path = dir.join(format!("{name}.dat"));
+        let mut session = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+        assert!(ok, "{name}: {:?}", d.message());
+        session.close();
+        // The draft record: kind 0x0002, tier byte 2, schema 1.
+        let f = reopen(&svc, &path, "pw");
+        let recs = &f.body().items[0].records;
+        let rec = recs
+            .iter()
+            .find(|r| r.kind == 0x0002)
+            .expect("a draft record");
+        assert_eq!(rec.tier, 2);
+        assert_eq!(rec.data, m.to_draft());
+        assert_eq!(json_of(&rec.data)["schema"], json!(1));
+        assert_eq!(json_of(&rec.data)["network"], json!("signet"));
+        drop(f);
+        let loaded = roundtrip(&m);
+        assert_eq!(loaded.entry(), m.entry());
+        assert_eq!(loaded.current_step(), m.current_step());
+        assert_eq!(loaded.keys_values(), m.keys_values());
+    }
+    // After the load a rename keeps every key field's text and sets no notice.
+    let mut loaded = roundtrip(&example());
+    let rows = loaded.participants();
+    let keys: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert!(keys.iter().all(|k| !k.is_empty()));
+    loaded.set_name(rows[0], "Anne");
+    let after: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert_eq!(after, keys);
+    assert_eq!(loaded.cleared_notice(), None);
+    let mut loaded = roundtrip(&bmo_full());
+    let keys: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert!(keys.iter().all(|k| !k.is_empty()));
+    let alice = loaded.people()[0];
+    loaded.set_person_name(alice, "Alicia");
+    let after: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert_eq!(after, keys, "a rename keeps the key fields");
+    assert_eq!(loaded.cleared_notice(), None);
+    // The next ids are above every loaded id.
+    let next_person = loaded.add_person();
+    assert!(!roundtrip(&bmo_full()).people().contains(&next_person));
+    assert!(
+        loaded
+            .people()
+            .iter()
+            .filter(|p| **p == next_person)
+            .count()
+            == 1
+    );
+    // And adding a person still clears them all.
+    assert!((0..loaded.seat_count()).all(|s| loaded.key_field(s).text().is_empty()));
+    // A call made before the load gives no result.
+    let (mut node, sc) = connected();
+    let mut m = example();
+    assert!(m.open_step(3));
+    let call = m.path_call(&node).expect("a path call");
+    let done = refugium_view::create::run::run_path_call(call, &CardApi);
+    let mint_call = m.begin_mint(&mut node).ok();
+    let draft = m.to_draft();
+    assert!(m.from_draft(&draft));
+    m.finish_path_call(done);
+    assert!(
+        m.path_call_due(&node).is_some(),
+        "the old path result is dropped"
+    );
+    if let Some(mc) = mint_call {
+        let mut core = sc.clone();
+        let done =
+            big(|| refugium_view::create::run::run_mint(mc, &mut core, &FixedClock(NOW), &CardApi));
+        m.finish_mint(&mut node, done);
+        assert!(m.minted().is_none(), "the old Mint result is dropped");
+    }
+}
+
+#[test]
+fn slp1_draft_fields_accounted() {
+    let top = set_of(&[
+        "schema",
+        "network",
+        "step",
+        "entry",
+        "level",
+        "preset",
+        "slot",
+        "rows",
+        "next_id",
+        "seats",
+        "sibling",
+        "first_words",
+        "people",
+        "plane",
+        "letters",
+        "keys",
+        "key_ids",
+    ]);
+    let row = set_of(&["id", "ticks", "numbers", "name", "sets", "heir_card"]);
+    let person = set_of(&["id", "name", "ticks", "numbers", "heir_card"]);
+    let people = set_of(&["rows", "next_id"]);
+    let plane = set_of(&["refuges", "next_id", "next_path"]);
+    let refuge = set_of(&["id", "band", "name", "paths", "classic"]);
+    let path = set_of(&[
+        "id",
+        "kind",
+        "people",
+        "keys",
+        "keys_after",
+        "unit",
+        "decay",
+        "wait_on",
+        "wait",
+        "nb_on",
+        "nb_mode",
+        "nb",
+    ]);
+    let letters = set_of(&["held"]);
+    let held = set_of(&["seed", "letter"]);
+    let seed = set_of(&["person", "kind"]);
+    for m in [example(), bmo_full()] {
+        let v = json_of(&m.to_draft());
+        assert_eq!(keys_of(&v), top);
+        for r in v["rows"].as_array().unwrap() {
+            assert_eq!(keys_of(r), row);
+            assert_eq!(r["ticks"].as_array().unwrap().len(), 4);
+            assert_eq!(r["numbers"].as_array().unwrap().len(), 4);
+            assert_eq!(r["sets"].as_array().unwrap().len(), 3);
+        }
+        assert!(!v["rows"].as_array().unwrap().is_empty());
+        assert!(v["keys"].as_array().unwrap().iter().all(Value::is_string));
+        assert_eq!(keys_of(&v["people"]), people);
+        assert_eq!(keys_of(&v["plane"]), plane);
+        assert_eq!(keys_of(&v["letters"]), letters);
+        for p in v["people"]["rows"].as_array().unwrap() {
+            assert_eq!(keys_of(p), person);
+        }
+        for r in v["plane"]["refuges"].as_array().unwrap() {
+            assert_eq!(keys_of(r), refuge);
+            for p in r["paths"].as_array().unwrap() {
+                assert_eq!(keys_of(p), path);
+            }
+        }
+        for h in v["letters"]["held"].as_array().unwrap() {
+            assert_eq!(keys_of(h), held);
+            assert_eq!(keys_of(&h["seed"]), seed);
+        }
+        for h in v["key_ids"].as_array().unwrap() {
+            assert_eq!(keys_of(h), held);
+            assert_eq!(keys_of(&h["seed"]), seed);
+        }
+    }
+    let v = json_of(&bmo_full().to_draft());
+    assert!(!v["plane"]["refuges"].as_array().unwrap().is_empty());
+    assert!(!v["letters"]["held"].as_array().unwrap().is_empty());
+    assert!(!v["key_ids"].as_array().unwrap().is_empty());
+    assert!(!v["people"]["rows"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn slp1_draft_no_results() {
+    let (mut node, sc) = connected();
+    let mut m = example();
+    assert!(m.open_step(3));
+    m.edit_key(0, "@1=tpubWrongSeat");
+    let refusal = m.key_field(0).refusal().unwrap();
+    m.toggle_details(refugium_view::create::Disclosure::Step1);
+    // A Mint result, a consent tick and an mr call result.
+    m.edit_key(0, support::REC0);
+    let call = m.path_call(&node).expect("a path call");
+    m.finish_path_call(refugium_view::create::run::run_path_call(call, &CardApi));
+    mint(&mut m, &mut node, &sc);
+    assert!(m.minted().is_some());
+    let text = String::from_utf8(m.to_draft()).unwrap();
+    let v = json_of(text.as_bytes());
+    for forbidden in [
+        "minted",
+        "mint_cleared",
+        "consents",
+        "named",
+        "latest_names_consent",
+        "path",
+        "shown",
+        "refused",
+        "job_text",
+        "refusal_tip",
+        "plane_notices",
+        "cleared",
+        "picker",
+        "editor",
+        "open_details",
+        "now",
+        "mints_minted",
+        "generation",
+        "path_generation",
+    ] {
+        assert!(v.get(forbidden).is_none(), "{forbidden} is not a draft key");
+    }
+    assert!(!text.contains("mr1other"), "no card text");
+    assert!(!text.contains(&refusal), "no refusal text");
+    // An open editor and picker, in a Build my own model.
+    let mut b = bmo_full();
+    let r = b.refuges()[0];
+    b.open_picker(r);
+    let p = b.paths(r)[0];
+    b.open_editor(p);
+    let btext = String::from_utf8(b.to_draft()).unwrap();
+    assert_eq!(btext, String::from_utf8(bmo_full().to_draft()).unwrap());
+}
+
+#[test]
+fn slp1_draft_schema_refusals() {
+    let base = example();
+    let good = json_of(&base.to_draft());
+    let bytes = |v: &Value| v.to_string().into_bytes();
+    let refused = |v: &Value| {
+        let mut m = owner_heir();
+        let before = m.to_draft();
+        assert!(!m.from_draft(&bytes(v)), "{v}");
+        assert_eq!(m.to_draft(), before, "the model is unchanged");
+    };
+    let with = |k: &str, value: Value| {
+        let mut v = good.clone();
+        v[k] = value;
+        v
+    };
+    refused(&with("schema", json!(2)));
+    refused(&with("schema", json!("1")));
+    refused(&with("network", json!("mainnet")));
+    refused(&with("level", json!(5)));
+    refused(&with("level", json!("expert")));
+    refused(&with("entry", json!("somewhere")));
+    refused(&with("preset", json!("no-such-preset")));
+    refused(&with("sibling", json!("yes")));
+    refused(&with("rows", json!({"id": 1})));
+    let mut deep = good.clone();
+    deep["rows"][0]["sets"] = json!([[], []]);
+    refused(&deep);
+    let mut deep = good.clone();
+    deep["rows"][0]["sets"][0] = json!(["ab"]);
+    refused(&deep);
+    let mut deep = good.clone();
+    deep["rows"][0]["ticks"] = json!([true, false, false]);
+    refused(&deep);
+    // A row of the pre-Preset shape (role, number, letters) is T14.
+    let mut old = good.clone();
+    old["rows"][0] = json!({
+        "id": 1, "role": "creator", "number": 1, "name": "",
+        "letters": ["A"], "heir_card": "sealed"
+    });
+    refused(&old);
+    refused(&json!([1, 2]));
+    // Not JSON, not UTF-8.
+    let mut m = owner_heir();
+    let before = m.to_draft();
+    assert!(!m.from_draft(b"not json"));
+    assert!(!m.from_draft(&[0xff, 0xfe, 0x00]));
+    assert!(!m.from_draft(b""));
+    assert_eq!(m.to_draft(), before);
+    // A missing key takes the field's default; an extra key is ignored.
+    let mut missing = good.clone();
+    missing.as_object_mut().unwrap().remove("sibling");
+    let mut m = owner_heir();
+    assert!(m.from_draft(&bytes(&missing)));
+    assert!(!m.sibling_tick());
+    let mut extra = good.clone();
+    extra["from_the_future"] = json!({"a": [1, 2, 3]});
+    let mut m = CreateModel::new();
+    assert!(m.from_draft(&bytes(&extra)));
+    assert_eq!(m.to_draft(), base.to_draft());
+}
+
+// ---- P1b rows: slp1, the dialogs ---------------------------------------------
+
+#[test]
+fn slp1_save_dialog_gating() {
+    let dir = scratch("p1b-save-gating");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    // The start names no file.
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    d.set_path("");
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    d.set_path(&format!("{}{SEP}", dir.display()));
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    let path = dir.join("named.dat");
+    d.set_path(&text_of(&path));
+    assert!(d.save_enabled());
+    assert_eq!(d.save_reason(), None);
+    // Empty passwords are allowed, never refused.
+    assert_eq!((d.password(), d.again()), ("", ""));
+    let job = d
+        .press_save(&svc, vec![1, 2, 3])
+        .expect("empty passwords pass");
+    let mut session = SaveSession::new();
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    session.close();
+    drop(reopen(&svc, &path, ""));
+}
+
+#[test]
+fn slp1_save_dialog_check_order() {
+    let dir = scratch("p1b-save-order");
+    let svc = std_p1b(&dir);
+    let press = |path: &Path, pw1: &str, pw2: &str| {
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(&text_of(path));
+        d.set_password(pw1);
+        d.set_again(pw2);
+        let job = d.press_save(&svc, vec![9]);
+        (d, job)
+    };
+    // T5 before T6b.
+    let (d, job) = press(&dir.join("x.lock"), "a", "b");
+    assert!(job.is_none());
+    assert_eq!(d.message(), Some(texts::T5));
+    // T6b before T6: the reserved name exists.
+    fs::write(dir.join("y.tmp"), b"here").unwrap();
+    let (d, job) = press(&dir.join("y.tmp"), "a", "a");
+    assert!(job.is_none());
+    assert_eq!(d.message(), Some(texts::T6B));
+    // Then T6.
+    fs::write(dir.join("z.dat"), b"here").unwrap();
+    let (d, job) = press(&dir.join("z.dat"), "a", "a");
+    assert!(job.is_none());
+    assert_eq!(d.message(), Some(texts::T6));
+    // A file that appears during the key derivation: T6, nothing written.
+    let path = dir.join("late.dat");
+    let (mut d, job) = press(&path, "a", "a");
+    let job = job.expect("no file yet");
+    fs::write(&path, b"someone else's").unwrap();
+    let mut session = SaveSession::new();
+    assert!(!d.finish(job.run(), &mut session));
+    assert_eq!(d.message(), Some(texts::T6));
+    assert!(!d.busy());
+    assert_eq!(fs::read(&path).unwrap(), b"someone else's");
+    assert!(!tmp_path(&path).exists());
+    assert!(!session.is_open());
+    // A lock held by another window: T11 in the Save dialog, nothing written.
+    let held = dir.join("held.dat");
+    let (mut d, job) = press(&held, "a", "a");
+    let job = job.expect("the lock is taken after T7");
+    let _other = StdOps.lock(&lock_path(&held)).unwrap();
+    assert!(!d.finish(job.run(), &mut session));
+    assert_eq!(d.message(), Some(texts::T11));
+    assert!(!held.exists());
+    assert!(!tmp_path(&held).exists());
+    assert!(!session.is_open());
+}
+
+#[test]
+fn slp1_open_dialog_gating() {
+    let dir = scratch("p1b-open-gating");
+    let svc = std_p1b(&dir);
+    let mut d = OpenDialog::new(&svc);
+    assert!(!d.open_enabled());
+    assert_eq!(d.open_reason(), Some(texts::T9));
+    d.set_path(&format!("{}{SEP}", dir.display()));
+    assert!(!d.open_enabled());
+    let path = dir.join("missing.dat");
+    d.set_path(&text_of(&path));
+    d.set_password("kept");
+    assert!(d.open_enabled());
+    assert_eq!(d.open_reason(), None);
+    assert!(d.press_open(&svc).is_none());
+    let want = texts::fill(texts::T10, &[("path", &shown(&path))]);
+    assert_eq!(d.message(), Some(want.as_str()));
+    assert!(!d.busy());
+    assert_eq!((d.path(), d.password()), (text_of(&path).as_str(), "kept"));
+}
+
+#[test]
+fn slp1_t11_before_kdf() {
+    let dir = scratch("p1b-t11");
+    let svc = std_p1b(&dir);
+    let path = dir.join("t.dat");
+    drop(create_file(&svc, &path, "right", vec![draft(1, 4)]));
+    seam::reset();
+    // T10 is checked before T11.
+    let gone = dir.join("gone.dat");
+    let _gone_lock = StdOps.lock(&lock_path(&gone)).unwrap();
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&gone));
+    assert!(d.press_open(&svc).is_none());
+    assert_eq!(
+        d.message(),
+        Some(texts::fill(texts::T10, &[("path", &shown(&gone))]).as_str())
+    );
+    // T11 before T12, with a wrong password and no key derivation.
+    let other = StdOps.lock(&lock_path(&path)).unwrap();
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("wrong");
+    assert!(d.press_open(&svc).is_none());
+    assert_eq!(d.message(), Some(texts::T11));
+    assert!(!d.busy());
+    assert_eq!(seam::kdf_calls(), 0, "no wait");
+    drop(other);
+    // Released: the open goes on to T12.
+    let job = d.press_open(&svc).expect("no lock held now");
+    assert!(d.busy());
+    assert_eq!(d.message(), Some(texts::T12));
+    drop(job);
+}
+
+#[test]
+fn slp1_t14_no_create_draft() {
+    let dir = scratch("p1b-t14");
+    let svc = std_p1b(&dir);
+    let path = dir.join("none.dat");
+    // A valid file whose item holds no Create draft.
+    drop(create_file(&svc, &path, "pw", vec![unknown(1)]));
+    let mut create = CreateModel::new();
+    let before = create.to_draft();
+    let mut session = SaveSession::new();
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(!ok, "the dialog stays open");
+    assert_eq!(d.message(), Some(texts::T14));
+    assert!(!d.busy());
+    assert!(lock_is_free(&path), "the lock is released");
+    assert!(!session.is_open());
+    assert_eq!(session.save_line(create.has_input()), SaveLine::Nothing);
+    assert_eq!(create.to_draft(), before);
+    // A file whose draft says schema 2 is T14 as well.
+    let mut v = json_of(&owner_heir().to_draft());
+    v["schema"] = json!(2);
+    let path = dir.join("future.dat");
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: v.to_string().into_bytes(),
+    };
+    drop(create_file(&svc, &path, "pw", vec![rec]));
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(!ok);
+    assert_eq!(d.message(), Some(texts::T14));
+    assert!(lock_is_free(&path));
+    assert!(!session.is_open());
+    assert_eq!(create.to_draft(), before);
+}
+
+#[test]
+fn slp1_open_first_create_item() {
+    // SL-5 "What opens": Phase 1 opens the file's first Create draft item and saves go back
+    // to it; an item of another kind before it is kept as it is.
+    let dir = scratch("p1b-first-create");
+    let svc = std_p1b(&dir);
+    let path = dir.join("two.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(9, 4)]));
+    let other = Item {
+        id: [1; 16],
+        kind: 3,
+        saved_at: 5,
+        records: vec![
+            unknown(1),
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: example().to_draft(),
+            },
+        ],
+    };
+    let wanted = owner_heir().to_draft();
+    let body = Body {
+        items: vec![
+            other.clone(),
+            Item {
+                id: [2; 16],
+                kind: 1,
+                saved_at: 6,
+                records: vec![Record {
+                    kind: KIND_CREATE_DRAFT,
+                    tier: 2,
+                    data: wanted.clone(),
+                }],
+            },
+        ],
+    };
+    reseal_body(&path, "pw", &body.encode().unwrap());
+    let mut create = CreateModel::new();
+    let mut session = SaveSession::new();
+    let (_d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "the Create item opens");
+    assert_eq!(
+        create.to_draft(),
+        wanted,
+        "the Create item's draft, not the other item's"
+    );
+    let a = create.participants()[0];
+    create.set_name(a, "Zed");
+    let edited = create.to_draft();
+    assert_ne!(edited, wanted);
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    drop(session);
+    let f = reopen(&svc, &path, "pw");
+    let items = &f.body().items;
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0], other, "the other item is kept as it is");
+    assert_eq!(items[1].id, [2; 16]);
+    assert_eq!(
+        items[1].records,
+        vec![Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: edited,
+        }]
+    );
+}
+
+#[test]
+fn slp1_open_saves_to_opened_item() {
+    // SL-5 "What opens": a save goes back to the item whose draft was opened, even when a
+    // Create item without a draft comes first.
+    let dir = scratch("p1b-opened-item");
+    let svc = std_p1b(&dir);
+    let path = dir.join("two.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(9, 4)]));
+    let empty = Item {
+        id: [1; 16],
+        kind: 1,
+        saved_at: 5,
+        records: vec![unknown(1)],
+    };
+    let wanted = owner_heir().to_draft();
+    let body = Body {
+        items: vec![
+            empty.clone(),
+            Item {
+                id: [2; 16],
+                kind: 1,
+                saved_at: 6,
+                records: vec![Record {
+                    kind: KIND_CREATE_DRAFT,
+                    tier: 2,
+                    data: wanted.clone(),
+                }],
+            },
+        ],
+    };
+    reseal_body(&path, "pw", &body.encode().unwrap());
+    let mut create = CreateModel::new();
+    let mut session = SaveSession::new();
+    let (_d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "the item with a Create draft opens");
+    assert_eq!(create.to_draft(), wanted);
+    let a = create.participants()[0];
+    create.set_name(a, "Zed");
+    let edited = create.to_draft();
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    drop(session);
+    let f = reopen(&svc, &path, "pw");
+    let items = &f.body().items;
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0], empty, "the draftless item is kept as it is");
+    assert_eq!(
+        items[1].records,
+        vec![Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: edited,
+        }],
+        "the opened item holds the edit"
+    );
+}
+
+#[test]
+fn slp1_t18_read_failed() {
+    let dir = scratch("p1b-t18");
+    let svc = std_p1b(&dir);
+    let path = dir.join("r.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    let denied = p1b_services(&dir, Arc::new(DenyRead));
+    let mut create = CreateModel::new();
+    let mut session = SaveSession::new();
+    let (d, ok) = open_saved(&denied, &mut session, &mut create, &path, "pw");
+    assert!(!ok);
+    let want = texts::fill(
+        texts::T18,
+        &[("path", &shown(&path)), ("error", "injected read failure")],
+    );
+    assert_eq!(d.message(), Some(want.as_str()));
+    assert_ne!(d.message(), Some(texts::T13));
+    assert!(lock_is_free(&path));
+    assert!(!session.is_open());
+}
+
+#[test]
+fn slp1_t19_lock_failed() {
+    let dir = scratch("p1b-t19");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    // Open: the probe fails.
+    let path = dir.join("l.dat");
+    drop(create_file(&std_p1b(&dir), &path, "pw", vec![draft(1, 4)]));
+    ops.fail_at(Some(Fail::Lock));
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    assert!(d.press_open(&svc).is_none());
+    let want = texts::fill(
+        texts::T19,
+        &[("path", &shown(&path)), ("error", "injected lock failure")],
+    );
+    assert_eq!(d.message(), Some(want.as_str()));
+    assert!(!d.busy());
+    // Save: nothing is created.
+    let fresh = dir.join("fresh.dat");
+    let mut session = SaveSession::new();
+    let mut s = SaveDialog::new(&svc);
+    s.set_path(&text_of(&fresh));
+    let job = s
+        .press_save(&svc, vec![1])
+        .expect("the lock is taken after T7");
+    assert!(!s.finish(job.run(), &mut session));
+    let want = texts::fill(
+        texts::T19,
+        &[("path", &shown(&fresh)), ("error", "injected lock failure")],
+    );
+    assert_eq!(s.message(), Some(want.as_str()));
+    assert!(!fresh.exists());
+    assert!(!tmp_path(&fresh).exists());
+    assert!(!session.is_open());
+    assert!(!ops.log().iter().any(|e| e.starts_with("create ")));
+}
+
+#[test]
+fn slp1_t20_missing_or_size() {
+    let dir = scratch("p1b-t20");
+    let svc = std_p1b(&dir);
+    for case in ["missing", "size", "salt"] {
+        let path = dir.join(format!("{case}.dat"));
+        let mut session = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut session, vec![1; 5], &path, "pw");
+        assert!(ok, "{:?}", d.message());
+        let after = match case {
+            "missing" => {
+                fs::remove_file(&path).unwrap();
+                None
+            }
+            "size" => {
+                fs::write(&path, b"short").unwrap();
+                Some(b"short".to_vec())
+            }
+            _ => {
+                let mut bytes = fs::read(&path).unwrap();
+                bytes[3] ^= 0x55;
+                fs::write(&path, &bytes).unwrap();
+                Some(bytes)
+            }
+        };
+        seam::reset();
+        let job = session.begin_save(vec![2; 5]).unwrap();
+        session.finish_save(job.run());
+        match &after {
+            None => assert!(!path.exists(), "a missing file is not recreated"),
+            Some(b) => assert_eq!(&fs::read(&path).unwrap(), b),
+        }
+        assert!(!tmp_path(&path).exists());
+        assert!(!session.is_open(), "{case}");
+        assert!(lock_is_free(&path), "{case}: lock released");
+        assert!(seam::zeroized_drops() >= 1, "{case}: K1 zeroized");
+        assert_eq!(
+            session.save_line(true),
+            SaveLine::Changed(texts::fill(
+                texts::T20,
+                &[("file name", &format!("{case}.dat"))]
+            ))
+        );
+    }
+}
+
+#[test]
+fn slp1_folder_creation() {
+    let dir = scratch("p1b-folders");
+    let svc = std_p1b(&dir);
+    let app = app_dir(&svc);
+    assert!(!app.exists());
+    // A missing app-data folder is created.
+    let path = app.join("work.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, vec![1], &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(app.is_dir() && path.is_file());
+    session.close();
+    // Any other missing folder is T17, and is not created.
+    let other = dir.join("elsewhere");
+    let path = other.join("work.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save_expect_fail(&svc, &mut session, &path);
+    assert!(!ok);
+    let msg = d.message().unwrap().to_owned();
+    assert!(msg.starts_with("Refugium could not write "), "{msg}");
+    assert!(msg.contains(&shown(&path)), "{msg}");
+    assert!(!other.exists(), "no folder created");
+    assert!(!session.is_open());
+}
+
+/// A first save that is expected to fail at the job.
+fn first_save_expect_fail(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    path: &Path,
+) -> (SaveDialog, bool) {
+    let mut d = SaveDialog::new(svc);
+    d.set_path(&text_of(path));
+    let job = d.press_save(svc, vec![1]).expect("the checks pass");
+    let ok = d.finish(job.run(), session);
+    (d, ok)
+}
+
+#[test]
+fn slp1_start_path() {
+    let dir = scratch("p1b-start");
+    let svc = std_p1b(&dir);
+    let want = format!("{}{SEP}", app_dir(&svc).display());
+    assert_eq!(SaveDialog::new(&svc).path(), want);
+    assert_eq!(OpenDialog::new(&svc).path(), want);
+    // Where the app-data folder is none, the home folder and a separator.
+    if cfg!(windows) {
+        let mut none = svc.clone();
+        none.env.appdata = None;
+        let home = format!("{}{SEP}", dir.join("home").display());
+        assert_eq!(SaveDialog::new(&none).path(), home);
+        assert_eq!(OpenDialog::new(&none).path(), home);
+    }
+}
+
+#[test]
+fn slp1_name_as_typed() {
+    let dir = scratch("p1b-typed");
+    let svc = std_p1b(&dir);
+    // No extension is added.
+    let path = dir.join("work");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, vec![1], &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(path.is_file());
+    assert!(!dir.join("work.dat").exists());
+    assert!(!dir.join("work.mrs").exists());
+    session.close();
+    // A relative path is relative to the home directory.
+    let home = dir.join("home");
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path("rel-name");
+    let job = d.press_save(&svc, vec![1]).expect("passes");
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    assert!(home.join("rel-name").is_file());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: rel-name.")
+    );
+}
+
+// ---- P1b rows: slp1, the session ---------------------------------------------
+
+#[test]
+fn slp1_autosave_due_rules() {
+    let dir = scratch("p1b-due");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let mut m = owner_heir();
+    let d0 = m.to_draft();
+    let path = dir.join("due.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, d0.clone(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!session.is_due(&d0), "the first save wrote it");
+    // A change after the first save marks the draft due.
+    m.set_sibling_tick(false);
+    let d1 = m.to_draft();
+    assert!(session.is_due(&d1));
+    // A step change marks it due.
+    let mut stepped = owner_heir();
+    assert!(stepped.open_step(2));
+    assert!(session.is_due(&stepped.to_draft()));
+    // A change while a save runs is due again after it; one save at a time.
+    let job = session.begin_save(d1.clone()).unwrap();
+    assert!(session.begin_save(d1.clone()).is_none());
+    m.set_name(m.participants()[0], "Annette");
+    let d2 = m.to_draft();
+    assert!(session.is_due(&d2));
+    session.finish_save(job.run());
+    assert!(!session.is_due(&d1), "a successful write clears it");
+    assert!(session.is_due(&d2), "the change made during the save");
+    // A failed write leaves it due.
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(d2.clone()).unwrap();
+    session.finish_save(job.run());
+    assert!(session.is_due(&d2));
+    ops.fail_at(None);
+    let job = session.begin_save(d2.clone()).unwrap();
+    session.finish_save(job.run());
+    assert!(!session.is_due(&d2));
+    // No file open: nothing to save and nothing due.
+    session.close();
+    assert!(session.begin_save(d2.clone()).is_none());
+    assert!(!session.is_due(&d2));
+}
+
+#[test]
+fn slp1_open_refusal_rules() {
+    let dir = scratch("p1b-refusal");
+    let svc = std_p1b(&dir);
+    let mut session = SaveSession::new();
+    let mut create = CreateModel::new();
+    // Allowed: no file, no input.
+    assert_eq!(session.open_refusal(), None);
+    assert!(session.press_open(&svc, &create).is_some());
+    assert_eq!(session.open_refusal(), None);
+    // Refused while Create has input.
+    assert!(create.choose_preset("owner-heir"));
+    assert!(session.press_open(&svc, &create).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8));
+    // The refusal clears when the holder leaves the start screen.
+    session.leave_start();
+    assert_eq!(session.open_refusal(), None);
+    // Refused while a file is open.
+    let path = dir.join("o.dat");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let empty = CreateModel::new();
+    assert!(session.press_open(&svc, &empty).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8));
+    session.leave_start();
+    assert_eq!(session.open_refusal(), None);
+}
+
+#[test]
+fn slp1_save_line_states() {
+    let dir = scratch("p1b-line");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let mut session = SaveSession::new();
+    // 1 and 2: no open file.
+    assert_eq!(session.save_line(false), SaveLine::Nothing);
+    assert_eq!(session.save_line(true), SaveLine::NotSaved);
+    // 3: an open file whose last save wrote.
+    let m = owner_heir();
+    let path = dir.join("line.dat");
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let on = SaveLine::On("Autosave is on: line.dat.".to_owned());
+    assert_eq!(session.save_line(true), on);
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: line.dat.")
+    );
+    // 4: a failed save replaces T2, and a success brings it back.
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(vec![3; 3]).unwrap();
+    session.finish_save(job.run());
+    assert!(
+        matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium could not write "))
+    );
+    ops.fail_at(None);
+    let job = session.begin_save(vec![4; 3]).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(session.save_line(true), on);
+    // 5: T20 until a save succeeds or Create has no input.
+    fs::remove_file(&path).unwrap();
+    let job = session.begin_save(vec![5; 3]).unwrap();
+    session.finish_save(job.run());
+    let changed = SaveLine::Changed(texts::fill(texts::T20, &[("file name", "line.dat")]));
+    assert_eq!(session.save_line(true), changed);
+    assert_eq!(
+        session.save_line(false),
+        SaveLine::Nothing,
+        "no input ends it"
+    );
+    assert_eq!(
+        session.save_line(true),
+        SaveLine::NotSaved,
+        "and T1 is back"
+    );
+}
+
+#[test]
+fn slp1_close_question_rules() {
+    let dir = scratch("p1b-close-q");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let none = CreateModel::new();
+    let mut session = SaveSession::new();
+    // Nothing to lose.
+    assert_eq!(close_question(&none, &session), None);
+    // Create has input and no file is open: T15.
+    let mut m = example();
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    // A Minted card not saved as a text file, and no file: both, T16.
+    let (mut node, sc) = connected();
+    mint(&mut m, &mut node, &sc);
+    assert!(m.needs_close_question());
+    assert_eq!(close_question(&m, &session), Some(texts::T16));
+    // An open file whose saves succeed: only the card is left, today's text.
+    let path = dir.join("q.dat");
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(close_question(&m, &session), Some(CLOSE_QUESTION));
+    // The card saved too: nothing.
+    let card_path = dir.join("card.txt");
+    assert_eq!(
+        m.save(&card_path, false),
+        refugium_view::create::SaveResult::Saved
+    );
+    assert_eq!(close_question(&m, &session), None);
+    // The last save failed: T15 again (the card is saved).
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(vec![1]).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    // Failed and the card unsaved: T16.
+    let mut other = example();
+    mint(&mut other, &mut node, &sc);
+    assert_eq!(close_question(&other, &session), Some(texts::T16));
+}
+
+#[test]
+fn slp1_close_releases_lock() {
+    let dir = scratch("p1b-close");
+    let svc = std_p1b(&dir);
+    let path = dir.join("c.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, vec![1; 4], &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!lock_is_free(&path), "held while open");
+    seam::reset();
+    session.close();
+    assert!(lock_is_free(&path));
+    assert!(!session.is_open());
+    assert!(seam::zeroized_drops() >= 1, "K1 zeroized");
+    assert_eq!(seam::unzeroed_drops(), 0);
+    // It opens again, in a window that is not this one.
+    drop(reopen(&svc, &path, "pw"));
+}
+
+#[test]
+fn slp1_highest_step_below() {
+    let dir = scratch("p1b-step");
+    let svc = std_p1b(&dir);
+    // A preset chosen and nothing else: steps 1 and 2 open. A draft that says
+    // step 4 reopens on step 2.
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let mut v = json_of(&m.to_draft());
+    v["step"] = json!(4);
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(v.to_string().as_bytes()));
+    assert_eq!(loaded.current_step(), 2);
+    // The same through a file.
+    let path = dir.join("s.dat");
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: v.to_string().into_bytes(),
+    };
+    drop(create_file(&svc, &path, "pw", vec![rec]));
+    let mut session = SaveSession::new();
+    let mut create = CreateModel::new();
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(create.current_step(), 2);
+    // A Build my own draft whose step 5 is not open (no refuge).
+    let mut b = CreateModel::new();
+    assert!(b.choose_build_my_own());
+    let mut v = json_of(&b.to_draft());
+    v["step"] = json!(5);
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(v.to_string().as_bytes()));
+    assert!(loaded.current_step() < 5 && loaded.step_open(loaded.current_step()));
+    assert_eq!(loaded.entry(), Entry::BuildMyOwn);
+}
+
+// ---- P1d rows ----------------------------------------------------------------
+
+/// The V0 parameters equal the plan's one `KDF_FROZEN ` line (SL-2, SL-E16).
+/// Fails naming the plan while the line is `KDF_FROZEN pending`.
+#[test]
+fn slp1_kdf_frozen_values() {
+    let plan = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/PLAN_gui_save_load_v0.md"
+    );
+    let text = fs::read_to_string(plan).unwrap();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("KDF_FROZEN "))
+        .collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "{plan} must hold exactly one KDF_FROZEN line"
+    );
+    let line = lines[0];
+    assert!(
+        !line.starts_with("KDF_FROZEN pending"),
+        "{plan}: KDF_FROZEN is still pending (the benchmark has not been run and frozen)"
+    );
+    let field = |name: &str| -> u32 {
+        line.split_whitespace()
+            .find_map(|w| w.strip_prefix(name))
+            .unwrap_or_else(|| panic!("{plan}: no {name} in `{line}`"))
+            .parse()
+            .unwrap()
+    };
+    assert_eq!(
+        (field("m_kib="), field("passes="), field("lanes=")),
+        (
+            KdfParams::V0.m_kib,
+            KdfParams::V0.passes,
+            KdfParams::V0.lanes
+        ),
+        "{plan}: the KDF_FROZEN line differs from KdfParams::V0"
+    );
+}
+
+/// Load `edited` (a draft with one word changed) and require the byte-identical
+/// draft back (SL-4: a draft the build wrote loads whole).
+fn loads_whole(what: &str, edited: &Value) {
+    let bytes = edited.to_string().into_bytes();
+    let mut m = CreateModel::new();
+    assert!(m.from_draft(&bytes), "{what}: the draft loads");
+    assert_eq!(m.to_draft(), bytes, "{what}: the byte-identical draft");
+}
+
+// SL-4 "What a Create draft holds" (D-6): every word the build writes for a
+// kind, unit, mode, band, heir card, seed kind or slot table loads again.
+#[test]
+fn slp1_draft_every_word_loads() {
+    let base = json_of(&bmo_full().to_draft());
+    let with = |edit: &dyn Fn(&mut Value)| {
+        let mut v = base.clone();
+        edit(&mut v);
+        v
+    };
+    for kind in ["secondary_heir", "decaying", "emergency"] {
+        loads_whole(
+            kind,
+            &with(&|v| v["plane"]["refuges"][0]["paths"][1]["kind"] = json!(kind)),
+        );
+    }
+    loads_whole(
+        "days",
+        &with(&|v| v["plane"]["refuges"][0]["paths"][1]["unit"] = json!("days")),
+    );
+    loads_whole(
+        "date",
+        &with(&|v| v["plane"]["refuges"][0]["paths"][1]["nb_mode"] = json!("date")),
+    );
+    loads_whole(
+        "middle",
+        &with(&|v| v["plane"]["refuges"][1]["band"] = json!("middle")),
+    );
+    for kind in ["cosigner", "emergency"] {
+        loads_whole(
+            kind,
+            &with(&|v| v["letters"]["held"][0]["seed"]["kind"] = json!(kind)),
+        );
+    }
+    loads_whole(
+        "open",
+        &with(&|v| v["people"]["rows"][0]["heir_card"] = json!("open")),
+    );
+    let mut ex = json_of(&example().to_draft());
+    ex["slot"] = json!("classic");
+    loads_whole("classic", &ex);
+}
+
+/// Mint `m` (begun before `between` runs on it) and give the model the result.
+fn mint_across(m: &mut CreateModel, between: impl FnOnce(&mut CreateModel)) -> bool {
+    let (mut node, sc) = connected();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let call = m.begin_mint(&mut node).expect("the Mint begins");
+    between(m);
+    let mut core = sc.clone();
+    let done =
+        big(|| refugium_view::create::run::run_mint(call, &mut core, &FixedClock(NOW), &CardApi));
+    m.finish_mint(&mut node, done);
+    m.minted().is_some()
+}
+
+// SL-5 "What opens" (D-5): a Mint begun before a load gives no result after it.
+// The control (no load between) keeps the card, so the drop is the load's.
+#[test]
+fn slp1_draft_load_drops_old_mint() {
+    assert!(mint_across(&mut example(), |_| {}), "control: the card");
+    assert!(
+        !mint_across(&mut example(), |m| {
+            let draft = m.to_draft();
+            assert!(m.from_draft(&draft));
+        }),
+        "the old Mint result is dropped"
+    );
+}
+
+// ---- survivors of the P1 mutation gate (f56b64d vs cabc794e) --------------------
+
+// SL-2 "Layout": slot 0 at 32, slot k (1 to 48) at 32 + 1,048,576 + (k - 1) x
+// 65,536; a slot index above 48 is held at 48.
+#[test]
+fn slp1_slot_offset_table() {
+    assert_eq!(format::slot_offset(0), 32);
+    assert_eq!(format::slot_offset(1), 1_048_608);
+    assert_eq!(format::slot_offset(2), 1_048_608 + 65_536);
+    assert_eq!(format::slot_offset(3), 1_048_608 + 2 * 65_536);
+    assert_eq!(format::slot_offset(48), 1_048_608 + 47 * 65_536);
+    assert_eq!(format::slot_offset(49), format::slot_offset(48));
+}
+
+// SL-2 "Blocks": a block is a 24-byte nonce, the ciphertext and a 16-byte tag,
+// so the shortest block (40 bytes) holds an empty plaintext; a shorter one
+// opens to nothing and never panics.
+#[test]
+fn slp1_open_block_lengths() {
+    let key = [9u8; 32];
+    let aad = [1u8, 2, 3];
+    let block = format::seal(&key, &OsRandom, &aad, &[]);
+    assert_eq!(block.len(), 40);
+    let opened = format::open_block(&key, &aad, &block).expect("an empty plaintext opens");
+    assert!(opened.as_slice().is_empty());
+    for len in [0usize, 1, 7, 8, 10, 23, 24, 39] {
+        assert!(
+            format::open_block(&key, &aad, &block[..len]).is_none(),
+            "{len} bytes"
+        );
+    }
+}
+
+// SL-2 "Body": L may be exactly RECORDS_MAX, and a last record may be only its
+// 7-byte header (empty data).
+#[test]
+fn slp1_body_parse_bounds() {
+    let mut recs = item_record_bytes(1, 1, 5);
+    let fill = RECORDS_MAX - recs.len() - 7;
+    recs.extend(record_bytes(2, 2, &vec![0xEE; fill]));
+    assert_eq!(recs.len(), RECORDS_MAX);
+    let full = Body::parse(&body_with_l(RECORDS_MAX as u32, &recs)).expect("L = RECORDS_MAX");
+    assert_eq!(full.items[0].records.len(), 1);
+    assert_eq!(full.items[0].records[0].data.len(), fill);
+    let mut recs = item_record_bytes(1, 1, 5);
+    recs.extend(record_bytes(2, 2, &[]));
+    let tail = Body::parse(&body_with_l(recs.len() as u32, &recs)).expect("a header-only record");
+    assert_eq!(tail.items[0].records.len(), 1);
+    assert!(tail.items[0].records[0].data.is_empty());
+}
+
+// The test seam's skip: while set, the KDF returns zeros without running, so
+// P is 32 zero bytes and the slot is 1 (SL-2 "Key derivation", D-7).
+#[test]
+fn slp1_skip_kdf_returns_zeros() {
+    seam::reset();
+    seam::skip_kdf(true);
+    let derived = format::derive(&KdfParams::V0, &pw("pw"), &[7u8; SALT_LEN]);
+    seam::skip_kdf(false);
+    let d = derived.expect("derive");
+    assert_eq!(d.p.as_slice(), &[0u8; 32][..]);
+    assert_eq!(d.slot, 1);
+    assert_eq!(seam::kdf_calls(), 1);
+}
+
+// The real services: the clock reads the wall clock, the CSPRNG fills the
+// whole buffer afresh, and a folder that cannot be opened cannot be flushed
+// (SL-2 "Atomic writes": the folder is flushed after the rename).
+#[test]
+fn slp1_real_services() {
+    assert!(SystemClock.now_secs() > 1_700_000_000, "the wall clock");
+    let (mut a, mut b) = ([0u8; 32], [0u8; 32]);
+    OsRandom.fill(&mut a);
+    OsRandom.fill(&mut b);
+    assert_ne!(a, [0u8; 32]);
+    assert_ne!(a, b);
+    let dir = scratch("real-services");
+    assert!(StdOps.sync_dir(&dir).is_ok());
+    #[cfg(unix)]
+    assert!(StdOps.sync_dir(&dir.join("not-a-folder")).is_err());
+}
+
+// SL-5 checks: no file is T10 (`Missing`), any other stat failure is a read
+// failure (T18, `Read`).
+#[test]
+fn slp1_open_missing_or_unreadable() {
+    let dir = scratch("open-kinds");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(1_000));
+    let path = dir.join("o.dat");
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("pw")).err(),
+        Some(OpenError::Missing)
+    ));
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    ops.fail_at(Some(Fail::Stat));
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("pw")).err(),
+        Some(OpenError::Read(_))
+    ));
+}
+
+/// `StdOps` whose reads can be switched off after the file is open.
+struct ReadSwitch(std::sync::atomic::AtomicBool);
+
+impl FileOps for ReadSwitch {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        if self.0.load(Ordering::SeqCst) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "injected read failure",
+            ));
+        }
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+}
+
+// SL-7 "Changed" is only a missing file; a read that fails otherwise is T18
+// (`Read`) and the file stays open.
+#[test]
+fn slp1_save_read_failure_is_not_changed() {
+    let dir = scratch("save-read");
+    let ops = Arc::new(ReadSwitch(std::sync::atomic::AtomicBool::new(false)));
+    let svc = services(ops.clone(), TestClock::at(1_000));
+    let path = dir.join("r.dat");
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 4)]);
+    let id = item_id(&f);
+    ops.0.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        f.save(id, &[draft(2, 4)]),
+        Err(SaveError::Read(_))
+    ));
+    assert!(f.is_open(), "a failed read does not close the file");
+    ops.0.store(false, Ordering::SeqCst);
+    f.save(id, &[draft(3, 4)]).unwrap();
+}
+
+// SL-4 / SL-5: a dialog that is busy, or whose path names no file, presses
+// nothing and shows no message (T4 and T9 are the buttons' reasons).
+#[test]
+fn slp1_dialog_busy_or_unnamed() {
+    let dir = scratch("busy-unnamed");
+    let svc = std_p1b(&dir);
+    let path = dir.join("b.dat");
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("a");
+    d.set_again("a");
+    let job = d.press_save(&svc, vec![1]).expect("the checks pass");
+    assert!(d.busy());
+    assert!(d.press_save(&svc, vec![1]).is_none(), "busy: no second job");
+    drop(job);
+    for unnamed in ["", &format!("{}/", dir.display())] {
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(unnamed);
+        assert!(d.press_save(&svc, vec![1]).is_none(), "{unnamed:?}");
+        assert_eq!(d.message(), None, "{unnamed:?}");
+        let mut o = OpenDialog::new(&svc);
+        o.set_path(unnamed);
+        assert!(o.press_open(&svc).is_none(), "{unnamed:?}");
+        assert_eq!(o.message(), None, "{unnamed:?}");
+    }
+    // An open dialog that is busy does not press again.
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    let mut o = OpenDialog::new(&svc);
+    o.set_path(&text_of(&path));
+    o.set_password("pw");
+    let job = o.press_open(&svc).expect("the checks pass");
+    assert!(o.busy());
+    assert!(o.press_open(&svc).is_none(), "busy: no second job");
+    drop(job);
+}
+
+// SL-5 check 1: no file is T10, but a stat that fails otherwise is T18.
+#[test]
+fn slp1_open_stat_failure_is_t18() {
+    let dir = scratch("open-t18-stat");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let path = dir.join("s.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    ops.fail_at(Some(Fail::Stat));
+    let mut o = OpenDialog::new(&svc);
+    o.set_path(&text_of(&path));
+    assert!(o.press_open(&svc).is_none());
+    let want = texts::fill(
+        texts::T18,
+        &[("path", &shown(&path)), ("error", "injected stat failure")],
+    );
+    assert_eq!(o.message(), Some(want.as_str()));
+}
+
+// SL-4 "The name": a name that ends with a separator names no file.
+#[test]
+fn slp1_trailing_separator_names_no_file() {
+    let dir = scratch("sep");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    d.set_path("some/folder/");
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    #[cfg(windows)]
+    {
+        d.set_path("some\\folder\\");
+        assert!(!d.save_enabled());
+    }
+}
+
+#[test]
+fn slp1_tmp_in_the_way_t17_names_it() {
+    let dir = scratch("p1b-tmp-in-the-way");
+    let svc = std_p1b(&dir);
+    let path = dir.join("work.dat");
+    let tmp = tmp_path(&path);
+    let m = example();
+    let head = format!("Refugium could not write {}: ", shown(&tmp));
+    fs::create_dir_all(&tmp).unwrap();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(
+        !ok && d.message().is_some_and(|t| t.starts_with(&head)),
+        "{:?}",
+        d.message()
+    );
+    assert!(tmp.is_dir() && !path.exists() && lock_is_free(&path));
+    fs::remove_dir(&tmp).unwrap();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    fs::create_dir_all(&tmp).unwrap();
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    let line = session.save_line(true).text().map(str::to_owned);
+    assert!(
+        line.as_deref().is_some_and(|t| t.starts_with(&head)),
+        "{line:?}"
+    );
+    assert!(session.is_open() && tmp.is_dir());
+    fs::remove_dir(&tmp).unwrap();
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: work.dat.")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn slp1_symlinked_file_texts() {
+    let dir = scratch("p1b-symlinked-texts");
+    let svc = std_p1b(&dir);
+    fs::create_dir_all(dir.join("usb")).unwrap();
+    let real = dir.join("usb").join("real.dat");
+    let link = dir.join("work.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, example().to_draft(), &real, "pw");
+    assert!(ok, "{:?}", d.message());
+    drop(session);
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &link, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: real.dat.")
+    );
+    assert!(!lock_path(&link).exists(), "a lock file beside the link");
+}
+
+#[test]
+fn slp1_texts_match_spec() {
+    let spec = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_gui_save_load_v0.md"
+    ))
+    .unwrap();
+    let spec = spec.split_whitespace().collect::<Vec<_>>().join(" ");
+    use texts::*;
+    let all = [
+        ("T1", T1),
+        ("T2", T2),
+        ("T3", T3),
+        ("T4", T4),
+        ("T5", T5),
+        ("T6", T6),
+        ("T6b", T6B),
+        ("T7", T7),
+        ("T8", T8),
+        ("T9", T9),
+        ("T10", T10),
+        ("T11", T11),
+        ("T12", T12),
+        ("T13", T13),
+        ("T14", T14),
+        ("T15", T15),
+        ("T16", T16),
+        ("T17", T17),
+        ("T18", T18),
+        ("T19", T19),
+        ("T20", T20),
+        ("T21", T21),
+    ];
+    for (id, code) in all {
+        let key = format!("{id} \"");
+        let at = spec
+            .match_indices(&key)
+            .map(|(i, _)| i)
+            .find(|&i| !spec[..i].ends_with(|c: char| c.is_alphanumeric()))
+            .unwrap_or_else(|| panic!("{id}: no `{key}` in the spec"))
+            + key.len();
+        let want = &spec[at..at + spec[at..].find('"').unwrap()];
+        let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(code, want, "{id}: code \"{code}\", spec \"{want}\"");
+    }
+}
+
+/// Every input the draft writes, through the model's own accessors (s2 I-2).
+fn inputs(m: &CreateModel) -> Vec<String> {
+    let mut v = vec![format!(
+        "{:?}",
+        (
+            m.level(),
+            m.entry(),
+            m.preset(),
+            m.slot_table(),
+            m.current_step(),
+            m.sibling_tick()
+        )
+    )];
+    v.push(format!(
+        "seats {:?} keys {:?}",
+        (0..m.seat_count())
+            .map(|s| m.seat_letter(s))
+            .collect::<Vec<_>>(),
+        m.keys_values()
+    ));
+    v.push(format!("first words {:?}", m.first_word_checks()));
+    v.push(format!(
+        "letters {:?}",
+        m.build_seeds()
+            .iter()
+            .map(|s| (*s, m.seed_letter(*s)))
+            .collect::<Vec<_>>()
+    ));
+    for r in m.participants() {
+        v.push(format!(
+            "row {:?}",
+            (
+                r,
+                m.name(r),
+                m.roles(r),
+                m.token(r),
+                m.heir_card(r),
+                Role::ALL.map(|role| m.kit_letters(r, role))
+            )
+        ));
+    }
+    for p in m.people() {
+        v.push(format!(
+            "person {:?}",
+            (
+                p,
+                m.person_name(p),
+                m.person_roles(p),
+                m.person_title(p),
+                m.person_heir_card(p)
+            )
+        ));
+    }
+    for r in m.refuges() {
+        v.push(format!(
+            "refuge {:?}",
+            (r, m.refuge_band(r), m.refuge_name(r), m.refuge_classic(r))
+        ));
+        for p in m.paths(r) {
+            v.push(format!(
+                "path {:?}",
+                (
+                    p,
+                    m.path_kind(p),
+                    m.path_people(p),
+                    m.path_keys(p),
+                    m.path_keys_after(p),
+                    m.path_unit(p)
+                )
+            ));
+            v.push(format!(
+                "path {:?}",
+                (
+                    m.field_text(p, Field::DecayWait),
+                    m.wait_on(p),
+                    m.field_text(p, Field::Wait),
+                    m.nb_on(p),
+                    m.nb_mode(p),
+                    m.field_text(p, Field::NotBefore)
+                )
+            ));
+        }
+    }
+    v
+}
+/// The same edits on a model and on its loaded copy: a plane change that moves no seat (key_ids keep
+/// the key fields), then one of everything added (each next id).
+fn after_edits(m: &mut CreateModel) -> Vec<String> {
+    let mut v = Vec::new();
+    if let Some(p) = m
+        .refuges()
+        .first()
+        .and_then(|r| m.paths(*r).first().copied())
+    {
+        m.set_field(p, Field::Wait, "301");
+        v.push(format!("kept {:?}", m.keys_values()));
+    }
+    v.push(format!("row {:?}", m.add_participant()));
+    v.push(format!("person {:?}", m.add_person()));
+    let r = m.add_refuge(Band::Middle);
+    v.push(format!("refuge {r:?}"));
+    if let (Some(r), Some(&p)) = (r, m.people().first()) {
+        m.open_picker(r);
+        m.picker_tick(p, true);
+        m.picker_choose(PathKind::Multisig);
+        v.push(format!("path {:?}", m.picker_add()));
+    }
+    v
+}
+/// `bmo_full` with the inputs it leaves at defaults set: every path field takes two values.
+fn bmo_every_field() -> CreateModel {
+    let mut m = bmo_full();
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    let who = |m: &CreateModel, n: &str| {
+        m.people()
+            .into_iter()
+            .find(|p| m.person_name(*p) == n)
+            .unwrap()
+    };
+    let (alice, bob) = (who(&m, "Alice"), who(&m, "Bob"));
+    let dan = m.add_person();
+    m.set_person_name(dan, "Dan");
+    m.tick_role(dan, Role::Cosigner, true);
+    let day = m
+        .refuges()
+        .into_iter()
+        .find(|r| m.refuge_band(*r) == Some(Band::Everyday))
+        .unwrap();
+    m.open_picker(day);
+    for p in [alice, bob, dan] {
+        m.picker_tick(p, true);
+    }
+    m.picker_choose(PathKind::Decaying);
+    let dec = m.picker_add().expect("the decaying path is added");
+    m.set_path_keys(dec, 3);
+    m.set_path_keys_after(dec, 2);
+    m.set_path_unit(dec, Unit::Days);
+    m.set_field(dec, Field::DecayWait, "30");
+    m.set_wait_on(dec, true);
+    m.set_field(dec, Field::Wait, "10");
+    m.set_nb_on(dec, true);
+    m.set_nb_mode(dec, NbMode::Date);
+    m.set_field(dec, Field::NotBefore, "2030-05-01");
+    assert_eq!(
+        (
+            m.slot_table(),
+            m.path_keys(dec),
+            m.path_keys_after(dec),
+            m.path_unit(dec),
+            m.wait_on(dec),
+            m.nb_on(dec),
+            m.nb_mode(dec)
+        ),
+        (
+            SlotTable::Classic,
+            3,
+            2,
+            Unit::Days,
+            true,
+            true,
+            NbMode::Date
+        ),
+        "every setter took"
+    );
+    // The inputs no other fixture moves off one value: a Classic refuge, a person titled by their
+    // number, a removed highest id under each next id, and a step after 1 (architect r1b).
+    m.set_refuge_classic(day, true);
+    let nameless = m.add_person();
+    m.tick_role(nameless, Role::Cosigner, true);
+    let row = m.add_participant();
+    m.remove_participant(row);
+    let gone = m.add_person();
+    m.remove_person(gone);
+    let mid = m.add_refuge(Band::Middle).expect("the refuge is added");
+    m.open_picker(mid);
+    m.picker_tick(alice, true);
+    m.picker_choose(PathKind::Multisig);
+    let path = m.picker_add().expect("the path is added");
+    m.remove_refuge(mid);
+    assert!(m.open_step(2), "step 2 opens");
+    assert_eq!(
+        (
+            m.refuge_classic(day),
+            m.person_title(nameless),
+            m.participants().contains(&row),
+            m.people().contains(&gone),
+            m.refuges().contains(&mid),
+            m.refuges().into_iter().any(|r| m.paths(r).contains(&path)),
+            m.current_step()
+        ),
+        (
+            true,
+            "Co-signer 2".to_owned(),
+            false,
+            false,
+            false,
+            false,
+            2
+        ),
+        "classic, numbered title, the gaps and the step took"
+    );
+    m
+}
+/// The example with Ben's card open (a row heir card off its default).
+fn example_open() -> CreateModel {
+    let mut m = example();
+    let ben = m.participants()[1];
+    m.set_heir_card(ben, HeirCard::Open);
+    assert_eq!(m.heir_card(ben), HeirCard::Open);
+    m
+}
+#[test]
+fn slp1_draft_inputs_survive() {
+    for (name, mut m) in [
+        ("bmo_full", bmo_full()),
+        ("bmo_every_field", bmo_every_field()),
+        ("example", example()),
+        ("example_open", example_open()),
+    ] {
+        let mut loaded = roundtrip(&m);
+        assert_eq!(
+            inputs(&loaded),
+            inputs(&m),
+            "{name}: an input read back changed"
+        );
+        let edits = after_edits(&mut m);
+        if m.entry() == Entry::BuildMyOwn {
+            assert!(
+                edits[0].starts_with("kept ") && edits.last().unwrap().starts_with("path Some("),
+                "{name}: {edits:?}"
+            );
+        }
+        assert_eq!(
+            after_edits(&mut loaded),
+            edits,
+            "{name}: kept keys or next ids differ after the load"
+        );
+    }
+}
