@@ -65,7 +65,7 @@ pub const ROLES_LABEL: &str = "Roles";
 /// Step 2's "Add a person" button (S4-3).
 pub const ADD_PERSON: &str = "Add a person";
 /// Step 2's intro (S4-2).
-pub const BMO_INTRO_2: &str = "Add everyone who will hold a key, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
+pub const BMO_INTRO_2: &str = "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
 
 /// Step 3's intro (S4-2).
 pub const BMO_INTRO_3: &str = "A refuge is one wallet with its own coins. Put each refuge where it fits: small and cheap to spend at the top, large and costlier to spend at the bottom. Then say who can spend from it, and when.";
@@ -204,6 +204,9 @@ pub const W22_WARNING: &str =
     "Dates are estimates: a block height can be reached earlier or later than the date shown.";
 /// The reason the offers and "Add a refuge here" are disabled at 8 refuges (S4-4).
 pub const CAP_REASON: &str = "A card holds at most 8 refuges.";
+/// S4-8 (§PM-13 A2): why a refuge's classic Slot table pill is disabled.
+pub const CLASSIC_NEEDS_LOCK: &str =
+    "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
 /// The wait, in blocks, that M1 and M3 give (U12).
 pub const OFFER_WAIT: u32 = 13_140;
 /// "Add a refuge here" (S4-4).

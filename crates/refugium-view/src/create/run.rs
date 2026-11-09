@@ -125,7 +125,7 @@ impl Inputs {
                 let date = p.after_value(tip.blocks, s.now)?;
                 if date < tip.mediantime.saturating_add(SECONDARY_DATE_GAP) {
                     return Some(format!(
-                        "Spending path {} of {}: its date must be at least 455 days after the \
+                        "Spending path {} of {}: its date must be at least 456 days after the \
                          current block's time. Pick a later date at step 3.",
                         s.plane.path_number(id)?,
                         s.plane.name(r.id),

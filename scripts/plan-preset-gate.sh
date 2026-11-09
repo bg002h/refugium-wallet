@@ -16,7 +16,7 @@
 # replace the CI jobs of every touched repo, nor coordinator/scripts/mutation-gate.sh on the final head.
 #
 # It does NOT cover: what a row's expected text means beyond the plan's QUOTE lines; layout, spoken
-# text, styling; the xvfb, regtest and Windows jobs (CI on the head); the planted-mutant runs at each
+# text, styling; the xvfb, regtest and Windows jobs (CI on the head; w38_xvfb's CHANGE+ test is name-checked only); the planted-mutant runs at each
 # GREEN and the four kill-row mutants (the build report lists them); the parked follow-ups; the
 # wording review; the mr and toolkit repositories; that S6's KIT_TITLE_WITH_ROLE is on main before G6.
 set -uo pipefail
@@ -67,6 +67,9 @@ part_static() {
   sed 's/^| `pm_gate_items` | view | create_round | G4 | red |$/| `pm_gate_items_x` | view | create_round | G4 | red |/' "$PLAN" > "$w/plan-row"
   grep -v '^DISP preset-spec-r3-m1-pm3-notice-seat-set ' "$PLAN" > "$w/plan-disp"
   grep -v '^CLOSE preset-s4-minors-build ' "$PLAN" > "$w/plan-close"
+  # G8 closes both entries; the two proofs reopen theirs in a copy of FOLLOWUPS so they hold before and after G8
+  sed '/^## preset-spec-r3-m1-pm3-notice-seat-set$/,/^## /s/^- Status: .*/- Status: deferred-minor/' "$FOLLOWUPS" > "$w/fu-disp"
+  sed '/^## preset-s4-minors-build$/,/^## /s/^- Status: .*/- Status: owed-to-build/' "$FOLLOWUPS" > "$w/fu-close"
   grep -v '^CHANGE view create_menu gate_limit_legs ' "$PLAN" > "$w/plan-chg"
   grep -v '^VIA view create_menu gate_limit_legs ' "$PLAN" > "$w/plan-via"
   sed 's/^CHANGE+ view create_round step2_glance G3$/CHANGE+ view create_round step2_glance_no_such G3/' "$PLAN" > "$w/plan-fn"
@@ -82,8 +85,14 @@ part_static() {
   prove "bad coverage quote" "coverage quote not on line" COV="$w/cov-quote"
   prove "bad coverage row" "is not in the index" COV="$w/cov-row"
   prove "wrong row name" "index pm_ rows differ" PLAN="$w/plan-row"
-  prove "removed disposition" "deferred-minor with no disposition" PLAN="$w/plan-disp"
-  prove "removed closing line" "has no CLOSE line" PLAN="$w/plan-close"
+  # control: each copy holds its entry reopened, and with the plan's line in place the checker names no failure for it
+  reopened() { awk -v n="$2" '$0=="## "n{e=1;next} /^## /{e=0} e&&/^- Status: /{print $3}' "$1"; }
+  [ "$(reopened "$w/fu-disp" preset-spec-r3-m1-pm3-notice-seat-set)" = deferred-minor ] && [ "$(reopened "$w/fu-close" preset-s4-minors-build)" = owed-to-build ] \
+    && ! env FOLLOWUPS="$w/fu-disp" python3 -I scripts/plan-preset-check.py 2>&1 | grep -q 'preset-spec-r3-m1-pm3-notice-seat-set' \
+    && ! env FOLLOWUPS="$w/fu-close" python3 -I scripts/plan-preset-check.py 2>&1 | grep -q 'preset-s4-minors-build' \
+    && good "red proof control: the reopened entries pass with their DISP and CLOSE lines" || bad "red proof control: an entry is not reopened, or fails with its line in place"
+  prove "removed disposition" "deferred-minor with no disposition: preset-spec-r3-m1-pm3-notice-seat-set" PLAN="$w/plan-disp" FOLLOWUPS="$w/fu-disp"
+  prove "removed closing line" "owed-to-build preset-s4-minors-build has no CLOSE line" PLAN="$w/plan-close" FOLLOWUPS="$w/fu-close"
   prove "removed CHANGE line" "CHANGE lines differ" PLAN="$w/plan-chg"
   prove "CHANGE name not a fn" "CHANGE test is no fn" PLAN="$w/plan-fn"
   prove "removed VIA line" "is a helper with no VIA line" PLAN="$w/plan-via"
@@ -106,7 +115,7 @@ part_build() {
     got=$(listed "$c" "$b" $names)
     if [ "$got" = "$want" ]; then good "$k $g lists $got/$want"; else bad "$k $g lists $got of $want"; fi
   done < <(filters; kills)
-  for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour; do
+  for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour gui:round_screens gui:node_screen; do
     c=${k%%:*}; b=${k##*:}
     names=$(changes | awk -v c="$c" -v b="$b" '$2==c && $3==b {print $4}' | tr '\n' ' ')
     [ -n "$names" ] || continue
@@ -141,7 +150,7 @@ run_group() { # group red|green
     read -r _ g c b names < <(kills | awk -v g="$1" '$2==g')
     [ -n "$names" ] && run_names "$1-kill" green "$c" "$b" $names
     local k
-    for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour; do
+    for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour gui:round_screens gui:node_screen; do
       c=${k%%:*}; b=${k##*:}
       names=$(changes | awk -v c="$c" -v b="$b" -v g="$1" '$2==c && $3==b && (substr($5,2)+0)<=(substr(g,2)+0) {print $4}' | tr '\n' ' ')
       [ -n "$names" ] && run_names "$1-change-$b" green "$c" "$b" $names
@@ -154,7 +163,7 @@ part_run() {
   local g; for g in G1 G2 G3 G4 G5 G6 G7; do run_group $g green; done
   echo "== s4-spec-gate: a citeless file says so"
   local f; f=$(mktemp "$out/citeless.XXXX"); echo "no cites here" > "$f"
-  scripts/s4-spec-gate.sh "$f" 2>&1 | grep -qi "no cites" && good "s4-spec-gate says 'no cites'" || bad "s4-spec-gate does not say 'no cites' for a citeless file"
+  local o; o=$(scripts/s4-spec-gate.sh "$f" 2>&1 || true); grep -qi "no cites" <<<"$o" && good "s4-spec-gate says 'no cites'" || bad "s4-spec-gate does not say 'no cites' for a citeless file"
   echo "== full CI (RULES: Builds and tests)"
   step() { local l=$1; shift; "$@" > "$out/ci-$l.txt" 2>&1 && good "ci: $l" || bad "ci: $l (see $out/ci-$l.txt)"; }
   step fmt cargo fmt --all --check

@@ -764,7 +764,7 @@
 > mode line shows; if that row takes the Executor role again, its pill is chosen again.
 > Step 2's gate does not wait for it: step 3's path call sends `executor:` naming no
 > helper, which mr refuses ("mr: `--heir-card` value 1: the executor names no helper
-> role (the run declares no helper role)", run at mr 922027fe), so step 3 shows "Correct
+> role and no executor role without letters (the run declares no helper role and no executor role without letters)", run at mr 93643997), so step 3 shows "Correct
 > what mr names before the paths can be shown." until a mode is picked. Why: the app
 > already keeps the mode and chooses no pill; it fails closed; falling back to Sealed
 > would pick a mode the holder did not choose.
@@ -4547,7 +4547,7 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    is no longer an Executor (it took another role, or was removed) keeps that mode: no
    mode pill is chosen and no mode line shows, and the pill is chosen again if that row
    takes the Executor role again; step 2's gate does not wait for it, and step 3's path
-   call then shows mr's refusal, "mr: `--heir-card` value 1: the executor names no helper role (the run declares no helper role)" (run at mr 922027fe) [D24-E33 (8)]. Under the
+   call then shows mr's refusal, "mr: `--heir-card` value 1: the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)" (run at mr 93643997) [D24-E33 (8)]. Under the
    rows, "Add a participant", which adds a row with no role.
 3. **Seats.** The instruction "Choose the seed that fills each seat." One block per seat,
    in seat order: the seat's name (body role, weight 600) and its Spends text (hint
@@ -5187,6 +5187,66 @@ happens):
 | 4 | presses Mint again after a refusal, changing nothing | not our concern | mr refuses again with the same lines (`create` is deterministic); the lead still names the step to correct [D24-E26] |
 | 4 | sees "Card minted" and stops there | warning | the to-do list names saving, each holder's check and engraving; the close question asks while the card is not saved [D24-E27] |
 | 5 | asks what one person gets | default | that person's kit card: its plates as tiles and a count line, its notes one press away [D24-E28] |
+
+**Preset multi-role rows**
+
+These supersede the sentences they name.
+
+Multi-role rows of the Preset entry are specified in design/SPEC_preset_multi_role.md.
+That file wins where it differs from this section; its rules and texts are carried here
+so that every Create text is read from this spec.
+
+- **PE-1** The step table's "`role` = one value per participant" becomes one `role` value
+  per ticked role, in row order (Creator, Co-signer, Heir, Executor within a row), every
+  value under the row's one token; an Executor value is `<token>=helper`.
+- **PE-2** A Preset row shows "Roles" and four checkboxes, Creator, Co-signer, Heir and
+  Executor, for "Role" and the role pills; one tick set per ticked seat-holding role
+  (Creator, Co-signer, Heir), in that order, for the one "Seeds this person keeps" set; and
+  the instruction reads PT-6 for "Pick their role and type their name."
+- **PE-3** Unticking any role unticks every letter of its set, one by one, each with an
+  untick's effects; this replaces "A row that takes the Executor role loses its ticks" and
+  "an Executor role's untick included".
+- **PE-4** D24-E33 (8) reads "a row with Executor no longer ticked (it unticked it, or was
+  removed)" and "if that row ticks Executor again".
+- **PE-5** Step 2's gate has nine items in the order: no row, no role, no Creator, a second
+  Creator, the Creator's other role, seeds, seat, letter, heir. Items 6 and 8 are per role,
+  and the heir item judges the letters of all of a row's sets.
+- **PE-6** Item 4 of "What Mint makes" reads AT-ITEM4, `<k>` the number of `role` values
+  (for "the number of step 2's rows").
+- **PE-7** A row holds one number per ticked role, and its token is its first role's (for
+  "a row's number is fixed when it takes its role").
+
+```text PT-1
+This setup has no keys for co-signers.
+```
+
+```text PT-2
+Seed <L> is already in <row title>'s kit (<Role>): each role keeps its own seed.
+```
+
+```text PT-3
+Seeds this person keeps as <Role>
+```
+
+```text PT-4
+Tick the seeds <row title> keeps as <Role>, or untick <Role>.
+```
+
+```text PT-5
+Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a seat, or untick it.
+```
+
+```text PT-6
+Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.
+```
+
+```text AT-ITEM4
+Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.
+```
+
+```text PM13-A16
+Only one person can be the Creator: untick Creator for <row title>.
+```
 
 ### 8.4 mr's texts and rules the wizard cites, re-baselined to mr master 94757414
 
