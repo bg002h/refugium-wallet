@@ -47,7 +47,8 @@ struct Env {
 }
 
 fn env_with(name: &str, gate: CoreGate) -> Env {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
     let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("w14s4-screen-{name}"));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).expect("base");
@@ -394,6 +395,22 @@ fn w14s4_s3_change_drops_results() {
     let words = read(&e.dir, "out/root-1.words");
     assert!(words.starts_with("anxiety above thank"));
 
+    // Picking another source drops the draws part's acceptance and the result,
+    // deletes the last two files and keeps what was typed.
+    press(&e.w, option(COINS));
+    assert!(!has_label(&e.w, G1_FP));
+    assert!(!has_label(&e.w, pass_label(0)));
+    assert!(!exists(&e.dir, "in/root-1.passphrase"));
+    assert!(!exists(&e.dir, "out/root-1.words"));
+    assert!(exists(&e.dir, "in/root-1.draws"));
+    assert_eq!(bridge(&e.w).get_draws_text().as_str(), P);
+    press(&e.w, option(PILLS));
+    press_id(&e.w, "draws-next");
+    settle(&e.w);
+    press_id(&e.w, "passphrase-next");
+    settle(&e.w);
+    assert!(has_label(&e.w, G1_FP));
+
     press(&e.w, "B");
     press(&e.w, "D");
     press(&e.w, "C");
@@ -461,6 +478,23 @@ fn w14s4_s3_change_drops_results() {
         !has_label(&e.w, pass_label(0)),
         "not accepted until its Next"
     );
+
+    // A draws core still running when the source changes: its result is dropped.
+    let e = env_with("change-late-source", holding(&hold));
+    tick(&e.w, &["B", "D"]);
+    press_id(&e.w, "letters-next");
+    press(&e.w, option(PILLS));
+    type_into(&e.w, draws_label(PILLS), P);
+    hold.store(true, Ordering::SeqCst);
+    press_id(&e.w, "draws-next");
+    press(&e.w, option(COINS));
+    hold.store(false, Ordering::SeqCst);
+    settle(&e.w);
+    assert!(
+        !has_label(&e.w, pass_label(0)),
+        "the late result was dropped"
+    );
+    assert!(id_enabled(&e.w, "draws-next"));
 
     // A root core still running when a passphrase field is edited: no result,
     // and no words file.
