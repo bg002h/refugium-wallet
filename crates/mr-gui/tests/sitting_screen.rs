@@ -673,6 +673,34 @@ fn w14s4_words_view_rows() {
             .iter()
             .any(|n| n.label == texts::T19 || n.label == T21_BD)
     );
+    // A words file that does not hold exactly 24 words (S4-10): S4-T27's form
+    // with the reason "not a list of 24 words", no word, and T26 only.
+    let mut g1: Vec<&str> = G1_WORDS.split(' ').collect();
+    let short = g1[..23].join(" ");
+    g1.push("abandon");
+    let long = g1.join(" ");
+    for (name, text) in [("23", short), ("25", long), ("0", String::new())] {
+        let e5 = env(&format!("words-count-{name}"));
+        to_result(&e5, &["B", "D"], "");
+        let wpath = e5.dir.join("out/root-1.words");
+        std::fs::write(&wpath, format!("{text}\n")).expect("write");
+        press(&e5.w, texts::T18);
+        let nodes = common::dump(&e5.w);
+        let want = format!("could not read {}: not a list of 24 words", wpath.display());
+        assert!(nodes.iter().any(|n| n.label == want), "{name} words");
+        assert!(
+            !nodes
+                .iter()
+                .any(|n| n.label == texts::T19 || n.label == T21_BD || n.label.starts_with("1. ")),
+            "{name} words"
+        );
+        let buttons: Vec<&str> = nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button)
+            .map(|n| n.label.as_str())
+            .collect();
+        assert_eq!(buttons, vec![texts::T26], "{name} words");
+    }
 }
 
 fn close_request(w: &SittingWindow) {
@@ -688,6 +716,22 @@ fn key(w: &SittingWindow, k: Key) {
 
 #[test]
 fn w14s4_close_asks() {
+    // Raised over the words view (first: it runs cores, and a hidden window
+    // ends the event loop `settle` runs): the question is shown in place of
+    // the words, and S4-T30 shows the words view again as it was.
+    {
+        let e = env("close-words");
+        to_result(&e, &["B", "D"], "");
+        press(&e.w, texts::T18);
+        assert!(has_label(&e.w, "1. anxiety"));
+        close_request(&e.w);
+        assert!(e.w.window().is_visible());
+        assert!(has_label(&e.w, texts::T28));
+        assert!(!has_label(&e.w, texts::T19) && !has_label(&e.w, "1. anxiety"));
+        press(&e.w, texts::T30);
+        assert!(!has_label(&e.w, texts::T28));
+        assert!(has_label(&e.w, texts::T19) && has_label(&e.w, "24. elegant"));
+    }
     // Each kind of input asks first.
     type Kind = (&'static str, fn(&Env));
     let kinds: [Kind; 4] = [
