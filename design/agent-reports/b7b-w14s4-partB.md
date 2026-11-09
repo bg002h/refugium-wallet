@@ -12,3 +12,11 @@ Question (undecided, so STOP): same as Q2 ruling, (a) change those two doc links
 Not run: separate clippy/nextest +/- sitting, sitting-feature-check.sh and --self-test (green mode includes some; see b7b-green.txt), FOLLOWUPS closing commit, push, CI.
 
 Counts: 1 Critical (STOP: ratchet 68>66), 0 Important, 0 Minor
+
+---- UPDATE after coordinator ruling (supersedes the STOP above) ----
+Doc fix committed (saveload/mod.rs lines 5,7 -> `(mod@format)`, `(mod@file)`), head e2d89ee; doc ratchet rerun: 66 errors = base 66.
+Step 3 rest (nix devShell, /scratch/cache/b7b-rw-target, /scratch/cache/b7b-rest.txt): fmt ok; clippy -D warnings ok without and with sitting; nextest 937 passed/16 skipped, with sitting 961 passed/16 skipped; sitting-feature-check.sh ok, --self-test ok.
+FOLLOWUPS closing commit: w14s4-bi-8 and w14s4-plan-r3-i1-code-docs -> "closed (GREEN B7 e2d89ee)". Head 333fcdf, pushed to build/w14s4-sitting (3ee60e6..333fcdf).
+CI: workflow_dispatch run 42662058762: all success (run decision; windows nextest/clippy; deny/codec/unwrap deny; regtest; real windows Xvfb; linux). Policy job: not in the dispatch run's job list. PR-event run 42662071572 still in progress at report time: linux job pending, all others pass or skipped (windows skipped).
+Mutation step of merge-master killed on coordinator instruction (sitting code compiled out; build-gate-sitting-feature-blind).
+Counts: 0 Critical, 0 Important, 0 Minor
