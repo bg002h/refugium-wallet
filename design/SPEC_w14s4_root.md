@@ -1098,7 +1098,7 @@ per build. Each is RED before its build step.
 | w14s4_s3_change_drops_results | sitting_screen.rs | row G-15, and a late core result for an older generation is dropped |
 | w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (the G14 line after the words; the words not selectable; S4-T26 the only button); a words file of 23, 25 or 0 words gives S4-T27's form with the reason "not a list of 24 words", no word, and S4-T26 the only button |
 | w14s4_sitting_dir_start | sitting_root.rs | §S4-12 **Where**, with two temp-dir places: a leftover directory holding files is removed and made again empty, 0700, locked; a directory locked through another open handle gives S4-T32 and is left as it was; a symlink at the first place falls to the second; both places failing give S4-T31 twice |
-| w14s4_close_asks | sitting_screen.rs | §S4-12 **Closing asks first**: a close with no input exits; with a box ticked it shows S4-T28, S4-T30, S4-T29; S4-T30 keeps every field and the window; S4-T29 exits |
+| w14s4_close_asks | sitting_screen.rs | §S4-12 **Closing asks first**: a close with no input exits; with a box ticked it shows S4-T28, S4-T30, S4-T29; S4-T30 keeps every field and the window; S4-T29 exits; raised over the words view, the question replaces the words and S4-T30 shows the words view again |
 | w14s4_online_binary_lacks_sitting_texts | sitting_build.rs | without `sitting`: the bytes of `CARGO_BIN_EXE_mr-gui` hold neither S4-T2 nor S4-T10 |
 | w14s4_sitting_binary_has_sitting_texts | sitting_build.rs | with `sitting`: they hold both (the control that the scan can see them) |
 

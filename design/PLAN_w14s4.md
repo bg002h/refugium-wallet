@@ -474,7 +474,7 @@ All on the testing backend with the file's own `settle` helper. Printed RED:
 ### B5: words view and close (S4-10, S4-12)
 
 - `w14s4_words_view_rows`, `w14s4_close_asks`: as S4-17. Leg: the words are not selectable (no
-  selectable-text element carries them); T26 is the only button. Leg: words files of 23, 25 and 0 words (G-1's words cut or extended) give `could not read <dir>/out/root-1.words: not a list of 24 words`, no `1. ` word, no S4-T19, and S4-T26 the only button.
+  selectable-text element carries them); T26 is the only button. Leg: words files of 23, 25 and 0 words (G-1's words cut or extended) give `could not read <dir>/out/root-1.words: not a list of 24 words`, no `1. ` word, no S4-T19, and S4-T26 the only button. Leg (first, before any window hides): raised over G-1's words view, S4-T28 shows with no S4-T19 and no `1. ` word; S4-T30 shows S4-T19 and `24. elegant` again.
 
 ### B6 and B7: errata, closure
 
