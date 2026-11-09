@@ -4399,7 +4399,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-8
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN B7 e2d89ee)
 - Owning phase: W-14 stage 4, mr-gui (Part B)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: mr-gui sitting feature, build.rs, the start, S3, the words view, the file layer and the new tests of S4-4 to S4-17, each RED then GREEN. Closed by Part B's GREEN commit.
@@ -4823,6 +4823,6 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
 - Status: owed-to-build
-- Owning phase: W-14 stage 4 build
+- Status: closed (GREEN B7 e2d89ee)
 - Source: design/agent-reports/review-w14s4-plan-r3.md I-1 (folded as exact text, f9f11ee)
 - Owed: the gate script no longer names the follow-ups docs file; the build's `green` run of `scripts/plan-w14s4-gate.sh` shows its `rw-code-docs` step PASS (`bash ci/code-docs-check.sh` -> "code-docs check: ok") on the Part B head, and the policy job is green there. Closed by its GREEN commit.
