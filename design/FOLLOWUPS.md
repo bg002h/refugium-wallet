@@ -4420,7 +4420,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r2-m1-sitting-start-rows
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (GREEN B3)
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r2.md M-1
 - Owed: S4-17 has no row for the dev/inode mismatch (path replaced between lock and check fails the place), removal when `run_ui_child` returns, or the launcher waiting for a killed child; `w14s4_sitting_dir_start` and `w14s4_root_files_layout` stop short. The stage 4 plan adds RED rows for all three, with the seams they need.

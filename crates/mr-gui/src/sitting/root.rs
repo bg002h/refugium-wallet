@@ -253,7 +253,15 @@ pub struct WordsView {
 pub fn words_view(dir: &Path) -> Result<WordsView, String> {
     let mask = read_mask(dir).map_err(|e| e.to_string())?;
     let text = files::read_part(dir, Part::Words).map_err(|e| e.to_string())?;
-    let words = Zeroizing::new(text.split_whitespace().map(str::to_owned).collect());
+    let words: Zeroizing<Vec<String>> =
+        Zeroizing::new(text.split_whitespace().map(str::to_owned).collect());
+    if words.len() != 24 {
+        return Err(FileError::Read {
+            path: Part::Words.path(dir),
+            reason: texts::NOT_WORDS.to_owned(),
+        }
+        .to_string());
+    }
     Ok(WordsView {
         words,
         plate_line: plate_letters_line(mask),

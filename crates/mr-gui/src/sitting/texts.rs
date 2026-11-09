@@ -84,3 +84,6 @@ pub const X3: &str =
 
 /// S4-12's reason for a letters file that holds no list of letters.
 pub const NOT_LETTERS: &str = "not a list of letters";
+
+/// S4-10's reason for a words file that does not hold exactly 24 words.
+pub const NOT_WORDS: &str = "not a list of 24 words";

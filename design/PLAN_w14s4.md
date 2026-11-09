@@ -145,6 +145,7 @@ not product text.
   removal row passes `ExitCode::SUCCESS` and `ExitCode::from(3)` (child.rs's private `START_FAILED`, unchanged).
 - `texts.rs` also holds `pub const NOT_LETTERS: &str = "not a list of letters";` (S4-12's reason; the gate's
   texts check ignores extra consts).
+- `texts.rs` also holds `pub const NOT_WORDS: &str = "not a list of 24 words";` (S4-10's reason); `root::words_view` returns `FileError::Read { path: <out/root-1.words>, reason: NOT_WORDS }`'s text when `split_whitespace()` gives other than 24 words.
 - `files.rs`: `pub enum Part { Letters, Draws, Passphrase, Words }` (`Copy`, `Ord` in that order);
   `impl Part { pub fn path(self, dir: &Path) -> PathBuf }` (`in/root-1.letters`, `in/root-1.draws`,
   `in/root-1.passphrase`, `out/root-1.words`); `pub fn write_part(dir: &Path, part: Part, text: &str) -> Result<(), FileError>`
@@ -473,7 +474,7 @@ All on the testing backend with the file's own `settle` helper. Printed RED:
 ### B5: words view and close (S4-10, S4-12)
 
 - `w14s4_words_view_rows`, `w14s4_close_asks`: as S4-17. Leg: the words are not selectable (no
-  selectable-text element carries them); T26 is the only button.
+  selectable-text element carries them); T26 is the only button. Leg: words files of 23, 25 and 0 words (G-1's words cut or extended) give `could not read <dir>/out/root-1.words: not a list of 24 words`, no `1. ` word, no S4-T19, and S4-T26 the only button.
 
 ### B6 and B7: errata, closure
 
@@ -543,6 +544,7 @@ the build reviewer reads them); the `gui` wording (PROVISIONAL, WORDING_REVIEW).
 | `w14s4-bi-10` | this plan's gate commit |
 | `w14s4-bi-11` | this plan's gate going green |
 | `w14s4-r3-i1-write-failure-drop` | GREEN B2 |
+| `w14s4-r2-m1-sitting-start-rows` | GREEN B3 |
 
 Every `w14s4-` entry is in rw's `design/FOLLOWUPS.md`. Each B-step's GREEN sets `Status: closed
 (GREEN <id>)` on its entries; Part A's entries (`w14s4-bi-1` to `-4`) are set by B0's commit to

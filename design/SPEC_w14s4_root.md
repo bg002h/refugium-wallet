@@ -337,7 +337,7 @@ Opened by S4-T18. It reads `out/root-1.words` (walk 10, at coord:coordinator/age
 6. The words view's one control (STOP 5): a button S4-T26 that returns to S3 with every
    field and result as it was. There is no "make another root" (one root per sitting).
 
-If the file cannot be read, the words view shows only S4-T27's form and the button S4-T26.
+If the file cannot be read, the words view shows only S4-T27's form and the button S4-T26; a file that does not hold exactly 24 words (split at white space) is one it cannot read, with the reason "not a list of 24 words".
 
 ## S4-11 Changing an input (STOP 3)
 
@@ -419,7 +419,7 @@ shown for inputs that are no longer on screen.
   box, a picked source, or text in any field) keeps the window open and shows S4-T28 with
   two buttons, S4-T30 then S4-T29; S4-T30 has the focus and is the default (Enter and
   Escape choose it). S4-T29 exits the app (the removal above); S4-T30 closes only the
-  question. With no input, closing exits at once. A stray close then costs one click, not
+  question. The question is shown in place of the page it was raised over (S3 or the words view), and S4-T30 shows that page again as it was. With no input, closing exits at once. A stray close then costs one click, not
   the draws.
 - Nothing written here is public except `in/root-1.letters`; nothing goes to a plan stick
   (stage 4 has none).
@@ -1096,7 +1096,7 @@ per build. Each is RED before its build step.
 | w14s4_s3_refusal_keeps_or_clears | sitting_screen.rs | rows G-8, G-12 on screen |
 | w14s4_s3_passphrase_mismatch | sitting_screen.rs | row G-14 on screen |
 | w14s4_s3_change_drops_results | sitting_screen.rs | row G-15, and a late core result for an older generation is dropped |
-| w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (the G14 line after the words; the words not selectable; S4-T26 the only button) |
+| w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (the G14 line after the words; the words not selectable; S4-T26 the only button); a words file of 23, 25 or 0 words gives S4-T27's form with the reason "not a list of 24 words", no word, and S4-T26 the only button |
 | w14s4_sitting_dir_start | sitting_root.rs | §S4-12 **Where**, with two temp-dir places: a leftover directory holding files is removed and made again empty, 0700, locked; a directory locked through another open handle gives S4-T32 and is left as it was; a symlink at the first place falls to the second; both places failing give S4-T31 twice |
 | w14s4_close_asks | sitting_screen.rs | §S4-12 **Closing asks first**: a close with no input exits; with a box ticked it shows S4-T28, S4-T30, S4-T29; S4-T30 keeps every field and the window; S4-T29 exits |
 | w14s4_online_binary_lacks_sitting_texts | sitting_build.rs | without `sitting`: the bytes of `CARGO_BIN_EXE_mr-gui` hold neither S4-T2 nor S4-T10 |
