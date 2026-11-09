@@ -3,4 +3,6 @@
 #![cfg(feature = "sitting")]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+pub mod files;
+pub mod root;
 pub mod texts;
