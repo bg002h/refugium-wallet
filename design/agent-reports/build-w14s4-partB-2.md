@@ -34,3 +34,55 @@
   (the spec shows no text for it).
 - Edit callbacks use Slint's `edited` plus an explicit call in `accessible-action-set-value`, so a
   programmatic clear is never taken for an edit.
+
+## B5
+
+- RED ff02431 (both rows fail: no words view; a close hides at once), GREEN 70ef306, pushed.
+- `root::words_view` and `WordsView` as in Names. The words view and the close question are Slint blocks
+  in `ui/sitting.slint` shown in place of S3 (S3's fields live in bridge properties, so they come back
+  as they were). Close is `Window::on_close_requested` (Rust): with any input it keeps the window and
+  raises `close-ask`; T29 calls `hide()`; T30 and Escape lower the question; Enter works through the
+  IceButton, and T30 takes the focus in `init`. "Back" empties the words model.
+- Rows added legs: the unreadable words file and the unreadable letters file (both give only the T27
+  form and T26). Sitting nextest: 275 passed, 0 failed. Clippy `-D warnings` clean both ways; `cargo doc`
+  with `-D warnings` clean with and without `sitting`.
+- Mutants (19 plus the letters-file one): all killed except two equivalent ones. "draws text ignored"
+  and "pass1 ignored" in the has-input test cannot be killed: typing needs a picked source, and a picked
+  source is itself input, so no state has those fields as the only input.
+- Test-harness fact: `settle` runs Slint's event loop, which ends at once once any window in the
+  process has been hidden; the close row runs its core-running leg first for that reason.
+- Undecided points not blocking (a Minor each, nothing chosen beyond the spec's words):
+  (1) a words file that does not hold 24 words: the view shows what it holds (spec silent);
+  (2) the close question replaces the page it was raised over instead of overlaying it (spec says
+  only "shows S4-T28"); (3) T19/T20 sit above the words; the spec's order is followed.
+
+## B6
+
+- 7b769ea: S4-E7 in `IMPLEMENTATION_PLAN_mr_gui_v1.md` (M0d heading and erratum paragraph, A0d's two
+  sentences, the void public-API listing and marker static check, the placeholder-binary line; the
+  quoted old text in the PLAN-R28-N3 table is left, as history). S4-E8 in `SPEC_ui_refugium_wallet.md`
+  section 10.3. The spec anchor "exactly four kinds of file" now reads "five kinds" there; the sentence
+  went after the paragraph's last sentence, as the erratum says.
+- FOLLOWUPS closed: `w14s4-bi-6`, `-7` (B6), `-bi-9` (B1), `w14s4-r3-i1-write-failure-drop` (B2).
+  `w14s4-bi-8` and `w14s4-r3-i1-code-docs` stay owed (B7). `w14s4-r2-m1-sitting-start-rows` keeps
+  `deferred-minor` although its DISP line says closed GREEN B3 (the plan table says the others stay parked).
+- The plan's B6 row also names a "WORDING pointer" and a "catalog" edit; the spec and plan list no
+  text for either (WORDING_REVIEW is ITEM 12, the coordinator's at landing; the sitting-feature-check
+  catalog row came with B1). Nothing was written for them: report as a question to the coordinator.
+- `plan-w14s4-check.py --want-post-edits` (with SPEC set to the repo spec, not the pre-edit copy the
+  red runs use): 0 failures.
+
+## Final notes
+
+- Gate limitation: `scripts/plan-w14s4-gate.sh static` fails on the post-edit spec; the checker was run
+  with `--want-post-edits`. Not changed (B7 and the coordinator own the gate run).
+- The `zeroize` dependency: `root.rs` uses it; the words reach Slint as plain `SharedString`s (not
+  zeroizable), cleared only by dropping the model on Back.
+- The files-layout cleanup leg and the `root_core` delete-on-error analogy: kept as the B2 section says
+  (flagged there); not revisited.
+- `press_id` is in `sitting_screen.rs`, not in `tests/common`: another sitting test file would need a copy.
+- Equivalent survivor (B4): the root-core `done`-side generation check, a race only.
+- Not done, by brief: B7 (online build tests, the Part B mutation gate, full CI, PR out of draft).
+- An accidental `cargo clean -p mr-gui` removed the shared target dir (55 GiB); rebuilt, no repo effect.
+
+0C/0I/4M/0N
