@@ -57,7 +57,7 @@ the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github
 - `SaveServices`: one handle (clock, `FileOps`, `KdfParams`, random source, and the folder environment `restore::scan_record::ConfigEnv` from which SL-3's app-data folder and home directory come; production: `ConfigEnv::from_process()`) that `mr-gui` receives through a
   setter on the bridge (`CreateHandle::set_services`); `create_round::install` starts with the production one (`SaveServices::production()`), as it starts with `RealApi`.
 - mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows; the `BENCH` test alone is in `tests/kdf_benchmark.rs`),
-  mr-gui `tests/save_load_behaviour.rs` (all `gui` rows). Existing helpers are reused (`app_with`, `settle`,
+  mr-gui `tests/save_load_behaviour.rs` (all `gui` rows; every gui row that builds `SaveServices` builds them with a test ConfigEnv under CARGO_TARGET_TMPDIR). Existing helpers are reused (`app_with`, `settle`,
   `open_create`, `press`, `request_close`, `ScriptedCore`).
 - The autosave timer is `round_timers::AutosaveDelay`, a one-shot of 1 s (half of the 2 s
   bound) started by the first due change, a `slint::Timer` single-shot like
@@ -233,7 +233,7 @@ the spec delegates to the plan are marked (spec).
   derive, no new crate). Top level: `schema` (number, 1), `network` (`"signet"`), `step` (the number
   `current_step()` gives), and one key per input group by field name. Enums are the variant's name in
   lower snake case; options are `null` or the value; a struct is a JSON object of its fields by name (`SeedId` and `Row` included, as they are at P1b's base); `HeirCard::Executor` is `{"executor": <row id or null>}`; a letter is a one-character string; an id (RowId, PathId, RefugeId) is its number; a set is an array in ascending order; an Option<char> is a one-character string or null; a tuple is an object of its parts (`Letters.held` and `key_ids`: `{"seed": <SeedId>, "letter": ...}`); `ticks` and `numbers` (of `Person` and of `Row`) are arrays of four in `Role::ALL` order; a `Row`'s `sets` is an array of three sets, in the order Creator, Co-signer, Heir, and each of a row's six keys is required. S5 and Preset's G3 (which changed `Row`) reached main before P1b and no build that wrote a draft had shipped, so schema 1 is the `SeedId` and `Row` of P1b's merged base, with no reader of any earlier shape (architect saveload-merge-row Q1). Text is a JSON string (key text as typed).
-  Loading: a `schema` other than 1, a `network` other than `signet`, a wrong-typed value or an unknown enum
+  Loading: a `schema` other than 1, a `network` other than `signet`, a `step` outside 1 to 6, a wrong-typed value or an unknown enum
   word gives T14 (it holds nothing this version can open); a missing key takes the field's default; an extra
   key is ignored. A changed meaning of a field bumps `schema`; a build reads every schema it ever wrote.
   r1-m7 is closed this way.
@@ -357,7 +357,7 @@ Closes: `saveload-spec-ui-pointer`, `saveload-errata-fold` (P1d clauses), `savel
 
 Files: `src/saveload/last.rs`; the Open dialog's start path. Owes SL-8, SL-E9's clause (D-12).
 RED 4 rows; GREEN `last-save-path` written as SL-2 writes after each first save and open; unreadable or
-missing file falls back to SL-3's start. Earlier rows it changes: `slp1_residual_writes_named` (its expected set gains `last-save-path`, SL-8).
+missing file falls back to SL-3's start. Settled by architect-saveload-p2-stops: the line is `<path>` and a line end (a missing line end or `\r\n` is read too); an empty, unreadable or non-UTF-8 file, or a path that no longer names a regular file, gives SL-3's start; the first save stores the typed path made absolute, the open the path it opened (a path that is itself a link resolved, SL-E20); it is written on the worker after `OpenFile::create` or `OpenFile::open` returns Ok (an open that then ends in T14 counts: the file was opened); a path that cannot be one line, or a write that fails, removes `last-save-path` (never an older file), silently and without failing the save or open; the app-data folder is created for it. Earlier rows it changes: `slp1_residual_writes_named` (its expected set gains `last-save-path`, SL-8), `slp1_symlinked_file_texts` (r2s2-m4: the target removed during the Open gives T10 naming the link) and `slp1_draft_load_drops_old_mint` (r2s2-n1: a load keeps `mints_minted`).
 
 ### P3 Item list, Close, Delete
 
@@ -597,7 +597,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl1_first_save_dialog` | SL-14 row | a default file name, or the home folder when the app-data folder exists |
 | `sl1_password_mismatch` | SL-14 row | a mismatch that keeps the password text or clears the path |
 | `sl1_existing_name_refused` | SL-14 row | a save over an existing file |
-| `sl1_reserved_name_refused` | SL-14 row | an own file (scan-records, last-save-path, x.tmp, x.lock) accepted as a save name; `LAST-SAVE-PATH` or a `..` path into the app-data folder accepted (SL-E18) |
+| `sl1_reserved_name_refused` | SL-14 row | an own file (scan-records, last-save-path, cookie-paths, x.tmp, x.lock) accepted as a save name; `LAST-SAVE-PATH`, `Cookie-Paths` or a `..` path into the app-data folder accepted (SL-E18, SL-E21) |
 | `sl1_cancel_keeps_warning` | SL-14 row | Go back clearing the unsaved note |
 | `sl1_not_saved_note` | SL-14 row | T1 shown before a card is chosen, or not after |
 | `sl1_reopen_step` | SL-14 row | a reopen at step 1, or with the refusals gone |
@@ -642,9 +642,9 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl1_close_question` | SL-14 row | T15 where the card text applies, or a question with a healthy open file |
 | `slp1_gui_save_flow` | Header Save opens the dialog; typing a name and two passwords and pressing Save closes it and the save line reads T2; the accessible names read Save, Password, hidden and Password again, hidden without values | a dialog that echoes the password to the accessibility tree |
 | `slp1_gui_open_flow` | Open saved work, a name and the password opens Create on its saved step; a wrong password shows T13, clears the field and the dialog stays | a dialog that closes on T13 |
-| `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 100 ms | a save run on the event loop |
+| `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 500 ms | a save run on the event loop |
 | `slp1_gui_save_label_disambiguated` | create_print_button's press reaches the kit-notes Save and not the header Save (r1-m10) | a test that takes the first Save by label |
-| `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home and XDG config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
+| `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home, XDG and APPDATA config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
 | `slp1_gui_reopen_runs_calls` | A draft saved on the seat step with the path line shown reopens on step 3 with the path line call run again (`path-state` 1) | a reopen that says the path shows once the node is synced with the node Synced ("after reopen the path line is") |
 
 **P1d**
@@ -658,7 +658,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | Row | Expected | Catches |
 |---|---|---|
 | `sl2_last_file` | SL-14 row | a last path that is not used, or one used when the file is gone |
-| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains | a plain write |
+| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it | a plain write, or an older file kept as the last |
 | `slp2_save_dialog_ignores_last` | The Save dialog starts as SL-3 says even with last-save-path set | the Save dialog preset with an existing file |
 | `slp2_gui_open_field` | The Open dialog's field shows the last path on screen after a restart of the window | a field set only in the model |
 
@@ -827,6 +827,7 @@ MANUAL SL-E17 P3
 ERRATA SL-E18 P1b
 ERRATA SL-E19 P5
 ERRATA SL-E20 P1a,P1b
+ERRATA SL-E21 P2
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 
@@ -839,6 +840,7 @@ CLOSE saveload-draft-schema P1b
 CLOSE saveload-residual-writes P1d
 CLOSE saveload-plan-r3-i1 P1b
 CLOSE saveload-plan-r3-i2 P1a
+CLOSE saveload-whole-diff-p2-o1 P2
 
 `saveload-errata-fold` is closed by P1d's GREEN for the clauses it owns; the clauses of SL-E9 (P2), SL-E14
 (P4) and SL-E11 (P5) are each closed by that group's GREEN (the ERRATA lines name the groups, and the gate
@@ -899,12 +901,12 @@ DISP saveload-plan-r3-m1 apply P1d the fix of review-plan-saveload-r3 M-1 (FOLLO
 DISP saveload-plan-r3-m2 apply P1b the fix of review-plan-saveload-r3 M-2 (FOLLOWUPS saveload-plan-r3-m2)
 DISP saveload-whole-diff-r1b-m1 park after v0 (bmo_full's vault classic call does nothing; bmo_every_field covers classic; FOLLOWUPS saveload-whole-diff-r1b-m1)
 DISP saveload-whole-diff-r2s1-n1 park after v0 (two hard links to one save file give two names and two locks; FOLLOWUPS saveload-whole-diff-r2s1-n1)
-DISP saveload-whole-diff-r2s2-m1 apply P1a the fix of whole-diff-saveload-r2-s2 M-1 (row slp1_tmp_symlink_refused pins TmpInTheWay; FOLLOWUPS saveload-whole-diff-r2s2-m1)
+DISP saveload-whole-diff-r2s2-m1 apply P2 the fix of whole-diff-saveload-r2-s2 M-1 (row slp1_tmp_symlink_refused pins TmpInTheWay; FOLLOWUPS saveload-whole-diff-r2s2-m1)
 DISP saveload-whole-diff-r2s2-m2 apply P3 the fix of whole-diff-saveload-r2-s2 M-2 (a row for the save merge appending records the old item lacks; FOLLOWUPS saveload-whole-diff-r2s2-m2)
-DISP saveload-whole-diff-r2s2-m3 apply P1b the fix of whole-diff-saveload-r2-s2 M-3 (D-6 states the step range; slp1_draft_schema_refusals gains step 7 and step 0; FOLLOWUPS saveload-whole-diff-r2s2-m3)
-DISP saveload-whole-diff-r2s2-m4 apply P1b the fix of whole-diff-saveload-r2-s2 M-4 (T10 names the typed path when the link target is removed during the Open; FOLLOWUPS saveload-whole-diff-r2s2-m4)
-DISP saveload-whole-diff-r2s2-m5 apply P1c the fix of whole-diff-saveload-r2-s2 M-5 (row slp1_gui_save_off_ui_thread bound against the 1000 ms delay knob; FOLLOWUPS saveload-whole-diff-r2s2-m5)
-DISP saveload-whole-diff-r2s2-n1 apply P1b the fix of whole-diff-saveload-r2-s2 N-1 (a row for mints_minted carried on load; FOLLOWUPS saveload-whole-diff-r2s2-n1)
+DISP saveload-whole-diff-r2s2-m3 apply P2 the fix of whole-diff-saveload-r2-s2 M-3 (D-6 states the step range; slp1_draft_schema_refusals gains step 7 and step 0; FOLLOWUPS saveload-whole-diff-r2s2-m3)
+DISP saveload-whole-diff-r2s2-m4 apply P2 the fix of whole-diff-saveload-r2-s2 M-4 (T10 names the typed path when the link target is removed during the Open; row slp1_symlinked_file_texts gains the case; FOLLOWUPS saveload-whole-diff-r2s2-m4)
+DISP saveload-whole-diff-r2s2-m5 apply P2 the fix of whole-diff-saveload-r2-s2 M-5 (row slp1_gui_save_off_ui_thread bound against the 1000 ms delay knob; FOLLOWUPS saveload-whole-diff-r2s2-m5)
+DISP saveload-whole-diff-r2s2-n1 apply P2 the fix of whole-diff-saveload-r2-s2 N-1 (a row for mints_minted carried on load: slp1_draft_load_drops_old_mint gains it; FOLLOWUPS saveload-whole-diff-r2s2-n1)
 DISP saveload-whole-diff-r2s2-n2 park after v0 (the r1 fold report's gh rerun line lacks -R; a report text, nothing to build; FOLLOWUPS saveload-whole-diff-r2s2-n2)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
