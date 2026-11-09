@@ -273,7 +273,8 @@ impl SaveDialog {
         let path = self.resolved.clone();
         let text = match done {
             Ok(file) => {
-                session.install(file, std::mem::take(&mut self.draft));
+                let item = file.body().items.first().map_or([0; 16], |i| i.id);
+                session.install(file, item, std::mem::take(&mut self.draft));
                 self.message = None;
                 self.password.clear();
                 self.again.clear();
@@ -456,11 +457,11 @@ impl OpenDialog {
                     item.records
                         .iter()
                         .find(|r| r.kind == KIND_CREATE_DRAFT)
-                        .map(|r| r.data.clone())
+                        .map(|r| (item.id, r.data.clone()))
                 });
                 match draft {
-                    Some(data) if create.from_draft(&data) => {
-                        session.install(file, data);
+                    Some((item, data)) if create.from_draft(&data) => {
+                        session.install(file, item, data);
                         self.message = None;
                         return true;
                     }
@@ -535,14 +536,9 @@ impl SaveSession {
         }
     }
 
-    /// `file` becomes the open file; `draft` is what it holds.
-    fn install(&mut self, file: OpenFile, draft: Vec<u8>) {
-        self.item = file
-            .body()
-            .items
-            .iter()
-            .find(|i| i.kind == ITEM_KIND_CREATE)
-            .map_or([0; 16], |i| i.id);
+    /// `file` becomes the open file; `item` is the item whose draft was opened and `draft` what it holds.
+    fn install(&mut self, file: OpenFile, item: [u8; 16], draft: Vec<u8>) {
+        self.item = item;
         self.file_name = file_name_of(file.path());
         self.file = Some(file);
         self.running = false;
