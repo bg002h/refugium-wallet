@@ -39,7 +39,19 @@ pub const COPY_LABEL: &str = "Copy";
 /// The glance card's Copy button, spoken.
 pub const COPY_SPOKEN: &str = "Copy Your setup at a glance";
 /// Step 2's people instruction.
-pub const PEOPLE_INSTRUCTION: &str = "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.";
+pub const PEOPLE_INSTRUCTION: &str = "Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.";
+/// Preset step 2: the disabled Co-signer checkbox's reason (PT-1).
+pub const ROW_COSIGNER_DISABLED: &str = "This setup has no keys for co-signers.";
+/// Preset step 2: a letter ticked in another set of the row (PT-2).
+pub const LETTER_IN_OTHER_SET: &str =
+    "Seed <L> is already in <row title>'s kit (<Role>): each role keeps its own seed.";
+/// Preset step 2: a set's label when a row has two or more sets (PT-3).
+pub const SET_LABEL_ROLE: &str = "Seeds this person keeps as <Role>";
+/// Step 2's gate, seeds item, a row with two or more ticked roles (PT-4).
+pub const SEEDS_ITEM_ROLE: &str = "Tick the seeds <row title> keeps as <Role>, or untick <Role>.";
+/// Step 2's gate, letter item, a row with two or more ticked roles (PT-5).
+pub const LETTER_ITEM_ROLE: &str =
+    "Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a seat, or untick it.";
 /// Step 2's letter help (hint role).
 pub const LETTER_HELP: &str = "Tick the letter of each seed phrase this person keeps in their \
 kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose \
@@ -97,7 +109,7 @@ pub const MAKE_CREATOR: &str =
     "Make one person the Creator: the one making this setup, who keeps a seed of it.";
 /// Step 2's gate: a second Creator.
 pub const ONLY_ONE_CREATOR: &str =
-    "Only one person can be the Creator: pick another role for <row title>.";
+    "Only one person can be the Creator: untick Creator for <row title>.";
 /// Step 2's gate: a row (not an Executor's) with no ticked letter.
 pub const TICK_SEEDS: &str = "Tick the seeds <row title> keeps, or remove them.";
 /// Step 2's gate: a seat with no seed.
@@ -361,6 +373,11 @@ pub const WALK2_SPEC: &[(&str, &str)] = &[
     ("§8.3 COPY_LABEL", COPY_LABEL),
     ("§8.3 COPY_SPOKEN", COPY_SPOKEN),
     ("§8.3 PEOPLE_INSTRUCTION", PEOPLE_INSTRUCTION),
+    ("§8.3 ROW_COSIGNER_DISABLED", ROW_COSIGNER_DISABLED),
+    ("§8.3 LETTER_IN_OTHER_SET", LETTER_IN_OTHER_SET),
+    ("§8.3 SET_LABEL_ROLE", SET_LABEL_ROLE),
+    ("§8.3 SEEDS_ITEM_ROLE", SEEDS_ITEM_ROLE),
+    ("§8.3 LETTER_ITEM_ROLE", LETTER_ITEM_ROLE),
     ("§8.3 LETTER_HELP", LETTER_HELP),
     ("§8.3 SHOW_LETTER_TABLE", SHOW_LETTER_TABLE),
     ("§8.3 HIDE_LETTER_TABLE", HIDE_LETTER_TABLE),
@@ -461,9 +478,6 @@ pub const HEIR_OPEN: &str = "<row title>'s card: open in their kit";
 pub const HEIR_EXECUTOR: &str = "<row title>'s card: kept by <that Executor row's title>";
 /// An Heir row's line while its mode names no Executor row (D24-E34 (6)).
 pub const HEIR_NO_MODE: &str = "<row title>'s card: no way of keeping it is chosen (step 2)";
-/// Item 4's sentence.
-pub const SUMMARY_KITS: &str =
-    "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits.";
 /// "Copy", spoken (P-18d).
 pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
 
@@ -608,6 +622,8 @@ pub const PATH_SEE_DETAILS: &str = "Path: see Show details";
 pub const PLATES_TO_ENGRAVE: &str = "Plates to engrave: <total>";
 /// A kit card's title.
 pub const KIT_TITLE: &str = "<row title>'s kit";
+/// A kit card's title when its person has more than one kit (S6-3).
+pub const KIT_TITLE_WITH_ROLE: &str = "<row title>'s kit (<role>)";
 /// A plain kit card's title.
 pub const KIT_PLAIN_TITLE: &str = "Kit";
 /// A kit card's role line.
@@ -617,6 +633,10 @@ pub const SEALED_TAG: &str = "SEALED";
 /// A kit that holds no card.
 pub const NO_CARD_LINE: &str =
     "The card and this heir's key plates are in <the Executor row's title>'s kit.";
+/// A kit that holds no card, when the Executor row's person has more than one kit
+/// (S6-3, Build my own only).
+pub const NO_CARD_LINE_EXECUTOR_KIT: &str =
+    "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor).";
 /// A kit's notes, closed.
 pub const SHOW_KIT_NOTES: &str = "Show this kit's notes";
 /// A kit's notes, open.
@@ -660,7 +680,6 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 HEIR_OPEN", HEIR_OPEN),
     ("§8.3 HEIR_EXECUTOR", HEIR_EXECUTOR),
     ("§8.3 HEIR_NO_MODE", HEIR_NO_MODE),
-    ("§8.3 SUMMARY_KITS", SUMMARY_KITS),
     ("§8.3 SUMMARY_COPY_SPOKEN", SUMMARY_COPY_SPOKEN),
     ("§8.3 MINT_REFUSED", MINT_REFUSED),
     ("§8.3 LEAD_WRONG_PATH", LEAD_WRONG_PATH),
@@ -700,6 +719,7 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 KIT_ROLE_LINE", KIT_ROLE_LINE),
     ("§8.3 SEALED_TAG", SEALED_TAG),
     ("§8.3 NO_CARD_LINE", NO_CARD_LINE),
+    ("§8.3 NO_CARD_LINE_EXECUTOR_KIT", NO_CARD_LINE_EXECUTOR_KIT),
     ("§8.3 SHOW_KIT_NOTES", SHOW_KIT_NOTES),
     ("§8.3 HIDE_KIT_NOTES", HIDE_KIT_NOTES),
     ("§8.3 CHECKLIST_SENTENCE", CHECKLIST_SENTENCE),

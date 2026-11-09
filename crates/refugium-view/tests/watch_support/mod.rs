@@ -574,13 +574,13 @@ pub fn create_example() -> CreateModel {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("owner-heir"));
     let a = m.participants()[0];
-    m.set_role(a, Role::Creator);
+    assert!(m.roles(a).contains(&Role::Creator));
     m.set_name(a, "Ann");
-    m.toggle_kit_letter(a, 'B');
+    m.toggle_kit_letter(a, Role::Creator, 'B');
     let b = m.add_participant();
-    m.set_role(b, Role::Heir);
+    assert!(m.tick_row_role(b, Role::Heir, true));
     m.set_name(b, "Ben");
-    m.toggle_kit_letter(b, 'P');
+    m.toggle_kit_letter(b, Role::Heir, 'P');
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);

@@ -91,31 +91,11 @@ require_passed_run() { # $1 sha, $2 what it is
 # ci/code-docs-check.sh fails when a code file names a docs file this list
 # does not hold, or when the workflows' lists differ from it. Exact paths.
 CODE_DOCS=(
-  # Read by a test: crates/refugium-view/tests/wizard_texts.rs (and by
-  # scripts/plan-d23-*.py and scripts/plan-gate-d23.sh).
+  # Read by a test: crates/refugium-view/tests/wizard_texts.rs.
   design/SPEC_ui_refugium_wallet.md
-  # Read by scripts/plan-d23-*.py and scripts/plan-gate-d23.sh (not run by CI).
+  # Cited by scripts/spec-saveload-gate.sh (not run by CI).
   design/IMPLEMENTATION_PLAN_mr_gui_v1.md
-  # Read by scripts/plan-walk2-pr1-check.py and scripts/plan-gate-walk2-pr1.sh
-  # (not run by CI).
-  design/PLAN_walk2_pr1.md
-  design/PLAN_walk2_pr1-coverage.tsv
-  design/PLAN_walk2_pr1-witnesses.tsv
   design/SPEC_framework_slint.md
-  # Read by scripts/plan-walk2-pr2-check.py and scripts/plan-gate-walk2-pr2.sh
-  # (not run by CI).
-  design/PLAN_walk2_pr2.md
-  design/PLAN_walk2_pr2-coverage.tsv
-  design/PLAN_walk2_pr2-witnesses.tsv
-  # Read by scripts/plan-walk2-pr3-check.py and scripts/plan-gate-walk2-pr3.sh
-  # (not run by CI).
-  design/PLAN_walk2_pr3.md
-  design/PLAN_walk2_pr3-coverage.tsv
-  design/PLAN_walk2_pr3-witnesses.tsv
-  # Read by scripts/plan-d24-e35-e31-check.py and scripts/plan-gate-d24-e35-e31.sh
-  # (not run by CI).
-  design/PLAN_d24_e35_e31.md
-  design/PLAN_d24_e35_e31-coverage.tsv
   # Read by scripts/s4-spec-gate.sh (not run by CI).
   design/SPEC_w14s2_s4_create.md
   # Read by scripts/s5-spec-gate.sh (not run by CI).
@@ -132,10 +112,14 @@ CODE_DOCS=(
   # Read by scripts/plan-w14s2-s6-gate.sh (not run by CI).
   design/PLAN_w14s2_s6.md
   design/PLAN_w14s2_s6-coverage.tsv
+  # Read by scripts/w14s4-spec-gate.sh and plan-w14s4-gate.sh (not run by CI).
+  design/SPEC_w14s4_root.md
+  design/PLAN_w14s4.md
+  design/PLAN_w14s4-coverage.tsv
   # Read by scripts/plan-saveload-gate.sh and plan-saveload-check.py (not run by CI).
   design/PLAN_gui_save_load_v0.md
   design/PLAN_gui_save_load_v0-coverage.tsv
-  # Run by scripts/plan-gate-d23.sh (not run by CI).
+  # A design/ script: ci/run-decision-test.sh uses it as the listed-code case.
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).
   design/agent-reports/GUI-M1-ci-fix.md

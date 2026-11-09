@@ -1,9 +1,10 @@
 //! Step 5's kit cards (UI §8.3 "What step 5 shows", "Reading a kit", "A kit
 //! card" [D24-E28]; PROVISIONAL P-17; D24-E34 (2), (4)).
 
+use super::Disclosure;
 use super::texts::{
-    CARD_MARK, KIT_PLAIN_TITLE, KIT_ROLE_LINE, KIT_TITLE, NO_CARD_LINE, PLATES_TO_ENGRAVE,
-    SEALED_TAG,
+    CARD_MARK, KIT_PLAIN_TITLE, KIT_ROLE_LINE, KIT_TITLE, KIT_TITLE_WITH_ROLE, NO_CARD_LINE,
+    NO_CARD_LINE_EXECUTOR_KIT, PLATES_TO_ENGRAVE, SEALED_TAG,
 };
 use crate::wizard::texts::fill;
 
@@ -53,6 +54,14 @@ pub struct KitCard {
     pub notes: Vec<String>,
     /// Drawn as a plain "Kit" card.
     pub plain: bool,
+    /// mr's header word for the kit's role: `creator`, `co-signer`, `heir` or
+    /// `helper` (set on a plain card too).
+    pub role: String,
+    /// Two or more kit headers name this token (plain or not).
+    pub multi: bool,
+    /// The Creator's emergency-key line (S6-4), on the Creator's card only; the model
+    /// sets it. It is in `spoken`, after the count line, when set.
+    pub emergency_line: Option<String>,
     /// The accessible description (D24-E34 (4)); empty on a plain card.
     pub spoken: String,
 }
@@ -75,6 +84,14 @@ pub enum TileKind {
     Seed,
     /// A key plate (MK1).
     Key,
+}
+
+impl KitCard {
+    /// This kit's notes disclosure: its token and mr's role word. The only
+    /// place the key is built.
+    pub fn notes_disclosure(&self) -> Disclosure {
+        Disclosure::KitNotes(self.token.clone(), self.role.clone())
+    }
 }
 
 /// A kit's header line, `kit <token> (<role>):`: its token and role.
@@ -160,6 +177,13 @@ fn owners(line: &str, kits: &[(&str, &str)]) -> Vec<usize> {
         .collect()
 }
 
+/// mr's extra-plate lines (S6-E11): the label, the place, the check and the engrave command.
+fn extra_line(line: &str) -> bool {
+    line.starts_with("extra plate")
+        || line.starts_with("extra mk1 plate for seat ")
+        || line.starts_with("for seed ")
+}
+
 /// mr's `<k> kit mk1 plates + <e> extra plates` line: `<e>`.
 fn extra_plates(line: &str) -> Option<u64> {
     let (left, right) = line.split_once(" + ")?;
@@ -197,6 +221,17 @@ fn kind_part(one: &str, many: &str, items: &[String]) -> Option<String> {
 /// to no kit; and the total, when every kit reads so and mr's total line is
 /// there.
 pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
+    read_with(plate_lines, ctx, false)
+}
+
+/// Build my own (S6-6, S6-E11): [`read`], with mr's extra-plate lines (the
+/// ones no kit owns by §8.3 "Reading a kit") given to the `(creator)` kit, in
+/// mr's order, in place of `other_lines`.
+pub fn read_owning_extras(plate_lines: &[String], ctx: &KitContext) -> Kits {
+    read_with(plate_lines, ctx, true)
+}
+
+fn read_with(plate_lines: &[String], ctx: &KitContext, extras_to_creator: bool) -> Kits {
     // The kits' own lines.
     let mut blocks: Vec<(String, String, Vec<String>)> = Vec::new();
     let mut rest: Vec<&String> = Vec::new();
@@ -221,10 +256,14 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
         .collect();
     let mut later: Vec<Vec<String>> = vec![Vec::new(); blocks.len()];
     let mut other_lines = Vec::new();
+    let creator = kits.iter().position(|(_, r)| *r == "creator");
     for line in rest {
         let own = owners(line, &kits);
         if own.is_empty() {
-            other_lines.push(line.clone());
+            match creator.filter(|_| extras_to_creator && extra_line(line)) {
+                Some(c) => later[c].push(line.clone()),
+                None => other_lines.push(line.clone()),
+            }
         }
         for k in own {
             later[k].push(line.clone());
@@ -236,15 +275,42 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
             .find(|(t, _)| t == token)
             .map(|(_, title)| title.clone())
     };
-    let cards: Vec<KitCard> = blocks
-        .into_iter()
+    // How many kit headers name each token (S6-3): a person with two or more
+    // kits has the role word in each title.
+    let count_of = |token: &str| blocks.iter().filter(|(t, _, _)| t == token).count();
+    let items: Vec<(String, String, Vec<String>, Vec<String>)> = blocks
+        .iter()
         .zip(later)
         .map(|((token, role, lines), later)| {
             let mut notes = lines.clone();
             notes.extend(later);
-            card(&token, &role, &lines, notes, ctx, &title_of)
+            (token.clone(), role.clone(), lines.clone(), notes)
         })
         .collect();
+    let build = |readers: Option<&[String]>| -> Vec<KitCard> {
+        items
+            .iter()
+            .map(|(token, role, lines, notes)| {
+                let env = Env {
+                    ctx,
+                    title_of: &title_of,
+                    count_of: &count_of,
+                    helper_reads: readers,
+                };
+                card(token, role, lines, notes.clone(), &env)
+            })
+            .collect()
+    };
+    // Pass 1: which `(helper)` kits read. Pass 2 (S6-10 E10): a kit whose
+    // `card: none` executor token has no reading `(helper)` kit is plain too.
+    let first = build(None);
+    let readers: Vec<String> = first
+        .iter()
+        .zip(&items)
+        .filter(|(c, (_, role, _, _))| role == "helper" && !c.plain)
+        .map(|(c, _)| c.token.clone())
+        .collect();
+    let cards = build(Some(&readers));
     let total = if cards.iter().any(|c| c.plain) {
         None
     } else {
@@ -260,20 +326,27 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
     }
 }
 
+/// What `card` reads a kit with besides its own lines.
+struct Env<'a> {
+    ctx: &'a KitContext,
+    title_of: &'a dyn Fn(&str) -> Option<String>,
+    /// How many kit headers name a token.
+    count_of: &'a dyn Fn(&str) -> usize,
+    /// The tokens whose `(helper)` kit reads; `None` on the first pass.
+    helper_reads: Option<&'a [String]>,
+}
+
 /// One kit's card, or its plain "Kit" card when it does not read so.
-fn card(
-    token: &str,
-    role: &str,
-    lines: &[String],
-    notes: Vec<String>,
-    ctx: &KitContext,
-    title_of: &dyn Fn(&str) -> Option<String>,
-) -> KitCard {
+fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env) -> KitCard {
+    let (ctx, title_of) = (env.ctx, env.title_of);
+    let multi = (env.count_of)(token) > 1;
     let plain = || KitCard {
         token: token.to_owned(),
         title: KIT_PLAIN_TITLE.to_owned(),
         notes: notes.clone(),
         plain: true,
+        role: role.to_owned(),
+        multi,
         ..KitCard::default()
     };
     let (Some(row), Some(seeds), Some(keys)) = (title_of(token), ms1(lines), mk1(lines)) else {
@@ -295,10 +368,17 @@ fn card(
     });
     let no_card_line = match executor {
         Some(t) => match title_of(t) {
-            Some(title) => Some(fill(
-                NO_CARD_LINE,
-                &[("<the Executor row's title>", &title)],
-            )),
+            Some(title) => {
+                if env.helper_reads.is_some_and(|r| !r.iter().any(|x| x == t)) {
+                    return plain();
+                }
+                let text = if (env.count_of)(t) > 1 {
+                    NO_CARD_LINE_EXECUTOR_KIT
+                } else {
+                    NO_CARD_LINE
+                };
+                Some(fill(text, &[("<the Executor row's title>", &title)]))
+            }
             None => return plain(),
         },
         None => None,
@@ -346,7 +426,14 @@ fn card(
     spoken.push(count_line.clone());
     KitCard {
         token: token.to_owned(),
-        title: fill(KIT_TITLE, &[("<row title>", &row)]),
+        title: if multi {
+            fill(
+                KIT_TITLE_WITH_ROLE,
+                &[("<row title>", &row), ("<role>", role_label(role))],
+            )
+        } else {
+            fill(KIT_TITLE, &[("<row title>", &row)])
+        },
         plates: plates(n),
         role_line,
         tiles,
@@ -355,6 +442,9 @@ fn card(
         count_line,
         notes,
         plain: false,
+        role: role.to_owned(),
+        multi,
+        emergency_line: None,
         spoken: spoken.join("\n"),
     }
 }

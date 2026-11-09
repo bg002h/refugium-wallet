@@ -131,7 +131,8 @@ for rid, body in rows:
         if not hit: bad.append(f"{k} not printed: {v[:90]!r}")
     if bad: fail(f"row {rid}: " + "; ".join(bad) + f" (output in {tmp})")
     else: ok(f"row {rid}")
-print(f"cites {len(cites)}, W {len(ws)}, U {len(us)}, mr rows {len(rows)}, failures {len(fails)}")
+if not cites: print("no cites")
+else: print(f"cites {len(cites)}, W {len(ws)}, U {len(us)}, mr rows {len(rows)}, failures {len(fails)}")
 sys.exit(1 if fails else 0)
 PY
 }

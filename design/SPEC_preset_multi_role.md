@@ -14,7 +14,9 @@ ruled or already in SPEC_ui. `scripts/preset-spec-gate.sh` checks this file (§P
 4, and the names later steps print. The preset shapes, step 1's cards, the slot tables
 and the Build my own entry are unchanged (presets frozen, W71), except the S4 spec Minors §PM-13 folds (architect s4-close Q1). A row that holds one
 role sees and does exactly what it does today, except for the Roles checkboxes (§PM-1),
-the instruction (§PM-1) and item 4's sentence (§PM-6).
+the instruction (§PM-1), item 4's sentence (§PM-6), Co-signer's disabled
+checkbox on `owner-heir` and `owner-heir-tr` (§PM-1) and a step 1 preset change that unticks a lone
+Co-signer (§PM-2).
 
 **Sources, binding, newest first** (coordinator paths; `coord:` cites read the
 coordinator repository):
@@ -64,7 +66,7 @@ for Bob." (§PM-4), although mr mints that request (row PM-02).
 
 ## PM-1 Step 2's row
 
-Each row is a card as today (at design/SPEC_ui_refugium_wallet.md:4512 "card (`panel` ground, 1 px `line` border, radius 12 px, padding 16 px), top to bottom:"), holding, top to bottom:
+Each row is a card as today (at design/SPEC_ui_refugium_wallet.md:4514 "card (`panel` ground, 1 px `line` border, radius 12 px, padding 16 px), top to bottom:"), holding, top to bottom:
 1. The row title and "Remove", unchanged.
 2. "Roles" (field label role) and four checkboxes, Creator, Co-signer, Heir and
    Executor, drawn and spoken as Build my own's step 2 Roles checkboxes
@@ -87,7 +89,7 @@ Seeds this person keeps as <Role>
 ```
 
 The instruction above the rows reads PT-6 (it replaces "Pick their role and type their
-name.", at design/SPEC_ui_refugium_wallet.md:4486-4487 "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.").
+name.", at design/SPEC_ui_refugium_wallet.md:4488-4489 "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.").
 
 ```text PT-6
 Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.
@@ -99,13 +101,13 @@ Add each person who keeps a seed, starting with yourself. Tick their roles and t
   item 5), not by a disabled checkbox; mr refuses it too (row PM-06).
 - A role with no seat in the chosen preset is disabled on every row: on `owner-heir`
   and `owner-heir-tr`, Co-signer (those presets have no Key seat,
-  at design/SPEC_ui_refugium_wallet.md:4575 "`owner-heir` | @0 | Owner"). Creator, Heir and Executor are enabled on
+  at design/SPEC_ui_refugium_wallet.md:4577 "`owner-heir` | @0 | Owner"). Creator, Heir and Executor are enabled on
   every preset, and Co-signer on every other preset.
 - A disabled checkbox shows the not-allowed cursor on hover and ignores a click
   (memory disabled-action-cursor). Its reason, PT-1, is its spoken description and
   stands under the row's four checkboxes in the hint role, one line, not a selectable
   block. This is the pattern of Guided's disabled seed pills
-  (at design/SPEC_ui_refugium_wallet.md:4556-4558 "(as its spoken description, and in the hint role under the block; not a selectable block)").
+  (at design/SPEC_ui_refugium_wallet.md:4558-4560 "(as its spoken description, and in the hint role under the block; not a selectable block)").
 
 ```text PT-1
 This setup has no keys for co-signers.
@@ -141,7 +143,7 @@ that role; unticking frees it
 - **Ticking a role** adds its set, empty (a seat-holding role), or adds an "Executor:
   <row title>" pill to every other Heir row (Executor). Ticks already made stay in the
   set they were made in. It is a step 2 change that changes no seat's letter: key
-  fields are kept (at design/SPEC_ui_refugium_wallet.md:5143-5145 "Any other step 2 change (a name, a role, an heir's card mode, a tick that changes no seat's letter) keeps them").
+  fields are kept (at design/SPEC_ui_refugium_wallet.md:5148-5150 "Any other step 2 change (a name, a role, an heir's card mode, a tick that changes no seat's letter) keeps them").
 - **Unticking a role** unticks every letter of its set, one by one, each with an
   untick's effects: a letter no kit holds any more leaves every seat that chose it with
   no seed, and that seat's key field clears. It frees the role's number. This
@@ -157,8 +159,8 @@ that role; unticking frees it
   chosen is no change (§PM-7 line 3).
 - **An heir's card mode when Heir is unticked and ticked again:** the row keeps the mode it
   had; ticking Heir again does not reset it to Sealed (§PM-13). Only the mode's own control
-  sets it (at crates/refugium-view/src/create/mod.rs:2108 "pub fn set_heir_card") (at crates/refugium-view/src/create/menu/people.rs:168 "pub fn set_heir_card"),
-  and the summary before Mint names it (at crates/refugium-view/src/create/mod.rs:3482 "match r.heir_card {").
+  sets it (at crates/refugium-view/src/create/mod.rs:2309 "pub fn set_heir_card") (at crates/refugium-view/src/create/menu/people.rs:168 "pub fn set_heir_card"),
+  and the summary before Mint names it (at crates/refugium-view/src/create/mod.rs:3818 "match r.heir_card {").
 
 ## PM-3 Step 2's gate
 
@@ -208,10 +210,10 @@ by item 5 first) include,
 among the seats whose Spends text says "any time": the Owner seat (`owner-heir`); two
 or more Key seats (`2of3-heir`); three or more Key seats (`3of5-2heirs`); each `-tr`
 form as its `wsh` form, with either slot table. This is today's rule
-(at design/SPEC_ui_refugium_wallet.md:4615-4619 "the seats filled by the letters it ticks include, among the seats whose Spends text says"), with "the letters it ticks" read
+(at design/SPEC_ui_refugium_wallet.md:4616-4620 "the seats filled by the letters it ticks include, among the seats whose Spends text says"), with "the letters it ticks" read
 as the union of its sets (walk Q6, R4). <seat names> are those any-time seats' names,
 in seat order, joined by ", ". The text is the heir line, unchanged
-(at crates/refugium-view/src/create/texts.rs:109 "const HEIR_ANY_TIME"):
+(at crates/refugium-view/src/create/texts.rs:121 "const HEIR_ANY_TIME"):
 
 ```text WT-HEIR
 An heir cannot keep seeds that spend at any time: <row title> keeps the seeds of <seat names>. Untick some of them, or pick another role for <row title>.
@@ -245,7 +247,7 @@ Heir P and Executor (token `heir1`): `creator=creator:B`, `heir1=heir:P`,
 
 - **Row-title lists.** "<the row titles of the kits that hold L, joined by ', '>"
   names each row once, with no role (R6): the seat pills
-  (at design/SPEC_ui_refugium_wallet.md:4552 "<the row titles of the kits that hold L, joined by ', '>"), step 3's seat blocks and first-word checks, step
+  (at design/SPEC_ui_refugium_wallet.md:4554 "<the row titles of the kits that hold L, joined by ', '>"), step 3's seat blocks and first-word checks, step
   4's seat rows and step 5's to-do lines. Under §PM-1's one-letter-one-set rule a row
   holds a letter in one set only, so it appears once by construction. In the Example
   the seat pills read "B · Alice", "M · Bob", "F · Carol" and "G · Bob".
@@ -261,7 +263,7 @@ Mint makes one card (mr1) and the kit notes of each person at step 2, one kit pe
 - **Kit titles** (step 5) follow walk K2 for Preset kits: a row with more than one
   kit (more than one ticked role, Executor included) titles each kit "<row title>'s kit
   (<Role>)", <Role> the kit's role word Creator, Co-signer, Heir or Executor (the role
-  line's words, at design/SPEC_ui_refugium_wallet.md:5048-5049 "<role> Creator, Co-signer, Heir or Executor (mr's `helper`)");
+  line's words, at design/SPEC_ui_refugium_wallet.md:5050-5051 "<role> Creator, Co-signer, Heir or Executor (mr's `helper`)");
   a row with one kit keeps "<row title>'s kit". The S6 kits spec (branch spec/w14s2-s6)
   owns the kit step's text; this file changes none of it, except that a Preset heir's no-card line is S6's two-kit form "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)." (`NO_CARD_LINE_EXECUTOR_KIT`, S6-E7) when the Executor row its mode names has more than one kit.
 
@@ -280,7 +282,7 @@ Today's behaviour, ratified as spec (walk Q7, Brian "A"); no code changes, and e
 line's test already pins it.
 1. **Back.** In both entries, the action bar's "Back to <previous step>" is enabled
    whenever the step it opens is open
-   (at crates/refugium-view/src/create/mod.rs:2769 "enabled: self.step_open(n - 1)"). So in Build my own, after a date Not before
+   (at crates/refugium-view/src/create/mod.rs:3097 "enabled: self.step_open(n - 1)"). So in Build my own, after a date Not before
    at step 3 has gone by, step 4's Back to step 3 stays enabled while step 3's gate
    refuses the date, and the holder can go back and mend it
    (create_menu::s2_back_from_step_four_when_a_date_has_gone_by).
@@ -475,24 +477,24 @@ unchanged by this file.
 One line each: the text, the ruling, why (Brian's words, or the architect's).
 
 - **PE-1 (R5).** SPEC_ui's step table "`role` = one value per participant"
-  (at design/SPEC_ui_refugium_wallet.md:4320 "one value per participant"): one value per ticked role (§PM-5). Why (Brian 2026-11-05): "if one person has multiple roles, each role gets a kit".
+  (at design/SPEC_ui_refugium_wallet.md:4322 "one value per participant"): one value per ticked role (§PM-5). Why (Brian 2026-11-05): "if one person has multiple roles, each role gets a kit".
 - **PE-2 (R3).** "Role" and the role pills, and the one "Seeds this person keeps" set
-  (at design/SPEC_ui_refugium_wallet.md:4515-4516 "the role pills Creator, Co-signer, Heir and Executor"), and the instruction's "Pick their role"
-  (at design/SPEC_ui_refugium_wallet.md:4487 "Pick their role and type their name."): "Roles" checkboxes, one set per seat-holding role, PT-6 (§PM-1). Why: "One person may have more than one role." and walk Q14 "one seed per ROLE".
+  (at design/SPEC_ui_refugium_wallet.md:4517-4518 "the role pills Creator, Co-signer, Heir and Executor"), and the instruction's "Pick their role"
+  (at design/SPEC_ui_refugium_wallet.md:4489 "Pick their role and type their name."): "Roles" checkboxes, one set per seat-holding role, PT-6 (§PM-1). Why: "One person may have more than one role." and walk Q14 "one seed per ROLE".
 - **PE-3 (R3).** "A row that takes the Executor role loses its ticks"
-  (at design/SPEC_ui_refugium_wallet.md:4528-4529 "that takes the Executor role loses its ticks"), and "Key fields after a change"'s "an Executor role's untick included"
-  (at design/SPEC_ui_refugium_wallet.md:5142 "an Executor role's untick included"): unticking any role unticks its set's letters (§PM-2). Why (architect R3): a letter moved to another role would silently change which kit, and so which safety rule, holds a seed.
+  (at design/SPEC_ui_refugium_wallet.md:4529-4530 "that takes the Executor role loses its ticks"), and "Key fields after a change"'s "an Executor role's untick included"
+  (at design/SPEC_ui_refugium_wallet.md:5147 "an Executor role's untick included"): unticking any role unticks its set's letters (§PM-2). Why (architect R3): a letter moved to another role would silently change which kit, and so which safety rule, holds a seed.
 - **PE-4 (R3).** D24-E33 (8)'s "a row that is no longer an Executor (it took another role, or was removed)" and "if that row takes the Executor role again"
-  (at design/SPEC_ui_refugium_wallet.md:4543-4545 "is no longer an Executor (it took another role, or was removed)"): read "a row with Executor no longer ticked (it unticked it, or was removed)" and "if that row ticks Executor again". Why: "One person may have more than one role."
+  (at design/SPEC_ui_refugium_wallet.md:4545-4547 "is no longer an Executor (it took another role, or was removed)"): read "a row with Executor no longer ticked (it unticked it, or was removed)" and "if that row ticks Executor again". Why: "One person may have more than one role."
 - **PE-5 (R4, walk Q1, Q6).** "Step 2's gate"
   (at design/SPEC_ui_refugium_wallet.md:4608-4628 "The first-of order is: no row, role, no Creator, second Creator, seeds, seat, letter, heir."), "every row but an Executor's has at least one ticked letter", and "An heir's seeds" "the letters it ticks"
-  (at design/SPEC_ui_refugium_wallet.md:4617 "the seats filled by the letters it ticks"): §PM-3's nine items (new item 5; items 6 and 8 per role) and §PM-4's union. Why: Q1 "A" (the Creator holds no other role); Q6 "A. If a creator really wants this they'd create a fake person and give one person their own kit and the fake person kit."
+  (at design/SPEC_ui_refugium_wallet.md:4619 "the seats filled by the letters it ticks"): §PM-3's nine items (new item 5; items 6 and 8 per role) and §PM-4's union. Why: Q1 "A" (the Creator holds no other role); Q6 "A. If a creator really wants this they'd create a fake person and give one person their own kit and the fake person kit."
 - **PE-6 (architect Q2).** Item 4 "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits." with <k> the number of rows
-  (at design/SPEC_ui_refugium_wallet.md:4770-4771 "the number of step 2's rows"): AT-ITEM4, <k> the number of `role` values. Why: "if one person has multiple roles, each role gets a kit".
+  (at design/SPEC_ui_refugium_wallet.md:4771-4772 "the number of step 2's rows"): AT-ITEM4, <k> the number of `role` values. Why: "if one person has multiple roles, each role gets a kit".
 - **PE-7 (R5, S4-8).** "Tokens, not names"'s "a row's number is fixed when it takes its role"
-  (at design/SPEC_ui_refugium_wallet.md:4808 "a row's number is fixed when it takes its role"): a row holds one number per ticked role and its token is its first role's (§PM-1). Why: "One person may have more than one role."
+  (at design/SPEC_ui_refugium_wallet.md:4810 "a row's number is fixed when it takes its role"): a row holds one number per ticked role and its token is its first role's (§PM-1). Why: "One person may have more than one role."
 - **PE-8 (K2).** The kit card title "<row title>'s kit"
-  (at design/SPEC_ui_refugium_wallet.md:5045 "(card title role), for the row whose token is the kit's"): for a row with more than one kit, "<row title>'s kit (<Role>)" (§PM-6). Why (walk K2): "A". The S6 kits spec carries the text; this line only states the rule for Preset kits.
+  (at design/SPEC_ui_refugium_wallet.md:5047 "(card title role), for the row whose token is the kit's"): for a row with more than one kit, "<row title>'s kit (<Role>)" (§PM-6). Why (walk K2): "A". The S6 kits spec carries the text; this line only states the rule for Preset kits.
 - **PE-9 (R7).** S4's "The preset entry … is unchanged"
   (at design/SPEC_w14s2_s4_create.md:20-21 "The preset entry (step 1's three preset cards and everything after them) is unchanged") and Q3's "the preset entry is untouched"
   (at design/SPEC_w14s2_s4_create.md:1365 "the preset entry is untouched"), and S5's "It does not change the preset entry"
@@ -597,15 +599,15 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
 
 - **An heir's card mode after Heir is unticked and ticked again: kept** (§PM-2). The
   row keeps the mode it had; it does not return to Sealed. Why: today's code in both
-  entries already keeps it, since only the mode's own control writes it (at crates/refugium-view/src/create/mod.rs:2108 "pub fn set_heir_card"),
-  and the summary before Mint names each heir's mode (at crates/refugium-view/src/create/mod.rs:3482 "match r.heir_card {"),
+  entries already keeps it, since only the mode's own control writes it (at crates/refugium-view/src/create/mod.rs:2309 "pub fn set_heir_card"),
+  and the summary before Mint names each heir's mode (at crates/refugium-view/src/create/mod.rs:3818 "match r.heir_card {"),
   so a kept mode cannot reach a card unseen; a reset would cost a re-click after every
   stray untick (memory minimize-user-work).
 - **The 18 group A S4 spec Minors are ruled here** (architect s4-close Q1, (at coord:coordinator/agent-reports/architect-s4-close.md@1c4df22b:13 "The 18 spec lines go to")).
   Their code is §PM-12 item 7; the drafted texts go to the wording review (§PM-11).
   - A1 (`s4-spec-r1-m1-same-utc-day`, `s4-spec-r3-2`, `s4-spec-r4-6`): Mint's refusal
     reads "456 days" (at design/SPEC_w14s2_s4_create.md:687 "its date must be at least 456 days after the current block's time").
-    The check is 39,321,000 s, 455.104 days (at crates/refugium-view/src/create/run.rs:94 "SECONDARY_DATE_GAP: u64 = 39_321_000"):
+    The check is 39,321,000 s, 455.104 days (at crates/refugium-view/src/create/run.rs:109 "SECONDARY_DATE_GAP: u64 = 39_321_000"):
     every refused date is under 456 days out, and every date 456 days out passes. m1's
     other half is already in the spec (at design/SPEC_w14s2_s4_create.md:368 "past any Mint on the same UTC day").
     The Date field's "at least 455 days after Mint" stays: Mint enforces it.
@@ -615,10 +617,10 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
     A chosen classic then becomes none, as a disabled type pill stops being chosen (at design/SPEC_w14s2_s4_create.md:284 "it is no longer chosen").
   - A3 (`s4-spec-r1-m4-pill-and-field-undecided`): stale; both halves are in the spec
     (S4-5's pill rule above and (at design/SPEC_w14s2_s4_create.md:352 "Choosing the other pill empties the field"))
-    and in the code (at crates/refugium-view/src/create/menu/path.rs:402 "self.nb.clear();").
+    and in the code (at crates/refugium-view/src/create/menu/path.rs:404 "self.nb.clear();").
   - A4 (`s4-spec-r1-m5-not-before-low-blocks-hint`): under 4,800 blocks the Blocks after
     Mint hint adds a sentence (at design/SPEC_w14s2_s4_create.md:361 "the card may start this refuge at its next epoch").
-    Mint's lead is 30 days (at design/SPEC_ui_refugium_wallet.md:4814 "`min_lead` 30"),
+    Mint's lead is 30 days (at design/SPEC_ui_refugium_wallet.md:4816 "`min_lead` 30"),
     which mr's `current` counts at 540 s a block, 4,800 blocks (at mr:crates/mr-codec/src/current.rs@93643997:10 "seconds exactly when v");
     Mint's create starts epoch 0 from 4,320 blocks (run 2026-11-07, mr 93643997; row
     (at design/SPEC_w14s2_s4_create.md:865 "mr's first receivable epoch is 1") at 4,319 and 4,320).
@@ -627,7 +629,7 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
   - A5 (`s4-spec-r1-m6-epoch-move-no-warning`): moved to the S3 spec with
     `s4-spec-r3-3`, which owns W84's epoch move text; still deferred-minor.
   - A6 (`s4-spec-r1-m7-ui-spec-lists`): SPEC_ui §8.3 names Build my own's `shapes` and
-    its fifth consent, `hot_cold_seed` (at design/SPEC_ui_refugium_wallet.md:4828 "Build my own sets `shapes`").
+    its fifth consent, `hot_cold_seed` (at design/SPEC_ui_refugium_wallet.md:4830 "Build my own sets `shapes`").
   - A7 (`s4-spec-r1-n1-singular-days-blocks`): at 1 the phrases are singular (at design/SPEC_w14s2_s4_create.md:405 "1 block after Mint").
   - A8 (`s4-spec-r1-n3-vault-refuge-number`): the example is refuge 0, shape 0, as row
     S4-M01 (at design/SPEC_w14s2_s4_create.md:701 "e.g. `refuge 0").

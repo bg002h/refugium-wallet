@@ -168,7 +168,7 @@ fn s4_rail_ten_steps() {
             "Refuges",
             "Seeds and keys",
             "Check and mint",
-            "Plate plan",
+            "Backup kits",
             "Engrave",
             "Closing sitting",
             "Register signers",
@@ -189,7 +189,7 @@ fn s4_rail_ten_steps() {
             "What goes in each refuge?",
             "Bring each seat's public key",
             "Check, then mint the card",
-            "What each kit gets",
+            "Backup kits",
             "",
             "",
             "",
@@ -326,11 +326,11 @@ fn s4_people_gate_order() {
     m.tick_role(b, Role::Creator, true);
     assert_eq!(
         gate(&m).as_deref(),
-        Some("Only one person can be the Creator: pick another role for Bob.")
+        Some("Only one person can be the Creator: untick Creator for Bob.")
     );
     assert_eq!(
         m.person_notices(b),
-        ["Only one person can be the Creator: pick another role for Bob."]
+        ["Only one person can be the Creator: untick Creator for Bob."]
     );
     assert_eq!(m.person_notices(a), Vec::<String>::new());
     // 5: the Creator with another role (item 5 comes after item 4).
@@ -347,7 +347,7 @@ fn s4_people_gate_order() {
     m.tick_role(b, Role::Creator, true);
     assert_eq!(
         gate(&m).as_deref(),
-        Some("Only one person can be the Creator: pick another role for Bob.")
+        Some("Only one person can be the Creator: untick Creator for Bob.")
     );
     m.tick_role(b, Role::Creator, false);
     m.tick_role(a, Role::Helper, false);
@@ -649,7 +649,7 @@ fn s4_picker_type_gating() {
     let m = &mut w.m;
     m.open_picker(w.vault);
     // Nothing ticked: heirs "tick one person", Multisig and Decaying ask for people.
-    let one_heir = "For one heir: tick one person.";
+    let one_heir = "Tick one person, an heir.";
     assert_eq!(
         m.picker_pill_reason(PathKind::PrimaryHeir).as_deref(),
         Some(one_heir)
@@ -855,6 +855,25 @@ fn s4_editor_field_refusals() {
         m.field_hint(p, Field::NotBefore).as_deref(),
         Some("About 82 days after Mint.")
     );
+    // A4: under 4,800 blocks the hint adds its sentence.
+    let low = "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
+    for (t, base, sentence) in [
+        ("4799", "About 29 days after Mint.", true),
+        ("1", "About less than 1 hour after Mint.", true),
+        ("4800", "About 30 days after Mint.", false),
+    ] {
+        m.set_field(p, Field::NotBefore, t);
+        let want = if sentence {
+            format!("{base} {low}")
+        } else {
+            base.to_owned()
+        };
+        assert_eq!(
+            m.field_hint(p, Field::NotBefore).as_deref(),
+            Some(want.as_str()),
+            "{t}"
+        );
+    }
     // Not before, Date: after today (2026-10-03) and no later than 2038-01-19.
     m.set_nb_mode(p, NbMode::Date);
     assert_eq!(m.field_text(p, Field::NotBefore), "");
@@ -1071,6 +1090,22 @@ fn s4_path_summaries() {
     assert_eq!(
         m.path_summary(two),
         "Multisig: Alice and Bob together, from 2030-05-01 (UTC), and 30 days after each deposit"
+    );
+    // A7: at 1 the phrases are singular.
+    let one = add_path(m, v, &[a, b], PathKind::Multisig);
+    m.set_wait_on(one, true);
+    m.set_field(one, Field::Wait, "1");
+    m.set_nb_on(one, true);
+    m.set_field(one, Field::NotBefore, "1");
+    assert_eq!(
+        m.path_summary(one),
+        "Multisig: Alice and Bob together, from 1 block after Mint, and 1 block (about less than 1 hour) after each deposit"
+    );
+    m.set_path_unit(one, Unit::Days);
+    m.set_field(one, Field::Wait, "1");
+    assert_eq!(
+        m.path_summary(one),
+        "Multisig: Alice and Bob together, from 1 block after Mint, and 1 day after each deposit"
     );
     // Decaying: "<k0> of <names> <when0>, then <k1> of them once a coin has waited <w1>".
     let dp = add_path(m, v, &[a, b, d], PathKind::Decaying);
@@ -1320,18 +1355,24 @@ fn slot_table_notice_legs() {
     let (b, v) = (w.bob, w.vault);
     let m = &mut w.m;
     m.set_level(Level::Advanced);
+    let keep = add_path(m, v, &[w.alice], PathKind::Multisig);
+    set_wait(m, keep, "1000");
     add_path(m, v, &[b], PathKind::PrimaryHeir);
     m.remove_person(b);
     assert_eq!(m.plane_notices(), notice);
     m.set_refuge_classic(v, true);
+    assert!(m.refuge_classic(v));
     assert!(m.plane_notices().is_empty(), "the pill is a step 3 change");
     let mut w = world();
     let (b, v) = (w.bob, w.vault);
     let m = &mut w.m;
     m.set_level(Level::Advanced);
+    let keep = add_path(m, v, &[w.alice], PathKind::Multisig);
+    set_wait(m, keep, "1000");
     m.set_refuge_classic(v, true);
     add_path(m, v, &[b], PathKind::PrimaryHeir);
     m.remove_person(b);
+    assert!(m.refuge_classic(v), "the refuge keeps a lock");
     assert_eq!(m.plane_notices(), notice);
     m.set_level(Level::Guided);
     assert!(!m.refuge_classic(v));
@@ -2083,17 +2124,21 @@ template wsh(pk(@0))\nslots none\nname Vault";
     assert_eq!(m.shapes_text(G4_TIP).trim_end_matches('\n'), want);
     // Advanced's Slot table: classic writes `slots classic`.
     m.set_level(Level::Advanced);
+    // A2: a refuge with no lock cannot be classic; one with a lock can.
     m.set_refuge_classic(r4, true);
-    assert!(m.refuge_classic(r4) && !m.refuge_classic(r1));
+    assert!(!m.refuge_classic(r4), "r4 has no lock");
+    m.set_refuge_classic(r1, true);
+    assert!(m.refuge_classic(r1) && !m.refuge_classic(r4));
     let text = m.shapes_text(G4_TIP);
-    assert!(text.contains("slots classic\nname Vault"));
+    assert!(text.contains("slots classic\ndelta-blocks 52560\nname Everyday"));
     assert_eq!(text.matches("slots classic").count(), 1);
     // Advanced to Guided and back: the Slot table is none (architect
     // s4-build-choices-4 Q3.2). The switch clearing a Minted card cannot be seen yet: a
     // Build my own model has no seat to key until step 4 is built (round h report).
     let (mut m, a) = alice_only();
     let v = m.add_refuge(Band::Vault).unwrap();
-    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let lp = add_path(&mut m, v, &[a], PathKind::Multisig);
+    set_wait(&mut m, lp, "1000");
     letters(&mut m, &[(creator_seed(a), 'B')]);
     m.set_level(Level::Advanced);
     m.set_refuge_classic(v, true);
@@ -2972,7 +3017,7 @@ fn gate_limit_legs() {
     assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
     let last = person(&mut m, "C15", &[Role::Cosigner]);
     add_path(&mut m, v, &[last], PathKind::Multisig);
-    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2.";
+    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -2983,7 +3028,27 @@ fn gate_limit_legs() {
     set_wait(&mut m, em, "61215");
     let items = m.refuges_gate_items();
     assert!(
-        items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2, or remove every emergency key path."),
+        items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer."),
+        "{items:?}"
+    );
+    // A12: the emergency key remedy only at 17 seeds, with the Creator's emergency key.
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for i in 0..14 {
+        let c = person(&mut m, &format!("E{i}"), &[Role::Cosigner]);
+        add_path(&mut m, v, &[c], PathKind::Multisig);
+    }
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    set_wait(&mut m, em, "61215");
+    assert_eq!(m.build_seeds().len(), 16);
+    assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
+    let last = person(&mut m, "E14", &[Role::Cosigner]);
+    add_path(&mut m, v, &[last], PathKind::Multisig);
+    assert_eq!(m.build_seeds().len(), 17);
+    let items = m.refuges_gate_items();
+    assert!(
+        items.iter().any(|i| i.n == 10 && i.text == "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer, or remove every emergency key path."),
         "{items:?}"
     );
     // Item 13: row S4-M22's refuge (33 seats) and not row S4-M22b's (32), nor two
@@ -3023,7 +3088,7 @@ fn gate_limit_legs() {
     let it = item13(&m).expect("33 seats");
     assert_eq!(
         it.text,
-        "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2."
+        "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
     );
     assert!(it.refuge.is_none());
     placed(&m, 13);
@@ -3043,8 +3108,11 @@ fn gate_limit_legs() {
     let (mut m, a) = alice_only();
     let e1 = m.add_refuge(Band::Everyday).unwrap();
     let e2 = m.add_refuge(Band::Everyday).unwrap();
-    add_path(&mut m, e1, &[a], PathKind::Multisig);
-    add_path(&mut m, e2, &[a], PathKind::Multisig);
+    // Each has a lock, so classic can be chosen (A2).
+    let p1 = add_path(&mut m, e1, &[a], PathKind::Multisig);
+    set_wait(&mut m, p1, "1000");
+    let p2 = add_path(&mut m, e2, &[a], PathKind::Multisig);
+    set_wait(&mut m, p2, "1000");
     placed(&m, 11);
     let name1 = m.refuge_name(e1);
     let name2 = m.refuge_name(e2);
@@ -3117,8 +3185,9 @@ fn s4p_page_intros_and_statuses() {
     let (alice, bob, carol, dan, v) = (w.alice, w.bob, w.carol, w.dan, w.vault);
     let m = &mut w.m;
     assert!(
-        m.page_intro(2)
-            .starts_with("Add everyone who will hold a key, starting with yourself")
+        m.page_intro(2).starts_with(
+            "Add everyone who will hold a key or be an executor, starting with yourself"
+        )
     );
     assert!(
         m.page_intro(3)
@@ -3462,7 +3531,7 @@ fn mint_now(m: &mut CreateModel, api: &dyn CreateApi) {
 #[test]
 fn s4_secondary_date_mint_refusal() {
     let now = 1_788_264_000;
-    const TEXT: &str = "Spending path 2 of Vault: its date must be at least 455 days after the current block's time. Pick a later date at step 3.";
+    const TEXT: &str = "Spending path 2 of Vault: its date must be at least 456 days after the current block's time. Pick a later date at step 3.";
     let run = |median: u64| {
         let mut m = bmo();
         m.set_now(now);
@@ -4288,10 +4357,11 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     let mut m = CreateModel::new();
     assert!(m.choose_build_my_own());
     let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
-    // Intros of steps 1, 4 and 6 are today's steps 1, 3 and 5.
+    // Intros of steps 1 and 4 are today's steps 1 and 3; step 6's is S6-T2 (S6-2).
     assert_eq!(m.page_intro(1), preset.page_intro(1));
     assert_eq!(m.page_intro(4), preset.page_intro(3));
-    assert_eq!(m.page_intro(6), preset.page_intro(5));
+    assert_eq!(m.page_intro(6), S6_T2);
+    assert_ne!(m.page_intro(6), preset.page_intro(5));
     assert!(
         !m.page_intro(1).is_empty() && !m.page_intro(4).is_empty() && !m.page_intro(6).is_empty()
     );
@@ -4385,7 +4455,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     let p = bar.primary.unwrap();
     assert_eq!(
         (p.label.as_str(), p.opens),
-        ("Continue to Plate plan", Some(6))
+        ("Continue to Backup kits", Some(6))
     );
     assert!(p.enabled);
     assert_eq!(bar.mint_secondary.unwrap().label, "Mint");
@@ -5272,7 +5342,7 @@ fn s5p_too_many_seeds() {
     let h2 = person(&mut m, "H2", &[Role::Heir]);
     add_path(&mut m, v, &[h2], PathKind::SecondaryHeir);
     assert_eq!(m.build_seeds().len(), 17);
-    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2.";
+    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -5720,4 +5790,1038 @@ fn s5p_no_bitbox_line() {
         assert!(b.record.is_some());
         assert!(!format!("{b:?}").contains("BitBox02"), "{b:?}");
     }
+}
+
+// ---- Preset G2: the S4 Minors (PM-13 A2, A15) ---------------------------------
+
+#[test]
+fn pm_s4_classic_needs_lock() {
+    const A2: &str =
+        "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    m.set_level(Level::Advanced);
+    // A refuge with no path, then one whose only path has neither box ticked.
+    assert_eq!(m.refuge_classic_reason(v), Some(A2));
+    assert_eq!(refugium_view::create::menu::CLASSIC_NEEDS_LOCK, A2);
+    let p = add_path(&mut m, v, &[a], PathKind::Multisig);
+    assert_eq!(m.refuge_classic_reason(v), Some(A2));
+    // A click on the disabled pill is ignored.
+    m.set_refuge_classic(v, true);
+    assert!(!m.refuge_classic(v));
+    // An unknown refuge has no reason.
+    let gone = m.add_refuge(Band::Middle).unwrap();
+    m.remove_refuge(gone);
+    assert_eq!(m.refuge_classic_reason(gone), None);
+    // Ticking a wait box enables it, whatever the field holds.
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "");
+    assert_eq!(m.refuge_classic_reason(v), None);
+    m.set_refuge_classic(v, true);
+    assert!(m.refuge_classic(v));
+    // Switching Waits counted in, or emptying the wait field, keeps classic.
+    m.set_path_unit(p, Unit::Days);
+    assert!(m.refuge_classic(v));
+    m.set_field(p, Field::Wait, "30");
+    m.set_field(p, Field::Wait, "");
+    assert!(m.refuge_classic(v));
+    // Unticking the last box makes the pill none, a step 3 change.
+    m.set_wait_on(p, false);
+    assert_eq!(m.refuge_classic_reason(v), Some(A2));
+    assert!(!m.refuge_classic(v));
+    assert!(m.plane_notices().is_empty());
+    // A Not before counts; so does a Decaying multisig, a Primary heir and a Secondary heir.
+    m.set_nb_on(p, true);
+    assert_eq!(m.refuge_classic_reason(v), None);
+    m.set_nb_on(p, false);
+    for kind in [
+        PathKind::PrimaryHeir,
+        PathKind::SecondaryHeir,
+        PathKind::Decaying,
+    ] {
+        let h = person(&mut m, "Hal", &[Role::Heir, Role::Cosigner]);
+        let r = m.add_refuge(Band::Everyday).unwrap();
+        let who: Vec<RowId> = if kind == PathKind::Decaying {
+            vec![a, h]
+        } else {
+            vec![h]
+        };
+        add_path(&mut m, r, &who, kind);
+        assert_eq!(m.refuge_classic_reason(r), None, "{kind:?}");
+    }
+    // Removing the last lock's path, and a person who held it, also makes it none.
+    let (mut m, a) = alice_only();
+    let h = person(&mut m, "Hal", &[Role::Heir]);
+    let r = m.add_refuge(Band::Vault).unwrap();
+    m.set_level(Level::Advanced);
+    add_path(&mut m, r, &[a], PathKind::Multisig);
+    let hp = add_path(&mut m, r, &[h], PathKind::PrimaryHeir);
+    m.set_refuge_classic(r, true);
+    assert!(m.refuge_classic(r));
+    m.remove_path(hp);
+    assert!(!m.refuge_classic(r));
+    let hp = add_path(&mut m, r, &[h], PathKind::PrimaryHeir);
+    m.set_refuge_classic(r, true);
+    assert!(m.refuge_classic(r));
+    m.remove_person(h);
+    assert!(!m.refuge_classic(r));
+    let _ = hp;
+    assert!(!m.shapes_text(G4_TIP).contains("slots classic"));
+}
+
+#[test]
+fn pm_s4_picker_reason_lines() {
+    let mut w = world();
+    let (a, b) = (w.alice, w.bob);
+    let m = &mut w.m;
+    m.open_picker(w.vault);
+    assert_eq!(
+        m.picker_reason_lines(),
+        [
+            "Primary heir and Secondary heir: Tick one person, an heir.",
+            "Multisig: Tick at least one person.",
+            "Decaying multisig: Tick at least two people.",
+            "Emergency key: For you alone: tick only Alice.",
+        ]
+    );
+    m.picker_tick(b, true);
+    assert_eq!(
+        m.picker_reason_lines(),
+        [
+            "Decaying multisig: Tick at least two people.",
+            "Emergency key: For you alone: tick only Alice.",
+        ]
+    );
+    assert_eq!(m.picker_pill_reason(PathKind::PrimaryHeir).as_deref(), None);
+    m.picker_tick(b, false);
+    assert_eq!(
+        m.picker_pill_reason(PathKind::PrimaryHeir).as_deref(),
+        Some("Tick one person, an heir.")
+    );
+    let _ = a;
+}
+
+// ---- S6: backup kits (Build my own's step 6) ---------------------------------------
+
+/// Row S6-M01's setup (`m15d()`'s) without `m15d()`'s `set_person_heir_card` call: Bob's
+/// Heir mode is never touched. Letters B, M, F, G.
+fn m15d_untouched() -> (CreateModel, RowId, RowId, RowId) {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner, Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Helper]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    let pr = add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    set_wait(&mut m, em, "61215");
+    set_wait(&mut m, pr, "26280");
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(b), 'M'),
+            (emerg(a), 'F'),
+            (heir_seed(b), 'G'),
+        ],
+    );
+    (m, a, b, c)
+}
+
+/// Row S6-M04's setup: Alice Creator (B), Bob and Carol Co-signers (M, G) on a Decaying
+/// multisig that falls to 1 of 3 after 52,560 blocks.
+fn m04() -> CreateModel {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &[a, b, c], PathKind::Decaying);
+    m.set_path_keys(p, 2);
+    m.set_path_keys_after(p, 1);
+    m.set_field(p, Field::DecayWait, "52560");
+    assert_eq!(m.field_refusal(p, Field::DecayWait), None);
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(b), 'M'),
+            (cosigner_seed(c), 'G'),
+        ],
+    );
+    m
+}
+
+/// Whether the panel holds the line `want` (outer spaces removed).
+fn has_line(m: &CreateModel, want: &str) -> bool {
+    panel_lines(m).iter().any(|l| l == want)
+}
+
+const SEALED_BAG: &str = "sealed in a tamper-evident bag";
+
+#[test]
+fn s6_sealing_follows_heir() {
+    // Bob's Heir row is never touched: it sends `heir-card cosigner1=sealed` and the
+    // Heir kit holds the bag.
+    let (mut m, _a, b, _c) = m15d_untouched();
+    assert_eq!(m.person_heir_card(b), HeirCard::Sealed);
+    assert!(
+        m.mint_request(G4_TIP)
+            .heir_card
+            .contains(&"cosigner1=sealed".to_owned()),
+        "{:?}",
+        m.mint_request(G4_TIP).heir_card
+    );
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    assert!(has_line(&m, "kit cosigner1 (heir):"));
+    assert!(panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
+    let s = m.step5().expect("Minted");
+    let heir = s
+        .cards
+        .iter()
+        .find(|c| c.notes[0] == "kit cosigner1 (heir):")
+        .expect("Bob's Heir kit");
+    assert!(heir.sealed, "Bob's Heir kit holds the bag");
+    let cosigner = s
+        .cards
+        .iter()
+        .find(|c| c.notes[0] == "kit cosigner1 (co-signer):")
+        .expect("Bob's Co-signer kit");
+    assert!(!cosigner.sealed);
+    // A Co-signer on a Decaying multisig (row S6-M04) gets no bag.
+    let mut m = m04();
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    assert!(has_line(&m, "kit cosigner1 (co-signer):"));
+    assert!(has_line(&m, "kit cosigner2 (co-signer):"));
+    let s = m.step5().expect("Minted");
+    assert!(s.cards.iter().all(|c| !c.sealed), "no kit is sealed");
+    assert!(
+        s.cards
+            .iter()
+            .all(|c| !c.notes.iter().any(|l| l.contains(SEALED_BAG))),
+        "no line holds the bag"
+    );
+    assert!(!panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
+}
+
+const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
+
+#[test]
+fn s6_page_title_intro() {
+    let preset = CreateModel::new();
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    // Build my own: step 6's page title and intro are S6-T1 and S6-T2.
+    assert_eq!(m.page_title(6), "Backup kits");
+    assert_eq!(m.page_intro(6), S6_T2);
+    // Plan leg (a): the rails. Build my own's sixth title is "Backup kits", the Preset's fifth
+    // is "Plate plan".
+    assert_eq!(m.rail()[5].title, "Backup kits");
+    assert_eq!(preset.rail()[4].title, "Plate plan");
+    // The Preset entry keeps today's page title and intro.
+    assert_eq!(preset.page_title(5), "What each kit gets");
+    assert_eq!(
+        preset.page_intro(5),
+        "Each person gets a kit. These are the plates to engrave for each kit, and its notes. \
+         Refugium does not engrave in this version."
+    );
+    // Plan leg (b): the kicker stays "STEP VI OF X".
+    assert_eq!(m.kicker(6), "STEP VI OF X");
+    assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
+}
+
+/// The kit lines of the Minted card's panel, as step 6 reads them (indents kept).
+fn kit_lines(m: &CreateModel) -> Vec<String> {
+    let all: Vec<String> = m
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    let s = all.iter().position(|l| l.starts_with("kit ")).unwrap();
+    let e = all
+        .iter()
+        .position(|l| l == "closing checklist:")
+        .unwrap_or(all.len());
+    all[s..e].to_vec()
+}
+
+/// Row S6-M09's setup (F-M09): Alice Creator B; Bob Heir M with his card kept by Carol;
+/// Carol Heir G, Sealed, and Executor; both heirs on 26,280-block paths.
+fn m09() -> CreateModel {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir, Role::Helper]);
+    m.set_person_heir_card(b, HeirCard::Executor(Some(c)));
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let pb = add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    let pc = add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+    set_wait(&mut m, pb, "26280");
+    set_wait(&mut m, pc, "26280");
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (heir_seed(b), 'M'),
+            (heir_seed(c), 'G'),
+        ],
+    );
+    m
+}
+
+fn minted_cards(mut m: CreateModel) -> (CreateModel, Vec<refugium_view::create::kits::KitCard>) {
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let cards = m.step5().expect("Minted").cards;
+    (m, cards)
+}
+
+#[test]
+fn s6_two_kit_titles() {
+    use refugium_view::create::kits::{KitContext, read};
+    // F-M01: the model is the row's.
+    let (m, ..) = m15d();
+    let (m, cards) = minted_cards(m);
+    for h in [
+        "kit creator (creator):",
+        "kit cosigner1 (co-signer):",
+        "kit cosigner1 (heir):",
+        "card: none (the card and the mk1 plates are with executor helper1)",
+        "kit helper1 (helper):",
+    ] {
+        assert!(has_line(&m, h), "{h}");
+    }
+    let titles: Vec<&str> = cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit (Co-signer)",
+            "Bob's kit (Heir)",
+            "Carol's kit"
+        ]
+    );
+    // Plan leg (a): the role line under a two-kit person's title is unchanged.
+    assert_eq!(cards[1].role_line, "Co-signer · cosigner1 in mr's text");
+    assert_eq!(cards[2].role_line, "Heir · cosigner1 in mr's text");
+    // mr's header word, and whether the person has more than one kit.
+    let roles: Vec<(&str, bool)> = cards.iter().map(|c| (c.role.as_str(), c.multi)).collect();
+    assert_eq!(
+        roles,
+        [
+            ("creator", false),
+            ("co-signer", true),
+            ("heir", true),
+            ("helper", false)
+        ]
+    );
+    // The Executor has one kit: Bob's Heir no-card line is today's.
+    assert_eq!(
+        cards[2].no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Carol's kit.")
+    );
+    // Bob only Heir (one kit): "Bob's kit".
+    let ex = example();
+    let (_m, cards) = minted_cards(ex.m);
+    assert_eq!(cards[1].title, "Bob's kit");
+    assert_eq!(cards[1].role, "heir");
+    assert!(!cards[1].multi);
+    // F-M09: Carol is Heir and Executor, so her two cards carry the role.
+    let (m, cards) = minted_cards(m09());
+    for h in [
+        "kit heir1 (heir):",
+        "card: none (the card and the mk1 plates are with executor heir2)",
+        "kit heir2 (heir):",
+        "kit heir2 (helper):",
+    ] {
+        assert!(has_line(&m, h), "{h}");
+    }
+    let titles: Vec<&str> = cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit",
+            "Carol's kit (Heir)",
+            "Carol's kit (Executor)"
+        ]
+    );
+    assert_eq!(
+        cards[1].no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Carol's kit (Executor).")
+    );
+    // A plain card stays "Kit" (its header's token is no row's), with its role set.
+    let ctx = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        seat_names: vec!["Alice's seed".into()],
+        seat_letters: vec![Some('B')],
+    };
+    let lines: Vec<String> = [
+        "kit heir1 (heir):",
+        "  ms1 plates: seed G",
+        "kit heir1 (co-signer):",
+        "  ms1 plates: seed M",
+    ]
+    .iter()
+    .map(|l| (*l).to_owned())
+    .collect();
+    let k = read(&lines, &ctx);
+    let got: Vec<(&str, &str, bool, bool)> = k
+        .cards
+        .iter()
+        .map(|c| (c.title.as_str(), c.role.as_str(), c.multi, c.plain))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Kit", "heir", true, true),
+            ("Kit", "co-signer", true, true)
+        ]
+    );
+}
+
+#[test]
+fn s6_executor_kit_plain() {
+    use refugium_view::create::kits::{KitCard, KitContext, read};
+    let (m, ..) = m15d();
+    let (m, _) = minted_cards(m);
+    let ctx = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Alice".to_owned()),
+            ("cosigner1".to_owned(), "Bob".to_owned()),
+            ("helper1".to_owned(), "Carol".to_owned()),
+        ],
+        seat_names: vec![
+            "Alice's seed".into(),
+            "Bob's seed".into(),
+            "Alice's emergency key".into(),
+            "Bob's seed".into(),
+        ],
+        seat_letters: vec![Some('B'), Some('M'), Some('F'), Some('G')],
+    };
+    let real = kit_lines(&m);
+    let mk = "  mk1 plates: seats @0, @1, @2, @3";
+    assert!(real.iter().any(|l| l == mk), "{real:?}");
+    let card = |cards: &[KitCard], head: &str| -> KitCard {
+        cards
+            .iter()
+            .find(|c| c.notes[0] == head)
+            .unwrap_or_else(|| panic!("no card {head}"))
+            .clone()
+    };
+    // The helper1 kit names seat @7 (no such seat): it is plain, and so is Bob's Heir card.
+    let bad: Vec<String> = real
+        .iter()
+        .map(|l| {
+            if l == mk {
+                "  mk1 plates: seats @0, @1, @2, @7".to_owned()
+            } else {
+                l.clone()
+            }
+        })
+        .collect();
+    let k = read(&bad, &ctx);
+    let carol = card(&k.cards, "kit helper1 (helper):");
+    let bob = card(&k.cards, "kit cosigner1 (heir):");
+    assert!(
+        bob.plain && bob.title == "Kit",
+        "Bob's card reads: {:?}",
+        bob.notes
+    );
+    assert!(carol.plain && carol.title == "Kit", "{:?}", carol.title);
+    assert!(bob.tiles.is_empty() && bob.no_card_line.is_none());
+    assert!(
+        bob.notes.iter().any(|l| l.starts_with("  card: none (")),
+        "{:?}",
+        bob.notes
+    );
+    assert!(!card(&k.cards, "kit creator (creator):").plain);
+    assert!(!card(&k.cards, "kit cosigner1 (co-signer):").plain);
+    assert!(k.total.is_none());
+    // The helper1 kit reads: Bob's Heir card reads, no-card line today's.
+    let k = read(&real, &ctx);
+    let bob = card(&k.cards, "kit cosigner1 (heir):");
+    assert!(!bob.plain, "Bob's card reads: {:?}", bob.notes);
+    assert_eq!(
+        bob.no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Carol's kit.")
+    );
+    assert!(k.total.is_some());
+    // No `(helper)` kit at all: Bob's card is plain.
+    let start = real
+        .iter()
+        .position(|l| l == "kit helper1 (helper):")
+        .unwrap();
+    let end = real[start + 1..]
+        .iter()
+        .position(|l| !l.starts_with("  "))
+        .map_or(real.len(), |i| start + 1 + i);
+    let mut none = real.clone();
+    none.drain(start..end);
+    let k = read(&none, &ctx);
+    assert!(card(&k.cards, "kit cosigner1 (heir):").plain);
+    // A `(heir)` kit of the same token is not the Executor's kit (match on `(helper)` only).
+    let mut wrong = real.clone();
+    wrong[start] = "kit helper1 (heir):".to_owned();
+    let k = read(&wrong, &ctx);
+    assert!(card(&k.cards, "kit cosigner1 (heir):").plain);
+    // F-M09: Carol's Heir card still reads when her Executor card is plain.
+    let (m9, _) = minted_cards(m09());
+    let ctx9 = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Alice".to_owned()),
+            ("heir1".to_owned(), "Bob".to_owned()),
+            ("heir2".to_owned(), "Carol".to_owned()),
+        ],
+        seat_names: vec![
+            "Alice's seed".into(),
+            "Bob's seed".into(),
+            "Carol's seed".into(),
+        ],
+        seat_letters: vec![Some('B'), Some('M'), Some('G')],
+    };
+    let real9 = kit_lines(&m9);
+    let bad9: Vec<String> = real9
+        .iter()
+        .map(|l| {
+            if l == "  mk1 plates: seats @0, @1, @2" {
+                "  mk1 plates: seats @0, @1, @7".to_owned()
+            } else {
+                l.clone()
+            }
+        })
+        .collect();
+    assert_ne!(real9, bad9, "{real9:?}");
+    let k = read(&bad9, &ctx9);
+    assert!(card(&k.cards, "kit heir2 (helper):").plain);
+    assert!(card(&k.cards, "kit heir1 (heir):").plain);
+    let carol_heir = card(&k.cards, "kit heir2 (heir):");
+    assert!(!carol_heir.plain);
+    assert_eq!(carol_heir.title, "Carol's kit (Heir)");
+    assert!(k.total.is_none());
+}
+
+/// S6-T4 with `<E>` and `<M>` put in.
+fn s6_t4(e: char, m: char) -> String {
+    format!(
+        "Keep seed plate {e} in a different place from seed plate {m}; an emergency key kept with your main seed adds no safety."
+    )
+}
+
+#[test]
+fn s6_emergency_plate_line() {
+    use refugium_view::create::kits::{KitContext, read};
+    // F-M01 with letters C (Alice's seed) and K (her emergency key) picked at step 4.
+    let mut ex = example();
+    letters(&mut ex.m, &[(creator_seed(ex.a), 'C'), (emerg(ex.a), 'K')]);
+    let (_m, cards) = minted_cards(ex.m);
+    let line = s6_t4('K', 'C');
+    assert!(line.starts_with("Keep seed plate K in a different place from seed plate C; "));
+    assert_eq!(cards[0].title, "Alice's kit");
+    assert_eq!(
+        cards[0].emergency_line.as_deref(),
+        Some(line.as_str()),
+        "{:?}",
+        cards[0]
+    );
+    // In her spoken description, after the count line.
+    assert!(
+        cards[0]
+            .spoken
+            .ends_with(&format!("{}\n{line}", cards[0].count_line)),
+        "{:?}",
+        cards[0].spoken
+    );
+    // Plan leg (b): none on Bob's or Carol's cards.
+    for c in &cards[1..] {
+        assert_eq!(c.emergency_line, None, "{}", c.title);
+        assert!(!c.spoken.contains("Keep seed plate"), "{}", c.title);
+    }
+    // F-M01's own letters (B, F).
+    let ex = example();
+    let (_m, cards) = minted_cards(ex.m);
+    assert_eq!(cards[0].emergency_line, Some(s6_t4('F', 'B')));
+    // None with no emergency key.
+    let (m, a) = alice_only();
+    let mut m = m;
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    let (_m, cards) = minted_cards(m);
+    assert_eq!(cards[0].title, "Alice's kit");
+    assert_eq!(cards[0].emergency_line, None);
+    assert!(!cards[0].spoken.contains("Keep seed plate"));
+    // None when Alice's only seed is the emergency key (S6-M08).
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Emergency);
+    add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    letters(&mut m, &[(emerg(a), 'F'), (heir_seed(b), 'G')]);
+    let (m, cards) = minted_cards(m);
+    assert!(has_line(&m, "ms1 plates: seed F"), "{:?}", kit_lines(&m));
+    assert_eq!(cards[0].emergency_line, None);
+    // Plan leg (a): a plain Creator card (mr's lines only) shows no such line.
+    let ctx = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        seat_names: vec!["Alice's seed".into()],
+        seat_letters: vec![Some('B')],
+    };
+    let lines: Vec<String> = ["kit creator (creator):", "  ms1 plates: seed B, seed F"]
+        .iter()
+        .map(|l| (*l).to_owned())
+        .collect();
+    let k = read(&lines, &ctx);
+    assert!(k.cards[0].plain);
+    assert_eq!(k.cards[0].emergency_line, None);
+    // Mutation-gate legs (S6-4 "when, and only when, that kit's `ms1 plates:` line lists
+    // both `seed <E>` and `seed <M>`" and "It shows on no other kit"): mr's lines edited
+    // through a `CreateApi` that runs the real call.
+    let (_m, cards) = minted_with(example().m, |out| {
+        edit_creator_ms1(out, "  ms1 plates: seed B");
+    });
+    assert_eq!(cards[0].title, "Alice's kit");
+    assert_eq!(
+        cards[0].emergency_line, None,
+        "only the main seed's plate is listed"
+    );
+    assert!(!cards[0].spoken.contains("Keep seed plate"));
+    let (_m, cards) = minted_with(example().m, |out| {
+        edit_creator_ms1(out, "  ms1 plates: seed G");
+    });
+    assert_eq!(
+        cards[0].emergency_line, None,
+        "neither of the Creator's seed plates is listed"
+    );
+    // An earlier non-plain kit of the Creator's token and another role takes no line; the
+    // Creator's own kit still does.
+    let (_m, cards) = minted_with(example().m, |out| {
+        let at = out
+            .iter()
+            .position(|l| l == "kit creator (creator):")
+            .unwrap();
+        for (i, l) in [
+            "kit creator (co-signer):",
+            "  ms1 plates: seed B, seed F",
+            "  mk1 plates: seats @0",
+        ]
+        .iter()
+        .enumerate()
+        {
+            out.insert(at + i, (*l).to_owned());
+        }
+    });
+    let other = cards
+        .iter()
+        .find(|c| c.token == "creator" && c.role == "co-signer")
+        .expect("the inserted kit reads");
+    assert!(!other.plain, "{other:?}");
+    assert_eq!(other.emergency_line, None);
+    let own = cards
+        .iter()
+        .find(|c| c.token == "creator" && c.role == "creator")
+        .expect("the Creator's kit");
+    assert_eq!(own.emergency_line, Some(s6_t4('F', 'B')));
+}
+
+/// Replace the Creator's kit's `ms1 plates:` line in mr's output lines.
+fn edit_creator_ms1(out: &mut [String], with: &str) {
+    let at = out
+        .iter()
+        .position(|l| l == "kit creator (creator):")
+        .unwrap();
+    let i = (at..out.len())
+        .find(|i| out[*i].starts_with("  ms1 plates:"))
+        .unwrap();
+    out[i] = with.to_owned();
+}
+
+/// The real `api::create`, its stdout lines edited by `f`.
+struct Edited<F: Fn(&mut Vec<String>) + Send + Sync>(F);
+
+impl<F: Fn(&mut Vec<String>) + Send + Sync> CreateApi for Edited<F> {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: mr_api::Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut o = mr_api::create(req, network, io);
+        (self.0)(&mut o.report.out);
+        o
+    }
+}
+
+fn minted_with<F: Fn(&mut Vec<String>) + Send + Sync>(
+    mut m: CreateModel,
+    f: F,
+) -> (CreateModel, Vec<refugium_view::create::kits::KitCard>) {
+    ready(&mut m);
+    mint_now(&mut m, &Edited(f));
+    let cards = m.step5().expect("Minted").cards;
+    (m, cards)
+}
+
+const S6_T8: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
+
+#[test]
+fn s6_closing_line() {
+    // Build my own's step 6 (Minted) shows S6-T8, once, after the end note.
+    let (m, ..) = m15d();
+    assert!(m.step5().is_none(), "no step 6 data before Mint");
+    let (m, _) = minted_cards(m);
+    let s = m.step5().expect("Minted");
+    assert_eq!(s.closing_line, Some(S6_T8));
+    assert!(s.end_note.starts_with("Create ends here in this version"));
+    assert!(!s.other_lines.iter().any(|l| l.contains("offline computer")));
+    // Plan leg: the Preset entry's step 5 data has no closing line.
+    let mut p = CreateModel::new();
+    assert!(p.choose_preset("owner-heir"));
+    let a = p.participants()[0];
+    p.tick_row_role(a, Role::Creator, true);
+    p.set_name(a, "Ann");
+    p.toggle_kit_letter(a, Role::Creator, 'B');
+    let b = p.add_participant();
+    p.tick_row_role(b, Role::Heir, true);
+    p.set_name(b, "Ben");
+    p.toggle_kit_letter(b, Role::Heir, 'P');
+    assert!(p.choose_seat_seed(0, 'B'));
+    assert!(p.choose_seat_seed(1, 'P'));
+    ready(&mut p);
+    mint_now(&mut p, &RealApi);
+    let s = p.step5().expect("the Preset entry is Minted");
+    assert_eq!(s.closing_line, None);
+}
+
+/// A scratch directory under the test target directory.
+fn s6_scratch(name: &str) -> std::path::PathBuf {
+    let d = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("create_menu_s6")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+const SAVED_WHOLE: &str = "Saved. Save again…";
+
+/// The whole-file Save's label on the bar of step `step`.
+fn bar_label(m: &CreateModel, node: &Node, step: u8) -> (String, bool) {
+    let mut m = m.clone();
+    assert!(m.open_step(step), "step {step} opens");
+    let p = m.action_bar(node).primary.expect("Save is the primary");
+    (p.label, p.enabled)
+}
+
+#[test]
+fn s6_whole_save_saved_state() {
+    use refugium_view::create::{Consent, SaveResult};
+    let home = s6_scratch("whole");
+    let (m, ..) = m15d();
+    let (mut m, _) = minted_cards(m);
+    let (mut node, sc) = connected(324_700);
+    // Before the first save: today's label.
+    assert_eq!(m.save_label(), "Save as text file…");
+    assert_eq!(
+        bar_label(&m, &node, 6),
+        ("Save as text file…".to_owned(), true)
+    );
+    // A save that fails leaves the label as it was.
+    let bad = home.join("no-such-dir").join("kit.txt");
+    assert!(matches!(m.save(&bad, false), SaveResult::Failed(_)));
+    assert_eq!(m.save_label(), "Save as text file…");
+    assert_eq!(m.saved_to(), None);
+    // The first save.
+    let p1 = home.join("one.txt");
+    assert_eq!(m.save(&p1, false), SaveResult::Saved);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    assert_eq!(bar_label(&m, &node, 6), (SAVED_WHOLE.to_owned(), true));
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p1.display())));
+    // (b) A second save to a new path replaces the path; the label stays.
+    let p2 = home.join("two.txt");
+    assert_eq!(m.save(&p2, false), SaveResult::Saved);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p2.display())));
+    // A Mint that gives the same card keeps the saved state.
+    mint_now(&mut m, &RealApi);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p2.display())));
+    // A change clears the card, and the saved state with it.
+    let a = m.people()[0];
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+    assert_eq!(m.save_label(), "Save as text file…");
+    // (a) A consent the card was minted under, unticked after a save: disabled with today's
+    // reason, and the saved label stays.
+    let (m, ..) = m15d();
+    let (mut m, _) = minted_cards(m);
+    let c = Consent::SameSeed;
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(NOW, 324_700, u64::from(TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    big(|| m.tick_consent(c, &mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    assert!(m.minted().is_some(), "{:?}", m.job_text());
+    let p3 = home.join("three.txt");
+    assert_eq!(m.save(&p3, false), SaveResult::Saved);
+    m.untick_consent(c);
+    let (label, enabled) = bar_label(&m, &node, 6);
+    assert_eq!((label.as_str(), enabled), (SAVED_WHOLE, false));
+    assert!(m.save_gate().reason.is_some());
+    assert_eq!(m.save(&home.join("four.txt"), false), SaveResult::Waits);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    // The Preset entry keeps today's label after a save.
+    let mut p = CreateModel::new();
+    assert!(p.choose_preset("owner-heir"));
+    let a = p.participants()[0];
+    p.tick_row_role(a, Role::Creator, true);
+    p.set_name(a, "Ann");
+    p.toggle_kit_letter(a, Role::Creator, 'B');
+    let b = p.add_participant();
+    p.tick_row_role(b, Role::Heir, true);
+    p.set_name(b, "Ben");
+    p.toggle_kit_letter(b, Role::Heir, 'P');
+    assert!(p.choose_seat_seed(0, 'B'));
+    assert!(p.choose_seat_seed(1, 'P'));
+    ready(&mut p);
+    mint_now(&mut p, &RealApi);
+    assert_eq!(p.save(&home.join("preset.txt"), false), SaveResult::Saved);
+    assert_eq!(p.save_label(), "Save as text file…");
+    assert_eq!(
+        bar_label(&p, &node, 5),
+        ("Save as text file…".to_owned(), true)
+    );
+}
+
+const SAVE_KIT: &str = "Save this kit's notes";
+const SAVED_KIT: &str = "Saved. Save again";
+
+#[test]
+fn s6_kit_save_writes_notes() {
+    use refugium_view::create::{Consent, SaveResult};
+    let home = s6_scratch("kit");
+    let (m, ..) = m15d();
+    let (mut m, cards) = minted_cards(m);
+    let set = m.minted().unwrap().set_id.clone();
+    let titles: Vec<&str> = cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit (Co-signer)",
+            "Bob's kit (Heir)",
+            "Carol's kit"
+        ]
+    );
+    // (a) The starting path: the token, and the role as the header prints it for a person
+    // with more than one kit.
+    let start = |m: &CreateModel, i: usize| m.kit_save_dialog_path(&home, i).unwrap();
+    assert_eq!(
+        start(&m, 0),
+        home.join(format!("kit-notes-{set}-creator.txt"))
+    );
+    assert_eq!(
+        start(&m, 1),
+        home.join(format!("kit-notes-{set}-cosigner1-co-signer.txt"))
+    );
+    assert_eq!(
+        start(&m, 2),
+        home.join(format!("kit-notes-{set}-cosigner1-heir.txt"))
+    );
+    assert_eq!(
+        start(&m, 3),
+        home.join(format!("kit-notes-{set}-helper1.txt"))
+    );
+    assert_eq!(m.kit_save_dialog_path(&home, 4), None);
+    // (e) The text is the notes: the kit's lines then the later lines, each ended by a line break.
+    for (i, c) in cards.iter().enumerate() {
+        let want: String = c.notes.iter().map(|l| format!("{l}\n")).collect();
+        assert_eq!(m.kit_save_text(i), Some(want), "{}", c.title);
+    }
+    assert!(m.kit_save_text(1).unwrap().ends_with('\n'));
+    // Before any save: every card reads "Save this kit's notes", with no "Saved to" line.
+    for i in 0..4 {
+        assert_eq!(m.kit_save_label(i), SAVE_KIT, "{i}");
+        assert_eq!(m.kit_saved_to(i), None, "{i}");
+    }
+    // (c) A write that fails: the failure text, the label stays, no "Saved to" line.
+    let bad = home.join("no-such-dir").join("k.txt");
+    assert_eq!(
+        m.save_kit(1, &bad, false),
+        SaveResult::Failed(format!(
+            "Refugium could not write {}: {}.",
+            bad.display(),
+            std::fs::write(&bad, b"").unwrap_err()
+        ))
+    );
+    assert_eq!(m.kit_save_label(1), SAVE_KIT);
+    assert_eq!(m.kit_saved_to(1), None);
+    // (b) Saving Bob's Co-signer kit leaves his Heir kit alone.
+    let p1 = home.join("cosigner.txt");
+    assert_eq!(m.save_kit(1, &p1, false), SaveResult::Saved);
+    assert_eq!(
+        std::fs::read_to_string(&p1).unwrap(),
+        m.kit_save_text(1).unwrap()
+    );
+    assert_eq!(m.kit_save_label(1), SAVED_KIT);
+    assert_eq!(
+        m.kit_saved_to(1),
+        Some(format!("Saved to {}.", p1.display()))
+    );
+    for i in [0, 2, 3] {
+        assert_eq!(m.kit_save_label(i), SAVE_KIT, "{i}");
+        assert_eq!(m.kit_saved_to(i), None, "{i}");
+    }
+    // A per-kit save does not save the card: the whole-file state is as it was.
+    assert_eq!(m.save_label(), "Save as text file…");
+    assert_eq!(m.saved_to(), None);
+    assert!(m.needs_close_question());
+    // (d) An existing path asks the replace question and writes nothing; with replace it writes.
+    std::fs::write(&p1, "older").unwrap();
+    assert_eq!(m.save_kit(1, &p1, false), SaveResult::AskReplace);
+    assert_eq!(std::fs::read_to_string(&p1).unwrap(), "older");
+    assert_eq!(m.save_kit(1, &p1, true), SaveResult::Saved);
+    assert_eq!(
+        std::fs::read_to_string(&p1).unwrap(),
+        m.kit_save_text(1).unwrap()
+    );
+    // A later save replaces the path; the label stays.
+    let p2 = home.join("cosigner2.txt");
+    assert_eq!(m.save_kit(1, &p2, false), SaveResult::Saved);
+    assert_eq!(
+        m.kit_saved_to(1),
+        Some(format!("Saved to {}.", p2.display()))
+    );
+    // No such card.
+    assert_eq!(
+        m.save_kit(9, &home.join("x.txt"), false),
+        SaveResult::NothingToSave
+    );
+    // A Mint that gives the same card keeps each kit's state; a change clears them.
+    mint_now(&mut m, &RealApi);
+    assert_eq!(m.kit_save_label(1), SAVED_KIT);
+    assert_eq!(
+        m.kit_saved_to(1),
+        Some(format!("Saved to {}.", p2.display()))
+    );
+    let a = m.people()[0];
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+    assert_eq!(m.kit_save_label(1), SAVE_KIT);
+    assert_eq!(m.kit_saved_to(1), None);
+    // The gate is the whole-file Save's: a consent the card was minted under, unticked.
+    let (m2, ..) = m15d();
+    let (mut m2, _) = minted_cards(m2);
+    let (mut node, sc) = connected(324_700);
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(NOW, 324_700, u64::from(TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    big(|| {
+        m2.tick_consent(
+            Consent::SameSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m2.minted().is_some(), "{:?}", m2.job_text());
+    assert_eq!(
+        m2.save_kit(0, &home.join("g.txt"), false),
+        SaveResult::Saved
+    );
+    m2.untick_consent(Consent::SameSeed);
+    assert_eq!(m2.kit_save_gate(), m2.save_gate());
+    assert!(!m2.kit_save_gate().enabled);
+    assert_eq!(
+        m2.save_kit(0, &home.join("h.txt"), false),
+        SaveResult::Waits
+    );
+    assert!(!home.join("h.txt").exists());
+    assert_eq!(m2.kit_save_label(0), SAVED_KIT, "the saved label stays");
+}
+
+#[test]
+fn s6_creator_only_kit_save_holds_extra_plates() {
+    // S6-6 (S6-E11): on a Creator-only set mr mints extra plates stored with the
+    // creator's copy of a seed; the Creator's kit notes (shown and saved) hold mr's
+    // extra-plate lines, in mr's order, and "Show mr's other plate lines" no longer does.
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    set_wait(&mut m, em, "61215");
+    letters(&mut m, &[(creator_seed(a), 'B'), (emerg(a), 'F')]);
+    let (m, _) = minted_cards(m);
+    let text = m.kit_save_text(0).expect("Alice's kit");
+    let want = [
+        "extra plate, set ",
+        "extra mk1 plate for seat @0 (seed B): store it with the creator's copy of seed F's ms1 plate",
+        "extra plate, set ",
+        "extra mk1 plate for seat @1 (seed F): store it with the creator's copy of seed B's ms1 plate",
+        "for seed B: run `mr verify",
+        "for seed F: run `mr verify",
+        "extra plate for seat @0: `mk encode",
+        "extra plate for seat @1: `mk encode",
+    ];
+    let lines: Vec<&str> = text.lines().collect();
+    let mut at = 0;
+    for w in want {
+        let i = lines[at..]
+            .iter()
+            .position(|l| l.starts_with(w))
+            .unwrap_or_else(|| panic!("Alice's kit notes lack {w:?} (in mr's order)"));
+        at += i + 1;
+    }
+    let s = m.step5().expect("Minted");
+    assert_eq!(
+        s.cards[0]
+            .notes
+            .iter()
+            .map(|l| format!("{l}\n"))
+            .collect::<String>(),
+        text
+    );
+    for l in &s.other_lines {
+        assert!(
+            !(l.starts_with("extra plate")
+                || l.starts_with("extra mk1 plate for seat ")
+                || l.starts_with("for seed ")),
+            "mr's other plate lines still hold {l:?}"
+        );
+    }
+    assert!(
+        s.other_lines
+            .iter()
+            .any(|l| l == "0 kit mk1 plates + 2 extra plates")
+    );
+    // The preset entry's reader (`kits::read`) keeps them in `other_lines` (S6-0: preset unchanged).
+    use refugium_view::create::kits::{KitContext, read};
+    let ctx = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        seat_names: vec!["Alice".to_owned(), "Alice's emergency key".to_owned()],
+        seat_letters: vec![Some('B'), Some('F')],
+    };
+    let k = read(&kit_lines(&m), &ctx);
+    assert!(
+        k.other_lines
+            .iter()
+            .any(|l| l.starts_with("for seed B: run `mr verify")),
+        "{:?}",
+        k.other_lines
+    );
+    assert!(
+        !k.cards[0]
+            .notes
+            .iter()
+            .any(|l| l.starts_with("extra ") || l.starts_with("for seed "))
+    );
 }

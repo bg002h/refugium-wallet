@@ -254,7 +254,7 @@ subs = sorted(set(re.findall(r"`mr ([a-z][a-z-]*)", text)))
 for s in subs:
     (ok if s in kebab else lambda m: fail(m + ": no such subcommand on mr master (a command not yet built: a STOP)"))(f"mr {s}")
 
-if not fails: subprocess.run(["rm", "-rf", tmp])
+if not os.environ.get("S6GATE_KEEP"): subprocess.run(["rm", "-rf", tmp])
 print(f"cites {len(cites)}, texts {len(blocks)}, W {len(ws)}, mr rows {len(rows)}, mr subcommands {len(subs)}, failures {len(fails)}")
 sys.exit(1 if fails else 0)
 PY
@@ -262,6 +262,7 @@ PY
 
 if [[ ${1:-} == --self-test ]]; then
   spec="$here/design/SPEC_w14s2_s6_kits.md"; t=$(mktemp -d); rc=0
+  [ -n "${S6GATE_KEEP:-}" ] || trap 'rm -rf "$t"' EXIT
   if ! run_gate "$spec" > "$t/base.log" 2>&1; then echo "self-test: the spec itself fails the gate"; exit 1; fi
   plant() { # name sed-expression
     sed "$2" "$spec" > "$t/$1.md"
@@ -284,6 +285,6 @@ if [[ ${1:-} == --self-test ]]; then
   plant verify   's/^out verify: passed$/out verify: failed/'
   plant mrcmd    's/^lines 27$/lines 26/'
   plant subcmd   's/stage 5a `mr child --parent`/stage 5a `mr grow --parent`/'
-  find "$t" -type f -delete; rmdir "$t"; exit $rc
+  exit $rc
 fi
 run_gate "${1:-$here/design/SPEC_w14s2_s6_kits.md}"

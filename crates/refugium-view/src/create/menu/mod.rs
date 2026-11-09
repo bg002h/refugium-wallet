@@ -41,7 +41,7 @@ pub const BMO_STEP_TITLES: [&str; 10] = [
     "Refuges",
     "Seeds and keys",
     "Check and mint",
-    "Plate plan",
+    "Backup kits",
     "Engrave",
     "Closing sitting",
     "Register signers",
@@ -55,7 +55,7 @@ pub const BMO_PAGE_TITLES: [&str; 6] = [
     "What goes in each refuge?",
     "Bring each seat's public key",
     "Check, then mint the card",
-    "What each kit gets",
+    "Backup kits",
 ];
 
 /// Step 2's instruction (S4-3), in place of today's.
@@ -65,7 +65,7 @@ pub const ROLES_LABEL: &str = "Roles";
 /// Step 2's "Add a person" button (S4-3).
 pub const ADD_PERSON: &str = "Add a person";
 /// Step 2's intro (S4-2).
-pub const BMO_INTRO_2: &str = "Add everyone who will hold a key, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
+pub const BMO_INTRO_2: &str = "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
 
 /// Step 3's intro (S4-2).
 pub const BMO_INTRO_3: &str = "A refuge is one wallet with its own coins. Put each refuge where it fits: small and cheap to spend at the top, large and costlier to spend at the bottom. Then say who can spend from it, and when.";
@@ -82,6 +82,19 @@ current preset's names, in seat order, joined by ', '> at step 4: paste each aga
 /// Mint's gate reason while the other-cards tick is unticked (S4-7 "Inherited texts").
 pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
     "Mint waits for your answer about other cards (step 4).";
+
+/// The Creator's kit card's emergency plate line (S6-4), with `<E>` and `<M>` put in.
+pub const KIT_EMERGENCY_LINE: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";
+/// The whole-file Save's label once the kept card is saved (S6-T5).
+pub const SAVED_AGAIN_WHOLE: &str = "Saved. Save again…";
+/// A kit card's save button (S6-T6).
+pub const SAVE_KIT_NOTES: &str = "Save this kit's notes";
+/// A kit card's save button once its notes are saved (S6-T7).
+pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
+/// Step 6's closing line (S6-T8, walk K6), under the end note.
+pub const KITS_CLOSING_LINE: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
+/// Step 6's intro (S6-T2, walk K1).
+pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
 
 /// The kicker (S4-2): "STEP <n in Roman> OF X".
 pub const BMO_KICKER: &str = "STEP <n in Roman> OF X";
@@ -191,6 +204,9 @@ pub const W22_WARNING: &str =
     "Dates are estimates: a block height can be reached earlier or later than the date shown.";
 /// The reason the offers and "Add a refuge here" are disabled at 8 refuges (S4-4).
 pub const CAP_REASON: &str = "A card holds at most 8 refuges.";
+/// S4-8 (§PM-13 A2): why a refuge's classic Slot table pill is disabled.
+pub const CLASSIC_NEEDS_LOCK: &str =
+    "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
 /// The wait, in blocks, that M1 and M3 give (U12).
 pub const OFFER_WAIT: u32 = 13_140;
 /// "Add a refuge here" (S4-4).

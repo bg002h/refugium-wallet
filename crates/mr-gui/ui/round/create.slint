@@ -39,6 +39,28 @@ export struct CrChoice {
 export struct CrLetter {
     letter: string,
     on: bool,
+    // False for a letter ticked in another set of the row (PT-2).
+    enabled: bool,
+    reason: string,
+}
+
+// One role checkbox of a Preset row (PM-1 item 2).
+export struct CrRoleBox {
+    label: string,
+    on: bool,
+    enabled: bool,
+    reason: string,
+}
+
+// One tick set of a Preset row (PM-1 item 4): the index of its role in
+// Creator, Co-signer, Heir, Executor; its label; the A to P ticks; the
+// hint lines under the ticks, then the gate notices.
+export struct CrSet {
+    role: int,
+    label: string,
+    letters: [CrLetter],
+    hints: [string],
+    notices: [string],
 }
 
 // One seed pill of a seat block (D24-E23).
@@ -98,13 +120,11 @@ export struct CrRow {
     id: int,
     title: string,
     remove-spoken: string,
-    is-executor: bool,
     mode-line: string,
     card-notices: [string],
-    tick-notices: [string],
-    roles: [CrChoice],
+    boxes: [CrRoleBox],
     name: string,
-    letters: [CrLetter],
+    sets: [CrSet],
     is-heir: bool,
     modes: [CrChoice],
 }
@@ -178,6 +198,14 @@ export struct CrKit {
     notes-open: bool,
     plain: bool,
     spoken: string,
+    // S6-4: the Creator's kit card only; "" elsewhere.
+    emergency-line: string,
+    // S6-6: Build my own's per-kit Save; `can-save` is false on a Preset card.
+    can-save: bool,
+    save-label: string,
+    save-enabled: bool,
+    save-reason: string,
+    saved-to: string,
 }
 
 export struct CrConsent {
@@ -269,6 +297,7 @@ export struct CrPicker {
     kinds: [CrPickKind],
     add-enabled: bool,
     add-reason: string,
+    reason-lines: [string],
 }
 
 export struct CrRefuge {
@@ -499,6 +528,8 @@ export global CreateBridge {
     in property <bool> has-other-lines;
     in property <bool> other-lines-open;
     in property <string> end-note;
+    // S6-7: Build my own's closing line; "" on Preset.
+    in property <string> closing-line;
     // The save dialog (PMD-4) and the close question.
     in property <bool> save-open;
     in-out property <string> save-path;
@@ -514,9 +545,9 @@ export global CreateBridge {
     callback choose-slot(string);
     callback add-participant() -> int;
     callback remove-participant(int);
-    callback set-role(int, string);
+    callback tick-row-role(int, int, bool);
+    callback toggle-row-letter(int, int, string);
     callback set-name(int, string);
-    callback toggle-letter(int, string);
     callback set-heir-card(int, string);
     callback choose-seed(int, string);
     callback copy-glance();
@@ -530,6 +561,8 @@ export global CreateBridge {
     callback toggle-consent(string);
     callback toggle-first-word(string);
     callback open-save();
+    callback open-kit-save(int);
+    callback toggle-kit-notes(int);
     callback save();
     callback replace();
     callback cancel-save();
@@ -1009,15 +1042,21 @@ component PersonCard inherits Rectangle {
                 clicked => { CreateBridge.remove-participant(root.person.id); }
             }
         }
-        Muted { text: "Role"; }
-        PillRow {
-            for r in root.person.roles: Pill {
-                label: r.label;
-                chosen: r.selected;
-                enabled: CreateBridge.inputs-enabled;
-                reason: CreateBridge.inputs-reason;
-                picked => { CreateBridge.set-role(root.person.id, r.value); }
+        Muted { text: CreateBridge.roles-label; }
+        HorizontalLayout {
+            spacing: 24px;
+            alignment: start;
+            for b[bi] in root.person.boxes: TickBox {
+                label: b.label;
+                checked: b.on;
+                enabled: b.enabled && CreateBridge.inputs-enabled;
+                reason: b.enabled ? CreateBridge.inputs-reason : b.reason;
+                toggled => { CreateBridge.tick-row-role(root.person.id, bi, !b.on); }
             }
+        }
+        // A disabled box's reason, one line in the hint role (PM-1).
+        for b in root.person.boxes: VerticalLayout {
+            if !b.enabled: Muted { text: b.reason; }
         }
         GuardedField {
             label: "Name";
@@ -1027,36 +1066,37 @@ component PersonCard inherits Rectangle {
             text: root.person.name;
             edited(t) => { CreateBridge.set-name(root.person.id, t); }
         }
-        if !root.person.is-executor: Muted { text: "Seeds this person keeps"; }
-        // The seed letters in as many rows as the width needs, 60 px a
-        // letter (its 44 px target and the 16 px gap): one row ran past a
-        // 1176 px window's edge (walk1 N-8). The rows sit in a plain
-        // rectangle with its own minimum width, so they follow the width
-        // they are given instead of setting it.
-        // The seed letters in as many lines as the width needs, a 60 px cell a
-        // letter (its 44 px target and the 16 px gap; walk1 N-8), lines 8 px
-        // apart. One repeater over the letters, each tick placed by its
-        // index: a tick keeps its element (and the focus) when it is toggled
-        // (walk1 M-1).
-        if !root.person.is-executor: Rectangle {
-            property <int> per-row: max(1, floor((self.width + 16px) / 60px));
-            min-width: 44px;
-            min-height: ceil(root.person.letters.length / self.per-row) * 52px - 8px;
-            for l[i] in root.person.letters: TickBox {
-                x: mod(i, parent.per-row) * 60px;
-                y: floor(i / parent.per-row) * 52px;
-                width: max(44px, self.preferred-width);
-                height: 44px;
-                label: l.letter;
-                checked: l.on;
-                enabled: CreateBridge.inputs-enabled;
-                reason: CreateBridge.inputs-reason;
-                toggled => { CreateBridge.toggle-letter(root.person.id, l.letter); }
+        // One set per ticked seat-holding role (PM-1 item 4). The seed
+        // letters in as many lines as the width needs, a 60 px cell a letter
+        // (its 44 px target and the 16 px gap; walk1 N-8), lines 8 px apart.
+        // One repeater over the letters, each tick placed by its index: a
+        // tick keeps its element (and the focus) when it is toggled (walk1
+        // M-1). The sets sit in a plain rectangle with its own minimum width,
+        // so they follow the width they are given instead of setting it.
+        for set in root.person.sets: VerticalLayout {
+            spacing: 10px;
+            Muted { text: set.label; }
+            Rectangle {
+                property <int> per-row: max(1, floor((self.width + 16px) / 60px));
+                min-width: 44px;
+                min-height: ceil(set.letters.length / self.per-row) * 52px - 8px;
+                for l[i] in set.letters: TickBox {
+                    x: mod(i, parent.per-row) * 60px;
+                    y: floor(i / parent.per-row) * 52px;
+                    width: max(44px, self.preferred-width);
+                    height: 44px;
+                    label: l.letter;
+                    checked: l.on;
+                    enabled: l.enabled && CreateBridge.inputs-enabled;
+                    reason: l.enabled ? CreateBridge.inputs-reason : l.reason;
+                    toggled => { CreateBridge.toggle-row-letter(root.person.id, set.role, l.letter); }
+                }
             }
+            // The set's hint lines (PT-2), then its gate notices (one per
+            // failing item, D24-E32 (7)).
+            for h in set.hints: Muted { text: h; }
+            for n in set.notices: create-gate-notice := SelectableNotice { text: n; }
         }
-        // The seeds, letter and heir texts under the row's ticks (one per
-        // failing item, D24-E32 (7)).
-        for n in root.person.tick-notices: create-gate-notice := SelectableNotice { text: n; }
         if root.person.is-heir: VerticalLayout {
             spacing: 10px;
             Muted { text: "How this heir's card is kept"; }
@@ -1217,7 +1257,7 @@ component Step2 inherits VerticalLayout {
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         GlanceCard { }
         Text {
-            text: "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.";
+            text: "Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.";
             font-family: Theme.body;
             font-size: Theme.body-size;
             color: Theme.text;
@@ -1418,9 +1458,7 @@ component MenuPicker inherits VerticalLayout {
             font-size: Theme.body-size;
         }
     }
-    for k in root.picker.kinds: VerticalLayout {
-        if !k.enabled: Muted { text: k.reason; }
-    }
+    for line in root.picker.reason-lines: Muted { text: line; }
     HorizontalLayout {
         spacing: 8px;
         alignment: start;
@@ -2066,6 +2104,7 @@ component PlateTile inherits Rectangle {
 // seed tiles after it, their tops level with the bag's tiles (D24-E34 (3)).
 component KitCardView inherits Rectangle {
     in property <CrKit> kit;
+    in property <int> index;
     // The bag's tag line and the gap under it, and the outline's padding:
     // a seed tile after the bag starts this far down.
     property <length> bag-tiles-top: 16px + 6px + 6px;
@@ -2144,15 +2183,51 @@ component KitCardView inherits Rectangle {
         }
         if root.kit.no-card-line != "": Muted { text: root.kit.no-card-line; accessible-role: none; }
         if !root.kit.plain: Muted { text: root.kit.count-line; accessible-role: none; }
-        if !root.kit.plain: DetailsButton {
-            open: root.kit.notes-open;
-            show-label: "Show this kit's notes";
-            hide-label: "Hide this kit's notes";
-            toggled => { CreateBridge.toggle-details("kit:" + root.kit.token); }
+        if root.kit.emergency-line != "": Muted { text: root.kit.emergency-line; accessible-role: none; }
+        // The notes row: "Show this kit's notes" and the per-kit Save (a plain
+        // card has no "Show"; its Save stands under its block).
+        if !root.kit.plain: HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            DetailsButton {
+                open: root.kit.notes-open;
+                show-label: "Show this kit's notes";
+                hide-label: "Hide this kit's notes";
+                toggled => { CreateBridge.toggle-kit-notes(root.index); }
+            }
+            if root.kit.can-save: WizButton {
+                label: root.kit.save-label;
+                enabled: root.kit.save-enabled;
+                reason: root.kit.save-reason;
+                clicked => { CreateBridge.open-kit-save(root.index); }
+            }
+        }
+        if !root.kit.plain && root.kit.saved-to != "": create-kit-saved-to := SelectableNotice {
+            text: root.kit.saved-to;
+            icon: WizIcons.check;
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-size: Theme.body-size;
         }
         if !root.kit.plain && root.kit.notes-open: create-kit-notes := SelectableText { text: root.kit.notes; }
         // A kit that does not read so: its lines, verbatim, one block.
         if root.kit.plain: create-plain-kit := SelectableText { text: root.kit.notes; }
+        if root.kit.plain && root.kit.can-save: HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: root.kit.save-label;
+                enabled: root.kit.save-enabled;
+                reason: root.kit.save-reason;
+                clicked => { CreateBridge.open-kit-save(root.index); }
+            }
+        }
+        if root.kit.plain && root.kit.saved-to != "": create-plain-kit-saved-to := SelectableNotice {
+            text: root.kit.saved-to;
+            icon: WizIcons.check;
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-size: Theme.body-size;
+        }
     }
 }
 
@@ -2192,6 +2267,7 @@ component Step5 inherits VerticalLayout {
                         if here: KitCardView {
                             width: kit-rows.card-width;
                             kit: k;
+                            index: i;
                         }
                     }
                 }
@@ -2220,6 +2296,13 @@ component Step5 inherits VerticalLayout {
         }
         if CreateBridge.has-other-lines && CreateBridge.other-lines-open: create-other-lines := SelectableText { text: CreateBridge.other-lines-text; }
         Muted { text: CreateBridge.end-note; }
+        if CreateBridge.closing-line != "": Text {
+            text: CreateBridge.closing-line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
         if CreateBridge.saved-to != "": create-step5-saved-to := SelectableNotice {
             text: CreateBridge.saved-to;
             icon: WizIcons.check;

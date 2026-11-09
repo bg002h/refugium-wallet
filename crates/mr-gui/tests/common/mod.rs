@@ -464,3 +464,16 @@ pub fn press_id(root: &impl i_slint_backend_testing::ElementRoot, id: &str) {
     );
     element.invoke_accessible_default_action();
 }
+
+/// The bridge's role index for one of mr's role words: `creator` 0,
+/// `cosigner` 1, `heir` 2, `helper` 3 (the order of the Preset rows' role
+/// boxes). Any other word panics.
+pub fn role_index(role: &str) -> i32 {
+    match role {
+        "creator" => 0,
+        "cosigner" => 1,
+        "heir" => 2,
+        "helper" => 3,
+        other => panic!("not a role word: {other:?}"),
+    }
+}

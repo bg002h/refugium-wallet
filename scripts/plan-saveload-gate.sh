@@ -140,10 +140,7 @@ run_group() { # group red|green
     done
     check --after "$1" > "$out/check-after-$1.txt" 2>&1 && good "checker --after $1" || { bad "checker --after $1"; grep FAIL "$out/check-after-$1.txt" | head -5; }
     if [ "$1" = P1d ]; then
-      local s
-      for s in s4-spec-gate s5-spec-gate s6-spec-gate preset-spec-gate; do
-        scripts/$s.sh > "$out/$s.txt" 2>&1 && good "$s still passes" || bad "$s fails (P1d's SPEC_ui edits must re-point its cites; $out/$s.txt)"
-      done
+      scripts/spec-gates.sh > "$out/spec-gates.txt" 2>&1 && good "spec gates still pass" || bad "spec gates fail (P1d's SPEC_ui edits must re-point its cites; $out/spec-gates.txt)"
     fi
   fi
 }

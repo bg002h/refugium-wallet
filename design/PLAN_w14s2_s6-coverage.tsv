@@ -2,7 +2,7 @@ Step 6 shows, top to bottom	S6-1	s6_kit_page_on_screen,s6_closing_line
 1. The kicker "STEP VI OF X"	S6-1	s6_page_title_intro,existing:s4_rail_ten_steps
 2. "Plates to engrave: <total>" (item 1, unchanged).	S6-1	NOT:unchanged from step 5 (SPEC_ui §8.3 item 1; today's kit tests)
 3. The kit cards (item 2), with	S6-1	s6_two_kit_titles,s6_emergency_plate_line,s6_kit_save_writes_notes,s6_kit_page_on_screen
-4. The mk1 note, the closing checklist sentence	S6-1	NOT:unchanged from step 5 (SPEC_ui §8.3 items 3 to 5)
+4. The mk1 note, the closing checklist sentence	S6-1	s6_creator_only_kit_save_holds_extra_plates,NOT:unchanged from step 5 (SPEC_ui §8.3 items 3 to 5)
 5. Item 6's note, "Create ends here	S6-1	NOT:unchanged from step 5 (SPEC_ui §8.3 item 6)
 6. §S6-7's closing line.	S6-1	s6_closing_line,s6_kit_page_on_screen
 7. After a whole-file save, "Saved to <path>."	S6-1	s6_closing_line,s6_whole_save_saved_state
@@ -79,3 +79,4 @@ Ruling (walk K6): Brian	S6-7	s6_closing_line
 Placement (§S6-13 STOP-3): last, directly under item 6's note	S6-7	s6_closing_line,s6_kit_page_on_screen
 - **W63.** Step 6 draws only from mr's lines	S6-8	NOT:no change (W63; S4-8 sends no preset, pinned by S4's request tests)
 - **W66** ("every grown seed gets its own plate	S6-8	NOT:the grown-seed stage (s6-w66-grown-seed-plates)
+**Extra plates go with the Creator's kit (S6-E11).**	S6-6	s6_creator_only_kit_save_holds_extra_plates,GATE:S6-M10

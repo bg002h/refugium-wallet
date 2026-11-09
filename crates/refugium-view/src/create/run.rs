@@ -56,6 +56,9 @@ pub(crate) struct Inputs {
     /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`,
     /// `hot_cold_seed`.
     pub(crate) consents: [bool; 5],
+    /// Build my own: the Creator's seed letter M and emergency key letter E, as the
+    /// request's seat map has them (S6-4).
+    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: what the shapes file is written from at the call's tip.
     pub(crate) shapes: Option<ShapesSource>,
 }
@@ -69,24 +72,36 @@ pub(crate) struct ShapesSource {
     pub(crate) now: u64,
 }
 
+/// The next shapes-file counter (per process).
+static SHAPES_NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// A new file under the OS temporary directory holding `text` (removed by
 /// [`call`] after the `api::create` call returns).
 fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
     use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "refugium-shapes-{}-{}.txt",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .ok()?;
-    f.write_all(text.as_bytes()).ok()?;
-    Some(path)
+    use std::sync::atomic::Ordering;
+    // A stale file of the same name (a killed process with a reused pid) is
+    // skipped, never overwritten: create_new fails with AlreadyExists.
+    for _ in 0..1000 {
+        let path = std::env::temp_dir().join(format!(
+            "refugium-shapes-{}-{}.txt",
+            std::process::id(),
+            SHAPES_NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut f) => {
+                f.write_all(text.as_bytes()).ok()?;
+                return Some(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 /// The least seconds a Secondary heir path's Date may lie past the tip's time
@@ -110,7 +125,7 @@ impl Inputs {
                 let date = p.after_value(tip.blocks, s.now)?;
                 if date < tip.mediantime.saturating_add(SECONDARY_DATE_GAP) {
                     return Some(format!(
-                        "Spending path {} of {}: its date must be at least 455 days after the \
+                        "Spending path {} of {}: its date must be at least 456 days after the \
                          current block's time. Pick a later date at step 3.",
                         s.plane.path_number(id)?,
                         s.plane.name(r.id),
@@ -256,6 +271,8 @@ pub struct MintDone {
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
     pub(crate) consents: [bool; 5],
+    /// The Creator's letters (M, E) the call was made with (S6-4).
+    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: the refusal made before the call, which was not made.
     pub(crate) refusal: Option<String>,
 }
@@ -276,6 +293,7 @@ pub fn run_mint(
         generation,
     } = c;
     let consents = inputs.consents;
+    let creator_letters = inputs.creator_letters;
     let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
@@ -299,6 +317,29 @@ pub fn run_mint(
         result,
         generation,
         consents,
+        creator_letters,
         refusal,
+    }
+}
+
+#[cfg(test)]
+mod write_shapes_tests {
+    use super::*;
+
+    #[test]
+    fn write_shapes_skips_existing_file() {
+        let next = SHAPES_NEXT.load(std::sync::atomic::Ordering::Relaxed);
+        let stale = std::env::temp_dir().join(format!(
+            "refugium-shapes-{}-{}.txt",
+            std::process::id(),
+            next
+        ));
+        std::fs::write(&stale, b"stale").unwrap();
+        let got = write_shapes("x");
+        let _ = std::fs::remove_file(&stale);
+        let got = got.expect("AlreadyExists must advance the counter and retry");
+        assert_ne!(got, stale);
+        assert_eq!(std::fs::read_to_string(&got).unwrap(), "x");
+        let _ = std::fs::remove_file(&got);
     }
 }
