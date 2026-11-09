@@ -22,4 +22,5 @@ pub fn open_with(
     _start: &Result<dir::Sitting, dir::StartError>,
     _gate: CoreGate,
 ) {
+    unimplemented!("w14s4 B4")
 }
