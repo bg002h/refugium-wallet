@@ -4480,3 +4480,75 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r3.md M-3
 - Owed: S4-8's claim that Slint 1.18.1 single-line input turns a pasted line break into a space is unverified: the plan adds a build test (paste "a\nb", expect "a b") or the claim is dropped.
+
+## preset-wd-m1-360-slack
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s1.md M1
+- Owed: The four Preset role checkboxes fit the 360 px card with 0 px slack (Executor right edge 324.0 = inner edge) and no leg checks it since G7 dropped the 360 px leg; add a within-card-padding assertion at 360 px for the Preset row's four boxes (crates/mr-gui/tests/create_round_behaviour.rs create_step2_rows_on_screen).
+
+## preset-wd-m2-guard-assert
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s1.md M2; design/agent-reports/whole-diff-preset-s2.md M-2
+- Owed: crates/mr-gui/tests/create_round_behaviour.rs:3108 `if b.invoke_open_step(2) && sc.made_jobs().is_empty()`: the disabled-M click leg is skipped silently when the guard is false; make the guard an assertion.
+
+## preset-wd-m3-pm08-title
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s1.md M3
+- Owed: crates/refugium-view/tests/create_round.rs:6366-6388 (pm_kit_titles_and_notes PM-08 legs): assert Bob's card title ("Bob's kit (Executor)", then "Bob's kit") beside Carol's no-card line, so the line names a title a card has.
+
+## preset-wd-s2m1-hints-sync
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s2.md M-1
+- Owed: crates/mr-gui/src/create_round.rs sync `w.hints = keep(&o.hints, &w.hints)` and `if o.role == w.role`: deleting or forcing either leaves all gui tests green; likely equivalent (hints are non-focusable Muted text); decide test or simplification.
+
+## preset-wd-s2m3-dead-write
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s2.md M-3
+- Owed: crates/refugium-view/src/create/mod.rs:883 dead write `numbers[Cosigner] = 0` and :2194 `r.id != except` (equivalent mutants); remove or justify.
+
+## preset-wd-s2m4-cursor-pin
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s2.md M-4
+- Owed: create_round_behaviour.rs ~3150 checks the not-allowed cursor by reading create.slint for a string (backend limitation); a reformat of that line fails it falsely. Replace when the backend exposes the cursor.
+
+## preset-wd-s2n2-coverage-content
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s2.md N-2
+- Owed: The coverage TSV maps spec rows to tests by name only; the plan gate checks existence, not that a mapped test asserts the row's content. Consider a content check.
+
+## preset-wd-s1n1-creator-wording
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s1.md N1 (wording)
+- Owed: crates/refugium-view/src/create/mod.rs:2641, 2267: on an unnamed Creator row item 5 reads "Creator is the Creator, who holds no other role: ..." and PT-2 "Seed B is already in Creator's kit (Creator)". Wording item: also owed to mnemonic-refugium design/WORDING_REVIEW.md Part B (master list) at its next batch.
+
+## preset-wd-s2n1-mint-wording
+
+- Tier: Preset multi-role (whole-diff review)
+- Status: deferred-minor
+- Owning phase: Preset follow-up (next phase touching create_round)
+- Source: design/agent-reports/whole-diff-preset-s2.md N-1 (wording)
+- Owed: create_menu.rs A4 row expects "About less than 1 hour after Mint." (reads awkwardly; pre-existing phrase builder). Wording item: also owed to mnemonic-refugium design/WORDING_REVIEW.md Part B (master list) at its next batch.

@@ -5783,6 +5783,8 @@ fn pm_preset_change_unticks_cosigner() {
     assert_eq!(m.roles(bob), [Role::Heir, Role::Helper]);
     assert_eq!(m.kit_letters(bob, Role::Heir), ['G']);
     assert!(m.kit_letters(bob, Role::Cosigner).is_empty());
+    // No seat keeps a letter that no kit holds now.
+    assert_eq!(m.seat_letter(1), None);
     // Carol's only role was Co-signer.
     assert!(m.roles(carol).is_empty());
     let gate = m.step2_gate();
@@ -5824,14 +5826,18 @@ fn pm_letter_one_set_per_row() {
     m.toggle_kit_letter(bob, Role::Heir, 'M');
     assert_eq!(m.kit_letters(bob, Role::Heir), ['G']);
     // The hint lines stand in letter order under the set that cannot tick them.
-    m.toggle_kit_letter(bob, Role::Cosigner, 'C');
+    for l in ['A', 'C', 'P'] {
+        m.toggle_kit_letter(bob, Role::Cosigner, l);
+    }
     let n = m.row_notices(bob);
     let heir = n.sets.iter().find(|s| s.role == Role::Heir).expect("set");
     assert_eq!(
         heir.hints,
         [
+            "Seed A is already in Bob's kit (Co-signer): each role keeps its own seed.",
             "Seed C is already in Bob's kit (Co-signer): each role keeps its own seed.",
-            "Seed M is already in Bob's kit (Co-signer): each role keeps its own seed."
+            "Seed M is already in Bob's kit (Co-signer): each role keeps its own seed.",
+            "Seed P is already in Bob's kit (Co-signer): each role keeps its own seed."
         ]
     );
     let cos = n
@@ -6402,4 +6408,51 @@ fn survivor_toggle_kit_letter_guard() {
     m.toggle_kit_letter(alice, Role::Heir, 'G');
     assert!(m.tick_row_role(alice, Role::Heir, true));
     assert_eq!(m.kit_letters(alice, Role::Heir), Vec::<char>::new());
+}
+
+#[test]
+fn pm_s2_review_ordering() {
+    use Role::{Cosigner, Creator, Heir};
+    // Item 8 runs by letter across a row's sets: Heir C before Co-signer P.
+    let (m, _) = pm_model(
+        "2of3-heir",
+        &[
+            ("Alice", &[(Creator, "B")]),
+            ("Bob", &[(Cosigner, "P"), (Heir, "CG")]),
+            ("Carol", &[(Cosigner, "MF")]),
+        ],
+        &[Some('B'), Some('M'), Some('F'), Some('G')],
+    );
+    assert_eq!(
+        m.step2_gate().reason.as_deref(),
+        Some("Seed C in Bob's kit (Heir) fills no seat: choose it for a seat, or untick it.")
+    );
+    // Item 9 stands under the first set, Co-signer before Heir, that holds a
+    // refused seat, even when the Heir set holds one too.
+    let (m, ids) = pm_model(
+        "3of5-2heirs",
+        &[
+            ("Alice", &[(Creator, "B")]),
+            ("Bob", &[(Cosigner, "MFP"), (Heir, "GN")]),
+            ("Carol", &[(Cosigner, "O")]),
+            ("Dan", &[(Heir, "H")]),
+        ],
+        &[
+            Some('B'),
+            Some('M'),
+            Some('F'),
+            Some('N'),
+            Some('O'),
+            Some('G'),
+            Some('H'),
+        ],
+    );
+    assert!(!m.step2_gate().enabled);
+    let n = m.row_notices(ids[1]);
+    assert_eq!(n.sets[0].role, Cosigner);
+    // Under one set: seeds, letter, heir.
+    assert_eq!(n.sets[0].notices.len(), 2);
+    assert!(n.sets[0].notices[0].starts_with("Seed P in Bob's kit (Co-signer) fills no seat"));
+    assert!(n.sets[0].notices[1].starts_with("An heir cannot keep seeds that spend at any time"));
+    assert!(n.sets[1].notices.is_empty());
 }

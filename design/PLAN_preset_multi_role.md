@@ -567,6 +567,15 @@ DISP preset-plan-r3-m5 apply G3 set-role maps to tick_row_role; a row's role is 
 DISP preset-plan-r3-m6 apply G2 picker_reason_lines is stubbed from G2's text as if listed in Names
 DISP s6-preset-kit-save park the next phase that changes the Preset entry (W71 lifts); this build keeps the whole-file Save
 DISP s6-emergency-key-own-kit park Brian's word (architect-preset-multi-role-redo O7; walk Q1 ruled the Creator holds no other role)
+DISP preset-wd-m1-360-slack park Preset follow-up (next phase touching create_round)
+DISP preset-wd-m2-guard-assert park Preset follow-up (next phase touching create_round)
+DISP preset-wd-m3-pm08-title park Preset follow-up (next phase touching create_round)
+DISP preset-wd-s2m1-hints-sync park Preset follow-up (next phase touching create_round)
+DISP preset-wd-s2m3-dead-write park Preset follow-up (next phase touching create_round)
+DISP preset-wd-s2m4-cursor-pin park Preset follow-up (next phase touching create_round)
+DISP preset-wd-s2n2-coverage-content park Preset follow-up (next phase touching create_round)
+DISP preset-wd-s1n1-creator-wording park Preset follow-up (next phase touching create_round)
+DISP preset-wd-s2n1-mint-wording park Preset follow-up (next phase touching create_round)
 
 `s6-preset-kit-save` and `s6-emergency-key-own-kit` land with S6 (status deferred, owner this phase). The
 S6 spec fold put both entries in FOLLOWUPS before S6 merged, so G8 added the two lines above (architect-preset-g8
