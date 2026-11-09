@@ -4834,3 +4834,17 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-plan-r3.md I-1 (folded as exact text, f9f11ee)
 - Owed: the gate script no longer names the follow-ups docs file; the build's `green` run of `scripts/plan-w14s4-gate.sh` shows its `rw-code-docs` step PASS (`bash ci/code-docs-check.sh` -> "code-docs check: ok") on the Part B head, and the policy job is green there. Closed by its GREEN commit.
+
+## saveload-whole-diff-p2-m1
+- Tier: save/load v0 whole-diff P2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/whole-diff-saveload-p2.md (M-1)
+- Owed: M-1 sl2_last_file (tests/save_file.rs:3773-3786) does not pin two settled fall-backs of PLAN L359: a folder at the last file's path, and a non-UTF-8 settings file (mutants e1, e9 in last.rs `read` survive). Fails closed (Open refuses T18/T20).
+
+## saveload-whole-diff-p2-n1
+- Tier: save/load v0 whole-diff P2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/whole-diff-saveload-p2.md (N-1)
+- Owed: N-1 last.rs:23 `last::read` reads the whole settings file on the UI thread in `OpenDialog::new`; a FIFO or huge file at `<app-data>/last-save-path` stalls "Open saved work". Possible fix: read only a regular file, bounded prefix.
