@@ -3619,3 +3619,203 @@ fn slp1_draft_inputs_survive() {
         );
     }
 }
+
+// ---- P2 rows: sl2 and slp2, the last file -------------------------------------
+
+/// `StdOps` that journals what happens to each file name and can refuse
+/// the creation of `last-save-path.tmp`.
+struct Journal {
+    log: Arc<Mutex<Vec<String>>>,
+    refuse_last: std::sync::atomic::AtomicBool,
+}
+
+impl Journal {
+    fn new() -> Arc<Journal> {
+        Arc::new(Journal {
+            log: Arc::new(Mutex::new(Vec::new())),
+            refuse_last: std::sync::atomic::AtomicBool::new(false),
+        })
+    }
+    /// The journal's entries that name the settings file, drained.
+    fn last_entries(&self) -> Vec<String> {
+        let mut log = self.log.lock().unwrap();
+        let all = std::mem::take(&mut *log);
+        all.into_iter()
+            .filter(|e| e.contains("last-save-path"))
+            .collect()
+    }
+}
+
+struct JournalWrite {
+    name: String,
+    log: Arc<Mutex<Vec<String>>>,
+    inner: Box<dyn WriteFile>,
+}
+
+impl WriteFile for JournalWrite {
+    fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("write {}", self.name));
+        self.inner.write_all(bytes)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("flush {}", self.name));
+        self.inner.flush()
+    }
+}
+
+fn name_of(p: &Path) -> String {
+    p.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+impl FileOps for Journal {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        let name = name_of(path);
+        self.log.lock().unwrap().push(format!("create {name}"));
+        if name == "last-save-path.tmp" && self.refuse_last.load(Ordering::SeqCst) {
+            return Err(injected("create"));
+        }
+        Ok(Box::new(JournalWrite {
+            name,
+            log: self.log.clone(),
+            inner: StdOps.create(path)?,
+        }))
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("rename {} {}", name_of(from), name_of(to)));
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+}
+
+/// A first save of the example to `path`, closed again.
+fn save_closed(svc: &SaveServices, path: &Path) {
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(svc, &mut session, example().to_draft(), path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+}
+
+/// `path` opened through the dialog and closed again.
+fn open_closed(svc: &SaveServices, path: &Path) {
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(svc, &mut session, &mut create, path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+}
+
+#[test]
+fn sl2_last_file() {
+    let dir = scratch("p2-last-file");
+    let svc = std_p1b(&dir);
+    let start = format!("{}{SEP}", app_dir(&svc).display());
+    // Nothing opened or created yet: SL-3's start.
+    assert_eq!(OpenDialog::new(&svc).path(), start);
+    // A first save makes its file the last file.
+    let (a, b) = (dir.join("a.dat"), dir.join("b.dat"));
+    save_closed(&svc, &a);
+    assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
+    save_closed(&svc, &b);
+    assert_eq!(OpenDialog::new(&svc).path(), text_of(&b));
+    // An open does too.
+    open_closed(&svc, &a);
+    assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
+    // The file is gone: the folder.
+    let last = app_dir(&svc).join("last-save-path");
+    fs::remove_file(&a).unwrap();
+    assert_eq!(OpenDialog::new(&svc).path(), start);
+    // A settings file written without the line end is read as well.
+    fs::write(&last, text_of(&b)).unwrap();
+    assert_eq!(OpenDialog::new(&svc).path(), text_of(&b));
+    // Empty, unreadable (a folder is in its place) or missing: the folder.
+    fs::write(&last, "").unwrap();
+    assert_eq!(OpenDialog::new(&svc).path(), start);
+    fs::remove_file(&last).unwrap();
+    fs::create_dir(&last).unwrap();
+    assert_eq!(OpenDialog::new(&svc).path(), start);
+    fs::remove_dir(&last).unwrap();
+    assert_eq!(OpenDialog::new(&svc).path(), start);
+}
+
+#[test]
+fn slp2_last_file_written_atomic() {
+    let dir = scratch("p2-written");
+    let journal = Journal::new();
+    let svc = p1b_services(&dir, journal.clone());
+    let last = app_dir(&svc).join("last-save-path");
+    let tmp = app_dir(&svc).join("last-save-path.tmp");
+    let written = [
+        "create last-save-path.tmp",
+        "write last-save-path.tmp",
+        "flush last-save-path.tmp",
+        "rename last-save-path.tmp last-save-path",
+    ];
+    let (a, b) = (dir.join("a.dat"), dir.join("b.dat"));
+    assert!(!last.exists());
+    // After a first save: the path as one UTF-8 line, by tmp, flush, rename.
+    save_closed(&svc, &a);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&a))
+    );
+    assert_eq!(journal.last_entries(), written);
+    assert!(!tmp.exists());
+    // After an open.
+    save_closed(&svc, &b);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&b))
+    );
+    journal.last_entries();
+    open_closed(&svc, &a);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&a))
+    );
+    assert_eq!(journal.last_entries(), written);
+    assert!(!tmp.exists());
+    // A settings file that cannot be written does not fail the open, keeps
+    // the old line and leaves no .tmp.
+    journal.refuse_last.store(true, Ordering::SeqCst);
+    open_closed(&svc, &b);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&a))
+    );
+    assert!(!tmp.exists());
+}
+
+#[test]
+fn slp2_save_dialog_ignores_last() {
+    let dir = scratch("p2-save-ignores");
+    let svc = std_p1b(&dir);
+    let start = format!("{}{SEP}", app_dir(&svc).display());
+    let a = dir.join("a.dat");
+    save_closed(&svc, &a);
+    // The last file is set, and the Open dialog uses it ...
+    assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
+    // ... the Save dialog starts as SL-3 says.
+    assert_eq!(SaveDialog::new(&svc).path(), start);
+}

@@ -741,3 +741,20 @@ fn slp1_gui_reopen_runs_calls() {
         b.get_path_text()
     );
 }
+
+// SL-8: the Open dialog's field starts with the last file this computer
+// opened or created, after the window is closed and a new one started.
+#[test]
+fn slp2_gui_open_field() {
+    let (first, dir, path, knobs) = saved_window("last_file", true);
+    request_close(&first);
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    let shown = field(&app, "Open from").accessible_value();
+    assert_eq!(
+        shown.as_ref().map(|v| v.as_str()),
+        Some(path.display().to_string().as_str())
+    );
+}
