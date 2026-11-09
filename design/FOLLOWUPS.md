@@ -4481,6 +4481,38 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/review-w14s4-spec-r3.md M-3
 - Owed: S4-8's claim that Slint 1.18.1 single-line input turns a pasted line break into a space is unverified: the plan adds a build test (paste "a\nb", expect "a b") or the claim is dropped.
 
+## menu-records-recompute-standing-script
+
+- Tier: tooling
+- Status: deferred-minor
+- Owning phase: next tooling PR
+- Source: design/agent-reports/architect-script-audit-2026-11-08.md (coordinator repo), Reasons "7."
+- Owed: Move the recompute of the 105 menu_records test records (part 4 of scripts/plan-w14s2-s4-gate.sh, cited by crates/refugium-view/tests/support/menu_records.rs:4-5) into a standing script (size S), so plan-w14s2-s4-gate.sh can be deleted later.
+
+## audit-wallet-m1
+
+- Tier: tooling
+- Status: deferred-minor
+- Owning phase: next tooling PR
+- Source: design/agent-reports/review-audit-wallet.md M-1
+- Owed: fix as the finding states it: scripts/plan-saveload-gate.sh (P1d line): the failure message no longer names the failing gate. Old: one `bad` per gate. New: one line "spec gates fail (...; spec-gates.txt)". Add `; tail -3 "$out/spec-gates.txt"` to the bad branch (the summary line names the gates).
+
+## audit-wallet-n1
+
+- Tier: tooling
+- Status: deferred-minor
+- Owning phase: next tooling PR
+- Source: design/agent-reports/review-audit-wallet.md N-1
+- Owed: fix as the finding states it: crates/mr-gui/tests/round_screens.rs:4930 comment cites deleted `scripts/plan-d23-timers.py`; design/IMPLEMENTATION_PLAN_mr_gui_v1.md:3085-3252,3885,3956 still instruct running the deleted tools (historic plan, left as is).
+
+## audit-wallet-fold-m1
+
+- Tier: tooling
+- Status: deferred-minor
+- Owning phase: next tooling PR
+- Source: design/agent-reports/review-audit-wallet-fold.md M-1
+- Owed: scripts/README.md:21 usage cell still reads `bash scripts/spec-gates.sh`, which now exits 2; it should read `FOLLOWUPS_FILE=<the follow-ups file> bash scripts/spec-gates.sh`.
+
 ## w14s4-rw-doc-baseline
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
