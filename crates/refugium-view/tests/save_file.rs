@@ -3042,7 +3042,14 @@ fn mint_across(m: &mut CreateModel, between: impl FnOnce(&mut CreateModel)) -> b
 // The control (no load between) keeps the card, so the drop is the load's.
 #[test]
 fn slp1_draft_load_drops_old_mint() {
-    assert!(mint_across(&mut example(), |_| {}), "control: the card");
+    let mut m = example();
+    assert!(mint_across(&mut m, |_| {}), "control: the card");
+    // r2s2-n1: a load keeps the session's Mint count (not a draft key; D-5's
+    // counters), so mr-gui's `minted-count` does not change on a load.
+    assert_eq!(m.mints_minted(), 1);
+    let draft = m.to_draft();
+    assert!(m.from_draft(&draft));
+    assert_eq!(m.mints_minted(), 1, "a load keeps the Mint count");
     assert!(
         !mint_across(&mut example(), |m| {
             let draft = m.to_draft();
@@ -3337,6 +3344,21 @@ fn slp1_symlinked_file_texts() {
         Some("Autosave is on: real.dat.")
     );
     assert!(!lock_path(&link).exists(), "a lock file beside the link");
+    // r2s2-m4: the link's target removed between "Open" and the job: T10
+    // names the typed path (the link), not the target (ruling Q2).
+    drop(session);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&link));
+    d.set_password("pw");
+    let job = d.press_open(&svc).expect("the checks pass");
+    fs::remove_file(&real).unwrap();
+    assert!(!d.finish(job.run(), &mut create, &mut session));
+    assert_eq!(
+        d.message(),
+        Some(texts::fill(texts::T10, &[("path", &shown(&link))]).as_str()),
+        "T10 names the typed path"
+    );
 }
 
 #[test]
@@ -3802,15 +3824,21 @@ fn slp2_last_file_written_atomic() {
     );
     assert_eq!(journal.last_entries(), written);
     assert!(!tmp.exists());
-    // A settings file that cannot be written does not fail the open, keeps
-    // the old line and leaves no .tmp.
+    // A settings file that cannot be written does not fail the open, leaves
+    // no .tmp and removes the old line: the Open dialog starts at the last
+    // file or at SL-3's start, never at an older file (SL-8).
     journal.refuse_last.store(true, Ordering::SeqCst);
     open_closed(&svc, &b);
-    assert_eq!(
-        fs::read_to_string(&last).unwrap(),
-        format!("{}\n", text_of(&a))
-    );
+    assert!(!last.exists(), "the old line is removed");
     assert!(!tmp.exists());
+    // A path that cannot be one line is not kept, and removes the old line.
+    journal.refuse_last.store(false, Ordering::SeqCst);
+    open_closed(&svc, &a);
+    assert!(last.exists());
+    if cfg!(unix) {
+        save_closed(&svc, &dir.join("two\nlines.dat"));
+        assert!(!last.exists(), "the old line is removed");
+    }
 }
 
 #[test]
