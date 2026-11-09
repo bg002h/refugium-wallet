@@ -385,6 +385,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     if opened {
         app.global::<ShellBridge>()
             .invoke_navigate(Route::CreateSetup);
+        crate::create_round::start_due_path_call(app, c);
     }
     refresh(app, c);
     continue_close(app, c);

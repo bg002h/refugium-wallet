@@ -597,6 +597,17 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
+/// After an Open (save/load SL-5): the path line call the loaded inputs need.
+pub(crate) fn start_due_path_call(app: &AppWindow, c: &Shared) {
+    let due = {
+        let ctl = c.borrow();
+        ctl.paths_running == 0 && ctl.node.with_ref(|n| ctl.model.path_call_due(n).is_some())
+    };
+    if due {
+        start_path_call(app, c);
+    }
+}
+
 /// Step 3's path line call, when the seat step (3, or 4 for Build my own) opens or the node becomes Synced
 /// while it is shown (no Core call).
 fn start_path_call(app: &AppWindow, c: &Shared) {

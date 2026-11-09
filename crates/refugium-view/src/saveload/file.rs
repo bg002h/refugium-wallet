@@ -52,7 +52,7 @@ pub trait FileOps: Send + Sync {
     fn len(&self, path: &Path) -> io::Result<u64>;
     /// The whole file.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
-    /// Create (or truncate) the file at `path` for writing.
+    /// Create the file at `path` new for writing; any entry already there is an error.
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>>;
     /// Rename `from` over `to`.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
@@ -63,6 +63,18 @@ pub trait FileOps: Send + Sync {
     /// Take the exclusive lock on the lock file `path` (created empty when
     /// missing, never deleted), without waiting.
     fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError>;
+    /// Whether a regular file (not a link, not a folder) is at `path` (SL-E20).
+    fn is_regular_file(&self, path: &Path) -> io::Result<bool> {
+        fs::symlink_metadata(path).map(|m| m.file_type().is_file())
+    }
+    /// The file `path` names: a path that is itself a symbolic link resolved, any other as it is (SL-E20).
+    fn resolve(&self, path: &Path) -> io::Result<PathBuf> {
+        if fs::symlink_metadata(path)?.file_type().is_symlink() {
+            fs::canonicalize(path)
+        } else {
+            Ok(path.to_path_buf())
+        }
+    }
 }
 
 /// The real file system.
@@ -95,7 +107,9 @@ impl FileOps for StdOps {
         fs::read(path)
     }
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
-        Ok(Box::new(DiskFile(File::create(path)?)))
+        Ok(Box::new(DiskFile(
+            OpenOptions::new().write(true).create_new(true).open(path)?,
+        )))
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::rename(from, to)
@@ -213,6 +227,8 @@ pub enum CreateError {
     /// The write failed, or a check for an existing file failed other than
     /// NotFound (T17); the `.tmp` is removed.
     Write(io::Error),
+    /// Something other than a regular file is at the `.tmp` name, or it could not be replaced (T17 naming the `.tmp`, SL-E20).
+    TmpInTheWay(io::Error),
 }
 
 /// `save` failed.
@@ -228,6 +244,8 @@ pub enum SaveError {
     Read(io::Error),
     /// The write failed (T17); the `.tmp` is removed.
     Write(io::Error),
+    /// Something other than a regular file is at the `.tmp` name, or it could not be replaced (T17 naming the `.tmp`, SL-E20).
+    TmpInTheWay(io::Error),
 }
 
 /// The save file this window opened or created: its lock and its key.
@@ -278,17 +296,34 @@ fn trial() {
     format::seam::note_wrap_trial();
 }
 
-/// Write `bytes` to the temporary file: create, write, flush. On any failure
-/// the temporary file is removed.
-fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> io::Result<()> {
-    let written = svc.ops.create(tmp).and_then(|mut w| {
-        w.write_all(bytes)?;
-        w.flush()
-    });
+enum TmpError {
+    Write(io::Error),
+    InTheWay(io::Error),
+}
+
+/// Write `bytes` to the temporary file, created new: an entry already at its name is never written
+/// through. A regular file there (a save cut off by a crash; this window holds the lock) is removed and
+/// the create tried once more; anything else, or a failure of that removal or second create, is
+/// `InTheWay` (SL-2 "Writing", SL-E20). A failure after this call's own create removes the file.
+fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpError> {
+    let mut w = match svc.ops.create(tmp) {
+        Ok(w) => w,
+        Err(e) => match svc.ops.is_regular_file(tmp) {
+            Ok(true) => svc
+                .ops
+                .remove(tmp)
+                .and_then(|()| svc.ops.create(tmp))
+                .map_err(TmpError::InTheWay)?,
+            Ok(false) => return Err(TmpError::InTheWay(e)),
+            Err(_) => return Err(TmpError::Write(e)),
+        },
+    };
+    let written = w.write_all(bytes).and_then(|()| w.flush());
+    drop(w);
     if written.is_err() {
         let _ = svc.ops.remove(tmp);
     }
-    written
+    written.map_err(TmpError::Write)
 }
 
 /// Rename the temporary file over `path`, removing it on failure, then flush
@@ -374,7 +409,10 @@ impl OpenFile {
         body_nonce.copy_from_slice(&body_block[..NONCE_LEN]);
 
         let tmp = tmp_path(path);
-        write_tmp(svc, &tmp, &file).map_err(CreateError::Write)?;
+        write_tmp(svc, &tmp, &file).map_err(|e| match e {
+            TmpError::Write(e) => CreateError::Write(e),
+            TmpError::InTheWay(e) => CreateError::TmpInTheWay(e),
+        })?;
         // The last check, under the lock, just before the rename: only a
         // NotFound goes on; an error is a refusal, never "no file".
         match svc.ops.len(path) {
@@ -414,6 +452,9 @@ impl OpenFile {
                 OpenError::Read(e)
             }
         })?;
+        // One file, one lock: a path that is a symbolic link is followed once, here (SL-E20).
+        let real = svc.ops.resolve(path).map_err(OpenError::Read)?;
+        let path = real.as_path();
         let lock = take_lock(svc, path).map_err(|e| match e {
             LockError::Held => OpenError::LockHeld,
             LockError::Failed(e) => OpenError::LockFailed(e),
@@ -535,7 +576,10 @@ impl OpenFile {
         drop(plain);
         bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&block);
         let tmp = tmp_path(&self.path);
-        write_tmp(&self.svc, &tmp, &bytes).map_err(SaveError::Write)?;
+        write_tmp(&self.svc, &tmp, &bytes).map_err(|e| match e {
+            TmpError::Write(e) => SaveError::Write(e),
+            TmpError::InTheWay(e) => SaveError::TmpInTheWay(e),
+        })?;
         finish_rename(&self.svc, &tmp, &self.path).map_err(SaveError::Write)?;
         self.body = body;
         self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);

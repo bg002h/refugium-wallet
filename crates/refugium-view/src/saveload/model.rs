@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use super::file::{
-    CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path,
+    CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
 use super::format::{KIND_CREATE_DRAFT, Password, Record};
 use super::texts::{
@@ -288,6 +288,7 @@ impl SaveDialog {
             Err(CreateError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(CreateError::Full) => T21.to_owned(),
             Err(CreateError::Write(e)) => with_error(T17, &path, &e),
+            Err(CreateError::TmpInTheWay(e)) => with_error(T17, &tmp_path(&path), &e),
         };
         self.message = Some(text);
         false
@@ -407,6 +408,13 @@ impl OpenDialog {
                 return None;
             }
         }
+        let path = match svc.ops.resolve(&path) {
+            Ok(p) => p,
+            Err(e) => {
+                self.message = Some(with_error(T18, &path, &e));
+                return None;
+            }
+        };
         // The lock is probed before any key derivation, so a held lock costs
         // no wait.
         match svc.ops.lock(&lock_path(&path)) {
@@ -614,6 +622,9 @@ impl SaveSession {
             Err(SaveError::Full) => self.last_error = Some(T21.to_owned()),
             Err(SaveError::Read(e)) => self.last_error = Some(with_error(T18, &path, &e)),
             Err(SaveError::Write(e)) => self.last_error = Some(with_error(T17, &path, &e)),
+            Err(SaveError::TmpInTheWay(e)) => {
+                self.last_error = Some(with_error(T17, &tmp_path(&path), &e))
+            }
         }
         self.file = Some(file);
     }
