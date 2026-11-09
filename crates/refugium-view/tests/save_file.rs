@@ -1723,6 +1723,10 @@ fn sl1_reserved_name_refused() {
         dir.join("x.Lock"),
         app.join("last-save-path"),
         app.join("scan-records"),
+        // The remembered cookie files' list, renamed over this name
+        // (SL-E21): the writer's own constant, and without case.
+        app.join(refugium_node::remembered::FILE_NAME),
+        app.join("Cookie-Paths"),
         app.join("LAST-SAVE-PATH"),
         app.join("Scan-Records.old"),
         // `..` into the app-data folder, through a folder that does not exist.

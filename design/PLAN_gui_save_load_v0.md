@@ -839,6 +839,7 @@ CLOSE saveload-draft-schema P1b
 CLOSE saveload-residual-writes P1d
 CLOSE saveload-plan-r3-i1 P1b
 CLOSE saveload-plan-r3-i2 P1a
+CLOSE saveload-whole-diff-p2-o1 P2
 
 `saveload-errata-fold` is closed by P1d's GREEN for the clauses it owns; the clauses of SL-E9 (P2), SL-E14
 (P4) and SL-E11 (P5) are each closed by that group's GREEN (the ERRATA lines name the groups, and the gate

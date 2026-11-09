@@ -4292,6 +4292,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (N-2)
 - Owed: the fold report prints `gh run rerun 42619821949 --failed` without `-R bg002h/refugium-wallet`.
 
+## saveload-whole-diff-p2-o1
+
+- Tier: save/load v0 (whole-diff review P2, outside the diff; architect-saveload-o1-cookie-paths: Critical)
+- Status: owed-to-build
+- Owning phase: save/load v0 build, P2
+- Source: design/agent-reports/whole-diff-saveload-p2.md (O-1); design/agent-reports/architect-saveload-o1-cookie-paths.md
+- Owed: SL-4 check 2 reserves `last-save-path` and `scan-records*` but not `cookie-paths`, which the remembered cookie files' store (refugium-node remembered.rs `FileStore::save`) renames over in the same app-data folder, so a save file named `cookie-paths` there is accepted and later replaced without a word when a Connect remembers a cookie file. Add `cookie-paths` to check 2's names (SL-E21), to `is_reserved`, and to sl1_reserved_name_refused.
+
 ## s6-no-card-line-executor-kit
 
 - Tier: S6 (mr-gui Create step 6)
