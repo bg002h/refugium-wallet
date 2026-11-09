@@ -4284,7 +4284,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-6
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN B6)
 - Owning phase: W-14 stage 4, mr-gui (Part B)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: Errata S4-E7 in IMPLEMENTATION_PLAN_mr_gui_v1.md (M0d heading and erratum paragraph, A0d, L1423, L1430, L1438, L2331). Closed by the commit that applies them.
@@ -4292,7 +4292,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-7
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN B6)
 - Owning phase: W-14 stage 4, mr-gui (Part B)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: Erratum S4-E8 in SPEC_ui_refugium_wallet.md section 10.3 (the Sitting build's files). Closed by the commit that applies it.
@@ -4308,7 +4308,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-9
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN B1)
 - Owning phase: W-14 stage 4, mr-gui (Part B)
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: scripts/sitting-feature-check.sh with --self-test (cargo error fails it; control uses -i, not -p), its catalog row, the policy job running both, the Linux job's --features sitting nextest and clippy (the .github edit inside the reviewed Part B PR). Closed by Part B's GREEN commit.
@@ -4452,7 +4452,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r3-i1-write-failure-drop
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (GREEN B2)
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r3.md I-1 (folded as exact text)
 - Owed: RED row in the stage 4 plan, added to w14s4_root_files_layout or w14s4_s3_change_drops_results: a letters Next re-press with an unwritable file deletes the later parts' files and shows no result; and a damaged `in/root-1.letters` gives S4-T27's form with "not a list of letters", never mask 0. Closed by its GREEN commit.

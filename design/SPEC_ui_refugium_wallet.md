@@ -5395,7 +5395,10 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   beside it while it is replaced (§4.2.1 "Remembered cookie files"), which holds
   cookie-file paths only [D24-E17]. None holds a secret (no seed reaches this computer this round), and the text files hold
   role tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
-  in Core's data directory.
+  in Core's data directory. The Sitting build (mr-gui's `sitting` feature, run only on the
+  offline computer, design/SPEC_w14s4_root.md) writes none of these: it writes only the four
+  files of its sitting directory (§S4-12 there), which hold the root's draws, passphrase and
+  words, and removes that directory when it exits.
 
 ### 10.4 Printed and exported pages [B2-M10, B2-I10]
 
