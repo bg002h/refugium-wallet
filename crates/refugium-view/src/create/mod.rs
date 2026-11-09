@@ -4057,7 +4057,7 @@ impl CreateModel {
         }
     }
 
-    /// "Saved to <path>." on card `card`, after its own save.
+    /// "Saved to `<path>`." on card `card`, after its own save.
     pub fn kit_saved_to(&self, card: usize) -> Option<String> {
         let c = self.kit_card(card)?;
         let p = self.minted.as_ref()?.kit_saved.get(&(c.token, c.role))?;
