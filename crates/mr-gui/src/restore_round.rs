@@ -7,7 +7,7 @@
 //! the UI thread, where the run's progress is stamped with the monotonic
 //! clock given to `shell::install`. Both are jobs of the session's node
 //! ([`NodeHandle`]). Its one timer is the elapsed-time display's redraw
-//! ([`round_timers::ElapsedRedraw`]), which makes no call.
+//! ([`crate::round_timers::ElapsedRedraw`]), which makes no call.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::cell::RefCell;

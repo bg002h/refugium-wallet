@@ -50,7 +50,7 @@ pub fn to_stdout(msg: std::fmt::Arguments<'_>) {
     let _ = out.flush();
 }
 
-/// `diag!("...", ...)`: [`line`] with `format_args!`.
+/// `diag!("...", ...)`: [`line()`] with `format_args!`.
 #[macro_export]
 macro_rules! diag {
     ($($t:tt)*) => { $crate::diagnostics::line(format_args!($($t)*)) };
