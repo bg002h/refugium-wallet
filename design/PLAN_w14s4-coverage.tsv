@@ -1,0 +1,98 @@
+Every item below becomes a pub item of `crates/mr-	S4-1	w14s4_app_root_texts_public
+| Item (new pub item) | Today | Text or body |	S4-1	w14s4_app_root_texts_public
+| `pub const NONE_WARNING: &str` | (at mr:crates/m	S4-1	w14s4_app_root_texts_public
+| `pub const TOSS_RULE: &str` | (at mr:crates/mr-c	S4-1	w14s4_app_root_texts_public
+| `pub const ENGRAVE: &str` | (at mr:crates/mr-cli	S4-1	w14s4_app_root_texts_public
+| `pub fn mask_of_letters(letters: &[String]) -> u	S4-1	w14s4_app_root_texts_public
+| `pub fn mask_letters(mask: u16) -> String` | (at	S4-1	w14s4_app_root_texts_public
+| `pub fn plate_letters_line(mask: u16) -> String`	S4-1	w14s4_app_root_texts_public,GATE:A-1
+| `pub fn screen_fingerprint_line(entropy: &[u8; 3	S4-1	w14s4_app_root_texts_public
+`mr root`'s body then calls `plate_letters_line(ma	S4-2	GATE:A-1,GATE:A-H
+mr-cli keeps `MASK_LETTERS` (clap's possible value	S4-2	GATE:A-1
+**Byte-identity is proven by** mr's existing tests	S4-2	existing:fi_mr_root_history_off_line_first,existing:w14s3_root_none_warns_first
+```tests mr crates/mr-cli/tests/fi3_root_child.rs	S4-2	existing:fi_mr_root_history_off_line_first
+```tests mr crates/mr-cli/tests/w14s3_cli.rs	S4-2	existing:w14s3_root_none_warns_first
+```tests mr crates/mr-cli/tests/fi2_scan.rs	S4-2	existing:fi_root_no_fixture_list_or_feature_in_src
+and by this spec's mr rows A-1 to A-7 and A-H (§S4	S4-2	GATE:A-1,GATE:A-H
+**Existing tests that change:** none.	S4-3	NOT:no existing test changes (the tests-that-change list is empty)	138
+**New test** (TRACE row name, `crates/mr-codec/tes	S4-3	w14s4_app_root_texts_public
+| Test | Asserts |	S4-3	w14s4_app_root_texts_public
+| w14s4_app_root_texts_public | `mr_codec::app::ro	S4-3	w14s4_app_root_texts_public
+RED row (NOT RUN by the gate; the build runs it): 	S4-3	w14s4_app_root_texts_public
+No `mr` flag or printed text changes, so the toolk	S4-3	NOT:no mr flag or printed text changes: no manual lockstep (A3 runs manual-mr)
+- **mr-codec:** no feature, ever (architect Q3, at	S4-4	STEP:B0
+- **The rev bump:** the workspace `Cargo.toml`'s m	S4-4	STEP:B0
+- **mr-gui's feature:** `crates/mr-gui/Cargo.toml`	S4-4	w14s4_sitting_binary_has_sitting_texts,STEP:B1
+- **Code:** every Sitting module, type and functio	S4-4	w14s4_online_binary_lacks_sitting_texts,GATE:cargo-gate
+- **The Sitting's inputs are its own widgets** (M9	S4-4	w14s4_s3_draws_field_unguarded
+- **The online build is unchanged:** without `sitt	S4-4	w14s4_online_binary_lacks_sitting_texts,STEP:B7
+- **The start:** with `sitting`, the launcher is u	S4-4	w14s4_sitting_dir_start,w14s4_removal_on_return,w14s4_launcher_waits_killed_child
+- **Where the files live** (M8, at coord:coordinat	S4-4	w14s4_sitting_dir_start,w14s4_root_files_layout
+- **Blocking work:** each core runs through `worke	S4-4	w14s4_core_wait_on_exit,w14s4_stale_core_no_write
+- **CI:** the `sitting` build and its tests run on	S4-4	STEP:B7
+The Sitting window opens on S3. Top to bottom (arc	S4-5	w14s4_s3_order_on_screen
+1. The title S4-T1.	S4-5	w14s4_s3_order_on_screen
+2. **Letters** (§S4-6): heading S4-T2, sub-line S4	S4-5	w14s4_s3_checklist_boxes,w14s4_s3_none_warning_on_tick
+3. **Source and draws** (§S4-7), shown once the le	S4-5	w14s4_s3_order_on_screen,w14s4_s3_toss_rule_pills_only
+4. **Passphrase** (§S4-8), shown once the draws ar	S4-5	w14s4_s3_order_on_screen,w14s4_s3_passphrase_mismatch
+5. **Result** (§S4-9), shown once the passphrase i	S4-5	w14s4_s3_order_on_screen,w14s4_words_view_rows
+The screen scrolls when it does not fit. Every tex	S4-5	w14s4_s3_order_on_screen,NOT:scrolling and the spoken form are not checked (S4-22 does-not-check; the build reviewer reads them)
+Not shown anywhere (architect Q2 (d), at coord:coo	S4-5	w14s4_s3_order_on_screen
+- Fifteen boxes, `B` to `P` in that order, then on	S4-6	w14s4_s3_checklist_boxes
+- All boxes start unticked. Ticking and unticking 	S4-6	w14s4_s3_checklist_boxes
+- **NONE_WARNING:** while S4-T4 is ticked, S4-T5 s	S4-6	w14s4_s3_none_warning_on_tick
+- **On Next:** nothing ticked: refusal S4-T6. S4-T	S4-6	w14s4_letters_rules,w14s4_root_core_refusals
+- A refusal line clears when a box is ticked or un	S4-6	w14s4_s3_refusal_keeps_or_clears
+- **Options:** S4-T9's three lines, in mr's order 	S4-7	w14s4_s3_toss_rule_pills_only
+- **The toss rule:** S4-T10 shows while Pills is p	S4-7	w14s4_s3_toss_rule_pills_only
+- **The draws field:** one multi-line field; the t	S4-7	w14s4_s3_draws_field_unguarded
+- **On Next:** the screen writes `in/root-1.draws`	S4-7	w14s4_root_files_layout,w14s4_root_core_rows
+- **A refusal** shows mr-codec's text without mr's	S4-7	w14s4_root_core_refusals
+- **A file the core cannot read** (`in/root-1.lett	S4-7	w14s4_unreadable_file_deletes
+- **Accepted:** the draws are accepted and the pas	S4-7	w14s4_s3_change_drops_results
+- A refusal line clears when the holder edits the 	S4-7	w14s4_s3_refusal_keeps_or_clears
+- Two single-line masked fields, labelled by S4-T1	S4-8	w14s4_s3_passphrase_mismatch,w14s4_s3_order_on_screen,w14s4_slint_paste_space
+- **On Next:** the screen calls `mr_codec::app::ro	S4-8	w14s4_root_core_rows
+- **Mismatch:** refusal S4-R9 under the part; both	S4-8	w14s4_s3_passphrase_mismatch
+- **Match:** the screen writes `in/root-1.passphra	S4-8	w14s4_root_core_rows,w14s4_root_files_layout
+- Any error from the root core (a file it cannot r	S4-8	w14s4_unreadable_file_deletes,w14s4_write_failure_drops_later
+- The passphrase part's refusal line (S4-R9, or a 	S4-8	w14s4_s3_passphrase_mismatch
+Once the root core returns, under the passphrase p	S4-9	w14s4_s3_order_on_screen
+1. S4-T13, only when the passphrase is not empty (	S4-9	w14s4_s3_order_on_screen
+2. The fingerprint line, `screen_fingerprint_line`	S4-9	w14s4_root_core_rows,w14s4_s3_order_on_screen
+3. The passphrase note, on the line after the fing	S4-9	w14s4_s3_order_on_screen
+4. The button S4-T18, which opens the words view.	S4-9	w14s4_words_view_rows
+Opened by S4-T18. It reads `out/root-1.words` (wal	S4-10	w14s4_words_view_rows
+1. The title S4-T19 and the line S4-T20.	S4-10	w14s4_words_view_rows
+2. The 24 words, each with its number, "1. <word>"	S4-10	w14s4_words_view_rows
+3. The G14 line: `plate_letters_line(mask)` (S4-T2	S4-10	w14s4_words_view_rows
+4. S4-T23 (ENGRAVE).	S4-10	w14s4_words_view_rows
+5. S4-T24 (`destroy_line()`).	S4-10	w14s4_words_view_rows
+6. The words view's one control (STOP 5): a button	S4-10	w14s4_words_view_rows
+If the file cannot be read, the words view shows o	S4-10	w14s4_words_view_rows,w14s4_unreadable_file_deletes
+Every part stays editable after it is accepted. Ti	S4-11	w14s4_s3_change_drops_results
+- every part below the edited one goes back to not	S4-11	w14s4_s3_change_drops_results
+- the files those parts wrote are deleted (an edit	S4-11	w14s4_s3_change_drops_results,w14s4_write_failure_drops_later
+- what the holder typed in every field is kept, an	S4-11	w14s4_s3_change_drops_results
+- a core result that comes back for an older gener	S4-11	w14s4_s3_change_drops_results,w14s4_stale_core_no_write
+The edited part's own file stays until its Next wr	S4-11	w14s4_s3_change_drops_results
+- **Where** (STOP 4): the Sitting binary's start m	S4-12	w14s4_sitting_dir_start,w14s4_root_files_layout
+The first place that does not fail is the sitting 	S4-12	w14s4_sitting_dir_start,w14s4_sitting_dir_dev_inode
+- **The four files** (architect Q1, at coord:coord	S4-12	w14s4_root_files_layout
+| File | Holds, exactly | Written by | Read by |	S4-12	w14s4_root_files_layout
+| `in/root-1.letters` | `none` or the ticked lette	S4-12	w14s4_root_files_layout
+| `in/root-1.draws` | the draws field's text as ty	S4-12	w14s4_root_files_layout
+| `in/root-1.passphrase` | the passphrase, then LF	S4-12	w14s4_root_files_layout
+| `out/root-1.words` | the 24 words joined by sing	S4-12	w14s4_root_files_layout
+- The root core reads `in/root-1.letters` (`none` 	S4-12	w14s4_letters_rules,w14s4_damaged_letters_file
+- No mr-codec function reads or writes a sitting f	S4-12	STEP:A3
+- **Write failure:** a Next whose file cannot be w	S4-12	w14s4_write_failure_drops_later
+- **Removal:** when the Sitting app exits normally	S4-12	w14s4_removal_on_return,w14s4_core_wait_on_exit,w14s4_root_files_layout
+- **Closing asks first** (STOP 5): closing the win	S4-12	w14s4_close_asks
+- Nothing written here is public except `in/root-1	S4-12	w14s4_root_files_layout
+- **The check** replaces note §7.1's, which cannot	S4-16	GATE:cargo-gate,STEP:B1
+```cargo-gate	S4-16	GATE:cargo-gate
+The script runs `check` (the online release passes	S4-16	STEP:B1
+- **The self-test** (`scripts/sitting-feature-chec	S4-16	STEP:B1
+- The gate (§S4-22) runs `check` and `old` on a sc	S4-16	GATE:cargo-gate
+- **The Linux job** adds `cargo nextest run --lock	S4-16	STEP:B7

@@ -72,24 +72,36 @@ pub(crate) struct ShapesSource {
     pub(crate) now: u64,
 }
 
+/// The next shapes-file counter (per process).
+static SHAPES_NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// A new file under the OS temporary directory holding `text` (removed by
 /// [`call`] after the `api::create` call returns).
 fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
     use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().join(format!(
-        "refugium-shapes-{}-{}.txt",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .ok()?;
-    f.write_all(text.as_bytes()).ok()?;
-    Some(path)
+    use std::sync::atomic::Ordering;
+    // A stale file of the same name (a killed process with a reused pid) is
+    // skipped, never overwritten: create_new fails with AlreadyExists.
+    for _ in 0..1000 {
+        let path = std::env::temp_dir().join(format!(
+            "refugium-shapes-{}-{}.txt",
+            std::process::id(),
+            SHAPES_NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut f) => {
+                f.write_all(text.as_bytes()).ok()?;
+                return Some(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 /// The least seconds a Secondary heir path's Date may lie past the tip's time
@@ -307,5 +319,27 @@ pub fn run_mint(
         consents,
         creator_letters,
         refusal,
+    }
+}
+
+#[cfg(test)]
+mod write_shapes_tests {
+    use super::*;
+
+    #[test]
+    fn write_shapes_skips_existing_file() {
+        let next = SHAPES_NEXT.load(std::sync::atomic::Ordering::Relaxed);
+        let stale = std::env::temp_dir().join(format!(
+            "refugium-shapes-{}-{}.txt",
+            std::process::id(),
+            next
+        ));
+        std::fs::write(&stale, b"stale").unwrap();
+        let got = write_shapes("x");
+        let _ = std::fs::remove_file(&stale);
+        let got = got.expect("AlreadyExists must advance the counter and retry");
+        assert_ne!(got, stale);
+        assert_eq!(std::fs::read_to_string(&got).unwrap(), "x");
+        let _ = std::fs::remove_file(&got);
     }
 }
