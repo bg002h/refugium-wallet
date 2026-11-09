@@ -1,4 +1,4 @@
-**⚠ STOP: brief item 4 (FOLLOWUPS and WORDING_REVIEW filing) cannot be applied exactly; the I-1..I-3 test edits pass all gates but are uncommitted and nothing is pushed.**
+Fold complete: I-1..I-3 tests applied; 9 Minors/wording items filed deferred-minor by the controller (finisher STOP on brief gaps resolved: WORDING_REVIEW.md lives in mr, so wording items carry an owed note).
 # Fold: Preset whole-diff s2 I-1..I-3 tests (brief fold-preset-wholediff.md)
 
 Worktree /scratch/cache/build-preset, branch build/preset-multi-role, base HEAD 3c94498. Nothing committed, nothing pushed.
@@ -58,3 +58,9 @@ Outcome: STOP before the fold commit. The I-1..I-3 test edits pass every gate, b
 - Undraft or merge: not done, and not requested for this step.
 
 Counts: 0 C / 1 I / 0 M / 0 N
+
+
+## Finish (controller)
+- Filed 9 FOLLOWUPS entries (preset-wd-*) with DISP park lines; plan gate green RESULT 0 failure(s); fold commit made.
+
+0 C / 0 I / 0 M / 0 N (fold; the earlier I was the brief gap, resolved)
