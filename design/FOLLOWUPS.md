@@ -4920,3 +4920,10 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 build (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-saveload-p2.md (N-1)
 - Owed: N-1 last.rs:23 `last::read` reads the whole settings file on the UI thread in `OpenDialog::new`; a FIFO or huge file at `<app-data>/last-save-path` stalls "Open saved work". Possible fix: read only a regular file, bounded prefix.
+
+## saveload-hidden-tiers-v1
+- Tier: product (save-file hidden tiers)
+- Status: open (v1.0 MUST-HAVE; Brian 2026-11-10)
+- Owning phase: v1.0 release gate (not yet placed in a build phase; the architect places it before v1.0 ship prep)
+- Source: Brian 2026-11-10, answering whether hidden tiers are v1.0 or later: "V1.0 must/have unless we decide later to defer it to a later version. I want to be forced to think about this again."
+- Owed: hidden tiers for save files: a second, deniable password that opens one of the 48 hidden slots the v0 format already reserves (design/SPEC_gui_save_load_v0.md "What v0 does not do": no hidden tiers, no second password; layout, derived slot index and record home tiers already in place). v1.0 does not ship without this. Only Brian's explicit decision defers it to a later version; never close or defer it by scope trimming or by default.
