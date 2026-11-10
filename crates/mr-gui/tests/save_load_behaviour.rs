@@ -1089,6 +1089,59 @@ fn sl3_close_new_item() {
 }
 
 #[test]
+fn slp3_gui_close_holds_file_while_saving() {
+    // Close with a due save: the file stays open and its key held while the
+    // save runs, and after it (SL-9: "the file stays open and its key held").
+    let (app, dir, path, _knobs) = saved_window("p3_close_holds", true);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert!(
+        app.global::<SaveLoadBridge>().get_file_open(),
+        "the file was let go while the save ran"
+    );
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no job runs");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+    assert!(lock_held(&dir, &path), "the lock was let go");
+}
+
+#[test]
+fn slp3_gui_delete_holds_file_while_running() {
+    // The Delete job runs with the file; the session keeps it (its key held)
+    // until the job ends, and the list is still there after it.
+    let dir = root("p3_delete_holds");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    assert!(
+        app.global::<SaveLoadBridge>().get_file_open(),
+        "the file was let go while the delete ran"
+    );
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no job runs");
+    settle(&app);
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    assert!(lock_held(&dir, &path), "the lock was let go");
+}
+
+#[test]
+fn slp3_gui_close_waits_for_running_save() {
+    // A Close pressed while an autosave runs waits for it, then goes on.
+    let (app, dir, path, _knobs) = saved_window("p3_close_waits", true);
+    rename(&app, "Ann1");
+    mock_elapsed_time(Duration::from_millis(2000));
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no save runs");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::CreateSetup, "Close did not wait");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start, "the waiting Close never went on");
+    assert!(lock_held(&dir, &path));
+}
+
+#[test]
 fn sl3_close_card_question() {
     // Phases 3 and 4: Mint, a file open, then Close asks T28.
     let dir = root("p3_card");

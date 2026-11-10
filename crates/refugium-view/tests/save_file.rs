@@ -4443,6 +4443,91 @@ fn slp3_save_appends_missing_records() {
 }
 
 #[test]
+fn slp3_add_item_returns_its_id() {
+    // `add_item` returns the id the new item holds in the body and the file.
+    let dir = scratch("p3-add-id");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("addid.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let mut f = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    let id = f
+        .add_item(1, &[draft_rec(&CreateModel::new())])
+        .expect("the add is written");
+    assert_ne!(id, [0; 16]);
+    assert_ne!(id, [1; 16]);
+    let ids: Vec<[u8; 16]> = peek(&svc, &path).iter().map(|i| i.id).collect();
+    assert_eq!(ids, vec![[1; 16], id], "the new item is last, under its id");
+    assert_eq!(f.body().items.last().map(|i| i.id), Some(id));
+}
+
+#[test]
+fn slp3_begin_save_gates() {
+    // A second job does not start while one runs; with no item open a job
+    // starts (to add one) only once Create's draft has changed.
+    let dir = scratch("p3-gates");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("gates.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let first = session
+        .begin_save(create.to_draft())
+        .expect("a save is due");
+    create.set_sibling_tick(true);
+    assert!(
+        session.begin_save(create.to_draft()).is_none(),
+        "none while a save runs"
+    );
+    session.finish_save(first.run());
+    // Close ends the item; Create is fresh and nothing is due.
+    match session.press_close(&mut create) {
+        Closing::Ended => {}
+        Closing::Save(job) => {
+            assert!(session.finish_close(job.run(), &mut create));
+        }
+    }
+    assert!(!session.item_open());
+    assert!(
+        session.begin_save(create.to_draft()).is_none(),
+        "no item and nothing changed: no job"
+    );
+    assert!(create.choose_build_my_own());
+    let add = session
+        .begin_save(create.to_draft())
+        .expect("a change adds");
+    session.finish_save(add.run());
+    assert!(session.item_open(), "the added item is open");
+    session.close();
+    assert_eq!(peek(&svc, &path).len(), 2);
+}
+
+#[test]
+fn slp3_system_clock_offset_is_the_local_zone() {
+    use chrono::{Offset, TimeZone};
+    // A winter and a summer instant: SystemClock reads the machine's zone.
+    for at in [1_700_000_000_i64, 1_720_000_000] {
+        let want = chrono::Local
+            .timestamp_opt(at, 0)
+            .single()
+            .unwrap()
+            .offset()
+            .fix()
+            .local_minus_utc();
+        assert_eq!(SystemClock.utc_offset_secs(at as u64), want, "at {at}");
+    }
+    // A clock that does not say its zone reads as UTC (the trait default).
+    struct Bare;
+    impl Clock for Bare {
+        fn now_secs(&self) -> u64 {
+            0
+        }
+    }
+    assert_eq!(Bare.utc_offset_secs(1_700_000_000), 0);
+}
+
+#[test]
 fn slp3_item_names() {
     // SL-9 "Names": the three forms, and 0x0003 (tier 1) holds the name.
     assert_eq!(
@@ -4704,9 +4789,14 @@ fn slp3_name_follows_entry() {
     assert_eq!(name_in(&plain), "Create draft, started 2026-11-09");
     session.close();
     // A name not ending ", started YYYY-MM-DD" is written back as it is.
-    for (i, kept) in ["Kept as typed", "Owner and heir, started 2026-11-0"]
-        .into_iter()
-        .enumerate()
+    // (Names that differ from the entry's made name, so a rewrite shows.)
+    for (i, kept) in [
+        "Kept as typed",
+        "Build my own, started 2026-11-0",
+        "Build my own, started 2026-11-0a",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let path = dir.join(format!("kept{i}.dat"));
         file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), Some(kept))]);
