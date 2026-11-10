@@ -27,7 +27,9 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
-export PATH="$HOME/.cargo/bin:$PATH"
+# Run build, red and green inside `nix develop .# -c` as CI does: there the flake's toolchain stays first
+# (its linker wrapper puts fontconfig on the test binaries' RUNPATH); outside the devShell rustup is first.
+[ -n "${IN_NIX_SHELL:-}" ] || export PATH="$HOME/.cargo/bin:$PATH"
 mode=${1:-static}
 arg=${2:-}
 export PLAN=${PLAN:-design/PLAN_w14s4.md}
@@ -36,6 +38,8 @@ export COV=${COV:-design/PLAN_w14s4-coverage.tsv}
 fu_name=FOLLOWUPS # built from pieces: ci/code-docs-check.sh refuses a code file that names this docs file
 export FOLLOWUPS=${FOLLOWUPS:-$(dirname "$PLAN")/${fu_name}.md}
 MR_REPO=${MR_REPO:-/scratch/code/shibboleth/mnemonic-refugium}
+# cargo in MR_REPO is always rustup's (mr's rust-toolchain.toml, 1.85.0, as mr's CI), in the devShell too
+cargo() { if [ "$(pwd -P)" = "$(cd "$MR_REPO" 2>/dev/null && pwd -P)" ]; then PATH="$HOME/.cargo/bin:$PATH" command cargo "$@"; else command cargo "$@"; fi; }
 RW_BUILD=${RW_BUILD:-$here}
 OUT=${OUT:-$(mktemp -d /scratch/cache/w14s4-gate.XXXXXX)}
 mkdir -p "$OUT"

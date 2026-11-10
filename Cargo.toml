@@ -39,12 +39,11 @@ skrifa = { version = "=0.44.0", default-features = false }
 refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
-# Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
-# (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
-# to mnemonic-refugium master 93643997 (PR 155).
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "93643997723a42eff286ae28d7022a8ab4c6cee2", default-features = false }
+# mr-codec has no features (MD13 (c)); the offline Sitting screens sit behind mr-gui's own `sitting` feature.
+# Pinned by git rev to mnemonic-refugium master 32dab049 (PR 163).
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "32dab049e8848c3a4491d651f3758d540012553e", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (93643997): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (32dab049): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop

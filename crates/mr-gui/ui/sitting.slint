@@ -1,0 +1,345 @@
+import { Theme } from "theme.slint";
+import { IceButton } from "widgets.slint";
+import { TickBox } from "round/create.slint";
+import { Pill, PageTitle, SectionTitle } from "round/parts.slint";
+export * from "app.slint";
+
+// The Sitting build's window (W-14 stage 4, S4-5). Every text the holder reads
+// comes from Rust (`sitting::screen`), never a literal here.
+
+// The fixed texts, set once by `screen::open`.
+export struct SittingTexts {
+    title: string,
+    letters-heading: string,
+    letters-sub: string,
+    none-box: string,
+    none-warning: string,
+    next: string,
+    source-heading: string,
+    toss-rule: string,
+    show-words: string,
+    words-title: string,
+    words-intro: string,
+    engrave: string,
+    destroy: string,
+    back: string,
+    close-ask: string,
+    close-yes: string,
+    close-no: string,
+}
+
+export global SittingBridge {
+    // Raised on the UI thread before each core is spawned and lowered in that
+    // core's `done`, a dropped result included; the tests' `settle` waits for 0.
+    in-out property <int> cores-pending: 0;
+
+    in property <SittingTexts> t;
+    in property <[string]> letters;
+    in property <[string]> options;
+    in property <[string]> draws-labels;
+    in property <[string]> pass-labels;
+
+    // The start failed or every place did: only these lines show.
+    in property <[string]> fatal-lines;
+
+    in property <[bool]> ticks;
+    in property <string> letters-refusal;
+    in property <bool> letters-ok;
+    // -1: none picked.
+    in property <int> source: -1;
+    in-out property <string> draws-text;
+    in property <string> draws-refusal;
+    in property <bool> draws-ok;
+    in property <bool> draws-busy;
+    in-out property <string> pass1;
+    in-out property <string> pass2;
+    in property <string> pass-refusal;
+    in property <bool> pass-busy;
+    in property <bool> result;
+    in property <string> t13;
+    in property <string> fingerprint;
+    in property <string> note;
+
+    callback toggle(int);
+    callback letters-next();
+    callback pick(int);
+    callback draws-changed(string);
+    callback draws-next();
+    callback pass-changed(int, string);
+    callback passphrase-next();
+    callback show-words();
+
+    // The words view (S4-10): the numbered words ("1. word"), the G14 line,
+    // or the one error line; shown in place of S3.
+    in property <bool> words-open;
+    in property <[string]> word-items;
+    in property <string> plate-line;
+    in property <string> words-error;
+    callback words-back();
+
+    // Closing asks first (S4-12).
+    in property <bool> close-ask;
+    callback close-cancel();
+    callback close-confirm();
+}
+
+// One field: a label over a text input. `secret` masks it.
+component SField inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> multi-line: false;
+    in property <bool> secret: false;
+    in-out property <string> text;
+    callback text-changed(string);
+    spacing: 6px;
+    Text {
+        text: root.label;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+    Rectangle {
+        min-height: root.multi-line ? 140px : Theme.min-target;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.control-edge;
+        background: Theme.panel-deep;
+        input := TextInput {
+            x: 12px;
+            y: root.multi-line ? 10px : 0px;
+            width: parent.width - 24px;
+            height: root.multi-line ? parent.height - 20px : parent.height;
+            vertical-alignment: root.multi-line ? top : center;
+            text <=> root.text;
+            single-line: !root.multi-line;
+            wrap: root.multi-line ? word-wrap : no-wrap;
+            input-type: root.secret ? InputType.password : InputType.text;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            accessible-label: root.label;
+            accessible-value: root.secret ? "" : self.text;
+            accessible-action-set-value(v) => {
+                self.text = v;
+                root.text-changed(v);
+            }
+            edited => { root.text-changed(self.text); }
+        }
+        if input.has-focus: Rectangle {
+            x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px;
+            border-radius: 10px;
+            border-width: 2px;
+            border-color: Theme.ice;
+        }
+    }
+}
+
+component Line inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-size;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Refusal inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-size;
+    color: Theme.amber;
+    wrap: word-wrap;
+}
+
+export component SittingWindow inherits Window {
+    title: SittingBridge.t.title;
+    background: Theme.ground;
+    preferred-width: 900px;
+    preferred-height: 900px;
+    min-width: 400px;
+    min-height: 300px;
+
+    Flickable {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 18px;
+            alignment: start;
+
+            if SittingBridge.fatal-lines.length > 0: VerticalLayout {
+                spacing: 10px;
+                for l in SittingBridge.fatal-lines: Line { text: l; }
+            }
+            if SittingBridge.fatal-lines.length == 0 && !SittingBridge.words-open && !SittingBridge.close-ask: VerticalLayout {
+                spacing: 18px;
+
+                PageTitle { text: SittingBridge.t.title; }
+
+                // Letters.
+                VerticalLayout {
+                    spacing: 10px;
+                    SectionTitle { text: SittingBridge.t.letters-heading; }
+                    Line { text: SittingBridge.t.letters-sub; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for l[i] in SittingBridge.letters: TickBox {
+                            label: l;
+                            checked: SittingBridge.ticks[i];
+                            toggled => { SittingBridge.toggle(i); }
+                        }
+                    }
+                    TickBox {
+                        label: SittingBridge.t.none-box;
+                        checked: SittingBridge.ticks[15];
+                        toggled => { SittingBridge.toggle(15); }
+                    }
+                    if SittingBridge.ticks[15]: Line {
+                        text: SittingBridge.t.none-warning;
+                        color: Theme.amber;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        letters-next := IceButton {
+                            label: SittingBridge.t.next;
+                            primary: true;
+                            clicked => { SittingBridge.letters-next(); }
+                        }
+                    }
+                    if SittingBridge.letters-refusal != "": Refusal { text: SittingBridge.letters-refusal; }
+                }
+
+                // Source and draws.
+                if SittingBridge.letters-ok: VerticalLayout {
+                    spacing: 10px;
+                    SectionTitle { text: SittingBridge.t.source-heading; }
+                    VerticalLayout {
+                        spacing: 6px;
+                        for o[i] in SittingBridge.options: Pill {
+                            label: o;
+                            chosen: SittingBridge.source == i;
+                            picked => { SittingBridge.pick(i); }
+                        }
+                    }
+                    if SittingBridge.source == 2: Line { text: SittingBridge.t.toss-rule; }
+                    if SittingBridge.source >= 0: SField {
+                        label: SittingBridge.draws-labels[SittingBridge.source];
+                        multi-line: true;
+                        text <=> SittingBridge.draws-text;
+                        text-changed(v) => { SittingBridge.draws-changed(v); }
+                    }
+                    if SittingBridge.source >= 0: HorizontalLayout {
+                        alignment: start;
+                        draws-next := IceButton {
+                            label: SittingBridge.t.next;
+                            primary: true;
+                            enabled: !SittingBridge.draws-busy;
+                            clicked => { SittingBridge.draws-next(); }
+                        }
+                    }
+                    if SittingBridge.draws-refusal != "": Refusal { text: SittingBridge.draws-refusal; }
+                }
+
+                // Passphrase.
+                if SittingBridge.draws-ok: VerticalLayout {
+                    spacing: 10px;
+                    SField {
+                        label: SittingBridge.pass-labels[0];
+                        secret: true;
+                        text <=> SittingBridge.pass1;
+                        text-changed(v) => { SittingBridge.pass-changed(0, v); }
+                    }
+                    SField {
+                        label: SittingBridge.pass-labels[1];
+                        secret: true;
+                        text <=> SittingBridge.pass2;
+                        text-changed(v) => { SittingBridge.pass-changed(1, v); }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        passphrase-next := IceButton {
+                            label: SittingBridge.t.next;
+                            primary: true;
+                            enabled: !SittingBridge.pass-busy;
+                            clicked => { SittingBridge.passphrase-next(); }
+                        }
+                    }
+                    if SittingBridge.pass-refusal != "": Refusal { text: SittingBridge.pass-refusal; }
+                }
+
+                // Result.
+                if SittingBridge.result: VerticalLayout {
+                    spacing: 10px;
+                    if SittingBridge.t13 != "": Line { text: SittingBridge.t13; color: Theme.amber; }
+                    Line { text: SittingBridge.fingerprint; font-family: Theme.mono; }
+                    Line { text: SittingBridge.note; }
+                    HorizontalLayout {
+                        alignment: start;
+                        IceButton {
+                            label: SittingBridge.t.show-words;
+                            primary: true;
+                            clicked => { SittingBridge.show-words(); }
+                        }
+                    }
+                }
+            }
+
+            // The words view.
+            if SittingBridge.fatal-lines.length == 0 && SittingBridge.words-open && !SittingBridge.close-ask: VerticalLayout {
+                spacing: 14px;
+                if SittingBridge.words-error != "": Line { text: SittingBridge.words-error; }
+                if SittingBridge.words-error == "": PageTitle { text: SittingBridge.t.words-title; }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.t.words-intro; }
+                if SittingBridge.words-error == "": HorizontalLayout {
+                    spacing: 32px;
+                    alignment: start;
+                    for c in [0, 1, 2]: VerticalLayout {
+                        spacing: 6px;
+                        for k in [0, 1, 2, 3, 4, 5, 6, 7]: Line {
+                            visible: c * 8 + k < SittingBridge.word-items.length;
+                            text: c * 8 + k < SittingBridge.word-items.length ? SittingBridge.word-items[c * 8 + k] : "";
+                            font-family: Theme.mono;
+                        }
+                    }
+                }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.plate-line; }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.t.engrave; }
+                if SittingBridge.words-error == "": Line { text: SittingBridge.t.destroy; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: SittingBridge.t.back;
+                        primary: true;
+                        clicked => { SittingBridge.words-back(); }
+                    }
+                }
+            }
+
+            // Closing asks first: Cancel has the focus and is the default.
+            if SittingBridge.fatal-lines.length == 0 && SittingBridge.close-ask: FocusScope {
+                key-pressed(e) => {
+                    if e.text == Key.Escape {
+                        SittingBridge.close-cancel();
+                        return accept;
+                    }
+                    reject
+                }
+                VerticalLayout {
+                    spacing: 14px;
+                    Line { text: SittingBridge.t.close-ask; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        close-no := IceButton {
+                            label: SittingBridge.t.close-no;
+                            primary: true;
+                            clicked => { SittingBridge.close-cancel(); }
+                        }
+                        close-yes := IceButton {
+                            label: SittingBridge.t.close-yes;
+                            clicked => { SittingBridge.close-confirm(); }
+                        }
+                    }
+                }
+                init => { close-no.focus(); }
+            }
+        }
+    }
+}
