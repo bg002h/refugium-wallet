@@ -765,3 +765,83 @@ fn slp2_gui_open_field() {
         Some(path.display().to_string().as_str())
     );
 }
+
+#[test]
+fn slp1_gui_export_refuses_open_file() {
+    // SL-6 "Exports" (SL-E23): "Save as text file…" at a save file a window has open, under any
+    // spelling that names it, is refused before the Replace question; the file and the close
+    // question are as they were.
+    const REFUSED: &str = "This is the open save file. Choose another name.";
+    let dir = root("export_open_file");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let home = dir.join("home");
+    let path = home.join("work.dat");
+    first_save(&app, &path);
+    let draft = file_draft(&dir, &path);
+    // Another window's open file: its lock held.
+    let other = home.join("other.dat");
+    std::fs::write(&other, b"another window's save file").unwrap();
+    let held = std::fs::File::create(home.join("other.dat.lock")).unwrap();
+    held.try_lock().unwrap();
+    let mut names = vec![
+        path.clone(),
+        home.join("..").join("home").join("work.dat"),
+        other.clone(),
+    ];
+    // Windows drops a trailing dot and compares names without case: both name the open file there.
+    #[cfg(windows)]
+    names.extend([home.join("work.dat."), home.join("WORK.DAT")]);
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&path, home.join("link.dat")).unwrap();
+        names.push(home.join("link.dat"));
+    }
+    let b = app.global::<CreateBridge>();
+    press(&app, "Save as text file…");
+    assert!(b.get_save_open(), "the dialog did not open");
+    for name in &names {
+        let shown = name.display().to_string();
+        b.set_save_path(shown.as_str().into());
+        b.invoke_save();
+        assert!(
+            !b.get_save_ask_replace(),
+            "{shown}: the Replace question was asked for an open save file"
+        );
+        assert!(b.get_save_open(), "{shown}: the dialog closed");
+        assert_eq!(b.get_save_message(), REFUSED, "{shown}");
+        b.invoke_replace();
+        assert_eq!(b.get_save_message(), REFUSED, "{shown}: Replace");
+    }
+    settle(&app);
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), 4_194_336);
+    assert_eq!(
+        file_draft(&dir, &path),
+        draft,
+        "the open save file was written"
+    );
+    assert_eq!(
+        std::fs::read(&other).unwrap(),
+        b"another window's save file"
+    );
+    assert!(
+        !home.join("work.dat..lock").exists(),
+        "a lock file was made"
+    );
+    drop(held);
+    // With the other window closed, the export asks as before.
+    b.set_save_path(other.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace(), "a closed save file is not open");
+    press(&app, "Go back");
+    request_close(&app);
+    settle(&app);
+    assert!(
+        app.window().is_visible()
+            && has_label(&app, create::CLOSE_QUESTION)
+            && !has_label(&app, texts::T15)
+            && !has_label(&app, texts::T16),
+        "the close question changed"
+    );
+}

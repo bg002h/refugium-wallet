@@ -6458,3 +6458,46 @@ fn pm_s2_review_ordering() {
     assert!(n.sets[0].notices[1].starts_with("An heir cannot keep seeds that spend at any time"));
     assert!(n.sets[1].notices.is_empty());
 }
+
+// Cross-feature review (save/load x Create export): a card text saved at
+// `<open save file>.tmp` must survive the save file's next save.
+#[test]
+fn xf_card_text_at_save_tmp_survives_autosave() {
+    use refugium_view::restore::scan_record::ConfigEnv;
+    use refugium_view::saveload::file::{OsRandom, SaveServices, StdOps, SystemClock};
+    use refugium_view::saveload::format::KdfParams;
+    use refugium_view::saveload::model::{SaveDialog, SaveSession};
+    use std::sync::Arc;
+    let home = scratch("xf-tmp");
+    let svc = SaveServices {
+        clock: Arc::new(SystemClock),
+        ops: Arc::new(StdOps),
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv::default(),
+    };
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    // The first save, through the Save dialog: work.dat is the open file.
+    let save = home.join("work.dat");
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(save.to_str().unwrap());
+    let job = d.press_save(&svc, m.to_draft()).expect("a create job");
+    assert!(d.finish(job.run(), &mut session));
+    assert!(session.is_open());
+    // Mint, then "Save as text file..." at work.dat.tmp: nothing is there, so no question.
+    mint(&mut m, &mut node, &sc, &api);
+    let card = home.join("work.dat.tmp");
+    assert_eq!(m.save(&card, false), SaveResult::Saved);
+    assert!(!m.needs_close_question(), "the card counts as saved");
+    // The next save of the open file (autosave or header Save).
+    let job = session.begin_save(m.to_draft()).expect("a save job");
+    session.finish_save(job.run());
+    assert!(
+        card.exists(),
+        "the card text the holder saved at {} was removed by the save file's save",
+        card.display()
+    );
+}

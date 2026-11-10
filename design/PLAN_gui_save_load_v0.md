@@ -841,6 +841,8 @@ CLOSE saveload-residual-writes P1d
 CLOSE saveload-plan-r3-i1 P1b
 CLOSE saveload-plan-r3-i2 P1a
 CLOSE saveload-whole-diff-p2-o1 P2
+CLOSE saveload-xfeature-i1 P1a
+CLOSE saveload-xfeature-i2 P1c
 
 `saveload-errata-fold` is closed by P1d's GREEN for the clauses it owns; the clauses of SL-E9 (P2), SL-E14
 (P4) and SL-E11 (P5) are each closed by that group's GREEN (the ERRATA lines name the groups, and the gate
@@ -908,6 +910,8 @@ DISP saveload-whole-diff-r2s2-m4 apply P2 the fix of whole-diff-saveload-r2-s2 M
 DISP saveload-whole-diff-r2s2-m5 apply P2 the fix of whole-diff-saveload-r2-s2 M-5 (row slp1_gui_save_off_ui_thread bound against the 1000 ms delay knob; FOLLOWUPS saveload-whole-diff-r2s2-m5)
 DISP saveload-whole-diff-r2s2-n1 apply P2 the fix of whole-diff-saveload-r2-s2 N-1 (a row for mints_minted carried on load: slp1_draft_load_drops_old_mint gains it; FOLLOWUPS saveload-whole-diff-r2s2-n1)
 DISP saveload-whole-diff-r2s2-n2 park after v0 (the r1 fold report's gh rerun line lacks -R; a report text, nothing to build; FOLLOWUPS saveload-whole-diff-r2s2-n2)
+DISP saveload-whole-diff-p2-m1 park after v0 (sl2_last_file pins neither a folder at the last path nor a non-UTF-8 settings file; FOLLOWUPS saveload-whole-diff-p2-m1)
+DISP saveload-whole-diff-p2-n1 park after v0 (last::read reads a FIFO or huge settings file on the UI thread; FOLLOWUPS saveload-whole-diff-p2-n1)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
 DISP saveload-p1a-secret-review park A5b (plaintext zeroize on drop, 0o600 temp and lock files; secret handling never gates)

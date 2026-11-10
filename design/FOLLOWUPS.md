@@ -4300,6 +4300,22 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/whole-diff-saveload-p2.md (O-1); design/agent-reports/architect-saveload-o1-cookie-paths.md
 - Owed: SL-4 check 2 reserves `last-save-path` and `scan-records*` but not `cookie-paths`, which the remembered cookie files' store (refugium-node remembered.rs `FileStore::save`) renames over in the same app-data folder, so a save file named `cookie-paths` there is accepted and later replaced without a word when a Connect remembers a cookie file. Add `cookie-paths` to check 2's names (SL-E21), to `is_reserved`, and to sl1_reserved_name_refused.
 
+## saveload-xfeature-i1
+
+- Tier: save/load v0 (cross-feature review, Important; Brian 2026-11-09)
+- Status: owed-to-build
+- Owning phase: save/load v0 build, P1a fold
+- Source: design/agent-reports/review-saveload-cross-feature.md (I-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: a save removed a regular file at `<save>.tmp` (SL-E20) and created its own, so the holder's own file of that name (a card text, a save file `w.dat.tmp` open in another window) was lost at the next autosave. A save never removes an entry at its `.tmp`; it fails with the new T17b naming the `.tmp` (SL-E22); only app-data's `last-save-path.tmp` is still removed. Rows slp1_tmp_left_over_refused, slp1_opened_tmp_file_survives_other_save, slp1_tmp_in_the_way_t17_names_it.
+
+## saveload-xfeature-i2
+
+- Tier: save/load v0 (cross-feature review, Important; Brian 2026-11-09)
+- Status: owed-to-build
+- Owning phase: save/load v0 build, P1c fold
+- Source: design/agent-reports/review-saveload-cross-feature.md (I-2); design/agent-reports/architect-saveload-xfeature.md
+- Owed: an export (Create's "Save as text file…", kit notes, Send's PSBT) with Replace wrote over the open save file, and a Close with no due save then lost the work. Every export refuses a path whose `.lock` is held by any window, before the Replace question, with the new T29 (SL-E23); the `.tmp` and `.lock` names drop a file name's trailing dots and spaces (closes the review's M-2). Rows slp1_gui_export_refuses_open_file, slp1_lock_name_drops_trailing_dots; existing send_screen_builds_and_saves.
+
 ## s6-no-card-line-executor-kit
 
 - Tier: S6 (mr-gui Create step 6)

@@ -311,6 +311,24 @@ fn send_screen_builds_and_saves() {
         .join(std::process::id().to_string());
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
+    // SL-6 "Exports" (SL-E23): a save file a window has open (its lock held) is refused before the
+    // Replace question, and left as it is.
+    let open = dir.join("work.dat");
+    std::fs::write(&open, b"a save file").unwrap();
+    let held = std::fs::File::create(dir.join("work.dat.lock")).unwrap();
+    held.try_lock().unwrap();
+    s.set_save_path(open.display().to_string().into());
+    press(&app, "Save");
+    assert!(
+        s.get_save_open() && !s.get_save_ask_replace(),
+        "the open save file was not refused"
+    );
+    assert_eq!(
+        s.get_save_message(),
+        "This is the open save file. Choose another name."
+    );
+    assert_eq!(std::fs::read(&open).unwrap(), b"a save file");
+    drop(held);
     let path = dir.join("unsigned.psbt");
     s.set_save_path(path.display().to_string().into());
     press(&app, "Save");

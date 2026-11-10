@@ -1204,24 +1204,28 @@ fn slp1_folder_flush_error_ignored() {
 }
 
 #[test]
-fn slp1_tmp_left_over_replaced() {
+fn slp1_tmp_left_over_refused() {
+    // Cross-feature review I-1 fold: a regular file at a save file's `.tmp` is never removed (the
+    // Open dialog and the exports can put a holder's file there); the save fails with T17 naming it.
     let d = scratch("tmp-left-over");
     let svc = std_services();
     let path = d.join("work.dat");
     fs::write(tmp_path(&path), b"cut off by a crash").unwrap();
+    let r = OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]);
+    assert!(matches!(r, Err(CreateError::TmpInTheWay(_))));
+    drop(r);
+    assert_eq!(fs::read(tmp_path(&path)).unwrap(), b"cut off by a crash");
+    assert!(!path.exists() && lock_is_free(&path));
+    fs::remove_file(tmp_path(&path)).unwrap();
     let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
-    assert_eq!(fs::metadata(&path).unwrap().len(), FILE_SIZE as u64);
-    assert!(!tmp_path(&path).exists(), "the leftover .tmp is gone");
     fs::write(d.join("victim.txt"), b"other file").unwrap();
     fs::hard_link(d.join("victim.txt"), tmp_path(&path)).unwrap();
     let id = item_id(&f);
-    f.save(id, &[draft(2, 10)]).unwrap();
-    assert_eq!(
-        fs::read(d.join("victim.txt")).unwrap().len(),
-        10,
-        "the .tmp's other name was written through"
-    );
-    assert!(!tmp_path(&path).exists());
+    assert!(matches!(
+        f.save(id, &[draft(2, 10)]),
+        Err(SaveError::TmpInTheWay(_))
+    ));
+    assert_eq!(fs::read(d.join("victim.txt")).unwrap(), b"other file");
 }
 
 #[cfg(unix)]
@@ -3296,12 +3300,16 @@ fn slp1_tmp_in_the_way_t17_names_it() {
     let path = dir.join("work.dat");
     let tmp = tmp_path(&path);
     let m = example();
-    let head = format!("Refugium could not write {}: ", shown(&tmp));
+    // T17b (SL-E22), whole: the `.tmp` named, the step to take, no OS error text.
+    let head = format!(
+        "Not saved: something is in the way at {}. Move or rename it, then save again.",
+        shown(&tmp)
+    );
     fs::create_dir_all(&tmp).unwrap();
     let mut session = SaveSession::new();
     let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
     assert!(
-        !ok && d.message().is_some_and(|t| t.starts_with(&head)),
+        !ok && d.message() == Some(head.as_str()),
         "{:?}",
         d.message()
     );
@@ -3313,10 +3321,7 @@ fn slp1_tmp_in_the_way_t17_names_it() {
     let job = session.begin_save(m.to_draft()).unwrap();
     session.finish_save(job.run());
     let line = session.save_line(true).text().map(str::to_owned);
-    assert!(
-        line.as_deref().is_some_and(|t| t.starts_with(&head)),
-        "{line:?}"
-    );
+    assert!(line.as_deref() == Some(head.as_str()), "{line:?}");
     assert!(session.is_open() && tmp.is_dir());
     fs::remove_dir(&tmp).unwrap();
     let job = session.begin_save(m.to_draft()).unwrap();
@@ -3856,4 +3861,66 @@ fn slp2_save_dialog_ignores_last() {
     assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
     // ... the Save dialog starts as SL-3 says.
     assert_eq!(SaveDialog::new(&svc).path(), start);
+}
+
+// Cross-feature review I-1 (SL-E22): the Open dialog accepts a `.tmp` name; work saved in
+// that file must survive a later save of the file it is named after.
+#[test]
+fn slp1_opened_tmp_file_survives_other_save() {
+    use refugium_view::saveload::model::OpenDialog;
+    let dir = scratch("xf-opened-tmp");
+    let svc = std_services();
+    let w = dir.join("w.dat");
+    let tmp = dir.join("w.dat.tmp");
+    let mut a = create_file(&svc, &w, "pw", vec![draft(1, 10)]);
+    a.close();
+    drop(a);
+    // What a save of w.dat cut off after its flush leaves: a whole file at w.dat.tmp.
+    fs::copy(&w, &tmp).unwrap();
+    // The Open dialog takes the name (no T6b on Open).
+    let mut dlg = OpenDialog::new(&svc);
+    dlg.set_path(tmp.to_str().unwrap());
+    dlg.set_password("pw");
+    assert!(dlg.press_open(&svc).is_some(), "Open accepts a .tmp name");
+    // The holder works in w.dat.tmp: a save succeeds there.
+    let mut b = OpenFile::open(&svc, &tmp, pw("pw")).unwrap();
+    let id = item_id(&b);
+    b.save(id, &[draft(2, 10)]).unwrap();
+    b.close();
+    drop(b);
+    // Later w.dat is opened and saved.
+    let mut a = OpenFile::open(&svc, &w, pw("pw")).unwrap();
+    let id = item_id(&a);
+    let _ = a.save(id, &[draft(3, 10)]);
+    drop(a);
+    assert!(
+        tmp.exists(),
+        "w.dat.tmp, holding saved work, was removed by w.dat's save"
+    );
+    let b = OpenFile::open(&svc, &tmp, pw("pw")).unwrap();
+    assert_eq!(b.body().items[0].records, vec![draft(2, 10)]);
+}
+
+// SL-E23: a name's trailing dots and spaces are not part of its `.lock` and `.tmp` names (Windows
+// drops them, so `w.dat.` and `w.dat` are one file there and must share one lock).
+#[test]
+fn slp1_lock_name_drops_trailing_dots() {
+    let dir = Path::new("d");
+    for typed in ["w.dat", "w.dat.", "w.dat ", "w.dat. ."] {
+        assert_eq!(
+            lock_path(&dir.join(typed)),
+            dir.join("w.dat.lock"),
+            "{typed:?}"
+        );
+        assert_eq!(
+            tmp_path(&dir.join(typed)),
+            dir.join("w.dat.tmp"),
+            "{typed:?}"
+        );
+    }
+    assert_eq!(
+        lock_path(&dir.join("...")),
+        dir.join("....lock"),
+        "a name of dots only is kept"
+    );
 }
