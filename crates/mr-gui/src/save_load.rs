@@ -14,6 +14,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use refugium_view::create::run::NETWORK;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::model::{
     OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, close_question,
@@ -94,6 +95,18 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         let mut probe = SaveDialog::new(&svc.borrow());
         probe.set_path(&text);
         probe.save_enabled()
+    });
+    let svc = ctl.borrow().save.svc.clone();
+    b.on_save_to_warning(move |text| {
+        let mut probe = SaveDialog::new(&svc.borrow());
+        probe.set_path(&text);
+        probe.synced_warning().unwrap_or_default().into()
+    });
+    let svc = ctl.borrow().save.svc.clone();
+    b.on_password_warning(move |text| {
+        let mut probe = SaveDialog::new(&svc.borrow());
+        probe.set_password(&text);
+        probe.weak_warning(NETWORK).unwrap_or_default().into()
     });
 
     let (c, w) = (ctl.clone(), app.as_weak());
