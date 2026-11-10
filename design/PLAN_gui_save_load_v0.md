@@ -875,7 +875,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 
 | Row | Expected | Catches |
 |---|---|---|
-| `sl7_weak_password` | SL-14 row | a 12-character password with score 2 passing |
+| `sl7_weak_password` | SL-14 row | a weak 8-character password (`abcd1234`) passing |
 | `slp7_weak_rule` | Length counted in Unicode scalar values of the text as typed (SL-E26): `\u{e9}Q7#vK9!pZ2` (11 scalars, 12 bytes, score 4) is weak and `QQ7#vK9!pZ2x` (12, score 4) is not; a pair straddling zxcvbn score 3 (chosen at build, D-11); T26 on Signet and T27 on mainnet, testnet and regtest; empty is weak | bytes or NFKD scalars counted for length, or T26 off Signet |
 | `slp7_gui_t26_on_screen` | T26 shows in amber under the password fields, above T3, from the dialog's opening (empty password); a strong password hides it; with a weak one Save stays enabled and writes the file | a refusal |
 

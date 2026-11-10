@@ -4946,6 +4946,11 @@ fn slp3_unopenable_items_hidden() {
     let dir = scratch("p3-hidden");
     let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
     let m = owner_heir();
+    // The kind-9 items hold a valid Create draft, so only their kind hides them.
+    let k9 = |id: u8| Item {
+        records: vec![draft_rec(&m)],
+        ..k9(id)
+    };
     let good = |id: u8| c_item(id, 5, &m, Some("Owner and heir, started 2026-11-07"));
     // A Create draft and a kind-9 item: the draft opens directly; a save keeps the kind-9 item.
     let path = dir.join("one.dat");

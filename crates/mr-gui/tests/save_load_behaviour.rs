@@ -928,7 +928,7 @@ fn slp6_gui_t25_on_screen() {
     press_id(&app, "SlSaveDialog::save-button");
     settle(&app);
     assert!(path.exists(), "Save did not write the file");
-    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(!has_field(&app, "Save to"), "the Save dialog closed");
 }
 
 // ---- P7: the weak-password warning (SL-13) ----------------------------------------------
@@ -979,7 +979,7 @@ fn slp7_gui_t26_on_screen() {
     press_id(&app, "SlSaveDialog::save-button");
     settle(&app);
     assert!(path.exists(), "Save did not write the file");
-    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(!has_field(&app, "Save to"), "the Save dialog closed");
 }
 
 // ---- P3 rows: the item list, Close, Delete (SL-9) ------------------------------------------
