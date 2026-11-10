@@ -3424,11 +3424,12 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-crates
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed (GREEN P7)
 - Owning phase: save/load v0 phases 1 and 7
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
 - Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305), a CSPRNG source and unicode-normalization (already in Cargo.lock through bip39 and mr-codec; the KDF input is NFKD), each passing cargo deny; phase 7 adds zxcvbn.
 - P1a part closed: argon2 0.5.3, chacha20poly1305 0.10.1, getrandom 0.3.4, unicode-normalization 0.1.25 and zeroize 1.9.0 added to refugium-view after `bash scripts/deny.sh` passed (advisories, bans and sources ok); only zxcvbn (phase 7) remains owed.
+- P7 part closed: zxcvbn 3.1.1 (no default features) added to refugium-view after `bash scripts/deny.sh` passed inside `nix develop` (advisories, bans and sources ok); Cargo.lock gained zxcvbn, fancy-regex, bit-set, bit-vec, itertools, time, time-core, deranged, num-conv and powerfmt and no existing version moved.
 
 ## saveload-kdf-benchmark
 

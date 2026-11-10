@@ -37,6 +37,8 @@ export global SaveLoadBridge {
     pure callback names-a-file(string) -> bool;
     // T25 for the typed "Save to" text (SL-12), "" for none.
     pure callback save-to-warning(string) -> string;
+    // T26 or T27 for the typed "Password" text (SL-13), "" for none.
+    pure callback password-warning(string) -> string;
 
     // The header Save and the start screen's "Open saved work".
     callback header-save();
@@ -121,6 +123,12 @@ export component SlSaveDialog inherits Modal {
             label: "Password again";
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-again;
+        }
+        if SaveLoadBridge.password-warning(SaveLoadBridge.save-password) != "": weak-line := Text {
+            text: SaveLoadBridge.password-warning(SaveLoadBridge.save-password);
+            color: Theme.amber;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
         }
         Text {
             text: SaveLoadBridge.save-warning;

@@ -205,8 +205,7 @@ fn names_sync_service(piece: &str) -> bool {
 /// Whether `password`, as typed, is weak (SL-13): shorter than 12 Unicode scalar values, or a
 /// zxcvbn score below 3 with no user inputs.
 pub fn weak_password(password: &str) -> bool {
-    let _ = password;
-    unimplemented!("P7")
+    password.chars().count() < 12 || u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3
 }
 
 // ---- the Save dialog -----------------------------------------------------------
@@ -288,8 +287,11 @@ impl SaveDialog {
 
     /// T26 on Signet, else T27, while "Password" is weak (SL-13, SL-E26); it blocks nothing.
     pub fn weak_warning(&self, network: mr_codec::api::Network) -> Option<&'static str> {
-        let _ = (&self.password, network);
-        unimplemented!("P7")
+        weak_password(&self.password).then_some(if network == mr_codec::api::Network::Signet {
+            T26
+        } else {
+            T27
+        })
     }
 
     /// Whether a create job runs (T7, buttons disabled).
