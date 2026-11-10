@@ -21,7 +21,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge, Theme,
+    AppWindow, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
+    ShellBridge, Theme,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -1548,4 +1549,170 @@ fn slp3_gui_list_row_lines() {
     for label in ["Open", "Delete", "Go back"] {
         assert!(has_label(&app, label), "no {label:?} button");
     }
+}
+
+// ---- P4 rows: the Restore draft (SL-10) ------------------------------------------------
+
+const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
+const T8C_RESTORE_TEXT: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
+const T15_RESTORE_TEXT: &str = "Close Refugium? Your work in Restore is not saved.";
+const CARD_TEXT: &str = "mr1qrestorecardtext";
+
+/// Restore, opened from the start screen of a window over `dir`'s services.
+fn open_restore(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
+    let app = start_window(dir, knobs);
+    press(&app, "Open a setup from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    app
+}
+
+fn t2(file: &str) -> String {
+    texts::fill(texts::T2, &[("file name", file)])
+}
+
+#[test]
+fn slp4_gui_restore_save() {
+    let dir = root("p4_restore_save");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    let rb = app.global::<RestoreBridge>();
+    // The header Save is on every step of Restore, the save line only with input.
+    for n in 2..=6 {
+        assert!(rb.invoke_open_step(n));
+        assert_eq!(
+            handles(&app, "StartFlowHeader::header-save").len(),
+            1,
+            "no header Save on step {n}"
+        );
+        assert!(!has_label(&app, texts::T1), "T1 without input, step {n}");
+    }
+    assert!(rb.invoke_open_step(2));
+    rb.invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, texts::T1), "no T1 with Restore input");
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, 2, "a Restore draft");
+    let card = items[0].records.iter().find(|r| r.kind == 4).unwrap();
+    assert_eq!(card.data, CARD_TEXT.as_bytes());
+    assert_eq!(card.tier, 2);
+    let name = items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_NAME)
+        .unwrap();
+    assert_eq!(name.data, b"Restore, started 1970-01-01");
+    assert!(!has_label(&app, texts::T1));
+    // The save line reads T2 on every step; an edit on step 3 is in the file 2 s later.
+    for n in 2..=6 {
+        assert!(rb.invoke_open_step(n));
+        assert!(has_label(&app, &t2("work.dat")), "no T2 on step {n}");
+    }
+    assert!(rb.invoke_open_step(3));
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, "@0=mk1abc".into());
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "an edit is no new item");
+    let plates: Vec<_> = items[0].records.iter().filter(|r| r.kind == 6).collect();
+    assert_eq!(plates.len(), 1);
+    assert_eq!(plates[0].data, b"@0=mk1abc");
+    let step = items[0].records.iter().find(|r| r.kind == 8).unwrap();
+    assert_eq!(step.data, [3u8], "the step shown");
+    // Close beside Save ends the item.
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+}
+
+#[test]
+fn sl4_one_open_item() {
+    // A Create draft is the open item: Save on Restore shows T8b and saves nothing.
+    let (app, dir, path, _knobs) = saved_window("p4_one_item_create", true);
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    let rb = app.global::<RestoreBridge>();
+    assert!(!has_label(&app, T8B_TEXT), "T8b without Restore input");
+    rb.invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, T8B_TEXT), "no T8b on Restore");
+    press_id(&app, "StartFlowHeader::header-save");
+    assert!(!has_field(&app, "Save to"), "a dialog over an open item");
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "Restore's input was saved");
+    assert_eq!(items[0].kind, 1);
+
+    // A Restore draft is the open item: Open saved work shows T8c's Restore form.
+    let dir = root("p4_one_item_restore");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    first_save(&app, &dir.join("home").join("work.dat"));
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, T8C_RESTORE_TEXT), "no T8c, Restore form");
+    assert!(!has_label(&app, texts::T8C) && !has_label(&app, texts::T8));
+    assert!(!has_field(&app, "Open from"), "a dialog over an open item");
+    assert!(!app.global::<SaveLoadBridge>().get_list_open());
+}
+
+#[test]
+fn sl4_other_screen_unsaved() {
+    let (app, dir, path, _knobs) = saved_window("p4_other_screen", true);
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, T8B_TEXT), "Restore's save line");
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    assert_eq!(
+        items_in(&dir, &path).len(),
+        1,
+        "saved while Create's draft is open"
+    );
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(has_label(&app, T15_RESTORE_TEXT), "no T15, Restore form");
+    assert!(!has_label(&app, texts::T15));
+    press(&app, "Go back");
+    // Close beside Save ends Create's draft; Restore's input is a new item at once.
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 2, "no Restore draft within 2 s");
+    assert_eq!(items[0].kind, 1);
+    assert_eq!(items[1].kind, 2);
+    let card = items[1].records.iter().find(|r| r.kind == 4).unwrap();
+    assert_eq!(card.data, CARD_TEXT.as_bytes());
+}
+
+#[test]
+fn sl4_open_refused_restore_input() {
+    let dir = root("p4_open_refused");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    // Control: no input, the dialog opens.
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    press(&app, "Go back");
+    // Restore input: T8, no dialog.
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, texts::T8), "no T8 with Restore input");
+    assert!(!has_field(&app, "Open from"), "a dialog over work");
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(has_label(&app, T15_RESTORE_TEXT), "no T15, Restore form");
 }

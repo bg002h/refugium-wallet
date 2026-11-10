@@ -1329,6 +1329,8 @@ fn slp1_create_rechecks_before_rename() {
 mod menu_records;
 #[allow(dead_code)]
 mod support;
+#[allow(dead_code)]
+mod watch_support;
 
 use std::collections::BTreeSet;
 
@@ -1341,10 +1343,11 @@ use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{
     CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
 };
+use refugium_view::restore::RestoreModel;
 use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
-    Closing, OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
+    Closing, OpenDialog, SaveDialog, SaveLine, SaveSession, close_question, close_question_with,
 };
 use serde_json::{Value, json};
 
@@ -5238,4 +5241,591 @@ fn s2_stale_last_save_path_tmp_is_removed_and_the_record_written() {
         "a stale .tmp stopped the last-file record"
     );
     assert!(!tmp.exists(), "the stale .tmp was left");
+}
+
+// ---- P4 rows: the Restore draft (SL-10) --------------------------------------------
+
+fn rec(kind: u16, tier: u8, data: &[u8]) -> Record {
+    Record {
+        kind,
+        tier,
+        data: data.to_vec(),
+    }
+}
+
+/// A Restore model with a card, a digest, two plates and two seat checks, at step 4.
+fn r_model() -> RestoreModel {
+    let mut m = watch_support::restore_set();
+    assert!(!m.edit_digest("c0ffee0123456789"));
+    assert!(m.open_step(4));
+    m
+}
+
+/// Every text `m` holds, in the order the draft writes them.
+fn r_texts(m: &RestoreModel) -> Vec<String> {
+    let mut v = vec![
+        m.card_field().text().to_owned(),
+        m.digest_field().text().to_owned(),
+    ];
+    v.extend(m.plates().iter().map(|g| g.text().to_owned()));
+    v.extend(m.seat_checks().iter().map(|g| g.text().to_owned()));
+    v
+}
+
+/// A Restore draft item (item kind 2) holding `m`'s draft, then `name` when given.
+fn r_item(id: u8, saved_at: u64, m: &RestoreModel, name: Option<&str>) -> Item {
+    let mut records = m.to_draft();
+    records.extend(name.map(name_rec));
+    Item {
+        id: [id; 16],
+        kind: 2,
+        saved_at,
+        records,
+    }
+}
+
+/// A finished setup (item kind 3) holding `m`'s records, then `name` when given.
+fn setup_item(id: u8, saved_at: u64, m: &RestoreModel, name: Option<&str>) -> Item {
+    Item {
+        kind: 3,
+        ..r_item(id, saved_at, m, name)
+    }
+}
+
+fn without_name(item: &Item) -> Vec<Record> {
+    item.records
+        .iter()
+        .filter(|r| r.kind != KIND_NAME)
+        .cloned()
+        .collect()
+}
+
+fn item_name(item: &Item) -> String {
+    let r = item
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_NAME)
+        .expect("a name record");
+    String::from_utf8(r.data.clone()).unwrap()
+}
+
+/// The first save of a Restore draft through the dialog.
+fn first_save_restore(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    restore: &RestoreModel,
+    path: &Path,
+    password: &str,
+) -> (SaveDialog, bool) {
+    let mut d = SaveDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password(password);
+    d.set_again(password);
+    let job = d.press_save_restore(svc, restore).expect("the checks pass");
+    assert!(d.busy());
+    let ok = d.finish(job.run(), session);
+    (d, ok)
+}
+
+/// Open `path` through the dialog into `create`, `restore` and `session`.
+fn open_both(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    create: &mut CreateModel,
+    restore: &mut RestoreModel,
+    path: &Path,
+    password: &str,
+) -> (OpenDialog, bool) {
+    let mut d = OpenDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password(password);
+    let job = d.press_open(svc).expect("the checks pass");
+    let ok = d.finish_with(job.run(), create, restore, session);
+    (d, ok)
+}
+
+/// Run the save that is due on either screen.
+fn save_due(session: &mut SaveSession, create: &CreateModel, restore: &RestoreModel) {
+    let job = session
+        .begin_save_with(create, restore)
+        .expect("a save is due");
+    session.finish_save(job.run());
+}
+
+const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
+const T8C_RESTORE_TEXT: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
+const T15_RESTORE_TEXT: &str = "Close Refugium? Your work in Restore is not saved.";
+
+/// A file at `path` whose one item is `m`'s Restore draft turned into a finished setup at
+/// Watching; returns the model that was watched.
+fn finished_by_restore(svc: &SaveServices, path: &Path) -> RestoreModel {
+    let (m, node, _sc) = watch_support::watching_fast();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save_restore(svc, &mut session, &m, path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let id = m
+        .watching_set_id(&node, Duration::ZERO)
+        .expect("step 6 is at Watching");
+    let job = session
+        .begin_finish(&m, &id)
+        .expect("a Restore draft is open");
+    session.finish_save(job.run());
+    session.close();
+    m
+}
+
+#[test]
+fn sl4_restore_draft() {
+    let dir = scratch("p4-restore-draft");
+    let svc = std_p1b(&dir);
+    let m = r_model();
+    let path = dir.join("r.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save_restore(&svc, &mut session, &m, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.item_open() && session.item_on_restore());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, 2, "item kind: Restore draft");
+    let mut want = m.to_draft();
+    want.push(name_rec("Restore, started 1970-01-01"));
+    assert_eq!(items[0].records, want, "the draft, then its name");
+
+    // Reopened: the four inputs and the step come back.
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.item_on_restore());
+    assert_eq!(restore.current_step(), 4, "back at its step");
+    assert_eq!(r_texts(&restore), r_texts(&m));
+    assert_eq!(restore.to_draft(), m.to_draft());
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
+    session.close();
+
+    // A record that is not text is T14: the model is unchanged.
+    let mut bad = m.to_draft();
+    bad[0].data = vec![0xff, 0xfe];
+    let mut x = RestoreModel::new();
+    assert!(!x.from_draft(&bad));
+    assert_eq!(x.to_draft(), RestoreModel::new().to_draft());
+}
+
+#[test]
+fn slp4_restore_kinds_tiers() {
+    let m = r_model();
+    let d = m.to_draft();
+    let kinds: Vec<u16> = d.iter().map(|r| r.kind).collect();
+    let tiers: Vec<u8> = d.iter().map(|r| r.tier).collect();
+    assert_eq!(
+        kinds,
+        [4, 5, 6, 6, 7, 7, 8],
+        "card, digest, plates, seat checks, step"
+    );
+    assert_eq!(tiers, [2, 2, 1, 1, 1, 1, 1]);
+    assert_eq!(d[0].data, m.card_field().text().as_bytes());
+    assert_eq!(d[1].data, b"c0ffee0123456789");
+    assert_eq!(
+        d[2].data,
+        format!("@0={}", watch_support::PLATE0).as_bytes()
+    );
+    assert_eq!(
+        d[3].data,
+        format!("@1={}", watch_support::PLATE1).as_bytes()
+    );
+    assert_eq!(d[4].data, watch_support::SC0.as_bytes());
+    assert_eq!(d[5].data, watch_support::SC1.as_bytes());
+    assert_eq!(d[6].data, [4u8], "the step is one byte");
+    // An empty entry is kept, so the entry count comes back.
+    let mut e = r_model();
+    e.add_plate();
+    assert_eq!(e.to_draft().iter().filter(|r| r.kind == 6).count(), 3);
+
+    // A save replaces these kinds in place and keeps every other record byte for byte.
+    let dir = scratch("p4-kinds");
+    let svc = std_p1b(&dir);
+    let path = dir.join("k.dat");
+    let other = rec(0x0f0f, 2, &[1, 2, 3]);
+    let mut item = r_item(1, 5, &m, Some("Restore, started 2026-11-07"));
+    item.records.insert(0, other.clone());
+    file_of(&svc, &path, vec![item]);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (dlg, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", dlg.message());
+    assert!(!restore.edit_digest("0123"));
+    restore.add_seat_check();
+    save_due(&mut session, &create, &restore);
+    session.close();
+    let items = peek(&svc, &path);
+    let mut want = restore.to_draft();
+    want.push(name_rec("Restore, started 2026-11-07"));
+    assert_eq!(
+        items[0].records.iter().filter(|r| **r == other).count(),
+        1,
+        "the unknown record is kept"
+    );
+    let known: Vec<Record> = items[0]
+        .records
+        .iter()
+        .filter(|r| **r != other)
+        .cloned()
+        .collect();
+    assert_eq!(
+        known, want,
+        "the known records are the new draft, then the name"
+    );
+}
+
+#[test]
+fn slp4_view_one_open_item() {
+    let dir = scratch("p4-one-open");
+    let svc = std_p1b(&dir);
+
+    // A Create draft is the open item; Restore has input.
+    let (mut session, create, mut restore) =
+        (SaveSession::new(), owner_heir(), RestoreModel::new());
+    let path = dir.join("create-open.dat");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.item_open() && !session.item_on_restore());
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert!(restore.has_input());
+    assert_eq!(
+        session.save_line_for(true, restore.has_input()).text(),
+        Some(T8B_TEXT),
+        "Save on Restore shows T8b"
+    );
+    assert!(!session.autosave_due_with(&create, &restore));
+    assert!(
+        session.begin_save_with(&create, &restore).is_none(),
+        "nothing is saved"
+    );
+    assert_eq!(peek(&svc, &path).len(), 1);
+    assert_eq!(
+        peek(&svc, &path)[0].records.len(),
+        2,
+        "still the draft and its name"
+    );
+    // Open saved work with a Create draft open: T8c.
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8C));
+    session.close();
+
+    // A Restore draft is the open item; Create has input.
+    let (mut session, mut create, restore) = (SaveSession::new(), CreateModel::new(), r_model());
+    let path = dir.join("restore-open.dat");
+    let (d, ok) = first_save_restore(&svc, &mut session, &restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.item_open() && session.item_on_restore());
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(
+        session.open_refusal(),
+        Some(T8C_RESTORE_TEXT),
+        "T8c's Restore form"
+    );
+    assert!(create.choose_preset("owner-heir"));
+    assert_eq!(
+        session.save_line_for(false, create.has_input()).text(),
+        Some(T8B_TEXT),
+        "Save on Create shows T8b"
+    );
+    assert!(session.begin_save_with(&create, &restore).is_none());
+    session.close();
+}
+
+#[test]
+fn sl4_restore_finished() {
+    let dir = scratch("p4-finished");
+    let svc = std_p1b(&dir);
+    let path = dir.join("f.dat");
+    let m = finished_by_restore(&svc, &path);
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, 3, "item kind: finished setup");
+    assert_eq!(without_name(&items[0]), m.to_draft(), "the same records");
+
+    // Before Watching there is no set id; with a Create draft open nothing finishes.
+    let (_m, node, _sc) = watch_support::watching_fast();
+    assert_eq!(r_model().watching_set_id(&node, Duration::ZERO), None);
+    let mut session = SaveSession::new();
+    let create = owner_heir();
+    let other = dir.join("c.dat");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &other, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.begin_finish(&m, watch_support::SET_ID).is_none());
+    session.close();
+    let mut session = SaveSession::new();
+    assert!(
+        session.begin_finish(&m, watch_support::SET_ID).is_none(),
+        "no file open"
+    );
+}
+
+#[test]
+fn sl4_finished_setup_name() {
+    let dir = scratch("p4-finished-name");
+    let svc = std_p1b(&dir);
+    let path = dir.join("n.dat");
+    let _m = finished_by_restore(&svc, &path);
+    let items = peek(&svc, &path);
+    assert_eq!(item_name(&items[0]), "Setup 2137a84b");
+    assert_eq!(&watch_support::SET_ID[..8], "2137a84b");
+}
+
+#[test]
+fn sl4_finished_setup_read_only() {
+    let dir = scratch("p4-read-only");
+    let clock = ZoneClock::new(NOV_07, utc);
+    let svc = p3_services(&dir, clock.clone(), Arc::new(StdOps));
+    let path = dir.join("ro.dat");
+    let m = finished_by_restore(&svc, &path);
+    let before = peek(&svc, &path);
+
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(
+        restore.current_step(),
+        5,
+        "a Restore-made setup opens on Check"
+    );
+    assert!(session.item_open() && session.item_on_restore());
+    assert_eq!(r_texts(&restore), r_texts(&m));
+    // Never written: not by opening, not by moving between steps.
+    assert!(session.begin_save_with(&create, &restore).is_none());
+    assert!(restore.open_step(3));
+    assert!(!session.autosave_due_with(&create, &restore));
+    assert!(session.begin_save_with(&create, &restore).is_none());
+    assert_eq!(peek(&svc, &path), before);
+
+    // An edit starts a new Restore draft that becomes the open item.
+    clock.set(NOV_09);
+    assert!(!restore.edit_plate(0, &format!("@0={}", watch_support::PLATE1)));
+    assert!(session.autosave_due_with(&create, &restore));
+    save_due(&mut session, &create, &restore);
+    let after = peek(&svc, &path);
+    assert_eq!(after.len(), 2, "the file gains an item");
+    assert_eq!(after[0], before[0], "the finished setup is as it was");
+    assert_eq!(after[1].kind, 2);
+    let mut want = restore.to_draft();
+    want.push(name_rec("Restore, started 2026-11-09"));
+    assert_eq!(after[1].records, want, "a Restore draft holding the edit");
+    assert!(session.item_on_restore());
+    assert!(
+        !session.autosave_due_with(&create, &restore),
+        "the draft is the open item"
+    );
+    // The next edit goes to the draft.
+    assert!(!restore.edit_digest("77"));
+    save_due(&mut session, &create, &restore);
+    session.close();
+    let last = peek(&svc, &path);
+    assert_eq!(last.len(), 2);
+    assert_eq!(last[0], before[0]);
+    assert_eq!(without_name(&last[1]), restore.to_draft());
+}
+
+#[test]
+fn slp4_view_other_screen_unsaved() {
+    let dir = scratch("p4-other-screen");
+    let clock = ZoneClock::new(NOV_07, utc);
+    let svc = p3_services(&dir, clock.clone(), Arc::new(StdOps));
+    let path = dir.join("o.dat");
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), owner_heir(), RestoreModel::new());
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert_eq!(
+        session.save_line_for(true, true).text(),
+        Some(T8B_TEXT),
+        "Restore's save line"
+    );
+    assert_eq!(
+        close_question_with(&create, &restore, &session),
+        Some(T15_RESTORE_TEXT),
+        "closing asks T15 in its Restore form"
+    );
+    assert!(
+        session.begin_save_with(&create, &restore).is_none(),
+        "not the open item"
+    );
+    // Close ends the Create draft; Restore's input becomes a new item at once.
+    clock.set(NOV_09);
+    match session.press_close_with(&mut create, &mut restore) {
+        Closing::Ended => {}
+        Closing::Save(_) => panic!("nothing was due"),
+    }
+    assert!(!session.item_open());
+    assert_eq!(create.to_draft(), fresh_draft());
+    assert!(restore.has_input(), "Restore keeps its input");
+    assert!(session.autosave_due_with(&create, &restore));
+    save_due(&mut session, &create, &restore);
+    assert!(session.item_on_restore());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].kind, 1);
+    assert_eq!(items[1].kind, 2, "the file holds a Restore draft");
+    let mut want = restore.to_draft();
+    want.push(name_rec("Restore, started 2026-11-09"));
+    assert_eq!(items[1].records, want);
+    // With the draft saved, closing asks nothing.
+    let (mut session, create, restore) = (SaveSession::new(), CreateModel::new(), restore);
+    let (_d, ok) = {
+        let mut c = CreateModel::new();
+        let mut r = RestoreModel::new();
+        let out = open_both(&svc, &mut session, &mut c, &mut r, &path, "pw");
+        assert!(session.list().is_some(), "two items list");
+        out
+    };
+    assert!(ok);
+    assert_eq!(
+        close_question_with(&create, &restore, &session),
+        Some(T15_RESTORE_TEXT)
+    );
+    session.close();
+}
+
+#[test]
+fn slp4_view_open_refused_restore_input() {
+    let dir = scratch("p4-open-refused");
+    let svc = std_p1b(&dir);
+    let (mut session, create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    // Without input the dialog opens.
+    assert!(session.press_open_with(&svc, &create, &restore).is_some());
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert!(
+        session.press_open_with(&svc, &create, &restore).is_none(),
+        "no dialog"
+    );
+    assert_eq!(session.open_refusal(), Some(texts::T8));
+    assert_eq!(
+        close_question_with(&create, &restore, &session),
+        Some(T15_RESTORE_TEXT)
+    );
+    // Any one of the four inputs counts.
+    for build in [
+        (|m: &mut RestoreModel| {
+            let _ = m.edit_digest("ab");
+        }) as fn(&mut RestoreModel),
+        |m| {
+            let i = m.add_plate();
+            let _ = m.edit_plate(i, "@0=mk1x");
+        },
+        |m| {
+            let i = m.add_seat_check();
+            let _ = m.edit_seat_check(i, "x");
+        },
+    ] {
+        let mut r = RestoreModel::new();
+        build(&mut r);
+        assert!(r.has_input());
+        assert!(session.press_open_with(&svc, &create, &r).is_none());
+    }
+    assert!(
+        !RestoreModel::new().has_input(),
+        "an empty entry is no input"
+    );
+    let mut empty = RestoreModel::new();
+    empty.add_plate();
+    empty.add_seat_check();
+    assert!(!empty.has_input());
+}
+
+#[test]
+fn sl4_no_delete_finished() {
+    let dir = scratch("p4-no-delete");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("rows.dat");
+    let c = at_step(owner_heir(), 3);
+    let r = r_model();
+    file_of(
+        &svc,
+        &path,
+        vec![
+            c_item(
+                1,
+                1_000_000_000,
+                &c,
+                Some("Owner and heir, started 2026-11-07"),
+            ),
+            r_item(2, 1_700_000_000, &r, Some("Restore, started 2026-10-01")),
+            setup_item(3, 1_700_000_000, &r, Some("Setup 2137a84b")),
+        ],
+    );
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let want = [
+        ItemRow {
+            id: [1; 16],
+            name: "Owner and heir, started 2026-11-07".to_owned(),
+            kind: "Create draft",
+            step: Some("Step 3: Seeds and keys".to_owned()),
+            last_saved: "Last saved 2001-09-09 01:46".to_owned(),
+            deletable: true,
+        },
+        ItemRow {
+            id: [2; 16],
+            name: "Restore, started 2026-10-01".to_owned(),
+            kind: "Restore draft",
+            step: Some("Step 4: Seat checks".to_owned()),
+            last_saved: "Last saved 2023-11-14 22:13".to_owned(),
+            deletable: true,
+        },
+        ItemRow {
+            id: [3; 16],
+            name: "Setup 2137a84b".to_owned(),
+            kind: "Finished setup",
+            step: None,
+            last_saved: "Last saved 2023-11-14 22:13".to_owned(),
+            deletable: false,
+        },
+    ];
+    assert_eq!(session.list(), Some(&want[..]));
+    assert_eq!(
+        session.delete_question(2),
+        None,
+        "a finished setup has Open only"
+    );
+    assert!(session.delete_item(2).is_none());
+    assert!(
+        session.delete_question(1).is_some(),
+        "a Restore draft has Delete"
+    );
+    // Open on the finished setup fills Restore and opens step 5.
+    assert!(session.open_item_with(2, &mut create, &mut restore));
+    assert_eq!(restore.current_step(), 5);
+    assert_eq!(r_texts(&restore), r_texts(&r));
+    assert!(session.item_open() && session.item_on_restore());
+    session.close();
+}
+
+#[test]
+fn slp4_restore_draft_public_only() {
+    // A seed word typed into a Restore field is refused and cleared, so no draft holds it.
+    let seed = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    let mut m = r_model();
+    assert!(m.edit_card(seed), "the seed rule refuses it");
+    assert!(m.edit_digest(seed));
+    let i = m.add_plate();
+    assert!(m.edit_plate(i, seed));
+    let bytes: Vec<u8> = m.to_draft().into_iter().flat_map(|r| r.data).collect();
+    assert!(!String::from_utf8_lossy(&bytes).contains("abandon"));
+
+    // Check's results are not in it: not the set id, not the digest Check found.
+    let (w, node, _sc) = watch_support::watching_fast();
+    let s5 = w.step5(&node);
+    let set_id = s5.set_id.expect("Check found a set id");
+    let digest = s5.card_digest.expect("Check found a card digest");
+    let all: Vec<u8> = w.to_draft().into_iter().flat_map(|r| r.data).collect();
+    let all = String::from_utf8_lossy(&all).into_owned();
+    assert!(!all.contains(&set_id) && !all.contains(&digest));
+    assert!(w.to_draft().iter().all(|r| (4..=8).contains(&r.kind)));
 }

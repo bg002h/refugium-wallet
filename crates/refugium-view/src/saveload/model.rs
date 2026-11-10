@@ -16,6 +16,7 @@ use super::texts::{
     T19, T20, T21, T22, T25, T26, T27, T28, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
+use crate::restore::RestoreModel;
 use crate::restore::scan_record::{ConfigOs, config_dir};
 
 /// The item kind of a Create draft (D-5).
@@ -333,6 +334,17 @@ impl SaveDialog {
         })
     }
 
+    /// Press "Save" on Restore's screen: as [`SaveDialog::press_save`], the new
+    /// file's one item a Restore draft (SL-10).
+    pub fn press_save_restore(
+        &mut self,
+        svc: &SaveServices,
+        restore: &RestoreModel,
+    ) -> Option<CreateJob> {
+        let _ = (svc, restore);
+        unimplemented!()
+    }
+
     /// The job's result; `true` when the dialog closes.
     pub fn finish(
         &mut self,
@@ -560,6 +572,21 @@ impl OpenDialog {
         };
         self.message = Some(text);
         false
+    }
+}
+
+impl OpenDialog {
+    /// As [`OpenDialog::finish`], with Restore's model: a lone Restore draft or
+    /// finished setup loads into `restore` (SL-10).
+    pub fn finish_with(
+        &mut self,
+        done: Result<OpenFile, OpenError>,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+        session: &mut SaveSession,
+    ) -> bool {
+        let _ = (done, create, restore, session);
+        unimplemented!()
     }
 }
 
@@ -953,6 +980,109 @@ impl SaveSession {
         self.close_failed = false;
         self.tried = None;
     }
+}
+
+impl SaveSession {
+    /// The save line on Create's screen (`restore` false) or Restore's: as
+    /// [`SaveSession::save_line`], T8b when the open item is the other screen's
+    /// and this one has input (SL-10).
+    pub fn save_line_for(&mut self, restore: bool, has_input: bool) -> SaveLine {
+        let _ = (restore, has_input);
+        unimplemented!()
+    }
+
+    /// Whether the open item is Restore's (a Restore draft or an opened
+    /// finished setup).
+    pub fn item_on_restore(&self) -> bool {
+        unimplemented!()
+    }
+
+    /// Whether the autosave should save now, both screens read.
+    pub fn autosave_due_with(&self, create: &CreateModel, restore: &RestoreModel) -> bool {
+        let _ = (create, restore);
+        unimplemented!()
+    }
+
+    /// Start a save of whatever is due on either screen (SL-10).
+    pub fn begin_save_with(
+        &mut self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<SaveJob> {
+        let _ = (create, restore);
+        unimplemented!()
+    }
+
+    /// At Watching with a Restore draft open: the job that turns the item into a
+    /// finished setup named for `set_id` (SL-10).
+    pub fn begin_finish(&mut self, restore: &RestoreModel, set_id: &str) -> Option<SaveJob> {
+        let _ = (restore, set_id);
+        unimplemented!()
+    }
+
+    /// As [`SaveSession::press_open`], Restore's input and open item counted.
+    pub fn press_open_with(
+        &mut self,
+        svc: &SaveServices,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<OpenDialog> {
+        let _ = (svc, create, restore);
+        unimplemented!()
+    }
+
+    /// As [`SaveSession::open_item`], for any row.
+    pub fn open_item_with(
+        &mut self,
+        index: usize,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> bool {
+        let _ = (index, create, restore);
+        unimplemented!()
+    }
+
+    /// As [`SaveSession::press_close`], both screens read.
+    pub fn press_close_with(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> Closing {
+        let _ = (create, restore);
+        unimplemented!()
+    }
+
+    /// As [`SaveSession::finish_close`], both screens read.
+    pub fn finish_close_with(
+        &mut self,
+        done: SaveDone,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> bool {
+        let _ = (done, create, restore);
+        unimplemented!()
+    }
+
+    /// As [`SaveSession::close_without_saving`], both screens read.
+    pub fn close_without_saving_with(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) {
+        let _ = (create, restore);
+        unimplemented!()
+    }
+}
+
+/// The close question, Restore counted: none, [`CLOSE_QUESTION`], T15 or T16 in
+/// Create's or Restore's form (SL-6, SL-10).
+pub fn close_question_with(
+    create: &CreateModel,
+    restore: &RestoreModel,
+    session: &SaveSession,
+) -> Option<&'static str> {
+    let _ = (create, restore, session);
+    unimplemented!()
 }
 
 /// What "Close" does (SL-9). One value lives for one button press, so the

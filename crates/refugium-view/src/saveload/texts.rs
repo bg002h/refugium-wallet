@@ -79,3 +79,13 @@ pub const T8C: &str = "Close the work open in this window first: choose Create a
 pub const T22: &str = "Delete draft '<name>'? This cannot be undone.";
 /// T28: Close with a Minted card not saved (SL-9, phases 3 and 4).
 pub const T28: &str = "Close this work? The card is not saved anywhere.";
+
+/// T8b: Save on a screen while the open item is the other screen's (SL-10).
+pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";
+/// T8c's Restore form: the open item is Restore's (SL-5, SL-10).
+pub const T8C_RESTORE: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
+/// T15's Restore form: unsaved Restore work (SL-10).
+pub const T15_RESTORE: &str = "Close Refugium? Your work in Restore is not saved.";
+/// T16's Restore form: unsaved Restore work and an unsaved card (SL-10).
+pub const T16_RESTORE: &str =
+    "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere.";
