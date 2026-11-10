@@ -4842,6 +4842,30 @@ fn s2_close_without_saving_goes_when_a_save_starts() {
 }
 
 #[test]
+fn slp3_close_without_saving_does_nothing_when_no_close_failed() {
+    // SL-9 / SL-E24: the button acts only after a failed Close. With none, an
+    // item with unsaved edits stays open and Create is unchanged. (The other
+    // half, a failed Close while a save runs, is unreachable through the public
+    // API: begin_save sets running and clears close_failed together, and
+    // finish_close sets close_failed only after the save has ended.)
+    let dir = scratch("slp3-cws-nofail");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("cws-nofail.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let edited = create.to_draft();
+    assert!(session.item_open());
+    assert!(!session.close_failed());
+    session.close_without_saving(&mut create);
+    assert!(session.item_open(), "the item stays open");
+    assert_eq!(create.to_draft(), edited, "Create is unchanged");
+    session.close();
+}
+
+#[test]
 fn s2_close_whose_save_finds_the_file_changed_shows_no_button() {
     // The T20 file is closed: nothing is left for "Close without saving" to keep open.
     let dir = scratch("s2-cws-t20");
