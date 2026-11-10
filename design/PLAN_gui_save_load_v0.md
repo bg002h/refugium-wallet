@@ -664,7 +664,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | Row | Expected | Catches |
 |---|---|---|
 | `sl2_last_file` | SL-14 row | a last path that is not used, or one used when the file is gone |
-| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it | a plain write, or an older file kept as the last |
+| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it; a regular file left at `last-save-path.tmp` is replaced (SL-E22) | a plain write, or an older file kept as the last |
 | `slp2_save_dialog_ignores_last` | The Save dialog starts as SL-3 says even with last-save-path set | the Save dialog preset with an existing file |
 | `slp2_gui_open_field` | The Open dialog's field shows the last path on screen after a restart of the window | a field set only in the model |
 

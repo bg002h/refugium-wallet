@@ -3835,6 +3835,16 @@ fn slp2_last_file_written_atomic() {
     );
     assert_eq!(journal.last_entries(), written);
     assert!(!tmp.exists());
+    // A regular file left at last-save-path.tmp (a cut-off record) is replaced (SL-E22).
+    fs::write(&tmp, b"left over").unwrap();
+    journal.last_entries();
+    open_closed(&svc, &b);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&b))
+    );
+    assert!(!tmp.exists(), "the leftover is replaced and renamed away");
+    journal.last_entries();
     // A settings file that cannot be written does not fail the open, leaves
     // no .tmp and removes the old line: the Open dialog starts at the last
     // file or at SL-3's start, never at an older file (SL-8).
