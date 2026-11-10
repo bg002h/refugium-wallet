@@ -19,8 +19,7 @@ use refugium_view::restore::RestoreModel;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
-    Closing, OpenDialog, SaveDialog, SaveDone, SaveSession, close_card_question,
-    close_question_with,
+    Closing, OpenDialog, SaveDialog, SaveDone, SaveSession, close_question_with,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
@@ -60,8 +59,6 @@ pub(crate) struct SaveState {
     closing: bool,
     /// The header Close waits for the running save.
     closing_item: bool,
-    /// T28 is asked.
-    close_card: bool,
     /// The list row whose Delete asked T22.
     delete_row: Option<usize>,
     /// The rows last pushed to the bridge.
@@ -87,7 +84,6 @@ impl SaveState {
             saving: false,
             closing: false,
             closing_item: false,
-            close_card: false,
             delete_row: None,
             list_drawn: None,
             restore: None,
@@ -217,20 +213,21 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_close(move || {
         if let Some(app) = w.upgrade() {
-            header_close(&app, &c);
-        }
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_close_card_close(move || {
-        if let Some(app) = w.upgrade() {
-            c.borrow_mut().save.close_card = false;
             close_item(&app, &c);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_close_card_back(move || {
+    b.on_mint_save(move || {
         if let Some(app) = w.upgrade() {
-            c.borrow_mut().save.close_card = false;
+            // T24's Save is the first-save flow; the question closes (SL-11).
+            c.borrow_mut().save.session.mint_not_now();
+            header_save(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_mint_not_now(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.session.mint_not_now();
             refresh(&app, &c);
         }
     });
@@ -317,21 +314,25 @@ pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
     start_finish(app, c);
 }
 
-/// The Restore draft at Watching becomes a finished setup (SL-10).
+/// The saves a screen's state starts at once: the Restore draft at Watching
+/// becomes a finished setup (SL-10); a Minted card becomes one too (SL-11).
 fn start_finish(app: &AppWindow, c: &Shared) {
-    let Some(restore) = c.borrow().save.restore.clone() else {
-        return;
-    };
-    let Some(set_id) = restore.watching_set_id() else {
-        return;
-    };
+    let restore = c.borrow().save.restore.clone();
+    let watching = restore.as_ref().and_then(|r| r.watching_set_id());
     let job = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         if ctl.save.saving {
             return;
         }
-        let job = restore.with_model_mut(|r| ctl.save.session.begin_finish(r, &set_id));
+        let finish = match (&restore, watching) {
+            (Some(r), Some(set_id)) => {
+                r.with_model_mut(|m| ctl.save.session.begin_finish(m, &set_id))
+            }
+            _ => None,
+        };
+        let job = finish
+            .or_else(|| with_restore(&restore, |r| ctl.save.session.begin_minted(&ctl.model, r)));
         ctl.save.saving = job.is_some();
         job
     };
@@ -346,6 +347,7 @@ fn start_finish(app: &AppWindow, c: &Shared) {
 
 fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     let b = app.global::<SaveLoadBridge>();
+    ctl.save.session.note_create(&ctl.model);
     let restore = ctl.save.restore.clone();
     let line = if on_restore_screen(app) {
         let has = with_restore(&restore, |r| r.has_input());
@@ -373,14 +375,8 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
             .unwrap_or_default()
             .into(),
     );
-    b.set_close_card_question(
-        ctl.save
-            .close_card
-            .then(|| close_card_question(&ctl.model, session))
-            .flatten()
-            .unwrap_or_default()
-            .into(),
-    );
+    b.set_mint_warning(session.mint_warning().unwrap_or_default().into());
+    b.set_mint_question(session.mint_question(&ctl.model).unwrap_or_default().into());
     let asked = ctl.save.delete_row.and_then(|r| session.delete_question(r));
     if asked.is_none() {
         ctl.save.delete_row = None;
@@ -473,25 +469,6 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     ctl.save.saving = false;
     ctl.save.session.close();
     false
-}
-
-/// The header "Close" (SL-9): T28 first when Close would end a Minted card
-/// that is saved nowhere, else Close itself.
-fn header_close(app: &AppWindow, c: &Shared) {
-    let ask = {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
-        // T28 is Create's; Close on Restore's screen ends Restore's item only.
-        let ask =
-            !on_restore_screen(app) && close_card_question(&ctl.model, &ctl.save.session).is_some();
-        ctl.save.close_card = ask;
-        ask
-    };
-    if ask {
-        refresh(app, c);
-    } else {
-        close_item(app, c);
-    }
 }
 
 /// Close: any due save is written first (a running save is waited for), then
@@ -671,7 +648,6 @@ fn save_press(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let svc = ctl.save.svc.borrow().clone();
-        let draft = ctl.model.to_draft();
         let (from_restore, restore) = (ctl.save.save_from_restore, ctl.save.restore.clone());
         let Some(d) = ctl.save.save_dialog.as_mut() else {
             return;
@@ -682,7 +658,7 @@ fn save_press(app: &AppWindow, c: &Shared) {
         let job = if from_restore {
             with_restore(&restore, |r| d.press_save_restore(&svc, r))
         } else {
-            d.press_save(&svc, draft)
+            d.press_save_create(&svc, &ctl.model)
         };
         // T5 clears both fields.
         b.set_save_password(d.password().into());

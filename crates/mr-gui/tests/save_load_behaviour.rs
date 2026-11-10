@@ -497,13 +497,6 @@ fn sl1_close_question() {
     request_close(&app);
     assert!(has_label(&app, texts::T16));
     press(&app, "Go back");
-    // Today's text: the card, a file open and healthy.
-    first_save(&app, &dir.join("home").join("work.dat"));
-    request_close(&app);
-    assert!(app.window().is_visible());
-    assert!(has_label(&app, create::CLOSE_QUESTION));
-    assert!(!has_label(&app, texts::T15) && !has_label(&app, texts::T16));
-    press(&app, "Go back");
 
     // None: an open file whose saves succeed.
     let (app, _dir, _path, _knobs) = saved_window("question_none", true);
@@ -1259,29 +1252,19 @@ fn slp3_gui_close_waits_for_running_save() {
 
 #[test]
 fn sl3_close_card_question() {
-    // Phases 3 and 4: Mint, a file open, then Close asks T28.
+    // Phase 5 (SL-E19): Mint, a file open, then Close asks nothing.
     let dir = root("p3_card");
     let knobs = Arc::new(Knobs::default());
     let app = open_create(&script(), services(&dir, &knobs, true));
     minted(&app);
     first_save(&app, &dir.join("home").join("work.dat"));
     press_id(&app, "StartFlowHeader::header-close");
-    assert!(has_label(&app, texts::T28), "no T28");
-    assert_eq!(route(&app), Route::CreateSetup);
-    // Go back leaves Create on its step with the card.
-    press_id(&app, "SlCloseCardQuestion::close-card-go-back");
-    assert!(!has_label(&app, texts::T28));
-    assert_eq!(route(&app), Route::CreateSetup);
-    assert!(app.global::<CreateBridge>().get_minted(), "the card went");
-    // Close goes on as Close does.
-    press_id(&app, "StartFlowHeader::header-close");
-    press_id(&app, "SlCloseCardQuestion::close-card-close");
+    assert!(!has_label(&app, texts::T28), "T28 asked");
     assert_eq!(route(&app), Route::Start);
     assert!(
         app.global::<SaveLoadBridge>().get_file_open(),
         "the file closed"
     );
-    assert!(!has_label(&app, texts::T28));
     // After Save as text file…, Close asks nothing.
     let dir = root("p3_card_saved");
     let app = open_create(&script(), services(&dir, &knobs, true));

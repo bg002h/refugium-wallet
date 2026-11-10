@@ -14,7 +14,7 @@ import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
-import { SaveLoadBridge, SlCloseCardQuestion, SlDeleteQuestion, SlItemList, SlOpenDialog, SlSaveDialog } from "round/save_dialog.slint";
+import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -518,5 +518,5 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.open-open: SlOpenDialog { }
     if SaveLoadBridge.list-open: SlItemList { }
     if SaveLoadBridge.delete-question != "": SlDeleteQuestion { }
-    if SaveLoadBridge.close-card-question != "": SlCloseCardQuestion { }
+    if SaveLoadBridge.mint-question != "": SlMintQuestion { }
 }
