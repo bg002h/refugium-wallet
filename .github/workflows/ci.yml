@@ -157,6 +157,12 @@ env:
   CARGO_TERM_COLOR: always
   # Every step after "Fetch dependencies" builds offline.
   CARGO_NET_OFFLINE: 'true'
+  # Debuginfo off for the test and dev profiles: the target dir was ~43 GB and
+  # linking was slow. Backtraces lose line info. opt-level, debug_assertions
+  # and overflow checks are untouched (never --release). Workflow-level, so
+  # every job that builds Rust inherits it, including through `nix develop -c`.
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
 
 jobs:
   decide:
@@ -242,13 +248,16 @@ jobs:
       # Debug profile at opt-level 2: debug_assertions (and the test hooks)
       # stay on. Never --release here.
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast
+      # W-14 stage 4 (S4-16): the Sitting build and its tests run on this job only.
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked -p mr-gui --features sitting --all-targets --no-fail-fast
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui --features sitting --all-targets -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
 
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
-    name: windows (nextest, clippy; x86_64-pc-windows-gnu)
+    name: windows (nextest; x86_64-pc-windows-gnu)
     # Advisory (Brian 2026-11-04): runs on a push to the default branch or a
     # tag, a manual run, and a ready (non-draft) pull request whose head branch
     # does not start with `release-` and has no -alpha, -beta or -rc in it. A
@@ -331,7 +340,8 @@ jobs:
         run: scripts/ci-fetch.sh
       - run: cargo nextest run --locked --workspace --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
       - run: cargo test --locked --workspace --doc --target x86_64-pc-windows-gnu
-      - run: cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      # No clippy here: the linux job runs the same clippy for this target on
+      # every event this job runs on.
 
   policy:
     # cargo-deny against the pinned advisory DB, the codec check, and the
@@ -364,6 +374,8 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/sitting-feature-check.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/sitting-feature-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh
       - run: bash scripts/check-unwrap-deny-plant-target-test.sh
       - name: Test the run decision (ci/run-decision.sh)
