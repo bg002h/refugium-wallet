@@ -72,7 +72,7 @@ does not change.
 | `pub const NONE_WARNING: &str` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L29 "const NONE_WARNING: &str") | unchanged: S4-T5 |
 | `pub const TOSS_RULE: &str` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L32 "const TOSS_RULE: &str") | unchanged: S4-T10 |
 | `pub const ENGRAVE: &str` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L35 "const ENGRAVE: &str") | unchanged: S4-T23 |
-| `pub fn mask_of_letters(letters: &[String]) -> u16` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L63 "pub fn mask_of_letters(letters: &[String]) -> u16") | body unchanged |
+| `pub fn mask_of_letters(letters: &[String]) -> u16` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L63 "pub fn mask_of_letters(letters: &[String]) -> u16") | body unchanged; Part A's fold extended its doc comment with its input domain (erratum PE-3: each item must be exactly one of "B" … "P" or "none", which it does not check: any other item adds no bit, adds the bit of its first byte, or panics), so mr-gui reaches it only through `sitting::files::letters_mask` (§S4-12) |
 | `pub fn mask_letters(mask: u16) -> String` | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L73 "pub fn mask_letters(mask: u16) -> String") | body unchanged (it calls `mr_codec::header::letter_char` and `mr_codec::seeds::and_list`, both pub) |
 | `pub fn plate_letters_line(mask: u16) -> String` (new) | the two G14 lines, (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L138-L142 "if none {") | `mask == 0`: the none form, S4-T22, exactly; otherwise `format!` of the letters form with `mask_letters(mask)` in place of the list, exactly as L141 (S4-T21 for `0x5000`) |
 | `pub fn screen_fingerprint_line(entropy: &[u8; 32], passphrase: &str) -> Result<String, mr_codec::Error>` (new) | (at mr:crates/mr-cli/src/root.rs@08b6ccb7:L131-L135 "let fp = root_master(&entropy, &pass)?.fingerprint(&Secp256k1::new());") | `root_master(entropy, passphrase)?`'s fingerprint, formatted exactly as L134 (S4-T14 for row A-1); the error is `root_master`'s |
@@ -137,14 +137,14 @@ stdout and stderr: the Part A build reruns the gate with `MR` set to its own `mr
 
 **Existing tests that change:** none.
 
-**New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`):
+**New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`; it holds input P, so Part A lists input P in mr's `crates/mr-cli/tests/root_fixtures/mod.rs` as fixture input `FGP`, in `FIXTURE_INPUTS` and `TEST_FIXTURE_TAILS`, or mr's published-root scan `fi_root_scan_every_letter_a_phrase_is_listed` fails; no test function changes):
 
 | Test | Asserts |
 |---|---|
 | w14s4_app_root_texts_public | `mr_codec::app::root::NONE_WARNING`, `TOSS_RULE` and `ENGRAVE` equal S4-T5, S4-T10 and S4-T23 (literal copies in the test); `mask_of_letters` of `["B","D"]` is `0x5000`, of `["C"]` `0x2000`, of `["none"]` `0`; `mask_letters(0x5000)` is "B and D", `mask_letters(0x7000)` "B, C and D"; `plate_letters_line(0x5000)`, `(0x2000)`, `(0x7000)` and `(0)` equal rows A-1's, A-5's, A-6's and A-2's first stdout lines; `screen_fingerprint_line` of `root_from_draws(Source::Pills, <input P>, 0x5000)` with passphrase "" equals S4-T14, and with `0` and "ab" row A-2's fingerprint line |
 
-RED row (NOT RUN by the gate; the build runs it): at 08b6ccb7 with the new test file only,
-`cargo nextest run --locked -p mr-codec --test w14s4_root_texts` fails to compile with
+RED row (NOT RUN by the gate; the build runs it): at 08b6ccb7 with the new test file and its `#[path]` line in `tests/all.rs` only,
+`cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'` fails to compile with
 error E0432 (unresolved imports of the new `mr_codec::app::root` items). GREEN: it passes
 after the move, and the whole mr suite passes unchanged.
 
@@ -337,7 +337,7 @@ Opened by S4-T18. It reads `out/root-1.words` (walk 10, at coord:coordinator/age
 6. The words view's one control (STOP 5): a button S4-T26 that returns to S3 with every
    field and result as it was. There is no "make another root" (one root per sitting).
 
-If the file cannot be read, the words view shows only S4-T27's form and the button S4-T26.
+If the file cannot be read, the words view shows only S4-T27's form and the button S4-T26; a file that does not hold exactly 24 words (split at white space) is one it cannot read, with the reason "not a list of 24 words".
 
 ## S4-11 Changing an input (STOP 3)
 
@@ -419,7 +419,7 @@ shown for inputs that are no longer on screen.
   box, a picked source, or text in any field) keeps the window open and shows S4-T28 with
   two buttons, S4-T30 then S4-T29; S4-T30 has the focus and is the default (Enter and
   Escape choose it). S4-T29 exits the app (the removal above); S4-T30 closes only the
-  question. With no input, closing exits at once. A stray close then costs one click, not
+  question. The question is shown in place of the page it was raised over (S3 or the words view), and S4-T30 shows that page again as it was. With no input, closing exits at once. A stray close then costs one click, not
   the draws.
 - Nothing written here is public except `in/root-1.letters`; nothing goes to a plan stick
   (stage 4 has none).
@@ -1075,7 +1075,7 @@ old cargo tree -e features -p mr-gui
 
 ## S4-17 Tests
 
-**Existing tests that change:** none. Without `sitting` the app is unchanged (§S4-4), and
+**Existing tests that change:** one, from the rev bump (§S4-4), not from the Sitting: mr's `CreateRequest` gained `accept_grown_cosigner`, so refugium-view's `create_request_fields_exhaustive` destructures it and checks it is left at its default, `false` (erratum PE-4). Without `sitting` the app is unchanged (§S4-4), and
 no wallet test names the feature, the comment or the files.
 
 **New tests** (TRACE row names). `crates/mr-gui/tests/sitting_root.rs` and
@@ -1096,9 +1096,9 @@ per build. Each is RED before its build step.
 | w14s4_s3_refusal_keeps_or_clears | sitting_screen.rs | rows G-8, G-12 on screen |
 | w14s4_s3_passphrase_mismatch | sitting_screen.rs | row G-14 on screen |
 | w14s4_s3_change_drops_results | sitting_screen.rs | row G-15, and a late core result for an older generation is dropped |
-| w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (the G14 line after the words; the words not selectable; S4-T26 the only button) |
+| w14s4_words_view_rows | sitting_screen.rs | rows G-1 and G-2's words views: the 24 numbered words in order, then the lines of §S4-10 (the G14 line after the words; the words not selectable; S4-T26 the only button); a words file of 23, 25 or 0 words gives S4-T27's form with the reason "not a list of 24 words", no word, and S4-T26 the only button |
 | w14s4_sitting_dir_start | sitting_root.rs | §S4-12 **Where**, with two temp-dir places: a leftover directory holding files is removed and made again empty, 0700, locked; a directory locked through another open handle gives S4-T32 and is left as it was; a symlink at the first place falls to the second; both places failing give S4-T31 twice |
-| w14s4_close_asks | sitting_screen.rs | §S4-12 **Closing asks first**: a close with no input exits; with a box ticked it shows S4-T28, S4-T30, S4-T29; S4-T30 keeps every field and the window; S4-T29 exits |
+| w14s4_close_asks | sitting_screen.rs | §S4-12 **Closing asks first**: a close with no input exits; with a box ticked it shows S4-T28, S4-T30, S4-T29; S4-T30 keeps every field and the window; S4-T29 exits; raised over the words view, the question replaces the words and S4-T30 shows the words view again |
 | w14s4_online_binary_lacks_sitting_texts | sitting_build.rs | without `sitting`: the bytes of `CARGO_BIN_EXE_mr-gui` hold neither S4-T2 nor S4-T10 |
 | w14s4_sitting_binary_has_sitting_texts | sitting_build.rs | with `sitting`: they hold both (the control that the scan can see them) |
 
@@ -1308,7 +1308,7 @@ check; each must fail). Env: `MR` (default `mr`), `MR_REPO`, `COORD_REPO`, `MR_B
 9. no marker `pending STOP` followed by a number is left (every STOP is ruled).
 
 ```not-run
-cargo nextest run --locked -p mr-codec --test w14s4_root_texts
+cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'
 cargo nextest run --locked -p mr-gui --features sitting --all-targets --no-fail-fast
 cargo clippy --locked -p mr-gui --features sitting --all-targets -- -D warnings
 bash scripts/sitting-feature-check.sh
