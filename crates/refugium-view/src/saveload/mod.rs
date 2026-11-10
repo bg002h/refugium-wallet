@@ -6,9 +6,11 @@
 //!   seals, the body and its records.
 //! - [`file`](mod@file): create, open and save a file, the lock, the atomic write, and
 //!   the [`file::FileOps`] seam a test injects failures through.
+//! - [`last`] (private): the last file the Open dialog starts with (SL-8).
 //! - [`texts`]: the spec's texts, as constants named `T<n>`.
 
 pub mod file;
 pub mod format;
+mod last;
 pub mod model;
 pub mod texts;

@@ -296,7 +296,7 @@ fn trial() {
     format::seam::note_wrap_trial();
 }
 
-enum TmpError {
+pub(super) enum TmpError {
     Write(io::Error),
     InTheWay(io::Error),
 }
@@ -305,7 +305,7 @@ enum TmpError {
 /// through. A regular file there (a save cut off by a crash; this window holds the lock) is removed and
 /// the create tried once more; anything else, or a failure of that removal or second create, is
 /// `InTheWay` (SL-2 "Writing", SL-E20). A failure after this call's own create removes the file.
-fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpError> {
+pub(super) fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpError> {
     let mut w = match svc.ops.create(tmp) {
         Ok(w) => w,
         Err(e) => match svc.ops.is_regular_file(tmp) {
@@ -328,7 +328,7 @@ fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpErro
 
 /// Rename the temporary file over `path`, removing it on failure, then flush
 /// the folder (best effort, as the scan record does).
-fn finish_rename(svc: &SaveServices, tmp: &Path, path: &Path) -> io::Result<()> {
+pub(super) fn finish_rename(svc: &SaveServices, tmp: &Path, path: &Path) -> io::Result<()> {
     if let Err(e) = svc.ops.rename(tmp, path) {
         let _ = svc.ops.remove(tmp);
         return Err(e);
