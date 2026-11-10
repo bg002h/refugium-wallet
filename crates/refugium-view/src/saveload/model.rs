@@ -167,8 +167,37 @@ fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
 /// The first piece of `path`, from the left, that names a sync service (SL-12), as the path
 /// spells it; the last piece (the file name) is never checked. Reads the text only.
 pub fn synced_component(path: &str) -> Option<&str> {
-    let _ = path;
-    unimplemented!("P6")
+    // The text after the last separator is the file name; every piece before it is checked.
+    let folders = &path[..path.rfind(['/', '\\'])?];
+    folders
+        .split(['/', '\\'])
+        .find(|piece| names_sync_service(piece))
+}
+
+/// The folder names SL-12 lists, besides `OneDrive` followed by ` - `.
+const SYNC_SERVICES: [&str; 11] = [
+    "Dropbox",
+    "OneDrive",
+    "Google Drive",
+    "My Drive",
+    "iCloud Drive",
+    "Mobile Documents",
+    "Nextcloud",
+    "ownCloud",
+    "pCloud Drive",
+    "MEGA",
+    "Sync",
+];
+
+/// Whether `piece`, compared as it is and without ASCII case, is a listed name or begins
+/// `OneDrive - ` (SL-12, SL-E25).
+fn names_sync_service(piece: &str) -> bool {
+    const PREFIX: &[u8] = b"OneDrive - ";
+    SYNC_SERVICES.iter().any(|n| piece.eq_ignore_ascii_case(n))
+        || piece
+            .as_bytes()
+            .get(..PREFIX.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
 }
 
 // ---- the Save dialog -----------------------------------------------------------
@@ -245,8 +274,7 @@ impl SaveDialog {
 
     /// T25 filled with the synced component of "Save to", or `None` (SL-12). It blocks nothing.
     pub fn synced_warning(&self) -> Option<String> {
-        let _ = &self.path;
-        unimplemented!("P6")
+        synced_component(&self.path).map(|c| fill(T25, &[("component", c)]))
     }
 
     /// Whether a create job runs (T7, buttons disabled).

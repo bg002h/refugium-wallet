@@ -3934,6 +3934,7 @@ fn slp1_lock_name_drops_trailing_dots() {
 fn sl6_synced_warning() {
     let dir = scratch("p6-synced");
     let svc = std_p1b(&dir);
+    fs::create_dir_all(dir.join("Dropbox")).unwrap();
     let path = dir.join("Dropbox").join("w.dat");
     let mut d = SaveDialog::new(&svc);
     d.set_path(&text_of(&path));

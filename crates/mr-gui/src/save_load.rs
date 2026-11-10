@@ -95,6 +95,12 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         probe.set_path(&text);
         probe.save_enabled()
     });
+    let svc = ctl.borrow().save.svc.clone();
+    b.on_save_to_warning(move |text| {
+        let mut probe = SaveDialog::new(&svc.borrow());
+        probe.set_path(&text);
+        probe.synced_warning().unwrap_or_default().into()
+    });
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_save(move || {

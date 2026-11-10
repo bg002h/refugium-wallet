@@ -887,6 +887,7 @@ fn slp6_gui_t25_on_screen() {
             .all(|t| !t.text.starts_with("This folder looks synced")),
         "T25 shows for the start path"
     );
+    std::fs::create_dir_all(dir.join("home").join("Dropbox")).unwrap();
     let path = dir.join("home").join("Dropbox").join("work.dat");
     field(&app, "Save to").set_accessible_value(path.display().to_string());
     field(&app, "Password, hidden").set_accessible_value(PW);

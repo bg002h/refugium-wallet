@@ -35,6 +35,8 @@ export global SaveLoadBridge {
 
     // Whether the typed text names a file (not empty, no trailing separator).
     pure callback names-a-file(string) -> bool;
+    // T25 for the typed "Save to" text (SL-12), "" for none.
+    pure callback save-to-warning(string) -> string;
 
     // The header Save and the start screen's "Open saved work".
     callback header-save();
@@ -103,6 +105,12 @@ export component SlSaveDialog inherits Modal {
             in-page: false;
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-to;
+        }
+        if SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to) != "": synced-line := Text {
+            text: SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to);
+            color: Theme.amber;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
         }
         SecretField {
             label: "Password";
