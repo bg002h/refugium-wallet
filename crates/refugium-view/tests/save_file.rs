@@ -3427,6 +3427,9 @@ fn slp1_texts_match_spec() {
         ("T20", T20),
         ("T21", T21),
         ("T29", T29),
+        ("T8c", T8C),
+        ("T22", T22),
+        ("T28", T28),
     ];
     for (id, code) in all {
         let key = format!("{id} \"");
@@ -4809,4 +4812,120 @@ fn slp3_name_follows_entry() {
         session.close();
         assert_eq!(name_in(&path), kept);
     }
+}
+
+#[test]
+fn s2_close_without_saving_goes_when_a_save_starts() {
+    // SL-E24: any later save takes the button away at once (not only when it ends).
+    let dir = scratch("s2-cws-start");
+    let ops = TestOps::new();
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), ops.clone());
+    let path = dir.join("cws.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    ops.fail_at(Some(Fail::Write));
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("a save is due");
+    };
+    assert!(!session.finish_close(job.run(), &mut create));
+    assert!(session.close_failed());
+    let job = session.begin_save(create.to_draft()).unwrap();
+    assert!(
+        !session.close_failed(),
+        "the button is still shown while the later save runs"
+    );
+    session.finish_save(job.run());
+    session.close();
+}
+
+#[test]
+fn s2_close_whose_save_finds_the_file_changed_shows_no_button() {
+    // The T20 file is closed: nothing is left for "Close without saving" to keep open.
+    let dir = scratch("s2-cws-t20");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("t20.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let mut bytes = fs::read(&path).unwrap();
+    bytes[0] ^= 0xff;
+    fs::write(&path, &bytes).unwrap();
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("a save is due");
+    };
+    assert!(!session.finish_close(job.run(), &mut create));
+    assert!(!session.is_open());
+    assert!(!session.close_failed(), "a button for a file that is gone");
+    let t20 = texts::fill(texts::T20, &[("file name", "t20.dat")]);
+    assert_eq!(session.save_line(true), SaveLine::Changed(t20));
+}
+
+#[test]
+fn s2_new_item_after_close_is_a_create_draft_item() {
+    // SL-9: Create after Close is a new item of the open file; it must be one this build lists.
+    let dir = scratch("s2-new-kind");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("newkind.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(create.choose_build_my_own());
+    let add = session.begin_save(create.to_draft()).expect("a change adds");
+    session.finish_save(add.run());
+    session.close();
+    assert_eq!(peek(&svc, &path)[1].kind, 1, "a Create draft item is kind 1");
+    assert_eq!(list_of(&svc, &path).len(), 2, "the new item is listed");
+}
+
+#[test]
+fn s2_open_saved_work_with_input_and_no_item_is_t8c() {
+    // SL-9 / plan P3: a file open, no item open, but Create holds input (a new item not yet
+    // saved, e.g. while writes fail): the list must not open over that input.
+    let dir = scratch("s2-t8c-input");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("t8c.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![c_item(1, 5, &owner_heir(), None), c_item(2, 6, &example(), None)],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    // The list shows; open one row and close it, so a file is open with no item.
+    assert!(session.open_item(0, &mut create));
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(create.choose_build_my_own());
+    assert!(create.has_input());
+    assert!(!session.item_open());
+    assert!(session.press_open(&svc, &create).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8C));
+    assert_eq!(session.list(), None, "a list over Create's unsaved input");
+    session.close();
+}
+
+#[test]
+fn s2_stale_last_save_path_tmp_is_removed_and_the_record_written() {
+    // SL-E22: only app-data's last-save-path removes a .tmp it left (a crash between create and rename).
+    let dir = scratch("s2-last-tmp");
+    let svc = p1b_services(&dir, Journal::new());
+    let last = app_dir(&svc).join("last-save-path");
+    let tmp = app_dir(&svc).join("last-save-path.tmp");
+    fs::create_dir_all(app_dir(&svc)).unwrap();
+    fs::write(&tmp, b"left by a crash").unwrap();
+    let a = dir.join("a.dat");
+    save_closed(&svc, &a);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&a)),
+        "a stale .tmp stopped the last-file record"
+    );
+    assert!(!tmp.exists(), "the stale .tmp was left");
 }
