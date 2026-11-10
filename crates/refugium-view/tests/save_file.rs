@@ -6448,3 +6448,80 @@ fn mut_p5_press_save_create_picks_the_work() {
     assert_eq!(item_name(&items[0]), format!("Setup {}", &set_id[..8]));
     assert_eq!(one_text(&items[0], 9), m.save_text().unwrap());
 }
+
+// ---- P4 mutation-gate rows: mut_p4 ----------------------------------------------
+
+#[test]
+fn mut_p4_due_and_failed_on_either_screen() {
+    let dir = scratch("mut-p4-due");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let create = CreateModel::new();
+    let mut restore = r_model();
+    let mut session = SaveSession::new();
+    assert!(!session.is_due_with(&create, &restore), "no file open");
+    assert!(!session.save_failed());
+    let (d, ok) = first_save_restore(&svc, &mut session, &restore, &dir.join("d.dat"), "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!session.is_due_with(&create, &restore), "just written");
+    assert!(restore.open_step(3));
+    assert!(session.is_due_with(&create, &restore), "the step moved");
+    // A failed save stays due and is a failure; the next success clears both.
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save_with(&create, &restore).expect("due");
+    session.finish_save(job.run());
+    assert!(session.save_failed());
+    assert!(session.is_due_with(&create, &restore), "a failed one stays");
+    ops.fail_at(None);
+    assert!(
+        !session.autosave_due_with(&create, &restore),
+        "SL-7: the same save waits for a change"
+    );
+    assert!(restore.open_step(2));
+    let job = session
+        .begin_save_with(&create, &restore)
+        .expect("a change");
+    session.finish_save(job.run());
+    assert!(!session.save_failed());
+    assert!(!session.is_due_with(&create, &restore));
+}
+
+#[test]
+fn mut_p4_saved_restore_item_is_not_unsaved_work() {
+    let dir = scratch("mut-p4-closeq");
+    let svc = std_p1b(&dir);
+    let create = CreateModel::new();
+    let restore = r_model();
+    let mut session = SaveSession::new();
+    assert_eq!(
+        close_question_with(&create, &restore, &session),
+        Some(T15_RESTORE_TEXT),
+        "no file: the Restore work is unsaved"
+    );
+    let (d, ok) = first_save_restore(&svc, &mut session, &restore, &dir.join("c.dat"), "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(close_question_with(&create, &restore, &session), None);
+}
+
+#[test]
+fn mut_p4_failed_finish_is_not_retried_at_once() {
+    let dir = scratch("mut-p4-finish");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let (m, node, _sc) = watch_support::watching_fast();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save_restore(&svc, &mut session, &m, &dir.join("f.dat"), "pw");
+    assert!(ok, "{:?}", d.message());
+    let id = m
+        .watching_set_id(&node, Duration::ZERO)
+        .expect("step 6 is at Watching");
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_finish(&m, &id).expect("a Restore draft");
+    session.finish_save(job.run());
+    assert!(session.save_failed());
+    ops.fail_at(None);
+    assert!(
+        session.begin_finish(&m, &id).is_none(),
+        "the same save is not tried again at once"
+    );
+}
