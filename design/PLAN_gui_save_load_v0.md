@@ -346,7 +346,7 @@ the spec delegates to the plan are marked (spec).
   | CreateModel: `plane_notices`, `cleared` | not saved (notices a change raised) |
   | CreateModel: `picker`, `editor` | not saved (open editors and pickers) |
   | CreateModel: `open_details` | not saved (Show details) |
-  | CreateModel: `now`, `mints_minted` | not saved; kept from the model loaded into |
+  | CreateModel: `now`, `mints_minted`, `cards_minted` (SL-E31) | not saved; kept from the model loaded into |
   | CreateModel: `generation`, `path_generation` | not saved; each moves by one on load |
   | `Row` (mod.rs): `id`, `ticks`, `numbers`, `name`, `sets`, `heir_card` | saved |
   | `People`: `rows`, `next_id`; `Person`: `id`, `name`, `ticks`, `numbers`, `heir_card` | saved |
@@ -512,6 +512,13 @@ Files: `src/restore/` (a `to_draft`/`from_draft` pair beside `RestoreModel`, sam
 header controls on Restore's screens. Owes SL-10, SL-E14, D-10, `saveload-draft-schema` (Restore part).
 RED 11 rows; GREEN: records 0x0004 to 0x0008, one open item rule, finished Restore, read-only finished
 setup, T8b, the close question's Restore form (r1-m13 wording parked).
+SL-E32 (architect, whole-diff P4+P5 s1 I-4) lands with the whole-diff fold on the P4+P5 branch:
+`save_line_for` shows a failed Close's text, not T8b, on the screen that is not the open item's; row
+`slp4_failed_close_shows_its_text_on_the_other_screen`. The same fold adds `slp4_failed_finish_tried_at_next_save`
+(s1 I-1: with nothing due after a failed finishing save, `begin_save_with` clears `tried`, so `begin_finish`
+tries that save again at the next Save, SL-7), `slp4_restore_clear_and_load_drop_results` (s2 I-1),
+`slp4_gui_restore_finish` (s2 I-2) and the kill row `mut_p4_gui_route_change_refreshes_the_save_line`. Earlier
+rows it changes: none.
 
 ### P5 Mint replaces the draft
 
@@ -519,7 +526,16 @@ STOP-3 is ruled (D-17, D-18). Files: Create's Check-and-mint screen, `saveload/i
 clause, r3-m3, r3-m4.
 RED 11 rows; GREEN: T23 above Mint, T24 after Mint with no file, the draft record replaced by the card,
 digest and kit notes (0x0009), a change after Mint starts a new draft item, the card question counts
-the file. Earlier rows it changes: `sl1_close_question` (drops the file-open today's-text case) and `sl3_close_card_question` (Mint then Close asks nothing), as SL-E19 says; `slp1_gui_export_refuses_open_file` (the open file's bytes are read, not a draft, and Close asks nothing: a refused export is read on the Minted page's "Saved to" line, which stays empty), as SL-E19 and SL-11 say; `walk1_n3_text_clear_of_buttons` and `round_screens_keyboard` (the tour answers T24's question with "Not now" after Mint, with no file open, then checks the Minted page and the question dialog), as SL-11 says. GREEN removes Close's T28 branch; the `T28` constant stays (P3 and P4 builds show it).
+the file. Earlier rows it changes: `sl1_close_question` (drops the file-open today's-text case) and `sl3_close_card_question` (Mint then Close asks nothing), as SL-E19 says; `slp1_gui_export_refuses_open_file` (the open file's bytes are read, not a draft, and Close asks nothing: a refused export is read on the Minted page's "Saved to" line, which stays empty), as SL-E19 and SL-11 say; `walk1_n3_text_clear_of_buttons` and `round_screens_keyboard` (the tour answers T24's question with "Not now" after Mint, with no file open, then checks the Minted page; `round_screens_keyboard` checks the question dialog too, which `walk1_n3_text_clear_of_buttons` skips as it skips every visit named "dialog"), as SL-11 says. GREEN removes Close's T28 branch; the `T28` constant stays (P3 and P4 builds show it).
+SL-E31 (architect, whole-diff P4+P5 s1 I-2) lands with the whole-diff fold on the P4+P5 branch:
+`CreateModel::cards_minted` (the Mints that gave a card other than the one kept; a `same_card` Mint leaves it)
+takes `mints_minted`'s place in `setup_work`'s key; row `slp5_remint_same_card_writes_nothing`. The same fold
+adds `slp5_gui_t24_save_on_any_screen` (s1 I-3: T24's Save saves Create's work whatever screen shows,
+`header_save_for`) and the kill rows `mut_p5_close_question_restore_work_and_card`,
+`mut_p5_two_string_card_opens_in_restore`, `mut_p5_gui_t23_on_the_mint_page_only` and
+`mut_p5_gui_t24_buttons_and_go_back`. Earlier rows it changes: `mut_p5_failed_mint_save_tries_again_at_the_next_mint`
+(a Mint again of the same card starts no save; the next Save writes it) and `mut_p5_close_question_for_the_card`
+(a Mint again of the same card asks nothing; a name change, then Mint, asks), as SL-E31 says.
 
 ### P6 Synced-folder warning
 
@@ -664,6 +680,10 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp4_restore_kinds_tiers` | view | save_file | P4 |
 | `slp4_restore_draft_public_only` | view | save_file | P4 |
 | `slp4_gui_restore_save` | gui | save_load_behaviour | P4 |
+| `slp4_failed_finish_tried_at_next_save` | view | save_file | P4 |
+| `slp4_failed_close_shows_its_text_on_the_other_screen` | view | save_file | P4 |
+| `slp4_restore_clear_and_load_drop_results` | view | save_file | P4 |
+| `slp4_gui_restore_finish` | gui | save_load_behaviour | P4 |
 | `sl5_draft_replaced` | view | save_file | P5 |
 | `sl5_card_saved_in_file` | gui | save_load_behaviour | P5 |
 | `sl5_change_after_mint_new_item` | view | save_file | P5 |
@@ -675,6 +695,8 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp5_gui_t24_save` | gui | save_load_behaviour | P5 |
 | `slp5_gui_mint_with_restore_open` | gui | save_load_behaviour | P5 |
 | `slp5_gui_header_save_after_not_now` | gui | save_load_behaviour | P5 |
+| `slp5_remint_same_card_writes_nothing` | view | save_file | P5 |
+| `slp5_gui_t24_save_on_any_screen` | gui | save_load_behaviour | P5 |
 | `sl6_synced_warning` | view | save_file | P6 |
 | `slp6_sync_component_list` | view | save_file | P6 |
 | `slp6_cloudstorage_folder` | view | save_file | P6 |
@@ -695,10 +717,10 @@ FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_d
 FILTER P2 gui save_load_behaviour slp2_gui_open_field
 FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry slp3_delete_failure_texts
 FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button slp3_close_without_saving
-FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name sl4_no_delete_finished slp4_restore_kinds_tiers slp4_restore_draft_public_only
-FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
-FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
-FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
+FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name sl4_no_delete_finished slp4_restore_kinds_tiers slp4_restore_draft_public_only slp4_failed_finish_tried_at_next_save slp4_failed_close_shows_its_text_on_the_other_screen slp4_restore_clear_and_load_drop_results
+FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save slp4_gui_restore_finish
+FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record slp5_remint_same_card_writes_nothing
+FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now slp5_gui_t24_save_on_any_screen
 FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list slp6_cloudstorage_folder slp6_onedrive_dash_folder
 FILTER P6 gui save_load_behaviour slp6_gui_t25_on_screen
 FILTER P7 view save_file sl7_weak_password slp7_weak_rule slp7_zxcvbn_first_100
@@ -860,6 +882,10 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp4_restore_kinds_tiers` | Restore records use kinds 0x0004 to 0x0008 with the tiers of SL-10, one 0x0006 per plate and one 0x0007 per seat check, UTF-8 of the entry's typed text (D-10) | a plate packed into one record |
 | `slp4_restore_draft_public_only` | No Check result and no seed word appears in a Restore draft's bytes | results saved as inputs |
 | `slp4_gui_restore_save` | Header Save and the save line on Restore's screens; step 2 to 6 each show them | Save only on Create |
+| `slp4_failed_finish_tried_at_next_save` | A Restore draft at Watching whose finishing save fails (a folder at the `.tmp` path) shows T17b naming the `.tmp`; with the folder gone, Save (`begin_save_with` with nothing due, then `begin_finish`) writes the item as a finished setup (item kind 3) | a failed finishing save no Save can try again ("Save again does nothing after a failed finishing save") |
+| `slp4_failed_close_shows_its_text_on_the_other_screen` | Create's item open and Restore with input (T8b on Restore's screen); Close's save fails: `close_failed` holds and Restore's save line shows the failure's T17 text, not T8b (SL-E32) | T8b hiding a failed Close's text and the reason for "Close without saving" |
+| `slp4_restore_clear_and_load_drop_results` | After Watching, `clear` leaves step 5 not Checked and step 6 not Watching, and a draft load into a Watching model leaves step 5 not Checked (row E1) | Close or a load leaving the old Check showing |
+| `slp4_gui_restore_finish` | Through the window, a Restore draft in the open file (item kind 2) run through Check and "Watch this setup" to step 6 Watching is written at once as a finished setup: one item, kind 3 | a finishing save the window never starts ("the Restore draft was not finished") |
 
 **P5**
 
@@ -876,6 +902,8 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp5_gui_t24_save` | T24's Save is the first-save flow for a finished setup; the file then holds the finished setup, kit notes and digest | T24 saving the draft |
 | `slp5_gui_mint_with_restore_open` | With a file open and a Restore draft the open item: no T23 above Mint; after Mint no T24 and Create's save line reads T8b; Close then leaves the file holding a finished setup with the card, digest and kit notes and no 0x0002 record; closing the window asks no card question | T24 with a file open, the Minted work saved as a Create draft, or a card question once it is in the file |
 | `slp5_gui_header_save_after_not_now` | After a Mint with no file and Not now, the header Save opens the Save dialog; after it succeeds the file's one item is a finished setup with the card, digest and kit notes and no 0x0002 record, the save line reads T2, and closing asks no card question | a Create draft written, or the card still counted unsaved |
+| `slp5_remint_same_card_writes_nothing` | With the card saved in the file, Mint again with no change gives the same digest, `mint_save` starts nothing, and the file keeps one item (SL-E31) | a second, undeletable finished setup for the same card ("a re-Mint of the same card saves") |
+| `slp5_gui_t24_save_on_any_screen` | Mint, then "Back to start" and Restore: T24 shows on Restore's screen, and its Save (the first-save flow) writes one item, a finished setup (kind 3, no Create draft record, kinds 4, 5 and 9 not empty, a `Setup ` name) | T24's Save writing Restore's draft ("a finished setup") |
 
 **P6**
 
@@ -1012,6 +1040,8 @@ ERRATA SL-E27 P6
 ERRATA SL-E28 P3
 ERRATA SL-E29 P6
 ERRATA SL-E30 P7
+ERRATA SL-E31 P5
+ERRATA SL-E32 P4
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 
@@ -1136,6 +1166,14 @@ DISP saveload-architect-p6-cloudstorage-m1 park P4 (deferred-minor, owner savelo
 DISP saveload-xfeature-wd-m1 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
 DISP saveload-xfeature-wd-m2 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
 DISP saveload-xfeature-wd-n1 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
+DISP saveload-whole-diff-p4p5-s1-m1 park after v0 (M-1 (SL-E19, P5): a failed Mint-time save, then Close, then "Close without saving" ends the item; FOLLOWUPS saveload-whole-diff-p4p5-s1-m1)
+DISP saveload-whole-diff-p4p5-s1-m2 park after v0 (M-2 (SL-10, P4): reaching Restore again from the start screen (as T8c_RESTORE directs) calls `restore::open()`, which resets the step to 2 or 1 (restore/mod.rs); FOLLOWUPS saveload-whole-diff-p4p5-s1-m2)
+DISP saveload-whole-diff-p4p5-s2-m4 park after v0 (M-4 `model.rs:966` A7 `!setup ||` removed (`begin_minted` would start a plain Create-draft save from every redraw, bypassing the 2 s autosave wait) survives view and GUI; FOLLOWUPS saveload-whole-diff-p4p5-s2-m4)
+DISP saveload-whole-diff-p4p5-s2-m7 park after v0 (M-7 `model.rs:1002-1003` `card_held` without `last_error.is_none()` (G11) and without `shape == SetupCreate` (A6) survive; FOLLOWUPS saveload-whole-diff-p4p5-s2-m7)
+DISP saveload-whole-diff-p4p5-s2-m9 park after v0 (M-9 `file.rs:716` `KNOWN_KINDS` without `KIND_KIT_NOTES` survives; FOLLOWUPS saveload-whole-diff-p4p5-s2-m9)
+DISP saveload-whole-diff-p4p5-s2-m10 park after v0 (M-10 `items.rs:193` the `"Finished setup"` fallback name survives (a setup without a name record); FOLLOWUPS saveload-whole-diff-p4p5-s2-m10)
+DISP saveload-whole-diff-p4p5-s2-m11 park after v0 (M-11 `draft.rs:83` `self.interrupted = None;` in `set_inputs` survives; FOLLOWUPS saveload-whole-diff-p4p5-s2-m11)
+DISP saveload-whole-diff-p4p5-s2-n2 park after v0 (N-2 `PLAN_gui_save_load_v0-coverage.tsv` is paragraph-grained with the sentence cut at 40 characters: SL-10 (3 rows) and SL-11 (4 rows) each have a row per paragraph; FOLLOWUPS saveload-whole-diff-p4p5-s2-n2)
 
 ## Spec to row coverage
 
@@ -1173,6 +1211,8 @@ QUOTE SL-D12 Records after an item record belong to that item, up to the next it
 QUOTE SL-E28 A failed Delete's texts ask for a Delete, not a save (SL-E28):
 QUOTE SL-E29 begins `OneDrive - ` or `OneDrive-` (SL-E29), or is `Google Drive`
 QUOTE SL-E30 zxcvbn 3.1.1's score (its first 100 characters) is below 3 (SL-E30)
+QUOTE SL-E31 or a Mint again that gives the same card (SL-E31) writes nothing.
+QUOTE SL-E32 save line reads T8b (while a failed Close's text shows, that text, SL-E32)
 
 ## The gate: `scripts/plan-saveload-gate.sh`
 

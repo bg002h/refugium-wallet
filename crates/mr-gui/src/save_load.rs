@@ -219,9 +219,10 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_mint_save(move || {
         if let Some(app) = w.upgrade() {
-            // T24's Save is the first-save flow; the question closes (SL-11).
+            // T24's Save is the first-save flow for Create's work, whatever
+            // screen T24 shows over; the question closes (SL-11).
             c.borrow_mut().save.session.mint_not_now();
-            header_save(&app, &c);
+            header_save_for(&app, &c, false);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -609,7 +610,11 @@ fn spawn(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send + 's
 }
 
 fn header_save(app: &AppWindow, c: &Shared) {
-    let on_restore = on_restore_screen(app);
+    header_save_for(app, c, on_restore_screen(app));
+}
+
+/// Save for Restore's work (`on_restore`) or Create's.
+fn header_save_for(app: &AppWindow, c: &Shared, on_restore: bool) {
     let (open, other) = {
         let ctl = c.borrow();
         let s = &ctl.save.session;

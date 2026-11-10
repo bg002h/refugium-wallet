@@ -272,6 +272,7 @@ impl CreateModel {
             job_text: _,
             open_details: _,
             mints_minted: _,
+            cards_minted: _,
         } = self;
         let v = json!({
             "schema": SCHEMA,
@@ -323,6 +324,7 @@ impl CreateModel {
         let mut m = CreateModel::new();
         m.now = self.now;
         m.mints_minted = self.mints_minted;
+        m.cards_minted = self.cards_minted;
         m.generation = self.generation + 1;
         m.path_generation = self.path_generation + 1;
         if let Some(x) = top.get("entry") {

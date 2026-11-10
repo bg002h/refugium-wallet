@@ -401,7 +401,8 @@ first case (§SL-6, in its Restore form) and in T1 on Restore's save line.
 Only one item is open at a time. Save on Restore while the open item is a Create draft
 (or on Create while it is a Restore draft) saves nothing and shows T8b in the save line.
 While a file is open, input in Create or Restore that is not the open item is unsaved work:
-that screen's save line reads T8b, the close question asks T15 in that screen's form (T16
+that screen's save line reads T8b (while a failed Close's text shows, that text, SL-E32), the
+close question asks T15 in that screen's form (T16
 with a Minted card not saved), and when Close ends the open item, input already on the
 other screen becomes a new item of the open file at once.
 Reopening a Restore draft returns to its step, as for Create. The close question also
@@ -441,8 +442,8 @@ saved at once, with no question; the item's Create draft record (kind 0x0002) is
 A change after Mint that clears the card, on any of the
 draft's steps (§SL-0; Build my own's step 4 included, at crates/refugium-view/src/create/mod.rs:L662 "Any change after Minted"), starts a new
 Create draft item of the open file, which becomes the open item, holding the changed inputs
-and saved as §SL-4's autosave saves; moving between steps alone, or a change that leaves the
-card (a first-word tick), writes nothing. The
+and saved as §SL-4's autosave saves; moving between steps alone, a change that leaves the
+card (a first-word tick), or a Mint again that gives the same card (SL-E31) writes nothing. The
 finished setup keeps its card, digest and kit notes, and a later Mint makes the new draft a
 second finished setup. The save line reads T2.
 
@@ -566,6 +567,8 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E28 (Brian 2026-11-10, whole-diff P3 s2 M6).** §SL-9 "Delete" (at design/SPEC_gui_save_load_v0.md@origin/main:L352 "saves at once; the list stays.") gains: when the save that removes the item fails, T17b's and T20's save advice is not shown; T17c "Not deleted: something is in the way at <path>. Move or rename it, then delete again." (its `<path>` the `.tmp`, as T17b's) shows in place of T17b, above the list's rows, and T20b "Not deleted: <file name> changed or moved since it was opened. Open it again, then delete." shows in place of T20, on the start screen once the list closes (SL-E24a); T17, T18 and the rest of SL-E24a are unchanged. Why: Brian, 2026-11-10: "Delete wordings"; neither the list nor the start screen has a Save control, so "save again" could not be done there.
 - **SL-E29 (Brian 2026-11-10, whole-diff P6+P7 s1 M2).** §SL-12 (at design/SPEC_gui_save_load_v0.md@origin/main:L448 "begins `OneDrive - `") gains `OneDrive-`: a piece that begins `OneDrive-`, without ASCII case (macOS OneDrive's folder `OneDrive-<Org>`, `OneDrive-` alone included), names a sync service as SL-E25 rules for every listed name, outside `CloudStorage` too; `OneDrive -Work` (no space after the dash) still names none, the leftmost-match rule is unchanged (a path under `CloudStorage` still shows `CloudStorage`), and T25's text is unchanged; SL-E27's Why (`OneDrive-<Org>` matched no listed name) describes the list before this erratum. Why: Brian, 2026-11-10: "Yes, warn"; a holder saving in a stand-alone `OneDrive-<Org>` folder saw no T25.
 - **SL-E30 (Brian 2026-11-10, whole-diff P6+P7 s1 N1).** §SL-13 (at design/SPEC_gui_save_load_v0.md@origin/main:L455 "scores below 3 in zxcvbn") becomes "zxcvbn 3.1.1's score (its first 100 characters) is below 3": the score is that of the zxcvbn release the build locks, which reads only a password's first 100 characters, so a weak 100-character start shows T26 or T27 whatever follows; the length rule and SL-E26 are unchanged, and the behaviour is unchanged. Why: Brian, 2026-11-10: "Document it"; the text said nothing of the 100-character limit.
+- **SL-E31 (architect, whole-diff P4+P5 s1 I-2).** §SL-11 (at design/SPEC_gui_save_load_v0.md@origin/main:L432-L433 "moving between steps alone, or a change that leaves the card (a first-word tick), writes nothing") gains: a Mint again that gives the same card (SPEC_ui §8.3's Mint pressed again on the Minted page with no change that cleared the card) writes nothing: no second finished setup is written, the finished setup stays the open item, and the card's close question is unchanged. A Mint after a change that cleared the card still makes the new draft a second finished setup. After a failed Mint save, a Mint again of the same card starts no save, and the next Save tries it again (§SL-7). Why: finished setups have no Delete (§SL-9), so each further press would add a byte-identical setup the holder can never remove; the text named only a change that clears the card as new work, so the builder chose this edge (build report P5 decision 4).
+- **SL-E32 (architect, whole-diff P4+P5 s1 I-4).** §SL-10 (at design/SPEC_gui_save_load_v0.md@origin/main:L391-L392 "input in Create or Restore that is not the open item is unsaved work: that screen's save line reads T8b") gains: while the save line shows a failed Close's text (§SL-9, SL-E24), Create's and Restore's screens both show that text in place of T8b, so a Close pressed on the screen that is not the open item's shows its failure, beside "Close without saving". Why: §SL-9 says the screen stays "with the failure's text in the save line"; with T8b in its place, the holder saw no failure and no reason for the button.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -623,6 +626,7 @@ One line per ruling: does it contradict existing spec or plan text?
 | Brian's Delete wordings, whole-diff P3 s2 M6 | Yes: SL-E28 |
 | Brian's `OneDrive-` ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E29 |
 | Brian's zxcvbn wording, whole-diff P6+P7 s1 N1 | Yes: SL-E30 |
+| Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |
 
 ## SL-17 Tests
 
@@ -648,7 +652,7 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E30 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24, SL-E24a and SL-E28 with phase 3, SL-E14 with phase 4, SL-E19 with phase 5, SL-E25, SL-E27 and SL-E29 with phase 6, SL-E26 and SL-E30 with phase 7; SL-E17 to SL-E30 edit only this spec). SL-E25, SL-E27 and SL-E29 are folded with phase 6 and SL-E26 and SL-E30 with phase 7; all five edit only this spec. SL-E28, SL-E29 and SL-E30 land with the fold on the P4+P5 branch, after phases 3, 6 and 7 landed.
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E32 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24, SL-E24a and SL-E28 with phase 3, SL-E14 and SL-E32 with phase 4, SL-E19 and SL-E31 with phase 5, SL-E25, SL-E27 and SL-E29 with phase 6, SL-E26 and SL-E30 with phase 7; SL-E17 to SL-E32 edit only this spec). SL-E25, SL-E27 and SL-E29 are folded with phase 6 and SL-E26 and SL-E30 with phase 7; all five edit only this spec. SL-E28, SL-E29 and SL-E30 land with the fold on the P4+P5 branch, after phases 3, 6 and 7 landed. SL-E31 and SL-E32 land with the whole-diff fold on the P4+P5 branch, with phases 5 and 4.
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
 4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).

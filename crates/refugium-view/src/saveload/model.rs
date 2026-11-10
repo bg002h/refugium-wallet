@@ -784,13 +784,18 @@ impl SaveSession {
 
     /// The save line on Create's screen (`restore` false) or Restore's: as
     /// [`SaveSession::save_line`], T8b when the open item is the other screen's
-    /// and this one has input (SL-10).
+    /// and this one has input (SL-10); after a failed Close, its failure on
+    /// either screen (SL-9).
     pub fn save_line_for(&mut self, restore: bool, has_input: bool) -> SaveLine {
         if !has_input {
             self.latch = None;
         }
         if self.is_open() {
-            if has_input && self.item.is_some() && self.item_on_restore() != restore {
+            if has_input
+                && self.item.is_some()
+                && self.item_on_restore() != restore
+                && !self.close_failed
+            {
                 return SaveLine::OtherItem;
             }
             return match &self.last_error {
@@ -920,7 +925,9 @@ impl SaveSession {
     }
 
     /// Start the save that is due on either screen; `None` when nothing is due,
-    /// no file is open or a save runs.
+    /// no file is open or a save runs. With nothing due after a failed
+    /// finishing save, it lets [`SaveSession::begin_finish`] try that save
+    /// again (SL-7: the next Save).
     pub fn begin_save_with(
         &mut self,
         create: &CreateModel,
@@ -929,7 +936,13 @@ impl SaveSession {
         if self.running {
             return None;
         }
-        let (action, draft, records) = self.pending(create, restore)?;
+        let Some((action, draft, records)) = self.pending(create, restore) else {
+            // SL-7: a Save tries a failed finishing save again (begin_finish).
+            if self.last_error.is_some() && self.shape == Shape::Restore {
+                self.tried = None;
+            }
+            return None;
+        };
         self.start(action, draft, records)
     }
 
@@ -1336,12 +1349,13 @@ pub enum Closing {
 
 /// Create's Minted card as a finished setup's work: the set id, the key that
 /// stands for it in the written state and the records without the name. The key
-/// is the records' bytes and the Mint count, so a later Mint of a card that
-/// reads the same is new work (SL-11: a second finished setup).
+/// is the records' bytes and the count of Mints that gave a new card, so a
+/// later Mint after a change that cleared the card is new work (SL-11: a second
+/// finished setup), and a Mint again that gives the same card is not (SL-E31).
 fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
     let (set_id, records) = items::setup_records(create)?;
     let mut key = records_bytes(&records, false);
-    key.extend_from_slice(&create.mints_minted().to_le_bytes());
+    key.extend_from_slice(&create.cards_minted().to_le_bytes());
     Some((set_id, key, records))
 }
 

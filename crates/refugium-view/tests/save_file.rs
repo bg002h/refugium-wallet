@@ -6037,6 +6037,30 @@ fn mut_p4_restore_load_drops_a_running_check() {
     );
 }
 
+#[test]
+fn slp4_restore_clear_and_load_drop_results() {
+    // Row E1 (a changed input leaves no result showing) holds for Close's `clear` and for a
+    // draft load, not only for an edit.
+    use refugium_view::restore::{Step5State, Step6State};
+    let (mut m, node, _sc) = watch_support::watching_fast();
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    let draft = m.to_draft();
+    m.clear();
+    assert_ne!(
+        m.step5(&node).state,
+        Step5State::Checked,
+        "Close left the old Check showing"
+    );
+    assert_ne!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
+    let (mut m, node, _sc) = watch_support::watching_fast();
+    assert!(m.from_draft(&draft));
+    assert_ne!(
+        m.step5(&node).state,
+        Step5State::Checked,
+        "a load left the old Check showing"
+    );
+}
+
 /// A Build my own model that mints: Alice (Creator, letter B) with an Everyday
 /// refuge, Bob (Co-signer, letter G) with a Vault refuge, a key per seat.
 fn bmo_mintable() -> CreateModel {
@@ -6484,9 +6508,10 @@ fn mut_p5_failed_mint_save_tries_again_at_the_next_mint() {
     assert!(session.begin_minted(&m, &none).is_none());
     ops.fail_at(None);
     assert!(session.begin_minted(&m, &none).is_none());
-    // The next Mint is new work.
+    // A re-Mint of the same card is the same work; the next Save tries it again (SL-7).
     mint_again(&mut m);
-    let job = session.begin_minted(&m, &none).expect("a new Mint");
+    assert!(session.begin_minted(&m, &none).is_none());
+    let job = session.begin_save_with(&m, &none).expect("the next Save");
     session.finish_save(job.run());
     assert_eq!(close_question(&m, &session), None, "held now");
     session.close();
@@ -6548,6 +6573,14 @@ fn mut_p5_close_question_for_the_card() {
     mint_again(&mut m);
     assert_eq!(
         close_question(&m, &session),
+        None,
+        "a re-Mint of the same card is held"
+    );
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    mint_again(&mut m);
+    assert_eq!(
+        close_question(&m, &session),
         Some(refugium_view::create::CLOSE_QUESTION)
     );
     assert!(mint_save(&mut session, &m));
@@ -6555,6 +6588,30 @@ fn mut_p5_close_question_for_the_card() {
     // Closed without a file: the card and its work ask T16.
     session.close();
     assert_eq!(close_question(&m, &session), Some(texts::T16));
+}
+
+#[test]
+fn mut_p5_close_question_restore_work_and_card() {
+    // SL-10: T16 names Restore when Restore's work and the card are unsaved and the
+    // open file holds Create's work.
+    assert_eq!(
+        texts::T16_RESTORE,
+        "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere."
+    );
+    let dir = scratch("mut-p5-t16-restore");
+    let svc = std_p1b(&dir);
+    let mut m = example();
+    let session = minted_in_file(&svc, &dir.join("a.dat"), &mut m);
+    // A change that clears the card, then a Mint not yet written; Restore has input.
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    mint_again(&mut m);
+    let mut restore = RestoreModel::new();
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert_eq!(
+        close_question_with(&m, &restore, &session),
+        Some(texts::T16_RESTORE)
+    );
 }
 
 #[test]
@@ -6660,4 +6717,144 @@ fn mut_p4_failed_finish_is_not_retried_at_once() {
         session.begin_finish(&m, &id).is_none(),
         "the same save is not tried again at once"
     );
+}
+
+#[test]
+fn slp4_failed_finish_tried_at_next_save() {
+    // SL-7: after a failed finishing save, the next Save tries it again (T17b says "then save again").
+    let dir = scratch("p4-finish-next-save");
+    let svc = std_p1b(&dir);
+    let path = dir.join("f.dat");
+    let (m, node, _sc) = watch_support::watching_fast();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save_restore(&svc, &mut session, &m, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let id = m.watching_set_id(&node, Duration::ZERO).expect("Watching");
+    let tmp = tmp_path(&path);
+    fs::create_dir_all(&tmp).unwrap();
+    let job = session.begin_finish(&m, &id).expect("a Restore draft");
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line_for(true, true).text(),
+        Some(texts::fill(texts::T17B, &[("path", &tmp.display().to_string())]).as_str())
+    );
+    fs::remove_dir(&tmp).unwrap();
+    // The header Save, then the finishing the window starts after every redraw.
+    let create = CreateModel::new();
+    let job = session
+        .begin_save_with(&create, &m)
+        .or_else(|| session.begin_finish(&m, &id))
+        .expect("Save again does nothing after a failed finishing save");
+    session.finish_save(job.run());
+    session.close();
+    assert_eq!(
+        peek(&svc, &path)[0].kind,
+        3,
+        "the draft is not a finished setup"
+    );
+}
+
+#[test]
+fn slp5_remint_same_card_writes_nothing() {
+    let dir = scratch("p5-remint");
+    let svc = std_p1b(&dir);
+    let path = dir.join("r.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let first = m.minted().unwrap().digest.clone();
+    mint_again(&mut m);
+    assert_eq!(m.minted().unwrap().digest, first, "the same card");
+    assert!(
+        !mint_save(&mut session, &m),
+        "a re-Mint of the same card saves"
+    );
+    session.close();
+    assert_eq!(
+        peek(&svc, &path).len(),
+        1,
+        "a re-Mint of the same card wrote a second setup"
+    );
+}
+
+#[test]
+fn slp4_failed_close_shows_its_text_on_the_other_screen() {
+    // Create's item open; on Restore's screen (T8b) the holder presses Close and Create's save fails.
+    let dir = scratch("p4-close-other-fails");
+    let ops = TestOps::new();
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), ops.clone());
+    let path = dir.join("o.dat");
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), owner_heir(), RestoreModel::new());
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert_eq!(session.save_line_for(true, true).text(), Some(T8B_TEXT));
+    ops.fail_at(Some(Fail::Write));
+    let Closing::Save(job) = session.press_close_with(&mut create, &mut restore) else {
+        panic!("Create's change is due");
+    };
+    assert!(!session.finish_close_with(job.run(), &mut create, &mut restore));
+    assert!(session.close_failed(), "Close without saving shows");
+    let t17 = texts::fill(
+        texts::T17,
+        &[("path", &shown(&path)), ("error", "injected write failure")],
+    );
+    assert_eq!(
+        session.save_line_for(true, true),
+        SaveLine::Failed(t17),
+        "the failed Close's text shows where Close was pressed"
+    );
+}
+
+/// The real mr, but the card it mints has two strings (a copy of the first as the second).
+struct TwoStringApi;
+
+impl CreateApi for TwoStringApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut o = mr_codec::api::create(req, network, io);
+        if let Ok((_, Some(card))) = o.result.as_mut() {
+            let first = card.strings[0].clone();
+            card.strings.push(first);
+        }
+        o
+    }
+}
+
+#[test]
+fn mut_p5_two_string_card_opens_in_restore() {
+    // SL-10/SL-11: the Restore card field takes one `mr1` value per line, so a Minted card of two
+    // strings must open in Restore as two values, not one joined line.
+    let dir = scratch("p5-two-strings");
+    let svc = std_p1b(&dir);
+    let path = dir.join("v.dat");
+    let mut m = example();
+    let (mut node, sc) = connected();
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &TwoStringApi)).unwrap();
+    assert_eq!(m.minted().unwrap().strings.len(), 2);
+    assert!(mint_save(&mut session, &m), "the Mint saves at once");
+    session.close();
+    let want = m.minted().unwrap().strings.clone();
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(restore.card_values(), want);
+    assert!(restore.card_refusals().is_empty());
 }

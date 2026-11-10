@@ -1888,3 +1888,181 @@ fn slp5_gui_header_save_after_not_now() {
     request_close(&app);
     assert!(!app.window().is_visible(), "asked a card question");
 }
+
+#[test]
+fn slp5_gui_t24_save_on_any_screen() {
+    // A Mint that ends after the holder went to Restore: T24 shows there; its Save saves the setup.
+    let dir = root("p5_t24_restore");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    reach_mint(&app);
+    press(&app, "Mint");
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    assert!(has_label(&app, texts::T24), "no T24 after the Mint");
+    press_id(&app, "SlMintQuestion::mint-save");
+    let path = dir.join("home").join("work.dat");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "one item");
+    assert_finished_setup(&items[0]);
+}
+
+#[test]
+fn mut_p5_gui_t23_on_the_mint_page_only() {
+    // SL-11: T23 shows above Mint on Check and mint, and on no other step of Create.
+    let dir = root("p5_t23_page");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    assert!(!has_label(&app, texts::T23), "T23 on step 2");
+    reach_mint(&app);
+    assert!(has_label(&app, texts::T23), "no T23 on Check and mint");
+    assert!(app.global::<CreateBridge>().invoke_open_step(1));
+    settle(&app);
+    assert!(!has_label(&app, texts::T23), "T23 on step 1");
+}
+
+#[test]
+fn mut_p5_gui_t24_buttons_and_go_back() {
+    // SL-11: T24's buttons read Save and Not now; its Save opens the Save dialog and the
+    // question closes, so after Go back in the dialog T24 is gone.
+    let dir = root("p5_t24_go_back");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let label = |id: &str| {
+        handles(&app, id)[0]
+            .accessible_label()
+            .map(|l| l.to_string())
+    };
+    assert_eq!(label("SlMintQuestion::mint-save").as_deref(), Some("Save"));
+    assert_eq!(
+        label("SlMintQuestion::mint-not-now").as_deref(),
+        Some("Not now")
+    );
+    press_id(&app, "SlMintQuestion::mint-save");
+    assert!(has_field(&app, "Save to"), "no Save dialog");
+    press(&app, "Go back");
+    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(
+        !has_label(&app, texts::T24),
+        "T24 after its Save and Go back"
+    );
+}
+
+// ---- SL-10 Finishing through the window (whole-diff P4+P5 s2 I-2) ------------------
+
+const RCARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const RPLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
+const RPLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const RSC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
+const RSC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+const RN: &str = "watch-2137a84b";
+
+fn r_usable() -> serde_json::Value {
+    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": 0,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
+}
+
+fn r_descriptors() -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![RCARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={RPLATE0}"), format!("@1={RPLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(RSC0).unwrap(),
+                        mr_codec::seatcheck::parse(RSC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(1_790_985_704),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let o = mr_codec::api::export(req, Network::Signet, &mut io);
+            o.result
+                .unwrap()
+                .1
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+#[test]
+fn slp4_gui_restore_finish() {
+    let dir = root("p4_restore_finish");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a setup from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, format!("@0={RPLATE0}").into());
+    let j = rb.invoke_add_plate();
+    rb.invoke_edit_plate(j, format!("@1={RPLATE1}").into());
+    let k = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(k, RSC0.into());
+    let l = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(l, RSC1.into());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert_eq!(items_in(&dir, &path)[0].kind, 2, "a Restore draft first");
+    // Check, then Watch this setup: step 6 at Watching.
+    assert!(rb.invoke_open_step(5));
+    sc.reply(Method::ListWallets, json!([RN]));
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
+    );
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this setup");
+    settle(&app);
+    assert_eq!(rb.get_step(), 6);
+    assert!(has_label(&app, "Watching"), "the state Watching");
+    // SL-10: the draft is now the finished setup (kind 3), written at once.
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "no second item");
+    assert_eq!(items[0].kind, 3, "the Restore draft was not finished");
+}
+
+#[test]
+fn mut_p4_gui_route_change_refreshes_the_save_line() {
+    // Create's draft is the open item and Restore holds input; entering Restore
+    // again shows T8b at once, without an edit.
+    let (app, _dir, _path, _knobs) = saved_window("p4_route_line", true);
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, T8B_TEXT), "no T8b on Restore");
+    press(&app, "Back to start");
+    assert!(!has_label(&app, T8B_TEXT), "T8b left on the start screen");
+    press(&app, "Open a setup from its plates");
+    assert!(has_label(&app, T8B_TEXT), "no T8b on re-entering Restore");
+}
