@@ -5028,3 +5028,87 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: rw#96 (landed 2a1dc719)
 - Source: design/agent-reports/review-ci-speed.md (Nit)
 - Owed: comments at ci.yml:340 and the header could say native-host clippy is gone deliberately; ci.yml:340 already says so.
+
+## saveload-whole-diff-p6p7-s1-m1
+- Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M1)
+- Owed: M1 save_dialog.slint:127-128 runs zxcvbn twice per edit of "Password" on the UI thread (up to about 657 ms per call, a paste can pause the dialog about 1.3 s). Fails closed. Fix direction: score once per edit; consider a worker thread with a generation counter.
+
+## saveload-whole-diff-p6p7-s1-m2
+- Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M2); design/agent-reports/architect-saveload-p6-cloudstorage.md
+- Owed: M2 macOS OneDrive folder `OneDrive-<Org>` outside `CloudStorage` matches no §SL-12 name. Brian's 2026-11-10 ruling added `CloudStorage` (SL-E27); a stand-alone `OneDrive-<Org>` piece is still an open product question for Brian.
+
+## saveload-whole-diff-p6p7-s1-m3
+- Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed; secret handling, never gates (operator ruling 2026-08-27))
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M3)
+- Owed: M3 each edit of "Password" copies the text into a probe `SaveDialog.password` and zxcvbn copies it again; freed without zeroize. Addendum to `saveload-secret-hardening` (Owning phase A5b); the call path is the reproduction.
+
+## saveload-whole-diff-p6p7-s1-n1
+- Tier: save/load P6+P7 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (N1)
+- Owed: N1 zxcvbn scores only the first 100 characters, so a weak 100-character prefix with a strong tail shows T26/T27 (fails closed). §SL-13 could say "zxcvbn 3.1.1's score (its first 100 characters)".
+
+## saveload-whole-diff-p6p7-s1-n2
+- Tier: save/load P6+P7 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (N2)
+- Owed: N2 scripts/deny.sh runs `check advisories bans sources` without `licenses`. Pre-existing, outside the diff; the new crates are MIT or MIT/Apache-2.0.
+
+## saveload-whole-diff-p6p7-s2-m1
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-1)
+- Owed: M-1 the T25 component is only ever `Dropbox` at dialog and GUI level; a planted hard-coded Dropbox sentence passes both P6 view rows and `slp6_gui_t25_on_screen`. Fix: an `OneDrive - Work` dialog assertion and a long `OneDrive - ...` folder in the GUI row (patch in the report).
+
+## saveload-whole-diff-p6p7-s2-m2
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-2)
+- Owed: M-2 `wrap: word-wrap;` on the synced-line is untested; a long folder name runs off the dialog. The patch's long-component assertion goes RED without it.
+
+## saveload-whole-diff-p6p7-s2-m3
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-3)
+- Owed: M-3 the GUI never separates "Password" from "Password again": the weak-line reading `save-again` instead of `save-password` passes both. Patch adds a weak Password beside a strong Password again.
+
+## saveload-whole-diff-p6p7-s2-m4
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-4)
+- Owed: M-4 PLAN_gui_save_load_v0.md P7 "Catches" cell says a 12-character password with score 2; row `sl7_weak_password` uses `abcd1234` (8 characters). Fix the wording to what the row catches.
+
+## saveload-whole-diff-p6p7-s2-m5
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-5)
+- Owed: M-5 zxcvbn runs on the UI thread twice per keystroke and is slow for long passwords (100 characters about 42-100 ms, 128 characters about 107-490 ms). Same hazard as saveload-whole-diff-p6p7-s1-m1.
+
+## saveload-whole-diff-p6p7-s2-n1
+- Tier: save/load P6+P7 whole-diff s2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (N-1)
+- Owed: N-1 save_load_behaviour.rs:914 and :958 say "the Save dialog stays open" on an assert that the dialog is closed. Reword to "the Save dialog closed".
+
+## saveload-architect-p6-cloudstorage-m1
+- Tier: save/load P6 CloudStorage architect (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/architect-saveload-p6-cloudstorage.md (Minor, gate)
+- Owed: m1 plan-saveload-gate.sh:57-58 calls scripts/spec-saveload-gate.sh with no argument, so `SPEC=<file> ... static` still gates the default spec. Fix: pass "$SPEC" on both lines. Plan gate owner.
