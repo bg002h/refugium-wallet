@@ -851,6 +851,16 @@ impl SaveSession {
             .is_some_and(|(_, bytes, _)| self.tried.as_deref() != Some(&bytes[..]))
     }
 
+    /// Whether a save is due on either screen (a failed one included).
+    pub fn is_due_with(&self, create: &CreateModel, restore: &RestoreModel) -> bool {
+        self.pending(create, restore).is_some()
+    }
+
+    /// Whether the last save failed: the save line holds its text.
+    pub fn save_failed(&self) -> bool {
+        self.last_error.is_some()
+    }
+
     /// Start the save that is due on either screen; `None` when nothing is due,
     /// no file is open or a save runs.
     pub fn begin_save_with(

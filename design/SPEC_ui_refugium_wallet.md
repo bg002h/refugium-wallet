@@ -5537,7 +5537,8 @@ the setup in a watch-only descriptor wallet, which then gives addresses (§12.2)
 balances (§12.2) and unsigned PSBTs (§12.3). It does not ask why (that question only
 decides the spending wallet, which this round does not have; MD23-16), does not restore the
 spending wallet, does not ask for the consent lines (no hand-out this round, §12.2)
-and stores nothing but the scan record (MD23-5, [D24-E6]) and the remembered cookie
+and stores only the scan record (MD23-5, [D24-E6]), a Restore draft in the open save file when
+the holder saves ([SL-E14], design/SPEC_gui_save_load_v0.md §SL-10) and the remembered cookie
 files (§4.2.1, [D24-E17]): the next session types
 the same inputs again and reuses the wallet in Core (step 6).
 

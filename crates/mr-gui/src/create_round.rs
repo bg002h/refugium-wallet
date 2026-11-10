@@ -108,6 +108,17 @@ impl CreateHandle {
     pub fn set_services(&self, services: refugium_view::saveload::file::SaveServices) {
         self.ctl.borrow().save.set_services(services);
     }
+
+    /// Give the save bridge Restore's model, so Restore saves into the same
+    /// open file (SL-10); [`install_round`](crate::shell::install_round) calls it.
+    pub fn attach_restore(&self, app: &AppWindow, restore: &crate::restore_round::RestoreHandle) {
+        crate::save_load::attach_restore(app, &self.ctl, restore);
+    }
+
+    /// The route changed: the header's save line reads the new screen's work.
+    pub fn route_changed(&self, app: &AppWindow) {
+        crate::save_load::after_refresh(app, &self.ctl);
+    }
 }
 
 /// The home directory the save dialog starts in.

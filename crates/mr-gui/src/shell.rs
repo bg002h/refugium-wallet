@@ -82,22 +82,27 @@ pub fn install_round(
         refresh_weak(&w, &v);
     });
 
-    let (v, w) = (view.clone(), app.as_weak());
-    app.global::<ShellBridge>().on_navigate(move |r| {
-        let result = v.borrow_mut().navigate(from_ui(r));
-        match result {
-            Ok(()) => refresh_weak(&w, &v),
-            Err(e) => diag!("navigation refused: {e:?}"),
-        }
-    });
-
     dashboard::install(app, &view);
     wizard::install(app, &view);
     round_fields::install(app, Rc::new(SystemClipboard::default()));
     let node = node_screen::install(app, &view, node, clock.clone());
     let create = create_round::install(app, node.clone());
     let restore = restore_round::install(app, node.clone(), clock.clone());
+    create.attach_restore(app, &restore);
     balance_round::install(app, node.clone(), restore.clone(), clock);
+    let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
+    app.global::<ShellBridge>().on_navigate(move |r| {
+        let result = v.borrow_mut().navigate(from_ui(r));
+        match result {
+            Ok(()) => {
+                refresh_weak(&w, &v);
+                if let Some(app) = w.upgrade() {
+                    c.route_changed(&app);
+                }
+            }
+            Err(e) => diag!("navigation refused: {e:?}"),
+        }
+    });
     refresh(app, &view.borrow());
     Installed {
         view,
