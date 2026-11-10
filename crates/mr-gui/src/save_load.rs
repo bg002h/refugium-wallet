@@ -14,7 +14,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use refugium_view::saveload::file::{CreateError, OpenError, OpenFile, SaveServices};
+use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::model::{
     OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, close_question,
 };
@@ -68,6 +68,12 @@ impl SaveState {
             saving: false,
             closing: false,
         }
+    }
+
+    /// Whether an export's `path` is a save file a window has open (SL-6 "Exports and the open
+    /// file"): refused with T29.
+    pub(crate) fn export_refused(&self, path: &std::path::Path) -> bool {
+        file::is_open_save_file(&*self.svc.borrow().ops, path)
     }
 
     /// Replace the services (tests give their own).

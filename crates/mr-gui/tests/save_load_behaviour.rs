@@ -834,6 +834,22 @@ fn slp1_gui_export_refuses_open_file() {
     b.set_save_path(other.display().to_string().into());
     b.invoke_save();
     assert!(b.get_save_ask_replace(), "a closed save file is not open");
+    // The probe left the free lock free, and made no lock file beside a plain file.
+    let probe = std::fs::File::open(home.join("other.dat.lock")).unwrap();
+    assert!(
+        probe.try_lock().is_ok(),
+        "the export kept the closed file's lock"
+    );
+    drop(probe);
+    let plain = home.join("notes.txt");
+    std::fs::write(&plain, b"notes").unwrap();
+    b.set_save_path(plain.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace(), "a plain file asks Replace");
+    assert!(
+        !home.join("notes.txt.lock").exists(),
+        "the export made a lock file"
+    );
     press(&app, "Go back");
     request_close(&app);
     settle(&app);

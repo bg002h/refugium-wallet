@@ -28,6 +28,8 @@ use refugium_view::balance::{
 };
 use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
+use refugium_view::saveload::file::{self, StdOps};
+use refugium_view::saveload::texts;
 use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -364,9 +366,14 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
-        let result = ctl
-            .restore
-            .with_model(|r| node.with_ref(|n| send.save(model, r, n, Path::new(&path), replace)));
+        // SL-6 "Exports and the open file": refused before the Replace question.
+        let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
+            SaveResult::Failed(texts::T29.to_owned())
+        } else {
+            ctl.restore.with_model(|r| {
+                node.with_ref(|n| send.save(model, r, n, Path::new(&path), replace))
+            })
+        };
         match result {
             SaveResult::Saved | SaveResult::NothingToSave | SaveResult::Waits => {
                 ctl.save_open = false;

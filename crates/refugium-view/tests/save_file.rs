@@ -1206,7 +1206,7 @@ fn slp1_folder_flush_error_ignored() {
 #[test]
 fn slp1_tmp_left_over_refused() {
     // Cross-feature review I-1 fold: a regular file at a save file's `.tmp` is never removed (the
-    // Open dialog and the exports can put a holder's file there); the save fails with T17 naming it.
+    // Open dialog and the exports can put a holder's file there); the save fails with T17b naming it.
     let d = scratch("tmp-left-over");
     let svc = std_services();
     let path = d.join("work.dat");
@@ -3398,10 +3398,12 @@ fn slp1_texts_match_spec() {
         ("T15", T15),
         ("T16", T16),
         ("T17", T17),
+        ("T17b", T17B),
         ("T18", T18),
         ("T19", T19),
         ("T20", T20),
         ("T21", T21),
+        ("T29", T29),
     ];
     for (id, code) in all {
         let key = format!("{id} \"");
