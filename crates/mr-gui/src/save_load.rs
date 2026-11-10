@@ -639,9 +639,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                 closed = ctl.save.session.finish_close(done, &mut ctl.model);
                 ctl.save.saving = false;
                 // Create changed while the Close's save ran: Close goes on with the newer draft.
-                ctl.save.closing_item = !closed
-                    && !ctl.save.session.close_failed()
-                    && ctl.save.session.is_open();
+                ctl.save.closing_item =
+                    !closed && !ctl.save.session.close_failed() && ctl.save.session.is_open();
             }
         }
     }

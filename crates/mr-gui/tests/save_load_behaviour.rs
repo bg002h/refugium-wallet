@@ -1270,7 +1270,10 @@ fn s1_red_cws_not_during_autosave() {
     settle(&app);
     let items = items_in(&dir, &path);
     let fresh = create::CreateModel::new().to_draft();
-    assert_ne!(items[0].records[0].data, fresh, "the saved item was overwritten by a fresh Create");
+    assert_ne!(
+        items[0].records[0].data, fresh,
+        "the saved item was overwritten by a fresh Create"
+    );
 }
 
 #[test]
@@ -1283,7 +1286,11 @@ fn s1_red_cws_button_stays_without_change() {
     settle(&app);
     mock_elapsed_time(Duration::from_millis(5000));
     settle(&app);
-    assert_eq!(handles(&app, "StartFlowHeader::close-without-saving").len(), 1, "the button went with no change");
+    assert_eq!(
+        handles(&app, "StartFlowHeader::close-without-saving").len(),
+        1,
+        "the button went with no change"
+    );
 }
 
 #[test]
@@ -1305,7 +1312,10 @@ fn s1_red_delete_question_not_moved() {
     handles(&app, "SlItemList::item-delete")[1].invoke_accessible_default_action();
     settle(&app);
     let asked_c = has_label(&app, &texts::fill(texts::T22, &[("name", three[2].1)]));
-    assert!(!asked_c, "the question now names C, a row the holder did not press");
+    assert!(
+        !asked_c,
+        "the question now names C, a row the holder did not press"
+    );
 }
 
 #[test]
@@ -1321,7 +1331,10 @@ fn s1_red_close_keeps_edit_during_save() {
     settle(&app);
     assert_eq!(route(&app), Route::Start);
     let d = String::from_utf8_lossy(&items_in(&dir, &path)[0].records[0].data).into_owned();
-    assert!(d.contains("Ann2"), "the change made during the Close's save was dropped");
+    assert!(
+        d.contains("Ann2"),
+        "the change made during the Close's save was dropped"
+    );
 }
 
 #[test]
@@ -1336,7 +1349,10 @@ fn s1_red_go_back_waits_for_delete() {
     handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
     press_id(&app, "SlDeleteQuestion::delete-confirm");
     press_id(&app, "SlItemList::list-go-back");
-    assert!(app.global::<SaveLoadBridge>().get_list_open(), "the list went while the Delete ran");
+    assert!(
+        app.global::<SaveLoadBridge>().get_list_open(),
+        "the list went while the Delete ran"
+    );
     settle(&app);
     knobs.delay_ms.store(0, Ordering::SeqCst);
     assert!(app.global::<SaveLoadBridge>().get_list_open());
@@ -1361,7 +1377,10 @@ fn slp3_gui_failed_delete() {
     assert_eq!(list_rows(&app), 2, "the row stays");
     let shown = b.get_list_message().to_string();
     assert!(shown.starts_with("Refugium could not write "), "{shown:?}");
-    assert!(has_label(&app, &shown), "the failure is not shown above the list");
+    assert!(
+        has_label(&app, &shown),
+        "the failure is not shown above the list"
+    );
     knobs.fail_write.store(false, Ordering::SeqCst);
     let mut bytes = std::fs::read(&path).unwrap();
     bytes[0] ^= 0xff;
@@ -1391,9 +1410,21 @@ fn slp3_gui_list_row_lines() {
     for i in 0..rows.row_count() {
         let row = rows.row_data(i).unwrap();
         assert!(row.step.starts_with("Step "), "{:?}", row.step);
-        assert!(has_label(&app, row.kind.as_str()), "no kind line {:?}", row.kind);
-        assert!(has_label(&app, row.step.as_str()), "no step line {:?}", row.step);
-        assert!(has_label(&app, row.last_saved.as_str()), "no time line {:?}", row.last_saved);
+        assert!(
+            has_label(&app, row.kind.as_str()),
+            "no kind line {:?}",
+            row.kind
+        );
+        assert!(
+            has_label(&app, row.step.as_str()),
+            "no step line {:?}",
+            row.step
+        );
+        assert!(
+            has_label(&app, row.last_saved.as_str()),
+            "no time line {:?}",
+            row.last_saved
+        );
     }
     // The test clock reads 1000 s past the epoch, and the services' offset is 0.
     assert!(has_label(&app, "Create draft"));

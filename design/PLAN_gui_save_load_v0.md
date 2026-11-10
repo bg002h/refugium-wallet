@@ -1044,6 +1044,19 @@ DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, ba
 DISP saveload-p1a-secret-review park A5b (plaintext zeroize on drop, 0o600 temp and lock files; secret handling never gates)
 DISP saveload-windows-home park P1b (the P1b implementer adds USERPROFILE to ConfigEnv with a row if it is confined to ConfigEnv; else it STOPs; fails closed meanwhile)
 DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)
+DISP saveload-whole-diff-p3-s1-m2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
+DISP saveload-whole-diff-p3-s1-n1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
+DISP saveload-whole-diff-p3-s1-n2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
+DISP saveload-whole-diff-p3-s1-n3 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
+DISP saveload-whole-diff-p3-s1-n4 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
+DISP saveload-whole-diff-p3-s2-m1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-m2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-m3 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-m4 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-m5 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-m6 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-n1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-n2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
 
 ## Spec to row coverage
 

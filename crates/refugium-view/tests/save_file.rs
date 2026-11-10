@@ -4877,10 +4877,16 @@ fn s2_new_item_after_close_is_a_create_draft_item() {
     assert!(ok, "{:?}", d.message());
     assert!(matches!(session.press_close(&mut create), Closing::Ended));
     assert!(create.choose_build_my_own());
-    let add = session.begin_save(create.to_draft()).expect("a change adds");
+    let add = session
+        .begin_save(create.to_draft())
+        .expect("a change adds");
     session.finish_save(add.run());
     session.close();
-    assert_eq!(peek(&svc, &path)[1].kind, 1, "a Create draft item is kind 1");
+    assert_eq!(
+        peek(&svc, &path)[1].kind,
+        1,
+        "a Create draft item is kind 1"
+    );
     assert_eq!(list_of(&svc, &path).len(), 2, "the new item is listed");
 }
 
@@ -4894,7 +4900,10 @@ fn s2_open_saved_work_with_input_and_no_item_is_t8c() {
     file_of(
         &svc,
         &path,
-        vec![c_item(1, 5, &owner_heir(), None), c_item(2, 6, &example(), None)],
+        vec![
+            c_item(1, 5, &owner_heir(), None),
+            c_item(2, 6, &example(), None),
+        ],
     );
     let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
