@@ -777,7 +777,8 @@ fn slp1_gui_export_refuses_open_file() {
     let home = dir.join("home");
     let path = home.join("work.dat");
     first_save(&app, &path);
-    let draft = file_draft(&dir, &path);
+    // The file holds the finished setup the Mint made (SL-11), so the bytes are compared.
+    let before = std::fs::read(&path).unwrap();
     // Another window's open file: its lock held.
     let other = home.join("other.dat");
     std::fs::write(&other, b"another window's save file").unwrap();
@@ -815,8 +816,8 @@ fn slp1_gui_export_refuses_open_file() {
     settle(&app);
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 4_194_336);
     assert_eq!(
-        file_draft(&dir, &path),
-        draft,
+        std::fs::read(&path).unwrap(),
+        before,
         "the open save file was written"
     );
     assert_eq!(
