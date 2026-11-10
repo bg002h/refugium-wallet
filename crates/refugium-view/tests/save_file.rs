@@ -1910,7 +1910,7 @@ fn sl1_write_failed() {
     );
     assert_eq!(close_question(&m, &session), None);
     // A change, and the write fails.
-    m.set_sibling_tick(true);
+    m.set_sibling_tick(false);
     ops.fail_at(Some(Fail::Write));
     let job = session.begin_save(m.to_draft()).unwrap();
     session.finish_save(job.run());
@@ -2753,7 +2753,7 @@ fn slp1_autosave_due_rules() {
     assert!(ok, "{:?}", d.message());
     assert!(!session.is_due(&d0), "the first save wrote it");
     // A change after the first save marks the draft due.
-    m.set_sibling_tick(true);
+    m.set_sibling_tick(false);
     let d1 = m.to_draft();
     assert!(session.is_due(&d1));
     // A step change marks it due.
