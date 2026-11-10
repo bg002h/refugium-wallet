@@ -5,44 +5,145 @@ use std::time::Duration;
 
 use refugium_node::node::Node;
 
-use super::RestoreModel;
-use crate::saveload::format::Record;
+use super::watch::Step6State;
+use super::{Entry, RestoreModel};
+use crate::field_guard::GuardedText;
+use crate::saveload::format::{
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, Record,
+};
+
+/// A text record's text, when it is UTF-8 and the seed rule keeps it.
+fn guarded(data: &[u8]) -> Option<GuardedText> {
+    let mut g = GuardedText::default();
+    let text = std::str::from_utf8(data).ok()?;
+    (!g.edit(text)).then_some(g)
+}
+
+/// The inputs `records` hold: card, digest, plates, seat checks; `None` when a
+/// text is not UTF-8 or the seed rule refuses it, or the card or digest record
+/// is missing.
+fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>, Vec<Entry>)> {
+    let first = |kind: u16| records.iter().find(|r| r.kind == kind);
+    let card = guarded(&first(KIND_CARD_TEXT)?.data)?;
+    let digest = guarded(&first(KIND_CARD_DIGEST)?.data)?;
+    let entries = |kind: u16| -> Option<Vec<Entry>> {
+        records
+            .iter()
+            .filter(|r| r.kind == kind)
+            .map(|r| guarded(&r.data).map(|text| Entry { text }))
+            .collect()
+    };
+    Some((
+        card,
+        digest,
+        entries(KIND_PLATE)?,
+        entries(KIND_SEAT_CHECK)?,
+    ))
+}
 
 impl RestoreModel {
     /// The draft's records: 0x0004 card text, 0x0005 card digest, one 0x0006 per
     /// plate, one 0x0007 per seat check, 0x0008 the step (D-10). The name record is
     /// the saver's.
     pub fn to_draft(&self) -> Vec<Record> {
-        unimplemented!()
+        let text = |kind: u16, tier: u8, t: &GuardedText| Record {
+            kind,
+            tier,
+            data: t.text().as_bytes().to_vec(),
+        };
+        let mut records = vec![
+            text(KIND_CARD_TEXT, 2, &self.card),
+            text(KIND_CARD_DIGEST, 2, &self.digest),
+        ];
+        records.extend(self.plates.iter().map(|e| text(KIND_PLATE, 1, &e.text)));
+        records.extend(
+            self.seat_checks
+                .iter()
+                .map(|e| text(KIND_SEAT_CHECK, 1, &e.text)),
+        );
+        records.push(Record {
+            kind: KIND_STEP,
+            tier: 1,
+            data: vec![self.current],
+        });
+        records
+    }
+
+    /// Replace the inputs; the results of steps 5 and 6 go (row E1).
+    fn set_inputs(
+        &mut self,
+        (card, digest, plates, seat_checks): (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>),
+    ) {
+        self.card = card;
+        self.digest = digest;
+        self.plates = plates;
+        self.seat_checks = seat_checks;
+        self.generation += 1;
+        self.results = None;
+        self.interrupted = None;
+    }
+
+    /// The item Close ends: every input empty, step 1 (SL-10). The results of
+    /// steps 5 and 6 go as for any change of input (row E1).
+    pub fn clear(&mut self) {
+        self.set_inputs((
+            GuardedText::default(),
+            GuardedText::default(),
+            Vec::new(),
+            Vec::new(),
+        ));
+        self.current = 1;
     }
 
     /// Load a Restore draft's `records` (D-10); `false` (T14) leaves the model
     /// unchanged.
     #[must_use]
     pub fn from_draft(&mut self, records: &[Record]) -> bool {
-        let _ = records;
-        unimplemented!()
+        let step = match records
+            .iter()
+            .find(|r| r.kind == KIND_STEP)
+            .map(|r| &r.data[..])
+        {
+            Some(&[n]) if (1..=6).contains(&n) => n,
+            _ => return false,
+        };
+        let Some(inputs) = inputs_of(records) else {
+            return false;
+        };
+        self.set_inputs(inputs);
+        self.current = step;
+        true
     }
 
     /// Load a finished setup's `records` into steps 2 to 4 and open step 5, or
     /// step 3 when it holds no plate (SL-10); `false` (T14) leaves the model
-    /// unchanged.
+    /// unchanged. The step and kit-notes records are not read.
     #[must_use]
     pub fn from_setup(&mut self, records: &[Record]) -> bool {
-        let _ = records;
-        unimplemented!()
+        let Some(inputs) = inputs_of(records) else {
+            return false;
+        };
+        let step = if inputs.2.is_empty() { 3 } else { 5 };
+        self.set_inputs(inputs);
+        self.current = step;
+        true
     }
 
     /// Whether Restore has input (SL-10): any card, digest, plate or seat-check
     /// text.
     pub fn has_input(&self) -> bool {
-        unimplemented!()
+        !self.card.text().is_empty()
+            || !self.digest.text().is_empty()
+            || self.plates.iter().any(|e| !e.text.text().is_empty())
+            || self.seat_checks.iter().any(|e| !e.text.text().is_empty())
     }
 
     /// Check's set id, when step 6 shows Watching at clock value `now` (SL-10's
     /// finishing).
     pub fn watching_set_id(&self, node: &Node, now: Duration) -> Option<String> {
-        let _ = (node, now);
-        unimplemented!()
+        if self.step6(node, now).state != Step6State::Watching {
+            return None;
+        }
+        self.step5(node).set_id
     }
 }

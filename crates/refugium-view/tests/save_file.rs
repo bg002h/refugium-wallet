@@ -5673,7 +5673,8 @@ fn slp4_view_other_screen_unsaved() {
     let mut want = restore.to_draft();
     want.push(name_rec("Restore, started 2026-11-09"));
     assert_eq!(items[1].records, want);
-    // With the draft saved, closing asks nothing.
+    // The file's two items list; Restore's input held here is in no open item, so closing asks T15
+    // in Restore's form.
     let (mut session, create, restore) = (SaveSession::new(), CreateModel::new(), restore);
     let (_d, ok) = {
         let mut c = CreateModel::new();
@@ -5819,13 +5820,20 @@ fn slp4_restore_draft_public_only() {
     let bytes: Vec<u8> = m.to_draft().into_iter().flat_map(|r| r.data).collect();
     assert!(!String::from_utf8_lossy(&bytes).contains("abandon"));
 
-    // Check's results are not in it: not the set id, not the digest Check found.
+    // Check's results are not in it: a model that ran Check holds the records
+    // of the same inputs that never ran (the seat checks name the set id as
+    // typed; the digest Check found is not typed anywhere).
     let (w, node, _sc) = watch_support::watching_fast();
-    let s5 = w.step5(&node);
-    let set_id = s5.set_id.expect("Check found a set id");
-    let digest = s5.card_digest.expect("Check found a card digest");
-    let all: Vec<u8> = w.to_draft().into_iter().flat_map(|r| r.data).collect();
-    let all = String::from_utf8_lossy(&all).into_owned();
-    assert!(!all.contains(&set_id) && !all.contains(&digest));
-    assert!(w.to_draft().iter().all(|r| (4..=8).contains(&r.kind)));
+    let digest = w
+        .step5(&node)
+        .card_digest
+        .expect("Check found a card digest");
+    let ran = w.to_draft();
+    let never = watch_support::restore_set().to_draft();
+    let inputs =
+        |v: &[Record]| -> Vec<Record> { v.iter().filter(|r| r.kind != 8).cloned().collect() };
+    assert_eq!(inputs(&ran), inputs(&never));
+    let all: Vec<u8> = ran.iter().flat_map(|r| r.data.clone()).collect();
+    assert!(!String::from_utf8_lossy(&all).contains(&digest));
+    assert!(ran.iter().all(|r| (4..=8).contains(&r.kind)));
 }
