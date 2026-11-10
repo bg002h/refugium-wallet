@@ -3526,11 +3526,12 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r1.md M-4
 - Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
 - P1 part closed (sweep): T14 shows in the dialog's message line and the dialog stays open (plan D-8); the empty list after the last delete (D-15, row slp3_empty_list_after_last_delete) closes in P3's GREEN.
+- Closed: GREEN P3: the empty list after the last Delete (D-15) is `slp3_empty_list_after_last_delete` (crates/refugium-view/tests/save_file.rs); P1 part closed by the sweep.
 
 ## saveload-spec-r1-m5
 
@@ -3605,10 +3606,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m14
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-14
 - Owed: §SL-2 keeps only unknown kinds on a save; a phase-1 build saving a file a later phase wrote (several items, known kinds) has no rule keeping the other items. Say a save rewrites only the open item's records and keeps every other item's records byte for byte.
+- Closed: GREEN P3: `slp3_save_keeps_other_items` (crates/refugium-view/tests/save_file.rs) pins that a save rewrites only the open item's records and keeps every other item's records byte for byte; `OpenFile::save` merges into the open item's own records.
 
 ## saveload-spec-r1-m15
 
@@ -3631,10 +3633,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-n2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phase 3
 - Source: design/agent-reports/review-saveload-spec-r1.md N-2
 - Owed: A Create draft's name (§SL-9) is made once; switching entry later leaves a stale name. Decide whether the name follows the entry.
+- Closed: GREEN P3: `slp3_name_follows_entry` (crates/refugium-view/tests/save_file.rs); a name with a started date follows the entry, any other name is written back as is (`items::name_to_write`).
 
 ## saveload-add-to-existing-file
 
@@ -3673,10 +3676,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r2-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phase 3 (taking it up is a product choice: Brian's)
 - Source: design/agent-reports/review-saveload-spec-r2.md M-6
 - Owed: With a write that fails every time (T17 on a read-only file or folder, T21 too large), the in-app "Close" (§SL-9) never ends the item, so the holder reaches no other item of the file without closing the window (T15 asks; its Close drops the unsaved change knowingly). A "Close without saving" choice after a failed Close would remove the dead end; take it up only if a walk asks for it.
+- Closed: GREEN P3 (Brian 2026-11-09, SL-E24): the save line's "Close without saving" button, shown after a failed Close save and gone at the next write, edit or end of the item; row `slp3_close_without_saving` (crates/mr-gui/tests/save_load_behaviour.rs), view rows `sl3_close_save_fails`.
 
 ## saveload-spec-r3-m1
 
@@ -3706,11 +3710,12 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r3-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md M-6
 - Owed: Rules with no TRACE row that saveload-spec-r1-m15 does not list: T14 (a file holding no Create draft), and phase 3's list for a file holding an item of a kind this build does not know (shown, hidden or refused: no rule yet). Write the unknown-kind rule, then add a row for each.
 - P1 part closed (sweep): `slp1_t14_no_create_draft` (crates/refugium-view/tests/save_file.rs:2366); the unknown-kind list rule (SL-E17, row slp3_unopenable_items_hidden) closes in P3's GREEN.
+- Closed: GREEN P3: an item kind this build does not open is kept and not listed, `slp3_unopenable_items_hidden` (crates/refugium-view/tests/save_file.rs); P1 part closed by the sweep.
 
 ## saveload-spec-r3-m7
 
@@ -4283,10 +4288,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-m2
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 build, P3
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-2)
 - Owed: F5 survives: the save merge's append of records the old item lacks (file.rs:564, `merged.extend`) is untested; after the I-1 fix it is unreachable in P1 because the opened item always holds the draft record, so P3 (multi-item files) adds the row.
+- Closed: GREEN P3: `slp3_save_appends_missing_records` (crates/refugium-view/tests/save_file.rs) covers the merge appending a record the old item lacks.
 
 ## saveload-whole-diff-r2s2-m3
 

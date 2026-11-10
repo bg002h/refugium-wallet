@@ -15,15 +15,17 @@ use std::rc::{Rc, Weak};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
+use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
-    OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, close_question,
+    Closing, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, close_card_question,
+    close_question,
 };
 use refugium_view::saveload::texts;
-use slint::{CloseRequestResponse, ComponentHandle};
+use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
 
 use crate::create_round::{Ctl, Shared, refresh};
 use crate::round_timers::AutosaveDelay;
-use crate::ui::{AppWindow, CreateBridge, Route, SaveLoadBridge, ShellBridge};
+use crate::ui::{AppWindow, CreateBridge, Route, SaveLoadBridge, ShellBridge, SlItemRow};
 use crate::{diag, worker};
 
 /// What a worker thread hands back.
@@ -31,6 +33,8 @@ pub(crate) enum JobDone {
     Create(Result<OpenFile, CreateError>),
     Open(Result<OpenFile, OpenError>),
     Save(SaveDone),
+    /// The save a Close does first (SL-9).
+    Close(SaveDone),
 }
 
 /// Create's save state: the services, the session (the open file), the two
@@ -51,6 +55,14 @@ pub(crate) struct SaveState {
     saving: bool,
     /// A window close waits for the running save and the due save.
     closing: bool,
+    /// The header Close waits for the running save.
+    closing_item: bool,
+    /// T28 is asked.
+    close_card: bool,
+    /// The list row whose Delete asked T22.
+    delete_row: Option<usize>,
+    /// The rows last pushed to the bridge.
+    list_drawn: Option<Vec<ItemRow>>,
 }
 
 impl SaveState {
@@ -67,6 +79,10 @@ impl SaveState {
             jobs: 0,
             saving: false,
             closing: false,
+            closing_item: false,
+            close_card: false,
+            delete_row: None,
+            list_drawn: None,
         }
     }
 
@@ -145,6 +161,74 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_header_close(move || {
+        if let Some(app) = w.upgrade() {
+            header_close(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_card_close(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.close_card = false;
+            close_item(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_card_back(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.close_card = false;
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_without_saving(move || {
+        if let Some(app) = w.upgrade() {
+            close_without_saving(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_list_open_item(move |i| {
+        if let Some(app) = w.upgrade() {
+            list_open_item(&app, &c, i);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_list_delete(move |i| {
+        if let Some(app) = w.upgrade() {
+            {
+                let mut ctl = c.borrow_mut();
+                let row = usize::try_from(i).ok();
+                ctl.save.delete_row =
+                    row.filter(|r| ctl.save.session.delete_question(*r).is_some());
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_delete_cancel(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.delete_row = None;
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_delete_confirm(move || {
+        if let Some(app) = w.upgrade() {
+            delete_confirm(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_list_go_back(move || {
+        if let Some(app) = w.upgrade() {
+            {
+                let mut ctl = c.borrow_mut();
+                ctl.save.delete_row = None;
+                ctl.save.session.list_go_back();
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_left_start(move || {
         // Leaving the start screen clears T8 (SL-5), also on the bridge: the
         // start screen shows the bridge's text when it comes back.
@@ -177,7 +261,39 @@ pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
     let b = app.global::<SaveLoadBridge>();
     let line = ctl.save.session.save_line(ctl.model.has_input());
     b.set_save_line(line.text().unwrap_or_default().into());
-    b.set_open_refusal(ctl.save.session.open_refusal().unwrap_or_default().into());
+    // T8 or T8c; after a Delete found the file changed (the list closed), T20 in the same place.
+    let session = &ctl.save.session;
+    let refusal = session.open_refusal().or_else(|| {
+        session
+            .list()
+            .is_none()
+            .then(|| session.list_message())
+            .flatten()
+    });
+    b.set_open_refusal(refusal.unwrap_or_default().into());
+    b.set_file_open(session.is_open());
+    b.set_close_failed(session.close_failed());
+    b.set_list_message(
+        session
+            .list()
+            .and(session.list_message())
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_close_card_question(
+        ctl.save
+            .close_card
+            .then(|| close_card_question(&ctl.model, session))
+            .flatten()
+            .unwrap_or_default()
+            .into(),
+    );
+    let asked = ctl.save.delete_row.and_then(|r| session.delete_question(r));
+    if asked.is_none() {
+        ctl.save.delete_row = None;
+    }
+    b.set_delete_question(asked.unwrap_or_default().into());
+    draw_list(&b, &mut ctl.save);
     if let Some(d) = &ctl.save.save_dialog {
         b.set_save_message(d.message().unwrap_or_default().into());
         b.set_save_busy(d.busy());
@@ -194,6 +310,27 @@ pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
             autosave(&w, &weak_ctl);
         });
     }
+}
+
+/// Push the list's rows to the bridge when they changed.
+fn draw_list(b: &SaveLoadBridge<'_>, save: &mut SaveState) {
+    let rows = save.session.list().map(<[ItemRow]>::to_vec);
+    if rows != save.list_drawn {
+        let shown: Vec<SlItemRow> = rows
+            .iter()
+            .flatten()
+            .map(|r| SlItemRow {
+                name: r.name.as_str().into(),
+                kind: r.kind.into(),
+                step: r.step.as_deref().unwrap_or_default().into(),
+                last_saved: r.last_saved.as_str().into(),
+                deletable: r.deletable,
+            })
+            .collect();
+        b.set_list_rows(ModelRc::new(VecModel::from(shown)));
+        save.list_drawn = rows;
+    }
+    b.set_list_open(save.list_drawn.is_some());
 }
 
 fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
@@ -229,6 +366,110 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     ctl.save.saving = false;
     ctl.save.session.close();
     false
+}
+
+/// The header "Close" (SL-9): T28 first when Close would end a Minted card
+/// that is saved nowhere, else Close itself.
+fn header_close(app: &AppWindow, c: &Shared) {
+    let ask = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let ask = close_card_question(&ctl.model, &ctl.save.session).is_some();
+        ctl.save.close_card = ask;
+        ask
+    };
+    if ask {
+        refresh(app, c);
+    } else {
+        close_item(app, c);
+    }
+}
+
+/// Close: any due save is written first (a running save is waited for), then
+/// the item ends and the start screen shows; a failed save ends nothing.
+fn close_item(app: &AppWindow, c: &Shared) {
+    let job = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.save.saving {
+            ctl.save.closing_item = true;
+            return;
+        }
+        ctl.save.closing_item = false;
+        match ctl.save.session.press_close(&mut ctl.model) {
+            Closing::Ended => None,
+            Closing::Save(job) => {
+                ctl.save.saving = true;
+                Some(job)
+            }
+        }
+    };
+    let Some(job) = job else {
+        item_ended(app, c);
+        return;
+    };
+    if !spawn(app, c, move || JobDone::Close(job.run())) {
+        // The thread did not start: the file went with the job (its lock is
+        // released); the session starts over.
+        let mut ctl = c.borrow_mut();
+        ctl.save.saving = false;
+        ctl.save.session.close();
+    }
+    refresh(app, c);
+}
+
+/// "Close without saving" (SL-E24): the item ends with nothing written.
+fn close_without_saving(app: &AppWindow, c: &Shared) {
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        ctl.save.session.close_without_saving(&mut ctl.model);
+    }
+    item_ended(app, c);
+}
+
+/// The item ended and Create is fresh: the start screen.
+fn item_ended(app: &AppWindow, c: &Shared) {
+    app.invoke_switch_profile();
+    refresh(app, c);
+}
+
+/// The list's "Open" on row `i`: that draft is in Create.
+fn list_open_item(app: &AppWindow, c: &Shared, i: i32) {
+    let opened = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        usize::try_from(i).is_ok_and(|row| ctl.save.session.open_item(row, &mut ctl.model))
+    };
+    if opened {
+        app.global::<ShellBridge>()
+            .invoke_navigate(Route::CreateSetup);
+        crate::create_round::start_due_path_call(app, c);
+    }
+    refresh(app, c);
+}
+
+/// T22's "Delete": the job that removes the row's item.
+fn delete_confirm(app: &AppWindow, c: &Shared) {
+    let job = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let job = ctl
+            .save
+            .delete_row
+            .take()
+            .and_then(|row| ctl.save.session.delete_item(row));
+        ctl.save.saving = job.is_some();
+        job
+    };
+    if let Some(job) = job
+        && !spawn(app, c, move || JobDone::Save(job.run()))
+    {
+        let mut ctl = c.borrow_mut();
+        ctl.save.saving = false;
+        ctl.save.session.close();
+    }
+    refresh(app, c);
 }
 
 /// Run `work` on a worker thread; its result comes back through `jobs_ended`.
@@ -350,6 +591,7 @@ fn open_press(app: &AppWindow, c: &Shared) {
 fn jobs_ended(app: &AppWindow, c: &Shared) {
     let b = app.global::<SaveLoadBridge>();
     let mut opened = false;
+    let mut closed = false;
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -376,12 +618,17 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                         ctl.save.open_dialog = None;
                         b.set_open_open(false);
                         clear_open_fields(app);
-                        opened = true;
+                        // A list stays on the start screen; an item opens Create.
+                        opened = ctl.save.session.item_open();
                     }
                 }
             }
             JobDone::Save(done) => {
                 ctl.save.session.finish_save(done);
+                ctl.save.saving = false;
+            }
+            JobDone::Close(done) => {
+                closed = ctl.save.session.finish_close(done, &mut ctl.model);
                 ctl.save.saving = false;
             }
         }
@@ -393,7 +640,18 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
             .invoke_navigate(Route::CreateSetup);
         crate::create_round::start_due_path_call(app, c);
     }
+    if closed {
+        app.invoke_switch_profile();
+    }
     refresh(app, c);
+    let again = {
+        let ctl = c.borrow();
+        ctl.save.closing_item && !ctl.save.saving
+    };
+    if again {
+        // A Close waited for a running save.
+        close_item(app, c);
+    }
     continue_close(app, c);
 }
 

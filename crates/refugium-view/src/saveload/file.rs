@@ -551,6 +551,11 @@ impl OpenFile {
         &self.path
     }
 
+    /// The clock this file was opened with.
+    pub(super) fn clock(&self) -> &dyn Clock {
+        self.svc.clock.as_ref()
+    }
+
     /// The body as this window last read or wrote it.
     pub fn body(&self) -> &Body {
         &self.body
@@ -568,6 +573,58 @@ impl OpenFile {
     /// Only slot 0's body is rewritten. An `item` not in the body is
     /// `Changed`: nothing is written and the file is closed.
     pub fn save(&mut self, item: [u8; 16], records: &[Record]) -> Result<(), SaveError> {
+        self.commit(|body, svc| {
+            let target = body.items.iter_mut().find(|i| i.id == item)?;
+            target.saved_at = svc.clock.now_secs();
+            let mut fresh = records.iter();
+            let mut merged: Vec<Record> = Vec::new();
+            for old in &target.records {
+                if KNOWN_KINDS.contains(&old.kind) {
+                    merged.extend(fresh.next().cloned());
+                } else {
+                    merged.push(old.clone());
+                }
+            }
+            merged.extend(fresh.cloned());
+            target.records = merged;
+            Some(())
+        })
+    }
+
+    /// Append a new item of `kind` holding `records` (its id from the
+    /// CSPRNG, saved-at the clock's), with `save`'s checks and write.
+    pub fn add_item(&mut self, kind: u8, records: &[Record]) -> Result<[u8; 16], SaveError> {
+        self.commit(|body, svc| {
+            let mut id = [0u8; 16];
+            svc.random.fill(&mut id);
+            body.items.push(Item {
+                id,
+                kind,
+                saved_at: svc.clock.now_secs(),
+                records: records.to_vec(),
+            });
+            Some(id)
+        })
+    }
+
+    /// Remove `item` and every record it holds, with `save`'s checks and
+    /// write; an `item` not in the body is `Changed`.
+    pub fn delete_item(&mut self, item: [u8; 16]) -> Result<(), SaveError> {
+        self.commit(|body, _| {
+            let at = body.items.iter().position(|i| i.id == item)?;
+            body.items.remove(at);
+            Some(())
+        })
+    }
+
+    /// The checks and the write every body change shares: the file on disk is
+    /// still the one this window read (else `Changed`), `edit` changes a copy
+    /// of the body (`None`: the item it needs is not there, `Changed`), and
+    /// the copy is sealed and written atomically.
+    fn commit<R>(
+        &mut self,
+        edit: impl FnOnce(&mut Body, &SaveServices) -> Option<R>,
+    ) -> Result<R, SaveError> {
         if !self.is_open() {
             return Err(SaveError::Changed);
         }
@@ -582,23 +639,10 @@ impl OpenFile {
         if !same {
             return Err(self.changed());
         }
-        let Some(at) = self.body.items.iter().position(|i| i.id == item) else {
+        let mut body = self.body.clone();
+        let Some(made) = edit(&mut body, &self.svc) else {
             return Err(self.changed());
         };
-        let mut body = self.body.clone();
-        let target = &mut body.items[at];
-        target.saved_at = self.svc.clock.now_secs();
-        let mut fresh = records.iter();
-        let mut merged: Vec<Record> = Vec::new();
-        for old in &target.records {
-            if KNOWN_KINDS.contains(&old.kind) {
-                merged.extend(fresh.next().cloned());
-            } else {
-                merged.push(old.clone());
-            }
-        }
-        merged.extend(fresh.cloned());
-        target.records = merged;
         let plain = SecretBytes::new(body.encode().map_err(|_| SaveError::Full)?);
         let Some(k1) = self.k1.as_ref().and_then(SecretBytes::as_key) else {
             return Err(SaveError::Changed);
@@ -619,21 +663,7 @@ impl OpenFile {
         finish_rename(&self.svc, &tmp, &self.path).map_err(SaveError::Write)?;
         self.body = body;
         self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);
-        Ok(())
-    }
-
-    /// Append a new item of `kind` holding `records` (its id from the
-    /// CSPRNG, saved-at the clock's), with `save`'s checks and write.
-    pub fn add_item(&mut self, kind: u8, records: &[Record]) -> Result<[u8; 16], SaveError> {
-        let _ = (kind, records);
-        unimplemented!()
-    }
-
-    /// Remove `item` and every record it holds, with `save`'s checks and
-    /// write; an `item` not in the body is `Changed`.
-    pub fn delete_item(&mut self, item: [u8; 16]) -> Result<(), SaveError> {
-        let _ = item;
-        unimplemented!()
+        Ok(made)
     }
 
     /// The file changed under this window: it is no longer open.
@@ -655,9 +685,9 @@ impl OpenFile {
     }
 }
 
-/// The record kinds this build owns (SL-2's phase 1 kinds): a save replaces
-/// these within the open item and keeps every other kind.
-pub const KNOWN_KINDS: &[u16] = &[super::format::KIND_CREATE_DRAFT];
+/// The record kinds this build owns (the draft and, from SL-9, the name): a
+/// save replaces these within the open item and keeps every other kind.
+pub const KNOWN_KINDS: &[u16] = &[super::format::KIND_CREATE_DRAFT, super::format::KIND_NAME];
 
 #[cfg(test)]
 mod tests {

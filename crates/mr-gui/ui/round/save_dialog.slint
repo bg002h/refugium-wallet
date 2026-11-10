@@ -69,6 +69,8 @@ export global SaveLoadBridge {
     // The list (SL-9) and its rows.
     in property <bool> list-open;
     in property <[SlItemRow]> list-rows;
+    // A failed Delete's text, above the rows; empty: none.
+    in property <string> list-message;
     callback list-open-item(int);
     callback list-delete(int);
     callback list-go-back();
@@ -218,6 +220,7 @@ export component SlOpenDialog inherits Modal {
 export component SlItemList inherits Modal {
     VerticalLayout {
         spacing: 14px;
+        if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
         for row[i] in SaveLoadBridge.list-rows: VerticalLayout {
             spacing: 4px;
             Text { text: row.name; color: Theme.text; }

@@ -4136,7 +4136,7 @@ fn sl3_list() {
         b.current_step(),
         b.rail()[usize::from(b.current_step()) - 1].title
     );
-    let want = vec![
+    let want = [
         ItemRow {
             id: [1; 16],
             name: "Owner and heir, started 2026-11-07".to_owned(),
@@ -4413,6 +4413,36 @@ fn slp3_save_keeps_other_items() {
 }
 
 #[test]
+fn slp3_save_appends_missing_records() {
+    // Whole-diff r2 s2 M-2: the save merge appends a record the old item
+    // lacks (here the name record) after the records it keeps in place.
+    let dir = scratch("p3-appends");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let mut a = c_item(1, 5, &owner_heir(), None);
+    a.records.push(unknown(1));
+    let path = dir.join("appends.dat");
+    file_of(&svc, &path, vec![a.clone()]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let edited = create.to_draft();
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1);
+    let kinds: Vec<_> = items[0].records.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![KIND_CREATE_DRAFT, a.records[1].kind, KIND_NAME],
+        "the draft in place, the unknown record kept, the name appended"
+    );
+    assert_eq!(items[0].records[0].data, edited);
+    assert_eq!(items[0].records[1], a.records[1]);
+}
+
+#[test]
 fn slp3_item_names() {
     // SL-9 "Names": the three forms, and 0x0003 (tier 1) holds the name.
     assert_eq!(
@@ -4518,7 +4548,8 @@ fn slp3_list_local_time() {
     fn dst(at: u64) -> i32 {
         if at >= 1_600_000_000 { 3600 } else { 0 }
     }
-    let cases: [(fn(u64) -> i32, [&str; 2]); 3] = [
+    type Zone = fn(u64) -> i32;
+    let cases: [(Zone, [&str; 2]); 3] = [
         (
             utc,
             ["Last saved 2001-09-09 01:46", "Last saved 2023-11-14 22:13"],
