@@ -4993,3 +4993,38 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 build (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-saveload-p2.md (N-1)
 - Owed: N-1 last.rs:23 `last::read` reads the whole settings file on the UI thread in `OpenDialog::new`; a FIFO or huge file at `<app-data>/last-save-path` stalls "Open saved work". Possible fix: read only a regular file, bounded prefix.
+
+## saveload-xfeature-wd-m1
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-1)
+- Owed: `is_open_save_file` (file.rs:283) probes by taking the real lock for an instant; another window's Open of the same file in that instant sees T11 spuriously. Fails closed (user retries).
+
+## saveload-xfeature-wd-m2
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-2)
+- Owed: on Linux `w.dat` and `w.dat.` share one `.lock`/`.tmp` (file.rs `with_suffix`): opening both gives a false T11; exporting to `w.dat.` while `w.dat` is open gives T29. Fails closed; spec ties trimming to Windows semantics (SL-E23).
+
+## saveload-xfeature-wd-n1
+- Tier: save/load rw#97 xfeature whole-diff (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (N-1)
+- Owed: no row for the kit-notes export target or Send's Replace press (both pass the guarded save fns create_round.rs:718, balance_round.rs:363); a one-line assertion would pin it.
+
+## ci-speed-review-m1
+- Tier: rw#96 CI speed-up whole-diff (Minor)
+- Status: closed: fixed by this commit (fix/ci-windows-clippy-component)
+- Owning phase: rw#96 (landed 2a1dc719)
+- Source: design/agent-reports/review-ci-speed.md (Minor)
+- Owed: ci.yml:315 windows job installed `--component clippy`, unused since rw#96 moved windows-gnu clippy to the linux job (ci.yml:253). Removed.
+
+## ci-speed-review-n1
+- Tier: rw#96 CI speed-up whole-diff (Nit)
+- Status: closed: no change (reviewer: "already adequately stated")
+- Owning phase: rw#96 (landed 2a1dc719)
+- Source: design/agent-reports/review-ci-speed.md (Nit)
+- Owed: comments at ci.yml:340 and the header could say native-host clippy is gone deliberately; ci.yml:340 already says so.

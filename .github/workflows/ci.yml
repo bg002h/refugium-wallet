@@ -315,7 +315,7 @@ jobs:
           set-safe-directory: false
       - name: Install Rust 1.92.0 (x86_64-pc-windows-gnu host)
         run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
           rustc -vV
           # Not grep -q: it exits at the match, and rustc then fails writing to the
           # closed pipe (os error 232), which pipefail turns into a failed step.
