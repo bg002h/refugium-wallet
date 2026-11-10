@@ -59,7 +59,7 @@ part_static() {
   echo "== part 3: red proofs of the checker"
   local w; w=$(mktemp -d "$out/red.XXXX")
   local d c fl ch
-  d=$(grep -m1 '^DISP ' "$PLAN" | cut -d' ' -f2); c=$(awk -v FU="$FOLLOWUPS_FILE" 'BEGIN{while((getline l<FU)>0){if(l~/^## saveload-/){n=substr(l,4)}else if(l~/^- Status: owed-to-build/&&n!=""){o[n]=1}}} /^CLOSE /&&($2 in o){print $2; exit}' "$PLAN")
+  d=$(awk -v FU="$FOLLOWUPS_FILE" 'BEGIN{while((getline l<FU)>0){if(l~/^## saveload-/){n=substr(l,4)}else if(l~/^- Status: (deferred-minor|deferred|open)( |$)/&&n!=""){o[n]=1}}} /^DISP /&&($2 in o){print $2; exit}' "$PLAN"); c=$(awk -v FU="$FOLLOWUPS_FILE" 'BEGIN{while((getline l<FU)>0){if(l~/^## saveload-/){n=substr(l,4)}else if(l~/^- Status: owed-to-build/&&n!=""){o[n]=1}}} /^CLOSE /&&($2 in o){print $2; exit}' "$PLAN")
   ch=$(grep -m1 '^CHANGE ' "$PLAN")
   sed '5d' "$COV" > "$w/cov-missing"
   awk -F'\t' -v OFS='\t' 'NR==5{$2="NO SUCH QUOTE"}1' "$COV" > "$w/cov-quote"

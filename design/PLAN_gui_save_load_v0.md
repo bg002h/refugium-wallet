@@ -427,7 +427,8 @@ close wiring, r1-m10, r3-m7.
    spoken ", hidden"); the saves on a worker thread (never the event loop); the window close request
    calls the close question and, with an open file, runs the due save first.
 3. Own commits: re-bless `shell-start` and `shell-start-narrow`; update the `START` and `MINT_PAGE`
-   constants of `w38_xvfb.rs` (`START` gains Open saved work; `MINT_PAGE` gains Save; P3 adds Close).
+   constants of `w38_xvfb.rs` (`START` gains Open saved work; `MINT_PAGE` gains Save, and no Close at P3:
+   its walk opens no file).
    `create_print_button` presses the kit-notes Save by a disambiguated helper (r1-m10, row
    `slp1_gui_save_label_disambiguated`).
 
@@ -857,11 +858,11 @@ Also changing (r3-m7, not in SL-17's table; checked as constants and files):
 
 CONST w38_xvfb START P1c
 CONST w38_xvfb MINT_PAGE P1c
-CONST w38_xvfb MINT_PAGE P3
 GOLDEN shell-start P1c
 GOLDEN shell-start-narrow P1c
 
-`MINT_PAGE` gains the header Save at P1c and Close at P3. In `w38_xvfb.rs` two buttons are labelled "Save"
+`MINT_PAGE` gains the header Save at P1c and nothing at P3: the header shows Close only while a file
+is open (spec §SL-9) and the Mint-page walk opens none. In `w38_xvfb.rs` two buttons are labelled "Save"
 (header and dialog): each use of `by_label(&app, "Save")` names which it means (P1c).
 
 ## Crates and published vectors (machine-read)

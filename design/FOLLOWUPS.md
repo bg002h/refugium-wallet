@@ -3720,11 +3720,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r3-m7
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (P1c; P3 part void, architect saveload-p3-mint)
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
 - Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
-- P1 part closed (sweep): the START and MINT_PAGE Save constants (P1c); MINT_PAGE gaining Close (CONST w38_xvfb MINT_PAGE P3) closes in P3's GREEN.
+- P1 part closed (sweep): the START and MINT_PAGE Save constants (P1c); the P3 part (MINT_PAGE gaining Close) is void: the header shows Close only while a file is open (spec §SL-9) and the Mint-page walk opens none (architect saveload-p3-mint).
 
 ## saveload-plan-r1-m1
 
