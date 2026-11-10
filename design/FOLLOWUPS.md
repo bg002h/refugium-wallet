@@ -5156,11 +5156,12 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## saveload-whole-diff-p3-s2-m6
 - Tier: save/load P3 whole-diff s2 (Minor, unfixed)
-- Status: deferred-minor
-- Owning phase: Brian (product decision)
+- Status: closed
+- Owning phase: P3 (fold on the P4+P5 branch)
 - Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-6)
 - Owed: M-6 Advice lens: after a failed Delete, T20 ("... Save again to save your work in a new file.") is shown on the start screen with the list closed, and T17b ("... then save again.") above the list; neither screen has a Save control, so the instruction cannot be followed literally. Fails closed (nothing written or lost); needs two unusual conditions. Spec decision: a Delete variant of T20/T17b, or a one-line note in SL-E24a.
 - P4 sweep: stays open: product decision: a Delete variant of T20/T17b or a one-line note in SL-E24a (STOP item of the P4 build).
+- Closed: the architect-saveload-p4p5-rulings fold: Brian 2026-11-10 "Delete wordings"; SL-E28, T17c and T20b in place of T17b and T20 after a failed Delete; row slp3_delete_failure_texts; sl3_delete_draft and slp3_gui_failed_delete read T20b.
 
 ## saveload-whole-diff-p3-s2-n1
 - Tier: save/load P3 whole-diff s2 (Nit, unfixed)
@@ -5188,11 +5189,12 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## saveload-whole-diff-p6p7-s1-m2
 - Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed)
-- Status: deferred-minor
-- Owning phase: Brian (product decision)
+- Status: closed
+- Owning phase: P6 (fold on the P4+P5 branch)
 - Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M2); design/agent-reports/architect-saveload-p6-cloudstorage.md
 - Owed: M2 macOS OneDrive folder `OneDrive-<Org>` outside `CloudStorage` matches no §SL-12 name. Brian's 2026-11-10 ruling added `CloudStorage` (SL-E27); a stand-alone `OneDrive-<Org>` piece is still an open product question for Brian.
 - P4 sweep: stays open: product decision: whether a stand-alone macOS `OneDrive-<Org>` folder counts as synced (STOP item of the P4 build).
+- Closed: the architect-saveload-p4p5-rulings fold: Brian 2026-11-10 "Yes, warn"; SL-E29, a piece beginning `OneDrive-` names a sync service; row slp6_onedrive_dash_folder; slp6_sync_component_list drops `OneDrive-Work` from its none list.
 
 ## saveload-whole-diff-p6p7-s1-m3
 - Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed; secret handling, never gates (operator ruling 2026-08-27))
@@ -5204,11 +5206,12 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## saveload-whole-diff-p6p7-s1-n1
 - Tier: save/load P6+P7 whole-diff s1 (Nit, unfixed)
-- Status: deferred-minor
-- Owning phase: Brian (product decision)
+- Status: closed
+- Owning phase: P7 (fold on the P4+P5 branch)
 - Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (N1)
 - Owed: N1 zxcvbn scores only the first 100 characters, so a weak 100-character prefix with a strong tail shows T26/T27 (fails closed). §SL-13 could say "zxcvbn 3.1.1's score (its first 100 characters)".
 - P4 sweep: stays open: wording decision: SL-13 would say "zxcvbn 3.1.1's score (its first 100 characters)" (STOP item of the P4 build).
+- Closed: the architect-saveload-p4p5-rulings fold: Brian 2026-11-10 "Document it"; SL-E30, SL-13 says "zxcvbn 3.1.1's score (its first 100 characters)", behaviour unchanged; row slp7_zxcvbn_first_100.
 
 ## saveload-whole-diff-p6p7-s1-n2
 - Tier: save/load P6+P7 whole-diff s1 (Nit, unfixed)

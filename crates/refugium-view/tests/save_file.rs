@@ -3435,6 +3435,8 @@ fn slp1_texts_match_spec() {
         ("T8c", T8C),
         ("T22", T22),
         ("T28", T28),
+        ("T17c", T17C),
+        ("T20b", T20B),
     ];
     for (id, code) in all {
         let key = format!("{id} \"");
@@ -4048,13 +4050,12 @@ fn slp6_sync_component_list() {
             assert_eq!(synced_component(&path), Some(spelled.as_str()), "{path}");
         }
     }
-    // Not substring matches, and the prefix needs its space.
+    // Not substring matches; `OneDrive -` begins neither `OneDrive - ` nor `OneDrive-`.
     for piece in [
         "Dropboxes",
         "Synced",
         "Syncthing",
         "MyDropbox",
-        "OneDrive-Work",
         "OneDrive -",
         "Mobile Documentſ",
     ] {
@@ -4140,6 +4141,51 @@ fn slp6_cloudstorage_folder() {
         assert_eq!(synced_component(&path), None, "{path}");
     }
     assert_eq!(synced_component("/Users/a/Library/CloudStorage"), None);
+}
+
+#[test]
+fn slp6_onedrive_dash_folder() {
+    // SL-E29: a piece that begins `OneDrive-`, without ASCII case, names a sync service, as
+    // macOS OneDrive's own `OneDrive-<Org>` folder does, alone or under `CloudStorage`.
+    use refugium_view::saveload::model::synced_component;
+    for spelled in [
+        "OneDrive-Work",
+        "onedrive-work",
+        "ONEDRIVE-WORK",
+        "OneDrive-Personal",
+        "OneDrive-Contoso Ltd",
+        "OneDrive-",
+    ] {
+        let path = format!("/Users/a/{spelled}/w.dat");
+        assert_eq!(synced_component(&path), Some(spelled), "{path}");
+    }
+    assert_eq!(
+        synced_component("C:\\Users\\a\\OneDrive-Contoso\\w.dat"),
+        Some("OneDrive-Contoso")
+    );
+    // The leftmost match is unchanged: `CloudStorage` before the provider's folder.
+    assert_eq!(
+        synced_component("/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat"),
+        Some("CloudStorage")
+    );
+    assert_eq!(
+        synced_component("/a/OneDrive-Work/Dropbox/w.dat"),
+        Some("OneDrive-Work")
+    );
+    // Not a substring, another dash, an underscore or no dash; the file name is never checked.
+    for piece in [
+        "MyOneDrive-Work",
+        "OneDrive_Work",
+        "OneDriveWork",
+        "OneDrive\u{2010}Work",
+        "OneDrive\u{2013}Work",
+        "OneDrive -Work",
+        " OneDrive-Work",
+    ] {
+        let path = format!("/a/{piece}/w.dat");
+        assert_eq!(synced_component(&path), None, "{path}");
+    }
+    assert_eq!(synced_component("/Users/a/OneDrive-Work"), None);
 }
 
 // ---- P7: the weak-password warning (SL-13, SL-E26) ---------------------------------
@@ -4230,6 +4276,36 @@ fn slp7_weak_rule() {
     for n in Network::ALL {
         assert_eq!(d.weak_warning(n), None, "{n:?}");
     }
+}
+
+#[test]
+fn slp7_zxcvbn_first_100() {
+    use refugium_view::saveload::model::weak_password;
+    // SL-13 (SL-E30) names the zxcvbn the build locks and the 100 characters it scores.
+    let lock =
+        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.lock")).unwrap();
+    let at = lock
+        .find("name = \"zxcvbn\"\nversion = \"")
+        .expect("zxcvbn in Cargo.lock")
+        + "name = \"zxcvbn\"\nversion = \"".len();
+    let version = &lock[at..at + lock[at..].find('"').unwrap()];
+    let spec = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_gui_save_load_v0.md"
+    ))
+    .unwrap();
+    // SL-13's own text, not only its erratum.
+    let sl13 = &spec[spec.find("\n## SL-13 ").expect("SL-13")..];
+    let sl13 = &sl13[..sl13[1..].find("\n## ").expect("the next section") + 1];
+    let sl13 = sl13.split_whitespace().collect::<Vec<_>>().join(" ");
+    let want = format!("zxcvbn {version}'s score (its first 100 characters)");
+    assert!(sl13.contains(&want), "SL-13 lacks \"{want}\"");
+    // Only the first 100 characters are scored: a weak head with a strong tail is weak, and a
+    // strong head with a weak tail is not.
+    let (weak, strong) = ("a".repeat(100), "QQ7#vK9!pZ2x");
+    assert!(weak_password(&format!("{weak}{strong}")));
+    assert!(!weak_password(&format!("{strong}{weak}")));
+    assert!(!weak_password(strong));
 }
 
 // ---- P3 rows: the item list, Close, Delete (SL-9) -----------------------------------
@@ -4526,7 +4602,7 @@ fn sl3_delete_draft() {
     assert!(!session.is_open());
     assert_eq!(reopen(&svc, &path, "pw").body().items, vec![b]);
 
-    // The file changed underneath: the list closes, the file is not open, T20 shows.
+    // The file changed underneath: the list closes, the file is not open, T20b shows (SL-E28).
     let other = dir.join("changed.dat");
     file_of(
         &svc,
@@ -4548,14 +4624,75 @@ fn sl3_delete_draft() {
     assert!(!session.is_open());
     assert!(lock_is_free(&other), "the lock is released");
     assert_eq!(fs::read(&other).unwrap(), bytes, "nothing was written");
-    let t20 = texts::fill(texts::T20, &[("file name", "changed.dat")]);
-    assert_eq!(session.list_message(), Some(t20.as_str()));
+    let t20b = texts::fill(texts::T20B, &[("file name", "changed.dat")]);
+    assert_eq!(session.list_message(), Some(t20b.as_str()));
     session.leave_start();
     assert_eq!(
         session.list_message(),
         None,
         "leaving the start screen clears it"
     );
+}
+
+#[test]
+fn slp3_delete_failure_texts() {
+    // SL-E28: a failed Delete's texts ask for a Delete, never a save (T17c, T20b).
+    let dir = scratch("p3-delete-texts");
+    let ops = TestOps::new();
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), ops.clone());
+    let path = dir.join("way.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![
+            c_item(
+                1,
+                5,
+                &owner_heir(),
+                Some("Owner and heir, started 2026-11-07"),
+            ),
+            c_item(2, 6, &example(), Some("Owner and heir, started 2026-11-08")),
+            c_item(3, 7, &example(), Some("Owner and heir, started 2026-11-09")),
+        ],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    // An entry at the `.tmp` name: the row stays, T17c names the `.tmp` above the list.
+    let tmp = tmp_path(&path);
+    fs::create_dir_all(&tmp).unwrap();
+    let t17c = format!(
+        "Not deleted: something is in the way at {}. Move or rename it, then delete again.",
+        shown(&tmp)
+    );
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    assert_eq!(session.list().expect("the list stays").len(), 3);
+    assert_eq!(session.list_message(), Some(t17c.as_str()));
+    assert!(tmp.is_dir(), "the entry in the way was touched");
+    assert_eq!(peek(&svc, &path).len(), 3, "nothing was written");
+    // The entry moved away: Delete again works and clears T17c.
+    fs::remove_dir(&tmp).unwrap();
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    assert_eq!(session.list().expect("the list stays").len(), 2);
+    assert_eq!(session.list_message(), None);
+    // The file moved since it was opened: the list closes, the lock is free, T20b shows.
+    let moved = dir.join("moved.dat");
+    fs::rename(&path, &moved).unwrap();
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    assert_eq!(session.list(), None, "the list closed");
+    assert!(!session.is_open());
+    assert!(lock_is_free(&path), "the lock is released");
+    assert_eq!(
+        session.list_message(),
+        Some(
+            "Not deleted: way.dat changed or moved since it was opened. Open it again, then delete."
+        )
+    );
+    assert!(!path.exists(), "the Delete wrote a new file");
+    assert_eq!(peek(&svc, &moved).len(), 2, "the moved file was written");
 }
 
 #[test]

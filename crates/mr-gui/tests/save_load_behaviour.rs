@@ -814,6 +814,9 @@ fn slp1_gui_export_refuses_open_file() {
         assert_eq!(b.get_save_message(), REFUSED, "{shown}: Replace");
     }
     settle(&app);
+    // A refused export is no text-file save. With the card held in the file (SL-11) the close
+    // question cannot show that, so the Minted page's "Saved to" line is read instead.
+    assert_eq!(b.get_saved_to(), "", "a refused export counted as a save");
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 4_194_336);
     assert_eq!(
         std::fs::read(&path).unwrap(),
@@ -1463,7 +1466,7 @@ fn s1_red_go_back_waits_for_delete() {
 #[test]
 fn slp3_gui_failed_delete() {
     // SL-9 / SL-E24a: a failed Delete keeps its row and shows its text above the list; when
-    // the file changed underneath, the list closes and T20 shows on the start screen.
+    // the file changed underneath, the list closes and T20b shows on the start screen (SL-E28).
     let dir = root("p3_failed_delete");
     let knobs = Arc::new(Knobs::default());
     let path = file_with(&dir, "two.dat", &TWO);
@@ -1490,8 +1493,8 @@ fn slp3_gui_failed_delete() {
     press_id(&app, "SlDeleteQuestion::delete-confirm");
     settle(&app);
     assert!(!b.get_list_open(), "the list stayed over a changed file");
-    let t20 = texts::fill(texts::T20, &[("file name", "two.dat")]);
-    assert!(has_label(&app, &t20), "no T20 on the start screen");
+    let t20b = texts::fill(texts::T20B, &[("file name", "two.dat")]);
+    assert!(has_label(&app, &t20b), "no T20b on the start screen");
     assert!(!lock_held(&dir, &path), "the lock is held");
 }
 

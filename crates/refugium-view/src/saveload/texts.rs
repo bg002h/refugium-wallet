@@ -84,6 +84,12 @@ pub const T24: &str =
     "Save this setup? It records your cards and plates. Losing it never loses funds.";
 /// T28: Close with a Minted card not saved (SL-9, phases 3 and 4).
 pub const T28: &str = "Close this work? The card is not saved anywhere.";
+/// T17c: T17b's Delete form, a Delete's `.tmp` name taken (SL-9, SL-E28).
+pub const T17C: &str =
+    "Not deleted: something is in the way at <path>. Move or rename it, then delete again.";
+/// T20b: T20's Delete form, the open file changed or moved (SL-9, SL-E28).
+pub const T20B: &str =
+    "Not deleted: <file name> changed or moved since it was opened. Open it again, then delete.";
 
 /// T8b: Save on a screen while the open item is the other screen's (SL-10).
 pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";

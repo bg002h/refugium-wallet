@@ -14,8 +14,8 @@ use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8, T8B, T8C, T8C_RESTORE, T9, T10, T11, T12, T13, T14, T15,
-    T15_RESTORE, T16, T16_RESTORE, T17, T17B, T18, T19, T20, T21, T22, T23, T24, T25, T26, T27,
-    fill,
+    T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25,
+    T26, T27, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
 use crate::restore::RestoreModel;
@@ -153,7 +153,12 @@ fn file_name_of(path: &Path) -> String {
 
 /// T17b naming the `.tmp` of the save file `path` (SL-E22).
 fn in_the_way(path: &Path) -> String {
-    fill(T17B, &[("path", &tmp_path(path).display().to_string())])
+    in_the_way_as(T17B, path)
+}
+
+/// `text` (T17b, or T17c for a Delete, SL-E28) naming the `.tmp` of the save file `path`.
+fn in_the_way_as(text: &str, path: &Path) -> String {
+    fill(text, &[("path", &tmp_path(path).display().to_string())])
 }
 
 fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
@@ -178,7 +183,7 @@ pub fn synced_component(path: &str) -> Option<&str> {
         .find(|piece| names_sync_service(piece))
 }
 
-/// The folder names SL-12 and SL-E27 list, besides `OneDrive` followed by ` - `.
+/// The folder names SL-12 and SL-E27 list, besides the `OneDrive - ` and `OneDrive-` prefixes.
 const SYNC_SERVICES: [&str; 12] = [
     "Dropbox",
     "OneDrive",
@@ -195,20 +200,22 @@ const SYNC_SERVICES: [&str; 12] = [
 ];
 
 /// Whether `piece`, compared as it is and without ASCII case, is a listed name or begins
-/// `OneDrive - ` (SL-12, SL-E25, SL-E27).
+/// `OneDrive - ` or `OneDrive-` (SL-12, SL-E25, SL-E27, SL-E29).
 fn names_sync_service(piece: &str) -> bool {
-    const PREFIX: &[u8] = b"OneDrive - ";
+    const PREFIXES: [&[u8]; 2] = [b"OneDrive - ", b"OneDrive-"];
     SYNC_SERVICES.iter().any(|n| piece.eq_ignore_ascii_case(n))
-        || piece
-            .as_bytes()
-            .get(..PREFIX.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
+        || PREFIXES.iter().any(|prefix| {
+            piece
+                .as_bytes()
+                .get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+        })
 }
 
 // ---- the weak-password warning (SL-13, SL-E26) ----------------------------------
 
 /// Whether `password`, as typed, is weak (SL-13): shorter than 12 Unicode scalar values, or a
-/// zxcvbn score below 3 with no user inputs.
+/// zxcvbn score below 3 with no user inputs (zxcvbn 3.1.1 scores the first 100 characters, SL-E30).
 pub fn weak_password(password: &str) -> bool {
     password.chars().count() < 12 || u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3
 }
@@ -1043,12 +1050,14 @@ impl SaveSession {
             Err(SaveError::Changed) => {
                 file.close();
                 drop(file);
-                let text = fill(T20, &[("file name", &file_name_of(&path))]);
+                // SL-E28: a Delete's text asks for a Delete, not a save.
+                let changed = if deleting { T20B } else { T20 };
+                let text = fill(changed, &[("file name", &file_name_of(&path))]);
                 self.item = None;
                 self.last_error = None;
                 self.last_written = None;
                 if deleting {
-                    // SL-E24a: the list closes; T20 shows on the start screen.
+                    // SL-E24a: the list closes; T20b shows on the start screen.
                     self.list = None;
                     self.list_message = Some(text);
                 } else {
@@ -1059,7 +1068,9 @@ impl SaveSession {
             Err(SaveError::Full) => T21.to_owned(),
             Err(SaveError::Read(e)) => with_error(T18, &path, &e),
             Err(SaveError::Write(e)) => with_error(T17, &path, &e),
-            Err(SaveError::TmpInTheWay(_)) => in_the_way(&path),
+            Err(SaveError::TmpInTheWay(_)) => {
+                in_the_way_as(if deleting { T17C } else { T17B }, &path)
+            }
         };
         if deleting {
             self.list_message = Some(failure);
