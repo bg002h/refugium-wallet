@@ -5842,3 +5842,61 @@ fn slp4_restore_draft_public_only() {
     assert!(!String::from_utf8_lossy(&all).contains(&digest));
     assert!(ran.iter().all(|r| (4..=8).contains(&r.kind)));
 }
+
+// ---- P4 mutation-gate kills (not plan rows) -----------------------------------------
+
+#[test]
+fn mut_p4_restore_step_record_range() {
+    let m = r_model();
+    for bad in [vec![0u8], vec![7], vec![255], vec![], vec![1, 2]] {
+        let mut recs = m.to_draft();
+        let at = recs.iter().position(|r| r.kind == 8).unwrap();
+        recs[at].data = bad.clone();
+        let mut x = RestoreModel::new();
+        assert!(!x.from_draft(&recs), "step record {bad:?}");
+        assert_eq!(x.to_draft(), RestoreModel::new().to_draft(), "{bad:?}");
+    }
+    for n in 1..=6u8 {
+        let mut recs = m.to_draft();
+        let at = recs.iter().position(|r| r.kind == 8).unwrap();
+        recs[at].data = vec![n];
+        let mut x = RestoreModel::new();
+        assert!(x.from_draft(&recs), "step {n}");
+        assert_eq!(x.current_step(), n);
+    }
+}
+
+#[test]
+fn mut_p4_restore_clear_empties_and_returns_to_step_1() {
+    let mut m = r_model();
+    assert!(m.has_input());
+    assert_eq!(m.current_step(), 4);
+    m.clear();
+    assert!(!m.has_input());
+    assert_eq!(m.current_step(), 1);
+    assert_eq!(m.to_draft(), RestoreModel::new().to_draft());
+}
+
+#[test]
+fn mut_p4_restore_load_drops_a_running_check() {
+    use watch_support::{CLOCK, SetApi};
+    let (mut node, sc) = watch_support::connected();
+    let mut m = watch_support::restore_set();
+    let draft = m.to_draft();
+    let call = m.begin_check(&mut node).unwrap();
+    assert!(m.from_draft(&draft), "the same inputs, loaded again");
+    sc.reply(
+        Method::GetBlockchainInfo,
+        watch_support::tip_reply(watch_support::TIP_HEIGHT, watch_support::TIP_TIME),
+    );
+    let mut core = sc.clone();
+    let done = watch_support::big(|| {
+        refugium_view::restore::run_check(call, &mut core, &CLOCK, &SetApi::restore())
+    });
+    m.finish_check(&mut node, done);
+    assert_ne!(
+        m.step5(&node).state,
+        refugium_view::restore::Step5State::Checked,
+        "a Check that began before the load leaves no result"
+    );
+}
