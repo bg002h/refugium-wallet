@@ -362,9 +362,9 @@ missing file falls back to SL-3's start. Settled by architect-saveload-p2-stops:
 ### P3 Item list, Close, Delete
 
 STOP-2 is ruled (SL-E17, D-15, D-16). Files: `src/saveload/items.rs`, the list screen slint, Close in the header,
-T8c, T22, T28. Owes SL-9, r1-m14, r1-n2 (via STOP-2), r2-m6 (parked to Brian).
-RED 17 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
-records, the list, Delete, Close (writes a due save first; on failure ends nothing), T8c in place of T8.
+T8c, T22, T28. Owes SL-9, r1-m14, r1-n2 (via STOP-2), r2-m6 (Brian 2026-11-09: "Close without saving", SL-E24).
+RED 18 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
+records, the list, Delete, Close (writes a due save first; on failure ends nothing and the save line gains "Close without saving"), T8c in place of T8.
 
 ### P4 Restore draft
 
@@ -503,6 +503,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp3_name_follows_entry` | view | save_file | P3 |
 | `slp3_gui_list_screen` | gui | save_load_behaviour | P3 |
 | `slp3_gui_close_button` | gui | save_load_behaviour | P3 |
+| `slp3_close_without_saving` | gui | save_load_behaviour | P3 |
 | `sl4_restore_draft` | view | save_file | P4 |
 | `sl4_one_open_item` | gui | save_load_behaviour | P4 |
 | `sl4_restore_finished` | view | save_file | P4 |
@@ -540,7 +541,7 @@ FILTER P1d view save_file slp1_kdf_frozen_values
 FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_dialog_ignores_last
 FILTER P2 gui save_load_behaviour slp2_gui_open_field
 FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_no_delete_finished sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry
-FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button
+FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button slp3_close_without_saving
 FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name slp4_restore_kinds_tiers slp4_restore_draft_public_only
 FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
 FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
@@ -689,6 +690,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp3_name_follows_entry` | A draft first saved 2026-11-07 with Build my own reads "Build my own, started 2026-11-07"; after choose_preset(P) and a save it reads "<P>, started 2026-11-07"; a draft saved with no preset reads "Create draft, started <date>"; a name not ending ", started YYYY-MM-DD" is unchanged by a save | a stale entry in the name, a changed date, or a name made from nothing |
 | `slp3_gui_list_screen` | The list screen shows rows with Open, Delete only on drafts, and Go back that closes the file | a list the keyboard cannot reach |
 | `slp3_gui_close_button` | With a file open the header shows Close right of Save | Close shown with no file |
+| `slp3_close_without_saving` | In a read-only folder (the write fails), with a file open: an edit, then Close shows T17 in the save line and the button "Close without saving", and Create stays; the button is not shown before Close, nor after a later autosave fails; pressing it ends the item (start screen, no close question), the lock is still held, "Open saved work" shows the list or the item without asking the password, and the file's bytes are unchanged; a Close that succeeds shows no button | Close that dead-ends on a failing write, a button that saves or writes anything, a button that stays after the item ended or a later save, or a second confirmation |
 
 **P4**
 
@@ -839,6 +841,8 @@ GONE SL-E16 design/IMPLEMENTATION_PLAN_mr_gui_v1.md A5 names the slowest support
 EDIT SL-E16 P1d design/IMPLEMENTATION_PLAN_mr_gui_v1.md A5a raises the passes until one unlock of the release build takes at least 1 s on the reference machine
 ERRATA SL-E17 P3
 MANUAL SL-E17 P3
+ERRATA SL-E24 P3
+MANUAL SL-E24 P3
 ERRATA SL-E18 P1b
 ERRATA SL-E19 P5
 ERRATA SL-E20 P1a,P1b
@@ -887,7 +891,7 @@ DISP saveload-spec-r1-m13 park wording review (the both-screens close question t
 DISP saveload-spec-r1-n2 apply P3 the name follows the entry (D-16; row slp3_name_follows_entry)
 DISP saveload-spec-r2-m3 apply P1b reserved names compared without case and after resolving the folder (SL-E18; row sl1_reserved_name_refused)
 DISP saveload-spec-r2-m5 park wording review (the close-time failure text off screen; T15 still asks)
-DISP saveload-spec-r2-m6 park Brian (take up only if a walk asks for it)
+DISP saveload-spec-r2-m6 apply P3 Close without saving (Brian 2026-11-09; SL-E24; row slp3_close_without_saving)
 DISP saveload-spec-r3-m1 apply P1b "Changed" also compares slot 0's body nonce (SL-E18; row sl1_file_changed)
 DISP saveload-spec-r3-m3 apply P5 the Minted work is saved as a finished setup when Close ends Restore's item (D-17; row slp5_gui_mint_with_restore_open)
 DISP saveload-spec-r3-m4 apply P5 the header Save after Not now is T24's Save (D-18; row slp5_gui_header_save_after_not_now)

@@ -359,7 +359,11 @@ have no Delete (they record cards and plates that exist).
 "Close" writes any due save, ends the open item (Create, or in phase 4 Restore, returns to
 a fresh start) and returns to the start screen; the file stays open and its key held.
 If that save fails, "Close" ends nothing: the screen stays, with the failure's text in the
-save line (§SL-7).
+save line (§SL-7), and beside that text the button "Close without saving" (SL-E24). It ends
+the open item as "Close" does, without the save: the changes since the last save are dropped,
+the file is not written, nothing more is asked, and the file stays open and its key held. The
+button stays only while the save line shows a failed Close's text: any later save (an
+autosave or Save, whether it succeeds or fails), the end of the item, and Go back take it away.
 In phases 3 and 4, when Close would end Create while Create shows a Minted card that is not saved as a text
 file and whose kit notes the open file does not hold (§SL-11), Close first asks T28 "Close
 this work? The card is not saved anywhere." with "Close" and "Go back" (*default*), as the
@@ -549,6 +553,7 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E21 (architect, whole-diff P2 O-1).** §SL-4's check 2 (at design/SPEC_gui_save_load_v0.md@origin/main:L213 "begins `scan-records.`") gains `cookie-paths`, the remembered cookie files' list (SPEC_ui §4.2.1 "Remembered cookie files"), which Refugium writes in the app-data folder by renaming `cookie-paths.tmp` over that name. Why: a save file named `cookie-paths` there was accepted and later replaced, without a word, when a Connect remembered a cookie file (whole-diff-saveload-p2 O-1, FOLLOWUPS saveload-whole-diff-p2-o1); `cookie-paths.tmp` is already refused by the `.tmp` rule, and T6b's text is unchanged.
 - **SL-E22 (architect, cross-feature I-1; Brian 2026-11-09).** §SL-2 "Writing" (at design/SPEC_gui_save_load_v0.md@origin/main:L129 "The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension)."), as SL-E20 amended it, is partly reversed: a save never removes an entry at its `.tmp` name, a regular file included, and fails with the new T17b (§SL-7 "In the way") naming the `.tmp`; only app-data's `last-save-path` still removes a `.tmp` it left. Why: the holder's own file (a card text, a file opened through Open) at `<save>.tmp` was removed without a word by the next autosave (review-saveload-cross-feature I-1); T17's OS error gave the holder no step, and the step it suggests (delete) can lose that same file.
 - **SL-E23 (architect, cross-feature I-2; Brian 2026-11-09).** §SL-6 (at design/SPEC_gui_save_load_v0.md@origin/main:L288 "Closing Refugium asks the close question when work would be lost") gains "Exports and the open file": every export refuses, with the new T29, a path whose `.lock` is held by any window, before the Replace question; and §SL-2's `.tmp` and `.lock` names drop the file name's trailing dots and spaces (at design/SPEC_gui_save_load_v0.md@origin/main:L129 "The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension)."). Why: an export with Replace wrote a text file over the open save file, which the next save then refused with T20 and the close question did not count, so the work was lost (review-saveload-cross-feature I-2); on Windows `w.dat.` named the same file under another lock.
+- **SL-E24 (Brian 2026-11-09, FOLLOWUPS saveload-spec-r2-m6).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L358 "ends nothing: the screen stays, with the failure's text in the") gains "Close without saving": after a Close whose save fails, the save line also shows this button, which ends the open item without the save (changes since the last save dropped, the file not written, nothing more asked) and goes away at the next save, the end of the item or Go back. Why: Brian 2026-11-09, r2-m6: with a write that fails every time (T17 on a read-only folder, T21), Close never ended the item, so the holder reached no other item of the file without closing the window.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -599,6 +604,7 @@ One line per ruling: does it contradict existing spec or plan text?
 | Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |
 | Architect cross-feature I-1, a save never removes its `.tmp` | Yes: SL-E22 |
 | Architect cross-feature I-2, exports refuse the open save file | Yes: SL-E23 |
+| Brian 2026-11-09, r2-m6, Close without saving | Yes: SL-E24 |
 
 ## SL-17 Tests
 
@@ -624,7 +630,7 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E23 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E14 with phase 4, SL-E17 with phase 3, SL-E19 with phase 5; SL-E17 to SL-E23 edit only this spec).
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E24 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E14 with phase 4, SL-E17 and SL-E24 with phase 3, SL-E19 with phase 5; SL-E17 to SL-E24 edit only this spec).
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
 4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).
@@ -642,7 +648,7 @@ Brian's ruling of 2026-10-14 (wordings deferred), and go on the wording-review m
 - the texts T2, T3, T4, T5, T6b, T7, T8, T8b, T8c, T9, T10, T12, T14, T15, T16, T17b, T18, T19, T20, T21,
   T23, T25, T26, T27, T28 and T29, T15's and T16's "Restore" forms (§SL-10) and T8c's (§SL-9);
 - the field labels "Save to", "Password", "Password again" and "Open from", the spoken
-  ", hidden", "Saving…" and "Opening…", the header button "Close" (§SL-9), and the order
+  ", hidden", "Saving…" and "Opening…", the header button "Close" and the save line's button "Close without saving" (§SL-9), and the order
   of the Save and Open checks;
 - the list's kind words, its "Step <n>: <title>" and "Last saved <date> <time>" forms, and
   §SL-9's made names;
