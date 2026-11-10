@@ -3696,18 +3696,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r3-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P5)
 - Owning phase: save/load v0 phases 4 and 5
 - Source: design/agent-reports/review-saveload-spec-r3.md M-3
 - Owed: With a file open and a Restore item open (§SL-10), a Mint on Create shows neither T23 nor T24 and no rule saves the Minted setup in the file; the window close question still asks (T16) and in-app Close does not end Create, so nothing is lost silently. Decide whether such a Mint offers T24 or saves the setup as a new item, and add a TRACE row.
+- Closed: 038bd00 (view) and 872b582 (GUI): a Mint with a file and a Restore item open shows no T23 or T24, and Close that ends Restore's item writes the Minted work as a finished setup (D-17); row slp5_gui_mint_with_restore_open.
 
 ## saveload-spec-r3-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P5)
 - Owning phase: save/load v0 phase 5
 - Source: design/agent-reports/review-saveload-spec-r3.md M-4
 - Owed: After T24's "Not now", with a Minted card showing and no file open, the header Save's first save writes a Create draft (no Mint result), so the card stays "not saved" and the close question still asks; the spec does not say so. Decide: the header Save saves the finished setup as T24's Save does (recommended: one save covers the card, fewest steps), or it writes the draft and the spec says the card stays unsaved. Add a TRACE row either way.
+- Closed: 038bd00 (view) and 872b582 (GUI): the header Save after Not now saves the finished setup, as T24's Save does (D-18); row slp5_gui_header_save_after_not_now.
 
 ## saveload-spec-r3-m6
 

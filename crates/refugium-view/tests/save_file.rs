@@ -6176,3 +6176,275 @@ fn slp5_kit_notes_record() {
     assert!(!written.is_empty() && written.ends_with(b"\n"));
     assert_eq!(notes[0].data, written);
 }
+
+// ---- P5 mutation-gate rows: mut_p5 ----------------------------------------------
+
+/// The first save of the Minted card (or the Create draft) through the dialog.
+fn first_save_create(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    create: &CreateModel,
+    path: &Path,
+) -> bool {
+    let mut d = SaveDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password("pw");
+    d.set_again("pw");
+    let job = d.press_save_create(svc, create).expect("the checks pass");
+    let ok = d.finish(job.run(), session);
+    assert!(ok, "{:?}", d.message());
+    ok
+}
+
+#[test]
+fn mut_p5_texts_match_spec() {
+    let spec = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_gui_save_load_v0.md"
+    ))
+    .unwrap();
+    let spec = spec.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (id, code) in [("T23", texts::T23), ("T24", texts::T24)] {
+        let key = format!("{id} \"");
+        let at = spec
+            .find(&key)
+            .unwrap_or_else(|| panic!("{id}: not in spec"))
+            + key.len();
+        let want = &spec[at..at + spec[at..].find('"').unwrap()];
+        assert_eq!(code, want, "{id}");
+    }
+}
+
+#[test]
+fn mut_p5_mint_warning_and_question() {
+    let dir = scratch("mut-p5-question");
+    let svc = std_p1b(&dir);
+    let (mut node, sc) = connected();
+    let mut session = SaveSession::new();
+    let mut m = example();
+    // No file: T23 shows, and nothing is offered before a Mint.
+    assert_eq!(session.mint_warning(), Some(texts::T23));
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), None);
+    mint(&mut m, &mut node, &sc);
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), Some(texts::T24));
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), Some(texts::T24), "kept");
+    // Not now: closed, and the close question stays armed.
+    session.mint_not_now();
+    assert_eq!(session.mint_question(&m), None);
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), None, "the same Mint offers once");
+    assert_eq!(close_question(&m, &session), Some(texts::T16));
+    // A new Mint offers again; a cleared card closes the offer.
+    mint_again(&mut m);
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), Some(texts::T24));
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    assert!(m.minted().is_none());
+    assert_eq!(session.mint_question(&m), None, "no card, no question");
+    // D-18: after Not now the header Save saves the finished setup.
+    mint_again(&mut m);
+    session.note_create(&m);
+    session.mint_not_now();
+    let path = dir.join("d18.dat");
+    first_save_create(&svc, &mut session, &m, &path);
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, 3);
+    assert_eq!(one_text(&items[0], 5), m.minted().unwrap().digest);
+}
+
+#[test]
+fn mut_p5_offer_cleared_by_a_save_and_never_with_a_file() {
+    let dir = scratch("mut-p5-offer-save");
+    let svc = std_p1b(&dir);
+    let (mut node, sc) = connected();
+    // The offer is cleared when a file is installed (T24's Save).
+    let mut session = SaveSession::new();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc);
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), Some(texts::T24));
+    first_save_create(&svc, &mut session, &m, &dir.join("a.dat"));
+    assert_eq!(session.mint_warning(), None, "a file is open");
+    assert_eq!(session.mint_question(&m), None);
+    session.close();
+    assert_eq!(session.mint_question(&m), None, "not revived by Close");
+    assert_eq!(session.mint_warning(), Some(texts::T23));
+
+    // A Mint with a file open offers nothing, even after Close.
+    let mut session = SaveSession::new();
+    let mut m = example();
+    first_save_create(&svc, &mut session, &m, &dir.join("b.dat"));
+    mint(&mut m, &mut node, &sc);
+    session.note_create(&m);
+    assert_eq!(session.mint_question(&m), None);
+    session.close();
+    assert_eq!(session.mint_question(&m), None);
+
+    // D-17: a Restore item open, no T23 and no T24.
+    let mut session = SaveSession::new();
+    let r = r_model();
+    let (d, ok) = first_save_restore(&svc, &mut session, &r, &dir.join("c.dat"), "pw");
+    assert!(ok, "{:?}", d.message());
+    let mut m = example();
+    mint(&mut m, &mut node, &sc);
+    session.note_create(&m);
+    assert_eq!(session.mint_warning(), None);
+    assert_eq!(session.mint_question(&m), None);
+}
+
+#[test]
+fn mut_p5_begin_minted_guards() {
+    let dir = scratch("mut-p5-guards");
+    let svc = std_p1b(&dir);
+    let (mut node, sc) = connected();
+    let none = RestoreModel::new();
+    // No file open: nothing to save into.
+    let mut m = example();
+    mint(&mut m, &mut node, &sc);
+    let mut session = SaveSession::new();
+    assert!(session.begin_minted(&m, &none).is_none(), "no file");
+
+    // A file with a Create draft: no card, no job; the card, one job, then none.
+    let mut m = example();
+    let mut session = SaveSession::new();
+    first_save_create(&svc, &mut session, &m, &dir.join("a.dat"));
+    assert!(session.begin_minted(&m, &none).is_none(), "no card");
+    mint(&mut m, &mut node, &sc);
+    let job = session.begin_minted(&m, &none).expect("the card is due");
+    assert!(
+        session.begin_minted(&m, &none).is_none(),
+        "a save is running"
+    );
+    session.finish_save(job.run());
+    assert!(session.begin_minted(&m, &none).is_none(), "written");
+    session.close();
+    assert_eq!(peek(&svc, &dir.join("a.dat"))[0].kind, 3);
+}
+
+#[test]
+fn mut_p5_failed_mint_save_tries_again_at_the_next_mint() {
+    let dir = scratch("mut-p5-failed");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let (mut node, sc) = connected();
+    let none = RestoreModel::new();
+    let path = dir.join("f.dat");
+    let mut m = example();
+    let mut session = SaveSession::new();
+    first_save_create(&svc, &mut session, &m, &path);
+    mint(&mut m, &mut node, &sc);
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_minted(&m, &none).expect("due");
+    session.finish_save(job.run());
+    assert!(session.save_line(true).text().is_some());
+    assert_eq!(close_question(&m, &session), Some(texts::T16), "not held");
+    // SL-7: the same save is not retried at once, even when the write works again.
+    assert!(session.begin_minted(&m, &none).is_none());
+    ops.fail_at(None);
+    assert!(session.begin_minted(&m, &none).is_none());
+    // The next Mint is new work.
+    mint_again(&mut m);
+    let job = session.begin_minted(&m, &none).expect("a new Mint");
+    session.finish_save(job.run());
+    assert_eq!(close_question(&m, &session), None, "held now");
+    session.close();
+    assert_eq!(peek(&svc, &path)[0].kind, 3);
+}
+
+#[test]
+fn mut_p5_restore_item_waits_for_close() {
+    let dir = scratch("mut-p5-d17");
+    let svc = std_p1b(&dir);
+    let (mut node, sc) = connected();
+    let path = dir.join("r.dat");
+    let mut session = SaveSession::new();
+    let mut restore = r_model();
+    let (d, ok) = first_save_restore(&svc, &mut session, &restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let mut create = example();
+    mint(&mut create, &mut node, &sc);
+    // D-17: the Mint saves nothing and the close question stays.
+    assert!(session.begin_minted(&create, &restore).is_none());
+    assert!(!session.autosave_due_with(&create, &restore));
+    assert_eq!(
+        close_question_with(&create, &restore, &session),
+        Some(texts::T16)
+    );
+    assert_eq!(
+        session.save_line_for(false, true).text(),
+        Some(T8B_TEXT),
+        "Create's save line reads T8b"
+    );
+    // Close ends the Restore item; the card is then written at once as a setup.
+    assert!(matches!(
+        session.press_close_with(&mut create, &mut restore),
+        Closing::Ended
+    ));
+    assert!(!restore.has_input());
+    let job = session
+        .begin_minted(&create, &restore)
+        .expect("the card is due once the Restore item ended");
+    session.finish_save(job.run());
+    assert!(session.item_open() && !session.item_on_restore());
+    assert_eq!(close_question_with(&create, &restore, &session), None);
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 2, "the Restore draft, then the setup");
+    assert_eq!(items[0].kind, 2);
+    assert_eq!(items[1].kind, 3);
+    assert_eq!(one_text(&items[1], 5), create.minted().unwrap().digest);
+}
+
+#[test]
+fn mut_p5_close_question_for_the_card() {
+    let dir = scratch("mut-p5-close-q");
+    let svc = std_p1b(&dir);
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &dir.join("a.dat"), &mut m);
+    // Held with its kit notes: saved. A new Mint not yet written: the card asks.
+    assert_eq!(close_question(&m, &session), None);
+    mint_again(&mut m);
+    assert_eq!(
+        close_question(&m, &session),
+        Some(refugium_view::create::CLOSE_QUESTION)
+    );
+    assert!(mint_save(&mut session, &m));
+    assert_eq!(close_question(&m, &session), None);
+    // Closed without a file: the card and its work ask T16.
+    session.close();
+    assert_eq!(close_question(&m, &session), Some(texts::T16));
+}
+
+#[test]
+fn mut_p5_press_save_create_picks_the_work() {
+    let dir = scratch("mut-p5-press");
+    let svc = std_p1b(&dir);
+    let (mut node, sc) = connected();
+    // Without a card: a Create draft item.
+    let m = example();
+    let mut session = SaveSession::new();
+    first_save_create(&svc, &mut session, &m, &dir.join("a.dat"));
+    assert!(session.item_open() && !session.item_on_restore());
+    session.close();
+    let items = peek(&svc, &dir.join("a.dat"));
+    assert_eq!((items.len(), items[0].kind), (1, 1));
+    // With a card: a finished setup, named for its set id, nothing more due.
+    let mut m = example();
+    mint(&mut m, &mut node, &sc);
+    let mut session = SaveSession::new();
+    first_save_create(&svc, &mut session, &m, &dir.join("b.dat"));
+    assert!(session.begin_minted(&m, &RestoreModel::new()).is_none());
+    assert_eq!(close_question(&m, &session), None);
+    session.close();
+    let items = peek(&svc, &dir.join("b.dat"));
+    assert_eq!((items.len(), items[0].kind), (1, 3));
+    let set_id = m.minted().unwrap().set_id.clone();
+    assert_eq!(item_name(&items[0]), format!("Setup {}", &set_id[..8]));
+    assert_eq!(one_text(&items[0], 9), m.save_text().unwrap());
+}

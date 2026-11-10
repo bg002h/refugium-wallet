@@ -4915,7 +4915,7 @@ kept with the draft for this session (§7's "recorded consents").
   working line and the job line, the consents and the Guided consent text, and "This Mint
   was refused" (below) [D24-E27] (walk-2 PR 3 review r1 I-3; PROVISIONAL owed-to-brian,
   P-24: the review fixed only the order before Minted; this keeps the same order under the
-  Minted section). The close question counts a save and also asks for unsaved Create work (T15, T16 of design/SPEC_gui_save_load_v0.md): closing Refugium with a Minted
+  Minted section). The close question counts a save, or a Minted card whose kit notes the open save file holds ([SL-E11], design/SPEC_gui_save_load_v0.md §SL-11), and also asks for unsaved Create work (T15, T16 of design/SPEC_gui_save_load_v0.md): closing Refugium with a Minted
   card not saved asks "Close Refugium? The card is not saved anywhere." with "Close" and
   "Go back" (*default*).
 
