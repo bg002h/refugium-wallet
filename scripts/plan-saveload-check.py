@@ -19,7 +19,7 @@ Checks:
  5. every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open has a DISP line (apply
     <group> in the plan, or park <owner>); every owed-to-build entry has a CLOSE line with a group of the plan;
     no DISP or CLOSE names an unknown entry; every SL-18 slug has a CLOSE or DISP line;
- 6. ERRATA lines: every spec erratum SL-E1..E15 has one; its groups are plan groups; GONE quotes occur in the
+ 6. ERRATA lines: every spec erratum (the full set) has one; its groups are plan groups; GONE quotes occur in the
     file at SL_BASE_REV; with --after <G>, the GONE quotes of groups up to G are absent from the file, and the
     EDIT quotes are present; EDIT quotes occur verbatim in the spec (or are the SL-18-1 sentence);
  7. QUOTE lines occur verbatim in the spec; the SLOTS pairs equal 1 + u64 mod 48; VECTOR tags are hex;

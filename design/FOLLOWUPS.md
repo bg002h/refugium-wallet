@@ -3433,10 +3433,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-kdf-benchmark
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
 - Owed: Phase 1 measures one unlock of the release build on the reference machine (Intel Core i7-13700K, Linux x86_64, otherwise idle), raises the passes until it takes at least 1 s there and freezes v0's values (SL-E16).
+- Closed: sweep: KDF_FROZEN is set (passes=11, design/PLAN_gui_save_load_v0.md), `KdfParams::V0` holds it (crates/refugium-view/src/saveload/format.rs:76) and `slp1_kdf_frozen_values` checks it.
 
 ## saveload-fuzz-target
 
@@ -3500,10 +3501,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-1
 - Owed: "Creation never replaces an existing file" (§SL-2) is unmet in a two-window race (exists check, lock, 1 s KDF, rename over); re-check existence after the KDF and create with a no-replace rename. A Save whose `<name>.lock` is held by another window (its file moved away while open) has no text; show T11 in the Save dialog.
+- Closed: sweep: `slp1_save_dialog_check_order` (crates/refugium-view/tests/save_file.rs:2261) and `slp1_create_rechecks_before_rename` (crates/refugium-view/tests/save_file.rs:1291) pin T11 in the Save dialog and the re-check before the rename; rw#97 head 34b9b5e.
 
 ## saveload-spec-r1-m2
 
@@ -3528,38 +3530,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r1.md M-4
 - Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
+- P1 part closed (sweep): T14 shows in the dialog's message line and the dialog stays open (plan D-8); the empty list after the last delete (D-15, row slp3_empty_list_after_last_delete) closes in P3's GREEN.
 
 ## saveload-spec-r1-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-5
 - Owed: §SL-2's item record "saved at" is not said to be rewritten at each save, yet §SL-9's "Last saved" reads it; say each save rewrites the open item's "saved at".
+- Closed: sweep: `slp1_saved_at_rewritten` (crates/refugium-view/tests/save_file.rs:960).
 
 ## saveload-spec-r1-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-6
 - Owed: An authenticated body that does not parse (L over 1,048,364, a record running past L, records before the first item record) has no decided outcome (T13 or T14); name one so the fuzz target asserts one output.
+- Closed: sweep: `slp1_body_parse_outcomes` (crates/refugium-view/tests/save_file.rs:784) (an authenticated body that does not parse is T13, plan D-8, design/PLAN_gui_save_load_v0.md L242-L245).
 
 ## saveload-spec-r1-m7
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1 (with saveload-draft-schema)
 - Source: design/agent-reports/review-saveload-spec-r1.md M-7
 - Owed: A draft whose schema number this build does not know, or whose network is not this build's, has no decided outcome; saveload-draft-schema names it (T14 or a new text on the wording list).
+- Closed: sweep: `slp1_draft_schema_refusals` (crates/refugium-view/tests/save_file.rs:2165) (an unknown schema or network is T14, plan D-6).
 
 ## saveload-spec-r1-m8
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-8
 - Owed: §SL-4's "no later than 2 seconds" (TRACE sl1_autosave) cannot hold on slow media (each save writes 4 MiB and two fsyncs; slow USB or a network folder); state the bound as 2 s plus the write time, or bound the media the test uses.
+- Closed: sweep: `sl1_autosave` (crates/mr-gui/tests/save_load_behaviour.rs:390) (SL-E18 states the 2 s bound for saves under 1 s; SPEC_gui_save_load_v0.md SL-15).
 
 ## saveload-spec-r1-m9
 
@@ -3572,18 +3579,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m10
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-10
 - Owed: The header "Save" shares its accessible name with the kit-notes dialog's and the Save dialog's "Save"; create_round_behaviour.rs `press` takes the first button by label, so create_print_button's `press(&app, "Save")` may hit the header Save. Disambiguate (test helper or names) and give that test's §SL-17 row the reason.
+- Closed: sweep: `slp1_gui_save_label_disambiguated` (crates/mr-gui/tests/save_load_behaviour.rs:599).
 
 ## saveload-spec-r1-m12
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phases 1, 2 and 5
 - Source: design/agent-reports/review-saveload-spec-r1.md M-12
 - Owed: §SL-18 item 2 folds SL-E11 (its phase-5 clause) and SL-E9 (phase 2's last-save-path) with phase 1, before that behaviour exists; split those errata by clause and fold each with the phase that makes it true.
+- Closed: sweep: errata are folded by clause, plan D-12 (design/PLAN_gui_save_load_v0.md L256-L257) and the ERRATA lines (SL-E9 P1d,P2; SL-E11 P1d,P5; SL-E14 P4).
 
 ## saveload-spec-r1-m13
 
@@ -3604,18 +3613,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m15
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-15
 - Owed: Decided rules with no TRACE row: T4 and T9 disabled, T10, T21 (Full), "the highest step below it", app-data folder creation, T20 by a missing file or a wrong size. Add a row for each.
+- Closed: sweep: rows exist for T4 and T9 (`slp1_save_dialog_gating` (crates/refugium-view/tests/save_file.rs:2232), `slp1_open_dialog_gating` (crates/refugium-view/tests/save_file.rs:2311)), T10 and T21 (`slp1_full_t21` (crates/refugium-view/tests/save_file.rs:883)), the highest step below (`slp1_highest_step_below` (crates/refugium-view/tests/save_file.rs:2898)), folder creation (`slp1_folder_creation` (crates/refugium-view/tests/save_file.rs:2633)) and T20 by missing file or size (`slp1_t20_missing_or_size` (crates/refugium-view/tests/save_file.rs:2587)).
 
 ## saveload-spec-r1-m16
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-16
 - Owed: §SL-2 "Opening" has no size check before reading the whole file, so a multi-GB file picked by mistake is read into memory before T13; check the size (4,194,336 bytes) first.
+- Closed: sweep: `slp1_open_size_check_first` (crates/refugium-view/tests/save_file.rs:757).
 
 ## saveload-spec-r1-n2
 
@@ -3636,10 +3647,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r2-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r2.md M-3
 - Owed: T6b's reserved-name check (§SL-4, the Save dialog's check 2) compares the path as typed and with case, so `Last-Save-Path` on a case-insensitive file system (macOS, Windows), a roundabout path such as `<app-data>/../<app-data>/last-save-path`, a symlinked app-data folder, or a Windows name with a trailing dot or space reaches a reserved file. State that names are compared without case and paths after resolving the folder (trailing dots and spaces stripped on Windows), and add those cases to sl1_reserved_name_refused.
+- Closed: sweep: `sl1_reserved_name_refused` (crates/refugium-view/tests/save_file.rs:1710) (names compared without case, folder resolved; SL-E18).
 
 ## saveload-spec-r2-m4
 
@@ -3669,10 +3681,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r3-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r3.md M-1
 - Owed: §SL-7's "Changed" check compares only presence, size and salt, so a same-salt older or newer copy of the open file (a sync service, a backup restore) is overwritten by the next autosave with no notice; the lock is per computer. Hardening: also compare slot 0's body nonce with the one this window last read or wrote, and show T20 when it differs; add the case to TRACE sl1_file_changed.
+- Closed: sweep: `sl1_file_changed` (crates/refugium-view/tests/save_file.rs:1842) (cases salt and nonce; SL-E18).
 
 ## saveload-spec-r3-m3
 
@@ -3697,6 +3710,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md M-6
 - Owed: Rules with no TRACE row that saveload-spec-r1-m15 does not list: T14 (a file holding no Create draft), and phase 3's list for a file holding an item of a kind this build does not know (shown, hidden or refused: no rule yet). Write the unknown-kind rule, then add a row for each.
+- P1 part closed (sweep): `slp1_t14_no_create_draft` (crates/refugium-view/tests/save_file.rs:2366); the unknown-kind list rule (SL-E17, row slp3_unopenable_items_hidden) closes in P3's GREEN.
 
 ## saveload-spec-r3-m7
 
@@ -3705,38 +3719,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
 - Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
+- P1 part closed (sweep): the START and MINT_PAGE Save constants (P1c); MINT_PAGE gaining Close (CONST w38_xvfb MINT_PAGE P3) closes in P3's GREEN.
 
 ## saveload-plan-r1-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-1
 - Owed: The fold's open flag, graded Minor: SL-18 item 2's parenthetical (spec :606) omits SL-E16 (P1d) and SL-E17 (P3), and P1d step 2 (plan :241) also lists "SL-E1..SL-E13 and SL-E15" without SL-E16. Fails closed: the ERRATA/GONE/EDIT lines name it and `checker --after P1d` FAILs "EDIT SL-E16: quote absent". Fix: step 2 reads "SL-E1..SL-E13, SL-E15 and SL-E16"; the spec parenthetical gains "SL-E16 with phase 1, SL-E17 with phase 3 (already in this spec)". The spec half (SL-18 item 2) is folded by SL-E18/E19 in the plan r1 fold; the plan half (P1d step 2) remains.
+- Closed: sweep: P1d step 2 now reads "SL-E1..SL-E13, SL-E15 and SL-E16" (design/PLAN_gui_save_load_v0.md); the spec half is already in SL-18 item 2.
 
 ## saveload-plan-r1-m2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-2
 - Owed: Protocol rule 7 ("New wording is never invented") conflicts with P1d step 2: SL-E2, E3, E4, E9 (P1d clause), E11 (P1d clause), E12, E13 and E14 have a GONE line but no EDIT and no MANUAL, so the implementer writes their new SPEC_ui/plan text and no line tells the phase review to read it. Fix: mark each GONE-only erratum MANUAL as well, and add "rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words".
+- Closed: sweep: MANUAL lines added for every GONE-only erratum (SL-E2, E3, E4, E12, E13, E14, and the P1d clauses of E9 and E11) and protocol rule 7 gains "Rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-3
 - Owed: Plan :97 STOP "A stub cannot be written because an item's signature is not in Names": Names gives no function signatures at all, so read literally it fires at every RED. Fix: "Names fixes the module, type and test names; function signatures are the implementer's."
+- Closed: sweep: the STOP bullet now reads "an item's module, type or test name is not in Names (Names fixes the module, type and test names; function signatures are the implementer's)" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-4
 - Owed: The KDF_FROZEN line's format (`KDF_FROZEN m_kib=262144 passes=<3..10> lanes=1 machine=<text>`) appears only in plan-saveload-check.py:396, not in the plan; and plan :790 says "its numbers are in the KDF_FROZEN line" when the format has no timings. Fails closed (checker message). Fix: write the format into P1d step 4. The I-4 fold writes the KDF_FROZEN format into P1d step 4; what remains is the "numbers are in the KDF_FROZEN line" sentence in the gate section.
+- Closed: sweep: the KDF_FROZEN format is in P1d step 4 (design/PLAN_gui_save_load_v0.md L352) and the frozen line is at L777.
 
 ## saveload-plan-r1-m5
 
@@ -3759,66 +3778,74 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-m7
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-7
 - Owed: P1d step 2 re-points cites in the S4, S5, S6 and Preset spec files, which "What the build changes" (:35-43) does not list. Fix: list `design/SPEC_w14s2_s4_create.md`, `_s5_seeds.md`, `_s6_kits.md`, `SPEC_preset_multi_role.md` (cite lines only).
+- Closed: sweep: "What the build changes" lists the cite lines of the S4, S5, S6 and Preset spec files (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m8
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-8
 - Owed: D-14 says G-4's no-write test is unchanged, where SL-18 item 7 says it "learn[s]" the new files. The reason holds (the launcher never saves), but the plan overrides the spec with no erratum. Fix: an SL-18 item 7 erratum line, or a one-sentence note in launcher.rs naming `slp1_residual_writes_named` as the save-side proof.
+- Closed: sweep: a doc note on `assert_nothing_written` in crates/mr-gui/tests/launcher.rs names `slp1_residual_writes_named` as the save-side proof.
 
 ## saveload-plan-r1-m9
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 plan, P1d
+- Owning phase: save/load v0 build, P3 (re-owned by the sweep)
 - Source: design/agent-reports/review-plan-saveload-r1.md M-9
 - Owed: SPEC_ui at P1d gains "a folder that looks synced is warned", "a weak password is warned" (SL-E6, E7) and D-14's `last-save-path`, which are built only in P6, P7 and P2. For two to five phases the SPEC_ui states behaviour main does not have. Fix: fold those clauses with P6, P7 and P2, as D-12 does for E9, E11 and E14.
+- Note: re-owned to P3 by the sweep: it needs a spec decision (SL-E6 and SL-E7 state the synced-folder and weak-password warnings in SPEC_ui verbatim, built only in P6 and P7); moving those clauses to P6 and P7 would change the spec's errata. Not built in P3.
 
 ## saveload-plan-r1-m10
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-10
 - Owed: D-1 lets the coordinator land P1a to P1c before the freeze. A file saved on main in that window (V0 at 3 passes) does not open after the freeze raises the passes (the parameters are not in the file). Signet drafts only. Fix: "until KDF_FROZEN is set, no build of main is handed to Brian" or "P1a..P1c land behind P1d".
+- Closed: sweep: KDF_FROZEN is set (passes=11, design/PLAN_gui_save_load_v0.md) and `KdfParams::V0` holds 11 passes (crates/refugium-view/src/saveload/format.rs:76); no build of main carries the unfrozen 3 passes.
 
 ## saveload-plan-r1-m11
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 plan, P1d
+- Owning phase: save/load v0 build, P3 (re-owned by the sweep)
 - Source: design/agent-reports/review-plan-saveload-r1.md M-11
 - Owed: slp1_kdf_frozen_values reads the plan file at test time, so moving or archiving the plan breaks a production test; nothing trips "argon2 version changed in Cargo.lock" (:246). Fix: pin the frozen values in a test constant with a comment citing the plan, and add a cargo-deny/lock grep tripwire.
+- Note: re-owned to P3 by the sweep: it needs a design decision (the plan fixes that `slp1_kdf_frozen_values` reads the plan's KDF_FROZEN line; the entry asks for a pinned constant and an undefined lock tripwire instead). Not built in P3.
 
 ## saveload-plan-r1-m12
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 plan, P1b
+- Owning phase: save/load v0 build, P3 (re-owned by the sweep)
 - Source: design/agent-reports/review-plan-saveload-r1.md M-12
 - Owed: If a directory path is given to Open or Save, which text shows is undecided (T10, T13, T6 or T17). It fails closed. Conditions: a directory typed as the file name, and a picker that returns it. Fix: "a path that is a directory gives T10 (open) / T17 (save)".
+- Note: re-owned to P3 by the sweep: it needs a text decision (a directory typed as the Open path reaches T13 or T18 today by the size and read checks; the entry proposes T10 for Open and T17 for Save, and a Save onto an existing directory is already T6). Not built in P3.
 
 ## saveload-plan-r1-m13
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r1.md M-13
 - Owed: If creating `<name>.lock` fails on permission, it is undecided whether T19 or T17 shows. It fails closed. Conditions: a folder writable for the file but not for new files, and a save into it. Fix: "a lock that cannot be created gives T17".
+- Closed: sweep: decided by the spec: SL-7 "Lock failed" gives T19 for a lock that cannot be created (design/SPEC_gui_save_load_v0.md L314-L315), pinned by `slp1_t19_lock_failed` (crates/refugium-view/tests/save_file.rs:2549); the entry's suggested T17 is superseded.
 
 ## saveload-plan-r1-m14
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-14
 - Owed: A test placed inside a `mod` block gets a path-qualified name, so the FILTER `test(=name)` lists 0 and the gate fails closed. No line tells the implementer this. Fix: "row tests sit at the top level of their test file".
+- Closed: sweep: protocol rule 6 gains "Row tests sit at the top level of their test file, never inside a `mod` block" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m15
 
@@ -3832,18 +3859,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-n1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r1.md N-1
 - Owed: Rebase table :75 "T15/T16 compose `create::CLOSE_QUESTION` by name": T16 is not a composition of that text. D-9's "returns ... `create::CLOSE_QUESTION`" is the meaning.
+- Closed: sweep: the rebase-table cell now reads "`close_question` returns `create::CLOSE_QUESTION` by name (D-9); T15 and T16 are their own texts" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-n2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md N-2
 - Owed: plan-saveload-check.py:22 docstring "every spec erratum SL-E1..E15" is stale (it now compares the full set, 17).
+- Closed: sweep: the docstring in scripts/plan-saveload-check.py now reads "every spec erratum (the full set) has one".
 
 ## saveload-plan-r1-n3
 
@@ -3856,10 +3885,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-n4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1c
 - Source: design/agent-reports/review-plan-saveload-r1.md N-4
 - Owed: Row `slp1_gui_save_label_disambiguated` tests a test helper and fails at RED only because the helper is a stub (a pin, not behaviour). Row `slp1_kdf_frozen_values` is a text pin by design.
+- Closed: sweep: the pins are accepted by design (the entry says so): rows `slp1_gui_save_label_disambiguated` and `slp1_kdf_frozen_values` stay as written (design/PLAN_gui_save_load_v0.md rows L651 and L660); nothing further owed.
 
 ## preset-wording-review
 
@@ -4141,10 +4171,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r2.md M-1
 - Owed: PLAN row 494 still says "in the draft or on the plan's not-saved list"; D-5 now has a third class (derived).
+- Closed: sweep: row `slp1_draft_fields_accounted` now reads "in the draft, derived on load, or not saved (D-5 table)" (design/PLAN_gui_save_load_v0.md row).
 
 ## saveload-plan-r2-m2
 
@@ -4157,18 +4188,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r2.md M-3
 - Owed: `test-kdf = []` under `[features]` is not stated, nor which group adds each manifest line (P1a for refugium-view, P1c for mr-gui); P1a "Files" (line 213) lists only the root Cargo.toml.
+- Closed: sweep: P1a Files now names crates/refugium-view/Cargo.toml (`test-kdf = []` under `[features]`, the dev-dependency line) and P1c Files names crates/mr-gui/Cargo.toml (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r2-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r2.md M-4
 - Owed: FOLLOWUPS saveload-plan-r1-m4 "what remains" is stale: the new KDF_FROZEN line carries the minimum in ms, so plan "its numbers are in the KDF_FROZEN line" is now true.
+- Closed: sweep: the KDF_FROZEN line carries the minimum in ms (min of 5 1026 ms), so "its numbers are in the KDF_FROZEN line" is true (design/PLAN_gui_save_load_v0.md, the gate section).
 
 ## saveload-plan-r2-m5
 
@@ -4181,10 +4214,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r2.md M-6
 - Owed: The benchmark's wait, sweep and message logic is written but never run by the implementer, so a loadavg parse slip costs a controller run and an implementer resume. Fails closed.
+- Closed: sweep: the benchmark was run on the reference machine and froze KDF_FROZEN (load 0.68/1.52, design/PLAN_gui_save_load_v0.md), so its wait, sweep and message logic ran.
 
 ## saveload-plan-r3-i1
 
@@ -4207,18 +4241,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r3-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r3.md M-1
 - Owed: P1d `slp1_kdf_frozen_values` says it equals "the KDF_FROZEN line of this plan" but not how the test gets the line (include_str! of the plan path and a parse is the only way); implementer picks. Fails closed.
+- Closed: sweep: design/PLAN_gui_save_load_v0.md L147 names the include path (`concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/PLAN_gui_save_load_v0.md")`) and `slp1_kdf_frozen_values` (crates/refugium-view/tests/save_file.rs:2939) reads and parses the one line.
 
 ## saveload-plan-r3-m2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md M-2
 - Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
+- Closed: sweep: `slp1_draft_roundtrip` (crates/refugium-view/tests/save_file.rs:1938) asserts that a call made before the load gives no result (the "A call made before the load gives no result" block).
 
 ## saveload-whole-diff-r1b-m1
 

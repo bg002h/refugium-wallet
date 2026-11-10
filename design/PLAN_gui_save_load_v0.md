@@ -38,7 +38,7 @@ gains one `mod draft;` line; P1b widens the fields of four create files to `pub(
 new `ui/round/save_dialog.slint`; small hooks in `src/create_round.rs`, `ui/round/create.slint`,
 `ui/start.slint`, `ui/shell.slint`; tests), the root `Cargo.toml`, `Cargo.lock`, `deny.toml` if cargo deny
 asks, a new `fuzz/` crate outside the workspace (P1d), this repo's `design/` (SPEC_ui, the mr-gui
-implementation plan, FOLLOWUPS) and `scripts/` (the gate). **Not touched:** mnemonic-refugium (mr, mr-codec),
+implementation plan, FOLLOWUPS; and the cite lines only of `design/SPEC_w14s2_s4_create.md`, `design/SPEC_w14s2_s5_seeds.md`, `design/SPEC_w14s2_s6_kits.md` and `design/SPEC_preset_multi_role.md`) and `scripts/` (the gate). **Not touched:** mnemonic-refugium (mr, mr-codec),
 the toolkit manual (no `mr` or `md-cli` flag or printed text changes), `.github/` (this plan's own PR lists
 the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github/`).
 
@@ -160,7 +160,7 @@ Files those builds change and the phase-1 steps that touch them (diff stats: S5
 | `refugium-view/src/create/mod.rs` | yes | yes | yes (rows, gate, notices) | P1b: one line `mod draft;`, nothing else | the one line merges cleanly; if the model's fields changed, see `create/draft.rs` |
 | `refugium-view/src/create/draft.rs` (new) | | | | P1b | after any merge, the compile of its exhaustive destructuring names every new or removed model field; add it to the draft or to the not-saved list (D-5), then run `slp1_draft_fields_accounted`; an additive field keeps schema 1 (a missing key takes the default); a changed meaning bumps the schema (D-6) |
 | `refugium-view/src/create/{keys.rs,menu/people.rs,menu/plane.rs,menu/seeds.rs}` | seeds.rs | people.rs | | P1b: field visibility only (D-5) | a conflict is a visibility word: keep the other side's fields and widen each |
-| `refugium-view/src/create/texts.rs` | | yes (`KIT_TITLE_WITH_ROLE`) | yes | none in P1; the new texts live in `saveload/texts.rs`; T15/T16 compose `create::CLOSE_QUESTION` by name | no conflict |
+| `refugium-view/src/create/texts.rs` | | yes (`KIT_TITLE_WITH_ROLE`) | yes | none in P1; the new texts live in `saveload/texts.rs`; `close_question` returns `create::CLOSE_QUESTION` by name (D-9); T15 and T16 are their own texts | no conflict |
 | `mr-gui/src/create_round.rs` | yes | yes | yes (`rows()`, `install`) | P1c: the close-request hook (`on_close_requested`) and `set_close_question`, and the header callbacks | keep each hook a call into `save_load.rs`; re-find the two anchors by name, not by line |
 | `mr-gui/ui/round/create.slint` | yes | yes | yes (`CrRow`) | P1c: the close-question text property | the header Save (and P3's Close) live in `shell.slint`'s `StartFlowHeader`, not here; do not touch `CrRow` |
 | `mr-gui/ui/start.slint`, `ui/shell.slint` | | | | P1c: start.slint one button, one callback; shell.slint the header Save in `StartFlowHeader` (an `if` on a new property, a new callback) and the save line under it (a second property, the Create route binds it to `SaveLoadBridge.save-line`), set on the Create route; P3 adds Close beside it | no other build touches them |
@@ -182,7 +182,7 @@ Implementer protocol: STOP and report when:
 - A test other than the group's rows, its CHANGE lines and the earlier rows its section lists under "Earlier rows it changes" fails at a GREEN.
 - A spoken text, a refusal, an exit code or an order the spec lacks is needed (the spec's T1..T28 and
   SL-19's wording list are final; no new text is invented).
-- A stub cannot be written because an item's signature is not in "Names".
+- A stub cannot be written because an item's module, type or test name is not in "Names" (Names fixes the module, type and test names; function signatures are the implementer's).
 - `cargo deny` refuses a crate that SL-18 item 3 names.
 - A DISP line `park architect: spec fold before <G>` remains when G is due (STOP before RED).
 - A STOP of the plan author is open when its group is due (STOP-1, STOP-2 and STOP-3 are ruled: design/agent-reports/architect-saveload-plan-stops.md).
@@ -291,15 +291,15 @@ the spec delegates to the plan are marked (spec).
    gate or the CI jobs this machine cannot run (xvfb, regtest, Windows).
 6. Windows: P1a's lock and rename rows (`sl1_atomic_write`, `sl1_lock_*`) are OS-specific; a draft PR skips
    the Windows job, so run `gh workflow run ci.yml --ref <branch>` and read the Windows result before review.
-   Crypto vectors are never computed by hand: the two vector rows copy the published vectors and the test
+   Row tests sit at the top level of their test file, never inside a `mod` block (a `mod` path-qualifies the name and the FILTER lists 0). Crypto vectors are never computed by hand: the two vector rows copy the published vectors and the test
    file cites the section it copies.
-7. Never ask a commit to cite its own sha. New wording is never invented (SL-19).
+7. Never ask a commit to cite its own sha. New wording is never invented (SL-19). Rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words.
 
 ## Groups, steps and what each owes
 
 ### P1a Format, crypto, lock, atomic write (`refugium-view`, no screen)
 
-Files: new `src/saveload/{mod,format,file,texts}.rs`, `tests/save_file.rs`, root `Cargo.toml`/`Cargo.lock`.
+Files: new `src/saveload/{mod,format,file,texts}.rs`, `tests/save_file.rs`, root `Cargo.toml`/`Cargo.lock`, `crates/refugium-view/Cargo.toml` (`test-kdf = []` under `[features]` and the dev-dependency line on itself).
 Owes: SL-18 item 3 (crates), r1-m5, r1-m6, r1-m16, SL-2.
 1. RED: the 25 P1a rows (`red P1a`). The two vector rows carry the published values (VECTOR lines below).
 2. GREEN, in this order: `format` (layout constants, `KdfParams`, key derivation with NFKD, seals with the
@@ -325,7 +325,7 @@ Closes: `saveload-draft-schema` (Create part).
 Files: new `src/save_load.rs`, `ui/round/save_dialog.slint`; hooks in `src/create_round.rs`, `src/round_timers.rs`,
 `ui/round/create.slint`, `ui/start.slint`, `ui/shell.slint`; `tests/save_load_behaviour.rs`; the eight
 existing tests of "Tests that change"; `tests/w38_xvfb.rs`; goldens `shell-start` and `shell-start-narrow`;
-`ui/round/modal.slint` (new: `Modal` moved out of `create.slint`), the import line of `ui/round/send.slint`.
+`ui/round/modal.slint` (new: `Modal` moved out of `create.slint`), the import line of `ui/round/send.slint`, `crates/mr-gui/Cargo.toml` (the `refugium-view` dev-dependency with `features = ["test-kdf"]`).
 Owes: SL-5 button and refusal, the dialogs on screen, autosave timer (1 s one-shot; the spec's 2 s bound),
 close wiring, r1-m10, r3-m7.
 1. RED: the 10 P1c rows. The eight CHANGE tests are edited to their new expectations in the GREEN commit
@@ -344,7 +344,7 @@ close wiring, r1-m10, r3-m7.
 
 Owes: SL-18 items 1, 2, 4, 5, 6, 7; r1-m12.
 1. RED: `slp1_kdf_frozen_values` (fails while `KDF_FROZEN` is pending or differs).
-2. SPEC_ui and plan edits (EDIT/GONE lines below): the 10.3 pointer; errata SL-E1..SL-E13 and SL-E15 (not
+2. SPEC_ui and plan edits (EDIT/GONE lines below): the 10.3 pointer; errata SL-E1..SL-E13, SL-E15 and SL-E16 (not
    the P2, P4 and P5 clauses of E9, E14 and E11); the 10.3 residual-writes sentence (D-14). Then re-point
    the cites of the S4, S5, S6 and Preset spec gates that these edits shift, and re-run all four gates.
 3. `fuzz/` (cargo-fuzz crate, outside the workspace: root `Cargo.toml` `exclude`), target `save_body`
@@ -795,10 +795,13 @@ GONE SL-E1 design/IMPLEMENTATION_PLAN_mr_gui_v1.md The parameters are stored in 
 EDIT SL-E1 P1d design/IMPLEMENTATION_PLAN_mr_gui_v1.md The parameters are fixed per format version; a new version raises them
 ERRATA SL-E2 P1d
 GONE SL-E2 design/IMPLEMENTATION_PLAN_mr_gui_v1.md floor: zxcvbn score 3 or more and 12 characters or more
+MANUAL SL-E2 P1d
 ERRATA SL-E3 P1d
 GONE SL-E3 design/IMPLEMENTATION_PLAN_mr_gui_v1.md Encrypted profile file (Argon2id + ChaCha20-Poly1305,
+MANUAL SL-E3 P1d
 ERRATA SL-E4 P1d
 GONE SL-E4 design/IMPLEMENTATION_PLAN_mr_gui_v1.md | A5 | A0, M0d |
+MANUAL SL-E4 P1d
 ERRATA SL-E5 P1d
 GONE SL-E5 design/SPEC_ui_refugium_wallet.md is one file per profile, encrypted under a
 EDIT SL-E5 P1d design/SPEC_ui_refugium_wallet.md is kept in save files the holder names, each encrypted under a password the holder types
@@ -812,18 +815,23 @@ ERRATA SL-E8 P1d
 MANUAL SL-E8 P1d
 ERRATA SL-E9 P1d,P2
 GONE SL-E9 design/SPEC_ui_refugium_wallet.md No profile file exists (plan A5 is not this round's), so Refugium stores nothing between sessions (*pending* MD23-5) but the scan record [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly four kinds of
+MANUAL SL-E9 P1d
 MANUAL SL-E9 P2
 ERRATA SL-E10 P1d
 MANUAL SL-E10 P1d
 ERRATA SL-E11 P1d,P5
 GONE SL-E11 design/SPEC_ui_refugium_wallet.md The close question counts only a save
+MANUAL SL-E11 P1d
 MANUAL SL-E11 P5
 ERRATA SL-E12 P1d
 GONE SL-E12 design/SPEC_ui_refugium_wallet.md The start screen offers three buttons
+MANUAL SL-E12 P1d
 ERRATA SL-E13 P1d
 GONE SL-E13 design/SPEC_ui_refugium_wallet.md This round has no SeedHammer fork, Sitting image, signer transport or profile file,
+MANUAL SL-E13 P1d
 ERRATA SL-E14 P4
 GONE SL-E14 design/SPEC_ui_refugium_wallet.md and stores nothing but the scan record
+MANUAL SL-E14 P4
 ERRATA SL-E15 P1d
 MANUAL SL-E15 P1d
 ERRATA SL-E16 P1d
@@ -891,10 +899,10 @@ DISP saveload-plan-r1-m5 apply P1a the fix of review-plan-saveload-r1 M-5 (FOLLO
 DISP saveload-plan-r1-m6 apply P1a the fix of review-plan-saveload-r1 M-6 (FOLLOWUPS saveload-plan-r1-m6)
 DISP saveload-plan-r1-m7 apply P1d the fix of review-plan-saveload-r1 M-7 (FOLLOWUPS saveload-plan-r1-m7)
 DISP saveload-plan-r1-m8 apply P1d the fix of review-plan-saveload-r1 M-8 (FOLLOWUPS saveload-plan-r1-m8)
-DISP saveload-plan-r1-m9 apply P1d the fix of review-plan-saveload-r1 M-9 (FOLLOWUPS saveload-plan-r1-m9)
+DISP saveload-plan-r1-m9 apply P3 re-owned by the sweep: the fix of review-plan-saveload-r1 M-9 (FOLLOWUPS saveload-plan-r1-m9)
 DISP saveload-plan-r1-m10 apply P1d the fix of review-plan-saveload-r1 M-10 (FOLLOWUPS saveload-plan-r1-m10)
-DISP saveload-plan-r1-m11 apply P1d the fix of review-plan-saveload-r1 M-11 (FOLLOWUPS saveload-plan-r1-m11)
-DISP saveload-plan-r1-m12 apply P1b the fix of review-plan-saveload-r1 M-12 (FOLLOWUPS saveload-plan-r1-m12)
+DISP saveload-plan-r1-m11 apply P3 re-owned by the sweep: the fix of review-plan-saveload-r1 M-11 (FOLLOWUPS saveload-plan-r1-m11)
+DISP saveload-plan-r1-m12 apply P3 re-owned by the sweep: the fix of review-plan-saveload-r1 M-12 (FOLLOWUPS saveload-plan-r1-m12)
 DISP saveload-plan-r1-m13 apply P1b the fix of review-plan-saveload-r1 M-13 (FOLLOWUPS saveload-plan-r1-m13)
 DISP saveload-plan-r1-m14 apply P1a the fix of review-plan-saveload-r1 M-14 (FOLLOWUPS saveload-plan-r1-m14)
 DISP saveload-plan-r1-m15 apply P1a the fix of review-plan-saveload-r1 M-15 (FOLLOWUPS saveload-plan-r1-m15)
