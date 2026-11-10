@@ -545,6 +545,8 @@ pub struct SaveSession {
     list_message: Option<String>,
     /// The save line shows a failed Close's text.
     close_failed: bool,
+    /// The draft of the last save that failed: autosave tries again only at the next change (SL-7).
+    tried: Option<Vec<u8>>,
 }
 
 impl Default for SaveSession {
@@ -568,6 +570,7 @@ impl SaveSession {
             list: None,
             list_message: None,
             close_failed: false,
+            tried: None,
         }
     }
 
@@ -585,6 +588,7 @@ impl SaveSession {
         self.list = None;
         self.list_message = None;
         self.close_failed = false;
+        self.tried = None;
     }
 
     /// Whether a file is open (true while a save runs).
@@ -621,6 +625,12 @@ impl SaveSession {
     /// Whether `draft` is not yet written.
     pub fn is_due(&self, draft: &[u8]) -> bool {
         self.is_open() && self.last_written.as_deref() != Some(draft)
+    }
+
+    /// Whether the autosave should save `draft`: it is due and is not the draft
+    /// whose save last failed (SL-7: autosave tries again at the next change).
+    pub fn autosave_due(&self, draft: &[u8]) -> bool {
+        self.is_due(draft) && self.tried.as_deref() != Some(draft)
     }
 
     /// Start a save; `None` with no open file or while a save runs. With a
@@ -670,6 +680,7 @@ impl SaveSession {
                     self.item = Some(id);
                     self.last_written = Some(draft);
                     self.last_error = None;
+                    self.tried = None;
                 }
                 self.file = Some(file);
                 return;
@@ -699,6 +710,7 @@ impl SaveSession {
             self.list_message = Some(failure);
         } else {
             self.last_error = Some(failure);
+            self.tried = Some(draft);
         }
         self.file = Some(file);
     }
@@ -789,6 +801,9 @@ impl SaveSession {
 
     /// T22 filled with row `index`'s name; `None` for a row without Delete.
     pub fn delete_question(&self, index: usize) -> Option<String> {
+        if self.running {
+            return None;
+        }
         let row = self.list.as_ref()?.get(index)?;
         row.deletable.then(|| fill(T22, &[("name", &row.name)]))
     }
@@ -810,6 +825,9 @@ impl SaveSession {
 
     /// The list's Go back: as [`SaveSession::close`].
     pub fn list_go_back(&mut self) {
+        if self.running {
+            return;
+        }
         self.close();
     }
 
@@ -839,12 +857,16 @@ impl SaveSession {
     pub fn finish_close(&mut self, done: SaveDone, create: &mut CreateModel) -> bool {
         let wrote = done.result.is_ok();
         self.finish_save(done);
-        if wrote {
-            self.end_item(create);
-        } else {
+        if !wrote {
             self.close_failed = self.file.is_some();
+            return false;
         }
-        wrote
+        if self.is_due(&create.to_draft()) {
+            // Create changed while the save ran: the caller runs Close again.
+            return false;
+        }
+        self.end_item(create);
+        true
     }
 
     /// The save line shows a failed Close's text: "Close without saving" shows.
@@ -855,6 +877,9 @@ impl SaveSession {
     /// "Close without saving": the item ends as for Close, nothing is written,
     /// the file and its lock stay.
     pub fn close_without_saving(&mut self, create: &mut CreateModel) {
+        if !self.close_failed || self.running {
+            return;
+        }
         self.end_item(create);
     }
 
@@ -865,6 +890,7 @@ impl SaveSession {
         self.last_written = Some(create.to_draft());
         self.last_error = None;
         self.close_failed = false;
+        self.tried = None;
     }
 }
 

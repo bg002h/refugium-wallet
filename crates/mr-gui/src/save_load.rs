@@ -304,7 +304,7 @@ pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
     }
     // The first due change starts the timer; changes after it wait for it.
     let draft = ctl.model.to_draft();
-    if ctl.save.session.is_due(&draft) && !ctl.save.saving && !ctl.save.timer.running() {
+    if ctl.save.session.autosave_due(&draft) && !ctl.save.saving && !ctl.save.timer.running() {
         let (w, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
         ctl.save.timer.start(move || {
             autosave(&w, &weak_ctl);
@@ -337,7 +337,15 @@ fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
     let (Some(app), Some(c)) = (w.upgrade(), c.upgrade()) else {
         return;
     };
-    start_save(&app, &c);
+    // A timer armed before a failed save does not retry the same draft (SL-7).
+    let due = {
+        let ctl = c.borrow();
+        ctl.save.session.autosave_due(&ctl.model.to_draft())
+    };
+    if due && start_save(&app, &c) {
+        // The bridge drops "Close without saving" as the save starts (SL-E24).
+        refresh(&app, &c);
+    }
 }
 
 /// Start a later save of the current draft, unless one runs or no file is
@@ -630,6 +638,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
             JobDone::Close(done) => {
                 closed = ctl.save.session.finish_close(done, &mut ctl.model);
                 ctl.save.saving = false;
+                // Create changed while the Close's save ran: Close goes on with the newer draft.
+                ctl.save.closing_item = !closed
+                    && !ctl.save.session.close_failed()
+                    && ctl.save.session.is_open();
             }
         }
     }
