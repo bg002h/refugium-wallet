@@ -5048,3 +5048,94 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: rw#96 (landed 2a1dc719)
 - Source: design/agent-reports/review-ci-speed.md (Nit)
 - Owed: comments at ci.yml:340 and the header could say native-host clippy is gone deliberately; ci.yml:340 already says so.
+
+## saveload-whole-diff-p3-s1-m2
+- Tier: save/load P3 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (M-2)
+- Owed: M-2 file.rs:161-166 `SystemClock::utc_offset_secs` calls `chrono::Local.timestamp_opt`; chrono 0.4.45 panics ("No such local time", chrono offset/local/mod.rs:193) when TZ or /etc/localtime names a TZif file with a UT offset of 24 h or more. Filed, not fixed. Fails by panic, not by a wrong address; needs an unusual TZ file.
+
+## saveload-whole-diff-p3-s1-n1
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-1)
+- Owed: N-1 items.rs:42 `local_date` takes `[..10]` of a `%Y-%m-%d` string; a started time past year 9999 gives "+11476-08-" (probe `probe_s1_tz`). Only a clock set beyond 9999 reaches it.
+
+## saveload-whole-diff-p3-s1-n2
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-2)
+- Owed: N-2 model.rs:729-731: the T20 a Delete left on the start screen (`list_message`) is not cleared when "Open saved work" opens the Open dialog (no file branch), so it stays beneath the dialog and after a Cancel (read, not probed).
+
+## saveload-whole-diff-p3-s1-n3
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-3)
+- Owed: N-3 With the I-3 guard, a Delete pressed while another Delete runs does nothing and says nothing; the Delete buttons could be drawn disabled while `running` (no product text needed).
+
+## saveload-whole-diff-p3-s1-n4
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-4)
+- Owed: N-4 model.rs:729-742 `press_open` with a file open, no item, no input, while a save job holds the file (`self.file` is None): no list, no refusal, nothing shown (read, not probed; needs a job running at the press).
+
+## saveload-whole-diff-p3-s2-m1
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-1)
+- Owed: M-1 V5 is I-2; V7 (`close()` clearing `close_failed`) and V10 (`finish_save` clearing it) are redundant with the clears in `end_item` and `start()`: equivalent pairs, no test can see them alone. No action beyond recording.
+
+## saveload-whole-diff-p3-s2-m2
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-2)
+- Owed: M-2 `slp3_unopenable_items_hidden` does not kill removal of the item-kind gate (V22): its kind-9 item holds no draft record; only `slp1_open_first_create_item` kills it. Give the kind-9 item a Create draft record so the P3 row names its own behaviour.
+
+## saveload-whole-diff-p3-s2-m3
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-3)
+- Owed: M-3 V36 (`open_item` keeping `list_message`) passes in the view crate; through mr-gui it is invisible because `on_left_start` calls `leave_start`, which clears it once the list is gone. Model-level, unpinned, no user effect today.
+
+## saveload-whole-diff-p3-s2-m4
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-4)
+- Owed: M-4 Coverage TSV: the SL-16 SL-E24a row (`PLAN_gui_save_load_v0-coverage.tsv:124`) lists `slp3_close_without_saving,sl3_t8c_with_open_item,sl3_delete_draft`; the failed-Delete-on-screen halves (row stays, text above the list, T20 on the start screen) have no mr-gui unit until `slp3_gui_failed_delete` is listed on their rows. SL-9 and SL-E24 rows need the I-5 and I-6 tests added.
+
+## saveload-whole-diff-p3-s2-m5
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-5)
+- Owed: M-5 The T22 button emphasis ("Delete" amber, "Go back" default) is not reachable through the accessibility tree; G14 (emphasis swapped) survives. Pin with a Slint property read if a hook exists, else leave to the manual walk.
+
+## saveload-whole-diff-p3-s2-m6
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-6)
+- Owed: M-6 Advice lens: after a failed Delete, T20 ("... Save again to save your work in a new file.") is shown on the start screen with the list closed, and T17b ("... then save again.") above the list; neither screen has a Save control, so the instruction cannot be followed literally. Fails closed (nothing written or lost); needs two unusual conditions. Spec decision: a Delete variant of T20/T17b, or a one-line note in SL-E24a.
+
+## saveload-whole-diff-p3-s2-n1
+- Tier: save/load P3 whole-diff s2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (N-1)
+- Owed: N-1 The s2 kill tests carry an `s2_` prefix; rename to the plan's `slp3_` names and add their names to the P3 RED table. Not renamed in the fold (the brief gives the tests as printed).
+
+## saveload-whole-diff-p3-s2-n2
+- Tier: save/load P3 whole-diff s2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (N-2)
+- Owed: N-2 V32 (delete while a job runs) and V34 (T28 gate ignoring file open) are equivalent in P3: `start()` takes the file, and only `header_close` calls `close_card_question`, which the shell shows only with a file open.
