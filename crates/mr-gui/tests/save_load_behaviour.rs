@@ -913,3 +913,47 @@ fn slp6_gui_t25_on_screen() {
     assert!(path.exists(), "Save did not write the file");
     assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
 }
+
+// ---- P7: the weak-password warning (SL-13) ----------------------------------------------
+
+#[test]
+fn slp7_gui_t26_on_screen() {
+    let dir = root("p7-t26");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    press_id(&app, "StartFlowHeader::header-save");
+    // From the dialog's opening (an empty password) T26 shows in amber, under the password
+    // fields and above T3.
+    let t26 = item(&app, texts::T26).expect("T26 is on screen at the dialog's opening");
+    assert_eq!(t26.color, app.global::<Theme>().get_amber());
+    let again = item(&app, "Password again").expect("the Password again label");
+    let t3 = item(&app, texts::T3).expect("T3 is on screen");
+    assert!(
+        again.rect.1 < t26.rect.1 && t26.rect.1 < t3.rect.1,
+        "T26 is not between the password fields and T3: {:?} {:?} {:?}",
+        again.rect,
+        t26.rect,
+        t3.rect
+    );
+    assert!(item(&app, texts::T27).is_none(), "T27 shows on Signet");
+    // A strong password hides it.
+    field(&app, "Password, hidden").set_accessible_value("QQ7#vK9!pZ2x");
+    assert!(
+        item(&app, texts::T26).is_none(),
+        "T26 shows for a strong password"
+    );
+    // A weak one shows it, and Save stays enabled and writes the file.
+    field(&app, "Password, hidden").set_accessible_value("abcd1234");
+    field(&app, "Password again, hidden").set_accessible_value("abcd1234");
+    assert!(
+        item(&app, texts::T26).is_some(),
+        "T26 is hidden for a weak password"
+    );
+    let path = dir.join("home").join("weak.dat");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(path.exists(), "Save did not write the file");
+    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+}

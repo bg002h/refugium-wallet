@@ -12,7 +12,7 @@ use super::format::{KIND_CREATE_DRAFT, Password, Record};
 use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18, T19,
-    T20, T21, T25, fill,
+    T20, T21, T25, T26, T27, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
 use crate::restore::scan_record::{ConfigOs, config_dir};
@@ -200,6 +200,15 @@ fn names_sync_service(piece: &str) -> bool {
             .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
 }
 
+// ---- the weak-password warning (SL-13, SL-E26) ----------------------------------
+
+/// Whether `password`, as typed, is weak (SL-13): shorter than 12 Unicode scalar values, or a
+/// zxcvbn score below 3 with no user inputs.
+pub fn weak_password(password: &str) -> bool {
+    let _ = password;
+    unimplemented!("P7")
+}
+
 // ---- the Save dialog -----------------------------------------------------------
 
 /// The Save dialog (SL-4 "The first Save").
@@ -275,6 +284,12 @@ impl SaveDialog {
     /// T25 filled with the synced component of "Save to", or `None` (SL-12). It blocks nothing.
     pub fn synced_warning(&self) -> Option<String> {
         synced_component(&self.path).map(|c| fill(T25, &[("component", c)]))
+    }
+
+    /// T26 on Signet, else T27, while "Password" is weak (SL-13, SL-E26); it blocks nothing.
+    pub fn weak_warning(&self, network: mr_codec::api::Network) -> Option<&'static str> {
+        let _ = (&self.password, network);
+        unimplemented!("P7")
     }
 
     /// Whether a create job runs (T7, buttons disabled).

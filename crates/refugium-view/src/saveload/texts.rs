@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
 //! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21, T17b,
-//! T29 and T25 are here (T3 is shown by the dialog's view).
+//! T29 and T25 to T27 are here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -58,6 +58,11 @@ pub const T29: &str = "This is the open save file. Choose another name.";
 /// the piece that names the service.
 pub const T25: &str =
     "This folder looks synced (<component>): a copy of the file may leave this computer.";
+/// T26: a weak password on Signet (SL-13).
+pub const T26: &str =
+    "This password is weak. That is fine for testing on Signet; on mainnet, choose a stronger one.";
+/// T27: a weak password on every other network (SL-13, SL-E26).
+pub const T27: &str = "This password is weak: anyone with a copy of this file can guess passwords on their own computer, offline and without limit.";
 
 /// `text` with each `<name>` of `pairs` replaced by its value.
 pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {

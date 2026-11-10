@@ -3405,6 +3405,8 @@ fn slp1_texts_match_spec() {
         ("T21", T21),
         ("T29", T29),
         ("T25", T25),
+        ("T26", T26),
+        ("T27", T27),
     ];
     for (id, code) in all {
         let key = format!("{id} \"");
@@ -4049,4 +4051,84 @@ fn slp6_sync_component_list() {
     // An empty path gives none.
     assert_eq!(synced_component(""), None);
     assert_eq!(synced_component("/"), None);
+}
+
+// ---- P7: the weak-password warning (SL-13, SL-E26) ---------------------------------
+
+#[test]
+fn sl7_weak_password() {
+    use mr_codec::api::Network;
+    let dir = scratch("p7-weak");
+    let svc = std_p1b(&dir);
+    let path = dir.join("weak.dat");
+    // An empty "Password" is weak from the dialog's opening.
+    let mut d = SaveDialog::new(&svc);
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    // An 8-character password shows T26 and saves.
+    d.set_path(&text_of(&path));
+    d.set_password("abcd1234");
+    d.set_again("abcd1234");
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert!(d.save_enabled());
+    assert_eq!(d.save_reason(), None);
+    let job = d.press_save(&svc, vec![3; 9]).expect("the checks pass");
+    let mut session = SaveSession::new();
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    assert!(path.exists(), "a weak password saved no file");
+    session.close();
+    // "Password again" is not checked, and a message does not hide the warning.
+    let mut m = SaveDialog::new(&svc);
+    m.set_path(&text_of(&path));
+    m.set_password("abcd1234");
+    m.set_again("QQ7#vK9!pZ2x");
+    assert_eq!(m.weak_warning(Network::Signet), Some(texts::T26));
+    m.set_password("QQ7#vK9!pZ2x");
+    m.set_again("abcd1234");
+    assert_eq!(
+        m.weak_warning(Network::Signet),
+        None,
+        "Password again was checked"
+    );
+    m.set_password("abcd1234");
+    assert!(m.press_save(&svc, vec![4; 9]).is_none());
+    assert_eq!(m.message(), Some(texts::T6), "the file exists");
+    m.set_password("abcd1234");
+    assert_eq!(m.weak_warning(Network::Signet), Some(texts::T26));
+    // A strong password shows nothing, on every network.
+    m.set_password("QQ7#vK9!pZ2x");
+    for n in Network::ALL {
+        assert_eq!(m.weak_warning(n), None, "{n:?}");
+    }
+}
+
+#[test]
+fn slp7_weak_rule() {
+    use mr_codec::api::Network;
+    use refugium_view::saveload::model::weak_password;
+    // Length counts Unicode scalar values of the text as typed (SL-E26): 11 scalars in 12
+    // bytes (zxcvbn score 4) is weak; 12 scalars (score 4) is not. NFKD would make the first 12.
+    assert!(weak_password("\u{e9}Q7#vK9!pZ2"));
+    assert!("\u{e9}Q7#vK9!pZ2".len() == 12 && "\u{e9}Q7#vK9!pZ2".chars().count() == 11);
+    assert!(!weak_password("QQ7#vK9!pZ2x"));
+    // A pair straddling zxcvbn score 3 (D-11), both 12 scalars, found at build with zxcvbn 3.1.1:
+    // `correcthorse` scores 2 and `horsestaple9` scores 3.
+    assert_eq!("correcthorse".chars().count(), 12);
+    assert_eq!("horsestaple9".chars().count(), 12);
+    assert!(weak_password("correcthorse"));
+    assert!(!weak_password("horsestaple9"));
+    // Empty is weak.
+    assert!(weak_password(""));
+    // T26 on Signet; T27 on mainnet, testnet and regtest.
+    let dir = scratch("p7-rule");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    d.set_password("correcthorse");
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    for n in [Network::Main, Network::Testnet, Network::Regtest] {
+        assert_eq!(d.weak_warning(n), Some(texts::T27), "{n:?}");
+    }
+    d.set_password("horsestaple9");
+    for n in Network::ALL {
+        assert_eq!(d.weak_warning(n), None, "{n:?}");
+    }
 }
