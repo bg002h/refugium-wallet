@@ -150,6 +150,97 @@ Compile-checked: these signatures built as stubs with `cargo check -p refugium-v
   `slp1_kdf_benchmark` is `#[test] #[ignore] #[cfg(target_os = "linux")]` in `tests/kdf_benchmark.rs`; its unlock is
   `OpenFile::open` of a file `OpenFile::create` made, both with `SaveServices::production()` whose `kdf` is set to the passes under test.
 
+### Names for P3 (architect-saveload-p3-names)
+
+Scope as for P1b to P1d: private and `pub(crate)` items no row calls are the implementer's; a row that needs
+an item this list lacks is a STOP. Compile-checked at 380d31a: the refugium-view signatures as stubs
+(`cargo check -p refugium-view --tests`), the Slint names by a stub test that finds each element id.
+
+- **Local time** (`saveload::file`): `trait Clock` gains the provided method
+  `fn utc_offset_secs(&self, at_secs: u64) -> i32 { 0 }` (seconds east of UTC in force at Unix second
+  `at_secs`, so a summer date reads its own offset). `SystemClock` overrides it with
+  `chrono::Local.timestamp_opt(at, 0).single()` and `offset().local_minus_utc()` (0 when `at_secs` is out of
+  range). refugium-view's `[dependencies]` gain `chrono = { version = "0.4.45", default-features = false,
+  features = ["clock"] }` (already in Cargo.lock through slint and mr-gui: no new crate). Every date or time P3
+  shows or stores is `at + utc_offset_secs(at)` for its instant `at`, as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`;
+  rows inject the offset with a test `Clock`.
+- **Format and file**: `format::KIND_NAME: u16 = 0x0003` (tier 1, UTF-8); `file::KNOWN_KINDS` becomes
+  `&[KIND_CREATE_DRAFT, KIND_NAME]`. `OpenFile` gains
+  `pub fn add_item(&mut self, kind: u8, records: &[Record]) -> Result<[u8; 16], SaveError>` (appends a new
+  item, its id from `svc.random`, saved-at the clock's) and
+  `pub fn delete_item(&mut self, item: [u8; 16]) -> Result<(), SaveError>` (removes the item and every record
+  it holds, unknown kinds too; an item not in the body is `Changed`), both with `save`'s checks and write.
+  `save` is unchanged.
+- **A Create draft item's records**: every model write (`CreateJob`, `SaveJob`) writes the draft (0x0002,
+  tier 2) then the name (0x0003, tier 1), in that order. The name is
+  `items::create_name(&items::create_entry(&draft), started)`, where `started` is the date the item's name
+  record already ends with (D-16; a name record not ending ", started " and a date is written back as it
+  is); with no name record (an item saved before P3), the local date of the item's saved-at as the file
+  holds it before this save; for a new item, the local date of now.
+- **`saveload::items`** (new, all `pub`): `struct ItemRow { id: [u8; 16], name: String, kind: &'static str,
+  step: Option<String>, last_saved: String, deletable: bool }` (`#[derive(Clone, Debug, PartialEq, Eq)]`,
+  `pub` fields: `kind` "Create draft", "Restore draft" or "Finished setup"; `step` a draft's
+  "Step <n>: <title>"; `last_saved` "Last saved YYYY-MM-DD HH:MM"; `deletable` true for a draft);
+  `fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow>` (the items this build opens, in file order: at
+  P3 an item of item kind 1 holding a 0x0002 record that `from_draft` loads; a missing name is made as
+  above); `fn create_entry(draft: &[u8]) -> String` ("Build my own" for entry `build_my_own`; for a chosen
+  preset its card's title, `create::cards::preset_card(p, _)`'s `title`, " (taproot)" included; else
+  "Create draft"); `fn create_name(entry: &str, started: &str) -> String`,
+  `fn restore_name(started: &str) -> String` and `fn setup_name(set_id: &str) -> String` (SL-9's three
+  forms; `started` is `YYYY-MM-DD`).
+- **`saveload::model`** (all `pub`; every P1 signature is unchanged):
+  - `OpenDialog::finish`: one listed item loads into Create as today; two or more give `true` with the file
+    the session's, no item open, Create untouched and `session.list()` `Some` (the caller shows the list,
+    not Create); none gives T14 as today.
+  - `SaveSession::press_open`: no file open: as today (T8 when `create.has_input()`); a file open and an
+    item open or `create.has_input()`: `None` and `open_refusal()` `Some(T8C)`; a file open and neither:
+    `None`, no text, and `list()` `Some` (no password asked).
+  - `enum Closing { Ended, Save(SaveJob) }`.
+  - `SaveSession` gains `fn item_open(&self) -> bool`; `fn list(&self) -> Option<&[ItemRow]>` (`Some` while
+    the list shows); `fn open_item(&mut self, index: usize, create: &mut CreateModel) -> bool` (`true`: row
+    `index`'s draft is in Create, its item open, the list gone);
+    `fn delete_question(&self, index: usize) -> Option<String>` (T22 filled with the row's name; `None` for
+    a row without Delete); `fn delete_item(&mut self, index: usize) -> Option<SaveJob>` (T22's Delete;
+    `None` while a save runs or for a row without Delete; the job runs `OpenFile::delete_item` and its
+    result goes to `finish_save`, after which `list()` is still `Some` and lacks the row);
+    `fn list_go_back(&mut self)` (the list's Go back: as `close`);
+    `fn press_close(&mut self, create: &mut CreateModel) -> Closing` (nothing due: the item ends, Create is
+    reset to a fresh start, `Ended`; else `Save(job)`; the caller first ends a running save, as for
+    `close`); `fn finish_close(&mut self, done: SaveDone, create: &mut CreateModel) -> bool` (`true`: written,
+    and the item ended as `Ended`; `false`: the save line holds the failure and Create is unchanged);
+    `fn close_failed(&self) -> bool` (the save line shows a failed Close's text; any later `begin_save`,
+    the item's end, `list_go_back` and a T20 clear it); `fn close_without_saving(&mut self, create: &mut
+    CreateModel)` (ends the item as `Ended`, writes nothing, keeps the file and its lock).
+  - With a file open and no item, `begin_save` gives a job that runs `add_item(1, ..)`; its `finish_save`
+    makes the new item the open one.
+  - `fn close_card_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str>`:
+    `Some(T28)` when Close would end Create while it shows a Minted card neither saved as a text file nor
+    held in the open file's kit notes (P3, P4); the caller asks it before `press_close`, and T28's "Close"
+    runs `press_close`.
+- **Texts** (`saveload::texts`): `T8C`, `T22` (its `<name>` filled by `fill`) and `T28`, in the spec's
+  words. "Close" and "Close without saving" are Slint button literals, as "Save" is: no texts.rs constant.
+- **mr-gui**: `SaveLoadBridge` gains `in property <bool> file-open`, `in property <bool> close-failed`,
+  `callback header-close()`, `callback close-without-saving()`, `in property <string> close-card-question`
+  (empty: not asked), `callback close-card-close()`, `callback close-card-back()`,
+  `in property <bool> list-open`, `in property <[SlItemRow]> list-rows`, `callback list-open-item(int)`,
+  `callback list-delete(int)`, `callback list-go-back()`, `in property <string> delete-question` (empty: not
+  asked), `callback delete-confirm()`, `callback delete-cancel()`. `save_dialog.slint` exports
+  `struct SlItemRow { name: string, kind: string, step: string, last-saved: string, deletable: bool }`
+  (`step` "" for none), re-exported in `ui/app.slint` beside `SaveLoadBridge`. `StartFlowHeader` gains
+  `in property <bool> close-shown`, `callback close()`, `in property <bool> close-without-saving-shown` and
+  `callback close-without-saving()`, which the Create route wires to `file-open`, `header-close`,
+  `close-failed` and `close-without-saving`. `AppWindow` shows, after `SlOpenDialog`: `SlItemList`
+  (`if list-open`; a `Modal` over the start screen, not a route), `SlDeleteQuestion`
+  (`if delete-question != ""`) and `SlCloseCardQuestion` (`if close-card-question != ""`). Element ids:
+  `StartFlowHeader::header-close` (right of `header-save`), `StartFlowHeader::close-without-saving` (in the
+  save line's row, after its text), `SlItemList::item-open` and `SlItemList::item-delete` (one per row:
+  rows press the i-th through `ElementHandle::find_by_element_id(..).nth(i)`, not `press_id`),
+  `SlItemList::list-go-back`, `SlDeleteQuestion::delete-confirm`, `SlDeleteQuestion::delete-go-back`,
+  `SlCloseCardQuestion::close-card-close`, `SlCloseCardQuestion::close-card-go-back`, and
+  `CloseQuestion::close-now` on the window close question's "Close" (`ui/round/create.slint`), whose label
+  the header Close now shares.
+- **Fixture**: `sl3_t8c_with_open_item`'s "a file and no open item" case uses a file of two Create drafts.
+
 ## Rebase over S5, S6 and Preset
 
 Files those builds change and the phase-1 steps that touch them (diff stats: S5
@@ -362,15 +453,22 @@ missing file falls back to SL-3's start. Settled by architect-saveload-p2-stops:
 ### P3 Item list, Close, Delete
 
 STOP-2 is ruled (SL-E17, D-15, D-16). Files: `src/saveload/items.rs`, the list screen slint, Close in the header,
-T8c, T22, T28. Owes SL-9, r1-m14, r1-n2 (via STOP-2), r2-m6 (Brian 2026-11-09: "Close without saving", SL-E24).
-RED 18 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
+T8c, T22, T28. Owes SL-9, r1-m14, r1-n2 (via STOP-2), r2-m6 (Brian 2026-11-09: "Close without saving", SL-E24), and Brian's two rulings of 2026-11-09 (SL-E24a: the one-row list from "Open saved work"; a failed Delete keeps its row, shows its text above the list, and a T20 closes the list).
+RED 17 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
 records, the list, Delete, Close (writes a due save first; on failure ends nothing and the save line gains "Close without saving"), T8c in place of T8.
+`sl3_no_delete_finished` is `sl4_no_delete_finished` in P4: no list shows a finished setup before P4 (SL-E17).
+Earlier rows it changes: `sl1_open_refused_with_work` (its last two asserts read `texts::T8C`, "no T8c with
+an open file"), `slp1_open_refusal_rules` (with a file open, `Some(texts::T8C)`), `sl1_close_due_save` (the
+close question's Close is `press_id(&app, "CloseQuestion::close-now")`), `sl1_save_any_step` (two records:
+the draft, then `Record { kind: KIND_NAME, tier: 1, data: b"Owner and heir, started 1970-01-01".to_vec() }`),
+`slp1_open_first_create_item` and `slp1_open_saves_to_opened_item` (`items[1].records` is the edited draft's
+record, then that same name record).
 
 ### P4 Restore draft
 
 Files: `src/restore/` (a `to_draft`/`from_draft` pair beside `RestoreModel`, same pattern as Create's), the
 header controls on Restore's screens. Owes SL-10, SL-E14, D-10, `saveload-draft-schema` (Restore part).
-RED 10 rows; GREEN: records 0x0004 to 0x0008, one open item rule, finished Restore, read-only finished
+RED 11 rows; GREEN: records 0x0004 to 0x0008, one open item rule, finished Restore, read-only finished
 setup, T8b, the close question's Restore form (r1-m13 wording parked).
 
 ### P5 Mint replaces the draft
@@ -489,7 +587,6 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `sl3_list` | view | save_file | P3 |
 | `sl3_one_item_direct` | view | save_file | P3 |
 | `sl3_delete_draft` | view | save_file | P3 |
-| `sl3_no_delete_finished` | view | save_file | P3 |
 | `sl3_close_save_fails` | view | save_file | P3 |
 | `sl3_t8c_with_open_item` | gui | save_load_behaviour | P3 |
 | `sl3_close_new_item` | gui | save_load_behaviour | P3 |
@@ -511,6 +608,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `sl4_open_refused_restore_input` | gui | save_load_behaviour | P4 |
 | `sl4_finished_setup_read_only` | view | save_file | P4 |
 | `sl4_finished_setup_name` | view | save_file | P4 |
+| `sl4_no_delete_finished` | view | save_file | P4 |
 | `slp4_restore_kinds_tiers` | view | save_file | P4 |
 | `slp4_restore_draft_public_only` | view | save_file | P4 |
 | `slp4_gui_restore_save` | gui | save_load_behaviour | P4 |
@@ -540,9 +638,9 @@ FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl
 FILTER P1d view save_file slp1_kdf_frozen_values
 FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_dialog_ignores_last
 FILTER P2 gui save_load_behaviour slp2_gui_open_field
-FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_no_delete_finished sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry
+FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry
 FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button slp3_close_without_saving
-FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name slp4_restore_kinds_tiers slp4_restore_draft_public_only
+FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name sl4_no_delete_finished slp4_restore_kinds_tiers slp4_restore_draft_public_only
 FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
 FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
 FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
@@ -676,21 +774,20 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl3_list` | SL-14 row | a list missing the kind or the saved step |
 | `sl3_one_item_direct` | SL-14 row | a one-row list |
 | `sl3_delete_draft` | SL-14 row | a delete without T22, or with records left |
-| `sl3_no_delete_finished` | SL-14 row | Delete on a finished setup |
 | `sl3_close_save_fails` | SL-14 row | Close that ends the item after a failed write |
 | `sl3_t8c_with_open_item` | SL-14 row | T8 where T8c belongs, or a list over an open item |
 | `sl3_close_new_item` | SL-14 row | a new item that needs a dialog or password |
 | `sl3_close_card_question` | SL-14 row | Close that drops a Minted card without T28 (P3, P4); T28 asked from P5 |
 | `slp3_save_keeps_other_items` | A save with an open item rewrites only that item's records; two other items' records, known and unknown kinds, are byte-identical (r1-m14) | a save that rewrites the whole body from the open item |
 | `slp3_item_names` | Names are made as SL-9 says: entry and ", started YYYY-MM-DD", "Restore, started ...", "Setup " and 8 characters of the set id; 0x0003 holds them (tier 1) | a name asked or not stored |
-| `slp3_name_made_at_list` | An item with no name record gets one made when the list is shown and written at its next save | a nameless row |
+| `slp3_name_made_at_list` | An item with no name record gets one made when the list is shown and written at its next save, its date the local date of the item's saved-at before that save | a nameless row |
 | `slp3_list_local_time` | Last saved reads YYYY-MM-DD HH:MM in the injected zone (+0 and +5:30 cases) | UTC shown |
 | `slp3_unopenable_items_hidden` | A Create draft and an item of item kind 9 open the draft directly, no list; two Create drafts and a kind-9 item list two rows; only kind-9 items give T14 and no file open; a save keeps the kind-9 item's records byte-identical | a row or a count for an item this build cannot open, or that item dropped at save |
 | `slp3_empty_list_after_last_delete` | Deleting the only listed draft leaves the list with no rows and Go back, and the file open; after Go back, opening the file gives T14 | a list that closes itself, a row left, or the file deleted |
-| `slp3_name_follows_entry` | A draft first saved 2026-11-07 with Build my own reads "Build my own, started 2026-11-07"; after choose_preset(P) and a save it reads "<P>, started 2026-11-07"; a draft saved with no preset reads "Create draft, started <date>"; a name not ending ", started YYYY-MM-DD" is unchanged by a save | a stale entry in the name, a changed date, or a name made from nothing |
+| `slp3_name_follows_entry` | A draft first saved 2026-11-07 with Build my own reads "Build my own, started 2026-11-07"; after choose_preset("owner-heir") and a save it reads "Owner and heir, started 2026-11-07" (the card's title); a draft saved with no preset reads "Create draft, started <date>"; a name not ending ", started YYYY-MM-DD" is unchanged by a save | a stale entry in the name, a changed date, or a name made from nothing |
 | `slp3_gui_list_screen` | The list screen shows rows with Open, Delete only on drafts, and Go back that closes the file | a list the keyboard cannot reach |
 | `slp3_gui_close_button` | With a file open the header shows Close right of Save | Close shown with no file |
-| `slp3_close_without_saving` | In a read-only folder (the write fails), with a file open: an edit, then Close shows T17 in the save line and the button "Close without saving", and Create stays; the button is not shown before Close, nor after a later autosave fails; pressing it ends the item (start screen, no close question), the lock is still held, "Open saved work" shows the list or the item without asking the password, and the file's bytes are unchanged; a Close that succeeds shows no button | Close that dead-ends on a failing write, a button that saves or writes anything, a button that stays after the item ended or a later save, or a second confirmation |
+| `slp3_close_without_saving` | In a read-only folder (the write fails), with a file open: an edit, then Close shows T17 in the save line and the button "Close without saving", and Create stays; the button is not shown before Close, nor after a later autosave fails; pressing it ends the item (start screen, no close question), the lock is still held, "Open saved work" shows the list (one row, SL-E24a) without asking the password, and the file's bytes are unchanged; a Close that succeeds shows no button | Close that dead-ends on a failing write, a button that saves or writes anything, a button that stays after the item ended or a later save, or a second confirmation |
 
 **P4**
 
@@ -703,6 +800,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl4_open_refused_restore_input` | SL-14 row | Open saved work allowed over Restore input |
 | `sl4_finished_setup_read_only` | SL-14 row | an edit written into the finished setup |
 | `sl4_finished_setup_name` | SL-14 row | a name from the draft's start date |
+| `sl4_no_delete_finished` | SL-14 row | Delete on a finished setup |
 | `slp4_restore_kinds_tiers` | Restore records use kinds 0x0004 to 0x0008 with the tiers of SL-10, one 0x0006 per plate and one 0x0007 per seat check, UTF-8 of the entry's typed text (D-10) | a plate packed into one record |
 | `slp4_restore_draft_public_only` | No Check result and no seed word appears in a Restore draft's bytes | results saved as inputs |
 | `slp4_gui_restore_save` | Header Save and the save line on Restore's screens; step 2 to 6 each show them | Save only on Create |
