@@ -852,9 +852,10 @@ fn slp1_gui_export_refuses_open_file() {
     press(&app, "Go back");
     request_close(&app);
     settle(&app);
+    // The file holds the Minted card (SL-11), so Close asks nothing and the window closes.
     assert!(
-        app.window().is_visible()
-            && has_label(&app, create::CLOSE_QUESTION)
+        !app.window().is_visible()
+            && !has_label(&app, create::CLOSE_QUESTION)
             && !has_label(&app, texts::T15)
             && !has_label(&app, texts::T16),
         "the close question changed"
@@ -1739,7 +1740,7 @@ fn assert_finished_setup(item: &Item) {
     for kind in [4u16, 5, 9] {
         assert!(!text_of(item, kind).is_empty(), "kind {kind} is empty");
     }
-    assert!(text_of(item, KIND_NAME as u16).starts_with("Setup "));
+    assert!(text_of(item, KIND_NAME).starts_with("Setup "));
 }
 
 #[test]
