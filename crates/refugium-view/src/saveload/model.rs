@@ -13,7 +13,7 @@ use super::items::{self, ItemRow};
 use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8, T8C, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18,
-    T19, T20, T21, T22, T28, fill,
+    T19, T20, T21, T22, T25, T26, T27, T28, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
 use crate::restore::scan_record::{ConfigOs, config_dir};
@@ -163,6 +163,53 @@ fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
     )
 }
 
+// ---- the synced-folder warning (SL-12, SL-E25, SL-E27) ----------------------------------
+
+/// The first piece of `path`, from the left, that names a sync service (SL-12), as the path
+/// spells it; the last piece (the file name) is never checked. Reads the text only.
+pub fn synced_component(path: &str) -> Option<&str> {
+    // The text after the last separator is the file name; every piece before it is checked.
+    let folders = &path[..path.rfind(['/', '\\'])?];
+    folders
+        .split(['/', '\\'])
+        .find(|piece| names_sync_service(piece))
+}
+
+/// The folder names SL-12 and SL-E27 list, besides `OneDrive` followed by ` - `.
+const SYNC_SERVICES: [&str; 12] = [
+    "Dropbox",
+    "OneDrive",
+    "Google Drive",
+    "My Drive",
+    "iCloud Drive",
+    "Mobile Documents",
+    "CloudStorage",
+    "Nextcloud",
+    "ownCloud",
+    "pCloud Drive",
+    "MEGA",
+    "Sync",
+];
+
+/// Whether `piece`, compared as it is and without ASCII case, is a listed name or begins
+/// `OneDrive - ` (SL-12, SL-E25, SL-E27).
+fn names_sync_service(piece: &str) -> bool {
+    const PREFIX: &[u8] = b"OneDrive - ";
+    SYNC_SERVICES.iter().any(|n| piece.eq_ignore_ascii_case(n))
+        || piece
+            .as_bytes()
+            .get(..PREFIX.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
+}
+
+// ---- the weak-password warning (SL-13, SL-E26) ----------------------------------
+
+/// Whether `password`, as typed, is weak (SL-13): shorter than 12 Unicode scalar values, or a
+/// zxcvbn score below 3 with no user inputs.
+pub fn weak_password(password: &str) -> bool {
+    password.chars().count() < 12 || u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3
+}
+
 // ---- the Save dialog -----------------------------------------------------------
 
 /// The Save dialog (SL-4 "The first Save").
@@ -233,6 +280,20 @@ impl SaveDialog {
     /// The message line.
     pub fn message(&self) -> Option<&str> {
         self.message.as_deref()
+    }
+
+    /// T25 filled with the synced component of "Save to", or `None` (SL-12). It blocks nothing.
+    pub fn synced_warning(&self) -> Option<String> {
+        synced_component(&self.path).map(|c| fill(T25, &[("component", c)]))
+    }
+
+    /// T26 on Signet, else T27, while "Password" is weak (SL-13, SL-E26); it blocks nothing.
+    pub fn weak_warning(&self, network: mr_codec::api::Network) -> Option<&'static str> {
+        weak_password(&self.password).then_some(if network == mr_codec::api::Network::Signet {
+            T26
+        } else {
+            T27
+        })
     }
 
     /// Whether a create job runs (T7, buttons disabled).

@@ -241,6 +241,40 @@ an item this list lacks is a STOP. Compile-checked at 380d31a: the refugium-view
   the header Close now shares.
 - **Fixture**: `sl3_t8c_with_open_item`'s "a file and no open item" case uses a file of two Create drafts.
 
+### Names for P6 and P7 (architect-saveload-p6p7-names)
+
+Scope as the P1b block's. Compile-checked: these items built and ran as stubs, with `zxcvbn` 3.1.1, at
+9b56651 (`cargo nextest run -p refugium-view --test save_file`, `cargo check -p mr-gui --tests`).
+
+- **Texts** (`saveload/texts.rs`, the spec's words): `T25`, `T26`, `T27`, appended after `T29` (P3 and P5
+  add their own; nothing is renumbered); `slp1_texts_match_spec`'s list gains `("T25", T25)`,
+  `("T26", T26)` and `("T27", T27)` after `("T29", T29)`. T25 is filled by `fill(T25, &[("component", c)])`.
+- **`saveload::model`** (all `pub`):
+  - `fn synced_component(path: &str) -> Option<&str>` (SL-12, SL-E25, SL-E27; reads the text only): `path` split
+    at every `/` and `\`, the last piece (the file name) dropped, and the first remaining piece from the
+    left that equals a listed name or begins `OneDrive - `, ASCII case ignored, returned as a sub-slice of
+    `path` (the path's own spelling). `None` for an empty path.
+  - `fn weak_password(password: &str) -> bool` (SL-13, SL-E26): `password.chars().count() < 12 ||
+    u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3`, on the text as typed, no user inputs.
+  - `SaveDialog::synced_warning(&self) -> Option<String>`: `synced_component(self.path())` filled into T25.
+  - `SaveDialog::weak_warning(&self, network: mr_codec::api::Network) -> Option<&'static str>`: `None`
+    unless `weak_password(self.password())`; then `T26` for `Network::Signet`, else `T27`.
+  Neither depends on `busy` or `message`, and neither changes `save_enabled`, `save_reason` or `press_save`.
+- **The network** is an argument, never dialog or `SaveServices` state: mr-gui passes
+  `refugium_view::create::run::NETWORK` (`create/run.rs`, the network Create's own calls use); P4's
+  Restore passes `refugium_view::restore::check::NETWORK`. Rows pass `Network::Main` and the rest directly.
+- **The crate**: `zxcvbn = { version = "3.1.1", default-features = false }` in `crates/refugium-view/Cargo.toml`
+  beside P1a's crates, after `bash scripts/deny.sh` passes; `Cargo.lock` gains `zxcvbn`, `fancy-regex`,
+  `bit-set`, `bit-vec`, `itertools`, `time`, `time-core`, `deranged`, `num-conv` and `powerfmt`.
+- **mr-gui** (P6 adds the first of each pair, P7 the second): `SaveLoadBridge` gains
+  `pure callback save-to-warning(string) -> string;` and `pure callback password-warning(string) -> string;`
+  (the text, `""` for none), set in `save_load::wire` beside `names-a-file`, each through a probe
+  `SaveDialog` as `names-a-file` does. `SlSaveDialog` gains, right under the "Save to" `GuardedField`,
+  `if SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to) != "": synced-line := Text { .. }` and, right
+  under the "Password again" `SecretField` (above T3's line), `if SaveLoadBridge.password-warning(SaveLoadBridge.save-password) != "": weak-line := Text { .. }`,
+  each `color: Theme.amber; font-size: Theme.body-min; wrap: word-wrap;`. The gui rows find the line in
+  `common::text_items` by its text and compare its `color` with `Theme`'s `get_amber()`.
+
 ## Rebase over S5, S6 and Preset
 
 Files those builds change and the phase-1 steps that touch them (diff stats: S5
@@ -343,7 +377,8 @@ the spec delegates to the plan are marked (spec).
   STOP.
 - **D-11 zxcvbn pair.** P7 picks a password pair that straddles score 3 at build time (twelve or more
   characters, one scoring 2, one scoring 3) and writes both scores in the test; if no pair exists in the
-  crate's version, STOP.
+  crate's version, STOP. (A pair exists in 3.1.1: `correcthorse` scores 2 and `horsestaple9` 3, both 12
+  scalars, measured by architect-saveload-p6p7-names.)
 - **D-12 Errata by clause (r1-m12).** SL-E9's last-save-path clause is folded with P2, SL-E11's
   card-held-in-file clause with P5, SL-E14 with P4, the rest with P1d.
 - **D-13 Crates.** `argon2`, `chacha20poly1305`, `getrandom` (the OS CSPRNG; Cargo.lock already carries
@@ -482,12 +517,16 @@ the file. Earlier rows it changes: `sl1_close_question` (drops the file-open tod
 
 ### P6 Synced-folder warning
 
-Files: `saveload/model.rs` component check, Save dialog hint. RED 3 rows; GREEN the pure path check (never reads the file system).
+Files: `saveload/model.rs` (`synced_component`, `SaveDialog::synced_warning`), `saveload/texts.rs` (`T25`), mr-gui
+`src/save_load.rs` and `ui/round/save_dialog.slint` (the T25 line). RED 3 rows; GREEN the pure path check of SL-12
+and SL-E25 (never reads the file system). Owes SL-E25 and SL-E27 (`CloudStorage` listed; `slp6_cloudstorage_folder`).
 
 ### P7 Weak-password warning
 
-Files: `saveload/model.rs`, root `Cargo.toml` (`zxcvbn`, after `bash scripts/deny.sh` passes). RED 3 rows;
-GREEN the rule of SL-13 on Signet's T26 and mainnet's T27. Owes SL-E2 in the code. Closes the P7 part of
+Files: `saveload/model.rs` (`weak_password`, `SaveDialog::weak_warning`), `saveload/texts.rs` (`T26`, `T27`),
+`crates/refugium-view/Cargo.toml` and root `Cargo.lock` (`zxcvbn`, after `bash scripts/deny.sh` passes), mr-gui
+`src/save_load.rs` and `ui/round/save_dialog.slint` (the T26/T27 line). RED 3 rows;
+GREEN the rule of SL-13 on Signet's T26 and mainnet's T27. Owes SL-E2 in the code and SL-E26. Closes the P7 part of
 `saveload-crates`.
 
 ## Row index (machine-read: `scripts/plan-saveload-check.py`)
@@ -626,6 +665,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp5_gui_header_save_after_not_now` | gui | save_load_behaviour | P5 |
 | `sl6_synced_warning` | view | save_file | P6 |
 | `slp6_sync_component_list` | view | save_file | P6 |
+| `slp6_cloudstorage_folder` | view | save_file | P6 |
 | `slp6_gui_t25_on_screen` | gui | save_load_behaviour | P6 |
 | `sl7_weak_password` | view | save_file | P7 |
 | `slp7_weak_rule` | view | save_file | P7 |
@@ -645,7 +685,7 @@ FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_set
 FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
 FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
 FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
-FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list
+FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list slp6_cloudstorage_folder
 FILTER P6 gui save_load_behaviour slp6_gui_t25_on_screen
 FILTER P7 view save_file sl7_weak_password slp7_weak_rule
 FILTER P7 gui save_load_behaviour slp7_gui_t26_on_screen
@@ -764,7 +804,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | Row | Expected | Catches |
 |---|---|---|
 | `sl2_last_file` | SL-14 row | a last path that is not used, or one used when the file is gone |
-| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it | a plain write, or an older file kept as the last |
+| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it; a regular file left at `last-save-path.tmp` is replaced (SL-E22) | a plain write, or an older file kept as the last |
 | `slp2_save_dialog_ignores_last` | The Save dialog starts as SL-3 says even with last-save-path set | the Save dialog preset with an existing file |
 | `slp2_gui_open_field` | The Open dialog's field shows the last path on screen after a restart of the window | a field set only in the model |
 
@@ -827,16 +867,17 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | Row | Expected | Catches |
 |---|---|---|
 | `sl6_synced_warning` | SL-14 row | a block instead of a warning |
-| `slp6_sync_component_list` | Each listed name matches without case (Dropbox, OneDrive, OneDrive - Work, Google Drive, My Drive, iCloud Drive, Mobile Documents, Nextcloud, ownCloud, pCloud Drive, MEGA, Sync); Dropboxes, Synced and Syncthing do not; the file system is never read | a substring match |
-| `slp6_gui_t25_on_screen` | T25 shows in amber under Save to and Save stays enabled | a disabled Save |
+| `slp6_sync_component_list` | Each listed name matches without case (Dropbox, OneDrive, OneDrive - Work, Google Drive, My Drive, iCloud Drive, Mobile Documents, Nextcloud, ownCloud, pCloud Drive, MEGA, Sync); Dropboxes, Synced and Syncthing do not; the file system is never read (a path under a folder that does not exist still matches); `synced_component` gives the first match from the left as the path spells it (`/a/dropbox/w.dat` gives `dropbox`, `/a/Dropbox/Sync/w.dat` gives `Dropbox`), splits at `/` and `\` on every platform (`C:\Users\a\OneDrive - Work\w.dat` gives `OneDrive - Work`) and never checks the last piece (`/a/Dropbox` gives none, `/a/Dropbox/` gives `Dropbox`) (SL-E25) | a substring match, the last match, the listed spelling, or the file name checked |
+| `slp6_cloudstorage_folder` | `CloudStorage` matches without case (CloudStorage, cloudstorage, CLOUDSTORAGE) on its own, as the leftmost match (`/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat` gives `CloudStorage`), with no `Library` before it (`CloudStorage/w.dat`, `C:\Users\a\CloudStorage\w.dat`); CloudStorages, Cloud Storage, MyCloudStorage and `Cloudſtorage` do not; a file named CloudStorage gives none (SL-E27) | macOS OneDrive missed, a `Library/CloudStorage` pair required, the provider folder shown, or a substring or Unicode-fold match |
+| `slp6_gui_t25_on_screen` | T25 shows in amber under Save to and Save stays enabled and writes the file | a disabled Save |
 
 **P7**
 
 | Row | Expected | Catches |
 |---|---|---|
 | `sl7_weak_password` | SL-14 row | a 12-character password with score 2 passing |
-| `slp7_weak_rule` | Length counted in Unicode scalar values; a pair straddling zxcvbn score 3 (chosen at build, D-11); T26 on Signet and T27 on mainnet; empty is weak | bytes counted for length |
-| `slp7_gui_t26_on_screen` | T26 shows under the password fields and Save stays enabled | a refusal |
+| `slp7_weak_rule` | Length counted in Unicode scalar values of the text as typed (SL-E26): `\u{e9}Q7#vK9!pZ2` (11 scalars, 12 bytes, score 4) is weak and `QQ7#vK9!pZ2x` (12, score 4) is not; a pair straddling zxcvbn score 3 (chosen at build, D-11); T26 on Signet and T27 on mainnet, testnet and regtest; empty is weak | bytes or NFKD scalars counted for length, or T26 off Signet |
+| `slp7_gui_t26_on_screen` | T26 shows in amber under the password fields, above T3, from the dialog's opening (empty password); a strong password hides it; with a weak one Save stays enabled and writes the file | a refusal |
 
 
 ## Tests that change (SL-17; machine-read, equal to the spec's table)
@@ -948,6 +989,9 @@ ERRATA SL-E20 P1a,P1b
 ERRATA SL-E21 P2
 ERRATA SL-E22 P1a,P1b
 ERRATA SL-E23 P1a,P1c
+ERRATA SL-E25 P6
+ERRATA SL-E26 P7
+ERRATA SL-E27 P6
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 
@@ -1057,6 +1101,21 @@ DISP saveload-whole-diff-p3-s2-m5 park P4 (deferred-minor, owner saveload-p4; wh
 DISP saveload-whole-diff-p3-s2-m6 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
 DISP saveload-whole-diff-p3-s2-n1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
 DISP saveload-whole-diff-p3-s2-n2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p6p7-s1-m1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
+DISP saveload-whole-diff-p6p7-s1-m2 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
+DISP saveload-whole-diff-p6p7-s1-m3 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
+DISP saveload-whole-diff-p6p7-s1-n1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
+DISP saveload-whole-diff-p6p7-s1-n2 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
+DISP saveload-whole-diff-p6p7-s2-m1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-whole-diff-p6p7-s2-m2 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-whole-diff-p6p7-s2-m3 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-whole-diff-p6p7-s2-m4 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-whole-diff-p6p7-s2-m5 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-whole-diff-p6p7-s2-n1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-architect-p6-cloudstorage-m1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/architect-saveload-p6-cloudstorage.md)
+DISP saveload-xfeature-wd-m1 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
+DISP saveload-xfeature-wd-m2 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
+DISP saveload-xfeature-wd-n1 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
 
 ## Spec to row coverage
 

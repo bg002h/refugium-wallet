@@ -47,6 +47,9 @@ zeroize = "1.9.0"
 # Save/load P3 (SL-9): "Last saved" and a name's started date in the computer's local time.
 # chrono 0.4.45 with `clock` is already in Cargo.lock (Slint's core; mr-gui/Cargo.toml:38), so no crate new to the graph.
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+# Save/load v0 phase 7 (SL-13, plan D-11): the weak-password score. No default
+# features (no builder crate); no user inputs are scored.
+zxcvbn = { version = "3.1.1", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # Erratum D24-E10: `statfs` (is the config folder on a network file system?)

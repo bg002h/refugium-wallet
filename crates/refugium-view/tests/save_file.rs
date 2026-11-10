@@ -3427,6 +3427,9 @@ fn slp1_texts_match_spec() {
         ("T20", T20),
         ("T21", T21),
         ("T29", T29),
+        ("T25", T25),
+        ("T26", T26),
+        ("T27", T27),
         ("T8c", T8C),
         ("T22", T22),
         ("T28", T28),
@@ -3861,6 +3864,16 @@ fn slp2_last_file_written_atomic() {
     );
     assert_eq!(journal.last_entries(), written);
     assert!(!tmp.exists());
+    // A regular file left at last-save-path.tmp (a cut-off record) is replaced (SL-E22).
+    fs::write(&tmp, b"left over").unwrap();
+    journal.last_entries();
+    open_closed(&svc, &b);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&b))
+    );
+    assert!(!tmp.exists(), "the leftover is replaced and renamed away");
+    journal.last_entries();
     // A settings file that cannot be written does not fail the open, leaves
     // no .tmp and removes the old line: the Open dialog starts at the last
     // file or at SL-3's start, never at an older file (SL-8).
@@ -3951,6 +3964,270 @@ fn slp1_lock_name_drops_trailing_dots() {
         dir.join("....lock"),
         "a name of dots only is kept"
     );
+}
+
+// ---- P6: the synced-folder warning (SL-12, SL-E25) ---------------------------------
+
+#[test]
+fn sl6_synced_warning() {
+    let dir = scratch("p6-synced");
+    let svc = std_p1b(&dir);
+    fs::create_dir_all(dir.join("Dropbox")).unwrap();
+    let path = dir.join("Dropbox").join("w.dat");
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("pw");
+    d.set_again("pw");
+    // A path under `Dropbox` shows T25 with the component filled in.
+    assert_eq!(
+        d.synced_warning(),
+        Some(texts::fill(texts::T25, &[("component", "Dropbox")]))
+    );
+    assert!(texts::T25.contains("<component>"));
+    // Any listed component is filled in as the path spells it, not a constant.
+    let mut o = SaveDialog::new(&svc);
+    o.set_path("C:\\Users\\a\\OneDrive - Work\\w.dat");
+    assert_eq!(
+        o.synced_warning(),
+        Some(texts::fill(texts::T25, &[("component", "OneDrive - Work")]))
+    );
+    // It blocks nothing: Save stays enabled and still writes the file.
+    assert!(d.save_enabled());
+    assert_eq!(d.save_reason(), None);
+    let job = d.press_save(&svc, vec![5; 9]).expect("the checks pass");
+    // A running save hides nothing (SL-E25 "busy").
+    assert!(d.busy());
+    assert!(d.synced_warning().is_some(), "busy hid T25");
+    let mut session = SaveSession::new();
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    assert!(path.exists(), "Save wrote the file");
+    session.close();
+    // The warning shows beside whatever else the dialog shows (SL-E25): a message does not hide it.
+    let mut m = SaveDialog::new(&svc);
+    m.set_path(&text_of(&path));
+    m.set_password("pw");
+    m.set_again("pw");
+    assert!(m.press_save(&svc, vec![6; 9]).is_none());
+    assert_eq!(m.message(), Some(texts::T6), "the file exists");
+    assert!(m.synced_warning().is_some(), "a message hid T25");
+    // A folder that names no service shows none; neither does the start path or an empty one.
+    let mut n = SaveDialog::new(&svc);
+    assert_eq!(n.synced_warning(), None);
+    n.set_path(&text_of(&dir.join("plain").join("w.dat")));
+    assert_eq!(n.synced_warning(), None);
+    n.set_path("");
+    assert_eq!(n.synced_warning(), None);
+}
+
+#[test]
+fn slp6_sync_component_list() {
+    use refugium_view::saveload::model::synced_component;
+    let listed = [
+        "Dropbox",
+        "OneDrive",
+        "OneDrive - Work",
+        "Google Drive",
+        "My Drive",
+        "iCloud Drive",
+        "Mobile Documents",
+        "Nextcloud",
+        "ownCloud",
+        "pCloud Drive",
+        "MEGA",
+        "Sync",
+    ];
+    for name in listed {
+        for spelled in [
+            name.to_owned(),
+            name.to_ascii_lowercase(),
+            name.to_ascii_uppercase(),
+        ] {
+            let path = format!("/a/{spelled}/w.dat");
+            assert_eq!(synced_component(&path), Some(spelled.as_str()), "{path}");
+        }
+    }
+    // Not substring matches, and the prefix needs its space.
+    for piece in [
+        "Dropboxes",
+        "Synced",
+        "Syncthing",
+        "MyDropbox",
+        "OneDrive-Work",
+        "OneDrive -",
+        "Mobile Documentſ",
+    ] {
+        let path = format!("/a/{piece}/w.dat");
+        assert_eq!(synced_component(&path), None, "{path}");
+    }
+    // The file system is never read: nothing here exists.
+    assert_eq!(
+        synced_component("/no/such/folder/Dropbox/deeper/w.dat"),
+        Some("Dropbox")
+    );
+    // The first match from the left, as the path spells it.
+    assert_eq!(synced_component("/a/dropbox/w.dat"), Some("dropbox"));
+    assert_eq!(synced_component("/a/Dropbox/Sync/w.dat"), Some("Dropbox"));
+    assert_eq!(
+        synced_component("/a/Google Drive/My Drive/w.dat"),
+        Some("Google Drive")
+    );
+    // Split at `/` and `\` on every platform.
+    assert_eq!(
+        synced_component("C:\\Users\\a\\OneDrive - Work\\w.dat"),
+        Some("OneDrive - Work")
+    );
+    assert_eq!(synced_component("a\\b/Nextcloud\\w.dat"), Some("Nextcloud"));
+    // The returned text is a piece of the path itself.
+    let path = String::from("/x/iCloud Drive/w.dat");
+    let got = synced_component(&path).unwrap();
+    let off = got.as_ptr() as usize - path.as_ptr() as usize;
+    assert_eq!((off, got.len()), (3, 12));
+    // The last piece is the file name and is never checked.
+    assert_eq!(synced_component("/a/Dropbox"), None);
+    assert_eq!(synced_component("Dropbox"), None);
+    assert_eq!(synced_component("/a/Dropbox/"), Some("Dropbox"));
+    assert_eq!(synced_component("/a/Dropbox\\"), Some("Dropbox"));
+    // Pieces are compared as they are: nothing is resolved, joined or trimmed.
+    assert_eq!(synced_component("~/Dropbox/w.dat"), Some("Dropbox"));
+    assert_eq!(synced_component("./../Dropbox/w.dat"), Some("Dropbox"));
+    assert_eq!(synced_component("/a/ Dropbox/w.dat"), None);
+    assert_eq!(synced_component("/a/Dropbox /w.dat"), None);
+    assert_eq!(synced_component("~/w.dat"), None);
+    assert_eq!(synced_component("//Dropbox//w.dat"), Some("Dropbox"));
+    // An empty path gives none.
+    assert_eq!(synced_component(""), None);
+    assert_eq!(synced_component("/"), None);
+}
+
+#[test]
+fn slp6_cloudstorage_folder() {
+    // SL-E27: macOS's File Provider folder `~/Library/CloudStorage` (OneDrive-*, Google Drive,
+    // Dropbox, Box) is a sync-service name, alone, without ASCII case, on every platform.
+    use refugium_view::saveload::model::synced_component;
+    for spelled in ["CloudStorage", "cloudstorage", "CLOUDSTORAGE"] {
+        let path = format!("/a/{spelled}/w.dat");
+        assert_eq!(synced_component(&path), Some(spelled), "{path}");
+    }
+    // The leftmost match: `CloudStorage`, before the provider's own folder.
+    assert_eq!(
+        synced_component("/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat"),
+        Some("CloudStorage")
+    );
+    assert_eq!(
+        synced_component("/Users/a/Library/CloudStorage/GoogleDrive-a@example.com/My Drive/w.dat"),
+        Some("CloudStorage")
+    );
+    // Alone: no `Library` before it, no home joined, nothing resolved.
+    assert_eq!(
+        synced_component("~/Library/CloudStorage/Box-Box/w.dat"),
+        Some("CloudStorage")
+    );
+    assert_eq!(synced_component("CloudStorage/w.dat"), Some("CloudStorage"));
+    assert_eq!(
+        synced_component("C:\\Users\\a\\CloudStorage\\w.dat"),
+        Some("CloudStorage")
+    );
+    // Not a substring, a spaced spelling or a Unicode case fold; the file name is never checked.
+    for piece in [
+        "CloudStorages",
+        "Cloud Storage",
+        "MyCloudStorage",
+        "Cloud\u{17f}torage",
+    ] {
+        let path = format!("/a/{piece}/w.dat");
+        assert_eq!(synced_component(&path), None, "{path}");
+    }
+    assert_eq!(synced_component("/Users/a/Library/CloudStorage"), None);
+}
+
+// ---- P7: the weak-password warning (SL-13, SL-E26) ---------------------------------
+
+#[test]
+fn sl7_weak_password() {
+    use mr_codec::api::Network;
+    let dir = scratch("p7-weak");
+    let svc = std_p1b(&dir);
+    let path = dir.join("weak.dat");
+    // An empty "Password" is weak from the dialog's opening.
+    let mut d = SaveDialog::new(&svc);
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    // An 8-character password shows T26 and saves.
+    d.set_path(&text_of(&path));
+    d.set_password("abcd1234");
+    d.set_again("abcd1234");
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert!(d.save_enabled());
+    assert_eq!(d.save_reason(), None);
+    let job = d.press_save(&svc, vec![3; 9]).expect("the checks pass");
+    // A running save hides nothing.
+    assert!(d.busy());
+    assert_eq!(
+        d.weak_warning(Network::Signet),
+        Some(texts::T26),
+        "busy hid T26"
+    );
+    let mut session = SaveSession::new();
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    assert!(path.exists(), "a weak password saved no file");
+    session.close();
+    // "Password again" is not checked, and a message does not hide the warning.
+    let mut m = SaveDialog::new(&svc);
+    m.set_path(&text_of(&path));
+    m.set_password("abcd1234");
+    m.set_again("QQ7#vK9!pZ2x");
+    assert_eq!(m.weak_warning(Network::Signet), Some(texts::T26));
+    m.set_password("QQ7#vK9!pZ2x");
+    m.set_again("abcd1234");
+    assert_eq!(
+        m.weak_warning(Network::Signet),
+        None,
+        "Password again was checked"
+    );
+    m.set_password("abcd1234");
+    assert!(m.press_save(&svc, vec![4; 9]).is_none());
+    assert_eq!(m.message(), Some(texts::T6), "the file exists");
+    m.set_password("abcd1234");
+    assert_eq!(m.weak_warning(Network::Signet), Some(texts::T26));
+    // A strong password shows nothing, on every network.
+    m.set_password("QQ7#vK9!pZ2x");
+    for n in Network::ALL {
+        assert_eq!(m.weak_warning(n), None, "{n:?}");
+    }
+}
+
+#[test]
+fn slp7_weak_rule() {
+    use mr_codec::api::Network;
+    use refugium_view::saveload::model::weak_password;
+    // Length counts Unicode scalar values of the text as typed (SL-E26): 11 scalars in 12
+    // bytes (zxcvbn score 4) is weak; 12 scalars (score 4) is not. NFKD would make the first 12.
+    assert!(weak_password("\u{e9}Q7#vK9!pZ2"));
+    assert!("\u{e9}Q7#vK9!pZ2".len() == 12 && "\u{e9}Q7#vK9!pZ2".chars().count() == 11);
+    assert!(!weak_password("QQ7#vK9!pZ2x"));
+    // The score is of the text as typed too (SL-E26): fullwidth `correcthorse` is 12 scalars
+    // and scores 4 as typed, but its NFKD form is `correcthorse`, which scores 2.
+    assert!(!weak_password("ｃｏｒｒｅｃｔｈｏｒｓｅ"));
+    // A pair straddling zxcvbn score 3 (D-11), both 12 scalars, found at build with zxcvbn 3.1.1:
+    // `correcthorse` scores 2 and `horsestaple9` scores 3.
+    assert_eq!("correcthorse".chars().count(), 12);
+    assert_eq!("horsestaple9".chars().count(), 12);
+    assert!(weak_password("correcthorse"));
+    assert!(!weak_password("horsestaple9"));
+    // Empty is weak.
+    assert!(weak_password(""));
+    // T26 on Signet; T27 on mainnet, testnet and regtest.
+    let dir = scratch("p7-rule");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    d.set_password("correcthorse");
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    for n in [Network::Main, Network::Testnet, Network::Regtest] {
+        assert_eq!(d.weak_warning(n), Some(texts::T27), "{n:?}");
+    }
+    d.set_password("horsestaple9");
+    for n in Network::ALL {
+        assert_eq!(d.weak_warning(n), None, "{n:?}");
+    }
 }
 
 // ---- P3 rows: the item list, Close, Delete (SL-9) -----------------------------------
