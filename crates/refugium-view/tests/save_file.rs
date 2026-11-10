@@ -3948,10 +3948,20 @@ fn sl6_synced_warning() {
         Some(texts::fill(texts::T25, &[("component", "Dropbox")]))
     );
     assert!(texts::T25.contains("<component>"));
+    // Any listed component is filled in as the path spells it, not a constant.
+    let mut o = SaveDialog::new(&svc);
+    o.set_path("C:\\Users\\a\\OneDrive - Work\\w.dat");
+    assert_eq!(
+        o.synced_warning(),
+        Some(texts::fill(texts::T25, &[("component", "OneDrive - Work")]))
+    );
     // It blocks nothing: Save stays enabled and still writes the file.
     assert!(d.save_enabled());
     assert_eq!(d.save_reason(), None);
     let job = d.press_save(&svc, vec![5; 9]).expect("the checks pass");
+    // A running save hides nothing (SL-E25 "busy").
+    assert!(d.busy());
+    assert!(d.synced_warning().is_some(), "busy hid T25");
     let mut session = SaveSession::new();
     assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
     assert!(path.exists(), "Save wrote the file");
@@ -4072,6 +4082,13 @@ fn sl7_weak_password() {
     assert!(d.save_enabled());
     assert_eq!(d.save_reason(), None);
     let job = d.press_save(&svc, vec![3; 9]).expect("the checks pass");
+    // A running save hides nothing.
+    assert!(d.busy());
+    assert_eq!(
+        d.weak_warning(Network::Signet),
+        Some(texts::T26),
+        "busy hid T26"
+    );
     let mut session = SaveSession::new();
     assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
     assert!(path.exists(), "a weak password saved no file");
@@ -4110,6 +4127,9 @@ fn slp7_weak_rule() {
     assert!(weak_password("\u{e9}Q7#vK9!pZ2"));
     assert!("\u{e9}Q7#vK9!pZ2".len() == 12 && "\u{e9}Q7#vK9!pZ2".chars().count() == 11);
     assert!(!weak_password("QQ7#vK9!pZ2x"));
+    // The score is of the text as typed too (SL-E26): fullwidth `correcthorse` is 12 scalars
+    // and scores 4 as typed, but its NFKD form is `correcthorse`, which scores 2.
+    assert!(!weak_password("ｃｏｒｒｅｃｔｈｏｒｓｅ"));
     // A pair straddling zxcvbn score 3 (D-11), both 12 scalars, found at build with zxcvbn 3.1.1:
     // `correcthorse` scores 2 and `horsestaple9` scores 3.
     assert_eq!("correcthorse".chars().count(), 12);

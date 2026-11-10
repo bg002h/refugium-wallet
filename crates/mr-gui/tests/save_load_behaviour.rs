@@ -907,6 +907,18 @@ fn slp6_gui_t25_on_screen() {
         t25.rect,
         password.rect
     );
+    // The component is the typed one, and a long line wraps inside the dialog.
+    let long = "OneDrive - Contoso International Holdings Incorporated Worldwide Division";
+    let long_path = dir.join("home").join(long).join("work.dat");
+    field(&app, "Save to").set_accessible_value(long_path.display().to_string());
+    let wrapped = item(&app, &texts::fill(texts::T25, &[("component", long)]))
+        .expect("T25 names the typed component");
+    assert!(
+        wrapped.rect.3 > t25.rect.3,
+        "T25 did not wrap: {:?}",
+        wrapped.rect
+    );
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
     // Save stays enabled and writes the file.
     press_id(&app, "SlSaveDialog::save-button");
     settle(&app);
@@ -950,6 +962,13 @@ fn slp7_gui_t26_on_screen() {
         item(&app, texts::T26).is_some(),
         "T26 is hidden for a weak password"
     );
+    // "Password again" is not checked: a strong one beside a weak "Password" keeps T26.
+    field(&app, "Password again, hidden").set_accessible_value("QQ7#vK9!pZ2x");
+    assert!(
+        item(&app, texts::T26).is_some(),
+        "T26 follows Password again"
+    );
+    field(&app, "Password again, hidden").set_accessible_value("abcd1234");
     let path = dir.join("home").join("weak.dat");
     field(&app, "Save to").set_accessible_value(path.display().to_string());
     press_id(&app, "SlSaveDialog::save-button");
