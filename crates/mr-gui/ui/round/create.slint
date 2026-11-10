@@ -2552,7 +2552,7 @@ export component CloseQuestion inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            IceButton { label: "Close"; amber: true; clicked => { CreateBridge.close-now(); } }
+            close-now := IceButton { label: "Close"; amber: true; clicked => { CreateBridge.close-now(); } }
             IceButton { label: "Go back"; primary: true; clicked => { CreateBridge.close-back(); } }
         }
     }

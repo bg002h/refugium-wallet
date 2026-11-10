@@ -677,6 +677,74 @@ impl SaveSession {
     }
 }
 
+/// What "Close" does (SL-9).
+pub enum Closing {
+    /// Nothing was due: the item ended and Create is fresh.
+    Ended,
+    /// A save is due: run it, then `finish_close`.
+    Save(SaveJob),
+}
+
+impl SaveSession {
+    /// Whether an item is open.
+    pub fn item_open(&self) -> bool {
+        unimplemented!()
+    }
+    /// The list's rows while the list shows.
+    pub fn list(&self) -> Option<&[super::items::ItemRow]> {
+        unimplemented!()
+    }
+    /// The list's Open on row `index`.
+    pub fn open_item(&mut self, index: usize, create: &mut CreateModel) -> bool {
+        let _ = (index, create);
+        unimplemented!()
+    }
+    /// T22 filled for row `index`; `None` for a row with no Delete.
+    pub fn delete_question(&self, index: usize) -> Option<String> {
+        let _ = index;
+        unimplemented!()
+    }
+    /// T22's Delete: the job that removes row `index`'s item; its result goes to `finish_save`.
+    pub fn delete_item(&mut self, index: usize) -> Option<SaveJob> {
+        let _ = index;
+        unimplemented!()
+    }
+    /// The failure's text above the list's rows (a failed Delete), or T20 on the start screen after
+    /// a Delete found the file changed.
+    pub fn list_message(&self) -> Option<&str> {
+        unimplemented!()
+    }
+    /// The list's Go back: closes the file.
+    pub fn list_go_back(&mut self) {
+        unimplemented!()
+    }
+    /// The header Close.
+    pub fn press_close(&mut self, create: &mut CreateModel) -> Closing {
+        let _ = create;
+        unimplemented!()
+    }
+    /// The Close's save ended; `true`: the item ended and Create is fresh.
+    pub fn finish_close(&mut self, done: SaveDone, create: &mut CreateModel) -> bool {
+        let _ = (done, create);
+        unimplemented!()
+    }
+    /// The save line shows a failed Close's text: "Close without saving" shows.
+    pub fn close_failed(&self) -> bool {
+        unimplemented!()
+    }
+    /// "Close without saving".
+    pub fn close_without_saving(&mut self, create: &mut CreateModel) {
+        let _ = create;
+        unimplemented!()
+    }
+}
+
+/// T28 before Close ends Create (phases 3 and 4), else `None`.
+pub fn close_card_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str> {
+    let _ = (create, session);
+    unimplemented!()
+}
+
 /// A later save, for a worker thread; it holds the open file while it runs.
 pub struct SaveJob {
     file: OpenFile,

@@ -7,6 +7,15 @@ import { FocusRing, IceButton } from "../widgets.slint";
 import { GuardedField, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 
+// One row of the list (SL-9).
+export struct SlItemRow {
+    name: string,
+    kind: string,
+    step: string,
+    last-saved: string,
+    deletable: bool,
+}
+
 export global SaveLoadBridge {
     // A create, open or later save job runs.
     in property <bool> running;
@@ -47,6 +56,26 @@ export global SaveLoadBridge {
     callback job-ended();
     // The shell left the start screen: T8 goes (SL-5).
     callback left-start();
+    // P3 (architect-saveload-p3-names): a file is open (the header Close).
+    in property <bool> file-open;
+    // A failed Close's text is in the save line: "Close without saving" shows.
+    in property <bool> close-failed;
+    callback header-close();
+    callback close-without-saving();
+    // T28 before Close ends Create (phases 3 and 4); empty: not asked.
+    in property <string> close-card-question;
+    callback close-card-close();
+    callback close-card-back();
+    // The list (SL-9) and its rows.
+    in property <bool> list-open;
+    in property <[SlItemRow]> list-rows;
+    callback list-open-item(int);
+    callback list-delete(int);
+    callback list-go-back();
+    // T22 for the row whose Delete was pressed; empty: not asked.
+    in property <string> delete-question;
+    callback delete-confirm();
+    callback delete-cancel();
 }
 
 // A masked password field: a stock text input whose accessible name is its
@@ -181,6 +210,55 @@ export component SlOpenDialog inherits Modal {
                 enabled: !SaveLoadBridge.open-busy;
                 clicked => { SaveLoadBridge.open-cancel(); }
             }
+        }
+    }
+}
+
+// The list (SL-9), over the start screen.
+export component SlItemList inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        for row[i] in SaveLoadBridge.list-rows: VerticalLayout {
+            spacing: 4px;
+            Text { text: row.name; color: Theme.text; }
+            Text { text: row.kind; color: Theme.text-muted; }
+            if row.step != "": Text { text: row.step; color: Theme.text-muted; }
+            Text { text: row.last-saved; color: Theme.text-muted; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                item-open := IceButton { label: "Open"; clicked => { SaveLoadBridge.list-open-item(i); } }
+                if row.deletable: item-delete := IceButton { label: "Delete"; clicked => { SaveLoadBridge.list-delete(i); } }
+            }
+        }
+        list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
+    }
+}
+
+// T22 (SL-9).
+export component SlDeleteQuestion inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.delete-question; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            delete-confirm := IceButton { label: "Delete"; amber: true; clicked => { SaveLoadBridge.delete-confirm(); } }
+            delete-go-back := IceButton { label: "Go back"; primary: true; clicked => { SaveLoadBridge.delete-cancel(); } }
+        }
+    }
+}
+
+// T28 (SL-9, phases 3 and 4).
+export component SlCloseCardQuestion inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.close-card-question; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            close-card-close := IceButton { label: "Close"; amber: true; clicked => { SaveLoadBridge.close-card-close(); } }
+            close-card-go-back := IceButton { label: "Go back"; primary: true; clicked => { SaveLoadBridge.close-card-back(); } }
         }
     }
 }

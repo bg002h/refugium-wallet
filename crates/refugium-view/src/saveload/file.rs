@@ -18,6 +18,11 @@ use crate::restore::scan_record::ConfigEnv;
 pub trait Clock: Send + Sync {
     /// Now, in Unix seconds.
     fn now_secs(&self) -> u64;
+    /// The computer's local zone at Unix second `at_secs`: seconds east of UTC.
+    fn utc_offset_secs(&self, at_secs: u64) -> i32 {
+        let _ = at_secs;
+        0
+    }
 }
 
 /// The random source (the OS CSPRNG in production).
@@ -152,6 +157,13 @@ impl Clock for SystemClock {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs())
+    }
+    fn utc_offset_secs(&self, at_secs: u64) -> i32 {
+        use chrono::TimeZone;
+        i64::try_from(at_secs)
+            .ok()
+            .and_then(|s| chrono::Local.timestamp_opt(s, 0).single())
+            .map_or(0, |t| t.offset().local_minus_utc())
     }
 }
 
@@ -608,6 +620,20 @@ impl OpenFile {
         self.body = body;
         self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);
         Ok(())
+    }
+
+    /// Append a new item of `kind` holding `records` (its id from the
+    /// CSPRNG, saved-at the clock's), with `save`'s checks and write.
+    pub fn add_item(&mut self, kind: u8, records: &[Record]) -> Result<[u8; 16], SaveError> {
+        let _ = (kind, records);
+        unimplemented!()
+    }
+
+    /// Remove `item` and every record it holds, with `save`'s checks and
+    /// write; an `item` not in the body is `Changed`.
+    pub fn delete_item(&mut self, item: [u8; 16]) -> Result<(), SaveError> {
+        let _ = item;
+        unimplemented!()
     }
 
     /// The file changed under this window: it is no longer open.

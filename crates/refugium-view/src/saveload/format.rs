@@ -51,6 +51,8 @@ pub const KDF_OUT_LEN: usize = 40;
 pub const KIND_ITEM: u16 = 0x0001;
 /// Create draft record kind (SL-2).
 pub const KIND_CREATE_DRAFT: u16 = 0x0002;
+/// Record kind: the item's name (SL-9, home tier 1, UTF-8).
+pub const KIND_NAME: u16 = 0x0003;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.

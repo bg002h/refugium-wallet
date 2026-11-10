@@ -63,3 +63,10 @@ pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
     }
     out
 }
+
+/// T8c: Open saved work while a file and an item are open (SL-9).
+pub const T8C: &str = "Close the work open in this window first: choose Create a setup to return to it, then press Close beside Save.";
+/// T22: Delete's question (SL-9); `<name>` is the row's name.
+pub const T22: &str = "Delete draft '<name>'? This cannot be undone.";
+/// T28: Close with a Minted card not saved (SL-9, phases 3 and 4).
+pub const T28: &str = "Close this work? The card is not saved anywhere.";
