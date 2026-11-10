@@ -1329,7 +1329,6 @@ fn slp1_create_rechecks_before_rename() {
 mod menu_records;
 #[allow(dead_code)]
 mod support;
-#[allow(dead_code)]
 mod watch_support;
 
 use std::collections::BTreeSet;
