@@ -265,11 +265,28 @@ impl Drop for OpenFile {
     }
 }
 
-/// The whole file name with `suffix` appended.
+/// The whole file name, its trailing dots and spaces dropped, with `suffix` appended: Windows
+/// drops them, so `w.dat.` and `w.dat` are one file there and get one lock and one `.tmp` (SL-E23).
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    let whole = path.file_name().unwrap_or_default();
+    let mut name = match whole.to_str().map(|n| n.trim_end_matches(['.', ' '])) {
+        Some(n) if !n.is_empty() => n.into(),
+        _ => whole.to_os_string(),
+    };
     name.push(suffix);
     path.with_file_name(name)
+}
+
+/// Whether `path` names a save file a window has open, this window or another: its lock file is
+/// there and held, the test of Open's T11 (SL-6 "Exports and the open file", SL-E23). A free lock
+/// is taken and released at once; a lock file that is not there is not created.
+pub fn is_open_save_file(ops: &dyn FileOps, path: &Path) -> bool {
+    let Ok(file) = ops.resolve(path) else {
+        return false;
+    };
+    let lock = lock_path(&file);
+    matches!(ops.is_regular_file(&lock), Ok(true))
+        && matches!(ops.lock(&lock), Err(LockError::Held))
 }
 
 /// The lock file's path: the whole file name with `.lock` appended.
@@ -302,19 +319,26 @@ pub(super) enum TmpError {
 }
 
 /// Write `bytes` to the temporary file, created new: an entry already at its name is never written
-/// through. A regular file there (a save cut off by a crash; this window holds the lock) is removed and
-/// the create tried once more; anything else, or a failure of that removal or second create, is
-/// `InTheWay` (SL-2 "Writing", SL-E20). A failure after this call's own create removes the file.
-pub(super) fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpError> {
+/// through. With `remove_left_over` (Refugium's own settings file in the app-data folder) a regular
+/// file there is removed and the create tried once more; any other entry, a regular file beside a save
+/// file (the Open dialog and Create's and Send's exports can put a holder's file at that name), or a
+/// failure of that removal or second create, is `InTheWay` (SL-2 "Writing", SL-E20). A failure after
+/// this call's own create removes the file.
+pub(super) fn write_tmp(
+    svc: &SaveServices,
+    tmp: &Path,
+    bytes: &[u8],
+    remove_left_over: bool,
+) -> Result<(), TmpError> {
     let mut w = match svc.ops.create(tmp) {
         Ok(w) => w,
         Err(e) => match svc.ops.is_regular_file(tmp) {
-            Ok(true) => svc
+            Ok(true) if remove_left_over => svc
                 .ops
                 .remove(tmp)
                 .and_then(|()| svc.ops.create(tmp))
                 .map_err(TmpError::InTheWay)?,
-            Ok(false) => return Err(TmpError::InTheWay(e)),
+            Ok(_) => return Err(TmpError::InTheWay(e)),
             Err(_) => return Err(TmpError::Write(e)),
         },
     };
@@ -409,7 +433,7 @@ impl OpenFile {
         body_nonce.copy_from_slice(&body_block[..NONCE_LEN]);
 
         let tmp = tmp_path(path);
-        write_tmp(svc, &tmp, &file).map_err(|e| match e {
+        write_tmp(svc, &tmp, &file, false).map_err(|e| match e {
             TmpError::Write(e) => CreateError::Write(e),
             TmpError::InTheWay(e) => CreateError::TmpInTheWay(e),
         })?;
@@ -576,7 +600,7 @@ impl OpenFile {
         drop(plain);
         bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&block);
         let tmp = tmp_path(&self.path);
-        write_tmp(&self.svc, &tmp, &bytes).map_err(|e| match e {
+        write_tmp(&self.svc, &tmp, &bytes, false).map_err(|e| match e {
             TmpError::Write(e) => SaveError::Write(e),
             TmpError::InTheWay(e) => SaveError::TmpInTheWay(e),
         })?;

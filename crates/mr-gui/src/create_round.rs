@@ -719,9 +719,14 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<CreateBridge>().get_save_path().to_string();
     {
         let mut ctl = c.borrow_mut();
-        let result = match ctl.save_target {
-            SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
-            SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
+        // SL-6 "Exports and the open file": refused before the Replace question.
+        let result = if ctl.save.export_refused(Path::new(&path)) {
+            SaveResult::Failed(refugium_view::saveload::texts::T29.to_owned())
+        } else {
+            match ctl.save_target {
+                SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
+                SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
+            }
         };
         match result {
             SaveResult::Saved | SaveResult::NothingToSave => {

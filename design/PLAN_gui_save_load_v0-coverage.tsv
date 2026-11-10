@@ -12,7 +12,7 @@ SL-2	**Body.** The body plaintext is a little-e	slp1_body_parse_outcomes,sl1_unk
 SL-2	0x0001 | item | 1 | item id (16 bytes from	slp1_saved_at_rewritten,slp1_draft_roundtrip
 SL-2	0x0002 | Create draft | 2 | the draft (§SL	slp1_draft_roundtrip
 SL-2	The Create draft's home tier is 2 because	slp1_draft_roundtrip
-SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size,slp1_folder_flush_error_ignored,slp1_tmp_left_over_replaced,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it
+SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size,slp1_folder_flush_error_ignored,slp1_tmp_left_over_refused,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_opened_tmp_file_survives_other_save,slp1_lock_name_drops_trailing_dots,SL-E22,SL-E23
 SL-2	**Creating.** A new save file's 4,194,336	sl1_file_size_fixed,sl1_existing_name_refused,sl1_atomic_write,slp1_create_stat_error_fails_closed,slp1_create_rechecks_before_rename
 SL-2	**The lock.** While a window has a save fi	sl1_lock_second_window,sl1_lock_released_on_exit,slp1_lock_file_empty_never_deleted,slp1_close_releases_lock,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
 SL-2	**Secrets in memory (warned, proceeding).*	slp1_secrets_zeroize_on_drop
@@ -54,9 +54,11 @@ SL-6	Create has input and no file is open, or t	slp1_close_question_rules,sl1_cl
 SL-6	A Minted card is not saved as a text file	slp1_close_question_rules,sl1_close_question
 SL-6	Both: T16 "Close Refugium? Your work in Cr	slp1_close_question_rules,sl1_close_question,slp1_texts_match_spec
 SL-6	The buttons are today's "Close" and "Go ba	sl1_close_question,sl4_other_screen_unsaved
+SL-6	**Exports and the open file.** Every export	slp1_gui_export_refuses_open_file,existing:send_screen_builds_and_saves,slp1_texts_match_spec,SL-E23
 SL-6	**Lock and key at close.** Closing the win	slp1_close_releases_lock
 SL-7	Each text is shown where the action was ta	slp1_t18_read_failed,sl1_write_failed
 SL-7	**Write failed** (no space, permission, a	sl1_write_failed,slp1_texts_match_spec,slp1_tmp_in_the_way_t17_names_it
+SL-7	**In the way.** An entry is already at the	slp1_tmp_in_the_way_t17_names_it,slp1_tmp_left_over_refused,slp1_opened_tmp_file_survives_other_save,slp1_texts_match_spec,SL-E22
 SL-7	**Read failed** (Open, or a save's read):	slp1_t18_read_failed,slp1_texts_match_spec
 SL-7	**Lock failed** for a reason other than an	slp1_t19_lock_failed,slp1_texts_match_spec
 SL-7	**Changed.** A save finds the open file mi	slp1_t20_missing_or_size,sl1_file_changed,slp1_save_unknown_item_changed,slp1_texts_match_spec
@@ -113,9 +115,11 @@ SL-16	Architect plan STOP 2 and STOP 3, D-15 to D-18 | No spec text affected |	s
 SL-16	Architect plan r1 I-5, four parked minors | Yes: SL-E18 |	SL-E18,slp1_save_dialog_check_order,sl1_autosave,sl1_reserved_name_refused,sl1_file_changed
 SL-16	Architect plan r1 I-5, r1-m2, r1-m3, r2-m4, r2-m5 | No spec text affected |	NOT:parked or closed by the DISP lines, no spec text
 SL-16	Architect plan r1 I-6, close question from phase 5 | Yes: SL-E19 |	SL-E19,sl1_close_question,sl3_close_card_question
-SL-16	Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |	SL-E20,slp1_tmp_left_over_replaced,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
+SL-16	Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |	SL-E20,slp1_tmp_left_over_refused,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
 SL-16	Architect whole-diff r1 Q3, s1 I-2 and s2 I-1 to I-4 | No spec text affected |	NOT:tests and the plan gate only, no spec text
 SL-16	Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |	SL-E21,sl1_reserved_name_refused
+SL-16	Architect cross-feature I-1, a save never removes its `.tmp` | Yes: SL-E22 |	SL-E22,slp1_tmp_left_over_refused,slp1_opened_tmp_file_survives_other_save,slp1_tmp_in_the_way_t17_names_it
+SL-16	Architect cross-feature I-2, exports refuse the open save file | Yes: SL-E23 |	SL-E23,slp1_gui_export_refuses_open_file,slp1_lock_name_drops_trailing_dots
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points
@@ -124,6 +128,7 @@ SL-17	create_print_button	existing:create_print_button,slp1_gui_save_label_disam
 SL-17	fold_r1_i2_close_question_on_every_route	existing:fold_r1_i2_close_question_on_every_route
 SL-17	create_minted_save_on_screen	existing:create_minted_save_on_screen
 SL-17	walk1_i1_save_by_tab_from_copy_all	existing:walk1_i1_save_by_tab_from_copy_all
+SL-17	send_screen_builds_and_saves	existing:send_screen_builds_and_saves
 SL-17	one per TRACE row	NOT:the Row index table (every TRACE row is an index row)
 SL-17	Each is RED before its build step	NOT:Implementer protocol (RED commit, then GREEN)
 SL-17	The plan adds the parser	ITEM:saveload-fuzz-target

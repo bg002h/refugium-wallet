@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
-//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21 are
-//! here (T3 is shown by the dialog's view).
+//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21, T17b
+//! and T29 are here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -41,6 +41,9 @@ pub const T11: &str = "This file is already open in another mr-gui window. Close
 pub const T13: &str = "Wrong password, or this is not a readable mr-gui save file.";
 /// T17: a write failed.
 pub const T17: &str = "Refugium could not write <path>: <error>.";
+/// T17b: a save's `.tmp` name is taken by an entry Refugium did not leave (SL-E22).
+pub const T17B: &str =
+    "Not saved: something is in the way at <path>. Move or rename it, then save again.";
 /// T18: a read failed.
 pub const T18: &str = "Refugium could not read <path>: <error>.";
 /// T19: the lock failed for a reason other than another window.
@@ -49,6 +52,8 @@ pub const T19: &str = "Refugium could not lock <path>: <error>.";
 pub const T20: &str = "Not saved: <file name> changed or moved since it was opened. Save again to save your work in a new file.";
 /// T21: the work is too large for a save file.
 pub const T21: &str = "Not saved: this work is too large for a save file.";
+/// T29: an export's path is a save file a window has open (SL-E23).
+pub const T29: &str = "This is the open save file. Choose another name.";
 
 /// `text` with each `<name>` of `pairs` replaced by its value.
 pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {

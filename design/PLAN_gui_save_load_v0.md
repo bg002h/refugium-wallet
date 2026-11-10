@@ -426,10 +426,12 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp1_create_stat_error_fails_closed` | view | save_file | P1a |
 | `slp1_kdf_error_fails_closed` | view | save_file | P1a |
 | `slp1_folder_flush_error_ignored` | view | save_file | P1a |
-| `slp1_tmp_left_over_replaced` | view | save_file | P1a |
+| `slp1_tmp_left_over_refused` | view | save_file | P1a |
 | `slp1_tmp_symlink_refused` | view | save_file | P1a |
 | `slp1_symlinked_file_one_lock` | view | save_file | P1a |
 | `slp1_create_rechecks_before_rename` | view | save_file | P1a |
+| `slp1_opened_tmp_file_survives_other_save` | view | save_file | P1a |
+| `slp1_lock_name_drops_trailing_dots` | view | save_file | P1a |
 | `sl1_save_any_step` | view | save_file | P1b |
 | `sl1_first_save_dialog` | view | save_file | P1b |
 | `sl1_password_mismatch` | view | save_file | P1b |
@@ -478,6 +480,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp1_gui_save_label_disambiguated` | gui | save_load_behaviour | P1c |
 | `slp1_residual_writes_named` | gui | save_load_behaviour | P1c |
 | `slp1_gui_reopen_runs_calls` | gui | save_load_behaviour | P1c |
+| `slp1_gui_export_refuses_open_file` | gui | save_load_behaviour | P1c |
 | `slp1_kdf_frozen_values` | view | save_file | P1d |
 | `sl2_last_file` | view | save_file | P2 |
 | `slp2_last_file_written_atomic` | view | save_file | P2 |
@@ -530,9 +533,9 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 
 ## Filters (machine-read; the gate runs and counts them)
 
-FILTER P1a view save_file sl1_file_size_fixed sl1_kdf_params sl1_wrap_k1 sl1_open_constant_work sl1_unknown_kinds_kept sl1_save_keeps_other_bytes sl1_atomic_write sl1_lock_second_window sl1_lock_released_on_exit sl1_password_nfkd sl1_empty_password sl1_wrong_password slp1_argon2id_rfc9106_vector slp1_xchacha_vector slp1_slot_index_arithmetic slp1_wrap_plaintext_layout slp1_seal_aad_binds_place slp1_open_size_check_first slp1_body_parse_outcomes slp1_full_t21 slp1_tmp_removed_on_failure slp1_saved_at_rewritten slp1_secrets_zeroize_on_drop slp1_lock_file_empty_never_deleted slp1_body_parser_never_panics slp1_save_unknown_item_changed slp1_create_stat_error_fails_closed slp1_kdf_error_fails_closed slp1_folder_flush_error_ignored slp1_tmp_left_over_replaced slp1_tmp_symlink_refused slp1_symlinked_file_one_lock slp1_create_rechecks_before_rename
+FILTER P1a view save_file sl1_file_size_fixed sl1_kdf_params sl1_wrap_k1 sl1_open_constant_work sl1_unknown_kinds_kept sl1_save_keeps_other_bytes sl1_atomic_write sl1_lock_second_window sl1_lock_released_on_exit sl1_password_nfkd sl1_empty_password sl1_wrong_password slp1_argon2id_rfc9106_vector slp1_xchacha_vector slp1_slot_index_arithmetic slp1_wrap_plaintext_layout slp1_seal_aad_binds_place slp1_open_size_check_first slp1_body_parse_outcomes slp1_full_t21 slp1_tmp_removed_on_failure slp1_saved_at_rewritten slp1_secrets_zeroize_on_drop slp1_lock_file_empty_never_deleted slp1_body_parser_never_panics slp1_save_unknown_item_changed slp1_create_stat_error_fails_closed slp1_kdf_error_fails_closed slp1_folder_flush_error_ignored slp1_tmp_left_over_refused slp1_tmp_symlink_refused slp1_symlinked_file_one_lock slp1_create_rechecks_before_rename slp1_opened_tmp_file_survives_other_save slp1_lock_name_drops_trailing_dots
 FILTER P1b view save_file sl1_save_any_step sl1_first_save_dialog sl1_password_mismatch sl1_existing_name_refused sl1_reserved_name_refused sl1_cancel_keeps_warning sl1_not_saved_note sl1_reopen_step sl1_file_changed sl1_write_failed slp1_draft_roundtrip slp1_draft_fields_accounted slp1_draft_no_results slp1_draft_schema_refusals slp1_save_dialog_gating slp1_save_dialog_check_order slp1_open_dialog_gating slp1_t11_before_kdf slp1_t14_no_create_draft slp1_open_first_create_item slp1_open_saves_to_opened_item slp1_t18_read_failed slp1_t19_lock_failed slp1_t20_missing_or_size slp1_folder_creation slp1_start_path slp1_name_as_typed slp1_autosave_due_rules slp1_open_refusal_rules slp1_save_line_states slp1_close_question_rules slp1_close_releases_lock slp1_highest_step_below slp1_tmp_in_the_way_t17_names_it slp1_symlinked_file_texts slp1_texts_match_spec slp1_draft_inputs_survive
-FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl1_autosave sl1_close_due_save sl1_close_question slp1_gui_save_flow slp1_gui_open_flow slp1_gui_save_off_ui_thread slp1_gui_save_label_disambiguated slp1_residual_writes_named slp1_gui_reopen_runs_calls
+FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl1_autosave sl1_close_due_save sl1_close_question slp1_gui_save_flow slp1_gui_open_flow slp1_gui_save_off_ui_thread slp1_gui_save_label_disambiguated slp1_residual_writes_named slp1_gui_reopen_runs_calls slp1_gui_export_refuses_open_file
 FILTER P1d view save_file slp1_kdf_frozen_values
 FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_dialog_ignores_last
 FILTER P2 gui save_load_behaviour slp2_gui_open_field
@@ -584,9 +587,11 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp1_create_stat_error_fails_closed` | (a) With a failing existence check (`Fail::Stat`), `create` returns `Err(CreateError::Write(e))` with `e.kind()` PermissionDenied, the log holds no `create` entry, and there is no file, no `.tmp` and the lock is free; (b) with the check failing only after the `.tmp` is written (`Fail::StatAfterTmp`), the same `Err(CreateError::Write(e))`, PermissionDenied, no file at the path, no `.tmp`, lock free | a failed existence check read as "no file" (a rename over a file that may exist) |
 | `slp1_kdf_error_fails_closed` | With services whose `kdf` is `KdfParams { m_kib: 1, passes: 1, lanes: 1 }`, `create` returns `Err(CreateError::Write(_))`, the log holds no `create` entry, there is no file and the lock is free; `open` of a file made with `KdfParams::TEST`, through such services, returns `Err(OpenError::Read(_))` (not `Unreadable`) and the lock is free | a KDF failure shown as T13, or a write after a failed derivation |
 | `slp1_folder_flush_error_ignored` | With a failing folder flush (`Fail::SyncDir`), `create` returns Ok and `save` returns Ok twice in a row (the second not `Changed`), the log holds `sync_dir` after each `rename`; with the fault cleared, a reopen under the password shows the second save's records | a folder flush failure reported as a failed save, or one that leaves the window's nonce stale (a false T20 next) |
-| `slp1_tmp_left_over_replaced` | A `<name>.tmp` left by a cut-off save is replaced: `create` makes the file (4,194,336 bytes) and no `.tmp` remains; a `.tmp` that is a second name of another file (hard link) is unlinked and created new by `save`, and that file keeps its 10 bytes | a save that writes through the `.tmp`'s existing file ("the .tmp's other name was written through") |
+| `slp1_tmp_left_over_refused` | A regular file at `<name>.tmp` (left by a cut-off save, or the holder's own) is never removed (SL-E22): `create` gives `TmpInTheWay`, no save file exists, the `.tmp` keeps its bytes; `save` over a `.tmp` that is a second name of another file (hard link) gives `TmpInTheWay` and that file keeps its 10 bytes | a save that removes or writes through the entry at its `.tmp` |
 | `slp1_tmp_symlink_refused` | A symbolic link at `<name>.tmp` fails `create`; the link's target keeps its 10 bytes, the link stays a link, no save file exists and the lock is free | a save through the link ("the save went through the link") |
 | `slp1_symlinked_file_one_lock` | A save file opened through a symbolic link: a second window opening the target is refused, the link stays a link and the target gets the save | two windows holding one file under two locks, or a link turned into a separate local file ("second window on the target opened", "link still a link", "target got the save") |
+| `slp1_opened_tmp_file_survives_other_save` | A save file `w.dat.tmp` opened in one window survives the autosave of `w.dat` in another: that save fails with T17b and `w.dat.tmp` still opens with its work (SL-E22) | a save that removes the `.tmp` ("holding saved work, was removed") |
+| `slp1_lock_name_drops_trailing_dots` | `w.dat`, `w.dat.`, `w.dat ` and `w.dat. .` all give the lock `w.dat.lock` and the `.tmp` `w.dat.tmp`; a name of dots only keeps its dots (SL-E23) | a lock name that keeps the trailing dot (Windows: two locks for one file) |
 | `slp1_create_rechecks_before_rename` | A file that appears while the key is derived (the first existence check says NotFound) gives `Exists` at the last check; that file is unchanged, no `.tmp` remains and the lock is free | a create that renames over a file that appeared meanwhile ("the file that appeared was replaced") |
 
 **P1b**
@@ -626,9 +631,9 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp1_close_question_rules` | The close question is none, T15, today's text or T16 by the five cases of SL-6 (D-9) | a card question lost when Create also has input |
 | `slp1_close_releases_lock` | Closing the window releases the lock and zeroizes K1 | a lock held after close |
 | `slp1_highest_step_below` | A draft saved on a step its inputs cannot open reopens on the highest openable step below it | a reopen on a step with missing inputs |
-| `slp1_tmp_in_the_way_t17_names_it` | A folder at `<name>.tmp` gives T17 naming the `.tmp`, in the dialog (first save) and in the save line (autosave); the folder stays, the first save makes no save file and the lock is free; with the folder removed the next save works and the line reads T2 | a T17 naming the save file, or a save that removes the entry |
+| `slp1_tmp_in_the_way_t17_names_it` | A folder at `<name>.tmp` gives T17b (SL-E22) naming the `.tmp`, in the dialog (first save) and in the save line (autosave); the folder stays, the first save makes no save file and the lock is free; with the folder removed the next save works and the line reads T2 | a T17 naming the save file, or a save that removes the entry |
 | `slp1_symlinked_file_texts` | A file opened through a symbolic link names the file it names in T2 ("Autosave is on: real.dat.") and no `.lock` is made beside the link | a text naming the link, or a lock file beside the link ("a lock file beside the link") |
-| `slp1_texts_match_spec` | Each of the 22 texts T1 to T21 (with T6b) in `texts` equals the text quoted for it in the spec, with white space folded | a text changed in the code or in the spec alone |
+| `slp1_texts_match_spec` | Each of the 24 texts T1 to T21 (with T6b), T17b and T29 in `texts` equals the text quoted for it in the spec, with white space folded | a text changed in the code or in the spec alone |
 | `slp1_draft_inputs_survive` | For four fixtures every input the draft writes reads back equal through the model's own accessors, and the same edits made after the load keep the key fields and give the same ids | a writer that emits a constant for any input ("an input read back changed"), or a next id lost after a removal ("kept keys or next ids differ after the load") |
 
 **P1c**
@@ -645,6 +650,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 500 ms | a save run on the event loop |
 | `slp1_gui_save_label_disambiguated` | create_print_button's press reaches the kit-notes Save and not the header Save (r1-m10) | a test that takes the first Save by label |
 | `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home, XDG and APPDATA config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
+| `slp1_gui_export_refuses_open_file` | With `work.dat` open (and `other.dat` held by another lock), "Save as text file…" to its path, `home/../home/work.dat`, `other.dat`, a symbolic link to `work.dat` (Unix) and `work.dat.` and `WORK.DAT` (Windows) each show T29 in the dialog, ask no Replace question, and Replace shows T29 again; both files keep their bytes; with `other.dat`'s lock free its export asks Replace; Go back, then Close asks the close question, not T15 or T16 (SL-E23); the probe leaves a free lock free and makes no `.lock` beside a plain file | an export that writes over the open save file ("the Replace question was asked for an open save file") |
 | `slp1_gui_reopen_runs_calls` | A draft saved on the seat step with the path line shown reopens on step 3 with the path line call run again (`path-state` 1) | a reopen that says the path shows once the node is synced with the node Synced ("after reopen the path line is") |
 
 **P1d**
@@ -658,7 +664,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | Row | Expected | Catches |
 |---|---|---|
 | `sl2_last_file` | SL-14 row | a last path that is not used, or one used when the file is gone |
-| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it | a plain write, or an older file kept as the last |
+| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains; a write that fails, or a path that cannot be one line, removes it; a regular file left at `last-save-path.tmp` is replaced (SL-E22) | a plain write, or an older file kept as the last |
 | `slp2_save_dialog_ignores_last` | The Save dialog starts as SL-3 says even with last-save-path set | the Save dialog preset with an existing file |
 | `slp2_gui_open_field` | The Open dialog's field shows the last path on screen after a restart of the window | a field set only in the model |
 
@@ -745,6 +751,7 @@ CHANGE gui create_round_behaviour create_print_button P1c
 CHANGE gui create_round_behaviour fold_r1_i2_close_question_on_every_route P1c
 CHANGE gui round_screens create_minted_save_on_screen P1c
 CHANGE gui round_screens walk1_i1_save_by_tab_from_copy_all P1c
+CHANGE gui send_behaviour send_screen_builds_and_saves P1c
 
 Also changing (r3-m7, not in SL-17's table; checked as constants and files):
 
@@ -828,6 +835,8 @@ ERRATA SL-E18 P1b
 ERRATA SL-E19 P5
 ERRATA SL-E20 P1a,P1b
 ERRATA SL-E21 P2
+ERRATA SL-E22 P1a,P1b
+ERRATA SL-E23 P1a,P1c
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 
@@ -841,6 +850,8 @@ CLOSE saveload-residual-writes P1d
 CLOSE saveload-plan-r3-i1 P1b
 CLOSE saveload-plan-r3-i2 P1a
 CLOSE saveload-whole-diff-p2-o1 P2
+CLOSE saveload-xfeature-i1 P1a
+CLOSE saveload-xfeature-i2 P1c
 
 `saveload-errata-fold` is closed by P1d's GREEN for the clauses it owns; the clauses of SL-E9 (P2), SL-E14
 (P4) and SL-E11 (P5) are each closed by that group's GREEN (the ERRATA lines name the groups, and the gate
@@ -908,6 +919,15 @@ DISP saveload-whole-diff-r2s2-m4 apply P2 the fix of whole-diff-saveload-r2-s2 M
 DISP saveload-whole-diff-r2s2-m5 apply P2 the fix of whole-diff-saveload-r2-s2 M-5 (row slp1_gui_save_off_ui_thread bound against the 1000 ms delay knob; FOLLOWUPS saveload-whole-diff-r2s2-m5)
 DISP saveload-whole-diff-r2s2-n1 apply P2 the fix of whole-diff-saveload-r2-s2 N-1 (a row for mints_minted carried on load: slp1_draft_load_drops_old_mint gains it; FOLLOWUPS saveload-whole-diff-r2s2-n1)
 DISP saveload-whole-diff-r2s2-n2 park after v0 (the r1 fold report's gh rerun line lacks -R; a report text, nothing to build; FOLLOWUPS saveload-whole-diff-r2s2-n2)
+DISP saveload-whole-diff-p2-m1 park after v0 (sl2_last_file pins neither a folder at the last path nor a non-UTF-8 settings file; FOLLOWUPS saveload-whole-diff-p2-m1)
+DISP saveload-whole-diff-p2-n1 park after v0 (last::read reads a FIFO or huge settings file on the UI thread; FOLLOWUPS saveload-whole-diff-p2-n1)
+DISP saveload-xfeature-m1 park after v0 (two processes share last-save-path.tmp; FOLLOWUPS saveload-xfeature-m1)
+DISP saveload-xfeature-m3 park after v0 (Open's lock probe leaves an empty .lock; FOLLOWUPS saveload-xfeature-m3)
+DISP saveload-xfeature-m4 park after v0 (scan-records shares its lock; untrue T11 or T29 during a scan; FOLLOWUPS saveload-xfeature-m4)
+DISP saveload-xfeature-m5 park after v0 (create's re-check to rename gap against an export; FOLLOWUPS saveload-xfeature-m5)
+DISP saveload-xfeature-m6 park after v0 (a symbolic link re-pointed while open; FOLLOWUPS saveload-xfeature-m6)
+DISP saveload-xfeature-n1 park after v0 (the --screenshot mode truncates a same-named file; FOLLOWUPS saveload-xfeature-n1)
+DISP saveload-xfeature-q2 park after v0 (an export's Replace onto a save's in-flight .tmp; FOLLOWUPS saveload-xfeature-q2)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
 DISP saveload-p1a-secret-review park A5b (plaintext zeroize on drop, 0o600 temp and lock files; secret handling never gates)

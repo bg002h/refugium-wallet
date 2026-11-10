@@ -4234,7 +4234,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: save/load v0 build, after P1
 - Source: design/agent-reports/whole-diff-saveload-r2-s1.md (N-1)
-- Owed: two hard links to one save file still give two names and two locks (file.rs open/lock), so two windows can each autosave their own name and the first rename splits the inode; nothing is lost, but a holder could think the two names are one file. Outside SL-E20's symlink scope; predates the r1 fold.
+- Owed: two hard links to one save file still give two names and two locks (file.rs open/lock), so two windows can each autosave their own name and the first rename splits the inode; nothing is lost, but a holder could think the two names are one file. Outside SL-E20's symlink scope; predates the r1 fold. Also (Brian 2026-11-09, out of scope for v0): an export with Replace to a hard link, a Windows 8.3 short name or stream name (`WORKDA~1.DAT`, `work.dat::$DATA`) of an open save file, or to the open save file after the holder deleted its `.lock`, finds no held `.lock` under that name, so SL-6 "Exports and the open file" does not refuse it and the export writes over the open file (design/agent-reports/architect-saveload-xfeature.md Q1; design/agent-reports/review-saveload-xfeature-fix.md Q-A, Q-B).
 
 ## saveload-whole-diff-r2s2-m1
 
@@ -4299,6 +4299,78 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-p2.md (O-1); design/agent-reports/architect-saveload-o1-cookie-paths.md
 - Owed: SL-4 check 2 reserves `last-save-path` and `scan-records*` but not `cookie-paths`, which the remembered cookie files' store (refugium-node remembered.rs `FileStore::save`) renames over in the same app-data folder, so a save file named `cookie-paths` there is accepted and later replaced without a word when a Connect remembers a cookie file. Add `cookie-paths` to check 2's names (SL-E21), to `is_reserved`, and to sl1_reserved_name_refused.
+
+## saveload-xfeature-i1
+
+- Tier: save/load v0 (cross-feature review, Important; Brian 2026-11-09)
+- Status: closed (GREEN xfeature)
+- Owning phase: save/load v0 build, P1a fold
+- Source: design/agent-reports/review-saveload-cross-feature.md (I-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: a save removed a regular file at `<save>.tmp` (SL-E20) and created its own, so the holder's own file of that name (a card text, a save file `w.dat.tmp` open in another window) was lost at the next autosave. A save never removes an entry at its `.tmp`; it fails with the new T17b naming the `.tmp` (SL-E22); only app-data's `last-save-path.tmp` is still removed. Rows slp1_tmp_left_over_refused, slp1_opened_tmp_file_survives_other_save, slp1_tmp_in_the_way_t17_names_it.
+
+## saveload-xfeature-i2
+
+- Tier: save/load v0 (cross-feature review, Important; Brian 2026-11-09)
+- Status: closed (GREEN xfeature)
+- Owning phase: save/load v0 build, P1c fold
+- Source: design/agent-reports/review-saveload-cross-feature.md (I-2); design/agent-reports/architect-saveload-xfeature.md
+- Owed: an export (Create's "Save as text file…", kit notes, Send's PSBT) with Replace wrote over the open save file, and a Close with no due save then lost the work. Every export refuses a path whose `.lock` is held by any window, before the Replace question, with the new T29 (SL-E23); the `.tmp` and `.lock` names drop a file name's trailing dots and spaces (closes the review's M-2). Rows slp1_gui_export_refuses_open_file, slp1_lock_name_drops_trailing_dots; existing send_screen_builds_and_saves.
+
+## saveload-xfeature-m1
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: two mr-gui processes whose first saves or opens fall within the same few ms share app-data's `last-save-path.tmp`; one's write removes the other's in-flight `.tmp`, so `last-save-path` ends removed or stale (never a wrong file written: SL-8 only fills the Open dialog's field). Conditions: two windows; their first saves within milliseconds. Fix direction: a per-process `.tmp` name for last.rs.
+
+## saveload-xfeature-m3
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-3); design/agent-reports/architect-saveload-xfeature.md
+- Owed: Open's lock probe creates an empty `<name>.lock` beside any path typed into Open that is not a save file (another feature's file, another app's folder; `<dir>/../.lock` for a `..`-ending path, e.g. `~/.bitcoin/.lock`). Open then fails closed with T13; nothing existing changes (the lock opens without truncating). Conditions: a non-save path typed into Open; its folder writable (for the Core case, a `..`-ending path into a datadir). Fix direction: check the 4,194,336-byte size before taking the lock.
+
+## saveload-xfeature-m4
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-4); design/agent-reports/architect-saveload-xfeature.md
+- Owed: Open (and, since SL-E23, an export) of app-data's `scan-records` shares `scan-records.lock` with Restore's writer, so while a scan runs Open shows T11 and an export shows T29, each untrue; otherwise Open shows T13. Fails closed. Conditions: the holder types the app-data `scan-records` path; a scan is running.
+
+## saveload-xfeature-m5
+
+- Tier: save/load v0 (cross-feature review, Minor; Brian 2026-11-09)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-5); design/agent-reports/architect-saveload-xfeature.md
+- Owed: `OpenFile::create` re-checks that no file exists and then renames: an export (which takes no lock) landing in that gap is replaced. Conditions: two windows; the same new name typed in both; the export's click timed into one stat-to-rename gap. Fix direction: `renameat2(RENAME_NOREPLACE)` (fallback where unsupported), `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`; the spec sentence then says "against other Refugium saves".
+
+## saveload-xfeature-m6
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-6); design/agent-reports/architect-saveload-xfeature.md
+- Owed: a symbolic link at an open save file's path, re-pointed to a copy while the file is open, lets a second window open the copy under its own lock; each window saves its own resolved file, and T20 fires on a changed file, so nothing is lost. Conditions: a symlinked save path; the link re-pointed while open; a second window opening it.
+
+## saveload-xfeature-n1
+
+- Tier: save/load v0 (cross-feature review, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (N-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: the developer-only `--screenshot` mode (crates/mr-gui/src/screenshot.rs:74 `File::create`) truncates a same-named file in its output folder, a save file included. Developer mode only; no holder path.
+
+## saveload-xfeature-q2
+
+- Tier: save/load v0 (cross-feature fix, Minor; Brian 2026-11-09)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/architect-saveload-xfeature.md (Q2); design/agent-reports/review-saveload-xfeature-fix.md
+- Owed: an export to `<open save file>.tmp` asks Replace only while a save of that file runs (its `.tmp` exists); Replace then truncates the save's `.tmp` while the save's handle keeps writing, and the rename can put a damaged save file in place. Conditions: the `.tmp` name typed; Save pressed during a save; Replace pressed during a later save; Close before another save shows T20. Fix direction: `is_open_save_file` also probes the name with one trailing `.tmp` removed.
 
 ## s6-no-card-line-executor-kit
 
@@ -4920,6 +4992,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 build (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-saveload-p2.md (N-1)
 - Owed: N-1 last.rs:23 `last::read` reads the whole settings file on the UI thread in `OpenDialog::new`; a FIFO or huge file at `<app-data>/last-save-path` stalls "Open saved work". Possible fix: read only a regular file, bounded prefix.
+
+## saveload-xfeature-wd-m1
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-1)
+- Owed: `is_open_save_file` (file.rs:283) probes by taking the real lock for an instant; another window's Open of the same file in that instant sees T11 spuriously. Fails closed (user retries).
+
+## saveload-xfeature-wd-m2
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-2)
+- Owed: on Linux `w.dat` and `w.dat.` share one `.lock`/`.tmp` (file.rs `with_suffix`): opening both gives a false T11; exporting to `w.dat.` while `w.dat` is open gives T29. Fails closed; spec ties trimming to Windows semantics (SL-E23).
+
+## saveload-xfeature-wd-n1
+- Tier: save/load rw#97 xfeature whole-diff (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (N-1)
+- Owed: no row for the kit-notes export target or Send's Replace press (both pass the guarded save fns create_round.rs:718, balance_round.rs:363); a one-line assertion would pin it.
 
 ## ci-speed-review-m1
 - Tier: rw#96 CI speed-up whole-diff (Minor)

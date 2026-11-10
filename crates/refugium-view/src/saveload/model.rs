@@ -11,8 +11,8 @@ use super::file::{
 use super::format::{KIND_CREATE_DRAFT, Password, Record};
 use super::last;
 use super::texts::{
-    T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20,
-    T21, fill,
+    T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18, T19,
+    T20, T21, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
 use crate::restore::scan_record::{ConfigOs, config_dir};
@@ -145,6 +145,11 @@ fn file_name_of(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// T17b naming the `.tmp` of the save file `path` (SL-E22).
+fn in_the_way(path: &Path) -> String {
+    fill(T17B, &[("path", &tmp_path(path).display().to_string())])
 }
 
 fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
@@ -292,7 +297,7 @@ impl SaveDialog {
             Err(CreateError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(CreateError::Full) => T21.to_owned(),
             Err(CreateError::Write(e)) => with_error(T17, &path, &e),
-            Err(CreateError::TmpInTheWay(e)) => with_error(T17, &tmp_path(&path), &e),
+            Err(CreateError::TmpInTheWay(_)) => in_the_way(&path),
         };
         self.message = Some(text);
         false
@@ -636,9 +641,7 @@ impl SaveSession {
             Err(SaveError::Full) => self.last_error = Some(T21.to_owned()),
             Err(SaveError::Read(e)) => self.last_error = Some(with_error(T18, &path, &e)),
             Err(SaveError::Write(e)) => self.last_error = Some(with_error(T17, &path, &e)),
-            Err(SaveError::TmpInTheWay(e)) => {
-                self.last_error = Some(with_error(T17, &tmp_path(&path), &e))
-            }
+            Err(SaveError::TmpInTheWay(_)) => self.last_error = Some(in_the_way(&path)),
         }
         self.file = Some(file);
     }
