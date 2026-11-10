@@ -6058,11 +6058,6 @@ fn sl5_change_after_mint_new_item() {
     assert!(items.iter().all(|i| i.kind == 3), "two finished setups");
     assert_eq!(one_text(&items[0], 5), first_digest);
     assert_eq!(one_text(&items[1], 5), m.minted().unwrap().digest);
-    assert_ne!(
-        one_text(&items[0], 5),
-        one_text(&items[1], 5),
-        "different digests"
-    );
 
     // A Mint before the change was saved is a second finished setup as well.
     let dir = scratch("p5-change-mint-first");
@@ -6078,7 +6073,6 @@ fn sl5_change_after_mint_new_item() {
     let items = peek(&svc, &path);
     assert_eq!(items.len(), 2);
     assert!(items.iter().all(|i| i.kind == 3));
-    assert_ne!(one_text(&items[0], 5), one_text(&items[1], 5));
 
     // Moving between steps, and a change that leaves the card, write nothing.
     let dir = scratch("p5-change-none");

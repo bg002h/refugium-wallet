@@ -1,7 +1,10 @@
 //! The list's rows and the made names (SPEC_gui_save_load_v0 SL-9).
 
 use super::file::Clock;
-use super::format::{Body, Item, KIND_CREATE_DRAFT, KIND_NAME};
+use super::format::{
+    Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NAME,
+    Record,
+};
 use crate::create::CreateModel;
 use crate::restore::RestoreModel;
 
@@ -217,6 +220,26 @@ pub fn restore_name(started: &str) -> String {
 /// A finished setup's name: the first 8 characters of its set id.
 pub fn setup_name(set_id: &str) -> String {
     format!("Setup {}", set_id.chars().take(8).collect::<String>())
+}
+
+/// The records a Minted card makes of Create's work (SL-11), without the name:
+/// the card's strings one per line, its digest and the kit notes, all home tier
+/// 2; with the card's set id. `None` while Create shows no Minted card.
+pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
+    let card = create.minted()?;
+    let text = |kind, data: String| Record {
+        kind,
+        tier: 2,
+        data: data.into_bytes(),
+    };
+    Some((
+        card.set_id.clone(),
+        vec![
+            text(KIND_CARD_TEXT, card.strings.join("\n")),
+            text(KIND_CARD_DIGEST, card.digest.clone()),
+            text(KIND_KIT_NOTES, create.save_text()?),
+        ],
+    ))
 }
 
 /// A Create draft's entry, from its saved draft.
