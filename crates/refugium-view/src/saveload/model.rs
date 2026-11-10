@@ -12,7 +12,7 @@ use super::format::{KIND_CREATE_DRAFT, Password, Record};
 use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18, T19,
-    T20, T21, fill,
+    T20, T21, T25, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
 use crate::restore::scan_record::{ConfigOs, config_dir};
@@ -162,6 +162,15 @@ fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
     )
 }
 
+// ---- the synced-folder warning (SL-12, SL-E25) ----------------------------------
+
+/// The first piece of `path`, from the left, that names a sync service (SL-12), as the path
+/// spells it; the last piece (the file name) is never checked. Reads the text only.
+pub fn synced_component(path: &str) -> Option<&str> {
+    let _ = path;
+    unimplemented!("P6")
+}
+
 // ---- the Save dialog -----------------------------------------------------------
 
 /// The Save dialog (SL-4 "The first Save").
@@ -232,6 +241,12 @@ impl SaveDialog {
     /// The message line.
     pub fn message(&self) -> Option<&str> {
         self.message.as_deref()
+    }
+
+    /// T25 filled with the synced component of "Save to", or `None` (SL-12). It blocks nothing.
+    pub fn synced_warning(&self) -> Option<String> {
+        let _ = &self.path;
+        unimplemented!("P6")
     }
 
     /// Whether a create job runs (T7, buttons disabled).

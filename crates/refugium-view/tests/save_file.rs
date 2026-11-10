@@ -3404,6 +3404,7 @@ fn slp1_texts_match_spec() {
         ("T20", T20),
         ("T21", T21),
         ("T29", T29),
+        ("T25", T25),
     ];
     for (id, code) in all {
         let key = format!("{id} \"");
@@ -3925,4 +3926,126 @@ fn slp1_lock_name_drops_trailing_dots() {
         dir.join("....lock"),
         "a name of dots only is kept"
     );
+}
+
+// ---- P6: the synced-folder warning (SL-12, SL-E25) ---------------------------------
+
+#[test]
+fn sl6_synced_warning() {
+    let dir = scratch("p6-synced");
+    let svc = std_p1b(&dir);
+    let path = dir.join("Dropbox").join("w.dat");
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("pw");
+    d.set_again("pw");
+    // A path under `Dropbox` shows T25 with the component filled in.
+    assert_eq!(
+        d.synced_warning(),
+        Some(texts::fill(texts::T25, &[("component", "Dropbox")]))
+    );
+    assert!(texts::T25.contains("<component>"));
+    // It blocks nothing: Save stays enabled and still writes the file.
+    assert!(d.save_enabled());
+    assert_eq!(d.save_reason(), None);
+    let job = d.press_save(&svc, vec![5; 9]).expect("the checks pass");
+    let mut session = SaveSession::new();
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    assert!(path.exists(), "Save wrote the file");
+    session.close();
+    // The warning shows beside whatever else the dialog shows (SL-E25): a message does not hide it.
+    let mut m = SaveDialog::new(&svc);
+    m.set_path(&text_of(&path));
+    m.set_password("pw");
+    m.set_again("pw");
+    assert!(m.press_save(&svc, vec![6; 9]).is_none());
+    assert_eq!(m.message(), Some(texts::T6), "the file exists");
+    assert!(m.synced_warning().is_some(), "a message hid T25");
+    // A folder that names no service shows none; neither does the start path or an empty one.
+    let mut n = SaveDialog::new(&svc);
+    assert_eq!(n.synced_warning(), None);
+    n.set_path(&text_of(&dir.join("plain").join("w.dat")));
+    assert_eq!(n.synced_warning(), None);
+    n.set_path("");
+    assert_eq!(n.synced_warning(), None);
+}
+
+#[test]
+fn slp6_sync_component_list() {
+    use refugium_view::saveload::model::synced_component;
+    let listed = [
+        "Dropbox",
+        "OneDrive",
+        "OneDrive - Work",
+        "Google Drive",
+        "My Drive",
+        "iCloud Drive",
+        "Mobile Documents",
+        "Nextcloud",
+        "ownCloud",
+        "pCloud Drive",
+        "MEGA",
+        "Sync",
+    ];
+    for name in listed {
+        for spelled in [
+            name.to_owned(),
+            name.to_ascii_lowercase(),
+            name.to_ascii_uppercase(),
+        ] {
+            let path = format!("/a/{spelled}/w.dat");
+            assert_eq!(synced_component(&path), Some(spelled.as_str()), "{path}");
+        }
+    }
+    // Not substring matches, and the prefix needs its space.
+    for piece in [
+        "Dropboxes",
+        "Synced",
+        "Syncthing",
+        "MyDropbox",
+        "OneDrive-Work",
+        "OneDrive -",
+        "Mobile Documentſ",
+    ] {
+        let path = format!("/a/{piece}/w.dat");
+        assert_eq!(synced_component(&path), None, "{path}");
+    }
+    // The file system is never read: nothing here exists.
+    assert_eq!(
+        synced_component("/no/such/folder/Dropbox/deeper/w.dat"),
+        Some("Dropbox")
+    );
+    // The first match from the left, as the path spells it.
+    assert_eq!(synced_component("/a/dropbox/w.dat"), Some("dropbox"));
+    assert_eq!(synced_component("/a/Dropbox/Sync/w.dat"), Some("Dropbox"));
+    assert_eq!(
+        synced_component("/a/Google Drive/My Drive/w.dat"),
+        Some("Google Drive")
+    );
+    // Split at `/` and `\` on every platform.
+    assert_eq!(
+        synced_component("C:\\Users\\a\\OneDrive - Work\\w.dat"),
+        Some("OneDrive - Work")
+    );
+    assert_eq!(synced_component("a\\b/Nextcloud\\w.dat"), Some("Nextcloud"));
+    // The returned text is a piece of the path itself.
+    let path = String::from("/x/iCloud Drive/w.dat");
+    let got = synced_component(&path).unwrap();
+    let off = got.as_ptr() as usize - path.as_ptr() as usize;
+    assert_eq!((off, got.len()), (3, 12));
+    // The last piece is the file name and is never checked.
+    assert_eq!(synced_component("/a/Dropbox"), None);
+    assert_eq!(synced_component("Dropbox"), None);
+    assert_eq!(synced_component("/a/Dropbox/"), Some("Dropbox"));
+    assert_eq!(synced_component("/a/Dropbox\\"), Some("Dropbox"));
+    // Pieces are compared as they are: nothing is resolved, joined or trimmed.
+    assert_eq!(synced_component("~/Dropbox/w.dat"), Some("Dropbox"));
+    assert_eq!(synced_component("./../Dropbox/w.dat"), Some("Dropbox"));
+    assert_eq!(synced_component("/a/ Dropbox/w.dat"), None);
+    assert_eq!(synced_component("/a/Dropbox /w.dat"), None);
+    assert_eq!(synced_component("~/w.dat"), None);
+    assert_eq!(synced_component("//Dropbox//w.dat"), Some("Dropbox"));
+    // An empty path gives none.
+    assert_eq!(synced_component(""), None);
+    assert_eq!(synced_component("/"), None);
 }

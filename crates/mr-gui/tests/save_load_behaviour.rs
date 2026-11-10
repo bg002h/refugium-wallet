@@ -21,7 +21,7 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge, Theme,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -860,4 +860,55 @@ fn slp1_gui_export_refuses_open_file() {
             && !has_label(&app, texts::T16),
         "the close question changed"
     );
+}
+
+// ---- P6: the synced-folder warning (SL-12) ----------------------------------------------
+
+/// The text item `text` (as drawn), if the window shows one.
+fn item(app: &AppWindow, text: &str) -> Option<common::TextItem> {
+    common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == text)
+}
+
+#[test]
+fn slp6_gui_t25_on_screen() {
+    let dir = root("p6-t25");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    press_id(&app, "StartFlowHeader::header-save");
+    let line = texts::fill(texts::T25, &[("component", "Dropbox")]);
+    // The start path names no service: no line.
+    assert!(item(&app, &line).is_none());
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .all(|t| !t.text.starts_with("This folder looks synced")),
+        "T25 shows for the start path"
+    );
+    let path = dir.join("home").join("Dropbox").join("work.dat");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    // T25 shows in amber, under "Save to" and above the password fields.
+    let t25 = item(&app, &line).expect("T25 is on screen");
+    assert_eq!(t25.color, app.global::<Theme>().get_amber());
+    let save_to = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.input && t.text == path.display().to_string())
+        .expect("the Save to field");
+    let password = item(&app, "Password").expect("the Password label");
+    assert!(
+        save_to.rect.1 < t25.rect.1 && t25.rect.1 < password.rect.1,
+        "T25 is not between Save to and Password: {:?} {:?} {:?}",
+        save_to.rect,
+        t25.rect,
+        password.rect
+    );
+    // Save stays enabled and writes the file.
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(path.exists(), "Save did not write the file");
+    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
 }
