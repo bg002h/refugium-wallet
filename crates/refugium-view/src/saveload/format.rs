@@ -63,6 +63,9 @@ pub const KIND_PLATE: u16 = 0x0006;
 pub const KIND_SEAT_CHECK: u16 = 0x0007;
 /// Record kind: the Restore step, one byte (home tier 1), SL-10.
 pub const KIND_STEP: u16 = 0x0008;
+/// Record kind: a Create-made setup's kit notes, exactly the text "Save as text
+/// file…" writes (home tier 2), SL-11.
+pub const KIND_KIT_NOTES: u16 = 0x0009;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.

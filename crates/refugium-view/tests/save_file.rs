@@ -1910,7 +1910,7 @@ fn sl1_write_failed() {
     );
     assert_eq!(close_question(&m, &session), None);
     // A change, and the write fails.
-    m.set_sibling_tick(false);
+    m.set_sibling_tick(true);
     ops.fail_at(Some(Fail::Write));
     let job = session.begin_save(m.to_draft()).unwrap();
     session.finish_save(job.run());
@@ -2753,7 +2753,7 @@ fn slp1_autosave_due_rules() {
     assert!(ok, "{:?}", d.message());
     assert!(!session.is_due(&d0), "the first save wrote it");
     // A change after the first save marks the draft due.
-    m.set_sibling_tick(false);
+    m.set_sibling_tick(true);
     let d1 = m.to_draft();
     assert!(session.is_due(&d1));
     // A step change marks it due.
@@ -5899,4 +5899,286 @@ fn mut_p4_restore_load_drops_a_running_check() {
         refugium_view::restore::Step5State::Checked,
         "a Check that began before the load leaves no result"
     );
+}
+
+/// A Build my own model that mints: Alice (Creator, letter B) with an Everyday
+/// refuge, Bob (Co-signer, letter G) with a Vault refuge, a key per seat.
+fn bmo_mintable() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(1_790_986_000);
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Cosigner, true);
+    for (band, who) in [(Band::Everyday, alice), (Band::Vault, bob)] {
+        let r = m.add_refuge(band).unwrap();
+        m.open_picker(r);
+        m.picker_tick(who, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().expect("the path is added");
+    }
+    let seeds = m.build_seeds();
+    // Through spare letters, so no move meets a taken one.
+    m.set_seed_letter(seeds[0], 'H');
+    m.set_seed_letter(seeds[1], 'I');
+    assert!(m.set_seed_letter(seeds[0], 'B'));
+    assert!(m.set_seed_letter(seeds[1], 'G'));
+    for (s, word) in ["bacon", "gas"].iter().enumerate() {
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    m.set_sibling_tick(true);
+    m
+}
+
+// ---- P5: Mint replaces the draft ------------------------------------------------------
+
+/// The Mint-time save (SL-11): run the save `begin_minted` starts; `false` when none is due.
+fn mint_save(session: &mut SaveSession, create: &CreateModel) -> bool {
+    match session.begin_minted(create, &RestoreModel::new()) {
+        Some(job) => {
+            session.finish_save(job.run());
+            true
+        }
+        None => false,
+    }
+}
+
+/// The records of `kind` in `item`.
+fn recs_of(item: &Item, kind: u16) -> Vec<&Record> {
+    item.records.iter().filter(|r| r.kind == kind).collect()
+}
+
+/// The text of the one record of `kind` in `item`.
+fn one_text(item: &Item, kind: u16) -> String {
+    let all = recs_of(item, kind);
+    assert_eq!(all.len(), 1, "one record of kind {kind}");
+    String::from_utf8(all[0].data.clone()).unwrap()
+}
+
+/// A file at `path` holding `m`'s Create draft, `m` then Minted and saved at once; the
+/// session keeps the file open.
+fn minted_in_file(svc: &SaveServices, path: &Path, m: &mut CreateModel) -> SaveSession {
+    let (node, sc) = &mut connected();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(svc, &mut session, m.to_draft(), path, "pw");
+    assert!(ok, "{:?}", d.message());
+    mint(m, node, sc);
+    assert!(mint_save(&mut session, m), "the Mint saves at once");
+    session
+}
+
+/// Mint `m` again on a fresh node.
+fn mint_again(m: &mut CreateModel) {
+    let (mut node, sc) = connected();
+    mint(m, &mut node, &sc);
+}
+
+/// The card's strings as the setup's card record holds them: one per line.
+fn card_lines(m: &CreateModel) -> String {
+    m.minted().unwrap().strings.join("\n")
+}
+
+#[test]
+fn sl5_draft_replaced() {
+    let dir = scratch("p5-draft-replaced");
+    let svc = std_p1b(&dir);
+    let path = dir.join("d.dat");
+    let mut m = example();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let (mut node, sc) = connected();
+    mint(&mut m, &mut node, &sc);
+    assert!(mint_save(&mut session, &m), "saved at once, no question");
+    assert!(session.item_open() && !session.item_on_restore());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1, "the draft item became the setup");
+    assert_eq!(items[0].kind, 3, "a finished setup");
+    assert!(recs_of(&items[0], 2).is_empty(), "no Create draft record");
+    assert_eq!(one_text(&items[0], 4), card_lines(&m));
+    assert_eq!(one_text(&items[0], 5), m.minted().unwrap().digest);
+    assert_eq!(one_text(&items[0], 9), m.save_text().unwrap());
+    for kind in [4, 5, 9] {
+        assert_eq!(recs_of(&items[0], kind)[0].tier, 2, "kind {kind}");
+    }
+}
+
+#[test]
+fn sl5_change_after_mint_new_item() {
+    // Mint, change a step-2 input: a new Create draft item that is the open item.
+    let dir = scratch("p5-change-step2");
+    let svc = std_p1b(&dir);
+    let path = dir.join("a.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let none = RestoreModel::new();
+    let made = peek(&svc, &path);
+    assert_eq!(made.len(), 1);
+    assert!(
+        !session.autosave_due_with(&m, &none),
+        "Mint wrote everything"
+    );
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    assert!(m.minted().is_none(), "a step-2 change clears the card");
+    assert!(session.autosave_due_with(&m, &none));
+    save_due(&mut session, &m, &none);
+    assert!(session.item_open() && !session.item_on_restore());
+    session.close();
+    let after = peek(&svc, &path);
+    assert_eq!(after.len(), 2, "a new item");
+    assert_eq!(after[0], made[0], "the finished setup is unchanged");
+    assert_eq!(after[1].kind, 1, "a Create draft");
+    assert_eq!(
+        one_text(&after[1], 2),
+        String::from_utf8(m.to_draft()).unwrap()
+    );
+
+    // The new draft is the open item; Mint again: it becomes a second finished setup.
+    let dir = scratch("p5-change-mint-again");
+    let svc = std_p1b(&dir);
+    let path = dir.join("b.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let first_digest = m.minted().unwrap().digest.clone();
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    save_due(&mut session, &m, &none);
+    mint_again(&mut m);
+    assert!(mint_save(&mut session, &m));
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|i| i.kind == 3), "two finished setups");
+    assert_eq!(one_text(&items[0], 5), first_digest);
+    assert_eq!(one_text(&items[1], 5), m.minted().unwrap().digest);
+    assert_ne!(
+        one_text(&items[0], 5),
+        one_text(&items[1], 5),
+        "different digests"
+    );
+
+    // A Mint before the change was saved is a second finished setup as well.
+    let dir = scratch("p5-change-mint-first");
+    let svc = std_p1b(&dir);
+    let path = dir.join("c.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    mint_again(&mut m);
+    assert!(mint_save(&mut session, &m));
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|i| i.kind == 3));
+    assert_ne!(one_text(&items[0], 5), one_text(&items[1], 5));
+
+    // Moving between steps, and a change that leaves the card, write nothing.
+    let dir = scratch("p5-change-none");
+    let svc = std_p1b(&dir);
+    let path = dir.join("n.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let made = peek(&svc, &path);
+    assert!(m.open_step(2));
+    assert!(m.minted().is_some());
+    assert!(!session.autosave_due_with(&m, &none));
+    assert!(session.begin_save_with(&m, &none).is_none());
+    assert!(!mint_save(&mut session, &m));
+    let letter = m.first_word_checks()[0].letter;
+    m.set_first_word_tick(letter, false);
+    assert!(m.minted().is_some(), "a first-word tick leaves the card");
+    assert!(!session.autosave_due_with(&m, &none));
+    assert!(session.begin_save_with(&m, &none).is_none());
+    session.close();
+    assert_eq!(peek(&svc, &path), made, "the file's items are unchanged");
+
+    // Build my own: Mint, change a step-4 key field: the same as a step-2 change.
+    let dir = scratch("p5-change-bmo");
+    let svc = std_p1b(&dir);
+    let path = dir.join("m.dat");
+    let mut m = bmo_mintable();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let made = peek(&svc, &path);
+    assert_eq!(made[0].kind, 3);
+    assert!(!m.edit_key(1, "x") || m.minted().is_none());
+    assert!(m.minted().is_none(), "a step-4 key change clears the card");
+    save_due(&mut session, &m, &none);
+    session.close();
+    let after = peek(&svc, &path);
+    assert_eq!(after.len(), 2);
+    assert_eq!(after[0], made[0]);
+    assert_eq!(after[1].kind, 1);
+}
+
+#[test]
+fn sl5_create_made_opens_plates() {
+    let dir = scratch("p5-opens-plates");
+    let svc = std_p1b(&dir);
+    let path = dir.join("o.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    session.close();
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(restore.current_step(), 3, "opens on Plates");
+    assert_eq!(restore.card_field().text(), card_lines(&m));
+    assert_eq!(restore.digest_field().text(), m.minted().unwrap().digest);
+    assert!(restore.plates().is_empty(), "no plate");
+    assert!(session.item_on_restore());
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
+    // The kit notes are not parsed, and an open writes nothing.
+    assert!(session.begin_save_with(&create, &restore).is_none());
+}
+
+#[test]
+fn sl5_create_finished_setup_name() {
+    for (label, bmo) in [("owner-heir", false), ("bmo", true)] {
+        let dir = scratch(&format!("p5-name-{label}"));
+        let svc = std_p1b(&dir);
+        let path = dir.join("n.dat");
+        let mut m = if bmo { bmo_mintable() } else { example() };
+        let mut session = minted_in_file(&svc, &path, &mut m);
+        session.close();
+        let items = peek(&svc, &path);
+        let set_id = m.minted().unwrap().set_id.clone();
+        assert_eq!(
+            item_name(&items[0]),
+            format!("Setup {}", &set_id[..8]),
+            "{label}"
+        );
+        assert_eq!(recs_of(&items[0], 3).len(), 1, "one name record, {label}");
+    }
+}
+
+#[test]
+fn slp5_kit_notes_record() {
+    let dir = scratch("p5-kit-notes");
+    let svc = std_p1b(&dir);
+    let path = dir.join("k.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    session.close();
+    let items = peek(&svc, &path);
+    let notes = recs_of(&items[0], format::KIND_KIT_NOTES);
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].tier, 2, "home tier 2");
+    // Exactly the file "Save as text file…" writes, byte for byte.
+    let card_path = dir.join("kit.txt");
+    assert_eq!(
+        m.save(&card_path, false),
+        refugium_view::create::SaveResult::Saved
+    );
+    let written = fs::read(&card_path).unwrap();
+    assert!(!written.is_empty() && written.ends_with(b"\n"));
+    assert_eq!(notes[0].data, written);
 }

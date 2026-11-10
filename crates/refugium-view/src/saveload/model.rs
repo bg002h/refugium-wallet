@@ -321,6 +321,16 @@ impl SaveDialog {
         self.start(svc, First::Restore(restore.to_draft()))
     }
 
+    /// Press "Save" on Create's screen: a Minted card saves as a finished
+    /// setup (T24's Save, D-18), else as [`SaveDialog::press_save`].
+    pub fn press_save_create(
+        &mut self,
+        svc: &SaveServices,
+        create: &CreateModel,
+    ) -> Option<CreateJob> {
+        self.press_save(svc, create.to_draft())
+    }
+
     /// SL-4's checks 1 to 3 at once, then the job that stores `first`.
     fn start(&mut self, svc: &SaveServices, first: First) -> Option<CreateJob> {
         if self.busy || names_no_file(&self.path) {
@@ -889,6 +899,33 @@ impl SaveSession {
         }
         self.start(Action::Finish(id, set_id.to_owned()), bytes, records)
     }
+
+    /// Start the save that makes a Minted card a finished setup at once
+    /// (SL-11); `None` when none is due.
+    pub fn begin_minted(
+        &mut self,
+        _create: &CreateModel,
+        _restore: &RestoreModel,
+    ) -> Option<SaveJob> {
+        None
+    }
+
+    /// T23, the warning above Mint, while no file is open (SL-11).
+    pub fn mint_warning(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Note Create's Mint count after a redraw: a new Mint with no file open
+    /// offers T24 (SL-11).
+    pub fn note_create(&mut self, _create: &CreateModel) {}
+
+    /// T24, while it is offered (SL-11).
+    pub fn mint_question(&self, _create: &CreateModel) -> Option<&'static str> {
+        None
+    }
+
+    /// T24's Not now: the question closes; the close question stays armed.
+    pub fn mint_not_now(&mut self) {}
 
     /// Hand the open file to a job doing `action`.
     fn start(&mut self, action: Action, draft: Vec<u8>, records: Vec<Record>) -> Option<SaveJob> {

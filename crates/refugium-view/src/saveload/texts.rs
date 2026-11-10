@@ -77,6 +77,11 @@ pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
 pub const T8C: &str = "Close the work open in this window first: choose Create a setup to return to it, then press Close beside Save.";
 /// T22: Delete's question (SL-9); `<name>` is the row's name.
 pub const T22: &str = "Delete draft '<name>'? This cannot be undone.";
+/// T23: the warning above Mint while no file is open (SL-11).
+pub const T23: &str = "Not saved yet: after Mint, Refugium offers to save this setup.";
+/// T24: the question after a Mint with no file open (SL-11).
+pub const T24: &str =
+    "Save this setup? It records your cards and plates. Losing it never loses funds.";
 /// T28: Close with a Minted card not saved (SL-9, phases 3 and 4).
 pub const T28: &str = "Close this work? The card is not saved anywhere.";
 
