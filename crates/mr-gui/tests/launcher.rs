@@ -85,6 +85,9 @@ impl Sandbox {
 
     /// No file anywhere under the watched directories (G-4 no-write test;
     /// UI §10.3 "No log file is written").
+    /// The launcher never saves, so save/load leaves this test unchanged; the
+    /// save side's files are proved by `slp1_residual_writes_named`
+    /// (`save_load_behaviour.rs`).
     fn assert_nothing_written(&self) {
         let mut files = Vec::new();
         walk(&self.watched, &mut files);

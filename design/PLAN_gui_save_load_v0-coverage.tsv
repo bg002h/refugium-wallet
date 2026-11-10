@@ -67,8 +67,8 @@ SL-8	The Open dialog's "Open from" starts with	sl2_last_file,slp2_last_file_writ
 SL-9	**The list.** After a successful open of a	sl3_list,sl3_one_item_direct,slp3_list_local_time,slp3_gui_list_screen
 SL-9	Here an item is one whose item kind this build opens	slp3_unopenable_items_hidden
 SL-9	**Names.** An item's name is made, never a	slp3_item_names,slp3_name_made_at_list
-SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl3_no_delete_finished
-SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items
+SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl4_no_delete_finished
+SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items,slp3_close_without_saving,SL-E24
 SL-10	Restore's screens get the same header Save	slp4_gui_restore_save,slp4_restore_kinds_tiers,slp4_restore_draft_public_only,sl4_restore_draft
 SL-10	Only one item is open at a time. Save on R	sl4_one_open_item,sl4_other_screen_unsaved,sl4_open_refused_restore_input
 SL-10	**Finishing.** When Restore's step 6 reach	sl4_restore_finished,sl4_finished_setup_read_only,sl5_create_made_opens_plates,sl4_finished_setup_name,sl5_create_finished_setup_name
@@ -120,6 +120,8 @@ SL-16	Architect whole-diff r1 Q3, s1 I-2 and s2 I-1 to I-4 | No spec text affect
 SL-16	Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |	SL-E21,sl1_reserved_name_refused
 SL-16	Architect cross-feature I-1, a save never removes its `.tmp` | Yes: SL-E22 |	SL-E22,slp1_tmp_left_over_refused,slp1_opened_tmp_file_survives_other_save,slp1_tmp_in_the_way_t17_names_it
 SL-16	Architect cross-feature I-2, exports refuse the open save file | Yes: SL-E23 |	SL-E23,slp1_gui_export_refuses_open_file,slp1_lock_name_drops_trailing_dots
+SL-16	Brian 2026-11-09, r2-m6, Close without saving | Yes: SL-E24 |	SL-E24,slp3_close_without_saving
+SL-16	Brian 2026-11-09, architect saveload-p3-names Q1 and Q2, the one-row list and a failed Delete | Yes: SL-E24a |	slp3_close_without_saving,sl3_t8c_with_open_item,sl3_delete_draft
 SL-16	Architect P6 and P7 names, synced and weak edge cases | Yes: SL-E25, SL-E26 |	SL-E25,SL-E26,slp6_sync_component_list,slp7_weak_rule
 SL-16	Brian's CloudStorage ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E27 |	SL-E27,slp6_cloudstorage_folder
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile

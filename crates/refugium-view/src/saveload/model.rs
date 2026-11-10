@@ -8,11 +8,12 @@ use std::path::{Component, Path, PathBuf};
 use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
-use super::format::{KIND_CREATE_DRAFT, Password, Record};
+use super::format::{KIND_CREATE_DRAFT, KIND_NAME, Password, Record};
+use super::items::{self, ItemRow};
 use super::last;
 use super::texts::{
-    T1, T2, T4, T5, T6, T6B, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18, T19,
-    T20, T21, T25, T26, T27, fill,
+    T1, T2, T4, T5, T6, T6B, T7, T8, T8C, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18,
+    T19, T20, T21, T22, T25, T26, T27, T28, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
 use crate::restore::scan_record::{ConfigOs, config_dir};
@@ -342,7 +343,7 @@ impl SaveDialog {
         let path = self.resolved.clone();
         let text = match done {
             Ok(file) => {
-                let item = file.body().items.first().map_or([0; 16], |i| i.id);
+                let item = file.body().items.first().map(|i| i.id);
                 session.install(file, item, std::mem::take(&mut self.draft));
                 self.message = None;
                 self.password.clear();
@@ -383,17 +384,14 @@ impl CreateJob {
                 std::fs::create_dir_all(&folder).map_err(CreateError::Write)?;
             }
         }
-        let record = Record {
-            kind: KIND_CREATE_DRAFT,
-            tier: 2,
-            data: self.draft,
-        };
+        let now = self.svc.clock.now_secs();
+        let name = items::name_to_write(None, &self.draft, self.svc.clock.as_ref(), now);
         let made = OpenFile::create(
             &self.svc,
             &self.path,
             self.password,
             ITEM_KIND_CREATE,
-            vec![record],
+            draft_records(self.draft, name),
         );
         // SL-8: the new file is the last file; on this worker, not the event loop.
         if made.is_ok() {
@@ -528,23 +526,26 @@ impl OpenDialog {
         let path = self.resolved.clone();
         let text = match done {
             Ok(file) => {
-                let draft = file.body().items.iter().find_map(|item| {
-                    if item.kind != ITEM_KIND_CREATE {
-                        return None;
-                    }
-                    item.records
-                        .iter()
-                        .find(|r| r.kind == KIND_CREATE_DRAFT)
-                        .map(|r| (item.id, r.data.clone()))
-                });
-                match draft {
-                    Some((item, data)) if create.from_draft(&data) => {
-                        session.install(file, item, data);
+                let rows = items::rows(file.body(), file.clock());
+                match rows.as_slice() {
+                    // T14: the file is dropped, so its lock is released.
+                    [] => T14.to_owned(),
+                    // One item opens directly (SL-9).
+                    [row] => match item_draft(&file, row.id) {
+                        Some(data) if create.from_draft(&data) => {
+                            session.install(file, Some(row.id), data);
+                            self.message = None;
+                            return true;
+                        }
+                        _ => T14.to_owned(),
+                    },
+                    // Two or more: the list, Create untouched.
+                    _ => {
+                        session.install(file, None, create.to_draft());
+                        session.list = Some(rows);
                         self.message = None;
                         return true;
                     }
-                    // T14: the file is dropped, so its lock is released.
-                    _ => T14.to_owned(),
                 }
             }
             // T10 keeps the typed path (ruling Q2), even when a link's target went.
@@ -587,7 +588,8 @@ impl OpenJob {
 pub struct SaveSession {
     /// The open file; `None` while a save job holds it.
     file: Option<OpenFile>,
-    item: [u8; 16],
+    /// The open item; `None` while the list shows or after Close.
+    item: Option<[u8; 16]>,
     file_name: String,
     running: bool,
     /// The draft the last successful save (or the open) wrote.
@@ -596,7 +598,16 @@ pub struct SaveSession {
     last_error: Option<String>,
     /// T20 filled, until a save succeeds or Create has no input.
     latch: Option<String>,
-    t8: bool,
+    /// T8 or T8c, while the start screen shows it.
+    refusal: Option<&'static str>,
+    /// The list's rows while the list shows.
+    list: Option<Vec<ItemRow>>,
+    /// A failed Delete's text above the list, or T20 after a Delete found the file changed.
+    list_message: Option<String>,
+    /// The save line shows a failed Close's text.
+    close_failed: bool,
+    /// The draft of the last save that failed: autosave tries again only at the next change (SL-7).
+    tried: Option<Vec<u8>>,
 }
 
 impl Default for SaveSession {
@@ -610,18 +621,23 @@ impl SaveSession {
     pub fn new() -> SaveSession {
         SaveSession {
             file: None,
-            item: [0; 16],
+            item: None,
             file_name: String::new(),
             running: false,
             last_written: None,
             last_error: None,
             latch: None,
-            t8: false,
+            refusal: None,
+            list: None,
+            list_message: None,
+            close_failed: false,
+            tried: None,
         }
     }
 
-    /// `file` becomes the open file; `item` is the item whose draft was opened and `draft` what it holds.
-    fn install(&mut self, file: OpenFile, item: [u8; 16], draft: Vec<u8>) {
+    /// `file` becomes the open file; `item` is the item whose draft was
+    /// opened (`None`: the list shows) and `draft` what Create holds.
+    fn install(&mut self, file: OpenFile, item: Option<[u8; 16]>, draft: Vec<u8>) {
         self.item = item;
         self.file_name = file_name_of(file.path());
         self.file = Some(file);
@@ -629,12 +645,21 @@ impl SaveSession {
         self.last_written = Some(draft);
         self.last_error = None;
         self.latch = None;
-        self.t8 = false;
+        self.refusal = None;
+        self.list = None;
+        self.list_message = None;
+        self.close_failed = false;
+        self.tried = None;
     }
 
     /// Whether a file is open (true while a save runs).
     pub fn is_open(&self) -> bool {
         self.file.is_some() || self.running
+    }
+
+    /// Whether an item is open.
+    pub fn item_open(&self) -> bool {
+        self.item.is_some()
     }
 
     /// The save line; `has_input` false ends the T20 latch.
@@ -663,46 +688,90 @@ impl SaveSession {
         self.is_open() && self.last_written.as_deref() != Some(draft)
     }
 
-    /// Start a save; `None` with no open file or while a save runs.
+    /// Whether the autosave should save `draft`: it is due and is not the draft
+    /// whose save last failed (SL-7: autosave tries again at the next change).
+    pub fn autosave_due(&self, draft: &[u8]) -> bool {
+        self.is_due(draft) && self.tried.as_deref() != Some(draft)
+    }
+
+    /// Start a save; `None` with no open file or while a save runs. With a
+    /// file open and no item, the job adds a new item (SL-9); it is `None`
+    /// until `draft` differs from what Create last held with no item.
     pub fn begin_save(&mut self, draft: Vec<u8>) -> Option<SaveJob> {
-        if self.running {
+        if self.running || (self.item.is_none() && !self.is_due(&draft)) {
             return None;
         }
+        let action = match self.item {
+            Some(item) => Action::Save(item),
+            None => Action::Add,
+        };
+        self.start(action, draft)
+    }
+
+    /// Hand the open file to a job doing `action`.
+    fn start(&mut self, action: Action, draft: Vec<u8>) -> Option<SaveJob> {
         let file = self.file.take()?;
         self.running = true;
+        self.close_failed = false;
         Some(SaveJob {
             file,
-            item: self.item,
+            action,
             draft,
         })
     }
 
-    /// A save's result.
+    /// A save's result (also a Delete's).
     pub fn finish_save(&mut self, done: SaveDone) {
         let SaveDone {
             mut file,
             draft,
+            action,
             result,
         } = done;
         self.running = false;
+        self.close_failed = false;
         let path = file.path().to_path_buf();
-        match result {
-            Ok(()) => {
-                self.last_written = Some(draft);
-                self.last_error = None;
+        let deleting = matches!(action, Action::Delete(_));
+        let failure = match result {
+            Ok(id) => {
+                if deleting {
+                    self.list = Some(items::rows(file.body(), file.clock()));
+                    self.list_message = None;
+                } else {
+                    self.item = Some(id);
+                    self.last_written = Some(draft);
+                    self.last_error = None;
+                    self.tried = None;
+                }
+                self.file = Some(file);
+                return;
             }
             Err(SaveError::Changed) => {
                 file.close();
                 drop(file);
-                self.latch = Some(fill(T20, &[("file name", &file_name_of(&path))]));
+                let text = fill(T20, &[("file name", &file_name_of(&path))]);
+                self.item = None;
                 self.last_error = None;
                 self.last_written = None;
+                if deleting {
+                    // SL-E24a: the list closes; T20 shows on the start screen.
+                    self.list = None;
+                    self.list_message = Some(text);
+                } else {
+                    self.latch = Some(text);
+                }
                 return;
             }
-            Err(SaveError::Full) => self.last_error = Some(T21.to_owned()),
-            Err(SaveError::Read(e)) => self.last_error = Some(with_error(T18, &path, &e)),
-            Err(SaveError::Write(e)) => self.last_error = Some(with_error(T17, &path, &e)),
-            Err(SaveError::TmpInTheWay(_)) => self.last_error = Some(in_the_way(&path)),
+            Err(SaveError::Full) => T21.to_owned(),
+            Err(SaveError::Read(e)) => with_error(T18, &path, &e),
+            Err(SaveError::Write(e)) => with_error(T17, &path, &e),
+            Err(SaveError::TmpInTheWay(_)) => in_the_way(&path),
+        };
+        if deleting {
+            self.list_message = Some(failure);
+        } else {
+            self.last_error = Some(failure);
+            self.tried = Some(draft);
         }
         self.file = Some(file);
     }
@@ -713,35 +782,238 @@ impl SaveSession {
             file.close();
         }
         self.running = false;
+        self.item = None;
         self.last_written = None;
         self.last_error = None;
+        self.list = None;
+        self.list_message = None;
+        self.close_failed = false;
     }
 
-    /// Press "Open saved work": the dialog, or `None` with T8.
+    /// Press "Open saved work": the dialog (no file open), or `None` with T8
+    /// (no file open, Create has input), T8c (a file open and an item open or
+    /// Create has input), or, with a file open and nothing else open, the
+    /// file's list in [`SaveSession::list`] (no password asked).
     pub fn press_open(&mut self, svc: &SaveServices, create: &CreateModel) -> Option<OpenDialog> {
-        if self.is_open() || create.has_input() {
-            self.t8 = true;
+        if !self.is_open() {
+            if create.has_input() {
+                self.refusal = Some(T8);
+                return None;
+            }
+            self.refusal = None;
+            return Some(OpenDialog::new(svc));
+        }
+        if self.item.is_some() || create.has_input() {
+            self.refusal = Some(T8C);
             return None;
         }
-        self.t8 = false;
-        Some(OpenDialog::new(svc))
+        self.refusal = None;
+        if let Some(file) = &self.file {
+            self.list = Some(items::rows(file.body(), file.clock()));
+            self.list_message = None;
+        }
+        None
     }
 
-    /// T8, while the start screen shows it.
+    /// T8 or T8c, while the start screen shows it.
     pub fn open_refusal(&self) -> Option<&'static str> {
-        self.t8.then_some(T8)
+        self.refusal
     }
 
-    /// Leaving the start screen clears T8.
+    /// Leaving the start screen clears T8 and a closed list's T20.
     pub fn leave_start(&mut self) {
-        self.t8 = false;
+        self.refusal = None;
+        if self.list.is_none() {
+            self.list_message = None;
+        }
     }
+
+    /// The list's rows while the list shows.
+    pub fn list(&self) -> Option<&[ItemRow]> {
+        self.list.as_deref()
+    }
+
+    /// The text above the list's rows: a failed Delete's failure; after a
+    /// Delete found the file changed (the list closed), T20 on the start screen.
+    pub fn list_message(&self) -> Option<&str> {
+        self.list_message.as_deref()
+    }
+
+    /// The list's Open on row `index`: `true` when that item's draft is in
+    /// Create, its item open and the list gone.
+    pub fn open_item(&mut self, index: usize, create: &mut CreateModel) -> bool {
+        let Some(row) = self.list.as_ref().and_then(|l| l.get(index)) else {
+            return false;
+        };
+        let id = row.id;
+        let Some(data) = self.file.as_ref().and_then(|f| item_draft(f, id)) else {
+            return false;
+        };
+        if !create.from_draft(&data) {
+            return false;
+        }
+        self.item = Some(id);
+        self.last_written = Some(data);
+        self.last_error = None;
+        self.list = None;
+        self.list_message = None;
+        true
+    }
+
+    /// T22 filled with row `index`'s name; `None` for a row without Delete.
+    pub fn delete_question(&self, index: usize) -> Option<String> {
+        if self.running {
+            return None;
+        }
+        let row = self.list.as_ref()?.get(index)?;
+        row.deletable.then(|| fill(T22, &[("name", &row.name)]))
+    }
+
+    /// T22's Delete: the job that removes row `index`'s item; its result goes
+    /// to [`SaveSession::finish_save`]. `None` while a save runs or for a row
+    /// without Delete.
+    pub fn delete_item(&mut self, index: usize) -> Option<SaveJob> {
+        if self.running {
+            return None;
+        }
+        let row = self.list.as_ref()?.get(index)?;
+        if !row.deletable {
+            return None;
+        }
+        let id = row.id;
+        self.start(Action::Delete(id), Vec::new())
+    }
+
+    /// The list's Go back: as [`SaveSession::close`].
+    pub fn list_go_back(&mut self) {
+        if self.running {
+            return;
+        }
+        self.close();
+    }
+
+    /// The header Close: nothing due, the item ends and Create is a fresh
+    /// start; else the save to run first (the caller first ends a running
+    /// save, as for [`SaveSession::close`]).
+    pub fn press_close(&mut self, create: &mut CreateModel) -> Closing {
+        let draft = create.to_draft();
+        if self.is_due(&draft)
+            && let Some(job) = self.start(
+                match self.item {
+                    Some(item) => Action::Save(item),
+                    None => Action::Add,
+                },
+                draft,
+            )
+        {
+            return Closing::Save(job);
+        }
+        self.end_item(create);
+        Closing::Ended
+    }
+
+    /// The Close's save ended: `true` when it wrote and the item ended; `false`
+    /// when it failed (the save line holds the failure, Create is unchanged and
+    /// [`SaveSession::close_failed`] is true).
+    pub fn finish_close(&mut self, done: SaveDone, create: &mut CreateModel) -> bool {
+        let wrote = done.result.is_ok();
+        self.finish_save(done);
+        if !wrote {
+            self.close_failed = self.file.is_some();
+            return false;
+        }
+        if self.is_due(&create.to_draft()) {
+            // Create changed while the save ran: the caller runs Close again.
+            return false;
+        }
+        self.end_item(create);
+        true
+    }
+
+    /// The save line shows a failed Close's text: "Close without saving" shows.
+    pub fn close_failed(&self) -> bool {
+        self.close_failed
+    }
+
+    /// "Close without saving": the item ends as for Close, nothing is written,
+    /// the file and its lock stay.
+    pub fn close_without_saving(&mut self, create: &mut CreateModel) {
+        if !self.close_failed || self.running {
+            return;
+        }
+        self.end_item(create);
+    }
+
+    /// The open item ends: Create is a fresh start, which the file holds.
+    fn end_item(&mut self, create: &mut CreateModel) {
+        *create = CreateModel::new();
+        self.item = None;
+        self.last_written = Some(create.to_draft());
+        self.last_error = None;
+        self.close_failed = false;
+        self.tried = None;
+    }
+}
+
+/// What "Close" does (SL-9). One value lives for one button press, so the
+/// size gap between the variants costs nothing.
+#[allow(clippy::large_enum_variant)]
+pub enum Closing {
+    /// Nothing was due: the item ended and Create is fresh.
+    Ended,
+    /// A save is due: run it, then [`SaveSession::finish_close`].
+    Save(SaveJob),
+}
+
+/// T28 before Close ends Create (phases 3 and 4), else `None`: a file is open
+/// and Create shows a Minted card not saved as a text file. The open file
+/// holds no kit notes before phase 5.
+pub fn close_card_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str> {
+    (session.is_open() && create.needs_close_question()).then_some(T28)
+}
+
+/// `item`'s Create draft in `file`'s body.
+fn item_draft(file: &OpenFile, item: [u8; 16]) -> Option<Vec<u8>> {
+    file.body()
+        .items
+        .iter()
+        .find(|i| i.id == item)?
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_CREATE_DRAFT)
+        .map(|r| r.data.clone())
+}
+
+/// A Create draft item's records: the draft (tier 2), then its name (tier 1).
+fn draft_records(draft: Vec<u8>, name: Vec<u8>) -> Vec<Record> {
+    vec![
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: draft,
+        },
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: name,
+        },
+    ]
+}
+
+/// What a [`SaveJob`] does to the file.
+enum Action {
+    /// Rewrite the open item's draft and name.
+    Save([u8; 16]),
+    /// Append a new item holding the draft and its name.
+    Add,
+    /// Remove an item and every record it holds.
+    Delete([u8; 16]),
 }
 
 /// A later save, for a worker thread; it holds the open file while it runs.
 pub struct SaveJob {
     file: OpenFile,
-    item: [u8; 16],
+    action: Action,
     draft: Vec<u8>,
 }
 
@@ -750,18 +1022,27 @@ impl SaveJob {
     pub fn run(self) -> SaveDone {
         let SaveJob {
             mut file,
-            item,
+            action,
             draft,
         } = self;
-        let record = Record {
-            kind: KIND_CREATE_DRAFT,
-            tier: 2,
-            data: draft.clone(),
+        let now = file.clock().now_secs();
+        let result = match &action {
+            Action::Save(item) => {
+                let held = file.body().items.iter().find(|i| i.id == *item);
+                let name = items::name_to_write(held, &draft, file.clock(), now);
+                file.save(*item, &draft_records(draft.clone(), name))
+                    .map(|()| *item)
+            }
+            Action::Add => {
+                let name = items::name_to_write(None, &draft, file.clock(), now);
+                file.add_item(ITEM_KIND_CREATE, &draft_records(draft.clone(), name))
+            }
+            Action::Delete(item) => file.delete_item(*item).map(|()| *item),
         };
-        let result = file.save(item, &[record]);
         SaveDone {
             file,
             draft,
+            action,
             result,
         }
     }
@@ -771,7 +1052,9 @@ impl SaveJob {
 pub struct SaveDone {
     file: OpenFile,
     draft: Vec<u8>,
-    result: Result<(), SaveError>,
+    action: Action,
+    /// The item written, added or removed.
+    result: Result<[u8; 16], SaveError>,
 }
 
 /// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The

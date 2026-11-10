@@ -29,9 +29,9 @@ use refugium_view::saveload::file::{
 };
 use refugium_view::saveload::format::{
     self, BODY_PLAINTEXT_LEN, BODY0_OFFSET, Body, BodyError, FILE_SIZE, HIDDEN_BODY_PLAINTEXT_LEN,
-    HIDDEN_SLOT_LEN, HIDDEN_SLOTS, Item, KDF_OUT_LEN, KIND_CREATE_DRAFT, KdfParams, PART_BODY,
-    PART_WRAP, Password, RECORDS_MAX, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes,
-    WRAP_LEN, WRAP_PLAINTEXT_LEN, seam,
+    HIDDEN_SLOT_LEN, HIDDEN_SLOTS, Item, KDF_OUT_LEN, KIND_CREATE_DRAFT, KIND_NAME, KdfParams,
+    PART_BODY, PART_WRAP, Password, RECORDS_MAX, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET,
+    SecretBytes, WRAP_LEN, WRAP_PLAINTEXT_LEN, seam,
 };
 use refugium_view::saveload::texts;
 
@@ -1342,8 +1342,9 @@ use refugium_view::create::{
     CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
 };
 use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
-    OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
+    Closing, OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
 };
 use serde_json::{Value, json};
 
@@ -1645,8 +1646,16 @@ fn sl1_save_any_step() {
     session.close();
     let f = reopen(&svc, &path, "pw");
     let recs = &f.body().items[0].records;
-    assert_eq!(recs.len(), 1);
+    assert_eq!(recs.len(), 2);
     assert_eq!(recs[0].data, draft);
+    assert_eq!(
+        recs[1],
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: b"Owner and heir, started 1970-01-01".to_vec(),
+        }
+    );
 }
 
 #[test]
@@ -2459,11 +2468,18 @@ fn slp1_open_first_create_item() {
     assert_eq!(items[1].id, [2; 16]);
     assert_eq!(
         items[1].records,
-        vec![Record {
-            kind: KIND_CREATE_DRAFT,
-            tier: 2,
-            data: edited,
-        }]
+        vec![
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: edited,
+            },
+            Record {
+                kind: KIND_NAME,
+                tier: 1,
+                data: b"Owner and heir, started 1970-01-01".to_vec(),
+            },
+        ]
     );
 }
 
@@ -2515,12 +2531,19 @@ fn slp1_open_saves_to_opened_item() {
     assert_eq!(items[0], empty, "the draftless item is kept as it is");
     assert_eq!(
         items[1].records,
-        vec![Record {
-            kind: KIND_CREATE_DRAFT,
-            tier: 2,
-            data: edited,
-        }],
-        "the opened item holds the edit"
+        vec![
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: edited,
+            },
+            Record {
+                kind: KIND_NAME,
+                tier: 1,
+                data: b"Owner and heir, started 1970-01-01".to_vec(),
+            },
+        ],
+        "the opened item holds the edit and its name"
     );
 }
 
@@ -2781,7 +2804,7 @@ fn slp1_open_refusal_rules() {
     assert!(ok, "{:?}", d.message());
     let empty = CreateModel::new();
     assert!(session.press_open(&svc, &empty).is_none());
-    assert_eq!(session.open_refusal(), Some(texts::T8));
+    assert_eq!(session.open_refusal(), Some(texts::T8C));
     session.leave_start();
     assert_eq!(session.open_refusal(), None);
 }
@@ -3407,6 +3430,9 @@ fn slp1_texts_match_spec() {
         ("T25", T25),
         ("T26", T26),
         ("T27", T27),
+        ("T8c", T8C),
+        ("T22", T22),
+        ("T28", T28),
     ];
     for (id, code) in all {
         let key = format!("{id} \"");
@@ -4202,4 +4228,1014 @@ fn slp7_weak_rule() {
     for n in Network::ALL {
         assert_eq!(d.weak_warning(n), None, "{n:?}");
     }
+}
+
+// ---- P3 rows: the item list, Close, Delete (SL-9) -----------------------------------
+
+/// 2026-11-07 12:00 UTC and 2026-11-09 12:00 UTC.
+const NOV_07: u64 = 1_794_052_800;
+const NOV_09: u64 = 1_794_225_600;
+
+/// A clock with a settable time and a zone that depends on the instant.
+struct ZoneClock {
+    now: AtomicU64,
+    zone: fn(u64) -> i32,
+}
+
+impl ZoneClock {
+    fn new(now: u64, zone: fn(u64) -> i32) -> Arc<ZoneClock> {
+        Arc::new(ZoneClock {
+            now: AtomicU64::new(now),
+            zone,
+        })
+    }
+    fn set(&self, secs: u64) {
+        self.now.store(secs, Ordering::SeqCst);
+    }
+}
+
+impl Clock for ZoneClock {
+    fn now_secs(&self) -> u64 {
+        self.now.load(Ordering::SeqCst)
+    }
+    fn utc_offset_secs(&self, at_secs: u64) -> i32 {
+        (self.zone)(at_secs)
+    }
+}
+
+fn utc(_at: u64) -> i32 {
+    0
+}
+
+fn p3_services(dir: &Path, clock: Arc<dyn Clock>, ops: Arc<dyn FileOps>) -> SaveServices {
+    SaveServices {
+        clock,
+        ..p1b_services(dir, ops)
+    }
+}
+
+struct NoGuard;
+impl LockGuard for NoGuard {}
+
+/// The real file system with no lock: a reader beside a window that holds the file.
+struct Peek;
+
+impl FileOps for Peek {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, _path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        Ok(Box::new(NoGuard))
+    }
+}
+
+/// The items of the file at `path` (password "pw"), read with no lock.
+fn peek(svc: &SaveServices, path: &Path) -> Vec<Item> {
+    let svc = SaveServices {
+        ops: Arc::new(Peek),
+        ..svc.clone()
+    };
+    OpenFile::open(&svc, path, pw("pw"))
+        .expect("the file opens")
+        .body()
+        .items
+        .clone()
+}
+
+fn name_rec(text: &str) -> Record {
+    Record {
+        kind: KIND_NAME,
+        tier: 1,
+        data: text.as_bytes().to_vec(),
+    }
+}
+
+fn draft_rec(m: &CreateModel) -> Record {
+    Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: m.to_draft(),
+    }
+}
+
+/// A Create draft item (item kind 1) holding `m`'s draft, then `name` when given.
+fn c_item(id: u8, saved_at: u64, m: &CreateModel, name: Option<&str>) -> Item {
+    let mut records = vec![draft_rec(m)];
+    records.extend(name.map(name_rec));
+    Item {
+        id: [id; 16],
+        kind: 1,
+        saved_at,
+        records,
+    }
+}
+
+/// An item of item kind 9, which this build cannot open.
+fn k9(id: u8) -> Item {
+    Item {
+        id: [id; 16],
+        kind: 9,
+        saved_at: 7,
+        records: vec![unknown(id)],
+    }
+}
+
+/// A file at `path` (password "pw") holding exactly `items`.
+fn file_of(svc: &SaveServices, path: &Path, items: Vec<Item>) {
+    drop(create_file(svc, path, "pw", vec![draft(9, 4)]));
+    reseal_body(path, "pw", &Body { items }.encode().unwrap());
+}
+
+fn at_step(mut m: CreateModel, n: u8) -> CreateModel {
+    assert!(m.open_step(n), "step {n} opens");
+    m
+}
+
+fn fresh_draft() -> Vec<u8> {
+    CreateModel::new().to_draft()
+}
+
+/// Open `path` through the dialog, expecting the list; its rows.
+fn list_of(svc: &SaveServices, path: &Path) -> Vec<ItemRow> {
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(svc, &mut session, &mut create, path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let rows = session.list().expect("the list shows").to_vec();
+    session.close();
+    rows
+}
+
+#[test]
+fn sl3_list() {
+    let dir = scratch("p3-list");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let a = at_step(owner_heir(), 3);
+    let b = bmo_full();
+    let path = dir.join("list.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![
+            c_item(
+                1,
+                1_000_000_000,
+                &a,
+                Some("Owner and heir, started 2026-11-07"),
+            ),
+            c_item(
+                2,
+                1_700_000_000,
+                &b,
+                Some("Build my own, started 2026-10-01"),
+            ),
+        ],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.is_open(), "the file is the session's");
+    assert!(!session.item_open(), "no item is open");
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
+    let b_step = format!(
+        "Step {}: {}",
+        b.current_step(),
+        b.rail()[usize::from(b.current_step()) - 1].title
+    );
+    let want = [
+        ItemRow {
+            id: [1; 16],
+            name: "Owner and heir, started 2026-11-07".to_owned(),
+            kind: "Create draft",
+            step: Some("Step 3: Seeds and keys".to_owned()),
+            last_saved: "Last saved 2001-09-09 01:46".to_owned(),
+            deletable: true,
+        },
+        ItemRow {
+            id: [2; 16],
+            name: "Build my own, started 2026-10-01".to_owned(),
+            kind: "Create draft",
+            step: Some(b_step),
+            last_saved: "Last saved 2023-11-14 22:13".to_owned(),
+            deletable: true,
+        },
+    ];
+    assert_eq!(
+        session.list(),
+        Some(&want[..]),
+        "one row per item, in file order"
+    );
+    // Open on the second row: its draft is in Create, its item is open, the list is gone.
+    assert!(session.open_item(1, &mut create));
+    assert_eq!(create.to_draft(), b.to_draft());
+    assert!(session.item_open());
+    assert_eq!(session.list(), None);
+    session.close();
+}
+
+#[test]
+fn sl3_one_item_direct() {
+    let dir = scratch("p3-one-direct");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let m = at_step(owner_heir(), 3);
+    let path = dir.join("one.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![c_item(1, 5, &m, Some("Owner and heir, started 2026-11-07"))],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(session.list(), None, "no list for one item");
+    assert!(session.item_open());
+    assert_eq!(create.to_draft(), m.to_draft(), "Create holds the draft");
+    // SL-E24a: with that item closed, "Open saved work" lists the one item, asking no password.
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(session.press_open(&svc, &create).is_none(), "no dialog");
+    assert_eq!(session.open_refusal(), None, "and no refusal");
+    let rows = session.list().expect("a one-row list");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "Owner and heir, started 2026-11-07");
+    session.close();
+}
+
+#[test]
+fn sl3_delete_draft() {
+    let dir = scratch("p3-delete");
+    let ops = TestOps::new();
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), ops.clone());
+    let first = "Owner and heir, started 2026-11-07";
+    let mut a = c_item(1, 5, &owner_heir(), Some(first));
+    a.records.push(unknown(5));
+    let b = c_item(2, 6, &example(), Some("Owner and heir, started 2026-11-08"));
+    let path = dir.join("del.dat");
+    file_of(&svc, &path, vec![a, b.clone()]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    // T22 names the row; asking deletes nothing.
+    let want = texts::fill(texts::T22, &[("name", first)]);
+    assert_eq!(session.delete_question(0), Some(want));
+    assert_eq!(session.list().unwrap().len(), 2);
+    // The write fails: the row stays and the failure's text shows above the list.
+    ops.fail_at(Some(Fail::Write));
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    assert_eq!(
+        session.list().expect("the list stays").len(),
+        2,
+        "the row stays"
+    );
+    let t17 = texts::fill(
+        texts::T17,
+        &[("path", &shown(&path)), ("error", "injected write failure")],
+    );
+    assert_eq!(session.list_message(), Some(t17.as_str()));
+    assert_eq!(peek(&svc, &path).len(), 2, "nothing was written");
+    // Delete again, the write fixed: the row and every record it held are gone.
+    ops.fail_at(None);
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    let rows = session.list().expect("the list stays");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id, [2; 16]);
+    assert_eq!(session.list_message(), None, "the failure's text is gone");
+    assert_eq!(
+        peek(&svc, &path),
+        vec![b.clone()],
+        "the unknown record went with its item"
+    );
+    session.list_go_back();
+    assert!(!session.is_open());
+    assert_eq!(reopen(&svc, &path, "pw").body().items, vec![b]);
+
+    // The file changed underneath: the list closes, the file is not open, T20 shows.
+    let other = dir.join("changed.dat");
+    file_of(
+        &svc,
+        &other,
+        vec![
+            c_item(1, 5, &owner_heir(), Some(first)),
+            c_item(2, 6, &example(), Some("Owner and heir, started 2026-11-08")),
+        ],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &other, "pw");
+    assert!(ok, "{:?}", d.message());
+    let mut bytes = fs::read(&other).unwrap();
+    bytes[0] ^= 0xff;
+    fs::write(&other, &bytes).unwrap();
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    assert_eq!(session.list(), None, "the list closed");
+    assert!(!session.is_open());
+    assert!(lock_is_free(&other), "the lock is released");
+    assert_eq!(fs::read(&other).unwrap(), bytes, "nothing was written");
+    let t20 = texts::fill(texts::T20, &[("file name", "changed.dat")]);
+    assert_eq!(session.list_message(), Some(t20.as_str()));
+    session.leave_start();
+    assert_eq!(
+        session.list_message(),
+        None,
+        "leaving the start screen clears it"
+    );
+}
+
+#[test]
+fn sl3_close_save_fails() {
+    let dir = scratch("p3-close-fails");
+    let ops = TestOps::new();
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), ops.clone());
+    let path = dir.join("close.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.item_open());
+    let bytes = fs::read(&path).unwrap();
+    // An edit, then the write fails.
+    create.set_sibling_tick(false);
+    let edited = create.to_draft();
+    ops.fail_at(Some(Fail::Write));
+    for attempt in 1..=2 {
+        let Closing::Save(job) = session.press_close(&mut create) else {
+            panic!("attempt {attempt}: a save is due");
+        };
+        assert!(
+            !session.finish_close(job.run(), &mut create),
+            "attempt {attempt}"
+        );
+        assert_eq!(create.to_draft(), edited, "attempt {attempt}: Create stays");
+        assert!(
+            session.item_open(),
+            "attempt {attempt}: the item is still open"
+        );
+        assert!(session.is_open());
+        assert!(session.close_failed(), "attempt {attempt}");
+        let t17 = texts::fill(
+            texts::T17,
+            &[("path", &shown(&path)), ("error", "injected write failure")],
+        );
+        assert_eq!(session.save_line(true), SaveLine::Failed(t17));
+    }
+    assert_eq!(fs::read(&path).unwrap(), bytes, "nothing was written");
+    // A later save, failing too, takes the button away.
+    let job = session.begin_save(edited.clone()).unwrap();
+    session.finish_save(job.run());
+    assert!(!session.close_failed());
+    // Close again, then "Close without saving": the item ends, nothing is written, the file stays.
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("a save is due");
+    };
+    assert!(!session.finish_close(job.run(), &mut create));
+    assert!(session.close_failed());
+    session.close_without_saving(&mut create);
+    assert!(!session.item_open());
+    assert!(session.is_open(), "the file stays open");
+    assert!(!session.close_failed());
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is fresh");
+    assert_eq!(fs::read(&path).unwrap(), bytes, "nothing was written");
+    assert!(!lock_is_free(&path), "the key is still held");
+    session.close();
+    // The write fixed: Close writes the change, ends the item, and Create is fresh.
+    let mut session = SaveSession::new();
+    let mut create = CreateModel::new();
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let edited2 = create.to_draft();
+    ops.fail_at(Some(Fail::Write));
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("a save is due");
+    };
+    assert!(!session.finish_close(job.run(), &mut create));
+    ops.fail_at(None);
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("still due");
+    };
+    assert!(
+        session.finish_close(job.run(), &mut create),
+        "the retry writes"
+    );
+    assert!(!session.item_open());
+    assert!(!session.close_failed());
+    assert_eq!(create.to_draft(), fresh_draft());
+    assert!(session.is_open());
+    session.close();
+    assert_eq!(
+        peek(&svc, &path)[0].records[0].data,
+        edited2,
+        "the change is in the file"
+    );
+}
+
+#[test]
+fn slp3_save_keeps_other_items() {
+    // r1-m14: a save rewrites only the open item's records.
+    let dir = scratch("p3-keeps-others");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let mut a = c_item(
+        1,
+        5,
+        &owner_heir(),
+        Some("Owner and heir, started 2026-11-07"),
+    );
+    a.records.push(unknown(1));
+    let b = c_item(2, 6, &example(), Some("Owner and heir, started 2026-11-08"));
+    let c = k9(3);
+    let path = dir.join("keeps.dat");
+    file_of(&svc, &path, vec![a.clone(), b, c.clone()]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(
+        session.list().unwrap().len(),
+        2,
+        "the kind-9 item is not listed"
+    );
+    assert!(session.open_item(1, &mut create));
+    create.set_sibling_tick(false);
+    let edited = create.to_draft();
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[0], a, "the first item is byte for byte as it was");
+    assert_eq!(items[2], c, "so is the kind-9 item");
+    assert_eq!(items[1].id, [2; 16]);
+    assert_eq!(
+        items[1].records,
+        vec![
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: edited,
+            },
+            name_rec("Owner and heir, started 2026-11-08"),
+        ]
+    );
+}
+
+#[test]
+fn slp3_save_appends_missing_records() {
+    // Whole-diff r2 s2 M-2: the save merge appends a record the old item
+    // lacks (here the name record) after the records it keeps in place.
+    let dir = scratch("p3-appends");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let mut a = c_item(1, 5, &owner_heir(), None);
+    a.records.push(unknown(1));
+    let path = dir.join("appends.dat");
+    file_of(&svc, &path, vec![a.clone()]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let edited = create.to_draft();
+    let job = session.begin_save(edited.clone()).expect("a file is open");
+    session.finish_save(job.run());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1);
+    let kinds: Vec<_> = items[0].records.iter().map(|r| r.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![KIND_CREATE_DRAFT, a.records[1].kind, KIND_NAME],
+        "the draft in place, the unknown record kept, the name appended"
+    );
+    assert_eq!(items[0].records[0].data, edited);
+    assert_eq!(items[0].records[1], a.records[1]);
+}
+
+#[test]
+fn slp3_add_item_returns_its_id() {
+    // `add_item` returns the id the new item holds in the body and the file.
+    let dir = scratch("p3-add-id");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("addid.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let mut f = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    let id = f
+        .add_item(1, &[draft_rec(&CreateModel::new())])
+        .expect("the add is written");
+    assert_ne!(id, [0; 16]);
+    assert_ne!(id, [1; 16]);
+    let ids: Vec<[u8; 16]> = peek(&svc, &path).iter().map(|i| i.id).collect();
+    assert_eq!(ids, vec![[1; 16], id], "the new item is last, under its id");
+    assert_eq!(f.body().items.last().map(|i| i.id), Some(id));
+}
+
+#[test]
+fn slp3_begin_save_gates() {
+    // A second job does not start while one runs; with no item open a job
+    // starts (to add one) only once Create's draft has changed.
+    let dir = scratch("p3-gates");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("gates.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let first = session
+        .begin_save(create.to_draft())
+        .expect("a save is due");
+    create.set_sibling_tick(true);
+    assert!(
+        session.begin_save(create.to_draft()).is_none(),
+        "none while a save runs"
+    );
+    session.finish_save(first.run());
+    // Close ends the item; Create is fresh and nothing is due.
+    match session.press_close(&mut create) {
+        Closing::Ended => {}
+        Closing::Save(job) => {
+            assert!(session.finish_close(job.run(), &mut create));
+        }
+    }
+    assert!(!session.item_open());
+    assert!(
+        session.begin_save(create.to_draft()).is_none(),
+        "no item and nothing changed: no job"
+    );
+    assert!(create.choose_build_my_own());
+    let add = session
+        .begin_save(create.to_draft())
+        .expect("a change adds");
+    session.finish_save(add.run());
+    assert!(session.item_open(), "the added item is open");
+    session.close();
+    assert_eq!(peek(&svc, &path).len(), 2);
+}
+
+#[test]
+fn slp3_system_clock_offset_is_the_local_zone() {
+    use chrono::{Offset, TimeZone};
+    // A winter and a summer instant: SystemClock reads the machine's zone.
+    for at in [1_700_000_000_i64, 1_720_000_000] {
+        let want = chrono::Local
+            .timestamp_opt(at, 0)
+            .single()
+            .unwrap()
+            .offset()
+            .fix()
+            .local_minus_utc();
+        assert_eq!(SystemClock.utc_offset_secs(at as u64), want, "at {at}");
+    }
+    // A clock that does not say its zone reads as UTC (the trait default).
+    struct Bare;
+    impl Clock for Bare {
+        fn now_secs(&self) -> u64 {
+            0
+        }
+    }
+    assert_eq!(Bare.utc_offset_secs(1_700_000_000), 0);
+}
+
+#[test]
+fn slp3_item_names() {
+    // SL-9 "Names": the three forms, and 0x0003 (tier 1) holds the name.
+    assert_eq!(
+        items::create_name("Build my own", "2026-11-07"),
+        "Build my own, started 2026-11-07"
+    );
+    assert_eq!(
+        items::create_name("Owner and heir", "2026-11-07"),
+        "Owner and heir, started 2026-11-07"
+    );
+    assert_eq!(
+        items::restore_name("2026-11-07"),
+        "Restore, started 2026-11-07"
+    );
+    assert_eq!(
+        items::setup_name("0123456789abcdef"),
+        "Setup 01234567",
+        "the first 8 characters of the set id"
+    );
+    let dir = scratch("p3-names");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let path = dir.join("names.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(
+        items[0].records,
+        vec![
+            draft_rec(&m),
+            Record {
+                kind: 0x0003,
+                tier: 1,
+                data: b"Build my own, started 2026-11-07".to_vec(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn slp3_name_made_at_list() {
+    // An item saved before P3 has no name: the list shows one made from its saved-at's local date;
+    // listing writes nothing; its next save writes that name, whatever day the save is.
+    let dir = scratch("p3-name-made");
+    fn east(_at: u64) -> i32 {
+        19_800
+    }
+    let clock = ZoneClock::new(NOV_07, east);
+    let svc = p3_services(&dir, clock.clone(), Arc::new(StdOps));
+    let path = dir.join("nameless.dat");
+    // 22:13 UTC on 2023-11-14 is 2023-11-15 03:43 in the zone.
+    file_of(
+        &svc,
+        &path,
+        vec![
+            c_item(1, 1_700_000_000, &owner_heir(), None),
+            c_item(
+                2,
+                1_700_000_000,
+                &example(),
+                Some("Owner and heir, started 2023-01-01"),
+            ),
+        ],
+    );
+    let before = fs::read(&path).unwrap();
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let rows = session.list().unwrap().to_vec();
+    assert_eq!(rows[0].name, "Owner and heir, started 2023-11-15");
+    assert_eq!(rows[1].name, "Owner and heir, started 2023-01-01");
+    assert_eq!(fs::read(&path).unwrap(), before, "listing writes nothing");
+    assert!(session.open_item(0, &mut create));
+    create.set_sibling_tick(false);
+    clock.set(1_800_000_000);
+    let job = session.begin_save(create.to_draft()).unwrap();
+    session.finish_save(job.run());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(
+        items[0].records[1],
+        name_rec("Owner and heir, started 2023-11-15")
+    );
+    assert_eq!(items[0].records.len(), 2);
+    assert_eq!(items[0].saved_at, 1_800_000_000);
+}
+
+#[test]
+fn slp3_list_local_time() {
+    let dir = scratch("p3-local-time");
+    let m = owner_heir();
+    let items = vec![
+        c_item(1, 1_000_000_000, &m, Some("One, started 2026-01-01")),
+        c_item(2, 1_700_000_000, &m, Some("Two, started 2026-01-02")),
+    ];
+    fn east_5_30(_at: u64) -> i32 {
+        19_800
+    }
+    // An hour east from the second instant on: each date reads its own offset.
+    fn dst(at: u64) -> i32 {
+        if at >= 1_600_000_000 { 3600 } else { 0 }
+    }
+    type Zone = fn(u64) -> i32;
+    let cases: [(Zone, [&str; 2]); 3] = [
+        (
+            utc,
+            ["Last saved 2001-09-09 01:46", "Last saved 2023-11-14 22:13"],
+        ),
+        (
+            east_5_30,
+            ["Last saved 2001-09-09 07:16", "Last saved 2023-11-15 03:43"],
+        ),
+        (
+            dst,
+            ["Last saved 2001-09-09 01:46", "Last saved 2023-11-14 23:13"],
+        ),
+    ];
+    for (i, (zone, want)) in cases.into_iter().enumerate() {
+        let svc = p3_services(&dir, ZoneClock::new(NOV_07, zone), Arc::new(StdOps));
+        let path = dir.join(format!("zone{i}.dat"));
+        file_of(&svc, &path, items.clone());
+        let rows = list_of(&svc, &path);
+        let got: Vec<&str> = rows.iter().map(|r| r.last_saved.as_str()).collect();
+        assert_eq!(got, want, "case {i}");
+    }
+}
+
+#[test]
+fn slp3_unopenable_items_hidden() {
+    let dir = scratch("p3-hidden");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let m = owner_heir();
+    let good = |id: u8| c_item(id, 5, &m, Some("Owner and heir, started 2026-11-07"));
+    // A Create draft and a kind-9 item: the draft opens directly; a save keeps the kind-9 item.
+    let path = dir.join("one.dat");
+    file_of(&svc, &path, vec![k9(9), good(1)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(session.list(), None);
+    assert!(session.item_open());
+    assert_eq!(create.to_draft(), m.to_draft());
+    create.set_sibling_tick(false);
+    let job = session.begin_save(create.to_draft()).unwrap();
+    session.finish_save(job.run());
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(
+        items[0],
+        k9(9),
+        "the kind-9 item is byte for byte as it was"
+    );
+    assert_eq!(items[1].id, [1; 16]);
+    // A kind-1 item whose draft does not load is not listed either.
+    let mut junk = good(2);
+    junk.records[0] = draft(9, 4);
+    let path = dir.join("junk.dat");
+    file_of(&svc, &path, vec![junk, good(1)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(session.list(), None, "one openable item opens directly");
+    assert_eq!(create.to_draft(), m.to_draft());
+    session.close();
+    // Two Create drafts and a kind-9 item: two rows.
+    let path = dir.join("two.dat");
+    file_of(&svc, &path, vec![good(1), k9(9), good(2)]);
+    let rows = list_of(&svc, &path);
+    assert_eq!(
+        rows.iter().map(|r| r.id).collect::<Vec<_>>(),
+        [[1; 16], [2; 16]]
+    );
+    // Only kind-9 items: T14, no file open, the lock free.
+    let path = dir.join("none.dat");
+    file_of(&svc, &path, vec![k9(8), k9(9)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(!ok);
+    assert_eq!(d.message(), Some(texts::T14));
+    assert!(!session.is_open());
+    assert!(lock_is_free(&path));
+}
+
+#[test]
+fn slp3_empty_list_after_last_delete() {
+    let dir = scratch("p3-empty-list");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("last.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![c_item(
+            1,
+            5,
+            &owner_heir(),
+            Some("Owner and heir, started 2026-11-07"),
+        )],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(session.press_open(&svc, &create).is_none());
+    assert_eq!(session.list().unwrap().len(), 1);
+    let job = session.delete_item(0).expect("a draft row has Delete");
+    session.finish_save(job.run());
+    assert_eq!(
+        session.list(),
+        Some(&[][..]),
+        "the list stays, with no rows"
+    );
+    assert!(session.is_open(), "the file stays open");
+    assert!(!lock_is_free(&path));
+    session.list_go_back();
+    assert_eq!(session.list(), None);
+    assert!(!session.is_open());
+    assert!(lock_is_free(&path), "Go back closes the file");
+    assert!(path.exists(), "the file is not deleted");
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(!ok);
+    assert_eq!(d.message(), Some(texts::T14));
+    assert!(!session.is_open());
+}
+
+#[test]
+fn slp3_name_follows_entry() {
+    let dir = scratch("p3-follows");
+    let clock = ZoneClock::new(NOV_07, utc);
+    let svc = p3_services(&dir, clock.clone(), Arc::new(StdOps));
+    let name_in = |path: &Path| {
+        let items = peek(&svc, path);
+        let r = &items[0].records[1];
+        assert_eq!((r.kind, r.tier), (KIND_NAME, 1));
+        String::from_utf8(r.data.clone()).unwrap()
+    };
+    // Build my own, first saved on 2026-11-07; the card is changed and the save made on 2026-11-09.
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let path = dir.join("follows.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(name_in(&path), "Build my own, started 2026-11-07");
+    assert!(m.choose_preset("owner-heir"));
+    clock.set(NOV_09);
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(name_in(&path), "Owner and heir, started 2026-11-07");
+    session.close();
+    // No preset and not Build my own.
+    let plain = dir.join("plain.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, fresh_draft(), &plain, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(name_in(&plain), "Create draft, started 2026-11-09");
+    session.close();
+    // A name not ending ", started YYYY-MM-DD" is written back as it is.
+    // (Names that differ from the entry's made name, so a rewrite shows.)
+    for (i, kept) in [
+        "Kept as typed",
+        "Build my own, started 2026-11-0",
+        "Build my own, started 2026-11-0a",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let path = dir.join(format!("kept{i}.dat"));
+        file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), Some(kept))]);
+        let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+        let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+        assert!(ok, "{:?}", d.message());
+        create.set_sibling_tick(false);
+        let job = session.begin_save(create.to_draft()).unwrap();
+        session.finish_save(job.run());
+        session.close();
+        assert_eq!(name_in(&path), kept);
+    }
+}
+
+#[test]
+fn s2_close_without_saving_goes_when_a_save_starts() {
+    // SL-E24: any later save takes the button away at once (not only when it ends).
+    let dir = scratch("s2-cws-start");
+    let ops = TestOps::new();
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), ops.clone());
+    let path = dir.join("cws.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    ops.fail_at(Some(Fail::Write));
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("a save is due");
+    };
+    assert!(!session.finish_close(job.run(), &mut create));
+    assert!(session.close_failed());
+    let job = session.begin_save(create.to_draft()).unwrap();
+    assert!(
+        !session.close_failed(),
+        "the button is still shown while the later save runs"
+    );
+    session.finish_save(job.run());
+    session.close();
+}
+
+#[test]
+fn slp3_close_without_saving_does_nothing_when_no_close_failed() {
+    // SL-9 / SL-E24: the button acts only after a failed Close. With none, an
+    // item with unsaved edits stays open and Create is unchanged. (The other
+    // half, a failed Close while a save runs, is unreachable through the public
+    // API: begin_save sets running and clears close_failed together, and
+    // finish_close sets close_failed only after the save has ended.)
+    let dir = scratch("slp3-cws-nofail");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("cws-nofail.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let edited = create.to_draft();
+    assert!(session.item_open());
+    assert!(!session.close_failed());
+    session.close_without_saving(&mut create);
+    assert!(session.item_open(), "the item stays open");
+    assert_eq!(create.to_draft(), edited, "Create is unchanged");
+    session.close();
+}
+
+#[test]
+fn s2_close_whose_save_finds_the_file_changed_shows_no_button() {
+    // The T20 file is closed: nothing is left for "Close without saving" to keep open.
+    let dir = scratch("s2-cws-t20");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("t20.dat");
+    let mut create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    create.set_sibling_tick(false);
+    let mut bytes = fs::read(&path).unwrap();
+    bytes[0] ^= 0xff;
+    fs::write(&path, &bytes).unwrap();
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("a save is due");
+    };
+    assert!(!session.finish_close(job.run(), &mut create));
+    assert!(!session.is_open());
+    assert!(!session.close_failed(), "a button for a file that is gone");
+    let t20 = texts::fill(texts::T20, &[("file name", "t20.dat")]);
+    assert_eq!(session.save_line(true), SaveLine::Changed(t20));
+}
+
+#[test]
+fn s2_new_item_after_close_is_a_create_draft_item() {
+    // SL-9: Create after Close is a new item of the open file; it must be one this build lists.
+    let dir = scratch("s2-new-kind");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("newkind.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(create.choose_build_my_own());
+    let add = session
+        .begin_save(create.to_draft())
+        .expect("a change adds");
+    session.finish_save(add.run());
+    session.close();
+    assert_eq!(
+        peek(&svc, &path)[1].kind,
+        1,
+        "a Create draft item is kind 1"
+    );
+    assert_eq!(list_of(&svc, &path).len(), 2, "the new item is listed");
+}
+
+#[test]
+fn s2_open_saved_work_with_input_and_no_item_is_t8c() {
+    // SL-9 / plan P3: a file open, no item open, but Create holds input (a new item not yet
+    // saved, e.g. while writes fail): the list must not open over that input.
+    let dir = scratch("s2-t8c-input");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("t8c.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![
+            c_item(1, 5, &owner_heir(), None),
+            c_item(2, 6, &example(), None),
+        ],
+    );
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    // The list shows; open one row and close it, so a file is open with no item.
+    assert!(session.open_item(0, &mut create));
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(create.choose_build_my_own());
+    assert!(create.has_input());
+    assert!(!session.item_open());
+    assert!(session.press_open(&svc, &create).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8C));
+    assert_eq!(session.list(), None, "a list over Create's unsaved input");
+    session.close();
+}
+
+#[test]
+fn s2_stale_last_save_path_tmp_is_removed_and_the_record_written() {
+    // SL-E22: only app-data's last-save-path removes a .tmp it left (a crash between create and rename).
+    let dir = scratch("s2-last-tmp");
+    let svc = p1b_services(&dir, Journal::new());
+    let last = app_dir(&svc).join("last-save-path");
+    let tmp = app_dir(&svc).join("last-save-path.tmp");
+    fs::create_dir_all(app_dir(&svc)).unwrap();
+    fs::write(&tmp, b"left by a crash").unwrap();
+    let a = dir.join("a.dat");
+    save_closed(&svc, &a);
+    assert_eq!(
+        fs::read_to_string(&last).unwrap(),
+        format!("{}\n", text_of(&a)),
+        "a stale .tmp stopped the last-file record"
+    );
+    assert!(!tmp.exists(), "the stale .tmp was left");
 }

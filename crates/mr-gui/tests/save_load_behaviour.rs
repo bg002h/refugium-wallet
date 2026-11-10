@@ -31,8 +31,11 @@ use refugium_view::fixtures;
 use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
+    lock_path,
 };
-use refugium_view::saveload::format::{KIND_CREATE_DRAFT, KdfParams, Password};
+use refugium_view::saveload::format::{
+    Item, KIND_CREATE_DRAFT, KIND_NAME, KdfParams, Password, Record,
+};
 use refugium_view::saveload::texts;
 use serde_json::json;
 use slint::ComponentHandle;
@@ -382,7 +385,8 @@ fn sl1_open_refused_with_work() {
     first_save(&app, &dir.join("home").join("work.dat"));
     press(&app, "Back to start");
     press(&app, "Open saved work");
-    assert!(has_label(&app, texts::T8), "no T8 with an open file");
+    assert!(has_label(&app, texts::T8C), "no T8c with an open file");
+    assert!(!has_label(&app, texts::T8), "T8 where T8c belongs");
     assert!(!has_field(&app, "Open from"), "a dialog over an open file");
 }
 
@@ -449,7 +453,7 @@ fn sl1_close_due_save() {
     pump_until(&app, "no close question", |a| has_label(a, texts::T15));
     assert!(app.window().is_visible(), "closed after a failed save");
     assert!(!file_draft(&dir, &path).contains("Ann8"));
-    press(&app, "Close");
+    press_id(&app, "CloseQuestion::close-now");
     assert!(!app.window().is_visible(), "Close did not close");
 
     // A failed autosave, no further change, the write fixed: close writes
@@ -975,4 +979,573 @@ fn slp7_gui_t26_on_screen() {
     settle(&app);
     assert!(path.exists(), "Save did not write the file");
     assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+}
+
+// ---- P3 rows: the item list, Close, Delete (SL-9) ------------------------------------------
+
+/// The draft of `preset` on step 2.
+fn draft_of(preset: &str) -> Vec<u8> {
+    let mut m = create::CreateModel::new();
+    assert!(m.choose_preset(preset));
+    assert!(m.open_step(2));
+    m.to_draft()
+}
+
+/// A Create draft item's records: the draft, then its name.
+fn recs(preset: &str, name: &str) -> Vec<Record> {
+    vec![
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: draft_of(preset),
+        },
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: name.as_bytes().to_vec(),
+        },
+    ]
+}
+
+/// A file `<dir>/home/<file>` (password `PW`) of Create drafts, made with no window.
+fn file_with(dir: &Path, file: &str, items: &[(&str, &str)]) -> PathBuf {
+    let svc = services(dir, &Arc::new(Knobs::default()), true);
+    let path = dir.join("home").join(file);
+    let ((preset, name), rest) = items.split_first().unwrap();
+    let mut f = OpenFile::create(&svc, &path, Password::new(PW), 1, recs(preset, name)).unwrap();
+    for (preset, name) in rest {
+        f.add_item(1, &recs(preset, name)).unwrap();
+    }
+    path
+}
+
+/// The items a file holds, read by a window-less reader that takes no lock.
+fn items_in(dir: &Path, path: &Path) -> Vec<Item> {
+    let svc = services(dir, &Arc::new(Knobs::default()), false);
+    OpenFile::open(&svc, path, Password::new(PW))
+        .expect("the reader opens the file")
+        .body()
+        .items
+        .clone()
+}
+
+const TWO: [(&str, &str); 2] = [
+    ("owner-heir", "Owner and heir, started 2026-11-07"),
+    ("2of3-heir", "Two of three, started 2026-11-08"),
+];
+
+/// The Open dialog on the start screen, through to its result.
+fn open_saved_work(app: &AppWindow, path: &Path) {
+    press(app, "Open saved work");
+    field(app, "Open from").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    press_id(app, "SlOpenDialog::open-button");
+    settle(app);
+}
+
+/// A window on the start screen over `dir`'s services.
+fn start_window(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
+    let app = app_with(&script(), Some(services(dir, knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    app
+}
+
+fn handles(app: &AppWindow, id: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_element_id(app, id).collect()
+}
+
+fn list_rows(app: &AppWindow) -> usize {
+    slint::Model::row_count(&app.global::<SaveLoadBridge>().get_list_rows())
+}
+
+fn lock_held(dir: &Path, path: &Path) -> bool {
+    let svc = services(dir, &Arc::new(Knobs::default()), true);
+    matches!(svc.ops.lock(&lock_path(path)), Err(LockError::Held))
+}
+
+#[test]
+fn slp3_gui_list_screen() {
+    let dir = root("p3_list");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    let b = app.global::<SaveLoadBridge>();
+    assert!(b.get_list_open(), "no list");
+    assert!(!has_field(&app, "Open from"), "the dialog stayed");
+    assert_eq!(route(&app), Route::Start);
+    assert_eq!(list_rows(&app), 2);
+    for (_, name) in TWO {
+        assert!(has_label(&app, name), "no row {name:?}");
+    }
+    // Each row has Open and, as both are drafts, Delete: buttons the keyboard reaches.
+    let opens = handles(&app, "SlItemList::item-open");
+    let deletes = handles(&app, "SlItemList::item-delete");
+    assert_eq!((opens.len(), deletes.len()), (2, 2));
+    for e in opens.iter().chain(&deletes) {
+        assert_eq!(e.accessible_role(), Some(AccessibleRole::Button));
+    }
+    // Delete asks T22; Go back leaves the row.
+    deletes[0].invoke_accessible_default_action();
+    let want = texts::fill(texts::T22, &[("name", TWO[0].1)]);
+    assert!(has_label(&app, &want), "no T22");
+    press_id(&app, "SlDeleteQuestion::delete-go-back");
+    assert!(!has_label(&app, &want));
+    assert_eq!(list_rows(&app), 2);
+    // Delete removes the row and its item; the list stays.
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    settle(&app);
+    assert!(b.get_list_open());
+    assert_eq!(list_rows(&app), 1);
+    assert!(!has_label(&app, TWO[0].1));
+    // Open on the remaining row shows its draft.
+    handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
+    assert!(!b.get_list_open());
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "the deleted item is gone from the file");
+    assert_eq!(items[0].records[1].data, TWO[1].1.as_bytes());
+    // Go back closes the file: its lock is free and the next press asks for a password.
+    let other = file_with(&dir, "other.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &other);
+    assert!(lock_held(&dir, &other));
+    press_id(&app, "SlItemList::list-go-back");
+    assert!(!app.global::<SaveLoadBridge>().get_list_open());
+    assert!(!lock_held(&dir, &other), "Go back left the file open");
+    press(&app, "Open saved work");
+    assert!(has_field(&app, "Open from"), "the dialog did not come back");
+}
+
+#[test]
+fn slp3_gui_close_button() {
+    let dir = root("p3_close_button");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    assert!(
+        handles(&app, "StartFlowHeader::header-close").is_empty(),
+        "Close shown with no file open"
+    );
+    first_save(&app, &dir.join("home").join("work.dat"));
+    let close = handles(&app, "StartFlowHeader::header-close");
+    assert_eq!(close.len(), 1, "no Close with a file open");
+    assert_eq!(close[0].accessible_label().as_deref(), Some("Close"));
+    let save = handles(&app, "StartFlowHeader::header-save");
+    assert!(
+        close[0].absolute_position().x >= save[0].absolute_position().x + save[0].size().width,
+        "Close is not right of Save"
+    );
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+}
+
+#[test]
+fn sl3_t8c_with_open_item() {
+    // Create input and no file: T8.
+    let dir = root("p3_t8c");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, texts::T8));
+    assert!(!has_label(&app, texts::T8C));
+    // A file and an open Create draft: T8c, then Create a setup shows that draft with Close beside Save.
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, texts::T8C), "no T8c");
+    assert!(!has_label(&app, texts::T8));
+    assert!(!has_field(&app, "Open from"), "a dialog over an open item");
+    assert!(
+        !app.global::<SaveLoadBridge>().get_list_open(),
+        "a list over an open item"
+    );
+    press(&app, "Create a setup");
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2, "not that draft");
+    assert_eq!(handles(&app, "StartFlowHeader::header-close").len(), 1);
+    // A file and no open item: the list, no T8c.
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    press(&app, "Open saved work");
+    assert!(app.global::<SaveLoadBridge>().get_list_open(), "no list");
+    assert_eq!(list_rows(&app), 2);
+    assert!(!has_label(&app, texts::T8C), "T8c with no item open");
+    assert!(!has_field(&app, "Open from") && !has_field(&app, "Password, hidden"));
+}
+
+#[test]
+fn sl3_close_new_item() {
+    let (app, dir, path, _knobs) = saved_window("p3_new_item", true);
+    assert_eq!(items_in(&dir, &path).len(), 1);
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    press(&app, "Create a setup");
+    app.global::<CreateBridge>()
+        .invoke_choose_preset("2of3-heir".into());
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    assert_eq!(items_in(&dir, &path).len(), 2, "no second item 2 s later");
+    assert!(!has_field(&app, "Save to"), "a dialog");
+    assert!(!has_field(&app, "Password, hidden"), "a password asked");
+    // Closing asks no T15.
+    request_close(&app);
+    pump_until(&app, "the window did not close", |a| {
+        !a.window().is_visible()
+    });
+    assert!(!has_label(&app, texts::T15));
+}
+
+#[test]
+fn slp3_gui_close_holds_file_while_saving() {
+    // Close with a due save: the file stays open and its key held while the
+    // save runs, and after it (SL-9: "the file stays open and its key held").
+    let (app, dir, path, _knobs) = saved_window("p3_close_holds", true);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert!(
+        app.global::<SaveLoadBridge>().get_file_open(),
+        "the file was let go while the save ran"
+    );
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no job runs");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+    assert!(lock_held(&dir, &path), "the lock was let go");
+}
+
+#[test]
+fn slp3_gui_delete_holds_file_while_running() {
+    // The Delete job runs with the file; the session keeps it (its key held)
+    // until the job ends, and the list is still there after it.
+    let dir = root("p3_delete_holds");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    assert!(
+        app.global::<SaveLoadBridge>().get_file_open(),
+        "the file was let go while the delete ran"
+    );
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no job runs");
+    settle(&app);
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    assert!(lock_held(&dir, &path), "the lock was let go");
+}
+
+#[test]
+fn slp3_gui_close_waits_for_running_save() {
+    // A Close pressed while an autosave runs waits for it, then goes on.
+    let (app, dir, path, _knobs) = saved_window("p3_close_waits", true);
+    rename(&app, "Ann1");
+    mock_elapsed_time(Duration::from_millis(2000));
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no save runs");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::CreateSetup, "Close did not wait");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start, "the waiting Close never went on");
+    assert!(lock_held(&dir, &path));
+}
+
+#[test]
+fn sl3_close_card_question() {
+    // Phases 3 and 4: Mint, a file open, then Close asks T28.
+    let dir = root("p3_card");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    first_save(&app, &dir.join("home").join("work.dat"));
+    press_id(&app, "StartFlowHeader::header-close");
+    assert!(has_label(&app, texts::T28), "no T28");
+    assert_eq!(route(&app), Route::CreateSetup);
+    // Go back leaves Create on its step with the card.
+    press_id(&app, "SlCloseCardQuestion::close-card-go-back");
+    assert!(!has_label(&app, texts::T28));
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert!(app.global::<CreateBridge>().get_minted(), "the card went");
+    // Close goes on as Close does.
+    press_id(&app, "StartFlowHeader::header-close");
+    press_id(&app, "SlCloseCardQuestion::close-card-close");
+    assert_eq!(route(&app), Route::Start);
+    assert!(
+        app.global::<SaveLoadBridge>().get_file_open(),
+        "the file closed"
+    );
+    assert!(!has_label(&app, texts::T28));
+    // After Save as text file…, Close asks nothing.
+    let dir = root("p3_card_saved");
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    first_save(&app, &dir.join("home").join("work.dat"));
+    press(&app, "Save as text file…");
+    field(&app, "Save to")
+        .set_accessible_value(dir.join("home").join("kit.txt").display().to_string());
+    press_id(&app, "CreateScreen::kit-notes-save");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert!(
+        !has_label(&app, texts::T28),
+        "T28 after the notes were saved"
+    );
+    assert_eq!(route(&app), Route::Start);
+}
+
+#[test]
+fn slp3_close_without_saving() {
+    let (app, dir, path, knobs) = saved_window("p3_cws", true);
+    let before = std::fs::read(&path).unwrap();
+    let button = |a: &AppWindow| handles(a, "StartFlowHeader::close-without-saving").len();
+    // A folder that cannot be written: an edit, and the button is not there yet.
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    assert_eq!(button(&app), 0, "the button before Close");
+    // A failed autosave is not a failed Close.
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let b = app.global::<SaveLoadBridge>();
+    assert!(b.get_save_line().starts_with("Refugium could not write "));
+    assert_eq!(button(&app), 0, "the button after a failed autosave");
+    // Close: T17 stays in the save line, with the button; Create stays.
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert_eq!(
+        route(&app),
+        Route::CreateSetup,
+        "Close ended a failing save"
+    );
+    assert!(b.get_save_line().starts_with("Refugium could not write "));
+    assert_eq!(button(&app), 1, "no Close without saving");
+    assert!(
+        has_label(&app, "Close without saving"),
+        "the button is not named as SL-E24 names it"
+    );
+    assert!(b.get_close_failed());
+    // A later autosave that fails takes the button away.
+    rename(&app, "Ann2");
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    assert_eq!(button(&app), 0, "the button after a later failed autosave");
+    // Close again, then the button: the start screen, nothing asked, the key held.
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert_eq!(button(&app), 1);
+    press_id(&app, "StartFlowHeader::close-without-saving");
+    assert_eq!(route(&app), Route::Start);
+    assert!(!has_label(&app, texts::T15) && !has_label(&app, create::CLOSE_QUESTION));
+    assert!(lock_held(&dir, &path), "the lock was let go");
+    assert_eq!(button(&app), 0);
+    // "Open saved work" shows the list of one row, asking no password; the file is as it was.
+    press(&app, "Open saved work");
+    assert!(app.global::<SaveLoadBridge>().get_list_open(), "no list");
+    assert_eq!(list_rows(&app), 1);
+    assert!(!has_field(&app, "Password, hidden") && !has_field(&app, "Open from"));
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the file was written"
+    );
+    // A Close that succeeds shows no button.
+    let (app, _dir, _path, _knobs) = saved_window("p3_cws_ok", true);
+    rename(&app, "Ann3");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(handles(&app, "StartFlowHeader::close-without-saving").is_empty());
+    assert!(!app.global::<SaveLoadBridge>().get_close_failed());
+}
+
+#[test]
+fn s1_red_cws_not_during_autosave() {
+    // I-1: "Close without saving" pressed while an autosave runs must not end the item
+    // under the job; the item's saved work is never replaced by a fresh Create.
+    let (app, dir, path, knobs) = saved_window("s1_red_cws_race", true);
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    knobs.delay_ms.store(400, Ordering::SeqCst);
+    // A change after the failed Close: the autosave starts 1 s later.
+    rename(&app, "Ann1b");
+    mock_elapsed_time(Duration::from_millis(1100));
+    if !handles(&app, "StartFlowHeader::close-without-saving").is_empty() {
+        press_id(&app, "StartFlowHeader::close-without-saving");
+    }
+    settle(&app);
+    knobs.delay_ms.store(0, Ordering::SeqCst);
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    let fresh = create::CreateModel::new().to_draft();
+    assert_ne!(
+        items[0].records[0].data, fresh,
+        "the saved item was overwritten by a fresh Create"
+    );
+}
+
+#[test]
+fn s1_red_cws_button_stays_without_change() {
+    // I-2: with a write that fails every time, the button stays until a change, Save, the item's end or Go back.
+    let (app, _dir, _path, knobs) = saved_window("s1_red_cws_stays", true);
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    mock_elapsed_time(Duration::from_millis(5000));
+    settle(&app);
+    assert_eq!(
+        handles(&app, "StartFlowHeader::close-without-saving").len(),
+        1,
+        "the button went with no change"
+    );
+}
+
+#[test]
+fn s1_red_delete_question_not_moved() {
+    // I-3: a Delete pressed while another Delete runs never asks about, or removes, another row.
+    let dir = root("s1_red_delete_moves");
+    let knobs = Arc::new(Knobs::default());
+    let three = [
+        ("owner-heir", "A, started 2026-11-07"),
+        ("2of3-heir", "B, started 2026-11-08"),
+        ("owner-heir", "C, started 2026-11-09"),
+    ];
+    let path = file_with(&dir, "three.dat", &three);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    knobs.delay_ms.store(400, Ordering::SeqCst);
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    handles(&app, "SlItemList::item-delete")[1].invoke_accessible_default_action();
+    settle(&app);
+    let asked_c = has_label(&app, &texts::fill(texts::T22, &[("name", three[2].1)]));
+    assert!(
+        !asked_c,
+        "the question now names C, a row the holder did not press"
+    );
+}
+
+#[test]
+fn s1_red_close_keeps_edit_during_save() {
+    // I-4: a change made while the Close's save runs is saved before the item ends.
+    let (app, dir, path, knobs) = saved_window("s1_red_close_edit", true);
+    knobs.delay_ms.store(400, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    rename(&app, "Ann2");
+    settle(&app);
+    knobs.delay_ms.store(0, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    let d = String::from_utf8_lossy(&items_in(&dir, &path)[0].records[0].data).into_owned();
+    assert!(
+        d.contains("Ann2"),
+        "the change made during the Close's save was dropped"
+    );
+}
+
+#[test]
+fn s1_red_go_back_waits_for_delete() {
+    // M-1: Go back during a running Delete does not hide the list only to bring it back.
+    let dir = root("s1_red_back_delete");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    knobs.delay_ms.store(400, Ordering::SeqCst);
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    press_id(&app, "SlItemList::list-go-back");
+    assert!(
+        app.global::<SaveLoadBridge>().get_list_open(),
+        "the list went while the Delete ran"
+    );
+    settle(&app);
+    knobs.delay_ms.store(0, Ordering::SeqCst);
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    assert!(lock_held(&dir, &path));
+}
+
+#[test]
+fn slp3_gui_failed_delete() {
+    // SL-9 / SL-E24a: a failed Delete keeps its row and shows its text above the list; when
+    // the file changed underneath, the list closes and T20 shows on the start screen.
+    let dir = root("p3_failed_delete");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    let b = app.global::<SaveLoadBridge>();
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    settle(&app);
+    assert!(b.get_list_open());
+    assert_eq!(list_rows(&app), 2, "the row stays");
+    let shown = b.get_list_message().to_string();
+    assert!(shown.starts_with("Refugium could not write "), "{shown:?}");
+    assert!(
+        has_label(&app, &shown),
+        "the failure is not shown above the list"
+    );
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes[0] ^= 0xff;
+    std::fs::write(&path, &bytes).unwrap();
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    press_id(&app, "SlDeleteQuestion::delete-confirm");
+    settle(&app);
+    assert!(!b.get_list_open(), "the list stayed over a changed file");
+    let t20 = texts::fill(texts::T20, &[("file name", "two.dat")]);
+    assert!(has_label(&app, &t20), "no T20 on the start screen");
+    assert!(!lock_held(&dir, &path), "the lock is held");
+}
+
+#[test]
+fn slp3_gui_list_row_lines() {
+    // SL-9: each row shows its name, kind, saved step and "Last saved <date> <time>" on the screen.
+    use slint::Model;
+    let dir = root("p3_list_lines");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    let b = app.global::<SaveLoadBridge>();
+    assert!(b.get_list_open(), "no list");
+    let rows = b.get_list_rows();
+    assert_eq!(rows.row_count(), 2);
+    for i in 0..rows.row_count() {
+        let row = rows.row_data(i).unwrap();
+        assert!(row.step.starts_with("Step "), "{:?}", row.step);
+        assert!(
+            has_label(&app, row.kind.as_str()),
+            "no kind line {:?}",
+            row.kind
+        );
+        assert!(
+            has_label(&app, row.step.as_str()),
+            "no step line {:?}",
+            row.step
+        );
+        assert!(
+            has_label(&app, row.last_saved.as_str()),
+            "no time line {:?}",
+            row.last_saved
+        );
+    }
+    // The test clock reads 1000 s past the epoch, and the services' offset is 0.
+    assert!(has_label(&app, "Create draft"));
+    assert!(has_label(&app, "Last saved 1970-01-01 00:16"));
+    // The buttons are named as the spec names them (SL-9).
+    for label in ["Open", "Delete", "Go back"] {
+        assert!(has_label(&app, label), "no {label:?} button");
+    }
 }
