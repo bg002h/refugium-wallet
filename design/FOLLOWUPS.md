@@ -4920,3 +4920,24 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 build (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-saveload-p2.md (N-1)
 - Owed: N-1 last.rs:23 `last::read` reads the whole settings file on the UI thread in `OpenDialog::new`; a FIFO or huge file at `<app-data>/last-save-path` stalls "Open saved work". Possible fix: read only a regular file, bounded prefix.
+
+## saveload-xfeature-wd-m1
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-1)
+- Owed: `is_open_save_file` (file.rs:283) probes by taking the real lock for an instant; another window's Open of the same file in that instant sees T11 spuriously. Fails closed (user retries).
+
+## saveload-xfeature-wd-m2
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-2)
+- Owed: on Linux `w.dat` and `w.dat.` share one `.lock`/`.tmp` (file.rs `with_suffix`): opening both gives a false T11; exporting to `w.dat.` while `w.dat` is open gives T29. Fails closed; spec ties trimming to Windows semantics (SL-E23).
+
+## saveload-xfeature-wd-n1
+- Tier: save/load rw#97 xfeature whole-diff (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (N-1)
+- Owed: no row for the kit-notes export target or Send's Replace press (both pass the guarded save fns create_round.rs:718, balance_round.rs:363); a one-line assertion would pin it.
