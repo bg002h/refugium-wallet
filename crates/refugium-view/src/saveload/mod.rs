@@ -2,11 +2,11 @@
 //! crypto, lock and atomic write. No screen; the dialog models come in a later
 //! group of the same phase.
 //!
-//! - [`format`]: layout constants, [`format::KdfParams`], key derivation,
+//! - [`format`](mod@format): layout constants, [`format::KdfParams`], key derivation,
 //!   seals, the body and its records.
-//! - [`file`]: create, open and save a file, the lock, the atomic write, and
+//! - [`file`](mod@file): create, open and save a file, the lock, the atomic write, and
 //!   the [`file::FileOps`] seam a test injects failures through.
-//! - [`last`] (private): the last file the Open dialog starts with (SL-8).
+//! - `last` (private): the last file the Open dialog starts with (SL-8).
 //! - [`texts`]: the spec's texts, as constants named `T<n>`.
 
 pub mod file;

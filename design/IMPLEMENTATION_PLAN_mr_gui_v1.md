@@ -1059,7 +1059,7 @@ refusal (equal to the lead mr1 §7a reads, by its E49 rule, from `mr current --s
 --lead <horizon> --min-lead M` on the same row), and "no longer lead" when there is
 none. Risk set.
 
-**M0d. Sitting calls and the `sitting` feature.** `seat_records` (one composite call),
+**M0d. Sitting calls.** `seat_records` (one composite call),
 `hot_child` (deriving the child and its public record; its parentage check, mr1
 `verify`'s parentage form, needs the build's mirror of mr1 PRs 45 and 47 and is M0e's),
 `verify_set` with seeds and passphrases
@@ -1100,6 +1100,13 @@ the gated calls are absent without the feature; `hot_public_record` equals the g
 path's record on the M15 hot child; the online word-1 letter equals the gated form's
 letter on every M15 seed; `hot_floor` tests on the M15 bundle with a retired child. Risk
 set.
+
+Erratum (W-14 stage 4, design/SPEC_w14s4_root.md S4-E7): MD13 (c)
+holds: mr-codec takes no `sitting` feature, so nothing in mr-codec is gated. The
+sentences of M0d that put items behind a `mr-codec` feature `sitting`, have `mr-cli`
+enable it, add the `#[used]` marker static, or test that gated calls are absent
+without the feature are void (at L1086-L1095 and its Done when). The Sitting build is
+mr-gui's own `sitting` feature.
 
 **M0e. Minting from the hot child's public record.** The mr1 spec change is merged
 (mnemonic-refugium PR 45, af81664: §5c *Minting from the hot child's public record*,
@@ -1413,14 +1420,16 @@ deliberately duplicated codec; the vector-replay crate passes on the vectors tha
 when A0 runs, and is re-run, in A6's Done-when, on M-1's re-minted corpus and E1's mr1
 container vectors.
 
-**A0d. D13 checks.** The online `mr-gui` depends on `mr-codec` without `sitting`; only
-the Sitting build enables it. A0d defines the Sitting build's cargo invocation, which
+**A0d. D13 checks.** The online `mr-gui` is built without mr-gui's own `sitting` feature; only
+the Sitting build enables it (MD13 (c): mr-codec has no features). A0d defines the Sitting build's cargo invocation, which
 S1 adopts, so both release invocations exist when A0d runs. CI, on the exact release
-invocations: `cargo tree -e features` over `mr-codec` fails if `sitting` is on in the
-online build and off in the Sitting build, and over S4's provisioning crate
+invocations: `scripts/sitting-feature-check.sh` fails if mr-gui's `sitting` feature is on in
+the online build (`cargo tree --locked -e features -i mr-gui -p mr-gui` prints `mr-gui
+feature "sitting"`, or cargo fails), and its self-test fails if the line is missing
+with `--features sitting`, and over S4's provisioning crate
 (`refugium-provision`) fails if its test-only `rehearsal` feature is on in any release
 build; the online graph contains no payload-writing code: S5's payload writer and S4's
-picotool wrappers are behind `mr-gui`'s `sitting` feature, which enables `mr-codec`'s
+picotool wrappers are behind `mr-gui`'s `sitting` feature
 (PLAN-R28-N3), and the feature-graph check fails if they appear in the online build
 (addendum P-9; R0-1-completeness C3); no release graph, online or Sitting, contains
 async-hwi's `jade` feature or the `reqwest` crate, which `jade` pulls (async-hwi 0.0.32's
@@ -1437,7 +1446,11 @@ included) is not on a reviewed allowlist (passphrases and ms1 strings are plain
 strings, so the allowlist is how they are caught; `hot_public_record`, which takes
 words, is one entry); M0d's marker static is checked present in the Sitting build and
 absent in the online build (unstripped; the linker may drop a marker, so its absence
-alone proves nothing and the feature-graph check is the primary). Depends: A0, M0d.
+alone proves nothing and the feature-graph check is the primary). Erratum (W-14 stage 4,
+design/SPEC_w14s4_root.md S4-E7): the public-API listing and M0d's marker static check
+are void: mr-codec has no ungated/gated split, so its public API names `Seed` and
+`Xpriv` in both builds; the online build stays word-free by having no word field
+(§S4-4) and by `scripts/sitting-feature-check.sh`. Depends: A0, M0d.
 Done when: each check runs in CI and fails on a deliberately mis-featured build (the
 payload writer or a picotool wrapper pulled into the online build included, once S4's
 and S5's crates exist, and async-hwi taken with its default features, which pulls
@@ -2323,7 +2336,7 @@ and their core `usbnet` (`USB_USBNET`); `thunderbolt_net` (`USB4_NET`); `firewir
 (`ipip` (`NET_IPIP`), `sit` (`IPV6_SIT`), `ip6_tunnel` (`IPV6_TUNNEL`), `ip_gre`
 (`NET_IPGRE`), `ip6_gre` (`IPV6_GRE`), `ip_vti` (`NET_IPVTI`), `ip6_vti` (`IPV6_VTI`));
 no swap; internal disks never mounted; Xorg kiosk with Orca and a speech engine; fonts;
-a placeholder binary until U4 (built with `mr-codec`'s `sitting` feature from A0d on, by
+a placeholder binary until U4 (built with mr-gui's `sitting` feature from A0d on, by
 the invocation A0d records, never a second one of S1's own), then the Nix-native
 `mr-gui` (`sitting` feature) wrapped with its runtime library path inside the image
 closure (addendum G-15; it arrives with U4 in S7's image, so S1 does not wait on U4);

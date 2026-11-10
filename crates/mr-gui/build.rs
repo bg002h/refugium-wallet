@@ -25,7 +25,17 @@ fn main() {
     if std::env::var("PROFILE").is_ok_and(|p| p == "debug") {
         config = config.with_debug_info(true);
     }
-    if let Err(e) = slint_build::compile_with_config("ui/app.slint", config) {
+    // W-14 stage 4 (S4-4): with the `sitting` feature the entry file is
+    // `ui/sitting.slint`, which re-exports `ui/app.slint` and adds the Sitting
+    // window; without it exactly `ui/app.slint` is compiled and no Sitting
+    // `.slint` file is read.
+    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_SITTING");
+    let entry = if std::env::var_os("CARGO_FEATURE_SITTING").is_some() {
+        "ui/sitting.slint"
+    } else {
+        "ui/app.slint"
+    };
+    if let Err(e) = slint_build::compile_with_config(entry, config) {
         eprintln!("slint compile failed: {e}");
         std::process::exit(1);
     }
