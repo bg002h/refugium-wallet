@@ -76,7 +76,7 @@ SL-11	**Before Mint, no open file.** On Check an	sl5_mint_warning
 SL-11	**After a Mint, no open file.** The questi	sl5_after_mint_question,slp5_gui_t24_save
 SL-11	**After a Mint, an open Create draft.** Th	sl5_draft_replaced,sl5_change_after_mint_new_item,slp5_kit_notes_record
 SL-11	**The card's close question.** A Minted ca	sl5_card_saved_in_file
-SL-12	While the Save dialog's "Save to" path has	sl6_synced_warning,slp6_sync_component_list,slp6_gui_t25_on_screen,SL-E25
+SL-12	While the Save dialog's "Save to" path has	sl6_synced_warning,slp6_sync_component_list,slp6_gui_t25_on_screen,SL-E25,SL-E27,slp6_cloudstorage_folder
 SL-13	While the Save dialog's "Password" is shor	sl7_weak_password,slp7_weak_rule,slp7_gui_t26_on_screen,SL-E26
 SL-16	One line per ruling: does it contradict ex	NOT:SL-16 header line, not a rule
 SL-16	Walk step 1, Create draft of inputs | No s	slp1_draft_roundtrip
@@ -121,6 +121,7 @@ SL-16	Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |	SL-E21,
 SL-16	Architect cross-feature I-1, a save never removes its `.tmp` | Yes: SL-E22 |	SL-E22,slp1_tmp_left_over_refused,slp1_opened_tmp_file_survives_other_save,slp1_tmp_in_the_way_t17_names_it
 SL-16	Architect cross-feature I-2, exports refuse the open save file | Yes: SL-E23 |	SL-E23,slp1_gui_export_refuses_open_file,slp1_lock_name_drops_trailing_dots
 SL-16	Architect P6 and P7 names, synced and weak edge cases | Yes: SL-E25, SL-E26 |	SL-E25,SL-E26,slp6_sync_component_list,slp7_weak_rule
+SL-16	Brian's CloudStorage ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E27 |	SL-E27,slp6_cloudstorage_folder
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points

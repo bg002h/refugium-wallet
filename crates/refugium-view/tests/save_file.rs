@@ -4063,6 +4063,47 @@ fn slp6_sync_component_list() {
     assert_eq!(synced_component("/"), None);
 }
 
+#[test]
+fn slp6_cloudstorage_folder() {
+    // SL-E27: macOS's File Provider folder `~/Library/CloudStorage` (OneDrive-*, Google Drive,
+    // Dropbox, Box) is a sync-service name, alone, without ASCII case, on every platform.
+    use refugium_view::saveload::model::synced_component;
+    for spelled in ["CloudStorage", "cloudstorage", "CLOUDSTORAGE"] {
+        let path = format!("/a/{spelled}/w.dat");
+        assert_eq!(synced_component(&path), Some(spelled), "{path}");
+    }
+    // The leftmost match: `CloudStorage`, before the provider's own folder.
+    assert_eq!(
+        synced_component("/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat"),
+        Some("CloudStorage")
+    );
+    assert_eq!(
+        synced_component("/Users/a/Library/CloudStorage/GoogleDrive-a@example.com/My Drive/w.dat"),
+        Some("CloudStorage")
+    );
+    // Alone: no `Library` before it, no home joined, nothing resolved.
+    assert_eq!(
+        synced_component("~/Library/CloudStorage/Box-Box/w.dat"),
+        Some("CloudStorage")
+    );
+    assert_eq!(synced_component("CloudStorage/w.dat"), Some("CloudStorage"));
+    assert_eq!(
+        synced_component("C:\\Users\\a\\CloudStorage\\w.dat"),
+        Some("CloudStorage")
+    );
+    // Not a substring, a spaced spelling or a Unicode case fold; the file name is never checked.
+    for piece in [
+        "CloudStorages",
+        "Cloud Storage",
+        "MyCloudStorage",
+        "Cloud\u{17f}torage",
+    ] {
+        let path = format!("/a/{piece}/w.dat");
+        assert_eq!(synced_component(&path), None, "{path}");
+    }
+    assert_eq!(synced_component("/Users/a/Library/CloudStorage"), None);
+}
+
 // ---- P7: the weak-password warning (SL-13, SL-E26) ---------------------------------
 
 #[test]

@@ -159,7 +159,7 @@ Scope as the P1b block's. Compile-checked: these items built and ran as stubs, w
   add their own; nothing is renumbered); `slp1_texts_match_spec`'s list gains `("T25", T25)`,
   `("T26", T26)` and `("T27", T27)` after `("T29", T29)`. T25 is filled by `fill(T25, &[("component", c)])`.
 - **`saveload::model`** (all `pub`):
-  - `fn synced_component(path: &str) -> Option<&str>` (SL-12, SL-E25; reads the text only): `path` split
+  - `fn synced_component(path: &str) -> Option<&str>` (SL-12, SL-E25, SL-E27; reads the text only): `path` split
     at every `/` and `\`, the last piece (the file name) dropped, and the first remaining piece from the
     left that equals a listed name or begins `OneDrive - `, ASCII case ignored, returned as a sub-slice of
     `path` (the path's own spelling). `None` for an empty path.
@@ -420,7 +420,7 @@ the file. Earlier rows it changes: `sl1_close_question` (drops the file-open tod
 
 Files: `saveload/model.rs` (`synced_component`, `SaveDialog::synced_warning`), `saveload/texts.rs` (`T25`), mr-gui
 `src/save_load.rs` and `ui/round/save_dialog.slint` (the T25 line). RED 3 rows; GREEN the pure path check of SL-12
-and SL-E25 (never reads the file system). Owes SL-E25.
+and SL-E25 (never reads the file system). Owes SL-E25 and SL-E27 (`CloudStorage` listed; `slp6_cloudstorage_folder`).
 
 ### P7 Weak-password warning
 
@@ -565,6 +565,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp5_gui_header_save_after_not_now` | gui | save_load_behaviour | P5 |
 | `sl6_synced_warning` | view | save_file | P6 |
 | `slp6_sync_component_list` | view | save_file | P6 |
+| `slp6_cloudstorage_folder` | view | save_file | P6 |
 | `slp6_gui_t25_on_screen` | gui | save_load_behaviour | P6 |
 | `sl7_weak_password` | view | save_file | P7 |
 | `slp7_weak_rule` | view | save_file | P7 |
@@ -584,7 +585,7 @@ FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_set
 FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
 FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
 FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
-FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list
+FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list slp6_cloudstorage_folder
 FILTER P6 gui save_load_behaviour slp6_gui_t25_on_screen
 FILTER P7 view save_file sl7_weak_password slp7_weak_rule
 FILTER P7 gui save_load_behaviour slp7_gui_t26_on_screen
@@ -766,6 +767,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 |---|---|---|
 | `sl6_synced_warning` | SL-14 row | a block instead of a warning |
 | `slp6_sync_component_list` | Each listed name matches without case (Dropbox, OneDrive, OneDrive - Work, Google Drive, My Drive, iCloud Drive, Mobile Documents, Nextcloud, ownCloud, pCloud Drive, MEGA, Sync); Dropboxes, Synced and Syncthing do not; the file system is never read (a path under a folder that does not exist still matches); `synced_component` gives the first match from the left as the path spells it (`/a/dropbox/w.dat` gives `dropbox`, `/a/Dropbox/Sync/w.dat` gives `Dropbox`), splits at `/` and `\` on every platform (`C:\Users\a\OneDrive - Work\w.dat` gives `OneDrive - Work`) and never checks the last piece (`/a/Dropbox` gives none, `/a/Dropbox/` gives `Dropbox`) (SL-E25) | a substring match, the last match, the listed spelling, or the file name checked |
+| `slp6_cloudstorage_folder` | `CloudStorage` matches without case (CloudStorage, cloudstorage, CLOUDSTORAGE) on its own, as the leftmost match (`/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat` gives `CloudStorage`), with no `Library` before it (`CloudStorage/w.dat`, `C:\Users\a\CloudStorage\w.dat`); CloudStorages, Cloud Storage, MyCloudStorage and `Cloudſtorage` do not; a file named CloudStorage gives none (SL-E27) | macOS OneDrive missed, a `Library/CloudStorage` pair required, the provider folder shown, or a substring or Unicode-fold match |
 | `slp6_gui_t25_on_screen` | T25 shows in amber under Save to and Save stays enabled and writes the file | a disabled Save |
 
 **P7**
@@ -878,6 +880,7 @@ ERRATA SL-E22 P1a,P1b
 ERRATA SL-E23 P1a,P1c
 ERRATA SL-E25 P6
 ERRATA SL-E26 P7
+ERRATA SL-E27 P6
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 

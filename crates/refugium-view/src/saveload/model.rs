@@ -162,7 +162,7 @@ fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
     )
 }
 
-// ---- the synced-folder warning (SL-12, SL-E25) ----------------------------------
+// ---- the synced-folder warning (SL-12, SL-E25, SL-E27) ----------------------------------
 
 /// The first piece of `path`, from the left, that names a sync service (SL-12), as the path
 /// spells it; the last piece (the file name) is never checked. Reads the text only.
@@ -174,14 +174,15 @@ pub fn synced_component(path: &str) -> Option<&str> {
         .find(|piece| names_sync_service(piece))
 }
 
-/// The folder names SL-12 lists, besides `OneDrive` followed by ` - `.
-const SYNC_SERVICES: [&str; 11] = [
+/// The folder names SL-12 and SL-E27 list, besides `OneDrive` followed by ` - `.
+const SYNC_SERVICES: [&str; 12] = [
     "Dropbox",
     "OneDrive",
     "Google Drive",
     "My Drive",
     "iCloud Drive",
     "Mobile Documents",
+    "CloudStorage",
     "Nextcloud",
     "ownCloud",
     "pCloud Drive",
@@ -190,7 +191,7 @@ const SYNC_SERVICES: [&str; 11] = [
 ];
 
 /// Whether `piece`, compared as it is and without ASCII case, is a listed name or begins
-/// `OneDrive - ` (SL-12, SL-E25).
+/// `OneDrive - ` (SL-12, SL-E25, SL-E27).
 fn names_sync_service(piece: &str) -> bool {
     const PREFIX: &[u8] = b"OneDrive - ";
     SYNC_SERVICES.iter().any(|n| piece.eq_ignore_ascii_case(n))
