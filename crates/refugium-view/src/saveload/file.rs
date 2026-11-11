@@ -319,10 +319,17 @@ fn folder(path: &Path) -> &Path {
     }
 }
 
-/// Count one wrap trial for the test seam.
-fn trial() {
+/// One wrap trial: open the wrap of `slot`, then count it for the test seam (the count proves the open ran).
+fn wrap_trial(p: &[u8; 32], slot: u16, salt: &[u8; SALT_LEN], bytes: &[u8]) -> Option<SecretBytes> {
+    let at = format::slot_offset(slot);
+    let opened = format::open_block(
+        p,
+        &format::aad(slot, PART_WRAP, salt),
+        &bytes[at..at + WRAP_LEN],
+    );
     #[cfg(any(test, feature = "test-kdf"))]
     format::seam::note_wrap_trial();
+    opened
 }
 
 pub(super) enum TmpError {
@@ -511,19 +518,8 @@ impl OpenFile {
             return Err(OpenError::Unreadable);
         };
         // Both trials always run, so the work does not depend on the password.
-        trial();
-        let wrap0 = format::open_block(
-            p,
-            &format::aad(0, PART_WRAP, &salt),
-            &bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN],
-        );
-        trial();
-        let at = format::slot_offset(derived.slot);
-        let _derived_slot = format::open_block(
-            p,
-            &format::aad(derived.slot, PART_WRAP, &salt),
-            &bytes[at..at + WRAP_LEN],
-        );
+        let wrap0 = wrap_trial(p, 0, &salt, &bytes);
+        let _derived_slot = wrap_trial(p, derived.slot, &salt, &bytes);
         drop(derived);
         let k1 = wrap0
             .and_then(|w| w.as_slice().get(..32).map(|k| SecretBytes::new(k.to_vec())))
