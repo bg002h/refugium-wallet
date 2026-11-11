@@ -6739,7 +6739,7 @@ fn slp4_failed_finish_tried_at_next_save() {
         Some(texts::fill(texts::T17B, &[("path", &tmp.display().to_string())]).as_str())
     );
     fs::remove_dir(&tmp).unwrap();
-    // The header Save, then the finishing the window starts after every redraw.
+    // The header Save (`begin_save_with`), then `begin_finish`, which the window runs after every redraw.
     let create = CreateModel::new();
     let job = session
         .begin_save_with(&create, &m)
@@ -6857,4 +6857,50 @@ fn mut_p5_two_string_card_opens_in_restore() {
     assert!(ok, "{:?}", d.message());
     assert_eq!(restore.card_values(), want);
     assert!(restore.card_refusals().is_empty());
+}
+
+#[test]
+fn slp5_remint_same_card_later_tip_writes_nothing() {
+    // SL-E31: a Mint again that gives the same card writes nothing, also when a block arrived
+    // between the two presses (mr's kit notes carry the tip; the card does not), and the
+    // finished setup keeps the first Mint's kit notes.
+    let dir = scratch("p5-remint-later-tip");
+    let svc = std_p1b(&dir);
+    let path = dir.join("r.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let (first, notes) = (m.minted().unwrap().digest.clone(), m.save_text().unwrap());
+    let (mut node, sc) = connected();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT + 1, "headers": support::TIP_HEIGHT + 1,
+            "time": NOW + 600, "mediantime": support::TIP_TIME + 600, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW + 600), &CardApi)).unwrap();
+    assert_eq!(m.minted().unwrap().digest, first, "the same card");
+    assert_ne!(
+        m.save_text().unwrap(),
+        notes,
+        "the kit notes carry the new tip"
+    );
+    assert!(
+        !mint_save(&mut session, &m),
+        "a re-Mint of the same card at a later tip saves"
+    );
+    assert!(
+        !session.is_due_with(&m, &RestoreModel::new()),
+        "a later Save would write a second setup"
+    );
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1, "a second setup was written");
+    assert_eq!(
+        one_text(&items[0], format::KIND_KIT_NOTES),
+        notes,
+        "the setup keeps the first Mint's kit notes"
+    );
 }

@@ -8,7 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
-use super::format::{KIND_CREATE_DRAFT, KIND_NAME, KIND_STEP, Password, Record};
+use super::format::{KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NAME, KIND_STEP, Password, Record};
 use super::items::{self, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
@@ -925,9 +925,10 @@ impl SaveSession {
     }
 
     /// Start the save that is due on either screen; `None` when nothing is due,
-    /// no file is open or a save runs. With nothing due after a failed
-    /// finishing save, it lets [`SaveSession::begin_finish`] try that save
-    /// again (SL-7: the next Save).
+    /// no file is open or a save runs. With nothing due after a failed save of
+    /// a Restore draft (a finishing save included), it lets
+    /// [`SaveSession::begin_finish`] try the finishing save again (SL-7: the
+    /// next Save).
     pub fn begin_save_with(
         &mut self,
         create: &CreateModel,
@@ -937,7 +938,7 @@ impl SaveSession {
             return None;
         }
         let Some((action, draft, records)) = self.pending(create, restore) else {
-            // SL-7: a Save tries a failed finishing save again (begin_finish).
+            // SL-7: after a failed Restore save, a Save lets begin_finish try again.
             if self.last_error.is_some() && self.shape == Shape::Restore {
                 self.tried = None;
             }
@@ -1007,9 +1008,9 @@ impl SaveSession {
         self.mint_offer = false;
     }
 
-    /// Whether the open file holds `create`'s Minted card as a finished setup,
-    /// kit notes included: nothing failed and the card's records are what the
-    /// open item last wrote.
+    /// Whether the open file holds `create`'s Minted card as a finished setup:
+    /// nothing failed and the open item last wrote this card (its key, kit notes
+    /// left out: they may be an earlier Mint's, SL-E31).
     fn card_held(&self, create: &CreateModel) -> bool {
         self.is_open()
             && self.last_error.is_none()
@@ -1349,12 +1350,20 @@ pub enum Closing {
 
 /// Create's Minted card as a finished setup's work: the set id, the key that
 /// stands for it in the written state and the records without the name. The key
-/// is the records' bytes and the count of Mints that gave a new card, so a
-/// later Mint after a change that cleared the card is new work (SL-11: a second
-/// finished setup), and a Mint again that gives the same card is not (SL-E31).
+/// is the bytes of the records other than the kit notes and the count of Mints
+/// that gave a new card, so a later Mint after a change that cleared the card is
+/// new work (SL-11: a second finished setup), and a Mint again that gives the
+/// same card is not, though its kit notes name a later tip (SL-E31: the setup
+/// keeps the notes of the Mint that wrote it).
 fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
     let (set_id, records) = items::setup_records(create)?;
-    let mut key = records_bytes(&records, false);
+    // The kit notes carry the tip of the Mint that printed them: not part of the key (SL-E31).
+    let card: Vec<Record> = records
+        .iter()
+        .filter(|r| r.kind != KIND_KIT_NOTES)
+        .cloned()
+        .collect();
+    let mut key = records_bytes(&card, false);
     key.extend_from_slice(&create.cards_minted().to_le_bytes());
     Some((set_id, key, records))
 }

@@ -70,11 +70,11 @@ SL-9	**Names.** An item's name is made, never a	slp3_item_names,slp3_name_made_a
 SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl4_no_delete_finished,slp3_delete_failure_texts,SL-E28
 SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items,slp3_close_without_saving,SL-E24,slp4_failed_close_shows_its_text_on_the_other_screen
 SL-10	Restore's screens get the same header Save	slp4_gui_restore_save,slp4_restore_kinds_tiers,slp4_restore_draft_public_only,sl4_restore_draft,slp4_restore_clear_and_load_drop_results
-SL-10	Only one item is open at a time. Save on R	sl4_one_open_item,sl4_other_screen_unsaved,sl4_open_refused_restore_input,slp4_failed_close_shows_its_text_on_the_other_screen,SL-E32
+SL-10	Only one item is open at a time. Save on R	sl4_one_open_item,sl4_other_screen_unsaved,sl4_open_refused_restore_input,slp4_failed_close_shows_its_text_on_the_other_screen,slp4_gui_failed_close_other_screen_save_again,SL-E32
 SL-10	**Finishing.** When Restore's step 6 reach	sl4_restore_finished,sl4_finished_setup_read_only,sl5_create_made_opens_plates,sl4_finished_setup_name,sl5_create_finished_setup_name,slp4_gui_restore_finish
 SL-11	**Before Mint, no open file.** On Check an	sl5_mint_warning
 SL-11	**After a Mint, no open file.** The questi	sl5_after_mint_question,slp5_gui_t24_save,slp5_gui_t24_save_on_any_screen
-SL-11	**After a Mint, an open Create draft.** Th	sl5_draft_replaced,sl5_change_after_mint_new_item,slp5_kit_notes_record,slp5_remint_same_card_writes_nothing,SL-E31
+SL-11	**After a Mint, an open Create draft.** Th	sl5_draft_replaced,sl5_change_after_mint_new_item,slp5_kit_notes_record,slp5_remint_same_card_writes_nothing,slp5_remint_same_card_later_tip_writes_nothing,SL-E31
 SL-11	**The card's close question.** A Minted ca	sl5_card_saved_in_file
 SL-12	While the Save dialog's "Save to" path has	sl6_synced_warning,slp6_sync_component_list,slp6_gui_t25_on_screen,SL-E25,SL-E27,slp6_cloudstorage_folder,SL-E29,slp6_onedrive_dash_folder
 SL-13	While the Save dialog's "Password" is shor	sl7_weak_password,slp7_weak_rule,slp7_gui_t26_on_screen,SL-E26,SL-E30,slp7_zxcvbn_first_100
@@ -127,7 +127,7 @@ SL-16	Brian's CloudStorage ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E27 |	SL-E27
 SL-16	Brian's Delete wordings, whole-diff P3 s2 M6 | Yes: SL-E28 |	SL-E28,slp3_delete_failure_texts,sl3_delete_draft
 SL-16	Brian's `OneDrive-` ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E29 |	SL-E29,slp6_onedrive_dash_folder
 SL-16	Brian's zxcvbn wording, whole-diff P6+P7 s1 N1 | Yes: SL-E30 |	SL-E30,slp7_zxcvbn_first_100
-SL-16	Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |	SL-E31,SL-E32,slp5_remint_same_card_writes_nothing,slp4_failed_close_shows_its_text_on_the_other_screen
+SL-16	Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |	SL-E31,SL-E32,slp5_remint_same_card_writes_nothing,slp5_remint_same_card_later_tip_writes_nothing,slp4_failed_close_shows_its_text_on_the_other_screen,slp4_gui_failed_close_other_screen_save_again
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points

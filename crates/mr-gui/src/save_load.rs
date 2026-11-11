@@ -620,12 +620,13 @@ fn header_save_for(app: &AppWindow, c: &Shared, on_restore: bool) {
         let s = &ctl.save.session;
         (
             s.is_open(),
-            s.item_open() && s.item_on_restore() != on_restore,
+            // A failed Close's text shows on both screens (SL-E32): its "save again" works on both.
+            s.item_open() && s.item_on_restore() != on_restore && !s.close_failed(),
         )
     };
     if open {
         // With a file open, Save saves at once; a screen whose item is the
-        // other screen's saves nothing (T8b).
+        // other screen's saves nothing (T8b), unless a failed Close's text shows.
         if !other {
             start_save(app, c);
         }

@@ -2066,3 +2066,35 @@ fn mut_p4_gui_route_change_refreshes_the_save_line() {
     press(&app, "Open a setup from its plates");
     assert!(has_label(&app, T8B_TEXT), "no T8b on re-entering Restore");
 }
+
+#[test]
+fn slp4_gui_failed_close_other_screen_save_again() {
+    // SL-E32: Create's item open; Restore has input; Close pressed on Restore hits a `.tmp` in
+    // the way. T17b shows there, and its "save again" works there: Save writes the open item.
+    let (app, _dir, path, _knobs) = saved_window("other_save_again", true);
+    rename(&app, "Ann1");
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    let tmp = std::path::PathBuf::from(format!("{}.tmp", path.display()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    let b = app.global::<SaveLoadBridge>();
+    assert!(
+        b.get_save_line().contains("then save again"),
+        "T17b not shown"
+    );
+    std::fs::remove_dir(&tmp).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    press_id(&app, "StartFlowHeader::header-save");
+    settle(&app);
+    assert!(
+        std::fs::read(&path).unwrap() != before,
+        "Save (as the text says) wrote nothing"
+    );
+    // The open item stays Create's: Restore's line reads T8b again, whose Close is beside Save.
+    assert_eq!(b.get_save_line().as_str(), texts::T8B);
+    assert!(!b.get_close_failed(), "Close without saving still shows");
+}

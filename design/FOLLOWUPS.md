@@ -5412,3 +5412,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/whole-diff-saveload-p4p5-s1.md (N-1)
 - Owed: N-1: mr-gui save_load.rs:220 says "T24's Save is the first-save flow". Once I-3 is fixed, add that the work is always Create's.
 - Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): the comment reads "T24's Save is the first-save flow for Create's work, whatever screen T24 shows over; the question closes (SL-11)."
+
+## saveload-arch-p4p5-fold2-autosave-back-to-failed
+- Tier: save/load P4+P5 fold 2, architect (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/architect-saveload-p4p5-fold2.md (mutant model.rs:941:42)
+- Owed: an autosave whose write failed is not tried again when a later change returns the input to the failed bytes: `tried` still equals them (model.rs:830, 914), so autosave waits for a Save or another change, against SL-7's "autosave tries again at the next change". It fails closed: the failure text stays in the save line, the work stays due and the close question counts it unsaved. The mutation gate's survivor model.rs:941:42 (`&&` to `||` in `begin_save_with`) changes only this case: after a Save with nothing due it clears `tried`, so the change back autosaves. Conditions: (1) a save fails; (2) the holder changes the input back to what was last written; (3) then changes it again to the failed bytes.
+- Architect (design/agent-reports/architect-saveload-p4p5-fold2.md): parked; fails closed, and a kill row for the mutant would pin the less faithful behaviour.
+
+## saveload-rereview-p4p5-fold1-m1
+- Tier: save/load P4+P5 fold-1 re-review (Minor)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (M-1)
+- Owed: M-1: the comment in `slp4_failed_finish_tried_at_next_save` is garbled ("then the finishing the window starts after every redraw").
+- Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): the comment reads "The header Save (`begin_save_with`), then `begin_finish`, which the window runs after every redraw."
+
+## saveload-rereview-p4p5-fold1-m2
+- Tier: save/load P4+P5 fold-1 re-review (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (M-2)
+- Owed: M-2: `card_held`'s doc and `setup_work`'s doc say the key is the records' bytes, kit notes included; both go stale with I-1's fix.
+- Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): both docs say the key leaves out the kit notes (SL-E31).
+
+## saveload-rereview-p4p5-fold1-n1
+- Tier: save/load P4+P5 fold-1 re-review (Nit)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (N-1)
+- Owed: N-1: `begin_save_with`'s reset of `tried` also runs after a plain failed Restore save whose edits were undone; only the comment says "failing finishing save".
+- Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): the doc and comment say "after a failed save of a Restore draft (a finishing save included)"; the code is unchanged (harmless: nothing is due then).
