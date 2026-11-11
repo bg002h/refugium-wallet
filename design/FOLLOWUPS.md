@@ -5048,9 +5048,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed: hidden tiers for save files: a second, deniable password that opens one of the 48 hidden slots the v0 format already reserves (design/SPEC_gui_save_load_v0.md "What v0 does not do": no hidden tiers, no second password; layout, derived slot index and record home tiers already in place). v1.0 does not ship without this. Only Brian's explicit decision defers it to a later version; never close or defer it by scope trimming or by default.
 
 ## saveload-wrap-trial-seam
-- Tier: save/load v0 test seam (Important, proposed grade)
-- Status: closed by the fold commit "saveload: one wrap_trial counts and opens" (fold/hidden-tiers-placement)
-- Owning phase: A5c (hidden save-file tiers; first build commit); closed earlier by this fold
+- Tier: save/load v0 test seam (Important)
+- Status: closed by e3d944e (one wrap_trial for both trials) and the rw#103 whole-diff I1 fold (count after the open, so a skipped open is seen); residual (a plant opening the wrong slot passes) is optional for A5c
+- Owning phase: closed (was A5c)
 - Source: coordinator agent-reports/architect-hidden-tiers-placement.md Q3 (a)
 - Owed: `saveload-wrap-trial-seam`: sl1_open_constant_work counts trial() markers, not wrap openings (file.rs:323-326, 514-526); deleting the derived-slot open passes all 153 save_file tests. Fix: one wrap_trial helper that counts and opens, used for both trials; RED = that plant.
 

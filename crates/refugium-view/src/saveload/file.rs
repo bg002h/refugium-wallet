@@ -319,16 +319,17 @@ fn folder(path: &Path) -> &Path {
     }
 }
 
-/// One wrap trial: count it for the test seam and open the wrap of `slot`.
+/// One wrap trial: open the wrap of `slot`, then count it for the test seam (the count proves the open ran).
 fn wrap_trial(p: &[u8; 32], slot: u16, salt: &[u8; SALT_LEN], bytes: &[u8]) -> Option<SecretBytes> {
-    #[cfg(any(test, feature = "test-kdf"))]
-    format::seam::note_wrap_trial();
     let at = format::slot_offset(slot);
-    format::open_block(
+    let opened = format::open_block(
         p,
         &format::aad(slot, PART_WRAP, salt),
         &bytes[at..at + WRAP_LEN],
-    )
+    );
+    #[cfg(any(test, feature = "test-kdf"))]
+    format::seam::note_wrap_trial();
+    opened
 }
 
 pub(super) enum TmpError {
