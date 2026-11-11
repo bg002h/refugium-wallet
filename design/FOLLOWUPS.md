@@ -3420,23 +3420,26 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
 - Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
 - P1d part closed: SL-E1 to SL-E13 and SL-E15 folded into SPEC_ui and the mr-gui v1 plan (the P2, P4 and P5 clauses of SL-E9, SL-E14 and SL-E11 remain, with their groups; SL-E8, SL-E10 and SL-E15 are read by the phase review).
+- P4 part closed: SL-E14 folded into SPEC_ui section 12.1 by P4's GREEN (the SL-E11 and SL-E19 clauses remain with P5).
 
 ## saveload-crates
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed (GREEN P7)
 - Owning phase: save/load v0 phases 1 and 7
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
 - Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305), a CSPRNG source and unicode-normalization (already in Cargo.lock through bip39 and mr-codec; the KDF input is NFKD), each passing cargo deny; phase 7 adds zxcvbn.
 - P1a part closed: argon2 0.5.3, chacha20poly1305 0.10.1, getrandom 0.3.4, unicode-normalization 0.1.25 and zeroize 1.9.0 added to refugium-view after `bash scripts/deny.sh` passed (advisories, bans and sources ok); only zxcvbn (phase 7) remains owed.
+- P7 part closed: zxcvbn 3.1.1 (no default features) added to refugium-view after `bash scripts/deny.sh` passed inside `nix develop` (advisories, bans and sources ok); Cargo.lock gained zxcvbn, fancy-regex, bit-set, bit-vec, itertools, time, time-core, deranged, num-conv and powerfmt and no existing version moved.
 
 ## saveload-kdf-benchmark
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
 - Owed: Phase 1 measures one unlock of the release build on the reference machine (Intel Core i7-13700K, Linux x86_64, otherwise idle), raises the passes until it takes at least 1 s there and freezes v0's values (SL-E16).
+- Closed: sweep: KDF_FROZEN is set (passes=11, design/PLAN_gui_save_load_v0.md), `KdfParams::V0` holds it (crates/refugium-view/src/saveload/format.rs:76) and `slp1_kdf_frozen_values` checks it.
 
 ## saveload-fuzz-target
 
@@ -3500,10 +3503,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-1
 - Owed: "Creation never replaces an existing file" (§SL-2) is unmet in a two-window race (exists check, lock, 1 s KDF, rename over); re-check existence after the KDF and create with a no-replace rename. A Save whose `<name>.lock` is held by another window (its file moved away while open) has no text; show T11 in the Save dialog.
+- Closed: sweep: `slp1_save_dialog_check_order` (crates/refugium-view/tests/save_file.rs:2261) and `slp1_create_rechecks_before_rename` (crates/refugium-view/tests/save_file.rs:1291) pin T11 in the Save dialog and the re-check before the rename; rw#97 head 34b9b5e.
 
 ## saveload-spec-r1-m2
 
@@ -3524,42 +3528,48 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r1.md M-4
 - Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
+- P1 part closed (sweep): T14 shows in the dialog's message line and the dialog stays open (plan D-8); the empty list after the last delete (D-15, row slp3_empty_list_after_last_delete) closes in P3's GREEN.
+- Closed: GREEN P3: the empty list after the last Delete (D-15) is `slp3_empty_list_after_last_delete` (crates/refugium-view/tests/save_file.rs); P1 part closed by the sweep.
 
 ## saveload-spec-r1-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-5
 - Owed: §SL-2's item record "saved at" is not said to be rewritten at each save, yet §SL-9's "Last saved" reads it; say each save rewrites the open item's "saved at".
+- Closed: sweep: `slp1_saved_at_rewritten` (crates/refugium-view/tests/save_file.rs:960).
 
 ## saveload-spec-r1-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-6
 - Owed: An authenticated body that does not parse (L over 1,048,364, a record running past L, records before the first item record) has no decided outcome (T13 or T14); name one so the fuzz target asserts one output.
+- Closed: sweep: `slp1_body_parse_outcomes` (crates/refugium-view/tests/save_file.rs:784) (an authenticated body that does not parse is T13, plan D-8, design/PLAN_gui_save_load_v0.md L242-L245).
 
 ## saveload-spec-r1-m7
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1 (with saveload-draft-schema)
 - Source: design/agent-reports/review-saveload-spec-r1.md M-7
 - Owed: A draft whose schema number this build does not know, or whose network is not this build's, has no decided outcome; saveload-draft-schema names it (T14 or a new text on the wording list).
+- Closed: sweep: `slp1_draft_schema_refusals` (crates/refugium-view/tests/save_file.rs:2165) (an unknown schema or network is T14, plan D-6).
 
 ## saveload-spec-r1-m8
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-8
 - Owed: §SL-4's "no later than 2 seconds" (TRACE sl1_autosave) cannot hold on slow media (each save writes 4 MiB and two fsyncs; slow USB or a network folder); state the bound as 2 s plus the write time, or bound the media the test uses.
+- Closed: sweep: `sl1_autosave` (crates/mr-gui/tests/save_load_behaviour.rs:390) (SL-E18 states the 2 s bound for saves under 1 s; SPEC_gui_save_load_v0.md SL-15).
 
 ## saveload-spec-r1-m9
 
@@ -3572,18 +3582,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m10
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-10
 - Owed: The header "Save" shares its accessible name with the kit-notes dialog's and the Save dialog's "Save"; create_round_behaviour.rs `press` takes the first button by label, so create_print_button's `press(&app, "Save")` may hit the header Save. Disambiguate (test helper or names) and give that test's §SL-17 row the reason.
+- Closed: sweep: `slp1_gui_save_label_disambiguated` (crates/mr-gui/tests/save_load_behaviour.rs:599).
 
 ## saveload-spec-r1-m12
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phases 1, 2 and 5
 - Source: design/agent-reports/review-saveload-spec-r1.md M-12
 - Owed: §SL-18 item 2 folds SL-E11 (its phase-5 clause) and SL-E9 (phase 2's last-save-path) with phase 1, before that behaviour exists; split those errata by clause and fold each with the phase that makes it true.
+- Closed: sweep: errata are folded by clause, plan D-12 (design/PLAN_gui_save_load_v0.md L256-L257) and the ERRATA lines (SL-E9 P1d,P2; SL-E11 P1d,P5; SL-E14 P4).
 
 ## saveload-spec-r1-m13
 
@@ -3596,34 +3608,38 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r1-m14
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-14
 - Owed: §SL-2 keeps only unknown kinds on a save; a phase-1 build saving a file a later phase wrote (several items, known kinds) has no rule keeping the other items. Say a save rewrites only the open item's records and keeps every other item's records byte for byte.
+- Closed: GREEN P3: `slp3_save_keeps_other_items` (crates/refugium-view/tests/save_file.rs) pins that a save rewrites only the open item's records and keeps every other item's records byte for byte; `OpenFile::save` merges into the open item's own records.
 
 ## saveload-spec-r1-m15
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-15
 - Owed: Decided rules with no TRACE row: T4 and T9 disabled, T10, T21 (Full), "the highest step below it", app-data folder creation, T20 by a missing file or a wrong size. Add a row for each.
+- Closed: sweep: rows exist for T4 and T9 (`slp1_save_dialog_gating` (crates/refugium-view/tests/save_file.rs:2232), `slp1_open_dialog_gating` (crates/refugium-view/tests/save_file.rs:2311)), T10 and T21 (`slp1_full_t21` (crates/refugium-view/tests/save_file.rs:883)), the highest step below (`slp1_highest_step_below` (crates/refugium-view/tests/save_file.rs:2898)), folder creation (`slp1_folder_creation` (crates/refugium-view/tests/save_file.rs:2633)) and T20 by missing file or size (`slp1_t20_missing_or_size` (crates/refugium-view/tests/save_file.rs:2587)).
 
 ## saveload-spec-r1-m16
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r1.md M-16
 - Owed: §SL-2 "Opening" has no size check before reading the whole file, so a multi-GB file picked by mistake is read into memory before T13; check the size (4,194,336 bytes) first.
+- Closed: sweep: `slp1_open_size_check_first` (crates/refugium-view/tests/save_file.rs:757).
 
 ## saveload-spec-r1-n2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phase 3
 - Source: design/agent-reports/review-saveload-spec-r1.md N-2
 - Owed: A Create draft's name (§SL-9) is made once; switching entry later leaves a stale name. Decide whether the name follows the entry.
+- Closed: GREEN P3: `slp3_name_follows_entry` (crates/refugium-view/tests/save_file.rs); a name with a started date follows the entry, any other name is written back as is (`items::name_to_write`).
 
 ## saveload-add-to-existing-file
 
@@ -3636,10 +3652,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r2-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r2.md M-3
 - Owed: T6b's reserved-name check (§SL-4, the Save dialog's check 2) compares the path as typed and with case, so `Last-Save-Path` on a case-insensitive file system (macOS, Windows), a roundabout path such as `<app-data>/../<app-data>/last-save-path`, a symlinked app-data folder, or a Windows name with a trailing dot or space reaches a reserved file. State that names are compared without case and paths after resolving the folder (trailing dots and spaces stripped on Windows), and add those cases to sl1_reserved_name_refused.
+- Closed: sweep: `sl1_reserved_name_refused` (crates/refugium-view/tests/save_file.rs:1710) (names compared without case, folder resolved; SL-E18).
 
 ## saveload-spec-r2-m4
 
@@ -3661,82 +3678,93 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r2-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phase 3 (taking it up is a product choice: Brian's)
 - Source: design/agent-reports/review-saveload-spec-r2.md M-6
 - Owed: With a write that fails every time (T17 on a read-only file or folder, T21 too large), the in-app "Close" (§SL-9) never ends the item, so the holder reaches no other item of the file without closing the window (T15 asks; its Close drops the unsaved change knowingly). A "Close without saving" choice after a failed Close would remove the dead end; take it up only if a walk asks for it.
+- Closed: GREEN P3 (Brian 2026-11-09, SL-E24): the save line's "Close without saving" button, shown after a failed Close save and gone at the next write, edit or end of the item; row `slp3_close_without_saving` (crates/mr-gui/tests/save_load_behaviour.rs), view rows `sl3_close_save_fails`.
 
 ## saveload-spec-r3-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r3.md M-1
 - Owed: §SL-7's "Changed" check compares only presence, size and salt, so a same-salt older or newer copy of the open file (a sync service, a backup restore) is overwritten by the next autosave with no notice; the lock is per computer. Hardening: also compare slot 0's body nonce with the one this window last read or wrote, and show T20 when it differs; add the case to TRACE sl1_file_changed.
+- Closed: sweep: `sl1_file_changed` (crates/refugium-view/tests/save_file.rs:1842) (cases salt and nonce; SL-E18).
 
 ## saveload-spec-r3-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P5)
 - Owning phase: save/load v0 phases 4 and 5
 - Source: design/agent-reports/review-saveload-spec-r3.md M-3
 - Owed: With a file open and a Restore item open (§SL-10), a Mint on Create shows neither T23 nor T24 and no rule saves the Minted setup in the file; the window close question still asks (T16) and in-app Close does not end Create, so nothing is lost silently. Decide whether such a Mint offers T24 or saves the setup as a new item, and add a TRACE row.
+- Closed: 038bd00 (view) and 872b582 (GUI): a Mint with a file and a Restore item open shows no T23 or T24, and Close that ends Restore's item writes the Minted work as a finished setup (D-17); row slp5_gui_mint_with_restore_open.
 
 ## saveload-spec-r3-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P5)
 - Owning phase: save/load v0 phase 5
 - Source: design/agent-reports/review-saveload-spec-r3.md M-4
 - Owed: After T24's "Not now", with a Minted card showing and no file open, the header Save's first save writes a Create draft (no Mint result), so the card stays "not saved" and the close question still asks; the spec does not say so. Decide: the header Save saves the finished setup as T24's Save does (recommended: one save covers the card, fewest steps), or it writes the draft and the spec says the card stays unsaved. Add a TRACE row either way.
+- Closed: 038bd00 (view) and 872b582 (GUI): the header Save after Not now saves the finished setup, as T24's Save does (D-18); row slp5_gui_header_save_after_not_now.
 
 ## saveload-spec-r3-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md M-6
 - Owed: Rules with no TRACE row that saveload-spec-r1-m15 does not list: T14 (a file holding no Create draft), and phase 3's list for a file holding an item of a kind this build does not know (shown, hidden or refused: no rule yet). Write the unknown-kind rule, then add a row for each.
+- P1 part closed (sweep): `slp1_t14_no_create_draft` (crates/refugium-view/tests/save_file.rs:2366); the unknown-kind list rule (SL-E17, row slp3_unopenable_items_hidden) closes in P3's GREEN.
+- Closed: GREEN P3: an item kind this build does not open is kept and not listed, `slp3_unopenable_items_hidden` (crates/refugium-view/tests/save_file.rs); P1 part closed by the sweep.
 
 ## saveload-spec-r3-m7
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (P1c; P3 part void, architect saveload-p3-mint)
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
 - Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
+- P1 part closed (sweep): the START and MINT_PAGE Save constants (P1c); the P3 part (MINT_PAGE gaining Close) is void: the header shows Close only while a file is open (spec §SL-9) and the Mint-page walk opens none (architect saveload-p3-mint).
 
 ## saveload-plan-r1-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-1
 - Owed: The fold's open flag, graded Minor: SL-18 item 2's parenthetical (spec :606) omits SL-E16 (P1d) and SL-E17 (P3), and P1d step 2 (plan :241) also lists "SL-E1..SL-E13 and SL-E15" without SL-E16. Fails closed: the ERRATA/GONE/EDIT lines name it and `checker --after P1d` FAILs "EDIT SL-E16: quote absent". Fix: step 2 reads "SL-E1..SL-E13, SL-E15 and SL-E16"; the spec parenthetical gains "SL-E16 with phase 1, SL-E17 with phase 3 (already in this spec)". The spec half (SL-18 item 2) is folded by SL-E18/E19 in the plan r1 fold; the plan half (P1d step 2) remains.
+- Closed: sweep: P1d step 2 now reads "SL-E1..SL-E13, SL-E15 and SL-E16" (design/PLAN_gui_save_load_v0.md); the spec half is already in SL-18 item 2.
 
 ## saveload-plan-r1-m2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-2
 - Owed: Protocol rule 7 ("New wording is never invented") conflicts with P1d step 2: SL-E2, E3, E4, E9 (P1d clause), E11 (P1d clause), E12, E13 and E14 have a GONE line but no EDIT and no MANUAL, so the implementer writes their new SPEC_ui/plan text and no line tells the phase review to read it. Fix: mark each GONE-only erratum MANUAL as well, and add "rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words".
+- Closed: sweep: MANUAL lines added for every GONE-only erratum (SL-E2, E3, E4, E12, E13, E14, and the P1d clauses of E9 and E11) and protocol rule 7 gains "Rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-3
 - Owed: Plan :97 STOP "A stub cannot be written because an item's signature is not in Names": Names gives no function signatures at all, so read literally it fires at every RED. Fix: "Names fixes the module, type and test names; function signatures are the implementer's."
+- Closed: sweep: the STOP bullet now reads "an item's module, type or test name is not in Names (Names fixes the module, type and test names; function signatures are the implementer's)" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-4
 - Owed: The KDF_FROZEN line's format (`KDF_FROZEN m_kib=262144 passes=<3..10> lanes=1 machine=<text>`) appears only in plan-saveload-check.py:396, not in the plan; and plan :790 says "its numbers are in the KDF_FROZEN line" when the format has no timings. Fails closed (checker message). Fix: write the format into P1d step 4. The I-4 fold writes the KDF_FROZEN format into P1d step 4; what remains is the "numbers are in the KDF_FROZEN line" sentence in the gate section.
+- Closed: sweep: the KDF_FROZEN format is in P1d step 4 (design/PLAN_gui_save_load_v0.md L352) and the frozen line is at L777.
 
 ## saveload-plan-r1-m5
 
@@ -3759,66 +3787,74 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-m7
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-7
 - Owed: P1d step 2 re-points cites in the S4, S5, S6 and Preset spec files, which "What the build changes" (:35-43) does not list. Fix: list `design/SPEC_w14s2_s4_create.md`, `_s5_seeds.md`, `_s6_kits.md`, `SPEC_preset_multi_role.md` (cite lines only).
+- Closed: sweep: "What the build changes" lists the cite lines of the S4, S5, S6 and Preset spec files (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m8
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-8
 - Owed: D-14 says G-4's no-write test is unchanged, where SL-18 item 7 says it "learn[s]" the new files. The reason holds (the launcher never saves), but the plan overrides the spec with no erratum. Fix: an SL-18 item 7 erratum line, or a one-sentence note in launcher.rs naming `slp1_residual_writes_named` as the save-side proof.
+- Closed: sweep: a doc note on `assert_nothing_written` in crates/mr-gui/tests/launcher.rs names `slp1_residual_writes_named` as the save-side proof.
 
 ## saveload-plan-r1-m9
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 plan, P1d
+- Owning phase: save/load v0 build, P3 (re-owned by the sweep)
 - Source: design/agent-reports/review-plan-saveload-r1.md M-9
 - Owed: SPEC_ui at P1d gains "a folder that looks synced is warned", "a weak password is warned" (SL-E6, E7) and D-14's `last-save-path`, which are built only in P6, P7 and P2. For two to five phases the SPEC_ui states behaviour main does not have. Fix: fold those clauses with P6, P7 and P2, as D-12 does for E9, E11 and E14.
+- Note: re-owned to P3 by the sweep: it needs a spec decision (SL-E6 and SL-E7 state the synced-folder and weak-password warnings in SPEC_ui verbatim, built only in P6 and P7); moving those clauses to P6 and P7 would change the spec's errata. Not built in P3.
 
 ## saveload-plan-r1-m10
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md M-10
 - Owed: D-1 lets the coordinator land P1a to P1c before the freeze. A file saved on main in that window (V0 at 3 passes) does not open after the freeze raises the passes (the parameters are not in the file). Signet drafts only. Fix: "until KDF_FROZEN is set, no build of main is handed to Brian" or "P1a..P1c land behind P1d".
+- Closed: sweep: KDF_FROZEN is set (passes=11, design/PLAN_gui_save_load_v0.md) and `KdfParams::V0` holds 11 passes (crates/refugium-view/src/saveload/format.rs:76); no build of main carries the unfrozen 3 passes.
 
 ## saveload-plan-r1-m11
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 plan, P1d
+- Owning phase: save/load v0 build, P3 (re-owned by the sweep)
 - Source: design/agent-reports/review-plan-saveload-r1.md M-11
 - Owed: slp1_kdf_frozen_values reads the plan file at test time, so moving or archiving the plan breaks a production test; nothing trips "argon2 version changed in Cargo.lock" (:246). Fix: pin the frozen values in a test constant with a comment citing the plan, and add a cargo-deny/lock grep tripwire.
+- Note: re-owned to P3 by the sweep: it needs a design decision (the plan fixes that `slp1_kdf_frozen_values` reads the plan's KDF_FROZEN line; the entry asks for a pinned constant and an undefined lock tripwire instead). Not built in P3.
 
 ## saveload-plan-r1-m12
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 plan, P1b
+- Owning phase: save/load v0 build, P3 (re-owned by the sweep)
 - Source: design/agent-reports/review-plan-saveload-r1.md M-12
 - Owed: If a directory path is given to Open or Save, which text shows is undecided (T10, T13, T6 or T17). It fails closed. Conditions: a directory typed as the file name, and a picker that returns it. Fix: "a path that is a directory gives T10 (open) / T17 (save)".
+- Note: re-owned to P3 by the sweep: it needs a text decision (a directory typed as the Open path reaches T13 or T18 today by the size and read checks; the entry proposes T10 for Open and T17 for Save, and a Save onto an existing directory is already T6). Not built in P3.
 
 ## saveload-plan-r1-m13
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r1.md M-13
 - Owed: If creating `<name>.lock` fails on permission, it is undecided whether T19 or T17 shows. It fails closed. Conditions: a folder writable for the file but not for new files, and a save into it. Fix: "a lock that cannot be created gives T17".
+- Closed: sweep: decided by the spec: SL-7 "Lock failed" gives T19 for a lock that cannot be created (design/SPEC_gui_save_load_v0.md L314-L315), pinned by `slp1_t19_lock_failed` (crates/refugium-view/tests/save_file.rs:2549); the entry's suggested T17 is superseded.
 
 ## saveload-plan-r1-m14
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-14
 - Owed: A test placed inside a `mod` block gets a path-qualified name, so the FILTER `test(=name)` lists 0 and the gate fails closed. No line tells the implementer this. Fix: "row tests sit at the top level of their test file".
+- Closed: sweep: protocol rule 6 gains "Row tests sit at the top level of their test file, never inside a `mod` block" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-m15
 
@@ -3832,18 +3868,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-n1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r1.md N-1
 - Owed: Rebase table :75 "T15/T16 compose `create::CLOSE_QUESTION` by name": T16 is not a composition of that text. D-9's "returns ... `create::CLOSE_QUESTION`" is the meaning.
+- Closed: sweep: the rebase-table cell now reads "`close_question` returns `create::CLOSE_QUESTION` by name (D-9); T15 and T16 are their own texts" (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r1-n2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r1.md N-2
 - Owed: plan-saveload-check.py:22 docstring "every spec erratum SL-E1..E15" is stale (it now compares the full set, 17).
+- Closed: sweep: the docstring in scripts/plan-saveload-check.py now reads "every spec erratum (the full set) has one".
 
 ## saveload-plan-r1-n3
 
@@ -3856,10 +3894,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-n4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1c
 - Source: design/agent-reports/review-plan-saveload-r1.md N-4
 - Owed: Row `slp1_gui_save_label_disambiguated` tests a test helper and fails at RED only because the helper is a stub (a pin, not behaviour). Row `slp1_kdf_frozen_values` is a text pin by design.
+- Closed: sweep: the pins are accepted by design (the entry says so): rows `slp1_gui_save_label_disambiguated` and `slp1_kdf_frozen_values` stay as written (design/PLAN_gui_save_load_v0.md rows L651 and L660); nothing further owed.
 
 ## preset-wording-review
 
@@ -4141,10 +4180,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r2.md M-1
 - Owed: PLAN row 494 still says "in the draft or on the plan's not-saved list"; D-5 now has a third class (derived).
+- Closed: sweep: row `slp1_draft_fields_accounted` now reads "in the draft, derived on load, or not saved (D-5 table)" (design/PLAN_gui_save_load_v0.md row).
 
 ## saveload-plan-r2-m2
 
@@ -4157,18 +4197,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m3
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: fixed)
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r2.md M-3
 - Owed: `test-kdf = []` under `[features]` is not stated, nor which group adds each manifest line (P1a for refugium-view, P1c for mr-gui); P1a "Files" (line 213) lists only the root Cargo.toml.
+- Closed: sweep: P1a Files now names crates/refugium-view/Cargo.toml (`test-kdf = []` under `[features]`, the dev-dependency line) and P1c Files names crates/mr-gui/Cargo.toml (design/PLAN_gui_save_load_v0.md).
 
 ## saveload-plan-r2-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r2.md M-4
 - Owed: FOLLOWUPS saveload-plan-r1-m4 "what remains" is stale: the new KDF_FROZEN line carries the minimum in ms, so plan "its numbers are in the KDF_FROZEN line" is now true.
+- Closed: sweep: the KDF_FROZEN line carries the minimum in ms (min of 5 1026 ms), so "its numbers are in the KDF_FROZEN line" is true (design/PLAN_gui_save_load_v0.md, the gate section).
 
 ## saveload-plan-r2-m5
 
@@ -4181,10 +4223,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r2-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r2.md M-6
 - Owed: The benchmark's wait, sweep and message logic is written but never run by the implementer, so a loadavg parse slip costs a controller run and an implementer resume. Fails closed.
+- Closed: sweep: the benchmark was run on the reference machine and froze KDF_FROZEN (load 0.68/1.52, design/PLAN_gui_save_load_v0.md), so its wait, sweep and message logic ran.
 
 ## saveload-plan-r3-i1
 
@@ -4207,18 +4250,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r3-m1
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r3.md M-1
 - Owed: P1d `slp1_kdf_frozen_values` says it equals "the KDF_FROZEN line of this plan" but not how the test gets the line (include_str! of the plan path and a parse is the only way); implementer picks. Fails closed.
+- Closed: sweep: design/PLAN_gui_save_load_v0.md L147 names the include path (`concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/PLAN_gui_save_load_v0.md")`) and `slp1_kdf_frozen_values` (crates/refugium-view/tests/save_file.rs:2939) reads and parses the one line.
 
 ## saveload-plan-r3-m2
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed (sweep: already fixed)
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md M-2
 - Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
+- Closed: sweep: `slp1_draft_roundtrip` (crates/refugium-view/tests/save_file.rs:1938) asserts that a call made before the load gives no result (the "A call made before the load gives no result" block).
 
 ## saveload-whole-diff-r1b-m1
 
@@ -4234,7 +4279,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: save/load v0 build, after P1
 - Source: design/agent-reports/whole-diff-saveload-r2-s1.md (N-1)
-- Owed: two hard links to one save file still give two names and two locks (file.rs open/lock), so two windows can each autosave their own name and the first rename splits the inode; nothing is lost, but a holder could think the two names are one file. Outside SL-E20's symlink scope; predates the r1 fold.
+- Owed: two hard links to one save file still give two names and two locks (file.rs open/lock), so two windows can each autosave their own name and the first rename splits the inode; nothing is lost, but a holder could think the two names are one file. Outside SL-E20's symlink scope; predates the r1 fold. Also (Brian 2026-11-09, out of scope for v0): an export with Replace to a hard link, a Windows 8.3 short name or stream name (`WORKDA~1.DAT`, `work.dat::$DATA`) of an open save file, or to the open save file after the holder deleted its `.lock`, finds no held `.lock` under that name, so SL-6 "Exports and the open file" does not refuse it and the export writes over the open file (design/agent-reports/architect-saveload-xfeature.md Q1; design/agent-reports/review-saveload-xfeature-fix.md Q-A, Q-B).
 
 ## saveload-whole-diff-r2s2-m1
 
@@ -4247,10 +4292,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-whole-diff-r2s2-m2
 
 - Tier: save/load v0 (whole-diff review round 2, Minor)
-- Status: deferred-minor
+- Status: closed (GREEN P3)
 - Owning phase: save/load v0 build, P3
 - Source: design/agent-reports/whole-diff-saveload-r2-s2.md (M-2)
 - Owed: F5 survives: the save merge's append of records the old item lacks (file.rs:564, `merged.extend`) is untested; after the I-1 fix it is unreachable in P1 because the opened item always holds the draft record, so P3 (multi-item files) adds the row.
+- Closed: GREEN P3: `slp3_save_appends_missing_records` (crates/refugium-view/tests/save_file.rs) covers the merge appending a record the old item lacks.
 
 ## saveload-whole-diff-r2s2-m3
 
@@ -4299,6 +4345,78 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 build, P2
 - Source: design/agent-reports/whole-diff-saveload-p2.md (O-1); design/agent-reports/architect-saveload-o1-cookie-paths.md
 - Owed: SL-4 check 2 reserves `last-save-path` and `scan-records*` but not `cookie-paths`, which the remembered cookie files' store (refugium-node remembered.rs `FileStore::save`) renames over in the same app-data folder, so a save file named `cookie-paths` there is accepted and later replaced without a word when a Connect remembers a cookie file. Add `cookie-paths` to check 2's names (SL-E21), to `is_reserved`, and to sl1_reserved_name_refused.
+
+## saveload-xfeature-i1
+
+- Tier: save/load v0 (cross-feature review, Important; Brian 2026-11-09)
+- Status: closed (GREEN xfeature)
+- Owning phase: save/load v0 build, P1a fold
+- Source: design/agent-reports/review-saveload-cross-feature.md (I-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: a save removed a regular file at `<save>.tmp` (SL-E20) and created its own, so the holder's own file of that name (a card text, a save file `w.dat.tmp` open in another window) was lost at the next autosave. A save never removes an entry at its `.tmp`; it fails with the new T17b naming the `.tmp` (SL-E22); only app-data's `last-save-path.tmp` is still removed. Rows slp1_tmp_left_over_refused, slp1_opened_tmp_file_survives_other_save, slp1_tmp_in_the_way_t17_names_it.
+
+## saveload-xfeature-i2
+
+- Tier: save/load v0 (cross-feature review, Important; Brian 2026-11-09)
+- Status: closed (GREEN xfeature)
+- Owning phase: save/load v0 build, P1c fold
+- Source: design/agent-reports/review-saveload-cross-feature.md (I-2); design/agent-reports/architect-saveload-xfeature.md
+- Owed: an export (Create's "Save as text file…", kit notes, Send's PSBT) with Replace wrote over the open save file, and a Close with no due save then lost the work. Every export refuses a path whose `.lock` is held by any window, before the Replace question, with the new T29 (SL-E23); the `.tmp` and `.lock` names drop a file name's trailing dots and spaces (closes the review's M-2). Rows slp1_gui_export_refuses_open_file, slp1_lock_name_drops_trailing_dots; existing send_screen_builds_and_saves.
+
+## saveload-xfeature-m1
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: two mr-gui processes whose first saves or opens fall within the same few ms share app-data's `last-save-path.tmp`; one's write removes the other's in-flight `.tmp`, so `last-save-path` ends removed or stale (never a wrong file written: SL-8 only fills the Open dialog's field). Conditions: two windows; their first saves within milliseconds. Fix direction: a per-process `.tmp` name for last.rs.
+
+## saveload-xfeature-m3
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-3); design/agent-reports/architect-saveload-xfeature.md
+- Owed: Open's lock probe creates an empty `<name>.lock` beside any path typed into Open that is not a save file (another feature's file, another app's folder; `<dir>/../.lock` for a `..`-ending path, e.g. `~/.bitcoin/.lock`). Open then fails closed with T13; nothing existing changes (the lock opens without truncating). Conditions: a non-save path typed into Open; its folder writable (for the Core case, a `..`-ending path into a datadir). Fix direction: check the 4,194,336-byte size before taking the lock.
+
+## saveload-xfeature-m4
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-4); design/agent-reports/architect-saveload-xfeature.md
+- Owed: Open (and, since SL-E23, an export) of app-data's `scan-records` shares `scan-records.lock` with Restore's writer, so while a scan runs Open shows T11 and an export shows T29, each untrue; otherwise Open shows T13. Fails closed. Conditions: the holder types the app-data `scan-records` path; a scan is running.
+
+## saveload-xfeature-m5
+
+- Tier: save/load v0 (cross-feature review, Minor; Brian 2026-11-09)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-5); design/agent-reports/architect-saveload-xfeature.md
+- Owed: `OpenFile::create` re-checks that no file exists and then renames: an export (which takes no lock) landing in that gap is replaced. Conditions: two windows; the same new name typed in both; the export's click timed into one stat-to-rename gap. Fix direction: `renameat2(RENAME_NOREPLACE)` (fallback where unsupported), `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING`; the spec sentence then says "against other Refugium saves".
+
+## saveload-xfeature-m6
+
+- Tier: save/load v0 (cross-feature review, Minor)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (M-6); design/agent-reports/architect-saveload-xfeature.md
+- Owed: a symbolic link at an open save file's path, re-pointed to a copy while the file is open, lets a second window open the copy under its own lock; each window saves its own resolved file, and T20 fires on a changed file, so nothing is lost. Conditions: a symlinked save path; the link re-pointed while open; a second window opening it.
+
+## saveload-xfeature-n1
+
+- Tier: save/load v0 (cross-feature review, Nit)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/review-saveload-cross-feature.md (N-1); design/agent-reports/architect-saveload-xfeature.md
+- Owed: the developer-only `--screenshot` mode (crates/mr-gui/src/screenshot.rs:74 `File::create`) truncates a same-named file in its output folder, a save file included. Developer mode only; no holder path.
+
+## saveload-xfeature-q2
+
+- Tier: save/load v0 (cross-feature fix, Minor; Brian 2026-11-09)
+- Status: deferred-minor
+- Owning phase: save/load v0 build, after P1
+- Source: design/agent-reports/architect-saveload-xfeature.md (Q2); design/agent-reports/review-saveload-xfeature-fix.md
+- Owed: an export to `<open save file>.tmp` asks Replace only while a save of that file runs (its `.tmp` exists); Replace then truncates the save's `.tmp` while the save's handle keeps writing, and the rename can put a damaged save file in place. Conditions: the `.tmp` name typed; Save pressed during a save; Replace pressed during a later save; Close before another save shows T20. Fix direction: `is_open_save_file` also probes the name with one trailing `.tmp` removed.
 
 ## s6-no-card-line-executor-kit
 
@@ -4934,3 +5052,430 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: A5b (apply when A5b is scheduled; the architect confirms the two readings below)
 - Source: coordinator check 2026-11-10 of design/SPEC_gui_save_load_v0.md SL-E3/SL-E4, which split plan A5 into A5a and A5b but rewrote only A5's own paragraph (L1598) and its dependency row (L4541-L4542).
 - Owed: references to plain "A5" still stand at design/IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main L1588 and L1592 (A4's pending-broadcast record "into the encrypted profile file (A5)"; "Depends: M0b, A1, A5"), L2816, L2824-L2826 (U1's "zeroizing buffer from A5", "Depends: G, A5, A8, M0f, A1", "typed secret text lives in A5's locked arena"), the dependency rows L4540 "| A4 | M0b, A1, A5 |" and L4560 "| U1 | G, A5, A8, M0f, A1 |", and the review-trace rows L4803 and L4907. Readings from the step texts: A4 needs A5a (the container; the record is a txid, not a secret); U1 needs A5b (the locked arena and zeroizing buffer). So U1's Done-when cannot pass until A5b exists, though A5b is described as "due when a secret first enters the file". Rewrite each reference to A5a or A5b, and order A5b no later than U1's close.
+
+## saveload-xfeature-wd-m1
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-1)
+- Owed: `is_open_save_file` (file.rs:283) probes by taking the real lock for an instant; another window's Open of the same file in that instant sees T11 spuriously. Fails closed (user retries).
+
+## saveload-xfeature-wd-m2
+- Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (M-2)
+- Owed: on Linux `w.dat` and `w.dat.` share one `.lock`/`.tmp` (file.rs `with_suffix`): opening both gives a false T11; exporting to `w.dat.` while `w.dat` is open gives T29. Fails closed; spec ties trimming to Windows semantics (SL-E23).
+
+## saveload-xfeature-wd-n1
+- Tier: save/load rw#97 xfeature whole-diff (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load v0 build (ownerless; batch at end)
+- Source: design/agent-reports/review-saveload-xfeature-wholediff.md (N-1)
+- Owed: no row for the kit-notes export target or Send's Replace press (both pass the guarded save fns create_round.rs:718, balance_round.rs:363); a one-line assertion would pin it.
+
+## ci-speed-review-m1
+- Tier: rw#96 CI speed-up whole-diff (Minor)
+- Status: closed: fixed by this commit (fix/ci-windows-clippy-component)
+- Owning phase: rw#96 (landed 2a1dc719)
+- Source: design/agent-reports/review-ci-speed.md (Minor)
+- Owed: ci.yml:315 windows job installed `--component clippy`, unused since rw#96 moved windows-gnu clippy to the linux job (ci.yml:253). Removed.
+
+## ci-speed-review-n1
+- Tier: rw#96 CI speed-up whole-diff (Nit)
+- Status: closed: no change (reviewer: "already adequately stated")
+- Owning phase: rw#96 (landed 2a1dc719)
+- Source: design/agent-reports/review-ci-speed.md (Nit)
+- Owed: comments at ci.yml:340 and the header could say native-host clippy is gone deliberately; ci.yml:340 already says so.
+
+## saveload-whole-diff-p3-s1-m2
+- Tier: save/load P3 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (M-2)
+- Owed: M-2 file.rs:161-166 `SystemClock::utc_offset_secs` calls `chrono::Local.timestamp_opt`; chrono 0.4.45 panics ("No such local time", chrono offset/local/mod.rs:193) when TZ or /etc/localtime names a TZif file with a UT offset of 24 h or more. Filed, not fixed. Fails by panic, not by a wrong address; needs an unusual TZ file.
+- P4 sweep: stays open: chrono panics only for a TZ file with a UT offset of 24 h or more; no test can set one up here and the fix belongs in a clock wrapper.
+
+## saveload-whole-diff-p3-s1-n1
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-1)
+- Owed: N-1 items.rs:42 `local_date` takes `[..10]` of a `%Y-%m-%d` string; a started time past year 9999 gives "+11476-08-" (probe `probe_s1_tz`). Only a clock set beyond 9999 reaches it.
+- P4 sweep: stays open: only a clock set past year 9999 reaches it.
+
+## saveload-whole-diff-p3-s1-n2
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-2)
+- Owed: N-2 model.rs:729-731: the T20 a Delete left on the start screen (`list_message`) is not cleared when "Open saved work" opens the Open dialog (no file branch), so it stays beneath the dialog and after a Cancel (read, not probed).
+- P4 sweep: stays open: read, not probed; needs a failed-Delete fixture and its own test.
+
+## saveload-whole-diff-p3-s1-n3
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-3)
+- Owed: N-3 With the I-3 guard, a Delete pressed while another Delete runs does nothing and says nothing; the Delete buttons could be drawn disabled while `running` (no product text needed).
+- P4 sweep: stays open: UI polish: the I-3 guard already makes the second Delete a no-op; a disabled draw needs a new bridge property and a GUI row.
+
+## saveload-whole-diff-p3-s1-n4
+- Tier: save/load P3 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s1.md (N-4)
+- Owed: N-4 model.rs:729-742 `press_open` with a file open, no item, no input, while a save job holds the file (`self.file` is None): no list, no refusal, nothing shown (read, not probed; needs a job running at the press).
+- P4 sweep: stays open: read, not probed; needs a save job running at the press.
+
+## saveload-whole-diff-p3-s2-m1
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-1)
+- Owed: M-1 V5 is I-2; V7 (`close()` clearing `close_failed`) and V10 (`finish_save` clearing it) are redundant with the clears in `end_item` and `start()`: equivalent pairs, no test can see them alone. No action beyond recording.
+- Closed: Recorded as an equivalent pair (V7/V10 redundant with the clears in `end_item` and `start()`); no action, as the entry said. P4 sweep, c1393fd.
+
+## saveload-whole-diff-p3-s2-m2
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-2)
+- Owed: M-2 `slp3_unopenable_items_hidden` does not kill removal of the item-kind gate (V22): its kind-9 item holds no draft record; only `slp1_open_first_create_item` kills it. Give the kind-9 item a Create draft record so the P3 row names its own behaviour.
+- Closed: c1393fd: `slp3_unopenable_items_hidden` gives its kind-9 items a Create draft record, so only the item kind hides them.
+
+## saveload-whole-diff-p3-s2-m3
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-3)
+- Owed: M-3 V36 (`open_item` keeping `list_message`) passes in the view crate; through mr-gui it is invisible because `on_left_start` calls `leave_start`, which clears it once the list is gone. Model-level, unpinned, no user effect today.
+- P4 sweep: stays open: model-level and unpinned, with no holder-visible effect.
+
+## saveload-whole-diff-p3-s2-m4
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-4)
+- Owed: M-4 Coverage TSV: the SL-16 SL-E24a row (`PLAN_gui_save_load_v0-coverage.tsv:124`) lists `slp3_close_without_saving,sl3_t8c_with_open_item,sl3_delete_draft`; the failed-Delete-on-screen halves (row stays, text above the list, T20 on the start screen) have no mr-gui unit until `slp3_gui_failed_delete` is listed on their rows. SL-9 and SL-E24 rows need the I-5 and I-6 tests added.
+- P4 sweep: stays open: the TSV rows must name tests in the plan index; adding slp3_gui_failed_delete and slp3_gui_list_row_lines to the landed P3 index fails the plan checker ("not in the index"), so it is plan-index surgery on P3.
+
+## saveload-whole-diff-p3-s2-m5
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-5)
+- Owed: M-5 The T22 button emphasis ("Delete" amber, "Go back" default) is not reachable through the accessibility tree; G14 (emphasis swapped) survives. Pin with a Slint property read if a hook exists, else leave to the manual walk.
+- P4 sweep: stays open: not reachable through the accessibility tree; left to the manual walk.
+
+## saveload-whole-diff-p3-s2-m6
+- Tier: save/load P3 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: P3 (fold on the P4+P5 branch)
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (M-6)
+- Owed: M-6 Advice lens: after a failed Delete, T20 ("... Save again to save your work in a new file.") is shown on the start screen with the list closed, and T17b ("... then save again.") above the list; neither screen has a Save control, so the instruction cannot be followed literally. Fails closed (nothing written or lost); needs two unusual conditions. Spec decision: a Delete variant of T20/T17b, or a one-line note in SL-E24a.
+- P4 sweep: stays open: product decision: a Delete variant of T20/T17b or a one-line note in SL-E24a (STOP item of the P4 build).
+- Closed: the architect-saveload-p4p5-rulings fold: Brian 2026-11-10 "Delete wordings"; SL-E28, T17c and T20b in place of T17b and T20 after a failed Delete; row slp3_delete_failure_texts; sl3_delete_draft and slp3_gui_failed_delete read T20b.
+
+## saveload-whole-diff-p3-s2-n1
+- Tier: save/load P3 whole-diff s2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (N-1)
+- Owed: N-1 The s2 kill tests carry an `s2_` prefix; rename to the plan's `slp3_` names and add their names to the P3 RED table. Not renamed in the fold (the brief gives the tests as printed).
+- P4 sweep: stays open: renaming the s2_ tests changes the landed P3 RED table and FILTER union.
+
+## saveload-whole-diff-p3-s2-n2
+- Tier: save/load P3 whole-diff s2 (Nit, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p3-s2.md (N-2)
+- Owed: N-2 V32 (delete while a job runs) and V34 (T28 gate ignoring file open) are equivalent in P3: `start()` takes the file, and only `header_close` calls `close_card_question`, which the shell shows only with a file open.
+- Closed: Recorded as an equivalent pair (V32/V34 equivalent in P3); no action. P4 sweep, c1393fd.
+
+## saveload-whole-diff-p6p7-s1-m1
+- Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M1)
+- Owed: M1 save_dialog.slint:127-128 runs zxcvbn twice per edit of "Password" on the UI thread (up to about 657 ms per call, a paste can pause the dialog about 1.3 s). Fails closed. Fix direction: score once per edit; consider a worker thread with a generation counter.
+- P4 sweep: stays open: zxcvbn off the UI thread needs a worker thread and a generation counter; fails closed.
+
+## saveload-whole-diff-p6p7-s1-m2
+- Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed)
+- Status: closed
+- Owning phase: P6 (fold on the P4+P5 branch)
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M2); design/agent-reports/architect-saveload-p6-cloudstorage.md
+- Owed: M2 macOS OneDrive folder `OneDrive-<Org>` outside `CloudStorage` matches no §SL-12 name. Brian's 2026-11-10 ruling added `CloudStorage` (SL-E27); a stand-alone `OneDrive-<Org>` piece is still an open product question for Brian.
+- P4 sweep: stays open: product decision: whether a stand-alone macOS `OneDrive-<Org>` folder counts as synced (STOP item of the P4 build).
+- Closed: the architect-saveload-p4p5-rulings fold: Brian 2026-11-10 "Yes, warn"; SL-E29, a piece beginning `OneDrive-` names a sync service; row slp6_onedrive_dash_folder; slp6_sync_component_list drops `OneDrive-Work` from its none list.
+
+## saveload-whole-diff-p6p7-s1-m3
+- Tier: save/load P6+P7 whole-diff s1 (Minor, unfixed; secret handling, never gates (operator ruling 2026-08-27))
+- Status: deferred-minor
+- Owning phase: A5b (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (M3)
+- Owed: M3 each edit of "Password" copies the text into a probe `SaveDialog.password` and zxcvbn copies it again; freed without zeroize. Addendum to `saveload-secret-hardening` (Owning phase A5b); the call path is the reproduction.
+- P4 sweep: stays open: addendum to saveload-secret-hardening; the zeroize of copies belongs to the A5b password widget.
+
+## saveload-whole-diff-p6p7-s1-n1
+- Tier: save/load P6+P7 whole-diff s1 (Nit, unfixed)
+- Status: closed
+- Owning phase: P7 (fold on the P4+P5 branch)
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (N1)
+- Owed: N1 zxcvbn scores only the first 100 characters, so a weak 100-character prefix with a strong tail shows T26/T27 (fails closed). §SL-13 could say "zxcvbn 3.1.1's score (its first 100 characters)".
+- P4 sweep: stays open: wording decision: SL-13 would say "zxcvbn 3.1.1's score (its first 100 characters)" (STOP item of the P4 build).
+- Closed: the architect-saveload-p4p5-rulings fold: Brian 2026-11-10 "Document it"; SL-E30, SL-13 says "zxcvbn 3.1.1's score (its first 100 characters)", behaviour unchanged; row slp7_zxcvbn_first_100.
+
+## saveload-whole-diff-p6p7-s1-n2
+- Tier: save/load P6+P7 whole-diff s1 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s1.md (N2)
+- Owed: N2 scripts/deny.sh runs `check advisories bans sources` without `licenses`. Pre-existing, outside the diff; the new crates are MIT or MIT/Apache-2.0.
+- P4 sweep: stays open: scripts/deny.sh predates the diff; adding `licenses` may fail on existing crates and is repository-wide.
+
+## saveload-whole-diff-p6p7-s2-m1
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-1)
+- Owed: M-1 the T25 component is only ever `Dropbox` at dialog and GUI level; a planted hard-coded Dropbox sentence passes both P6 view rows and `slp6_gui_t25_on_screen`. Fix: an `OneDrive - Work` dialog assertion and a long `OneDrive - ...` folder in the GUI row (patch in the report).
+- Closed: c20392a (the reviewer patch, folded earlier): the P6 view row asserts `OneDrive - Work` and the GUI row types a long `OneDrive - ...` folder. Verified in the tree by the P4 sweep.
+
+## saveload-whole-diff-p6p7-s2-m2
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-2)
+- Owed: M-2 `wrap: word-wrap;` on the synced-line is untested; a long folder name runs off the dialog. The patch's long-component assertion goes RED without it.
+- Closed: c20392a: the GUI row asserts the long component wraps (`slp6_gui_t25_on_screen`). Verified in the tree by the P4 sweep.
+
+## saveload-whole-diff-p6p7-s2-m3
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-3)
+- Owed: M-3 the GUI never separates "Password" from "Password again": the weak-line reading `save-again` instead of `save-password` passes both. Patch adds a weak Password beside a strong Password again.
+- Closed: c20392a: `slp7_gui_t26_on_screen` sets a weak Password beside a strong Password again and asserts T26 follows Password. Verified in the tree by the P4 sweep.
+
+## saveload-whole-diff-p6p7-s2-m4
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-4)
+- Owed: M-4 PLAN_gui_save_load_v0.md P7 "Catches" cell says a 12-character password with score 2; row `sl7_weak_password` uses `abcd1234` (8 characters). Fix the wording to what the row catches.
+- Closed: c1393fd: the P7 "Catches" cell for `sl7_weak_password` now reads "a weak 8-character password (`abcd1234`) passing".
+
+## saveload-whole-diff-p6p7-s2-m5
+- Tier: save/load P6+P7 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0 (parked by the P4 sweep)
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (M-5)
+- Owed: M-5 zxcvbn runs on the UI thread twice per keystroke and is slow for long passwords (100 characters about 42-100 ms, 128 characters about 107-490 ms). Same hazard as saveload-whole-diff-p6p7-s1-m1.
+- P4 sweep: stays open: same hazard as saveload-whole-diff-p6p7-s1-m1, parked with it.
+
+## saveload-whole-diff-p6p7-s2-n1
+- Tier: save/load P6+P7 whole-diff s2 (Nit, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p6p7-s2.md (N-1)
+- Owed: N-1 save_load_behaviour.rs:914 and :958 say "the Save dialog stays open" on an assert that the dialog is closed. Reword to "the Save dialog closed".
+- Closed: c1393fd: both messages read "the Save dialog closed".
+
+## saveload-architect-p6-cloudstorage-m1
+- Tier: save/load P6 CloudStorage architect (Minor, unfixed)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/architect-saveload-p6-cloudstorage.md (Minor, gate)
+- Owed: m1 plan-saveload-gate.sh:57-58 calls scripts/spec-saveload-gate.sh with no argument, so `SPEC=<file> ... static` still gates the default spec. Fix: pass "$SPEC" on both lines. Plan gate owner.
+- Closed: c1393fd: `plan-saveload-gate.sh` passes `"$SPEC"` to the spec gate. The `--self-test` line stays default-spec by design: the self-test plants faults in a copy of `design/SPEC_gui_save_load_v0.md` and takes no spec argument.
+
+## saveload-whole-diff-p4p5-s1-m1
+- Tier: save/load P4+P5 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s1.md (M-1)
+- Owed: M-1 (SL-E19, P5): a failed Mint-time save, then Close, then "Close without saving" ends the item. The card is dropped with no T28, because SL-E19 assumes the Mint-time save holds the card. This fails closed: the holder chose a labelled discard, and the window close still asks. Conditions: (1) the Mint-time write fails; (2) the holder presses Close; (3) they choose "Close without saving" over the failure text.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; fails closed (a labelled discard the holder chose, and the window close still asks).
+
+## saveload-whole-diff-p4p5-s1-m2
+- Tier: save/load P4+P5 whole-diff s1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s1.md (M-2)
+- Owed: M-2 (SL-10, P4): reaching Restore again from the start screen (as T8c_RESTORE directs) calls `restore::open()`, which resets the step to 2 or 1 (restore/mod.rs). The next autosave rewrites 0x0008, so within a session the open draft does not "return to its step". This fails closed: no input is lost and the step is one press away. Conditions: (1) a Restore draft open at step 3 or later; (2) leaving to the start screen and coming back without reopening the file.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; fails closed (no input is lost; the step is one press away).
+
+## saveload-whole-diff-p4p5-s2-m4
+- Tier: save/load P4+P5 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-4)
+- Owed: M-4 `model.rs:966` A7 `!setup ||` removed (`begin_minted` would start a plain Create-draft save from every redraw, bypassing the 2 s autosave wait) survives view and GUI. Fix: edit a Create field with a file open, `settle`, assert the file unchanged until `mock_elapsed_time(2000)`.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; a timing row (settle, then `mock_elapsed_time(2000)`), not a cheap arm row; no wrong write today.
+
+## saveload-whole-diff-p4p5-s2-m7
+- Tier: save/load P4+P5 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-7)
+- Owed: M-7 `model.rs:1002-1003` `card_held` without `last_error.is_none()` (G11) and without `shape == SetupCreate` (A6) survive; the close question could omit the card line after a failed card save or a draft write. Fix: two `close_question_with` rows (a failed Mint save then Close asks T16/CLOSE_QUESTION; a Create draft in the file with a Minted card asks).
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; test-only (two `close_question_with` rows), no wrong result found.
+
+## saveload-whole-diff-p4p5-s2-m9
+- Tier: save/load P4+P5 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-9)
+- Owed: M-9 `file.rs:716` `KNOWN_KINDS` without `KIND_KIT_NOTES` survives; unreachable today (a finished setup is never rewritten), so a future save of a setup would keep a stale kit-notes record. Fix: `save` an item that holds kit notes with new kit notes and assert one 0x0009 record.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; unreachable today (a finished setup is never rewritten).
+
+## saveload-whole-diff-p4p5-s2-m10
+- Tier: save/load P4+P5 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-10)
+- Owed: M-10 `items.rs:193` the `"Finished setup"` fallback name survives (a setup without a name record); one row opening such an item.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; a row needs a hand-built setup item without a name record.
+
+## saveload-whole-diff-p4p5-s2-m11
+- Tier: save/load P4+P5 whole-diff s2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-11)
+- Owed: M-11 `draft.rs:83` `self.interrupted = None;` in `set_inputs` survives; fold it into I-1's row if `interrupted` is observable on step 6.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; `interrupted` is not observed through the public API in save_file.rs (its fixtures live in restore_run.rs).
+
+## saveload-whole-diff-p4p5-s2-n2
+- Tier: save/load P4+P5 whole-diff s2 (Nit)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (N-2)
+- Owed: N-2 `PLAN_gui_save_load_v0-coverage.tsv` is paragraph-grained with the sentence cut at 40 characters: SL-10 (3 rows) and SL-11 (4 rows) each have a row per paragraph. Every SL-E14, SL-E19, SL-E28, SL-E29, SL-E30 is listed (SL-16 rows 100, 117, 127-129; SL-E28/E29/E30 also in the SL-9, SL-12, SL-13 rows). The one SL-10 sentence with no row of its own is "T15 and T16 name Restore in place of Create" (see M-1) and "returns to its step" rides on sl4_restore_draft. No sentence is wholly unlisted.
+- Architect (design/agent-reports/architect-saveload-p4p5-wholediff.md): parked; informational: no sentence is wholly unlisted, and this fold adds its rows to the SL-7, SL-9, SL-10, SL-11 and SL-16 lines.
+
+## saveload-whole-diff-p4p5-s2-m1
+- Tier: save/load P4+P5 whole-diff s2 (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-1)
+- Owed: M-1 `model.rs:1564` close-question arm `(false, true, true) => T16_RESTORE` is pinned by no test (view A14 and GUI G12 both survive when it returns `T16`, "Your work in Create ..." on Restore work). SL-10 says "T15 and T16 name Restore"; the literal-text pins in `save_load_behaviour.rs:1545-1548` and `slp1_texts_match_spec` have T8b, T8c-Restore and T15-Restore but not T16-Restore. Needs a Minted card with no Create input and unsaved Restore input, so rare. Fix: one `assert_eq!(texts::T16_RESTORE, "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere.")` plus a `close_question_with` row for that tuple.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): row `mut_p5_close_question_restore_work_and_card` (fails with the arm returning `T16`).
+
+## saveload-whole-diff-p4p5-s2-m2
+- Tier: save/load P4+P5 whole-diff s2 (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-2)
+- Owed: M-2 `save_dialog.slint:281` the T24 `mint-save` button label ("Save" -> "Keep") is not asserted anywhere (G2); the "Not now" label is pinned by the tour (R3). Rows press by element id. Fix: in `sl5_after_mint_question`, `assert!(handles(&app, "SlMintQuestion::mint-save")[0].accessible_label().as_deref() == Some("Save"))`.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): row `mut_p5_gui_t24_buttons_and_go_back` pins the labels "Save" and "Not now" (fails with "Keep").
+
+## saveload-whole-diff-p4p5-s2-m3
+- Tier: save/load P4+P5 whole-diff s2 (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-3)
+- Owed: M-3 `create.slint` T23 placement: the `bar-mint-secondary || ...` guard dropped (T23 on every Create page) survives (G4); `sl5_mint_warning` asserts presence on the Mint page only. Fix: assert `!has_label(&app, texts::T23)` after `open_step(1)` in the same test.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): row `mut_p5_gui_t23_on_the_mint_page_only` (fails with the guard dropped: "T23 on step 2").
+
+## saveload-whole-diff-p4p5-s2-m5
+- Tier: save/load P4+P5 whole-diff s2 (Minor)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-5)
+- Owed: M-5 `shell.rs:100` `c.route_changed(&app)` removed survives the whole GUI binary (G8). A save line left stale when entering Restore. RED row available (GREEN real code; RED with the call replaced by `let _ = &c;`):
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): row `mut_p4_gui_route_change_refreshes_the_save_line` (fails with `route_changed` removed: "no T8b on re-entering Restore").
+
+## saveload-whole-diff-p4p5-s2-m6
+- Tier: save/load P4+P5 whole-diff s2 (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-6)
+- Owed: M-6 `save_load.rs:223` `on_mint_save` no longer calling `mint_not_now` survives, as does `model.rs:989` `mint_question` without `!self.is_open()` (G9, G10; each hides the other: T24 closes once the file opens). Case not tested: Save pressed on T24, the Save dialog cancelled, T24 must be gone (SL-11 "the question closes"). Fix: `press_id(.., "SlMintQuestion::mint-save")`, cancel the dialog, `assert!(!has_label(&app, texts::T24))`.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): row `mut_p5_gui_t24_buttons_and_go_back` (T24's Save, then Go back in the Save dialog: no T24).
+
+## saveload-whole-diff-p4p5-s2-m8
+- Tier: save/load P4+P5 whole-diff s2 (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (M-8)
+- Owed: M-8 `items.rs:238` the `"\n"` joining card strings survives (swap to `" "` leaves the 146 rows green) because every fixture mints one string; with two strings the Restore card field would load one `mr1... mr1...` line and Check would fail. Fix row (view; wraps the real `api::create`, duplicates the first string so the card has two), GREEN on the real code, RED with `join(" ")`:
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): row `mut_p5_two_string_card_opens_in_restore` (fails with `" "` in place of `"\n"`).
+
+## saveload-whole-diff-p4p5-s2-n1
+- Tier: save/load P4+P5 whole-diff s2 (Nit)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (N-1)
+- Owed: N-1 Plan P5 says the tour "checks the Minted page and the question dialog"; `walk1_n3_text_clear_of_buttons` skips any visit named "dialog" (round_screens.rs:6112), so only the keyboard row looks at the T24 dialog. Reword the plan sentence or drop the skip for this one dialog.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): the plan's P5 sentence now says the tour checks the Minted page and `round_screens_keyboard` the question dialog, which `walk1_n3_text_clear_of_buttons` skips.
+
+## saveload-whole-diff-p4p5-s2-n3
+- Tier: save/load P4+P5 whole-diff s2 (Nit)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s2.md (N-3)
+- Owed: N-3 `G1` ("Not now" -> "Later") survives `save_load_behaviour` but the tour catches it (R3), so M-2 is only the Save label.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): M-2's Save label is pinned (`mut_p5_gui_t24_buttons_and_go_back`).
+
+## saveload-whole-diff-p4p5-s1-n1
+- Tier: save/load P4+P5 whole-diff s1 (Nit)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/whole-diff-saveload-p4p5-s1.md (N-1)
+- Owed: N-1: mr-gui save_load.rs:220 says "T24's Save is the first-save flow". Once I-3 is fixed, add that the work is always Create's.
+- Closed: the architect's whole-diff fold (design/agent-reports/architect-saveload-p4p5-wholediff.md): the comment reads "T24's Save is the first-save flow for Create's work, whatever screen T24 shows over; the question closes (SL-11)."
+
+## saveload-arch-p4p5-fold2-autosave-back-to-failed
+- Tier: save/load P4+P5 fold 2, architect (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/architect-saveload-p4p5-fold2.md (mutant model.rs:941:42)
+- Owed: an autosave whose write failed is not tried again when a later change returns the input to the failed bytes: `tried` still equals them (model.rs:830, 914), so autosave waits for a Save or another change, against SL-7's "autosave tries again at the next change". It fails closed: the failure text stays in the save line, the work stays due and the close question counts it unsaved. The mutation gate's survivor model.rs:941:42 (`&&` to `||` in `begin_save_with`) changes only this case: after a Save with nothing due it clears `tried`, so the change back autosaves. Conditions: (1) a save fails; (2) the holder changes the input back to what was last written; (3) then changes it again to the failed bytes.
+- Architect (design/agent-reports/architect-saveload-p4p5-fold2.md): parked; fails closed, and a kill row for the mutant would pin the less faithful behaviour.
+
+## saveload-rereview-p4p5-fold1-m1
+- Tier: save/load P4+P5 fold-1 re-review (Minor)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (M-1)
+- Owed: M-1: the comment in `slp4_failed_finish_tried_at_next_save` is garbled ("then the finishing the window starts after every redraw").
+- Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): the comment reads "The header Save (`begin_save_with`), then `begin_finish`, which the window runs after every redraw."
+
+## saveload-rereview-p4p5-fold1-m2
+- Tier: save/load P4+P5 fold-1 re-review (Minor)
+- Status: closed
+- Owning phase: saveload-p5
+- Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (M-2)
+- Owed: M-2: `card_held`'s doc and `setup_work`'s doc say the key is the records' bytes, kit notes included; both go stale with I-1's fix.
+- Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): both docs say the key leaves out the kit notes (SL-E31).
+
+## saveload-rereview-p4p5-fold1-n1
+- Tier: save/load P4+P5 fold-1 re-review (Nit)
+- Status: closed
+- Owning phase: saveload-p4
+- Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (N-1)
+- Owed: N-1: `begin_save_with`'s reset of `tried` also runs after a plain failed Restore save whose edits were undone; only the comment says "failing finishing save".
+- Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): the doc and comment say "after a failed save of a Restore draft (a finishing save included)"; the code is unchanged (harmless: nothing is due then).
+
+## saveload-rereview-p4p5-fold2-m1
+- Tier: save/load rw#102 fold-2 re-review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (M-1)
+- Owed: On the screen that is not the open item's, after a failed Close shows T17b, a Save pressed before the obstacle is cleared fails again and the line reads T8b, not T17b/T17 (save_load.rs:623-632, model.rs:1027, 797). Fails closed: the work stays due and the next Close shows T17b again. Fix: one SL-E32 sentence (or keep close_failed across a failed retry).
+
+## saveload-rereview-p4p5-fold2-m2
+- Tier: save/load rw#102 fold-2 re-review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (M-2)
+- Owed: SPEC_gui_save_load_v0.md L440-441 and L452-454 say the file holds the same kit-notes text as the panel; after SL-E31 a Mint again at a later tip keeps the first Mint's notes. Fix wording: L454 "the file holds the same text" -> "the file holds that card's kit notes (those of the Mint that wrote them, SL-E31)", and L440-441 likewise.
+
+## saveload-rereview-p4p5-fold2-n1
+- Tier: save/load rw#102 fold-2 re-review (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (N-1)
+- Owed: format.rs:66 doc comment says the kit-notes record is exactly the text "Save as text file" writes (true only of the Mint that wrote it; same as M-2); the mirror direction of SL-E32's Save (Restore item open, Close failing on Create's screen) has no committed row.

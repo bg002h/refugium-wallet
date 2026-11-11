@@ -80,6 +80,24 @@ impl RestoreHandle {
         f(&self.ctl.borrow().model)
     }
 
+    /// Change the Restore model (save/load: an opened item fills it, Close
+    /// clears it); [`RestoreHandle::redraw`] shows the change.
+    pub(crate) fn with_model_mut<R>(&self, f: impl FnOnce(&mut RestoreModel) -> R) -> R {
+        f(&mut self.ctl.borrow_mut().model)
+    }
+
+    /// Check's set id when step 6 shows Watching now (SL-10's finishing).
+    pub(crate) fn watching_set_id(&self) -> Option<String> {
+        let ctl = self.ctl.borrow();
+        let now = ctl.clock.since_start();
+        ctl.node.with_ref(|n| ctl.model.watching_set_id(n, now))
+    }
+
+    /// Show the model on the window, and tell the listeners.
+    pub(crate) fn redraw(&self, app: &AppWindow) {
+        refresh(app, &self.ctl);
+    }
+
     /// Call `f` after every redraw of Restore (a run's progress and end, a
     /// Check's end, an input change).
     pub fn on_change(&self, f: Rc<dyn Fn()>) {

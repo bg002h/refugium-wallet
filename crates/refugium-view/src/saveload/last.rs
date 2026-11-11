@@ -46,7 +46,7 @@ pub(super) fn write(svc: &SaveServices, path: &Path) {
         .filter(|t| !t.contains(['\n', '\r']))
         .is_some_and(|text| {
             std::fs::create_dir_all(&app).is_ok()
-                && write_tmp(svc, &tmp, format!("{text}\n").as_bytes()).is_ok()
+                && write_tmp(svc, &tmp, format!("{text}\n").as_bytes(), true).is_ok()
                 && finish_rename(svc, &tmp, &target).is_ok()
         });
     if !kept {

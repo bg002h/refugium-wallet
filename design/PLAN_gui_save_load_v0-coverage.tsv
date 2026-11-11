@@ -12,7 +12,7 @@ SL-2	**Body.** The body plaintext is a little-e	slp1_body_parse_outcomes,sl1_unk
 SL-2	0x0001 | item | 1 | item id (16 bytes from	slp1_saved_at_rewritten,slp1_draft_roundtrip
 SL-2	0x0002 | Create draft | 2 | the draft (§SL	slp1_draft_roundtrip
 SL-2	The Create draft's home tier is 2 because	slp1_draft_roundtrip
-SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size,slp1_folder_flush_error_ignored,slp1_tmp_left_over_replaced,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it
+SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size,slp1_folder_flush_error_ignored,slp1_tmp_left_over_refused,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_opened_tmp_file_survives_other_save,slp1_lock_name_drops_trailing_dots,SL-E22,SL-E23
 SL-2	**Creating.** A new save file's 4,194,336	sl1_file_size_fixed,sl1_existing_name_refused,sl1_atomic_write,slp1_create_stat_error_fails_closed,slp1_create_rechecks_before_rename
 SL-2	**The lock.** While a window has a save fi	sl1_lock_second_window,sl1_lock_released_on_exit,slp1_lock_file_empty_never_deleted,slp1_close_releases_lock,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
 SL-2	**Secrets in memory (warned, proceeding).*	slp1_secrets_zeroize_on_drop
@@ -54,9 +54,11 @@ SL-6	Create has input and no file is open, or t	slp1_close_question_rules,sl1_cl
 SL-6	A Minted card is not saved as a text file	slp1_close_question_rules,sl1_close_question
 SL-6	Both: T16 "Close Refugium? Your work in Cr	slp1_close_question_rules,sl1_close_question,slp1_texts_match_spec
 SL-6	The buttons are today's "Close" and "Go ba	sl1_close_question,sl4_other_screen_unsaved
+SL-6	**Exports and the open file.** Every export	slp1_gui_export_refuses_open_file,existing:send_screen_builds_and_saves,slp1_texts_match_spec,SL-E23
 SL-6	**Lock and key at close.** Closing the win	slp1_close_releases_lock
 SL-7	Each text is shown where the action was ta	slp1_t18_read_failed,sl1_write_failed
-SL-7	**Write failed** (no space, permission, a	sl1_write_failed,slp1_texts_match_spec,slp1_tmp_in_the_way_t17_names_it
+SL-7	**Write failed** (no space, permission, a	sl1_write_failed,slp1_texts_match_spec,slp1_tmp_in_the_way_t17_names_it,slp4_failed_finish_tried_at_next_save
+SL-7	**In the way.** An entry is already at the	slp1_tmp_in_the_way_t17_names_it,slp1_tmp_left_over_refused,slp1_opened_tmp_file_survives_other_save,slp1_texts_match_spec,SL-E22,slp4_failed_finish_tried_at_next_save
 SL-7	**Read failed** (Open, or a save's read):	slp1_t18_read_failed,slp1_texts_match_spec
 SL-7	**Lock failed** for a reason other than an	slp1_t19_lock_failed,slp1_texts_match_spec
 SL-7	**Changed.** A save finds the open file mi	slp1_t20_missing_or_size,sl1_file_changed,slp1_save_unknown_item_changed,slp1_texts_match_spec
@@ -65,17 +67,17 @@ SL-8	The Open dialog's "Open from" starts with	sl2_last_file,slp2_last_file_writ
 SL-9	**The list.** After a successful open of a	sl3_list,sl3_one_item_direct,slp3_list_local_time,slp3_gui_list_screen
 SL-9	Here an item is one whose item kind this build opens	slp3_unopenable_items_hidden
 SL-9	**Names.** An item's name is made, never a	slp3_item_names,slp3_name_made_at_list
-SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl3_no_delete_finished
-SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items
-SL-10	Restore's screens get the same header Save	slp4_gui_restore_save,slp4_restore_kinds_tiers,slp4_restore_draft_public_only,sl4_restore_draft
-SL-10	Only one item is open at a time. Save on R	sl4_one_open_item,sl4_other_screen_unsaved,sl4_open_refused_restore_input
-SL-10	**Finishing.** When Restore's step 6 reach	sl4_restore_finished,sl4_finished_setup_read_only,sl5_create_made_opens_plates,sl4_finished_setup_name,sl5_create_finished_setup_name
+SL-9	**Delete.** "Delete" asks T22 "Delete draf	sl3_delete_draft,sl4_no_delete_finished,slp3_delete_failure_texts,SL-E28
+SL-9	**Close and new items.** While a file is o	sl3_close_save_fails,sl3_close_new_item,sl3_close_card_question,sl3_t8c_with_open_item,slp3_gui_close_button,slp3_save_keeps_other_items,slp3_close_without_saving,SL-E24,slp4_failed_close_shows_its_text_on_the_other_screen
+SL-10	Restore's screens get the same header Save	slp4_gui_restore_save,slp4_restore_kinds_tiers,slp4_restore_draft_public_only,sl4_restore_draft,slp4_restore_clear_and_load_drop_results
+SL-10	Only one item is open at a time. Save on R	sl4_one_open_item,sl4_other_screen_unsaved,sl4_open_refused_restore_input,slp4_failed_close_shows_its_text_on_the_other_screen,slp4_gui_failed_close_other_screen_save_again,SL-E32
+SL-10	**Finishing.** When Restore's step 6 reach	sl4_restore_finished,sl4_finished_setup_read_only,sl5_create_made_opens_plates,sl4_finished_setup_name,sl5_create_finished_setup_name,slp4_gui_restore_finish
 SL-11	**Before Mint, no open file.** On Check an	sl5_mint_warning
-SL-11	**After a Mint, no open file.** The questi	sl5_after_mint_question,slp5_gui_t24_save
-SL-11	**After a Mint, an open Create draft.** Th	sl5_draft_replaced,sl5_change_after_mint_new_item,slp5_kit_notes_record
+SL-11	**After a Mint, no open file.** The questi	sl5_after_mint_question,slp5_gui_t24_save,slp5_gui_t24_save_on_any_screen
+SL-11	**After a Mint, an open Create draft.** Th	sl5_draft_replaced,sl5_change_after_mint_new_item,slp5_kit_notes_record,slp5_remint_same_card_writes_nothing,slp5_remint_same_card_later_tip_writes_nothing,SL-E31
 SL-11	**The card's close question.** A Minted ca	sl5_card_saved_in_file
-SL-12	While the Save dialog's "Save to" path has	sl6_synced_warning,slp6_sync_component_list,slp6_gui_t25_on_screen
-SL-13	While the Save dialog's "Password" is shor	sl7_weak_password,slp7_weak_rule,slp7_gui_t26_on_screen
+SL-12	While the Save dialog's "Save to" path has	sl6_synced_warning,slp6_sync_component_list,slp6_gui_t25_on_screen,SL-E25,SL-E27,slp6_cloudstorage_folder,SL-E29,slp6_onedrive_dash_folder
+SL-13	While the Save dialog's "Password" is shor	sl7_weak_password,slp7_weak_rule,slp7_gui_t26_on_screen,SL-E26,SL-E30,slp7_zxcvbn_first_100
 SL-16	One line per ruling: does it contradict ex	NOT:SL-16 header line, not a rule
 SL-16	Walk step 1, Create draft of inputs | No s	slp1_draft_roundtrip
 SL-16	Walk step 1, Save on every Create and Rest	slp1_gui_save_flow,slp4_gui_restore_save
@@ -113,9 +115,19 @@ SL-16	Architect plan STOP 2 and STOP 3, D-15 to D-18 | No spec text affected |	s
 SL-16	Architect plan r1 I-5, four parked minors | Yes: SL-E18 |	SL-E18,slp1_save_dialog_check_order,sl1_autosave,sl1_reserved_name_refused,sl1_file_changed
 SL-16	Architect plan r1 I-5, r1-m2, r1-m3, r2-m4, r2-m5 | No spec text affected |	NOT:parked or closed by the DISP lines, no spec text
 SL-16	Architect plan r1 I-6, close question from phase 5 | Yes: SL-E19 |	SL-E19,sl1_close_question,sl3_close_card_question
-SL-16	Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |	SL-E20,slp1_tmp_left_over_replaced,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
+SL-16	Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |	SL-E20,slp1_tmp_left_over_refused,slp1_tmp_symlink_refused,slp1_tmp_in_the_way_t17_names_it,slp1_symlinked_file_one_lock,slp1_symlinked_file_texts
 SL-16	Architect whole-diff r1 Q3, s1 I-2 and s2 I-1 to I-4 | No spec text affected |	NOT:tests and the plan gate only, no spec text
 SL-16	Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |	SL-E21,sl1_reserved_name_refused
+SL-16	Architect cross-feature I-1, a save never removes its `.tmp` | Yes: SL-E22 |	SL-E22,slp1_tmp_left_over_refused,slp1_opened_tmp_file_survives_other_save,slp1_tmp_in_the_way_t17_names_it
+SL-16	Architect cross-feature I-2, exports refuse the open save file | Yes: SL-E23 |	SL-E23,slp1_gui_export_refuses_open_file,slp1_lock_name_drops_trailing_dots
+SL-16	Brian 2026-11-09, r2-m6, Close without saving | Yes: SL-E24 |	SL-E24,slp3_close_without_saving
+SL-16	Brian 2026-11-09, architect saveload-p3-names Q1 and Q2, the one-row list and a failed Delete | Yes: SL-E24a |	slp3_close_without_saving,sl3_t8c_with_open_item,sl3_delete_draft
+SL-16	Architect P6 and P7 names, synced and weak edge cases | Yes: SL-E25, SL-E26 |	SL-E25,SL-E26,slp6_sync_component_list,slp7_weak_rule
+SL-16	Brian's CloudStorage ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E27 |	SL-E27,slp6_cloudstorage_folder
+SL-16	Brian's Delete wordings, whole-diff P3 s2 M6 | Yes: SL-E28 |	SL-E28,slp3_delete_failure_texts,sl3_delete_draft
+SL-16	Brian's `OneDrive-` ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E29 |	SL-E29,slp6_onedrive_dash_folder
+SL-16	Brian's zxcvbn wording, whole-diff P6+P7 s1 N1 | Yes: SL-E30 |	SL-E30,slp7_zxcvbn_first_100
+SL-16	Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |	SL-E31,SL-E32,slp5_remint_same_card_writes_nothing,slp5_remint_same_card_later_tip_writes_nothing,slp4_failed_close_shows_its_text_on_the_other_screen,slp4_gui_failed_close_other_screen_save_again
 SL-17	start_screen_lists_every_profile	existing:start_screen_lists_every_profile
 SL-17	keyboard_only_from_start_to_a_screen	existing:keyboard_only_from_start_to_a_screen
 SL-17	round_entry_points	existing:round_entry_points
@@ -124,6 +136,7 @@ SL-17	create_print_button	existing:create_print_button,slp1_gui_save_label_disam
 SL-17	fold_r1_i2_close_question_on_every_route	existing:fold_r1_i2_close_question_on_every_route
 SL-17	create_minted_save_on_screen	existing:create_minted_save_on_screen
 SL-17	walk1_i1_save_by_tab_from_copy_all	existing:walk1_i1_save_by_tab_from_copy_all
+SL-17	send_screen_builds_and_saves	existing:send_screen_builds_and_saves
 SL-17	one per TRACE row	NOT:the Row index table (every TRACE row is an index row)
 SL-17	Each is RED before its build step	NOT:Implementer protocol (RED commit, then GREEN)
 SL-17	The plan adds the parser	ITEM:saveload-fuzz-target

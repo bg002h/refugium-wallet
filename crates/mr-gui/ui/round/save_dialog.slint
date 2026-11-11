@@ -7,6 +7,15 @@ import { FocusRing, IceButton } from "../widgets.slint";
 import { GuardedField, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 
+// One row of the list (SL-9).
+export struct SlItemRow {
+    name: string,
+    kind: string,
+    step: string,
+    last-saved: string,
+    deletable: bool,
+}
+
 export global SaveLoadBridge {
     // A create, open or later save job runs.
     in property <bool> running;
@@ -35,6 +44,10 @@ export global SaveLoadBridge {
 
     // Whether the typed text names a file (not empty, no trailing separator).
     pure callback names-a-file(string) -> bool;
+    // T25 for the typed "Save to" text (SL-12), "" for none.
+    pure callback save-to-warning(string) -> string;
+    // T26 or T27 for the typed "Password" text (SL-13), "" for none.
+    pure callback password-warning(string) -> string;
 
     // The header Save and the start screen's "Open saved work".
     callback header-save();
@@ -47,6 +60,30 @@ export global SaveLoadBridge {
     callback job-ended();
     // The shell left the start screen: T8 goes (SL-5).
     callback left-start();
+    // P3 (architect-saveload-p3-names): a file is open (the header Close).
+    in property <bool> file-open;
+    // A failed Close's text is in the save line: "Close without saving" shows.
+    in property <bool> close-failed;
+    callback header-close();
+    callback close-without-saving();
+    // T23, the warning above Mint while no file is open; empty: none (SL-11).
+    in property <string> mint-warning;
+    // T24 after a Mint with no file open; empty: not asked (SL-11).
+    in property <string> mint-question;
+    callback mint-save();
+    callback mint-not-now();
+    // The list (SL-9) and its rows.
+    in property <bool> list-open;
+    in property <[SlItemRow]> list-rows;
+    // A failed Delete's text, above the rows; empty: none.
+    in property <string> list-message;
+    callback list-open-item(int);
+    callback list-delete(int);
+    callback list-go-back();
+    // T22 for the row whose Delete was pressed; empty: not asked.
+    in property <string> delete-question;
+    callback delete-confirm();
+    callback delete-cancel();
 }
 
 // A masked password field: a stock text input whose accessible name is its
@@ -104,6 +141,12 @@ export component SlSaveDialog inherits Modal {
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-to;
         }
+        if SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to) != "": synced-line := Text {
+            text: SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to);
+            color: Theme.amber;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
         SecretField {
             label: "Password";
             enabled: !SaveLoadBridge.save-busy;
@@ -113,6 +156,12 @@ export component SlSaveDialog inherits Modal {
             label: "Password again";
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-again;
+        }
+        if SaveLoadBridge.password-warning(SaveLoadBridge.save-password) != "": weak-line := Text {
+            text: SaveLoadBridge.password-warning(SaveLoadBridge.save-password);
+            color: Theme.amber;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
         }
         Text {
             text: SaveLoadBridge.save-warning;
@@ -181,6 +230,56 @@ export component SlOpenDialog inherits Modal {
                 enabled: !SaveLoadBridge.open-busy;
                 clicked => { SaveLoadBridge.open-cancel(); }
             }
+        }
+    }
+}
+
+// The list (SL-9), over the start screen.
+export component SlItemList inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
+        for row[i] in SaveLoadBridge.list-rows: VerticalLayout {
+            spacing: 4px;
+            Text { text: row.name; color: Theme.text; }
+            Text { text: row.kind; color: Theme.text-muted; }
+            if row.step != "": Text { text: row.step; color: Theme.text-muted; }
+            Text { text: row.last-saved; color: Theme.text-muted; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                item-open := IceButton { label: "Open"; clicked => { SaveLoadBridge.list-open-item(i); } }
+                if row.deletable: item-delete := IceButton { label: "Delete"; clicked => { SaveLoadBridge.list-delete(i); } }
+            }
+        }
+        list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
+    }
+}
+
+// T22 (SL-9).
+export component SlDeleteQuestion inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.delete-question; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            delete-confirm := IceButton { label: "Delete"; amber: true; clicked => { SaveLoadBridge.delete-confirm(); } }
+            delete-go-back := IceButton { label: "Go back"; primary: true; clicked => { SaveLoadBridge.delete-cancel(); } }
+        }
+    }
+}
+
+// T24 (SL-11): after a Mint with no file open.
+export component SlMintQuestion inherits Modal {
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.mint-question; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            mint-save := IceButton { label: "Save"; primary: true; clicked => { SaveLoadBridge.mint-save(); } }
+            mint-not-now := IceButton { label: "Not now"; clicked => { SaveLoadBridge.mint-not-now(); } }
         }
     }
 }

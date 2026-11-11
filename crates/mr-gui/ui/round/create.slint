@@ -2375,6 +2375,15 @@ component ActionBar inherits Rectangle {
                 wrap: word-wrap;
             }
         }
+        // T23 above Mint while no file is open (SL-11).
+        if SaveLoadBridge.mint-warning != "" && (CreateBridge.bar-mint-secondary || (CreateBridge.bar-show-primary && CreateBridge.bar-primary-to == 0)): Text {
+            text: SaveLoadBridge.mint-warning;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.amber;
+            horizontal-alignment: TextHorizontalAlignment.right;
+            wrap: word-wrap;
+        }
         HorizontalLayout {
             spacing: 16px;
             left := HorizontalLayout {
@@ -2552,7 +2561,7 @@ export component CloseQuestion inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            IceButton { label: "Close"; amber: true; clicked => { CreateBridge.close-now(); } }
+            close-now := IceButton { label: "Close"; amber: true; clicked => { CreateBridge.close-now(); } }
             IceButton { label: "Go back"; primary: true; clicked => { CreateBridge.close-back(); } }
         }
     }

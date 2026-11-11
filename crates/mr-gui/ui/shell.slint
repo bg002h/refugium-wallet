@@ -14,7 +14,7 @@ import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
-import { SaveLoadBridge, SlOpenDialog, SlSaveDialog } from "round/save_dialog.slint";
+import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -261,6 +261,12 @@ component StartFlowHeader inherits Rectangle {
     // The save line (SL-4), under the header Save; empty: no line.
     in property <string> save-line;
     callback save();
+    // P3: Close right of Save while a file is open.
+    in property <bool> close-shown: false;
+    callback close();
+    // "Close without saving" beside the save line (SL-E24).
+    in property <bool> close-without-saving-shown: false;
+    callback close-without-saving();
     min-height: 72px;
     // At the AppWindow's minimum width the brand's words and "Back to start"
     // do not fit side by side: the brand shows its shield only (walk1 N-8).
@@ -280,6 +286,10 @@ component StartFlowHeader inherits Rectangle {
             label: "Save";
             clicked => { root.save(); }
         }
+        if root.close-shown: header-close := IceButton {
+            label: "Close";
+            clicked => { root.close(); }
+        }
         IceButton {
             label: "Back to start";
             icon: "M15 6l-6 6 6 6";
@@ -297,6 +307,10 @@ component StartFlowHeader inherits Rectangle {
             font-size: Theme.body-min;
             color: Theme.text-muted;
             wrap: word-wrap;
+        }
+        if root.close-without-saving-shown: close-without-saving := IceButton {
+            label: "Close without saving";
+            clicked => { root.close-without-saving(); }
         }
     }
     }
@@ -369,6 +383,10 @@ export component AppWindow inherits Window {
                 save-shown: true;
                 save-line: SaveLoadBridge.save-line;
                 save => { SaveLoadBridge.header-save(); }
+                close-shown: SaveLoadBridge.file-open;
+                close => { SaveLoadBridge.header-close(); }
+                close-without-saving-shown: SaveLoadBridge.close-failed;
+                close-without-saving => { SaveLoadBridge.close-without-saving(); }
             }
             CreateScreen { vertical-stretch: 1; }
             Footer {
@@ -381,7 +399,16 @@ export component AppWindow inherits Window {
         }
         // The round's Restore (D23-4), with the same status bar.
         if ShellBridge.route == Route.restore: VerticalLayout {
-            StartFlowHeader { back => { root.switch-profile(); } }
+            StartFlowHeader {
+                back => { root.switch-profile(); }
+                save-shown: true;
+                save-line: SaveLoadBridge.save-line;
+                save => { SaveLoadBridge.header-save(); }
+                close-shown: SaveLoadBridge.file-open;
+                close => { SaveLoadBridge.header-close(); }
+                close-without-saving-shown: SaveLoadBridge.close-failed;
+                close-without-saving => { SaveLoadBridge.close-without-saving(); }
+            }
             RestoreScreen { vertical-stretch: 1; }
             Footer {
                 round: true;
@@ -489,4 +516,7 @@ export component AppWindow inherits Window {
     // Save and load (P1c): the dialogs, over every screen.
     if SaveLoadBridge.save-open: SlSaveDialog { }
     if SaveLoadBridge.open-open: SlOpenDialog { }
+    if SaveLoadBridge.list-open: SlItemList { }
+    if SaveLoadBridge.delete-question != "": SlDeleteQuestion { }
+    if SaveLoadBridge.mint-question != "": SlMintQuestion { }
 }

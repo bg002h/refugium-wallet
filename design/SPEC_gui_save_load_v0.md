@@ -124,9 +124,9 @@ its salt is the salt it was opened with (§SL-7 "Changed"), seals slot 0's body 
 fresh nonce, leaves every other byte as it read it, writes the result to `<file name>.tmp`
 beside it, flushes it, renames it over the file, and flushes the folder (Unix), in the order the scan
 record does (at crates/refugium-view/src/restore/scan_record.rs:L526-L545 "File::create(&tmp)").
-The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension).
+The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension), once the name's trailing dots and spaces are dropped (Windows drops them itself, so `w.dat.` and `w.dat` are one file there); the `.lock` name below is made the same way.
 A save never writes bytes outside [32, 1,048,608) differently from the bytes it read.
-The `.tmp` is created new, so an entry already at its name is never written through: a regular file there (what a save cut off by a crash leaves; the window holds the lock) is removed and the `.tmp` created once more; anything else (a symbolic link, a folder), or a failure of that removal or second creation, fails the save with T17 whose `<path>` is the `.tmp`, and leaves the entry as it is.
+The `.tmp` is created new, so an entry already at its name is never written through and never removed: any entry there (a regular file, which may be the holder's own, a symbolic link, a folder) fails the save with T17b (§SL-7 "In the way") and is left as it is. Only `last-save-path` (§SL-8), in the app-data folder, removes a regular file left at its `.tmp` and creates the `.tmp` once more.
 
 **Creating.** A new save file's 4,194,336 bytes come from the OS CSPRNG; then the salt is
 kept, K1 is made, slot 0's wrap and body are sealed, and the file is written as above
@@ -297,6 +297,8 @@ The buttons are today's "Close" and "Go back" (*default*). With an open file who
 succeed, closing writes any due save and asks nothing about the draft; from phase 4, input on
 the screen that is not the open item still asks (§SL-10).
 
+**Exports and the open file.** Every export (Create's "Save as text file…" and kit-notes Save, Send's PSBT Save) checks its path before the Replace question, on Save and again on Replace: when the path names a save file a window has open, this window or another (its `.lock` is there and held, Open's test for T11), the export writes nothing, asks no Replace question, and its dialog stays open with the path and shows T29 "This is the open save file. Choose another name." in its message line. With no save file open anywhere, exports are unchanged.
+
 **Lock and key at close.** Closing the window releases the lock and zeroizes K1.
 
 ## SL-7 Failures (phase 1)
@@ -307,6 +309,7 @@ dialog is open, else as the save line (hint role, amber).
   "Refugium could not write <path>: <error>." (at crates/refugium-view/src/create/texts.rs:L254 "Refugium could not write {path}: {error}.").
   With an open file, autosave tries again at the next change and at the next Save; the
   close question counts the work as not saved until a save succeeds.
+- **In the way.** An entry is already at the save's `.tmp` name (§SL-2 "Writing"): T17b "Not saved: something is in the way at <path>. Move or rename it, then save again." whose `<path>` is the `.tmp`. Nothing is written or removed; with an open file, autosave tries again as after a write failure.
 - **Read failed** (Open, or a save's read): T18 "Refugium could not read <path>: <error>."
 - **Lock failed** for a reason other than another window (a folder that refuses locks):
   T19 "Refugium could not lock <path>: <error>." Nothing is opened or created.
@@ -349,14 +352,23 @@ id>". A name record (kind 0x0003, home tier 1, UTF-8) holds it. An item saved be
 
 **Delete.** "Delete" asks T22 "Delete draft '<name>'? This cannot be undone." (at
 coordinator/journeys/walk-save-load-2026-11-07.md:L51-L52 "This cannot") with "Delete" (amber) and "Go back" (*default*).
-"Delete" removes the item's records and saves at once; the list stays. Finished setups
-have no Delete (they record cards and plates that exist).
+"Delete" removes the item's records and saves at once; the list stays. If that save fails,
+the row stays and the failure's text (§SL-7) shows above the list's rows; if the failure is T20 (the
+file changed underneath), the list closes (SL-E24a). A failed Delete's texts ask for a Delete, not a
+save (SL-E28): in place of T17b it shows T17c "Not deleted: something is in the way at <path>. Move or
+rename it, then delete again." (its `<path>` the `.tmp`, as T17b's), and in place of T20 it shows T20b
+"Not deleted: <file name> changed or moved since it was opened. Open it again, then delete."
+Finished setups have no Delete (they record cards and plates that exist).
 
 **Close and new items.** While a file is open the header shows "Close" right of Save.
 "Close" writes any due save, ends the open item (Create, or in phase 4 Restore, returns to
 a fresh start) and returns to the start screen; the file stays open and its key held.
 If that save fails, "Close" ends nothing: the screen stays, with the failure's text in the
-save line (§SL-7).
+save line (§SL-7), and beside that text the button "Close without saving" (SL-E24). It ends
+the open item as "Close" does, without the save: the changes since the last save are dropped,
+the file is not written, nothing more is asked, and the file stays open and its key held. The
+button stays only while the save line shows a failed Close's text: any later save (an
+autosave or Save, whether it succeeds or fails), the end of the item, and Go back take it away.
 In phases 3 and 4, when Close would end Create while Create shows a Minted card that is not saved as a text
 file and whose kit notes the open file does not hold (§SL-11), Close first asks T28 "Close
 this work? The card is not saved anywhere." with "Close" and "Go back" (*default*), as the
@@ -367,7 +379,7 @@ coordinator/journeys/walk-save-load-2026-11-07.md:L12-L13 "please help me to not
 work, which from its first input is a new item of the open file, saved as §SL-4's
 autosave saves, with no dialog, no password and no Save press (at coordinator/journeys/walk-save-load-2026-11-07.md:L34 "Autosave after the first save in a session, no further prompt").
 "Open saved work" with a file open and no open item shows that file's list without asking
-the password. From phase 3, while a file is open and an item is open, T8 reads T8c "Close
+the password, a one-row list when the file holds one item (SL-E24a). From phase 3, while a file is open and an item is open, T8 reads T8c "Close
 the work open in this window first: choose Create a setup to return to it, then press Close
 beside Save." (from phase 4, "Open a setup from its plates" in place of "Create a setup" when
 the open item is Restore's); with no file open it stays T8. On a Create or Restore screen,
@@ -387,9 +399,11 @@ From phase 4, "Restore has input" joins "Create has input" in T8's condition (§
 first case (§SL-6, in its Restore form) and in T1 on Restore's save line.
 
 Only one item is open at a time. Save on Restore while the open item is a Create draft
-(or on Create while it is a Restore draft) saves nothing and shows T8b in the save line.
+(or on Create while it is a Restore draft) saves nothing and shows T8b in the save line
+(while a failed Close's text shows, it tries the open item's save again, SL-E32).
 While a file is open, input in Create or Restore that is not the open item is unsaved work:
-that screen's save line reads T8b, the close question asks T15 in that screen's form (T16
+that screen's save line reads T8b (while a failed Close's text shows, that text, SL-E32), the
+close question asks T15 in that screen's form (T16
 with a Minted card not saved), and when Close ends the open item, input already on the
 other screen becomes a new item of the open file at once.
 Reopening a Restore draft returns to its step, as for Create. The close question also
@@ -429,9 +443,9 @@ saved at once, with no question; the item's Create draft record (kind 0x0002) is
 A change after Mint that clears the card, on any of the
 draft's steps (§SL-0; Build my own's step 4 included, at crates/refugium-view/src/create/mod.rs:L662 "Any change after Minted"), starts a new
 Create draft item of the open file, which becomes the open item, holding the changed inputs
-and saved as §SL-4's autosave saves; moving between steps alone, or a change that leaves the
-card (a first-word tick), writes nothing. The
-finished setup keeps its card, digest and kit notes, and a later Mint makes the new draft a
+and saved as §SL-4's autosave saves; moving between steps alone, a change that leaves the
+card (a first-word tick), or a Mint again that gives the same card (SL-E31) writes nothing. The
+finished setup keeps its card, digest and kit notes (those of the Mint that wrote it, SL-E31), and a later Mint makes the new draft a
 second finished setup. The save line reads T2.
 
 **The card's close question.** A Minted card whose kit notes are held in the open file
@@ -445,15 +459,15 @@ the dialog shows under the field (amber, a warning that blocks nothing) T25 "Thi
 folder looks synced (<component>): a copy of the file may leave this computer."
 (walk step 2, at coordinator/journeys/walk-save-load-2026-11-07.md:L31 "warns when the chosen folder looks synced").
 A component names a sync service when, compared without case, it is `Dropbox`, `OneDrive`,
-begins `OneDrive - `, or is `Google Drive`, `My Drive`, `iCloud Drive`, `Mobile Documents`,
-`Nextcloud`, `ownCloud`, `pCloud Drive`, `MEGA` or `Sync`. The check reads the path only,
+begins `OneDrive - ` or `OneDrive-` (SL-E29), or is `Google Drive`, `My Drive`, `iCloud Drive`,
+`Mobile Documents`, `Nextcloud`, `ownCloud`, `pCloud Drive`, `MEGA` or `Sync`. The check reads the path only,
 never the file system.
 
 ## SL-13 Phase 7: the weak-password warning
 
 While the Save dialog's "Password" is shorter than 12 characters (Unicode scalar values) or
-scores below 3 in zxcvbn, the dialog shows under the password fields (amber, a warning
-that blocks nothing), not a meter, on Signet T26 "This password is weak. That is fine for
+zxcvbn 3.1.1's score (its first 100 characters) is below 3 (SL-E30), the dialog shows under the
+password fields (amber, a warning that blocks nothing), not a meter, on Signet T26 "This password is weak. That is fine for
 testing on Signet; on mainnet, choose a stronger one." and on mainnet T27 "This
 password is weak: anyone with a copy of this file can guess passwords on their own computer,
 offline and without limit." (walk step 2 (a), at coordinator/journeys/walk-save-load-2026-11-07.md:L22-L23 "Weak or short password: WARNING everywhere").
@@ -497,7 +511,6 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl3_list | the dialog gives way to the list, one row per item in file order | Two items give two rows with name, kind, step and last saved | 3 |
 | sl3_one_item_direct | A file holding exactly one item opens it directly, with no list | One item opens Create directly | 3 |
 | sl3_delete_draft | "Delete" removes the item's records and saves at once; the list stays. | T22 then Delete removes the row and the records | 3 |
-| sl3_no_delete_finished | Finished setups have no Delete (they record cards and plates that exist). | A finished setup row has Open only | 3 |
 | sl3_close_new_item | which from its first input is a new item of the open file, saved as §SL-4's autosave saves, with no dialog, no password and no Save press | Close, Create a setup, choose a card: 2 s later the file holds two items, no prompt shown; closing asks no T15 | 3 |
 | sl3_close_save_fails | If that save fails, "Close" ends nothing | With the write made to fail, Close leaves Create on its step with its inputs and T17 in the save line; then with no further change, Close again retries the write and leaves Create in place | 3 |
 | sl3_t8c_with_open_item | while a file is open and an item is open, T8 reads T8c | Create input and no file: T8; a file and an open Create draft: T8c, then Create a setup shows that draft with Close beside Save; a file and no open item: the list, no T8c | 3 |
@@ -509,6 +522,7 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl4_open_refused_restore_input | "Restore has input" joins "Create has input" in T8's condition | Restore card typed, no file open: Open saved work shows T8 and no dialog; closing asks T15 in its Restore form | 4 |
 | sl4_finished_setup_read_only | An opened finished setup is the open item but is never written. | A Restore-made finished setup opens on step 5; editing a plate leaves its records unchanged and the file gains a Restore draft holding the edit | 4 |
 | sl4_finished_setup_name | When an item becomes a finished setup its name record is rewritten | At Watching the item's name record reads Setup and the first 8 characters of Check's set id | 4 |
+| sl4_no_delete_finished | Finished setups have no Delete (they record cards and plates that exist). | A finished setup row has Open only | 4 |
 | sl5_mint_warning | a warning (amber, not a refusal) above Mint | T23 shown; Mint enabled | 5 |
 | sl5_after_mint_question | The question T24 | T24 with Save and Not now; Not now keeps the close question | 5 |
 | sl5_draft_replaced | The draft item becomes a finished setup | After Mint the item holds the card, the digest and kit notes equal to the text-file save's text, kind finished setup | 5 |
@@ -539,11 +553,23 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E14 (walk step 6).** SPEC_ui §12.1 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5475 "and stores nothing but the scan record") from phase 4 also stores a Restore draft in the open file when the holder saves. Why: Brian "Agree" to walk step 6.
 - **SL-E15 (standing rule, 2026-11-07).** SPEC_ui §10.1 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5243-L5244 "The profile passphrase and the RPC password (§4.2, §10.3) use the same widget") holds from A5b; until then v0's password fields are masked stock fields (§SL-2). Why: Brian's standing rule, secret-rule conflicts are warned and the work proceeds, assuming offline.
 - **SL-E16 (architect, plan STOP 1).** Plan §3a (at design/IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main:L330 "A5 names the slowest supported machine and an upper bound for one unlock there") becomes "A5a raises the passes until one unlock of the release build takes at least 1 s on the reference machine"; this spec's §SL-2 and §SL-18 item 4 (at design/SPEC_gui_save_load_v0.md@origin/main:L604 "phase 1 names the slowest supported machine") change to match. Why: no list of supported hardware names a slowest machine, and an unlock on it is never shorter than on any supported machine, so 1 s on one supported machine proves the floor.
-- **SL-E17 (architect, plan STOP 2).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L337 "one row per item in file order") lists, and counts for "exactly one item", only items whose kind this build opens; others are kept and not shown, and a file with none is T14. Why: the format already keeps such records (§SL-2) and T14 already says the file holds nothing this version can open; a row the holder cannot act on adds text and no step.
+- **SL-E17 (architect, plan STOP 2).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L337 "one row per item in file order") lists, and counts for "exactly one item", only items whose kind this build opens; others are kept and not shown, and a file with none is T14. Why: the format already keeps such records (§SL-2) and T14 already says the file holds nothing this version can open; a row the holder cannot act on adds text and no step. So no list shows a finished setup before phase 4, and its TRACE row is sl4_no_delete_finished (architect saveload-p3-names).
 - **SL-E18 (architect, plan r1 I-5).** §SL-2 "Creating", §SL-4's check 2, step 4 and autosave bound, and §SL-7 "Changed" (at design/SPEC_gui_save_load_v0.md@origin/main:L213 "begins `scan-records.`") gain: the lock held across the first save's re-check and rename, with T11 in the Save dialog; reserved names compared without case and after resolving the folder; the 2 s bound stated for saves under 1 s; and the slot 0 nonce in "Changed". Why: each closes a case where a file is overwritten or work lost, using texts the spec already has (FOLLOWUPS saveload-spec-r1-m1, r1-m8, r2-m3, r3-m1).
 - **SL-E19 (architect, plan r1 I-6).** §SL-9's T28 (at design/SPEC_gui_save_load_v0.md@origin/main:L360 "When Close would end Create while") and §SL-6's card-only close question apply with a file open in phases 1 to 4 only; from phase 5 the Mint-time save holds the card in the file, so neither can be asked, and phase 5 removes Close's T28 branch. Why: §SL-11 "The card's close question" makes the card saved; a question no route reaches cannot be tested.
 - **SL-E20 (architect, whole-diff r1 Q1, Q2).** §SL-2 "Writing" (at design/SPEC_gui_save_load_v0.md@origin/main:L129 "The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension).") and "The lock" (at design/SPEC_gui_save_load_v0.md@origin/main:L140-L141 "The lock is on a separate file because each save renames a new file into place.") gain: the `.tmp` created new, a regular file left at its name removed first, any other entry a T17 naming the `.tmp`; and a save file opened through a symbolic link resolved once, its lock, `.tmp`, rename and texts beside and naming the file it names. Why: each closes a case where a save wrote through a file or link the holder never named, or two windows held one file under two locks (whole-diff s1 I-1, I-3), using texts the spec already has.
 - **SL-E21 (architect, whole-diff P2 O-1).** §SL-4's check 2 (at design/SPEC_gui_save_load_v0.md@origin/main:L213 "begins `scan-records.`") gains `cookie-paths`, the remembered cookie files' list (SPEC_ui §4.2.1 "Remembered cookie files"), which Refugium writes in the app-data folder by renaming `cookie-paths.tmp` over that name. Why: a save file named `cookie-paths` there was accepted and later replaced, without a word, when a Connect remembered a cookie file (whole-diff-saveload-p2 O-1, FOLLOWUPS saveload-whole-diff-p2-o1); `cookie-paths.tmp` is already refused by the `.tmp` rule, and T6b's text is unchanged.
+- **SL-E22 (architect, cross-feature I-1; Brian 2026-11-09).** §SL-2 "Writing" (at design/SPEC_gui_save_load_v0.md@origin/main:L129 "The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension)."), as SL-E20 amended it, is partly reversed: a save never removes an entry at its `.tmp` name, a regular file included, and fails with the new T17b (§SL-7 "In the way") naming the `.tmp`; only app-data's `last-save-path` still removes a `.tmp` it left. Why: the holder's own file (a card text, a file opened through Open) at `<save>.tmp` was removed without a word by the next autosave (review-saveload-cross-feature I-1); T17's OS error gave the holder no step, and the step it suggests (delete) can lose that same file.
+- **SL-E23 (architect, cross-feature I-2; Brian 2026-11-09).** §SL-6 (at design/SPEC_gui_save_load_v0.md@origin/main:L288 "Closing Refugium asks the close question when work would be lost") gains "Exports and the open file": every export refuses, with the new T29, a path whose `.lock` is held by any window, before the Replace question; and §SL-2's `.tmp` and `.lock` names drop the file name's trailing dots and spaces (at design/SPEC_gui_save_load_v0.md@origin/main:L129 "The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension)."). Why: an export with Replace wrote a text file over the open save file, which the next save then refused with T20 and the close question did not count, so the work was lost (review-saveload-cross-feature I-2); on Windows `w.dat.` named the same file under another lock.
+- **SL-E24 (Brian 2026-11-09, FOLLOWUPS saveload-spec-r2-m6).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L358 "ends nothing: the screen stays, with the failure's text in the") gains "Close without saving": after a Close whose save fails, the save line also shows this button, which ends the open item without the save (changes since the last save dropped, the file not written, nothing more asked) and goes away at the next save, the end of the item or Go back. Why: Brian 2026-11-09, r2-m6: with a write that fails every time (T17 on a read-only folder, T21), Close never ended the item, so the holder reached no other item of the file without closing the window.
+- **SL-E24a (Brian 2026-11-09, architect saveload-p3-names Q1 and Q2).** §SL-9 (at design/SPEC_gui_save_load_v0.md@origin/main:L369 "shows that file's list without asking") gains two rulings. (1) "Open saved work" with a file open and no open item shows that file's list as a one-row list when the file holds one item; only the Open dialog's own open of a one-item file opens it directly. (2) §SL-9 "Delete" (at design/SPEC_gui_save_load_v0.md@origin/main:L352 "saves at once; the list stays."): when the save that removes the item fails, the row stays and the failure's text (§SL-7) shows above the list's rows; when that failure is T20 (the file changed underneath), the list closes, with T20 on the start screen (this placement is the architect's recommendation in Q2; Brian's words are "the list closes"). Why: Brian 2026-11-09 on the P3 builder's STOP: the list is the only way to Delete a sole draft (Q1), and a failed Delete needed a place for its text, which also shows why the row stayed (Q2).
+- **SL-E25 (architect, P6 names).** §SL-12 (at design/SPEC_gui_save_load_v0.md@origin/main:L443 "has a folder component that names a sync service") gains: the path is the field's text as typed, split at every `/` and `\` on every platform; the last piece is the file name and is never checked (a path ending in a separator has every piece checked); pieces are compared as they are, no `~`, `.` or `..` resolved, no home folder joined, nothing trimmed, each listed name and the `OneDrive - ` prefix without ASCII case; `<component>` is the first matching piece from the left, as the path spells it; an empty path gives no T25; T25 shows whatever else the dialog shows (busy, a message). Why: one rule a test runs on every platform; the holder reads the folder as they typed it; the leftmost match is the service's own folder (`Google Drive` before `My Drive`, `Dropbox` before a `Sync` inside it); a wrong T25 costs one line, never a refusal.
+- **SL-E26 (architect, P7 names).** §SL-13 (at design/SPEC_gui_save_load_v0.md@origin/main:L454 "is shorter than 12 characters (Unicode scalar values)") gains: the length and the zxcvbn score are both of the field's text as typed (never its NFKD form), scored with no user inputs; an empty "Password" is weak, so the warning shows from the dialog's opening; "Password again" is not checked; T26 is Signet's, and every other network (mainnet, testnet, regtest) shows T27. Why: §SL-13 states the rule on the field, which holds the typed text, and NFKD is only §SL-2's key step; T26 names Signet, so it would be wrong on any other network, while T27 is true on all of them.
+- **SL-E27 (Brian 2026-11-10, whole-diff P6+P7 s1 M2).** §SL-12's list (at design/SPEC_gui_save_load_v0.md@origin/main:L447-L449 "`pCloud Drive`, `MEGA` or `Sync`") gains `CloudStorage`, macOS's File Provider folder `~/Library/CloudStorage` (OneDrive-*, Google Drive, Dropbox, Box): a piece that is `CloudStorage`, without ASCII case, names a sync service as SL-E25 rules for every listed name: on its own, with no `Library` piece before it and no home folder joined, on every platform, as the path is typed; the leftmost-match rule is unchanged, so a path under it shows `CloudStorage` (before `OneDrive-Personal` or `My Drive`); T25's text is unchanged. Why: Brian, 2026-11-10: "Add CloudStorage"; macOS OneDrive's folder `OneDrive-<Org>` (no spaces around the dash) matched no listed name, so a holder saving there saw no T25; one listed name, like `Mobile Documents` (iCloud's folder under `~/Library`), keeps SL-E25's one piece-by-piece rule, and a wrong T25 costs one line.
+- **SL-E28 (Brian 2026-11-10, whole-diff P3 s2 M6).** §SL-9 "Delete" (at design/SPEC_gui_save_load_v0.md@origin/main:L352 "saves at once; the list stays.") gains: when the save that removes the item fails, T17b's and T20's save advice is not shown; T17c "Not deleted: something is in the way at <path>. Move or rename it, then delete again." (its `<path>` the `.tmp`, as T17b's) shows in place of T17b, above the list's rows, and T20b "Not deleted: <file name> changed or moved since it was opened. Open it again, then delete." shows in place of T20, on the start screen once the list closes (SL-E24a); T17, T18 and the rest of SL-E24a are unchanged. Why: Brian, 2026-11-10: "Delete wordings"; neither the list nor the start screen has a Save control, so "save again" could not be done there.
+- **SL-E29 (Brian 2026-11-10, whole-diff P6+P7 s1 M2).** §SL-12 (at design/SPEC_gui_save_load_v0.md@origin/main:L448 "begins `OneDrive - `") gains `OneDrive-`: a piece that begins `OneDrive-`, without ASCII case (macOS OneDrive's folder `OneDrive-<Org>`, `OneDrive-` alone included), names a sync service as SL-E25 rules for every listed name, outside `CloudStorage` too; `OneDrive -Work` (no space after the dash) still names none, the leftmost-match rule is unchanged (a path under `CloudStorage` still shows `CloudStorage`), and T25's text is unchanged; SL-E27's Why (`OneDrive-<Org>` matched no listed name) describes the list before this erratum. Why: Brian, 2026-11-10: "Yes, warn"; a holder saving in a stand-alone `OneDrive-<Org>` folder saw no T25.
+- **SL-E30 (Brian 2026-11-10, whole-diff P6+P7 s1 N1).** §SL-13 (at design/SPEC_gui_save_load_v0.md@origin/main:L455 "scores below 3 in zxcvbn") becomes "zxcvbn 3.1.1's score (its first 100 characters) is below 3": the score is that of the zxcvbn release the build locks, which reads only a password's first 100 characters, so a weak 100-character start shows T26 or T27 whatever follows; the length rule and SL-E26 are unchanged, and the behaviour is unchanged. Why: Brian, 2026-11-10: "Document it"; the text said nothing of the 100-character limit.
+- **SL-E31 (architect, whole-diff P4+P5 s1 I-2).** §SL-11 (at design/SPEC_gui_save_load_v0.md@origin/main:L432-L433 "moving between steps alone, or a change that leaves the card (a first-word tick), writes nothing") gains: a Mint again that gives the same card (SPEC_ui §8.3's Mint pressed again on the Minted page with no change that cleared the card) writes nothing: no second finished setup is written, the finished setup stays the open item, and the card's close question is unchanged. A Mint after a change that cleared the card still makes the new draft a second finished setup. After a failed Mint save, a Mint again of the same card starts no save, and the next Save tries it again (§SL-7). The kit notes are not part of the card: a Mint again that gives the same card writes nothing when its kit notes name a later tip too, the finished setup keeps the kit notes of the Mint that wrote it, and the card's close question counts the card as held, as SPEC_ui §8.3 keeps a same-card Mint's saved state (at design/SPEC_ui_refugium_wallet.md@origin/main:L4907 "Mint that gives the same card keeps it, as it keeps the card's saved state"). Why: finished setups have no Delete (§SL-9), so each further press would add a byte-identical setup the holder can never remove; the text named only a change that clears the card as new work, so the builder chose this edge (build report P5 decision 4). mr's kit notes print the tip of the Mint (fold-1 re-review I-1), so a key that held them made every Mint after a new block new work; the first Mint's notes name the earlier tip, from which a rescan misses nothing.
+- **SL-E32 (architect, whole-diff P4+P5 s1 I-4).** §SL-10 (at design/SPEC_gui_save_load_v0.md@origin/main:L391-L392 "input in Create or Restore that is not the open item is unsaved work: that screen's save line reads T8b") gains: while the save line shows a failed Close's text (§SL-9, SL-E24), Create's and Restore's screens both show that text in place of T8b, so a Close pressed on the screen that is not the open item's shows its failure, beside "Close without saving". While that text shows, Save on either screen tries the open item's save again (§SL-7), in place of §SL-10's (at design/SPEC_gui_save_load_v0.md@origin/main:L390 "saves nothing and shows T8b in the save line"); once that save starts, the screen that is not the open item's reads T8b again (whose Close is beside Save), as after any save. Why: §SL-9 says the screen stays "with the failure's text in the save line"; with T8b in its place, the holder saw no failure and no reason for the button; T17b's "then save again" then named a Save that saved nothing on that screen (fold-1 re-review I-2).
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -592,6 +618,16 @@ One line per ruling: does it contradict existing spec or plan text?
 | Architect whole-diff r1 Q1 and Q2, .tmp and linked files | Yes: SL-E20 |
 | Architect whole-diff r1 Q3, s1 I-2 and s2 I-1 to I-4 | No spec text affected |
 | Architect whole-diff P2 O-1, cookie-paths reserved | Yes: SL-E21 |
+| Architect cross-feature I-1, a save never removes its `.tmp` | Yes: SL-E22 |
+| Architect cross-feature I-2, exports refuse the open save file | Yes: SL-E23 |
+| Brian 2026-11-09, r2-m6, Close without saving | Yes: SL-E24 |
+| Brian 2026-11-09, architect saveload-p3-names Q1 and Q2, the one-row list and a failed Delete | Yes: SL-E24a |
+| Architect P6 and P7 names, synced and weak edge cases | Yes: SL-E25, SL-E26 |
+| Brian's CloudStorage ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E27 |
+| Brian's Delete wordings, whole-diff P3 s2 M6 | Yes: SL-E28 |
+| Brian's `OneDrive-` ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E29 |
+| Brian's zxcvbn wording, whole-diff P6+P7 s1 N1 | Yes: SL-E30 |
+| Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |
 
 ## SL-17 Tests
 
@@ -607,6 +643,7 @@ One line per ruling: does it contradict existing spec or plan text?
 | mr-gui create_round_behaviour::fold_r1_i2_close_question_on_every_route | §SL-6: the question's text is T16 |
 | mr-gui round_screens::create_minted_save_on_screen | §SL-4: the header Save is a second button labelled "Save"; the kit-notes Save is pressed by its id |
 | mr-gui round_screens::walk1_i1_save_by_tab_from_copy_all | §SL-4: the header Save is a Tab stop in the header, always in view like "Back to start" |
+| mr-gui send_behaviour::send_screen_builds_and_saves | §SL-6 "Exports and the open file": the PSBT Save refuses an open save file's path with T29 |
 
 **New tests**: one per TRACE row (§SL-14), named by its rule id. Rows of phase 1 that test
 the format live in a new refugium-view `tests/save_file.rs`; the screen rows in a new mr-gui
@@ -616,7 +653,7 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E21 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18 and SL-E20 with phase 1, SL-E21 with phase 2, SL-E14 with phase 4, SL-E17 with phase 3, SL-E19 with phase 5; SL-E17 to SL-E21 edit only this spec).
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E32 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24, SL-E24a and SL-E28 with phase 3, SL-E14 and SL-E32 with phase 4, SL-E19 and SL-E31 with phase 5, SL-E25, SL-E27 and SL-E29 with phase 6, SL-E26 and SL-E30 with phase 7; SL-E17 to SL-E32 edit only this spec). SL-E25, SL-E27 and SL-E29 are folded with phase 6 and SL-E26 and SL-E30 with phase 7; all five edit only this spec. SL-E28, SL-E29 and SL-E30 land with the fold on the P4+P5 branch, after phases 3, 6 and 7 landed. SL-E31 and SL-E32 land with the whole-diff fold on the P4+P5 branch, with phases 5 and 4.
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
 4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).
@@ -631,10 +668,10 @@ Every point neither source decided is ruled (`design/agent-reports/architect-sav
 The texts and words below are in neither source: they stand as written, auto-approved by
 Brian's ruling of 2026-10-14 (wordings deferred), and go on the wording-review master list
 (§SL-18 item 9):
-- the texts T2, T3, T4, T5, T6b, T7, T8, T8b, T8c, T9, T10, T12, T14, T15, T16, T18, T19, T20, T21,
-  T23, T25, T26, T27 and T28, T15's and T16's "Restore" forms (§SL-10) and T8c's (§SL-9);
+- the texts T2, T3, T4, T5, T6b, T7, T8, T8b, T8c, T9, T10, T12, T14, T15, T16, T17b, T18, T19, T20, T21,
+  T23, T25, T26, T27, T28 and T29, T15's and T16's "Restore" forms (§SL-10) and T8c's (§SL-9);
 - the field labels "Save to", "Password", "Password again" and "Open from", the spoken
-  ", hidden", "Saving…" and "Opening…", the header button "Close" (§SL-9), and the order
+  ", hidden", "Saving…" and "Opening…", the header button "Close" and the save line's button "Close without saving" (§SL-9), and the order
   of the Save and Open checks;
 - the list's kind words, its "Step <n>: <title>" and "Last saved <date> <time>" forms, and
   §SL-9's made names;

@@ -108,6 +108,17 @@ impl CreateHandle {
     pub fn set_services(&self, services: refugium_view::saveload::file::SaveServices) {
         self.ctl.borrow().save.set_services(services);
     }
+
+    /// Give the save bridge Restore's model, so Restore saves into the same
+    /// open file (SL-10); [`install_round`](crate::shell::install_round) calls it.
+    pub fn attach_restore(&self, app: &AppWindow, restore: &crate::restore_round::RestoreHandle) {
+        crate::save_load::attach_restore(app, &self.ctl, restore);
+    }
+
+    /// The route changed: the header's save line reads the new screen's work.
+    pub fn route_changed(&self, app: &AppWindow) {
+        crate::save_load::after_refresh(app, &self.ctl);
+    }
 }
 
 /// The home directory the save dialog starts in.
@@ -719,9 +730,14 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<CreateBridge>().get_save_path().to_string();
     {
         let mut ctl = c.borrow_mut();
-        let result = match ctl.save_target {
-            SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
-            SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
+        // SL-6 "Exports and the open file": refused before the Replace question.
+        let result = if ctl.save.export_refused(Path::new(&path)) {
+            SaveResult::Failed(refugium_view::saveload::texts::T29.to_owned())
+        } else {
+            match ctl.save_target {
+                SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
+                SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
+            }
         };
         match result {
             SaveResult::Saved | SaveResult::NothingToSave => {

@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
-//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21 are
-//! here (T3 is shown by the dialog's view).
+//! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21, T17b,
+//! T29 and T25 to T27 are here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -41,6 +41,9 @@ pub const T11: &str = "This file is already open in another mr-gui window. Close
 pub const T13: &str = "Wrong password, or this is not a readable mr-gui save file.";
 /// T17: a write failed.
 pub const T17: &str = "Refugium could not write <path>: <error>.";
+/// T17b: a save's `.tmp` name is taken by an entry Refugium did not leave (SL-E22).
+pub const T17B: &str =
+    "Not saved: something is in the way at <path>. Move or rename it, then save again.";
 /// T18: a read failed.
 pub const T18: &str = "Refugium could not read <path>: <error>.";
 /// T19: the lock failed for a reason other than another window.
@@ -49,6 +52,17 @@ pub const T19: &str = "Refugium could not lock <path>: <error>.";
 pub const T20: &str = "Not saved: <file name> changed or moved since it was opened. Save again to save your work in a new file.";
 /// T21: the work is too large for a save file.
 pub const T21: &str = "Not saved: this work is too large for a save file.";
+/// T29: an export's path is a save file a window has open (SL-E23).
+pub const T29: &str = "This is the open save file. Choose another name.";
+/// T25: the Save dialog's "Save to" folder looks synced (SL-12); `<component>` is
+/// the piece that names the service.
+pub const T25: &str =
+    "This folder looks synced (<component>): a copy of the file may leave this computer.";
+/// T26: a weak password on Signet (SL-13).
+pub const T26: &str =
+    "This password is weak. That is fine for testing on Signet; on mainnet, choose a stronger one.";
+/// T27: a weak password on every other network (SL-13, SL-E26).
+pub const T27: &str = "This password is weak: anyone with a copy of this file can guess passwords on their own computer, offline and without limit.";
 
 /// `text` with each `<name>` of `pairs` replaced by its value.
 pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
@@ -58,3 +72,31 @@ pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
     }
     out
 }
+
+/// T8c: Open saved work while a file and an item are open (SL-9).
+pub const T8C: &str = "Close the work open in this window first: choose Create a setup to return to it, then press Close beside Save.";
+/// T22: Delete's question (SL-9); `<name>` is the row's name.
+pub const T22: &str = "Delete draft '<name>'? This cannot be undone.";
+/// T23: the warning above Mint while no file is open (SL-11).
+pub const T23: &str = "Not saved yet: after Mint, Refugium offers to save this setup.";
+/// T24: the question after a Mint with no file open (SL-11).
+pub const T24: &str =
+    "Save this setup? It records your cards and plates. Losing it never loses funds.";
+/// T28: Close with a Minted card not saved (SL-9, phases 3 and 4).
+pub const T28: &str = "Close this work? The card is not saved anywhere.";
+/// T17c: T17b's Delete form, a Delete's `.tmp` name taken (SL-9, SL-E28).
+pub const T17C: &str =
+    "Not deleted: something is in the way at <path>. Move or rename it, then delete again.";
+/// T20b: T20's Delete form, the open file changed or moved (SL-9, SL-E28).
+pub const T20B: &str =
+    "Not deleted: <file name> changed or moved since it was opened. Open it again, then delete.";
+
+/// T8b: Save on a screen while the open item is the other screen's (SL-10).
+pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";
+/// T8c's Restore form: the open item is Restore's (SL-5, SL-10).
+pub const T8C_RESTORE: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
+/// T15's Restore form: unsaved Restore work (SL-10).
+pub const T15_RESTORE: &str = "Close Refugium? Your work in Restore is not saved.";
+/// T16's Restore form: unsaved Restore work and an unsaved card (SL-10).
+pub const T16_RESTORE: &str =
+    "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere.";
