@@ -5042,7 +5042,8 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-hidden-tiers-v1
 - Tier: product (save-file hidden tiers)
 - Status: open (v1.0 MUST-HAVE; Brian 2026-11-10)
-- Owning phase: v1.0 release gate (not yet placed in a build phase; the architect places it before v1.0 ship prep)
+- Owning phase: A5c (hidden save-file tiers; architect-hidden-tiers-placement 2026-11-10): Depends A5a (landed 4fadb2f6), A5b, Brian (journey walk first, then spec); before R1, whose Depends gains A5c. Walk and spec may overlap W-14 5a/5b (no create/* or D-6 edit); the build waits for A5b.
+- Walk questions: 9 (with recommendations), coordinator agent-reports/architect-hidden-tiers-placement.md Q2; the A5c walk with Brian works from them.
 - Source: Brian 2026-11-10, answering whether hidden tiers are v1.0 or later: "V1.0 must/have unless we decide later to defer it to a later version. I want to be forced to think about this again."
 - Owed: hidden tiers for save files: a second, deniable password that opens one of the 48 hidden slots the v0 format already reserves (design/SPEC_gui_save_load_v0.md "What v0 does not do": no hidden tiers, no second password; layout, derived slot index and record home tiers already in place). v1.0 does not ship without this. Only Brian's explicit decision defers it to a later version; never close or defer it by scope trimming or by default.
 
