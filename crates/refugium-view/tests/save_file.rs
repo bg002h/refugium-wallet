@@ -4282,8 +4282,10 @@ fn slp7_weak_rule() {
 fn slp7_zxcvbn_first_100() {
     use refugium_view::saveload::model::weak_password;
     // SL-13 (SL-E30) names the zxcvbn the build locks and the 100 characters it scores.
-    let lock =
-        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.lock")).unwrap();
+    // A Windows checkout may have CRLF line ends.
+    let lock = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.lock"))
+        .unwrap()
+        .replace("\r\n", "\n");
     let at = lock
         .find("name = \"zxcvbn\"\nversion = \"")
         .expect("zxcvbn in Cargo.lock")
