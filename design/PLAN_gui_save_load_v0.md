@@ -1187,6 +1187,9 @@ DISP saveload-whole-diff-p4p5-s2-m10 park after v0 (M-10 `items.rs:193` the `"Fi
 DISP saveload-whole-diff-p4p5-s2-m11 park after v0 (M-11 `draft.rs:83` `self.interrupted = None;` in `set_inputs` survives; FOLLOWUPS saveload-whole-diff-p4p5-s2-m11)
 DISP saveload-arch-p4p5-fold2-autosave-back-to-failed park after v0 (an autosave whose write failed is not tried again when a later change returns the input to the failed bytes; mutant model.rs:941:42 survives on it; FOLLOWUPS saveload-arch-p4p5-fold2-autosave-back-to-failed)
 DISP saveload-whole-diff-p4p5-s2-n2 park after v0 (N-2 `PLAN_gui_save_load_v0-coverage.tsv` is paragraph-grained with the sentence cut at 40 characters: SL-10 (3 rows) and SL-11 (4 rows) each have a row per paragraph; FOLLOWUPS saveload-whole-diff-p4p5-s2-n2)
+DISP saveload-rereview-p4p5-fold2-m1 park after v0 (a second failure of SL-E32's retry Save shows T8b, not the failure text, on the other screen; FOLLOWUPS saveload-rereview-p4p5-fold2-m1)
+DISP saveload-rereview-p4p5-fold2-m2 park saveload-errata-fold (two spec sentences still say the file holds the current Mint's kit notes; FOLLOWUPS saveload-rereview-p4p5-fold2-m2)
+DISP saveload-rereview-p4p5-fold2-n1 park saveload-errata-fold (format.rs:66 doc comment; no mirror row for SL-E32 Save; FOLLOWUPS saveload-rereview-p4p5-fold2-n1)
 
 ## Spec to row coverage
 

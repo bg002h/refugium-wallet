@@ -5444,3 +5444,24 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/rereview-saveload-p4p5-fold1.md (N-1)
 - Owed: N-1: `begin_save_with`'s reset of `tried` also runs after a plain failed Restore save whose edits were undone; only the comment says "failing finishing save".
 - Closed: the architect's fold 2 (design/agent-reports/architect-saveload-p4p5-fold2.md): the doc and comment say "after a failed save of a Restore draft (a finishing save included)"; the code is unchanged (harmless: nothing is due then).
+
+## saveload-rereview-p4p5-fold2-m1
+- Tier: save/load rw#102 fold-2 re-review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: after v0
+- Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (M-1)
+- Owed: On the screen that is not the open item's, after a failed Close shows T17b, a Save pressed before the obstacle is cleared fails again and the line reads T8b, not T17b/T17 (save_load.rs:623-632, model.rs:1027, 797). Fails closed: the work stays due and the next Close shows T17b again. Fix: one SL-E32 sentence (or keep close_failed across a failed retry).
+
+## saveload-rereview-p4p5-fold2-m2
+- Tier: save/load rw#102 fold-2 re-review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (M-2)
+- Owed: SPEC_gui_save_load_v0.md L440-441 and L452-454 say the file holds the same kit-notes text as the panel; after SL-E31 a Mint again at a later tip keeps the first Mint's notes. Fix wording: L454 "the file holds the same text" -> "the file holds that card's kit notes (those of the Mint that wrote them, SL-E31)", and L440-441 likewise.
+
+## saveload-rereview-p4p5-fold2-n1
+- Tier: save/load rw#102 fold-2 re-review (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (N-1)
+- Owed: format.rs:66 doc comment says the kit-notes record is exactly the text "Save as text file" writes (true only of the Mint that wrote it; same as M-2); the mirror direction of SL-E32's Save (Restore item open, Close failing on Create's screen) has no committed row.
