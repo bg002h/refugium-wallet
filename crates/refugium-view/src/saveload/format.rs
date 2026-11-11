@@ -53,6 +53,19 @@ pub const KIND_ITEM: u16 = 0x0001;
 pub const KIND_CREATE_DRAFT: u16 = 0x0002;
 /// Record kind: the item's name (SL-9, home tier 1, UTF-8).
 pub const KIND_NAME: u16 = 0x0003;
+/// Record kind: a card text (home tier 2), SL-10.
+pub const KIND_CARD_TEXT: u16 = 0x0004;
+/// Record kind: a card digest (home tier 2), SL-10.
+pub const KIND_CARD_DIGEST: u16 = 0x0005;
+/// Record kind: one plate (home tier 1), SL-10.
+pub const KIND_PLATE: u16 = 0x0006;
+/// Record kind: one seat check (home tier 1), SL-10.
+pub const KIND_SEAT_CHECK: u16 = 0x0007;
+/// Record kind: the Restore step, one byte (home tier 1), SL-10.
+pub const KIND_STEP: u16 = 0x0008;
+/// Record kind: a Create-made setup's kit notes, exactly the text "Save as text
+/// file…" writes (home tier 2), SL-11.
+pub const KIND_KIT_NOTES: u16 = 0x0009;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.

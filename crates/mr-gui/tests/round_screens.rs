@@ -565,6 +565,9 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     press(&app, "Mint");
     pump_until(&app, "the Mint", idle);
     assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    // SL-11: with no file open, a Mint asks T24; the question lies over the page.
+    visit("Create, the Mint question dialog", &app);
+    press(&app, "Not now");
     c.invoke_toggle_details("minted".into());
     visit("Create step 4, Minted", &app);
     press(&app, "Save as text file…");

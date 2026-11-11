@@ -66,10 +66,12 @@ export global SaveLoadBridge {
     in property <bool> close-failed;
     callback header-close();
     callback close-without-saving();
-    // T28 before Close ends Create (phases 3 and 4); empty: not asked.
-    in property <string> close-card-question;
-    callback close-card-close();
-    callback close-card-back();
+    // T23, the warning above Mint while no file is open; empty: none (SL-11).
+    in property <string> mint-warning;
+    // T24 after a Mint with no file open; empty: not asked (SL-11).
+    in property <string> mint-question;
+    callback mint-save();
+    callback mint-not-now();
     // The list (SL-9) and its rows.
     in property <bool> list-open;
     in property <[SlItemRow]> list-rows;
@@ -268,16 +270,16 @@ export component SlDeleteQuestion inherits Modal {
     }
 }
 
-// T28 (SL-9, phases 3 and 4).
-export component SlCloseCardQuestion inherits Modal {
+// T24 (SL-11): after a Mint with no file open.
+export component SlMintQuestion inherits Modal {
     VerticalLayout {
         spacing: 14px;
-        Text { text: SaveLoadBridge.close-card-question; color: Theme.text; wrap: word-wrap; }
+        Text { text: SaveLoadBridge.mint-question; color: Theme.text; wrap: word-wrap; }
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            close-card-close := IceButton { label: "Close"; amber: true; clicked => { SaveLoadBridge.close-card-close(); } }
-            close-card-go-back := IceButton { label: "Go back"; primary: true; clicked => { SaveLoadBridge.close-card-back(); } }
+            mint-save := IceButton { label: "Save"; primary: true; clicked => { SaveLoadBridge.mint-save(); } }
+            mint-not-now := IceButton { label: "Not now"; clicked => { SaveLoadBridge.mint-not-now(); } }
         }
     }
 }

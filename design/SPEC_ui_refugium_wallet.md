@@ -4915,7 +4915,7 @@ kept with the draft for this session (§7's "recorded consents").
   working line and the job line, the consents and the Guided consent text, and "This Mint
   was refused" (below) [D24-E27] (walk-2 PR 3 review r1 I-3; PROVISIONAL owed-to-brian,
   P-24: the review fixed only the order before Minted; this keeps the same order under the
-  Minted section). The close question counts a save and also asks for unsaved Create work (T15, T16 of design/SPEC_gui_save_load_v0.md): closing Refugium with a Minted
+  Minted section). The close question counts a save, or a Minted card whose kit notes the open save file holds ([SL-E11], design/SPEC_gui_save_load_v0.md §SL-11), and also asks for unsaved Create work (T15, T16 of design/SPEC_gui_save_load_v0.md): closing Refugium with a Minted
   card not saved asks "Close Refugium? The card is not saved anywhere." with "Close" and
   "Go back" (*default*).
 
@@ -5537,7 +5537,8 @@ the setup in a watch-only descriptor wallet, which then gives addresses (§12.2)
 balances (§12.2) and unsigned PSBTs (§12.3). It does not ask why (that question only
 decides the spending wallet, which this round does not have; MD23-16), does not restore the
 spending wallet, does not ask for the consent lines (no hand-out this round, §12.2)
-and stores nothing but the scan record (MD23-5, [D24-E6]) and the remembered cookie
+and stores only the scan record (MD23-5, [D24-E6]), a Restore draft in the open save file when
+the holder saves ([SL-E14], design/SPEC_gui_save_load_v0.md §SL-10) and the remembered cookie
 files (§4.2.1, [D24-E17]): the next session types
 the same inputs again and reuses the wallet in Core (step 6).
 

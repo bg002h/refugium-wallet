@@ -218,7 +218,9 @@ an item this list lacks is a STOP. Compile-checked at 380d31a: the refugium-view
     held in the open file's kit notes (P3, P4); the caller asks it before `press_close`, and T28's "Close"
     runs `press_close`.
 - **Texts** (`saveload::texts`): `T8C`, `T22` (its `<name>` filled by `fill`) and `T28`, in the spec's
-  words. "Close" and "Close without saving" are Slint button literals, as "Save" is: no texts.rs constant.
+  words. SL-E28 appends `T17C` and `T20B` after `T28`: `finish_save` of a Delete shows `T17C` (its `<path>`
+  the `.tmp`, as `T17B`'s) in place of `T17B` and `T20B` (its `<file name>` as `T20`'s) in place of `T20`;
+  `slp1_texts_match_spec`'s list gains `("T17c", T17C)` and `("T20b", T20B)` after `("T28", T28)`. "Close" and "Close without saving" are Slint button literals, as "Save" is: no texts.rs constant.
 - **mr-gui**: `SaveLoadBridge` gains `in property <bool> file-open`, `in property <bool> close-failed`,
   `callback header-close()`, `callback close-without-saving()`, `in property <string> close-card-question`
   (empty: not asked), `callback close-card-close()`, `callback close-card-back()`,
@@ -252,7 +254,7 @@ Scope as the P1b block's. Compile-checked: these items built and ran as stubs, w
 - **`saveload::model`** (all `pub`):
   - `fn synced_component(path: &str) -> Option<&str>` (SL-12, SL-E25, SL-E27; reads the text only): `path` split
     at every `/` and `\`, the last piece (the file name) dropped, and the first remaining piece from the
-    left that equals a listed name or begins `OneDrive - `, ASCII case ignored, returned as a sub-slice of
+    left that equals a listed name or begins `OneDrive - ` or `OneDrive-` (SL-E29), ASCII case ignored, returned as a sub-slice of
     `path` (the path's own spelling). `None` for an empty path.
   - `fn weak_password(password: &str) -> bool` (SL-13, SL-E26): `password.chars().count() < 12 ||
     u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3`, on the text as typed, no user inputs.
@@ -344,7 +346,7 @@ the spec delegates to the plan are marked (spec).
   | CreateModel: `plane_notices`, `cleared` | not saved (notices a change raised) |
   | CreateModel: `picker`, `editor` | not saved (open editors and pickers) |
   | CreateModel: `open_details` | not saved (Show details) |
-  | CreateModel: `now`, `mints_minted` | not saved; kept from the model loaded into |
+  | CreateModel: `now`, `mints_minted`, `cards_minted` (SL-E31) | not saved; kept from the model loaded into |
   | CreateModel: `generation`, `path_generation` | not saved; each moves by one on load |
   | `Row` (mod.rs): `id`, `ticks`, `numbers`, `name`, `sets`, `heir_card` | saved |
   | `People`: `rows`, `next_id`; `Person`: `id`, `name`, `ticks`, `numbers`, `heir_card` | saved |
@@ -499,6 +501,10 @@ close question's Close is `press_id(&app, "CloseQuestion::close-now")`), `sl1_sa
 the draft, then `Record { kind: KIND_NAME, tier: 1, data: b"Owner and heir, started 1970-01-01".to_vec() }`),
 `slp1_open_first_create_item` and `slp1_open_saves_to_opened_item` (`items[1].records` is the edited draft's
 record, then that same name record).
+SL-E28 (Brian 2026-11-10, "Delete wordings") lands with the fold on the P4+P5 branch: row
+`slp3_delete_failure_texts`, the texts `T17C` and `T20B`. Earlier rows it changes: `sl3_delete_draft` and
+`slp3_gui_failed_delete` (a Delete on a changed file shows `texts::T20B`, not `T20`) and `slp1_texts_match_spec`
+(its list gains T17c and T20b).
 
 ### P4 Restore draft
 
@@ -506,6 +512,17 @@ Files: `src/restore/` (a `to_draft`/`from_draft` pair beside `RestoreModel`, sam
 header controls on Restore's screens. Owes SL-10, SL-E14, D-10, `saveload-draft-schema` (Restore part).
 RED 11 rows; GREEN: records 0x0004 to 0x0008, one open item rule, finished Restore, read-only finished
 setup, T8b, the close question's Restore form (r1-m13 wording parked).
+SL-E32 (architect, whole-diff P4+P5 s1 I-4) lands with the whole-diff fold on the P4+P5 branch:
+`save_line_for` shows a failed Close's text, not T8b, on the screen that is not the open item's; row
+`slp4_failed_close_shows_its_text_on_the_other_screen`. The same fold adds `slp4_failed_finish_tried_at_next_save`
+(s1 I-1: with nothing due after a failed finishing save, `begin_save_with` clears `tried`, so `begin_finish`
+tries that save again at the next Save, SL-7), `slp4_restore_clear_and_load_drop_results` (s2 I-1),
+`slp4_gui_restore_finish` (s2 I-2) and the kill row `mut_p4_gui_route_change_refreshes_the_save_line`. Earlier
+rows it changes: none.
+Fold 2 (rw#102 fold-1 re-review I-2) amends SL-E32: while a failed Close's text shows, `header_save_for` lets
+Save on either screen try the open item's save again, so T17b's "then save again" works where Close was
+pressed; row `slp4_gui_failed_close_other_screen_save_again`. Earlier rows it changes:
+`slp4_failed_finish_tried_at_next_save` (its comment only, re-review M-1).
 
 ### P5 Mint replaces the draft
 
@@ -513,13 +530,29 @@ STOP-3 is ruled (D-17, D-18). Files: Create's Check-and-mint screen, `saveload/i
 clause, r3-m3, r3-m4.
 RED 11 rows; GREEN: T23 above Mint, T24 after Mint with no file, the draft record replaced by the card,
 digest and kit notes (0x0009), a change after Mint starts a new draft item, the card question counts
-the file. Earlier rows it changes: `sl1_close_question` (drops the file-open today's-text case) and `sl3_close_card_question` (Mint then Close asks nothing), as SL-E19 says. GREEN removes Close's T28 branch; the `T28` constant stays (P3 and P4 builds show it).
+the file. Earlier rows it changes: `sl1_close_question` (drops the file-open today's-text case) and `sl3_close_card_question` (Mint then Close asks nothing), as SL-E19 says; `slp1_gui_export_refuses_open_file` (the open file's bytes are read, not a draft, and Close asks nothing: a refused export is read on the Minted page's "Saved to" line, which stays empty), as SL-E19 and SL-11 say; `walk1_n3_text_clear_of_buttons` and `round_screens_keyboard` (the tour answers T24's question with "Not now" after Mint, with no file open, then checks the Minted page; `round_screens_keyboard` checks the question dialog too, which `walk1_n3_text_clear_of_buttons` skips as it skips every visit named "dialog"), as SL-11 says. GREEN removes Close's T28 branch; the `T28` constant stays (P3 and P4 builds show it).
+SL-E31 (architect, whole-diff P4+P5 s1 I-2) lands with the whole-diff fold on the P4+P5 branch:
+`CreateModel::cards_minted` (the Mints that gave a card other than the one kept; a `same_card` Mint leaves it)
+takes `mints_minted`'s place in `setup_work`'s key; row `slp5_remint_same_card_writes_nothing`. The same fold
+adds `slp5_gui_t24_save_on_any_screen` (s1 I-3: T24's Save saves Create's work whatever screen shows,
+`header_save_for`) and the kill rows `mut_p5_close_question_restore_work_and_card`,
+`mut_p5_two_string_card_opens_in_restore`, `mut_p5_gui_t23_on_the_mint_page_only` and
+`mut_p5_gui_t24_buttons_and_go_back`. Earlier rows it changes: `mut_p5_failed_mint_save_tries_again_at_the_next_mint`
+(a Mint again of the same card starts no save; the next Save writes it) and `mut_p5_close_question_for_the_card`
+(a Mint again of the same card asks nothing; a name change, then Mint, asks), as SL-E31 says.
+Fold 2 (rw#102 fold-1 re-review I-1) amends SL-E31: `setup_work`'s key leaves out the kit notes
+(`KIND_KIT_NOTES`, which print the Mint's tip), so a Mint again of the same card after a new block writes
+nothing and the finished setup keeps the kit notes of the Mint that wrote it; row
+`slp5_remint_same_card_later_tip_writes_nothing`. Earlier rows it changes: none.
 
 ### P6 Synced-folder warning
 
 Files: `saveload/model.rs` (`synced_component`, `SaveDialog::synced_warning`), `saveload/texts.rs` (`T25`), mr-gui
 `src/save_load.rs` and `ui/round/save_dialog.slint` (the T25 line). RED 3 rows; GREEN the pure path check of SL-12
 and SL-E25 (never reads the file system). Owes SL-E25 and SL-E27 (`CloudStorage` listed; `slp6_cloudstorage_folder`).
+SL-E29 (Brian 2026-11-10, "Yes, warn") lands with the fold on the P4+P5 branch: `OneDrive-` begins a sync
+name; row `slp6_onedrive_dash_folder`. Earlier rows it changes: `slp6_sync_component_list` (`OneDrive-Work`
+leaves its list of pieces that name none).
 
 ### P7 Weak-password warning
 
@@ -527,7 +560,9 @@ Files: `saveload/model.rs` (`weak_password`, `SaveDialog::weak_warning`), `savel
 `crates/refugium-view/Cargo.toml` and root `Cargo.lock` (`zxcvbn`, after `bash scripts/deny.sh` passes), mr-gui
 `src/save_load.rs` and `ui/round/save_dialog.slint` (the T26/T27 line). RED 3 rows;
 GREEN the rule of SL-13 on Signet's T26 and mainnet's T27. Owes SL-E2 in the code and SL-E26. Closes the P7 part of
-`saveload-crates`.
+`saveload-crates`. SL-E30 (Brian 2026-11-10, "Document it") lands with the fold on the P4+P5 branch: SL-13 names
+zxcvbn 3.1.1 and its first 100 characters, no code changes; row `slp7_zxcvbn_first_100` pins the text to
+`Cargo.lock` and the 100-character limit.
 
 ## Row index (machine-read: `scripts/plan-saveload-check.py`)
 
@@ -627,6 +662,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `sl3_list` | view | save_file | P3 |
 | `sl3_one_item_direct` | view | save_file | P3 |
 | `sl3_delete_draft` | view | save_file | P3 |
+| `slp3_delete_failure_texts` | view | save_file | P3 |
 | `sl3_close_save_fails` | view | save_file | P3 |
 | `sl3_t8c_with_open_item` | gui | save_load_behaviour | P3 |
 | `sl3_close_new_item` | gui | save_load_behaviour | P3 |
@@ -652,6 +688,11 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp4_restore_kinds_tiers` | view | save_file | P4 |
 | `slp4_restore_draft_public_only` | view | save_file | P4 |
 | `slp4_gui_restore_save` | gui | save_load_behaviour | P4 |
+| `slp4_failed_finish_tried_at_next_save` | view | save_file | P4 |
+| `slp4_failed_close_shows_its_text_on_the_other_screen` | view | save_file | P4 |
+| `slp4_restore_clear_and_load_drop_results` | view | save_file | P4 |
+| `slp4_gui_restore_finish` | gui | save_load_behaviour | P4 |
+| `slp4_gui_failed_close_other_screen_save_again` | gui | save_load_behaviour | P4 |
 | `sl5_draft_replaced` | view | save_file | P5 |
 | `sl5_card_saved_in_file` | gui | save_load_behaviour | P5 |
 | `sl5_change_after_mint_new_item` | view | save_file | P5 |
@@ -663,12 +704,17 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp5_gui_t24_save` | gui | save_load_behaviour | P5 |
 | `slp5_gui_mint_with_restore_open` | gui | save_load_behaviour | P5 |
 | `slp5_gui_header_save_after_not_now` | gui | save_load_behaviour | P5 |
+| `slp5_remint_same_card_writes_nothing` | view | save_file | P5 |
+| `slp5_gui_t24_save_on_any_screen` | gui | save_load_behaviour | P5 |
+| `slp5_remint_same_card_later_tip_writes_nothing` | view | save_file | P5 |
 | `sl6_synced_warning` | view | save_file | P6 |
 | `slp6_sync_component_list` | view | save_file | P6 |
 | `slp6_cloudstorage_folder` | view | save_file | P6 |
+| `slp6_onedrive_dash_folder` | view | save_file | P6 |
 | `slp6_gui_t25_on_screen` | gui | save_load_behaviour | P6 |
 | `sl7_weak_password` | view | save_file | P7 |
 | `slp7_weak_rule` | view | save_file | P7 |
+| `slp7_zxcvbn_first_100` | view | save_file | P7 |
 | `slp7_gui_t26_on_screen` | gui | save_load_behaviour | P7 |
 
 ## Filters (machine-read; the gate runs and counts them)
@@ -679,15 +725,15 @@ FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl
 FILTER P1d view save_file slp1_kdf_frozen_values
 FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_dialog_ignores_last
 FILTER P2 gui save_load_behaviour slp2_gui_open_field
-FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry
+FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry slp3_delete_failure_texts
 FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button slp3_close_without_saving
-FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name sl4_no_delete_finished slp4_restore_kinds_tiers slp4_restore_draft_public_only
-FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
-FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
-FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
-FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list slp6_cloudstorage_folder
+FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name sl4_no_delete_finished slp4_restore_kinds_tiers slp4_restore_draft_public_only slp4_failed_finish_tried_at_next_save slp4_failed_close_shows_its_text_on_the_other_screen slp4_restore_clear_and_load_drop_results
+FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save slp4_gui_restore_finish slp4_gui_failed_close_other_screen_save_again
+FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record slp5_remint_same_card_writes_nothing slp5_remint_same_card_later_tip_writes_nothing
+FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now slp5_gui_t24_save_on_any_screen
+FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list slp6_cloudstorage_folder slp6_onedrive_dash_folder
 FILTER P6 gui save_load_behaviour slp6_gui_t25_on_screen
-FILTER P7 view save_file sl7_weak_password slp7_weak_rule
+FILTER P7 view save_file sl7_weak_password slp7_weak_rule slp7_zxcvbn_first_100
 FILTER P7 gui save_load_behaviour slp7_gui_t26_on_screen
 
 ## Rows: expected output and the wrong implementation each catches
@@ -773,7 +819,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp1_highest_step_below` | A draft saved on a step its inputs cannot open reopens on the highest openable step below it | a reopen on a step with missing inputs |
 | `slp1_tmp_in_the_way_t17_names_it` | A folder at `<name>.tmp` gives T17b (SL-E22) naming the `.tmp`, in the dialog (first save) and in the save line (autosave); the folder stays, the first save makes no save file and the lock is free; with the folder removed the next save works and the line reads T2 | a T17 naming the save file, or a save that removes the entry |
 | `slp1_symlinked_file_texts` | A file opened through a symbolic link names the file it names in T2 ("Autosave is on: real.dat.") and no `.lock` is made beside the link | a text naming the link, or a lock file beside the link ("a lock file beside the link") |
-| `slp1_texts_match_spec` | Each of the 24 texts T1 to T21 (with T6b), T17b and T29 in `texts` equals the text quoted for it in the spec, with white space folded | a text changed in the code or in the spec alone |
+| `slp1_texts_match_spec` | Each of the 32 texts T1 to T21 (with T6b), T17b, T29, T25 to T27, T8c, T22, T28, T17c and T20b in `texts` equals the text quoted for it in the spec, with white space folded | a text changed in the code or in the spec alone |
 | `slp1_draft_inputs_survive` | For four fixtures every input the draft writes reads back equal through the model's own accessors, and the same edits made after the load keep the key fields and give the same ids | a writer that emits a constant for any input ("an input read back changed"), or a next id lost after a removal ("kept keys or next ids differ after the load") |
 
 **P1c**
@@ -790,7 +836,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 500 ms | a save run on the event loop |
 | `slp1_gui_save_label_disambiguated` | create_print_button's press reaches the kit-notes Save and not the header Save (r1-m10) | a test that takes the first Save by label |
 | `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home, XDG and APPDATA config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
-| `slp1_gui_export_refuses_open_file` | With `work.dat` open (and `other.dat` held by another lock), "Save as text file…" to its path, `home/../home/work.dat`, `other.dat`, a symbolic link to `work.dat` (Unix) and `work.dat.` and `WORK.DAT` (Windows) each show T29 in the dialog, ask no Replace question, and Replace shows T29 again; both files keep their bytes; with `other.dat`'s lock free its export asks Replace; Go back, then Close asks the close question, not T15 or T16 (SL-E23); the probe leaves a free lock free and makes no `.lock` beside a plain file | an export that writes over the open save file ("the Replace question was asked for an open save file") |
+| `slp1_gui_export_refuses_open_file` | With `work.dat` open (and `other.dat` held by another lock), "Save as text file…" to its path, `home/../home/work.dat`, `other.dat`, a symbolic link to `work.dat` (Unix) and `work.dat.` and `WORK.DAT` (Windows) each show T29 in the dialog, ask no Replace question, and Replace shows T29 again; both files keep their bytes; with `other.dat`'s lock free its export asks Replace; Go back, then (from P5) the Minted page's "Saved to" line stays empty and Close asks nothing (SL-E23, SL-E19); the probe leaves a free lock free and makes no `.lock` beside a plain file | an export that writes over the open save file ("the Replace question was asked for an open save file") |
 | `slp1_gui_reopen_runs_calls` | A draft saved on the seat step with the path line shown reopens on step 3 with the path line call run again (`path-state` 1) | a reopen that says the path shows once the node is synced with the node Synced ("after reopen the path line is") |
 
 **P1d**
@@ -815,6 +861,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl3_list` | SL-14 row | a list missing the kind or the saved step |
 | `sl3_one_item_direct` | SL-14 row | a one-row list |
 | `sl3_delete_draft` | SL-14 row | a delete without T22, or with records left |
+| `slp3_delete_failure_texts` | A Delete whose `.tmp` name holds a folder keeps all three rows, shows T17c naming the `.tmp` above the list, leaves the folder and writes nothing; with the folder gone the Delete works and T17c clears; a Delete after the file moved closes the list, frees the lock, shows T20b "Not deleted: way.dat changed or moved since it was opened. Open it again, then delete." and writes neither path (SL-E28) | T17b or T20 (save advice) after a failed Delete, or the Delete form shown after a save |
 | `sl3_close_save_fails` | SL-14 row | Close that ends the item after a failed write |
 | `sl3_t8c_with_open_item` | SL-14 row | T8 where T8c belongs, or a list over an open item |
 | `sl3_close_new_item` | SL-14 row | a new item that needs a dialog or password |
@@ -845,6 +892,11 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp4_restore_kinds_tiers` | Restore records use kinds 0x0004 to 0x0008 with the tiers of SL-10, one 0x0006 per plate and one 0x0007 per seat check, UTF-8 of the entry's typed text (D-10) | a plate packed into one record |
 | `slp4_restore_draft_public_only` | No Check result and no seed word appears in a Restore draft's bytes | results saved as inputs |
 | `slp4_gui_restore_save` | Header Save and the save line on Restore's screens; step 2 to 6 each show them | Save only on Create |
+| `slp4_failed_finish_tried_at_next_save` | A Restore draft at Watching whose finishing save fails (a folder at the `.tmp` path) shows T17b naming the `.tmp`; with the folder gone, Save (`begin_save_with` with nothing due, then `begin_finish`) writes the item as a finished setup (item kind 3) | a failed finishing save no Save can try again ("Save again does nothing after a failed finishing save") |
+| `slp4_failed_close_shows_its_text_on_the_other_screen` | Create's item open and Restore with input (T8b on Restore's screen); Close's save fails: `close_failed` holds and Restore's save line shows the failure's T17 text, not T8b (SL-E32) | T8b hiding a failed Close's text and the reason for "Close without saving" |
+| `slp4_restore_clear_and_load_drop_results` | After Watching, `clear` leaves step 5 not Checked and step 6 not Watching, and a draft load into a Watching model leaves step 5 not Checked (row E1) | Close or a load leaving the old Check showing |
+| `slp4_gui_restore_finish` | Through the window, a Restore draft in the open file (item kind 2) run through Check and "Watch this setup" to step 6 Watching is written at once as a finished setup: one item, kind 3 | a finishing save the window never starts ("the Restore draft was not finished") |
+| `slp4_gui_failed_close_other_screen_save_again` | Create's item open and Restore with input; Close on Restore's screen meets a folder at the `.tmp` path: Restore's line shows T17b ("then save again"); with the folder gone, Save on Restore's screen writes the file, then Restore's line reads T8b and "Close without saving" is gone (SL-E32) | a failed Close's "save again" that Save on that screen cannot follow ("Save (as the text says) wrote nothing") |
 
 **P5**
 
@@ -861,6 +913,9 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp5_gui_t24_save` | T24's Save is the first-save flow for a finished setup; the file then holds the finished setup, kit notes and digest | T24 saving the draft |
 | `slp5_gui_mint_with_restore_open` | With a file open and a Restore draft the open item: no T23 above Mint; after Mint no T24 and Create's save line reads T8b; Close then leaves the file holding a finished setup with the card, digest and kit notes and no 0x0002 record; closing the window asks no card question | T24 with a file open, the Minted work saved as a Create draft, or a card question once it is in the file |
 | `slp5_gui_header_save_after_not_now` | After a Mint with no file and Not now, the header Save opens the Save dialog; after it succeeds the file's one item is a finished setup with the card, digest and kit notes and no 0x0002 record, the save line reads T2, and closing asks no card question | a Create draft written, or the card still counted unsaved |
+| `slp5_remint_same_card_writes_nothing` | With the card saved in the file, Mint again with no change gives the same digest, `mint_save` starts nothing, and the file keeps one item (SL-E31) | a second, undeletable finished setup for the same card ("a re-Mint of the same card saves") |
+| `slp5_gui_t24_save_on_any_screen` | Mint, then "Back to start" and Restore: T24 shows on Restore's screen, and its Save (the first-save flow) writes one item, a finished setup (kind 3, no Create draft record, kinds 4, 5 and 9 not empty, a `Setup ` name) | T24's Save writing Restore's draft ("a finished setup") |
+| `slp5_remint_same_card_later_tip_writes_nothing` | With the card saved in the file, Mint again with the node one block later gives the same digest and kit notes with the new tip: `mint_save` starts nothing, nothing is due, and the file keeps one item whose kit notes are the first Mint's (SL-E31) | a second, undeletable finished setup after every new block ("a re-Mint of the same card at a later tip saves") |
 
 **P6**
 
@@ -869,14 +924,16 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl6_synced_warning` | SL-14 row | a block instead of a warning |
 | `slp6_sync_component_list` | Each listed name matches without case (Dropbox, OneDrive, OneDrive - Work, Google Drive, My Drive, iCloud Drive, Mobile Documents, Nextcloud, ownCloud, pCloud Drive, MEGA, Sync); Dropboxes, Synced and Syncthing do not; the file system is never read (a path under a folder that does not exist still matches); `synced_component` gives the first match from the left as the path spells it (`/a/dropbox/w.dat` gives `dropbox`, `/a/Dropbox/Sync/w.dat` gives `Dropbox`), splits at `/` and `\` on every platform (`C:\Users\a\OneDrive - Work\w.dat` gives `OneDrive - Work`) and never checks the last piece (`/a/Dropbox` gives none, `/a/Dropbox/` gives `Dropbox`) (SL-E25) | a substring match, the last match, the listed spelling, or the file name checked |
 | `slp6_cloudstorage_folder` | `CloudStorage` matches without case (CloudStorage, cloudstorage, CLOUDSTORAGE) on its own, as the leftmost match (`/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat` gives `CloudStorage`), with no `Library` before it (`CloudStorage/w.dat`, `C:\Users\a\CloudStorage\w.dat`); CloudStorages, Cloud Storage, MyCloudStorage and `Cloudſtorage` do not; a file named CloudStorage gives none (SL-E27) | macOS OneDrive missed, a `Library/CloudStorage` pair required, the provider folder shown, or a substring or Unicode-fold match |
+| `slp6_onedrive_dash_folder` | A piece beginning `OneDrive-` matches without case (OneDrive-Work, onedrive-work, ONEDRIVE-WORK, OneDrive-Personal, OneDrive-Contoso Ltd, OneDrive- alone), at `/` and `\` (`C:\Users\a\OneDrive-Contoso\w.dat` gives `OneDrive-Contoso`); the leftmost match stays (`/Users/a/Library/CloudStorage/OneDrive-Personal/w.dat` gives `CloudStorage`, `/a/OneDrive-Work/Dropbox/w.dat` gives `OneDrive-Work`); MyOneDrive-Work, OneDrive_Work, OneDriveWork, U+2010 and U+2013 dashes, `OneDrive -Work` and ` OneDrive-Work` do not; a file named OneDrive-Work gives none (SL-E29) | a stand-alone `OneDrive-<Org>` folder missed, a substring or Unicode-dash match, or the file name checked |
 | `slp6_gui_t25_on_screen` | T25 shows in amber under Save to and Save stays enabled and writes the file | a disabled Save |
 
 **P7**
 
 | Row | Expected | Catches |
 |---|---|---|
-| `sl7_weak_password` | SL-14 row | a 12-character password with score 2 passing |
+| `sl7_weak_password` | SL-14 row | a weak 8-character password (`abcd1234`) passing |
 | `slp7_weak_rule` | Length counted in Unicode scalar values of the text as typed (SL-E26): `\u{e9}Q7#vK9!pZ2` (11 scalars, 12 bytes, score 4) is weak and `QQ7#vK9!pZ2x` (12, score 4) is not; a pair straddling zxcvbn score 3 (chosen at build, D-11); T26 on Signet and T27 on mainnet, testnet and regtest; empty is weak | bytes or NFKD scalars counted for length, or T26 off Signet |
+| `slp7_zxcvbn_first_100` | The spec, white space folded, holds "zxcvbn <v>'s score (its first 100 characters)" with `<v>` the zxcvbn version in `Cargo.lock` (3.1.1); 100 `a` then `QQ7#vK9!pZ2x` is weak, `QQ7#vK9!pZ2x` then 100 `a` and `QQ7#vK9!pZ2x` alone are not (SL-E30) | a zxcvbn bump without the spec, the last 100 characters scored, or the tail scored |
 | `slp7_gui_t26_on_screen` | T26 shows in amber under the password fields, above T3, from the dialog's opening (empty password); a strong password hides it; with a weak one Save stays enabled and writes the file | a refusal |
 
 
@@ -992,6 +1049,11 @@ ERRATA SL-E23 P1a,P1c
 ERRATA SL-E25 P6
 ERRATA SL-E26 P7
 ERRATA SL-E27 P6
+ERRATA SL-E28 P3
+ERRATA SL-E29 P6
+ERRATA SL-E30 P7
+ERRATA SL-E31 P5
+ERRATA SL-E32 P4
 
 ## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
 
@@ -1088,34 +1150,46 @@ DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, ba
 DISP saveload-p1a-secret-review park A5b (plaintext zeroize on drop, 0o600 temp and lock files; secret handling never gates)
 DISP saveload-windows-home park P1b (the P1b implementer adds USERPROFILE to ConfigEnv with a row if it is confined to ConfigEnv; else it STOPs; fails closed meanwhile)
 DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)
-DISP saveload-whole-diff-p3-s1-m2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
-DISP saveload-whole-diff-p3-s1-n1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
-DISP saveload-whole-diff-p3-s1-n2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
-DISP saveload-whole-diff-p3-s1-n3 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
-DISP saveload-whole-diff-p3-s1-n4 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s1.md)
+DISP saveload-whole-diff-p3-s1-m2 park after v0 (chrono panics only for a TZ file with a UT offset of 24 h or more; no test can set one up here and the fix belongs in a clock wrapper; FOLLOWUPS saveload-whole-diff-p3-s1-m2)
+DISP saveload-whole-diff-p3-s1-n1 park after v0 (only a clock set past year 9999 reaches it; FOLLOWUPS saveload-whole-diff-p3-s1-n1)
+DISP saveload-whole-diff-p3-s1-n2 park after v0 (read, not probed; needs a failed-Delete fixture and its own test; FOLLOWUPS saveload-whole-diff-p3-s1-n2)
+DISP saveload-whole-diff-p3-s1-n3 park after v0 (UI polish: the I-3 guard already makes the second Delete a no-op; a disabled draw needs a new bridge property and a GUI row; FOLLOWUPS saveload-whole-diff-p3-s1-n3)
+DISP saveload-whole-diff-p3-s1-n4 park after v0 (read, not probed; needs a save job running at the press; FOLLOWUPS saveload-whole-diff-p3-s1-n4)
 DISP saveload-whole-diff-p3-s2-m1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
 DISP saveload-whole-diff-p3-s2-m2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
-DISP saveload-whole-diff-p3-s2-m3 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
-DISP saveload-whole-diff-p3-s2-m4 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
-DISP saveload-whole-diff-p3-s2-m5 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
-DISP saveload-whole-diff-p3-s2-m6 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
-DISP saveload-whole-diff-p3-s2-n1 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
+DISP saveload-whole-diff-p3-s2-m3 park after v0 (model-level and unpinned, with no holder-visible effect; FOLLOWUPS saveload-whole-diff-p3-s2-m3)
+DISP saveload-whole-diff-p3-s2-m4 park after v0 (the TSV rows must name tests in the plan index; adding slp3_gui_failed_delete and slp3_gui_list_row_lines to the landed P3 index fails the plan checker ("not in the index"), so it is plan-index surgery on P3; FOLLOWUPS saveload-whole-diff-p3-s2-m4)
+DISP saveload-whole-diff-p3-s2-m5 park after v0 (not reachable through the accessibility tree; left to the manual walk; FOLLOWUPS saveload-whole-diff-p3-s2-m5)
+DISP saveload-whole-diff-p3-s2-m6 apply P3 Brian 2026-11-10 "Delete wordings": T17c and T20b replace T17b and T20 after a failed Delete (SL-E28; row slp3_delete_failure_texts)
+DISP saveload-whole-diff-p3-s2-n1 park after v0 (renaming the s2_ tests changes the landed P3 RED table and FILTER union; FOLLOWUPS saveload-whole-diff-p3-s2-n1)
 DISP saveload-whole-diff-p3-s2-n2 park P4 (deferred-minor, owner saveload-p4; whole-diff-saveload-p3-s2.md)
-DISP saveload-whole-diff-p6p7-s1-m1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
-DISP saveload-whole-diff-p6p7-s1-m2 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
-DISP saveload-whole-diff-p6p7-s1-m3 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
-DISP saveload-whole-diff-p6p7-s1-n1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
-DISP saveload-whole-diff-p6p7-s1-n2 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s1.md)
+DISP saveload-whole-diff-p6p7-s1-m1 park after v0 (zxcvbn off the UI thread needs a worker thread and a generation counter; fails closed; FOLLOWUPS saveload-whole-diff-p6p7-s1-m1)
+DISP saveload-whole-diff-p6p7-s1-m2 apply P6 Brian 2026-11-10 "Yes, warn": a piece beginning `OneDrive-` names a sync service (SL-E29; row slp6_onedrive_dash_folder)
+DISP saveload-whole-diff-p6p7-s1-m3 park A5b (addendum to saveload-secret-hardening; the zeroize of copies belongs to the A5b password widget; FOLLOWUPS saveload-whole-diff-p6p7-s1-m3)
+DISP saveload-whole-diff-p6p7-s1-n1 apply P7 Brian 2026-11-10 "Document it": SL-13 says "zxcvbn 3.1.1's score (its first 100 characters)" (SL-E30; row slp7_zxcvbn_first_100)
+DISP saveload-whole-diff-p6p7-s1-n2 park after v0 (scripts/deny.sh predates the diff; adding `licenses` may fail on existing crates and is repository-wide; FOLLOWUPS saveload-whole-diff-p6p7-s1-n2)
 DISP saveload-whole-diff-p6p7-s2-m1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
 DISP saveload-whole-diff-p6p7-s2-m2 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
 DISP saveload-whole-diff-p6p7-s2-m3 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
 DISP saveload-whole-diff-p6p7-s2-m4 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
-DISP saveload-whole-diff-p6p7-s2-m5 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
+DISP saveload-whole-diff-p6p7-s2-m5 park after v0 (same hazard as saveload-whole-diff-p6p7-s1-m1, parked with it; FOLLOWUPS saveload-whole-diff-p6p7-s2-m5)
 DISP saveload-whole-diff-p6p7-s2-n1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/whole-diff-saveload-p6p7-s2.md)
 DISP saveload-architect-p6-cloudstorage-m1 park P4 (deferred-minor, owner saveload-p4; design/agent-reports/architect-saveload-p6-cloudstorage.md)
 DISP saveload-xfeature-wd-m1 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
 DISP saveload-xfeature-wd-m2 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
 DISP saveload-xfeature-wd-n1 park P4 (deferred-minor from rw#97 whole-diff; review-saveload-xfeature-wholediff.md)
+DISP saveload-whole-diff-p4p5-s1-m1 park after v0 (M-1 (SL-E19, P5): a failed Mint-time save, then Close, then "Close without saving" ends the item; FOLLOWUPS saveload-whole-diff-p4p5-s1-m1)
+DISP saveload-whole-diff-p4p5-s1-m2 park after v0 (M-2 (SL-10, P4): reaching Restore again from the start screen (as T8c_RESTORE directs) calls `restore::open()`, which resets the step to 2 or 1 (restore/mod.rs); FOLLOWUPS saveload-whole-diff-p4p5-s1-m2)
+DISP saveload-whole-diff-p4p5-s2-m4 park after v0 (M-4 `model.rs:966` A7 `!setup ||` removed (`begin_minted` would start a plain Create-draft save from every redraw, bypassing the 2 s autosave wait) survives view and GUI; FOLLOWUPS saveload-whole-diff-p4p5-s2-m4)
+DISP saveload-whole-diff-p4p5-s2-m7 park after v0 (M-7 `model.rs:1002-1003` `card_held` without `last_error.is_none()` (G11) and without `shape == SetupCreate` (A6) survive; FOLLOWUPS saveload-whole-diff-p4p5-s2-m7)
+DISP saveload-whole-diff-p4p5-s2-m9 park after v0 (M-9 `file.rs:716` `KNOWN_KINDS` without `KIND_KIT_NOTES` survives; FOLLOWUPS saveload-whole-diff-p4p5-s2-m9)
+DISP saveload-whole-diff-p4p5-s2-m10 park after v0 (M-10 `items.rs:193` the `"Finished setup"` fallback name survives (a setup without a name record); FOLLOWUPS saveload-whole-diff-p4p5-s2-m10)
+DISP saveload-whole-diff-p4p5-s2-m11 park after v0 (M-11 `draft.rs:83` `self.interrupted = None;` in `set_inputs` survives; FOLLOWUPS saveload-whole-diff-p4p5-s2-m11)
+DISP saveload-arch-p4p5-fold2-autosave-back-to-failed park after v0 (an autosave whose write failed is not tried again when a later change returns the input to the failed bytes; mutant model.rs:941:42 survives on it; FOLLOWUPS saveload-arch-p4p5-fold2-autosave-back-to-failed)
+DISP saveload-whole-diff-p4p5-s2-n2 park after v0 (N-2 `PLAN_gui_save_load_v0-coverage.tsv` is paragraph-grained with the sentence cut at 40 characters: SL-10 (3 rows) and SL-11 (4 rows) each have a row per paragraph; FOLLOWUPS saveload-whole-diff-p4p5-s2-n2)
+DISP saveload-rereview-p4p5-fold2-m1 park after v0 (a second failure of SL-E32's retry Save shows T8b, not the failure text, on the other screen; FOLLOWUPS saveload-rereview-p4p5-fold2-m1)
+DISP saveload-rereview-p4p5-fold2-m2 park saveload-errata-fold (two spec sentences still say the file holds the current Mint's kit notes; FOLLOWUPS saveload-rereview-p4p5-fold2-m2)
+DISP saveload-rereview-p4p5-fold2-n1 park saveload-errata-fold (format.rs:66 doc comment; no mirror row for SL-E32 Save; FOLLOWUPS saveload-rereview-p4p5-fold2-n1)
 
 ## Spec to row coverage
 
@@ -1150,6 +1224,11 @@ QUOTE SL-D9 Closing Refugium asks the close question when work would be lost:
 QUOTE SL-D10 Each text is shown where the action was taken: in the dialog's message line while a dialog is open, else as the save line
 QUOTE SL-D2 UTF-8 JSON whose schema the plan fixes, with a schema number
 QUOTE SL-D12 Records after an item record belong to that item, up to the next item record.
+QUOTE SL-E28 A failed Delete's texts ask for a Delete, not a save (SL-E28):
+QUOTE SL-E29 begins `OneDrive - ` or `OneDrive-` (SL-E29), or is `Google Drive`
+QUOTE SL-E30 zxcvbn 3.1.1's score (its first 100 characters) is below 3 (SL-E30)
+QUOTE SL-E31 or a Mint again that gives the same card (SL-E31) writes nothing.
+QUOTE SL-E32 save line reads T8b (while a failed Close's text shows, that text, SL-E32)
 
 ## The gate: `scripts/plan-saveload-gate.sh`
 

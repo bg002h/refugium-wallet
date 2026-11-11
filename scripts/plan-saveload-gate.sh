@@ -54,7 +54,7 @@ group_le() { local i=0 a=-1 z=-1 g; for g in $(groups); do [ "$g" = "$1" ] && a=
 part_static() {
   echo "== part 1: plan checks"; check "$@" || bad "plan checks"
   echo "== part 2: the spec gate (cites read at SL_BASE_REV $SL_BASE_REV)"
-  scripts/spec-saveload-gate.sh > "$out/spec-gate.txt" 2>&1 && good "spec gate: $(tail -1 "$out/spec-gate.txt")" || { bad "spec gate"; tail -5 "$out/spec-gate.txt"; }
+  scripts/spec-saveload-gate.sh "$SPEC" > "$out/spec-gate.txt" 2>&1 && good "spec gate: $(tail -1 "$out/spec-gate.txt")" || { bad "spec gate"; tail -5 "$out/spec-gate.txt"; }
   scripts/spec-saveload-gate.sh --self-test > "$out/spec-self.txt" 2>&1 && good "spec gate self-test" || { bad "spec gate self-test"; tail -5 "$out/spec-self.txt"; }
   echo "== part 3: red proofs of the checker"
   local w; w=$(mktemp -d "$out/red.XXXX")

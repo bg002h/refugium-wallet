@@ -354,8 +354,11 @@ id>". A name record (kind 0x0003, home tier 1, UTF-8) holds it. An item saved be
 coordinator/journeys/walk-save-load-2026-11-07.md:L51-L52 "This cannot") with "Delete" (amber) and "Go back" (*default*).
 "Delete" removes the item's records and saves at once; the list stays. If that save fails,
 the row stays and the failure's text (§SL-7) shows above the list's rows; if the failure is T20 (the
-file changed underneath), the list closes (SL-E24a). Finished setups
-have no Delete (they record cards and plates that exist).
+file changed underneath), the list closes (SL-E24a). A failed Delete's texts ask for a Delete, not a
+save (SL-E28): in place of T17b it shows T17c "Not deleted: something is in the way at <path>. Move or
+rename it, then delete again." (its `<path>` the `.tmp`, as T17b's), and in place of T20 it shows T20b
+"Not deleted: <file name> changed or moved since it was opened. Open it again, then delete."
+Finished setups have no Delete (they record cards and plates that exist).
 
 **Close and new items.** While a file is open the header shows "Close" right of Save.
 "Close" writes any due save, ends the open item (Create, or in phase 4 Restore, returns to
@@ -396,9 +399,11 @@ From phase 4, "Restore has input" joins "Create has input" in T8's condition (§
 first case (§SL-6, in its Restore form) and in T1 on Restore's save line.
 
 Only one item is open at a time. Save on Restore while the open item is a Create draft
-(or on Create while it is a Restore draft) saves nothing and shows T8b in the save line.
+(or on Create while it is a Restore draft) saves nothing and shows T8b in the save line
+(while a failed Close's text shows, it tries the open item's save again, SL-E32).
 While a file is open, input in Create or Restore that is not the open item is unsaved work:
-that screen's save line reads T8b, the close question asks T15 in that screen's form (T16
+that screen's save line reads T8b (while a failed Close's text shows, that text, SL-E32), the
+close question asks T15 in that screen's form (T16
 with a Minted card not saved), and when Close ends the open item, input already on the
 other screen becomes a new item of the open file at once.
 Reopening a Restore draft returns to its step, as for Create. The close question also
@@ -438,9 +443,9 @@ saved at once, with no question; the item's Create draft record (kind 0x0002) is
 A change after Mint that clears the card, on any of the
 draft's steps (§SL-0; Build my own's step 4 included, at crates/refugium-view/src/create/mod.rs:L662 "Any change after Minted"), starts a new
 Create draft item of the open file, which becomes the open item, holding the changed inputs
-and saved as §SL-4's autosave saves; moving between steps alone, or a change that leaves the
-card (a first-word tick), writes nothing. The
-finished setup keeps its card, digest and kit notes, and a later Mint makes the new draft a
+and saved as §SL-4's autosave saves; moving between steps alone, a change that leaves the
+card (a first-word tick), or a Mint again that gives the same card (SL-E31) writes nothing. The
+finished setup keeps its card, digest and kit notes (those of the Mint that wrote it, SL-E31), and a later Mint makes the new draft a
 second finished setup. The save line reads T2.
 
 **The card's close question.** A Minted card whose kit notes are held in the open file
@@ -454,15 +459,15 @@ the dialog shows under the field (amber, a warning that blocks nothing) T25 "Thi
 folder looks synced (<component>): a copy of the file may leave this computer."
 (walk step 2, at coordinator/journeys/walk-save-load-2026-11-07.md:L31 "warns when the chosen folder looks synced").
 A component names a sync service when, compared without case, it is `Dropbox`, `OneDrive`,
-begins `OneDrive - `, or is `Google Drive`, `My Drive`, `iCloud Drive`, `Mobile Documents`,
-`Nextcloud`, `ownCloud`, `pCloud Drive`, `MEGA` or `Sync`. The check reads the path only,
+begins `OneDrive - ` or `OneDrive-` (SL-E29), or is `Google Drive`, `My Drive`, `iCloud Drive`,
+`Mobile Documents`, `Nextcloud`, `ownCloud`, `pCloud Drive`, `MEGA` or `Sync`. The check reads the path only,
 never the file system.
 
 ## SL-13 Phase 7: the weak-password warning
 
 While the Save dialog's "Password" is shorter than 12 characters (Unicode scalar values) or
-scores below 3 in zxcvbn, the dialog shows under the password fields (amber, a warning
-that blocks nothing), not a meter, on Signet T26 "This password is weak. That is fine for
+zxcvbn 3.1.1's score (its first 100 characters) is below 3 (SL-E30), the dialog shows under the
+password fields (amber, a warning that blocks nothing), not a meter, on Signet T26 "This password is weak. That is fine for
 testing on Signet; on mainnet, choose a stronger one." and on mainnet T27 "This
 password is weak: anyone with a copy of this file can guess passwords on their own computer,
 offline and without limit." (walk step 2 (a), at coordinator/journeys/walk-save-load-2026-11-07.md:L22-L23 "Weak or short password: WARNING everywhere").
@@ -560,6 +565,11 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E25 (architect, P6 names).** §SL-12 (at design/SPEC_gui_save_load_v0.md@origin/main:L443 "has a folder component that names a sync service") gains: the path is the field's text as typed, split at every `/` and `\` on every platform; the last piece is the file name and is never checked (a path ending in a separator has every piece checked); pieces are compared as they are, no `~`, `.` or `..` resolved, no home folder joined, nothing trimmed, each listed name and the `OneDrive - ` prefix without ASCII case; `<component>` is the first matching piece from the left, as the path spells it; an empty path gives no T25; T25 shows whatever else the dialog shows (busy, a message). Why: one rule a test runs on every platform; the holder reads the folder as they typed it; the leftmost match is the service's own folder (`Google Drive` before `My Drive`, `Dropbox` before a `Sync` inside it); a wrong T25 costs one line, never a refusal.
 - **SL-E26 (architect, P7 names).** §SL-13 (at design/SPEC_gui_save_load_v0.md@origin/main:L454 "is shorter than 12 characters (Unicode scalar values)") gains: the length and the zxcvbn score are both of the field's text as typed (never its NFKD form), scored with no user inputs; an empty "Password" is weak, so the warning shows from the dialog's opening; "Password again" is not checked; T26 is Signet's, and every other network (mainnet, testnet, regtest) shows T27. Why: §SL-13 states the rule on the field, which holds the typed text, and NFKD is only §SL-2's key step; T26 names Signet, so it would be wrong on any other network, while T27 is true on all of them.
 - **SL-E27 (Brian 2026-11-10, whole-diff P6+P7 s1 M2).** §SL-12's list (at design/SPEC_gui_save_load_v0.md@origin/main:L447-L449 "`pCloud Drive`, `MEGA` or `Sync`") gains `CloudStorage`, macOS's File Provider folder `~/Library/CloudStorage` (OneDrive-*, Google Drive, Dropbox, Box): a piece that is `CloudStorage`, without ASCII case, names a sync service as SL-E25 rules for every listed name: on its own, with no `Library` piece before it and no home folder joined, on every platform, as the path is typed; the leftmost-match rule is unchanged, so a path under it shows `CloudStorage` (before `OneDrive-Personal` or `My Drive`); T25's text is unchanged. Why: Brian, 2026-11-10: "Add CloudStorage"; macOS OneDrive's folder `OneDrive-<Org>` (no spaces around the dash) matched no listed name, so a holder saving there saw no T25; one listed name, like `Mobile Documents` (iCloud's folder under `~/Library`), keeps SL-E25's one piece-by-piece rule, and a wrong T25 costs one line.
+- **SL-E28 (Brian 2026-11-10, whole-diff P3 s2 M6).** §SL-9 "Delete" (at design/SPEC_gui_save_load_v0.md@origin/main:L352 "saves at once; the list stays.") gains: when the save that removes the item fails, T17b's and T20's save advice is not shown; T17c "Not deleted: something is in the way at <path>. Move or rename it, then delete again." (its `<path>` the `.tmp`, as T17b's) shows in place of T17b, above the list's rows, and T20b "Not deleted: <file name> changed or moved since it was opened. Open it again, then delete." shows in place of T20, on the start screen once the list closes (SL-E24a); T17, T18 and the rest of SL-E24a are unchanged. Why: Brian, 2026-11-10: "Delete wordings"; neither the list nor the start screen has a Save control, so "save again" could not be done there.
+- **SL-E29 (Brian 2026-11-10, whole-diff P6+P7 s1 M2).** §SL-12 (at design/SPEC_gui_save_load_v0.md@origin/main:L448 "begins `OneDrive - `") gains `OneDrive-`: a piece that begins `OneDrive-`, without ASCII case (macOS OneDrive's folder `OneDrive-<Org>`, `OneDrive-` alone included), names a sync service as SL-E25 rules for every listed name, outside `CloudStorage` too; `OneDrive -Work` (no space after the dash) still names none, the leftmost-match rule is unchanged (a path under `CloudStorage` still shows `CloudStorage`), and T25's text is unchanged; SL-E27's Why (`OneDrive-<Org>` matched no listed name) describes the list before this erratum. Why: Brian, 2026-11-10: "Yes, warn"; a holder saving in a stand-alone `OneDrive-<Org>` folder saw no T25.
+- **SL-E30 (Brian 2026-11-10, whole-diff P6+P7 s1 N1).** §SL-13 (at design/SPEC_gui_save_load_v0.md@origin/main:L455 "scores below 3 in zxcvbn") becomes "zxcvbn 3.1.1's score (its first 100 characters) is below 3": the score is that of the zxcvbn release the build locks, which reads only a password's first 100 characters, so a weak 100-character start shows T26 or T27 whatever follows; the length rule and SL-E26 are unchanged, and the behaviour is unchanged. Why: Brian, 2026-11-10: "Document it"; the text said nothing of the 100-character limit.
+- **SL-E31 (architect, whole-diff P4+P5 s1 I-2).** §SL-11 (at design/SPEC_gui_save_load_v0.md@origin/main:L432-L433 "moving between steps alone, or a change that leaves the card (a first-word tick), writes nothing") gains: a Mint again that gives the same card (SPEC_ui §8.3's Mint pressed again on the Minted page with no change that cleared the card) writes nothing: no second finished setup is written, the finished setup stays the open item, and the card's close question is unchanged. A Mint after a change that cleared the card still makes the new draft a second finished setup. After a failed Mint save, a Mint again of the same card starts no save, and the next Save tries it again (§SL-7). The kit notes are not part of the card: a Mint again that gives the same card writes nothing when its kit notes name a later tip too, the finished setup keeps the kit notes of the Mint that wrote it, and the card's close question counts the card as held, as SPEC_ui §8.3 keeps a same-card Mint's saved state (at design/SPEC_ui_refugium_wallet.md@origin/main:L4907 "Mint that gives the same card keeps it, as it keeps the card's saved state"). Why: finished setups have no Delete (§SL-9), so each further press would add a byte-identical setup the holder can never remove; the text named only a change that clears the card as new work, so the builder chose this edge (build report P5 decision 4). mr's kit notes print the tip of the Mint (fold-1 re-review I-1), so a key that held them made every Mint after a new block new work; the first Mint's notes name the earlier tip, from which a rescan misses nothing.
+- **SL-E32 (architect, whole-diff P4+P5 s1 I-4).** §SL-10 (at design/SPEC_gui_save_load_v0.md@origin/main:L391-L392 "input in Create or Restore that is not the open item is unsaved work: that screen's save line reads T8b") gains: while the save line shows a failed Close's text (§SL-9, SL-E24), Create's and Restore's screens both show that text in place of T8b, so a Close pressed on the screen that is not the open item's shows its failure, beside "Close without saving". While that text shows, Save on either screen tries the open item's save again (§SL-7), in place of §SL-10's (at design/SPEC_gui_save_load_v0.md@origin/main:L390 "saves nothing and shows T8b in the save line"); once that save starts, the screen that is not the open item's reads T8b again (whose Close is beside Save), as after any save. Why: §SL-9 says the screen stays "with the failure's text in the save line"; with T8b in its place, the holder saw no failure and no reason for the button; T17b's "then save again" then named a Save that saved nothing on that screen (fold-1 re-review I-2).
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -614,6 +624,10 @@ One line per ruling: does it contradict existing spec or plan text?
 | Brian 2026-11-09, architect saveload-p3-names Q1 and Q2, the one-row list and a failed Delete | Yes: SL-E24a |
 | Architect P6 and P7 names, synced and weak edge cases | Yes: SL-E25, SL-E26 |
 | Brian's CloudStorage ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E27 |
+| Brian's Delete wordings, whole-diff P3 s2 M6 | Yes: SL-E28 |
+| Brian's `OneDrive-` ruling, whole-diff P6+P7 s1 M2 | Yes: SL-E29 |
+| Brian's zxcvbn wording, whole-diff P6+P7 s1 N1 | Yes: SL-E30 |
+| Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |
 
 ## SL-17 Tests
 
@@ -639,7 +653,7 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E27 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24 and SL-E24a with phase 3, SL-E14 with phase 4, SL-E19 with phase 5, SL-E25 and SL-E27 with phase 6, SL-E26 with phase 7; SL-E17 to SL-E27 edit only this spec). SL-E25 and SL-E27 are folded with phase 6 and SL-E26 with phase 7; all three edit only this spec.
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E32 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24, SL-E24a and SL-E28 with phase 3, SL-E14 and SL-E32 with phase 4, SL-E19 and SL-E31 with phase 5, SL-E25, SL-E27 and SL-E29 with phase 6, SL-E26 and SL-E30 with phase 7; SL-E17 to SL-E32 edit only this spec). SL-E25, SL-E27 and SL-E29 are folded with phase 6 and SL-E26 and SL-E30 with phase 7; all five edit only this spec. SL-E28, SL-E29 and SL-E30 land with the fold on the P4+P5 branch, after phases 3, 6 and 7 landed. SL-E31 and SL-E32 land with the whole-diff fold on the P4+P5 branch, with phases 5 and 4.
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
 4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).

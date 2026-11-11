@@ -573,9 +573,33 @@ impl OpenFile {
     /// Only slot 0's body is rewritten. An `item` not in the body is
     /// `Changed`: nothing is written and the file is closed.
     pub fn save(&mut self, item: [u8; 16], records: &[Record]) -> Result<(), SaveError> {
+        self.rewrite(item, None, records)
+    }
+
+    /// As [`OpenFile::save`], and the item becomes one of `kind` (a Create or
+    /// Restore draft finished as a setup, SL-10 and SL-11).
+    pub fn convert(
+        &mut self,
+        item: [u8; 16],
+        kind: u8,
+        records: &[Record],
+    ) -> Result<(), SaveError> {
+        self.rewrite(item, Some(kind), records)
+    }
+
+    /// The body change `save` and `convert` share.
+    fn rewrite(
+        &mut self,
+        item: [u8; 16],
+        kind: Option<u8>,
+        records: &[Record],
+    ) -> Result<(), SaveError> {
         self.commit(|body, svc| {
             let target = body.items.iter_mut().find(|i| i.id == item)?;
             target.saved_at = svc.clock.now_secs();
+            if let Some(kind) = kind {
+                target.kind = kind;
+            }
             let mut fresh = records.iter();
             let mut merged: Vec<Record> = Vec::new();
             for old in &target.records {
@@ -685,9 +709,20 @@ impl OpenFile {
     }
 }
 
-/// The record kinds this build owns (the draft and, from SL-9, the name): a
-/// save replaces these within the open item and keeps every other kind.
-pub const KNOWN_KINDS: &[u16] = &[super::format::KIND_CREATE_DRAFT, super::format::KIND_NAME];
+/// The record kinds this build owns (the Create draft, the name, Restore's
+/// card, digest, plates, seat checks and step, and a finished setup's kit
+/// notes): a save replaces these within the
+/// open item and keeps every other kind.
+pub const KNOWN_KINDS: &[u16] = &[
+    super::format::KIND_CREATE_DRAFT,
+    super::format::KIND_NAME,
+    super::format::KIND_CARD_TEXT,
+    super::format::KIND_CARD_DIGEST,
+    super::format::KIND_PLATE,
+    super::format::KIND_SEAT_CHECK,
+    super::format::KIND_STEP,
+    super::format::KIND_KIT_NOTES,
+];
 
 #[cfg(test)]
 mod tests {

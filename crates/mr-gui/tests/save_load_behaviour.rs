@@ -21,7 +21,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge, Theme,
+    AppWindow, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
+    ShellBridge, Theme,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -496,13 +497,6 @@ fn sl1_close_question() {
     request_close(&app);
     assert!(has_label(&app, texts::T16));
     press(&app, "Go back");
-    // Today's text: the card, a file open and healthy.
-    first_save(&app, &dir.join("home").join("work.dat"));
-    request_close(&app);
-    assert!(app.window().is_visible());
-    assert!(has_label(&app, create::CLOSE_QUESTION));
-    assert!(!has_label(&app, texts::T15) && !has_label(&app, texts::T16));
-    press(&app, "Go back");
 
     // None: an open file whose saves succeed.
     let (app, _dir, _path, _knobs) = saved_window("question_none", true);
@@ -783,7 +777,8 @@ fn slp1_gui_export_refuses_open_file() {
     let home = dir.join("home");
     let path = home.join("work.dat");
     first_save(&app, &path);
-    let draft = file_draft(&dir, &path);
+    // The file holds the finished setup the Mint made (SL-11), so the bytes are compared.
+    let before = std::fs::read(&path).unwrap();
     // Another window's open file: its lock held.
     let other = home.join("other.dat");
     std::fs::write(&other, b"another window's save file").unwrap();
@@ -819,10 +814,13 @@ fn slp1_gui_export_refuses_open_file() {
         assert_eq!(b.get_save_message(), REFUSED, "{shown}: Replace");
     }
     settle(&app);
+    // A refused export is no text-file save. With the card held in the file (SL-11) the close
+    // question cannot show that, so the Minted page's "Saved to" line is read instead.
+    assert_eq!(b.get_saved_to(), "", "a refused export counted as a save");
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 4_194_336);
     assert_eq!(
-        file_draft(&dir, &path),
-        draft,
+        std::fs::read(&path).unwrap(),
+        before,
         "the open save file was written"
     );
     assert_eq!(
@@ -857,9 +855,10 @@ fn slp1_gui_export_refuses_open_file() {
     press(&app, "Go back");
     request_close(&app);
     settle(&app);
+    // The file holds the Minted card (SL-11), so Close asks nothing and the window closes.
     assert!(
-        app.window().is_visible()
-            && has_label(&app, create::CLOSE_QUESTION)
+        !app.window().is_visible()
+            && !has_label(&app, create::CLOSE_QUESTION)
             && !has_label(&app, texts::T15)
             && !has_label(&app, texts::T16),
         "the close question changed"
@@ -927,7 +926,7 @@ fn slp6_gui_t25_on_screen() {
     press_id(&app, "SlSaveDialog::save-button");
     settle(&app);
     assert!(path.exists(), "Save did not write the file");
-    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(!has_field(&app, "Save to"), "the Save dialog closed");
 }
 
 // ---- P7: the weak-password warning (SL-13) ----------------------------------------------
@@ -978,7 +977,7 @@ fn slp7_gui_t26_on_screen() {
     press_id(&app, "SlSaveDialog::save-button");
     settle(&app);
     assert!(path.exists(), "Save did not write the file");
-    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(!has_field(&app, "Save to"), "the Save dialog closed");
 }
 
 // ---- P3 rows: the item list, Close, Delete (SL-9) ------------------------------------------
@@ -1258,29 +1257,19 @@ fn slp3_gui_close_waits_for_running_save() {
 
 #[test]
 fn sl3_close_card_question() {
-    // Phases 3 and 4: Mint, a file open, then Close asks T28.
+    // Phase 5 (SL-E19): Mint, a file open, then Close asks nothing.
     let dir = root("p3_card");
     let knobs = Arc::new(Knobs::default());
     let app = open_create(&script(), services(&dir, &knobs, true));
     minted(&app);
     first_save(&app, &dir.join("home").join("work.dat"));
     press_id(&app, "StartFlowHeader::header-close");
-    assert!(has_label(&app, texts::T28), "no T28");
-    assert_eq!(route(&app), Route::CreateSetup);
-    // Go back leaves Create on its step with the card.
-    press_id(&app, "SlCloseCardQuestion::close-card-go-back");
-    assert!(!has_label(&app, texts::T28));
-    assert_eq!(route(&app), Route::CreateSetup);
-    assert!(app.global::<CreateBridge>().get_minted(), "the card went");
-    // Close goes on as Close does.
-    press_id(&app, "StartFlowHeader::header-close");
-    press_id(&app, "SlCloseCardQuestion::close-card-close");
+    assert!(!has_label(&app, texts::T28), "T28 asked");
     assert_eq!(route(&app), Route::Start);
     assert!(
         app.global::<SaveLoadBridge>().get_file_open(),
         "the file closed"
     );
-    assert!(!has_label(&app, texts::T28));
     // After Save as text file…, Close asks nothing.
     let dir = root("p3_card_saved");
     let app = open_create(&script(), services(&dir, &knobs, true));
@@ -1477,7 +1466,7 @@ fn s1_red_go_back_waits_for_delete() {
 #[test]
 fn slp3_gui_failed_delete() {
     // SL-9 / SL-E24a: a failed Delete keeps its row and shows its text above the list; when
-    // the file changed underneath, the list closes and T20 shows on the start screen.
+    // the file changed underneath, the list closes and T20b shows on the start screen (SL-E28).
     let dir = root("p3_failed_delete");
     let knobs = Arc::new(Knobs::default());
     let path = file_with(&dir, "two.dat", &TWO);
@@ -1504,8 +1493,8 @@ fn slp3_gui_failed_delete() {
     press_id(&app, "SlDeleteQuestion::delete-confirm");
     settle(&app);
     assert!(!b.get_list_open(), "the list stayed over a changed file");
-    let t20 = texts::fill(texts::T20, &[("file name", "two.dat")]);
-    assert!(has_label(&app, &t20), "no T20 on the start screen");
+    let t20b = texts::fill(texts::T20B, &[("file name", "two.dat")]);
+    assert!(has_label(&app, &t20b), "no T20b on the start screen");
     assert!(!lock_held(&dir, &path), "the lock is held");
 }
 
@@ -1548,4 +1537,564 @@ fn slp3_gui_list_row_lines() {
     for label in ["Open", "Delete", "Go back"] {
         assert!(has_label(&app, label), "no {label:?} button");
     }
+}
+
+// ---- P4 rows: the Restore draft (SL-10) ------------------------------------------------
+
+const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
+const T8C_RESTORE_TEXT: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
+const T15_RESTORE_TEXT: &str = "Close Refugium? Your work in Restore is not saved.";
+const CARD_TEXT: &str = "mr1qrestorecardtext";
+
+/// Restore, opened from the start screen of a window over `dir`'s services.
+fn open_restore(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
+    let app = start_window(dir, knobs);
+    press(&app, "Open a setup from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    app
+}
+
+fn t2(file: &str) -> String {
+    texts::fill(texts::T2, &[("file name", file)])
+}
+
+#[test]
+fn slp4_gui_restore_save() {
+    let dir = root("p4_restore_save");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    let rb = app.global::<RestoreBridge>();
+    // The header Save is on every step of Restore, the save line only with input.
+    for n in 2..=6 {
+        assert!(rb.invoke_open_step(n));
+        assert_eq!(
+            handles(&app, "StartFlowHeader::header-save").len(),
+            1,
+            "no header Save on step {n}"
+        );
+        assert!(!has_label(&app, texts::T1), "T1 without input, step {n}");
+    }
+    assert!(rb.invoke_open_step(2));
+    rb.invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, texts::T1), "no T1 with Restore input");
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, 2, "a Restore draft");
+    let card = items[0].records.iter().find(|r| r.kind == 4).unwrap();
+    assert_eq!(card.data, CARD_TEXT.as_bytes());
+    assert_eq!(card.tier, 2);
+    let name = items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_NAME)
+        .unwrap();
+    assert_eq!(name.data, b"Restore, started 1970-01-01");
+    assert!(!has_label(&app, texts::T1));
+    // The save line reads T2 on every step; an edit on step 3 is in the file 2 s later.
+    for n in 2..=6 {
+        assert!(rb.invoke_open_step(n));
+        assert!(has_label(&app, &t2("work.dat")), "no T2 on step {n}");
+    }
+    assert!(rb.invoke_open_step(3));
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, "@0=mk1abc".into());
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "an edit is no new item");
+    let plates: Vec<_> = items[0].records.iter().filter(|r| r.kind == 6).collect();
+    assert_eq!(plates.len(), 1);
+    assert_eq!(plates[0].data, b"@0=mk1abc");
+    let step = items[0].records.iter().find(|r| r.kind == 8).unwrap();
+    assert_eq!(step.data, [3u8], "the step shown");
+    // Close beside Save ends the item.
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+}
+
+#[test]
+fn sl4_one_open_item() {
+    // A Create draft is the open item: Save on Restore shows T8b and saves nothing.
+    let (app, dir, path, _knobs) = saved_window("p4_one_item_create", true);
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    let rb = app.global::<RestoreBridge>();
+    assert!(!has_label(&app, T8B_TEXT), "T8b without Restore input");
+    rb.invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, T8B_TEXT), "no T8b on Restore");
+    press_id(&app, "StartFlowHeader::header-save");
+    assert!(!has_field(&app, "Save to"), "a dialog over an open item");
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "Restore's input was saved");
+    assert_eq!(items[0].kind, 1);
+
+    // A Restore draft is the open item: Open saved work shows T8c's Restore form.
+    let dir = root("p4_one_item_restore");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    first_save(&app, &dir.join("home").join("work.dat"));
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, T8C_RESTORE_TEXT), "no T8c, Restore form");
+    assert!(!has_label(&app, texts::T8C) && !has_label(&app, texts::T8));
+    assert!(!has_field(&app, "Open from"), "a dialog over an open item");
+    assert!(!app.global::<SaveLoadBridge>().get_list_open());
+}
+
+#[test]
+fn sl4_other_screen_unsaved() {
+    let (app, dir, path, _knobs) = saved_window("p4_other_screen", true);
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, T8B_TEXT), "Restore's save line");
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    assert_eq!(
+        items_in(&dir, &path).len(),
+        1,
+        "saved while Create's draft is open"
+    );
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(has_label(&app, T15_RESTORE_TEXT), "no T15, Restore form");
+    assert!(!has_label(&app, texts::T15));
+    press(&app, "Go back");
+    // Close beside Save ends Create's draft; Restore's input is a new item at once.
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 2, "no Restore draft within 2 s");
+    assert_eq!(items[0].kind, 1);
+    assert_eq!(items[1].kind, 2);
+    let card = items[1].records.iter().find(|r| r.kind == 4).unwrap();
+    assert_eq!(card.data, CARD_TEXT.as_bytes());
+}
+
+#[test]
+fn sl4_open_refused_restore_input() {
+    let dir = root("p4_open_refused");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    // Control: no input, the dialog opens.
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    press(&app, "Go back");
+    // Restore input: T8, no dialog.
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, texts::T8), "no T8 with Restore input");
+    assert!(!has_field(&app, "Open from"), "a dialog over work");
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(has_label(&app, T15_RESTORE_TEXT), "no T15, Restore form");
+}
+
+// ---- P5: Mint replaces the draft ---------------------------------------------------------
+
+/// From steps 1 and 2 filled: the keys on step 3, then step 4 (Check and mint).
+fn reach_mint(app: &AppWindow) {
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+}
+
+/// Press Mint and wait for the card (and for the save a Mint starts).
+fn press_mint(app: &AppWindow) {
+    press(app, "Mint");
+    settle(app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+}
+
+/// The text of the one record of `kind` in `item`.
+fn text_of(item: &Item, kind: u16) -> String {
+    let all: Vec<_> = item.records.iter().filter(|r| r.kind == kind).collect();
+    assert_eq!(all.len(), 1, "one record of kind {kind}");
+    String::from_utf8(all[0].data.clone()).unwrap()
+}
+
+/// The finished setup `item` is: kind 3, the card, digest and kit notes, no Create draft.
+fn assert_finished_setup(item: &Item) {
+    assert_eq!(item.kind, 3, "a finished setup");
+    assert!(
+        item.records.iter().all(|r| r.kind != 2),
+        "a Create draft record is left"
+    );
+    for kind in [4u16, 5, 9] {
+        assert!(!text_of(item, kind).is_empty(), "kind {kind} is empty");
+    }
+    assert!(text_of(item, KIND_NAME).starts_with("Setup "));
+}
+
+#[test]
+fn sl5_mint_warning() {
+    // No file: T23 above Mint, and Mint stays enabled (a warning, not a refusal).
+    let dir = root("p5_warning");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    reach_mint(&app);
+    assert!(has_label(&app, texts::T23), "no T23 with no file open");
+    assert!(app.global::<CreateBridge>().get_mint_enabled());
+    // A file open: no warning.
+    let (app, _dir, _path, _knobs) = saved_window("p5_warning_file", true);
+    reach_mint(&app);
+    assert!(!has_label(&app, texts::T23), "T23 with a file open");
+    assert!(app.global::<CreateBridge>().get_mint_enabled());
+}
+
+#[test]
+fn sl5_after_mint_question() {
+    let dir = root("p5_question");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    assert!(has_label(&app, texts::T24), "no T24 after a Mint");
+    assert_eq!(handles(&app, "SlMintQuestion::mint-save").len(), 1);
+    // Not now closes the question; the close question stays armed (T16).
+    press_id(&app, "SlMintQuestion::mint-not-now");
+    assert!(!has_label(&app, texts::T24), "T24 stays after Not now");
+    request_close(&app);
+    assert!(app.window().is_visible());
+    assert!(
+        has_label(&app, texts::T16),
+        "the close question is not armed"
+    );
+    press(&app, "Go back");
+    assert!(!has_label(&app, texts::T24), "T24 comes back");
+}
+
+#[test]
+fn sl5_card_saved_in_file() {
+    // A Mint with a file open: the notes are in the file; the window closes asking nothing.
+    let (app, dir, path, _knobs) = saved_window("p5_saved", true);
+    reach_mint(&app);
+    press_mint(&app);
+    assert!(!has_label(&app, texts::T24), "T24 with a file open");
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1);
+    assert_finished_setup(&items[0]);
+    assert!(has_label(&app, &t2("work.dat")), "the save line reads T2");
+    request_close(&app);
+    assert!(!app.window().is_visible(), "asked a card question");
+
+    // Close asks no T28.
+    let (app, _dir, _path, _knobs) = saved_window("p5_saved_close", true);
+    reach_mint(&app);
+    press_mint(&app);
+    press_id(&app, "StartFlowHeader::header-close");
+    assert!(!has_label(&app, texts::T28), "T28 asked");
+    assert_eq!(route(&app), Route::Start);
+}
+
+#[test]
+fn slp5_gui_t24_save() {
+    let dir = root("p5_t24_save");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    // T24's Save is the first-save flow.
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(!has_label(&app, texts::T24), "T24 after Save");
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "one item");
+    assert_finished_setup(&items[0]);
+    // The kit notes are the text "Save as text file…" writes.
+    press(&app, "Save as text file…");
+    let kit = dir.join("home").join("kit.txt");
+    field(&app, "Save to").set_accessible_value(kit.display().to_string());
+    press_id(&app, "CreateScreen::kit-notes-save");
+    assert_eq!(
+        text_of(&items[0], 9).as_bytes(),
+        std::fs::read(&kit).unwrap()
+    );
+}
+
+#[test]
+fn slp5_gui_mint_with_restore_open() {
+    let dir = root("p5_restore_open");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_restore(&dir, &knobs);
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    press(&app, "Back to start");
+    press(&app, "Create a setup");
+    assert_eq!(route(&app), Route::CreateSetup);
+    fill_steps_1_and_2(&app);
+    reach_mint(&app);
+    assert!(!has_label(&app, texts::T23), "T23 with a file open");
+    press_mint(&app);
+    assert!(!has_label(&app, texts::T24), "T24 with a file open");
+    assert!(has_label(&app, T8B_TEXT), "Create's save line is not T8b");
+    // Create's Minted work waits for Close: the file still holds only Restore's draft.
+    assert_eq!(items_in(&dir, &path).len(), 1);
+    // Close ends the Restore item; the Minted work is a finished setup at once.
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(
+        items.len(),
+        2,
+        "the file holds Restore's draft and the setup"
+    );
+    assert_eq!(items[0].kind, 2);
+    assert_finished_setup(&items[1]);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "asked a card question");
+}
+
+#[test]
+fn slp5_gui_header_save_after_not_now() {
+    let dir = root("p5_not_now");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    press_id(&app, "SlMintQuestion::mint-not-now");
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "one item");
+    assert_finished_setup(&items[0]);
+    assert!(has_label(&app, &t2("work.dat")), "the save line reads T2");
+    request_close(&app);
+    assert!(!app.window().is_visible(), "asked a card question");
+}
+
+#[test]
+fn slp5_gui_t24_save_on_any_screen() {
+    // A Mint that ends after the holder went to Restore: T24 shows there; its Save saves the setup.
+    let dir = root("p5_t24_restore");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    reach_mint(&app);
+    press(&app, "Mint");
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    assert!(has_label(&app, texts::T24), "no T24 after the Mint");
+    press_id(&app, "SlMintQuestion::mint-save");
+    let path = dir.join("home").join("work.dat");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "one item");
+    assert_finished_setup(&items[0]);
+}
+
+#[test]
+fn mut_p5_gui_t23_on_the_mint_page_only() {
+    // SL-11: T23 shows above Mint on Check and mint, and on no other step of Create.
+    let dir = root("p5_t23_page");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    assert!(!has_label(&app, texts::T23), "T23 on step 2");
+    reach_mint(&app);
+    assert!(has_label(&app, texts::T23), "no T23 on Check and mint");
+    assert!(app.global::<CreateBridge>().invoke_open_step(1));
+    settle(&app);
+    assert!(!has_label(&app, texts::T23), "T23 on step 1");
+}
+
+#[test]
+fn mut_p5_gui_t24_buttons_and_go_back() {
+    // SL-11: T24's buttons read Save and Not now; its Save opens the Save dialog and the
+    // question closes, so after Go back in the dialog T24 is gone.
+    let dir = root("p5_t24_go_back");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let label = |id: &str| {
+        handles(&app, id)[0]
+            .accessible_label()
+            .map(|l| l.to_string())
+    };
+    assert_eq!(label("SlMintQuestion::mint-save").as_deref(), Some("Save"));
+    assert_eq!(
+        label("SlMintQuestion::mint-not-now").as_deref(),
+        Some("Not now")
+    );
+    press_id(&app, "SlMintQuestion::mint-save");
+    assert!(has_field(&app, "Save to"), "no Save dialog");
+    press(&app, "Go back");
+    assert!(!has_field(&app, "Save to"), "the Save dialog stays open");
+    assert!(
+        !has_label(&app, texts::T24),
+        "T24 after its Save and Go back"
+    );
+}
+
+// ---- SL-10 Finishing through the window (whole-diff P4+P5 s2 I-2) ------------------
+
+const RCARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const RPLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
+const RPLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const RSC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
+const RSC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+const RN: &str = "watch-2137a84b";
+
+fn r_usable() -> serde_json::Value {
+    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": 0,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
+}
+
+fn r_descriptors() -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![RCARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={RPLATE0}"), format!("@1={RPLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(RSC0).unwrap(),
+                        mr_codec::seatcheck::parse(RSC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(1_790_985_704),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let o = mr_codec::api::export(req, Network::Signet, &mut io);
+            o.result
+                .unwrap()
+                .1
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+#[test]
+fn slp4_gui_restore_finish() {
+    let dir = root("p4_restore_finish");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a setup from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, format!("@0={RPLATE0}").into());
+    let j = rb.invoke_add_plate();
+    rb.invoke_edit_plate(j, format!("@1={RPLATE1}").into());
+    let k = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(k, RSC0.into());
+    let l = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(l, RSC1.into());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert_eq!(items_in(&dir, &path)[0].kind, 2, "a Restore draft first");
+    // Check, then Watch this setup: step 6 at Watching.
+    assert!(rb.invoke_open_step(5));
+    sc.reply(Method::ListWallets, json!([RN]));
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
+    );
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this setup");
+    settle(&app);
+    assert_eq!(rb.get_step(), 6);
+    assert!(has_label(&app, "Watching"), "the state Watching");
+    // SL-10: the draft is now the finished setup (kind 3), written at once.
+    let items = items_in(&dir, &path);
+    assert_eq!(items.len(), 1, "no second item");
+    assert_eq!(items[0].kind, 3, "the Restore draft was not finished");
+}
+
+#[test]
+fn mut_p4_gui_route_change_refreshes_the_save_line() {
+    // Create's draft is the open item and Restore holds input; entering Restore
+    // again shows T8b at once, without an edit.
+    let (app, _dir, _path, _knobs) = saved_window("p4_route_line", true);
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    assert!(has_label(&app, T8B_TEXT), "no T8b on Restore");
+    press(&app, "Back to start");
+    assert!(!has_label(&app, T8B_TEXT), "T8b left on the start screen");
+    press(&app, "Open a setup from its plates");
+    assert!(has_label(&app, T8B_TEXT), "no T8b on re-entering Restore");
+}
+
+#[test]
+fn slp4_gui_failed_close_other_screen_save_again() {
+    // SL-E32: Create's item open; Restore has input; Close pressed on Restore hits a `.tmp` in
+    // the way. T17b shows there, and its "save again" works there: Save writes the open item.
+    let (app, _dir, path, _knobs) = saved_window("other_save_again", true);
+    rename(&app, "Ann1");
+    press(&app, "Back to start");
+    press(&app, "Open a setup from its plates");
+    app.global::<RestoreBridge>()
+        .invoke_edit_card(CARD_TEXT.into());
+    let tmp = std::path::PathBuf::from(format!("{}.tmp", path.display()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    let b = app.global::<SaveLoadBridge>();
+    assert!(
+        b.get_save_line().contains("then save again"),
+        "T17b not shown"
+    );
+    std::fs::remove_dir(&tmp).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    press_id(&app, "StartFlowHeader::header-save");
+    settle(&app);
+    assert!(
+        std::fs::read(&path).unwrap() != before,
+        "Save (as the text says) wrote nothing"
+    );
+    // The open item stays Create's: Restore's line reads T8b again, whose Close is beside Save.
+    assert_eq!(b.get_save_line().as_str(), texts::T8B);
+    assert!(!b.get_close_failed(), "Close without saving still shows");
 }

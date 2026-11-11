@@ -24,6 +24,7 @@
 //! "Check waits for the card: …", erratum D24-E11).
 
 pub mod check;
+mod draft;
 pub mod lock_diag;
 pub mod run;
 pub mod scan_record;

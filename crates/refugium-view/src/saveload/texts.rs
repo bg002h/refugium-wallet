@@ -77,5 +77,26 @@ pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
 pub const T8C: &str = "Close the work open in this window first: choose Create a setup to return to it, then press Close beside Save.";
 /// T22: Delete's question (SL-9); `<name>` is the row's name.
 pub const T22: &str = "Delete draft '<name>'? This cannot be undone.";
+/// T23: the warning above Mint while no file is open (SL-11).
+pub const T23: &str = "Not saved yet: after Mint, Refugium offers to save this setup.";
+/// T24: the question after a Mint with no file open (SL-11).
+pub const T24: &str =
+    "Save this setup? It records your cards and plates. Losing it never loses funds.";
 /// T28: Close with a Minted card not saved (SL-9, phases 3 and 4).
 pub const T28: &str = "Close this work? The card is not saved anywhere.";
+/// T17c: T17b's Delete form, a Delete's `.tmp` name taken (SL-9, SL-E28).
+pub const T17C: &str =
+    "Not deleted: something is in the way at <path>. Move or rename it, then delete again.";
+/// T20b: T20's Delete form, the open file changed or moved (SL-9, SL-E28).
+pub const T20B: &str =
+    "Not deleted: <file name> changed or moved since it was opened. Open it again, then delete.";
+
+/// T8b: Save on a screen while the open item is the other screen's (SL-10).
+pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";
+/// T8c's Restore form: the open item is Restore's (SL-5, SL-10).
+pub const T8C_RESTORE: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
+/// T15's Restore form: unsaved Restore work (SL-10).
+pub const T15_RESTORE: &str = "Close Refugium? Your work in Restore is not saved.";
+/// T16's Restore form: unsaved Restore work and an unsaved card (SL-10).
+pub const T16_RESTORE: &str =
+    "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere.";

@@ -1,11 +1,19 @@
 //! The list's rows and the made names (SPEC_gui_save_load_v0 SL-9).
 
 use super::file::Clock;
-use super::format::{Body, Item, KIND_CREATE_DRAFT, KIND_NAME};
+use super::format::{
+    Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NAME,
+    Record,
+};
 use crate::create::CreateModel;
+use crate::restore::RestoreModel;
 
 /// The item kind of a Create draft (D-5).
-const ITEM_KIND_CREATE: u8 = 1;
+pub(super) const ITEM_KIND_CREATE: u8 = 1;
+/// The item kind of a Restore draft (D-5).
+pub(super) const ITEM_KIND_RESTORE: u8 = 2;
+/// The item kind of a finished setup (D-5).
+pub(super) const ITEM_KIND_SETUP: u8 = 3;
 
 /// One row of the list (SL-9).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,23 +118,91 @@ pub(super) fn name_to_write(
     }
 }
 
+/// The name record to write for Restore draft `item` (None: a new item) saved at
+/// `now`: the date stays the one the name already ends with (D-16); a name that
+/// does not end with such a date is written back as it is.
+pub(super) fn restore_name_to_write(item: Option<&Item>, clock: &dyn Clock, now: u64) -> Vec<u8> {
+    let Some(item) = item else {
+        return restore_name(&local_date(clock, now)).into_bytes();
+    };
+    match item.records.iter().find(|r| r.kind == KIND_NAME) {
+        None => restore_name(&local_date(clock, item.saved_at)).into_bytes(),
+        Some(r) => match std::str::from_utf8(&r.data).ok().and_then(started_of) {
+            Some(date) => restore_name(date).into_bytes(),
+            None => r.data.clone(),
+        },
+    }
+}
+
+/// One row, from the item's step `n` (a draft's) and the name shown.
+fn row_of(
+    item: &Item,
+    name: String,
+    kind: &'static str,
+    step: Option<String>,
+    clock: &dyn Clock,
+) -> ItemRow {
+    ItemRow {
+        id: item.id,
+        name,
+        kind,
+        step,
+        last_saved: format!("Last saved {}", local_time(clock, item.saved_at)),
+        deletable: item.kind != ITEM_KIND_SETUP,
+    }
+}
+
+/// A Create draft's row, when it loads.
+fn create_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
+    let (draft, model) = loaded_draft(item)?;
+    let n = model.current_step();
+    let rail = model.rail();
+    let title = rail.get(usize::from(n).wrapping_sub(1))?.title;
+    Some(row_of(
+        item,
+        shown_name(item, &draft, clock),
+        "Create draft",
+        Some(format!("Step {n}: {title}")),
+        clock,
+    ))
+}
+
+/// A Restore draft's row, when it loads.
+fn restore_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
+    let mut model = RestoreModel::new();
+    if !model.from_draft(&item.records) {
+        return None;
+    }
+    let n = model.current_step();
+    let title = crate::restore::texts::STEP_TITLES.get(usize::from(n).wrapping_sub(1))?;
+    let name = name_record(item).unwrap_or_else(|| restore_name(&local_date(clock, item.saved_at)));
+    Some(row_of(
+        item,
+        name,
+        "Restore draft",
+        Some(format!("Step {n}: {title}")),
+        clock,
+    ))
+}
+
+/// A finished setup's row, when it loads: Open only, no step.
+fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
+    RestoreModel::new()
+        .from_setup(&item.records)
+        .then_some(())?;
+    let name = name_record(item).unwrap_or_else(|| "Finished setup".to_owned());
+    Some(row_of(item, name, "Finished setup", None, clock))
+}
+
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
     body.items
         .iter()
-        .filter_map(|item| {
-            let (draft, model) = loaded_draft(item)?;
-            let n = model.current_step();
-            let rail = model.rail();
-            let title = rail.get(usize::from(n).wrapping_sub(1))?.title;
-            Some(ItemRow {
-                id: item.id,
-                name: shown_name(item, &draft, clock),
-                kind: "Create draft",
-                step: Some(format!("Step {n}: {title}")),
-                last_saved: format!("Last saved {}", local_time(clock, item.saved_at)),
-                deletable: true,
-            })
+        .filter_map(|item| match item.kind {
+            ITEM_KIND_CREATE => create_row(item, clock),
+            ITEM_KIND_RESTORE => restore_row(item, clock),
+            ITEM_KIND_SETUP => setup_row(item, clock),
+            _ => None,
         })
         .collect()
 }
@@ -144,6 +220,26 @@ pub fn restore_name(started: &str) -> String {
 /// A finished setup's name: the first 8 characters of its set id.
 pub fn setup_name(set_id: &str) -> String {
     format!("Setup {}", set_id.chars().take(8).collect::<String>())
+}
+
+/// The records a Minted card makes of Create's work (SL-11), without the name:
+/// the card's strings one per line, its digest and the kit notes, all home tier
+/// 2; with the card's set id. `None` while Create shows no Minted card.
+pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
+    let card = create.minted()?;
+    let text = |kind, data: String| Record {
+        kind,
+        tier: 2,
+        data: data.into_bytes(),
+    };
+    Some((
+        card.set_id.clone(),
+        vec![
+            text(KIND_CARD_TEXT, card.strings.join("\n")),
+            text(KIND_CARD_DIGEST, card.digest.clone()),
+            text(KIND_KIT_NOTES, create.save_text()?),
+        ],
+    ))
 }
 
 /// A Create draft's entry, from its saved draft.

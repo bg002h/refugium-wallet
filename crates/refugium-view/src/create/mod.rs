@@ -638,6 +638,8 @@ pub struct CreateModel {
     open_details: BTreeSet<Disclosure>,
     /// The Mints that gave a card this session.
     mints_minted: u64,
+    /// The Mints that gave a card other than the one kept (SL-11's setup key).
+    cards_minted: u64,
 }
 
 impl Default for CreateModel {
@@ -744,6 +746,7 @@ impl CreateModel {
             job_text: None,
             open_details: BTreeSet::new(),
             mints_minted: 0,
+            cards_minted: 0,
         }
     }
 
@@ -3553,6 +3556,9 @@ impl CreateModel {
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
+                if same.is_none() {
+                    self.cards_minted += 1;
+                }
                 let saved = same.is_some_and(|m| m.saved);
                 // "Saved to" goes when a Mint gives another card.
                 let saved_path = same.and_then(|m| m.saved_path.clone());
@@ -4123,6 +4129,12 @@ impl CreateModel {
     /// to where the step opens when it moves (D24-E34 (9)).
     pub fn mints_minted(&self) -> u64 {
         self.mints_minted
+    }
+
+    /// The Mints that gave a card other than the one kept: a Mint again that
+    /// gives the same card is the same finished setup (SL-11, SL-E31).
+    pub fn cards_minted(&self) -> u64 {
+        self.cards_minted
     }
 
     /// "Save" (and, with `replace`, the replace question's "Replace").

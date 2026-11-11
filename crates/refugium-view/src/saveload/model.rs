@@ -8,18 +8,18 @@ use std::path::{Component, Path, PathBuf};
 use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
-use super::format::{KIND_CREATE_DRAFT, KIND_NAME, Password, Record};
+use super::format::{KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NAME, KIND_STEP, Password, Record};
 use super::items::{self, ItemRow};
+use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
-    T1, T2, T4, T5, T6, T6B, T7, T8, T8C, T9, T10, T11, T12, T13, T14, T15, T16, T17, T17B, T18,
-    T19, T20, T21, T22, T25, T26, T27, T28, fill,
+    T1, T2, T4, T5, T6, T6B, T7, T8, T8B, T8C, T8C_RESTORE, T9, T10, T11, T12, T13, T14, T15,
+    T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25,
+    T26, T27, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateModel};
+use crate::restore::RestoreModel;
 use crate::restore::scan_record::{ConfigOs, config_dir};
-
-/// The item kind of a Create draft (D-5).
-const ITEM_KIND_CREATE: u8 = 1;
 
 /// The save line under the header Save (SL-4).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,6 +34,8 @@ pub enum SaveLine {
     Failed(String),
     /// T20, filled.
     Changed(String),
+    /// T8b: the open item is the other screen's (SL-10).
+    OtherItem,
 }
 
 impl SaveLine {
@@ -42,6 +44,7 @@ impl SaveLine {
         match self {
             SaveLine::Nothing => None,
             SaveLine::NotSaved => Some(T1),
+            SaveLine::OtherItem => Some(T8B),
             SaveLine::On(t) | SaveLine::Failed(t) | SaveLine::Changed(t) => Some(t),
         }
     }
@@ -150,7 +153,12 @@ fn file_name_of(path: &Path) -> String {
 
 /// T17b naming the `.tmp` of the save file `path` (SL-E22).
 fn in_the_way(path: &Path) -> String {
-    fill(T17B, &[("path", &tmp_path(path).display().to_string())])
+    in_the_way_as(T17B, path)
+}
+
+/// `text` (T17b, or T17c for a Delete, SL-E28) naming the `.tmp` of the save file `path`.
+fn in_the_way_as(text: &str, path: &Path) -> String {
+    fill(text, &[("path", &tmp_path(path).display().to_string())])
 }
 
 fn with_error(text: &str, path: &Path, e: &io::Error) -> String {
@@ -175,7 +183,7 @@ pub fn synced_component(path: &str) -> Option<&str> {
         .find(|piece| names_sync_service(piece))
 }
 
-/// The folder names SL-12 and SL-E27 list, besides `OneDrive` followed by ` - `.
+/// The folder names SL-12 and SL-E27 list, besides the `OneDrive - ` and `OneDrive-` prefixes.
 const SYNC_SERVICES: [&str; 12] = [
     "Dropbox",
     "OneDrive",
@@ -192,20 +200,22 @@ const SYNC_SERVICES: [&str; 12] = [
 ];
 
 /// Whether `piece`, compared as it is and without ASCII case, is a listed name or begins
-/// `OneDrive - ` (SL-12, SL-E25, SL-E27).
+/// `OneDrive - ` or `OneDrive-` (SL-12, SL-E25, SL-E27, SL-E29).
 fn names_sync_service(piece: &str) -> bool {
-    const PREFIX: &[u8] = b"OneDrive - ";
+    const PREFIXES: [&[u8]; 2] = [b"OneDrive - ", b"OneDrive-"];
     SYNC_SERVICES.iter().any(|n| piece.eq_ignore_ascii_case(n))
-        || piece
-            .as_bytes()
-            .get(..PREFIX.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(PREFIX))
+        || PREFIXES.iter().any(|prefix| {
+            piece
+                .as_bytes()
+                .get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+        })
 }
 
 // ---- the weak-password warning (SL-13, SL-E26) ----------------------------------
 
 /// Whether `password`, as typed, is weak (SL-13): shorter than 12 Unicode scalar values, or a
-/// zxcvbn score below 3 with no user inputs.
+/// zxcvbn score below 3 with no user inputs (zxcvbn 3.1.1 scores the first 100 characters, SL-E30).
 pub fn weak_password(password: &str) -> bool {
     password.chars().count() < 12 || u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3
 }
@@ -221,6 +231,8 @@ pub struct SaveDialog {
     busy: bool,
     resolved: PathBuf,
     draft: Vec<u8>,
+    /// The screen whose work the first save stores.
+    shape: Shape,
 }
 
 impl SaveDialog {
@@ -234,6 +246,7 @@ impl SaveDialog {
             busy: false,
             resolved: PathBuf::new(),
             draft: Vec::new(),
+            shape: Shape::Create,
         }
     }
 
@@ -303,6 +316,34 @@ impl SaveDialog {
 
     /// Press "Save" with Create's draft: SL-4's checks 1 to 3 at once.
     pub fn press_save(&mut self, svc: &SaveServices, draft: Vec<u8>) -> Option<CreateJob> {
+        self.start(svc, First::Create(draft))
+    }
+
+    /// Press "Save" on Restore's screen: as [`SaveDialog::press_save`], the new
+    /// file's one item a Restore draft (SL-10).
+    pub fn press_save_restore(
+        &mut self,
+        svc: &SaveServices,
+        restore: &RestoreModel,
+    ) -> Option<CreateJob> {
+        self.start(svc, First::Restore(restore.to_draft()))
+    }
+
+    /// Press "Save" on Create's screen: a Minted card saves as a finished
+    /// setup (T24's Save, D-18), else as [`SaveDialog::press_save`].
+    pub fn press_save_create(
+        &mut self,
+        svc: &SaveServices,
+        create: &CreateModel,
+    ) -> Option<CreateJob> {
+        match setup_work(create) {
+            Some((set_id, key, records)) => self.start(svc, First::Setup(set_id, key, records)),
+            None => self.press_save(svc, create.to_draft()),
+        }
+    }
+
+    /// SL-4's checks 1 to 3 at once, then the job that stores `first`.
+    fn start(&mut self, svc: &SaveServices, first: First) -> Option<CreateJob> {
         if self.busy || names_no_file(&self.path) {
             return None;
         }
@@ -324,12 +365,16 @@ impl SaveDialog {
         self.message = Some(T7.to_owned());
         self.busy = true;
         self.resolved = path.clone();
-        self.draft = draft.clone();
+        (self.shape, self.draft) = match &first {
+            First::Create(draft) => (Shape::Create, draft.clone()),
+            First::Restore(records) => (Shape::Restore, records_bytes(records, true)),
+            First::Setup(_, key, _) => (Shape::SetupCreate, key.clone()),
+        };
         Some(CreateJob {
             svc: svc.clone(),
             path,
             password: Password::new(&self.password),
-            draft,
+            first,
         })
     }
 
@@ -344,7 +389,7 @@ impl SaveDialog {
         let text = match done {
             Ok(file) => {
                 let item = file.body().items.first().map(|i| i.id);
-                session.install(file, item, std::mem::take(&mut self.draft));
+                session.install(file, item, std::mem::take(&mut self.draft), self.shape);
                 self.message = None;
                 self.password.clear();
                 self.again.clear();
@@ -371,7 +416,18 @@ pub struct CreateJob {
     svc: SaveServices,
     path: PathBuf,
     password: Password,
-    draft: Vec<u8>,
+    first: First,
+}
+
+/// What a first save stores as the new file's one item.
+enum First {
+    /// A Create draft's bytes.
+    Create(Vec<u8>),
+    /// A Restore draft's records, without the name.
+    Restore(Vec<Record>),
+    /// A Minted card's finished setup: its set id, the key that stands for it
+    /// in the written state and its records, without the name.
+    Setup(String, Vec<u8>, Vec<Record>),
 }
 
 impl CreateJob {
@@ -385,14 +441,22 @@ impl CreateJob {
             }
         }
         let now = self.svc.clock.now_secs();
-        let name = items::name_to_write(None, &self.draft, self.svc.clock.as_ref(), now);
-        let made = OpenFile::create(
-            &self.svc,
-            &self.path,
-            self.password,
-            ITEM_KIND_CREATE,
-            draft_records(self.draft, name),
-        );
+        let clock = self.svc.clock.as_ref();
+        let (kind, records) = match self.first {
+            First::Create(draft) => {
+                let name = items::name_to_write(None, &draft, clock, now);
+                (ITEM_KIND_CREATE, draft_records(draft, name))
+            }
+            First::Restore(records) => {
+                let name = items::restore_name_to_write(None, clock, now);
+                (ITEM_KIND_RESTORE, with_name(records, name))
+            }
+            First::Setup(set_id, _, records) => (
+                ITEM_KIND_SETUP,
+                with_name(records, items::setup_name(&set_id).into_bytes()),
+            ),
+        };
+        let made = OpenFile::create(&self.svc, &self.path, self.password, kind, records);
         // SL-8: the new file is the last file; on this worker, not the event loop.
         if made.is_ok() {
             last::write(&self.svc, &self.path);
@@ -515,11 +579,34 @@ impl OpenDialog {
         })
     }
 
-    /// The job's result; `true` when the dialog closes.
+    /// The job's result; `true` when the dialog closes. A file whose one item is
+    /// Restore's is T14 here: only [`OpenDialog::finish_with`] loads those.
     pub fn finish(
         &mut self,
         done: Result<OpenFile, OpenError>,
         create: &mut CreateModel,
+        session: &mut SaveSession,
+    ) -> bool {
+        self.finish_into(done, create, None, session)
+    }
+
+    /// As [`OpenDialog::finish`], with Restore's model: a lone Restore draft or
+    /// finished setup loads into `restore` (SL-10).
+    pub fn finish_with(
+        &mut self,
+        done: Result<OpenFile, OpenError>,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+        session: &mut SaveSession,
+    ) -> bool {
+        self.finish_into(done, create, Some(restore), session)
+    }
+
+    fn finish_into(
+        &mut self,
+        done: Result<OpenFile, OpenError>,
+        create: &mut CreateModel,
+        restore: Option<&mut RestoreModel>,
         session: &mut SaveSession,
     ) -> bool {
         self.busy = false;
@@ -531,17 +618,17 @@ impl OpenDialog {
                     // T14: the file is dropped, so its lock is released.
                     [] => T14.to_owned(),
                     // One item opens directly (SL-9).
-                    [row] => match item_draft(&file, row.id) {
-                        Some(data) if create.from_draft(&data) => {
-                            session.install(file, Some(row.id), data);
+                    [row] => match load_item(&file, row.id, create, restore) {
+                        Some((shape, bytes)) => {
+                            session.install(file, Some(row.id), bytes, shape);
                             self.message = None;
                             return true;
                         }
-                        _ => T14.to_owned(),
+                        None => T14.to_owned(),
                     },
                     // Two or more: the list, Create untouched.
                     _ => {
-                        session.install(file, None, create.to_draft());
+                        session.install(file, None, create.to_draft(), Shape::Create);
                         session.list = Some(rows);
                         self.message = None;
                         return true;
@@ -584,12 +671,30 @@ impl OpenJob {
 
 // ---- the session -------------------------------------------------------------------
 
+/// What the open item holds, which decides what a save writes and which
+/// screen owns it (SL-10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    /// A Create draft.
+    Create,
+    /// A Restore draft.
+    Restore,
+    /// A finished setup shown on Restore: never written; an edit starts a new
+    /// Restore draft.
+    SetupRestore,
+    /// A finished setup Create made at Mint: never rewritten; a change that
+    /// clears the card starts a new Create draft item (SL-11).
+    SetupCreate,
+}
+
 /// The window's open file, its autosave state and the start screen's T8.
 pub struct SaveSession {
     /// The open file; `None` while a save job holds it.
     file: Option<OpenFile>,
     /// The open item; `None` while the list shows or after Close.
     item: Option<[u8; 16]>,
+    /// What the open item holds (`Create` while no item is open).
+    shape: Shape,
     file_name: String,
     running: bool,
     /// The draft the last successful save (or the open) wrote.
@@ -608,6 +713,10 @@ pub struct SaveSession {
     close_failed: bool,
     /// The draft of the last save that failed: autosave tries again only at the next change (SL-7).
     tried: Option<Vec<u8>>,
+    /// Create's Mint count at the last [`SaveSession::note_create`].
+    seen: u64,
+    /// T24 is offered: a Mint happened with no file open and was not answered.
+    mint_offer: bool,
 }
 
 impl Default for SaveSession {
@@ -622,6 +731,7 @@ impl SaveSession {
         SaveSession {
             file: None,
             item: None,
+            shape: Shape::Create,
             file_name: String::new(),
             running: false,
             last_written: None,
@@ -632,13 +742,17 @@ impl SaveSession {
             list_message: None,
             close_failed: false,
             tried: None,
+            seen: 0,
+            mint_offer: false,
         }
     }
 
     /// `file` becomes the open file; `item` is the item whose draft was
-    /// opened (`None`: the list shows) and `draft` what Create holds.
-    fn install(&mut self, file: OpenFile, item: Option<[u8; 16]>, draft: Vec<u8>) {
+    /// opened (`None`: the list shows), `shape` what it holds and `draft` the
+    /// bytes the screen that owns it compares against.
+    fn install(&mut self, file: OpenFile, item: Option<[u8; 16]>, draft: Vec<u8>, shape: Shape) {
         self.item = item;
+        self.shape = shape;
         self.file_name = file_name_of(file.path());
         self.file = Some(file);
         self.running = false;
@@ -650,6 +764,7 @@ impl SaveSession {
         self.list_message = None;
         self.close_failed = false;
         self.tried = None;
+        self.mint_offer = false;
     }
 
     /// Whether a file is open (true while a save runs).
@@ -662,12 +777,27 @@ impl SaveSession {
         self.item.is_some()
     }
 
-    /// The save line; `has_input` false ends the T20 latch.
+    /// The save line on Create's screen; `has_input` false ends the T20 latch.
     pub fn save_line(&mut self, has_input: bool) -> SaveLine {
+        self.save_line_for(false, has_input)
+    }
+
+    /// The save line on Create's screen (`restore` false) or Restore's: as
+    /// [`SaveSession::save_line`], T8b when the open item is the other screen's
+    /// and this one has input (SL-10); after a failed Close, its failure on
+    /// either screen (SL-9).
+    pub fn save_line_for(&mut self, restore: bool, has_input: bool) -> SaveLine {
         if !has_input {
             self.latch = None;
         }
         if self.is_open() {
+            if has_input
+                && self.item.is_some()
+                && self.item_on_restore() != restore
+                && !self.close_failed
+            {
+                return SaveLine::OtherItem;
+            }
             return match &self.last_error {
                 Some(t) => SaveLine::Failed(t.clone()),
                 None => SaveLine::On(fill(T2, &[("file name", &self.file_name)])),
@@ -681,6 +811,12 @@ impl SaveSession {
         } else {
             SaveLine::Nothing
         }
+    }
+
+    /// Whether the open item is Restore's: a Restore draft, or a finished setup
+    /// opened on Restore.
+    pub fn item_on_restore(&self) -> bool {
+        self.item.is_some() && matches!(self.shape, Shape::Restore | Shape::SetupRestore)
     }
 
     /// Whether `draft` is not yet written.
@@ -705,11 +841,187 @@ impl SaveSession {
             Some(item) => Action::Save(item),
             None => Action::Add,
         };
-        self.start(action, draft)
+        self.start(action, draft, Vec::new())
+    }
+
+    /// The save due on either screen, with the bytes it will leave as the
+    /// written state and the Restore records it writes (SL-9, SL-10): the open
+    /// item's own screen only; with no item open, Create's work first, then
+    /// Restore's, each as a new item.
+    fn pending(
+        &self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<(Action, Vec<u8>, Vec<Record>)> {
+        if !self.is_open() {
+            return None;
+        }
+        let differs = |bytes: &[u8]| self.last_written.as_deref() != Some(bytes);
+        // A Minted card: Create's work is a finished setup now (SL-11).
+        let setup = setup_work(create);
+        match (self.item, self.shape) {
+            (Some(id), Shape::Create) => {
+                if let Some((set_id, bytes, records)) = setup {
+                    return Some((Action::FinishCreate(id, set_id), bytes, records));
+                }
+                let draft = create.to_draft();
+                differs(&draft).then_some((Action::Save(id), draft, Vec::new()))
+            }
+            (Some(_), Shape::SetupCreate) => {
+                if let Some((set_id, bytes, records)) = setup {
+                    return differs(&bytes).then_some((Action::AddSetup(set_id), bytes, records));
+                }
+                // The card was cleared: the work after it is a new Create draft.
+                create
+                    .has_input()
+                    .then(|| (Action::Add, create.to_draft(), Vec::new()))
+            }
+            (Some(id), Shape::Restore) => {
+                let records = restore.to_draft();
+                let bytes = records_bytes(&records, true);
+                differs(&bytes).then_some((Action::SaveRestore(id), bytes, records))
+            }
+            (Some(_), Shape::SetupRestore) => {
+                let records = restore.to_draft();
+                differs(&records_bytes(&records, false)).then(|| {
+                    let bytes = records_bytes(&records, true);
+                    (Action::AddRestore, bytes, records)
+                })
+            }
+            (None, _) => {
+                if let Some((set_id, bytes, records)) = setup
+                    && differs(&bytes)
+                {
+                    return Some((Action::AddSetup(set_id), bytes, records));
+                }
+                let draft = create.to_draft();
+                if differs(&draft) {
+                    return Some((Action::Add, draft, Vec::new()));
+                }
+                restore.has_input().then(|| {
+                    let records = restore.to_draft();
+                    let bytes = records_bytes(&records, true);
+                    (Action::AddRestore, bytes, records)
+                })
+            }
+        }
+    }
+
+    /// Whether the autosave should save: either screen's work is due and is not
+    /// what the last failed save tried (SL-7).
+    pub fn autosave_due_with(&self, create: &CreateModel, restore: &RestoreModel) -> bool {
+        self.pending(create, restore)
+            .is_some_and(|(_, bytes, _)| self.tried.as_deref() != Some(&bytes[..]))
+    }
+
+    /// Whether a save is due on either screen (a failed one included).
+    pub fn is_due_with(&self, create: &CreateModel, restore: &RestoreModel) -> bool {
+        self.pending(create, restore).is_some()
+    }
+
+    /// Whether the last save failed: the save line holds its text.
+    pub fn save_failed(&self) -> bool {
+        self.last_error.is_some()
+    }
+
+    /// Start the save that is due on either screen; `None` when nothing is due,
+    /// no file is open or a save runs. With nothing due after a failed save of
+    /// a Restore draft (a finishing save included), it lets
+    /// [`SaveSession::begin_finish`] try the finishing save again (SL-7: the
+    /// next Save).
+    pub fn begin_save_with(
+        &mut self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<SaveJob> {
+        if self.running {
+            return None;
+        }
+        let Some((action, draft, records)) = self.pending(create, restore) else {
+            // SL-7: after a failed Restore save, a Save lets begin_finish try again.
+            if self.last_error.is_some() && self.shape == Shape::Restore {
+                self.tried = None;
+            }
+            return None;
+        };
+        self.start(action, draft, records)
+    }
+
+    /// Start the save that finishes the open Restore draft as a setup named for
+    /// `set_id` (SL-10), with `restore`'s inputs; `None` unless a Restore draft
+    /// is open and no save runs or failed with these inputs.
+    pub fn begin_finish(&mut self, restore: &RestoreModel, set_id: &str) -> Option<SaveJob> {
+        let (Some(id), Shape::Restore) = (self.item, self.shape) else {
+            return None;
+        };
+        let records = restore.to_draft();
+        let bytes = records_bytes(&records, false);
+        if self.running || self.tried.as_deref() == Some(&bytes[..]) {
+            return None;
+        }
+        self.start(Action::Finish(id, set_id.to_owned()), bytes, records)
+    }
+
+    /// Start the save that makes a Minted card a finished setup at once
+    /// (SL-11); `None` when none is due: no file is open, a save runs, the
+    /// card is already written, a Restore item is open (D-17: the Minted work
+    /// waits for Close) or the same save failed (SL-7: the next change tries
+    /// again).
+    pub fn begin_minted(
+        &mut self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<SaveJob> {
+        if self.running {
+            return None;
+        }
+        let (action, bytes, records) = self.pending(create, restore)?;
+        let setup = matches!(action, Action::FinishCreate(..) | Action::AddSetup(_));
+        if !setup || self.tried.as_deref() == Some(&bytes[..]) {
+            return None;
+        }
+        self.start(action, bytes, records)
+    }
+
+    /// T23, the warning above Mint, while no file is open (SL-11).
+    pub fn mint_warning(&self) -> Option<&'static str> {
+        (!self.is_open()).then_some(T23)
+    }
+
+    /// Note Create's Mint count after a redraw: a new Mint with no file open
+    /// offers T24 (SL-11).
+    pub fn note_create(&mut self, create: &CreateModel) {
+        let minted = create.mints_minted();
+        if minted != self.seen {
+            self.seen = minted;
+            self.mint_offer = create.minted().is_some() && !self.is_open();
+        }
+    }
+
+    /// T24, while it is offered (SL-11).
+    pub fn mint_question(&self, create: &CreateModel) -> Option<&'static str> {
+        (self.mint_offer && !self.is_open() && create.minted().is_some()).then_some(T24)
+    }
+
+    /// T24's Not now: the question closes; the close question stays armed.
+    pub fn mint_not_now(&mut self) {
+        self.mint_offer = false;
+    }
+
+    /// Whether the open file holds `create`'s Minted card as a finished setup:
+    /// nothing failed and the open item last wrote this card (its key, kit notes
+    /// left out: they may be an earlier Mint's, SL-E31).
+    fn card_held(&self, create: &CreateModel) -> bool {
+        self.is_open()
+            && self.last_error.is_none()
+            && self.item.is_some()
+            && self.shape == Shape::SetupCreate
+            && setup_work(create)
+                .is_some_and(|(_, key, _)| self.last_written.as_deref() == Some(&key[..]))
     }
 
     /// Hand the open file to a job doing `action`.
-    fn start(&mut self, action: Action, draft: Vec<u8>) -> Option<SaveJob> {
+    fn start(&mut self, action: Action, draft: Vec<u8>, records: Vec<Record>) -> Option<SaveJob> {
         let file = self.file.take()?;
         self.running = true;
         self.close_failed = false;
@@ -717,6 +1029,7 @@ impl SaveSession {
             file,
             action,
             draft,
+            records,
         })
     }
 
@@ -731,6 +1044,7 @@ impl SaveSession {
         self.running = false;
         self.close_failed = false;
         let path = file.path().to_path_buf();
+        let shape = action.shape(self.shape);
         let deleting = matches!(action, Action::Delete(_));
         let failure = match result {
             Ok(id) => {
@@ -739,6 +1053,7 @@ impl SaveSession {
                     self.list_message = None;
                 } else {
                     self.item = Some(id);
+                    self.shape = shape;
                     self.last_written = Some(draft);
                     self.last_error = None;
                     self.tried = None;
@@ -749,12 +1064,14 @@ impl SaveSession {
             Err(SaveError::Changed) => {
                 file.close();
                 drop(file);
-                let text = fill(T20, &[("file name", &file_name_of(&path))]);
+                // SL-E28: a Delete's text asks for a Delete, not a save.
+                let changed = if deleting { T20B } else { T20 };
+                let text = fill(changed, &[("file name", &file_name_of(&path))]);
                 self.item = None;
                 self.last_error = None;
                 self.last_written = None;
                 if deleting {
-                    // SL-E24a: the list closes; T20 shows on the start screen.
+                    // SL-E24a: the list closes; T20b shows on the start screen.
                     self.list = None;
                     self.list_message = Some(text);
                 } else {
@@ -765,7 +1082,9 @@ impl SaveSession {
             Err(SaveError::Full) => T21.to_owned(),
             Err(SaveError::Read(e)) => with_error(T18, &path, &e),
             Err(SaveError::Write(e)) => with_error(T17, &path, &e),
-            Err(SaveError::TmpInTheWay(_)) => in_the_way(&path),
+            Err(SaveError::TmpInTheWay(_)) => {
+                in_the_way_as(if deleting { T17C } else { T17B }, &path)
+            }
         };
         if deleting {
             self.list_message = Some(failure);
@@ -783,6 +1102,7 @@ impl SaveSession {
         }
         self.running = false;
         self.item = None;
+        self.shape = Shape::Create;
         self.last_written = None;
         self.last_error = None;
         self.list = None;
@@ -795,16 +1115,30 @@ impl SaveSession {
     /// Create has input), or, with a file open and nothing else open, the
     /// file's list in [`SaveSession::list`] (no password asked).
     pub fn press_open(&mut self, svc: &SaveServices, create: &CreateModel) -> Option<OpenDialog> {
+        self.press_open_with(svc, create, &RestoreModel::new())
+    }
+
+    /// As [`SaveSession::press_open`], Restore's input counting too (SL-10):
+    /// T8c in its Restore form when the open item is Restore's, or Restore's
+    /// input is all there is.
+    pub fn press_open_with(
+        &mut self,
+        svc: &SaveServices,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<OpenDialog> {
         if !self.is_open() {
-            if create.has_input() {
+            if create.has_input() || restore.has_input() {
                 self.refusal = Some(T8);
                 return None;
             }
             self.refusal = None;
             return Some(OpenDialog::new(svc));
         }
-        if self.item.is_some() || create.has_input() {
-            self.refusal = Some(T8C);
+        if self.item.is_some() || create.has_input() || restore.has_input() {
+            let restore_form =
+                self.item_on_restore() || (self.item.is_none() && !create.has_input());
+            self.refusal = Some(if restore_form { T8C_RESTORE } else { T8C });
             return None;
         }
         self.refusal = None;
@@ -840,20 +1174,40 @@ impl SaveSession {
     }
 
     /// The list's Open on row `index`: `true` when that item's draft is in
-    /// Create, its item open and the list gone.
+    /// Create, its item open and the list gone. A Restore row is refused here.
     pub fn open_item(&mut self, index: usize, create: &mut CreateModel) -> bool {
-        let Some(row) = self.list.as_ref().and_then(|l| l.get(index)) else {
+        self.open_row(index, create, None)
+    }
+
+    /// As [`SaveSession::open_item`], a Restore draft or finished setup loading
+    /// into `restore` (SL-10).
+    pub fn open_item_with(
+        &mut self,
+        index: usize,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> bool {
+        self.open_row(index, create, Some(restore))
+    }
+
+    fn open_row(
+        &mut self,
+        index: usize,
+        create: &mut CreateModel,
+        restore: Option<&mut RestoreModel>,
+    ) -> bool {
+        let Some(id) = self.list.as_ref().and_then(|l| l.get(index)).map(|r| r.id) else {
             return false;
         };
-        let id = row.id;
-        let Some(data) = self.file.as_ref().and_then(|f| item_draft(f, id)) else {
+        let Some(file) = self.file.as_ref() else {
             return false;
         };
-        if !create.from_draft(&data) {
+        let Some((shape, bytes)) = load_item(file, id, create, restore) else {
             return false;
-        }
+        };
         self.item = Some(id);
-        self.last_written = Some(data);
+        self.shape = shape;
+        self.last_written = Some(bytes);
         self.last_error = None;
         self.list = None;
         self.list_message = None;
@@ -881,7 +1235,7 @@ impl SaveSession {
             return None;
         }
         let id = row.id;
-        self.start(Action::Delete(id), Vec::new())
+        self.start(Action::Delete(id), Vec::new(), Vec::new())
     }
 
     /// The list's Go back: as [`SaveSession::close`].
@@ -892,23 +1246,27 @@ impl SaveSession {
         self.close();
     }
 
-    /// The header Close: nothing due, the item ends and Create is a fresh
+    /// The header Close: nothing due, the item ends and its screen is a fresh
     /// start; else the save to run first (the caller first ends a running
     /// save, as for [`SaveSession::close`]).
     pub fn press_close(&mut self, create: &mut CreateModel) -> Closing {
-        let draft = create.to_draft();
-        if self.is_due(&draft)
-            && let Some(job) = self.start(
-                match self.item {
-                    Some(item) => Action::Save(item),
-                    None => Action::Add,
-                },
-                draft,
-            )
+        self.press_close_with(create, &mut RestoreModel::new())
+    }
+
+    /// As [`SaveSession::press_close`], with Restore's model: the screen that
+    /// owns the open item starts afresh; the other screen's input becomes a new
+    /// item of the file at once (SL-10, D-17).
+    pub fn press_close_with(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> Closing {
+        if let Some((action, draft, records)) = self.pending(create, restore)
+            && let Some(job) = self.start(action, draft, records)
         {
             return Closing::Save(job);
         }
-        self.end_item(create);
+        self.end_item(create, restore);
         Closing::Ended
     }
 
@@ -916,17 +1274,27 @@ impl SaveSession {
     /// when it failed (the save line holds the failure, Create is unchanged and
     /// [`SaveSession::close_failed`] is true).
     pub fn finish_close(&mut self, done: SaveDone, create: &mut CreateModel) -> bool {
+        self.finish_close_with(done, create, &mut RestoreModel::new())
+    }
+
+    /// As [`SaveSession::finish_close`], with Restore's model.
+    pub fn finish_close_with(
+        &mut self,
+        done: SaveDone,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> bool {
         let wrote = done.result.is_ok();
         self.finish_save(done);
         if !wrote {
             self.close_failed = self.file.is_some();
             return false;
         }
-        if self.is_due(&create.to_draft()) {
-            // Create changed while the save ran: the caller runs Close again.
+        if self.pending(create, restore).is_some() {
+            // The screen changed while the save ran: the caller runs Close again.
             return false;
         }
-        self.end_item(create);
+        self.end_item(create, restore);
         true
     }
 
@@ -938,17 +1306,32 @@ impl SaveSession {
     /// "Close without saving": the item ends as for Close, nothing is written,
     /// the file and its lock stay.
     pub fn close_without_saving(&mut self, create: &mut CreateModel) {
+        self.close_without_saving_with(create, &mut RestoreModel::new());
+    }
+
+    /// As [`SaveSession::close_without_saving`], with Restore's model.
+    pub fn close_without_saving_with(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) {
         if !self.close_failed || self.running {
             return;
         }
-        self.end_item(create);
+        self.end_item(create, restore);
     }
 
-    /// The open item ends: Create is a fresh start, which the file holds.
-    fn end_item(&mut self, create: &mut CreateModel) {
-        *create = CreateModel::new();
+    /// The open item ends: its screen is a fresh start, which the file holds.
+    /// The other screen's work, if any, is now due as a new item.
+    fn end_item(&mut self, create: &mut CreateModel, restore: &mut RestoreModel) {
+        if self.item_on_restore() {
+            restore.clear();
+        } else {
+            *create = CreateModel::new();
+        }
         self.item = None;
-        self.last_written = Some(create.to_draft());
+        self.shape = Shape::Create;
+        self.last_written = Some(CreateModel::new().to_draft());
         self.last_error = None;
         self.close_failed = false;
         self.tried = None;
@@ -959,17 +1342,30 @@ impl SaveSession {
 /// size gap between the variants costs nothing.
 #[allow(clippy::large_enum_variant)]
 pub enum Closing {
-    /// Nothing was due: the item ended and Create is fresh.
+    /// Nothing was due: the item ended and its screen is fresh.
     Ended,
     /// A save is due: run it, then [`SaveSession::finish_close`].
     Save(SaveJob),
 }
 
-/// T28 before Close ends Create (phases 3 and 4), else `None`: a file is open
-/// and Create shows a Minted card not saved as a text file. The open file
-/// holds no kit notes before phase 5.
-pub fn close_card_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str> {
-    (session.is_open() && create.needs_close_question()).then_some(T28)
+/// Create's Minted card as a finished setup's work: the set id, the key that
+/// stands for it in the written state and the records without the name. The key
+/// is the bytes of the records other than the kit notes and the count of Mints
+/// that gave a new card, so a later Mint after a change that cleared the card is
+/// new work (SL-11: a second finished setup), and a Mint again that gives the
+/// same card is not, though its kit notes name a later tip (SL-E31: the setup
+/// keeps the notes of the Mint that wrote it).
+fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
+    let (set_id, records) = items::setup_records(create)?;
+    // The kit notes carry the tip of the Mint that printed them: not part of the key (SL-E31).
+    let card: Vec<Record> = records
+        .iter()
+        .filter(|r| r.kind != KIND_KIT_NOTES)
+        .cloned()
+        .collect();
+    let mut key = records_bytes(&card, false);
+    key.extend_from_slice(&create.cards_minted().to_le_bytes());
+    Some((set_id, key, records))
 }
 
 /// `item`'s Create draft in `file`'s body.
@@ -1000,6 +1396,66 @@ fn draft_records(draft: Vec<u8>, name: Vec<u8>) -> Vec<Record> {
     ]
 }
 
+/// Load item `id` of `file` into the screen that owns its kind (a Restore kind
+/// needs `restore`): the shape it opens as and the bytes that screen compares
+/// against later; `None` (T14) when it does not load.
+fn load_item(
+    file: &OpenFile,
+    id: [u8; 16],
+    create: &mut CreateModel,
+    restore: Option<&mut RestoreModel>,
+) -> Option<(Shape, Vec<u8>)> {
+    let item = file.body().items.iter().find(|i| i.id == id)?;
+    match item.kind {
+        ITEM_KIND_CREATE => {
+            let data = item_draft(file, id)?;
+            create.from_draft(&data).then_some((Shape::Create, data))
+        }
+        ITEM_KIND_RESTORE => {
+            let restore = restore?;
+            restore
+                .from_draft(&item.records)
+                .then(|| (Shape::Restore, records_bytes(&restore.to_draft(), true)))
+        }
+        ITEM_KIND_SETUP => {
+            let restore = restore?;
+            restore.from_setup(&item.records).then(|| {
+                (
+                    Shape::SetupRestore,
+                    records_bytes(&restore.to_draft(), false),
+                )
+            })
+        }
+        _ => None,
+    }
+}
+
+/// `records` as bytes, to compare what Restore holds with what the file does;
+/// the step record only when `with_step`.
+fn records_bytes(records: &[Record], with_step: bool) -> Vec<u8> {
+    let mut out = Vec::new();
+    for r in records.iter().filter(|r| with_step || r.kind != KIND_STEP) {
+        out.extend_from_slice(&r.kind.to_le_bytes());
+        out.extend_from_slice(
+            &u32::try_from(r.data.len())
+                .unwrap_or(u32::MAX)
+                .to_le_bytes(),
+        );
+        out.extend_from_slice(&r.data);
+    }
+    out
+}
+
+/// `records` followed by the name record (tier 1).
+fn with_name(mut records: Vec<Record>, name: Vec<u8>) -> Vec<Record> {
+    records.push(Record {
+        kind: KIND_NAME,
+        tier: 1,
+        data: name,
+    });
+    records
+}
+
 /// What a [`SaveJob`] does to the file.
 enum Action {
     /// Rewrite the open item's draft and name.
@@ -1008,6 +1464,31 @@ enum Action {
     Add,
     /// Remove an item and every record it holds.
     Delete([u8; 16]),
+    /// Rewrite the open Restore draft's records and name.
+    SaveRestore([u8; 16]),
+    /// Append a new Restore draft.
+    AddRestore,
+    /// The open Restore draft becomes a finished setup named for this set id.
+    Finish([u8; 16], String),
+    /// The open Create draft becomes a finished setup, named for this set id,
+    /// at Mint (SL-11).
+    FinishCreate([u8; 16], String),
+    /// Append a finished setup, named for this set id, made at Mint.
+    AddSetup(String),
+}
+
+impl Action {
+    /// What the open item holds once this action has written; `current` for a
+    /// Delete.
+    fn shape(&self, current: Shape) -> Shape {
+        match self {
+            Action::Save(_) | Action::Add => Shape::Create,
+            Action::SaveRestore(_) | Action::AddRestore => Shape::Restore,
+            Action::Finish(..) => Shape::SetupRestore,
+            Action::FinishCreate(..) | Action::AddSetup(_) => Shape::SetupCreate,
+            Action::Delete(_) => current,
+        }
+    }
 }
 
 /// A later save, for a worker thread; it holds the open file while it runs.
@@ -1015,6 +1496,8 @@ pub struct SaveJob {
     file: OpenFile,
     action: Action,
     draft: Vec<u8>,
+    /// Restore's records for a Restore action; empty otherwise.
+    records: Vec<Record>,
 }
 
 impl SaveJob {
@@ -1024,6 +1507,7 @@ impl SaveJob {
             mut file,
             action,
             draft,
+            records,
         } = self;
         let now = file.clock().now_secs();
         let result = match &action {
@@ -1038,6 +1522,24 @@ impl SaveJob {
                 file.add_item(ITEM_KIND_CREATE, &draft_records(draft.clone(), name))
             }
             Action::Delete(item) => file.delete_item(*item).map(|()| *item),
+            Action::SaveRestore(item) => {
+                let held = file.body().items.iter().find(|i| i.id == *item);
+                let name = items::restore_name_to_write(held, file.clock(), now);
+                file.save(*item, &with_name(records, name)).map(|()| *item)
+            }
+            Action::AddRestore => {
+                let name = items::restore_name_to_write(None, file.clock(), now);
+                file.add_item(ITEM_KIND_RESTORE, &with_name(records, name))
+            }
+            Action::Finish(item, set_id) | Action::FinishCreate(item, set_id) => {
+                let name = items::setup_name(set_id).into_bytes();
+                file.convert(*item, ITEM_KIND_SETUP, &with_name(records, name))
+                    .map(|()| *item)
+            }
+            Action::AddSetup(set_id) => {
+                let name = items::setup_name(set_id).into_bytes();
+                file.add_item(ITEM_KIND_SETUP, &with_name(records, name))
+            }
         };
         SaveDone {
             file,
@@ -1060,13 +1562,32 @@ pub struct SaveDone {
 /// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The
 /// caller first writes any due save.
 pub fn close_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str> {
-    let work = create.has_input() && (!session.is_open() || session.last_error.is_some());
-    let card = create.needs_close_question();
-    match (work, card) {
-        (true, true) => Some(T16),
-        (true, false) => Some(T15),
-        (false, true) => Some(CLOSE_QUESTION),
-        (false, false) => None,
+    close_question_with(create, &RestoreModel::new(), session)
+}
+
+/// As [`close_question`], Restore's work counting too (SL-10): T15 or T16 in
+/// Restore's form when only Restore's work is unsaved. With both screens' work
+/// unsaved the Create form asks.
+pub fn close_question_with(
+    create: &CreateModel,
+    restore: &RestoreModel,
+    session: &SaveSession,
+) -> Option<&'static str> {
+    // Work is unsaved when no file holds it, a save failed, or the open item is
+    // the other screen's.
+    let held_open = session.is_open() && session.last_error.is_none();
+    let create_work =
+        create.has_input() && (!held_open || (session.item.is_some() && session.item_on_restore()));
+    let restore_work = restore.has_input() && (!held_open || !session.item_on_restore());
+    // A Minted card the open file holds with its kit notes counts as saved.
+    let card = create.needs_close_question() && !session.card_held(create);
+    match (create_work, restore_work, card) {
+        (true, _, true) => Some(T16),
+        (true, _, false) => Some(T15),
+        (false, true, true) => Some(T16_RESTORE),
+        (false, true, false) => Some(T15_RESTORE),
+        (false, false, true) => Some(CLOSE_QUESTION),
+        (false, false, false) => None,
     }
 }
 
