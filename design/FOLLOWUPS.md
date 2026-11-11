@@ -5039,6 +5039,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/whole-diff-saveload-p2.md (N-1)
 - Owed: N-1 last.rs:23 `last::read` reads the whole settings file on the UI thread in `OpenDialog::new`; a FIFO or huge file at `<app-data>/last-save-path` stalls "Open saved work". Possible fix: read only a regular file, bounded prefix.
 
+## saveload-hidden-tiers-v1
+- Tier: product (save-file hidden tiers)
+- Status: open (v1.0 MUST-HAVE; Brian 2026-11-10)
+- Owning phase: v1.0 release gate (not yet placed in a build phase; the architect places it before v1.0 ship prep)
+- Source: Brian 2026-11-10, answering whether hidden tiers are v1.0 or later: "V1.0 must/have unless we decide later to defer it to a later version. I want to be forced to think about this again."
+- Owed: hidden tiers for save files: a second, deniable password that opens one of the 48 hidden slots the v0 format already reserves (design/SPEC_gui_save_load_v0.md "What v0 does not do": no hidden tiers, no second password; layout, derived slot index and record home tiers already in place). v1.0 does not ship without this. Only Brian's explicit decision defers it to a later version; never close or defer it by scope trimming or by default.
+
+## plan-a5-split-dependents
+- Tier: plan erratum (IMPLEMENTATION_PLAN_mr_gui_v1.md)
+- Status: open
+- Owning phase: A5b (apply when A5b is scheduled; the architect confirms the two readings below)
+- Source: coordinator check 2026-11-10 of design/SPEC_gui_save_load_v0.md SL-E3/SL-E4, which split plan A5 into A5a and A5b but rewrote only A5's own paragraph (L1598) and its dependency row (L4541-L4542).
+- Owed: references to plain "A5" still stand at design/IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main L1588 and L1592 (A4's pending-broadcast record "into the encrypted profile file (A5)"; "Depends: M0b, A1, A5"), L2816, L2824-L2826 (U1's "zeroizing buffer from A5", "Depends: G, A5, A8, M0f, A1", "typed secret text lives in A5's locked arena"), the dependency rows L4540 "| A4 | M0b, A1, A5 |" and L4560 "| U1 | G, A5, A8, M0f, A1 |", and the review-trace rows L4803 and L4907. Readings from the step texts: A4 needs A5a (the container; the record is a txid, not a secret); U1 needs A5b (the locked arena and zeroizing buffer). So U1's Done-when cannot pass until A5b exists, though A5b is described as "due when a secret first enters the file". Rewrite each reference to A5a or A5b, and order A5b no later than U1's close.
+
 ## saveload-xfeature-wd-m1
 - Tier: save/load rw#97 xfeature whole-diff (Minor, unfixed)
 - Status: deferred-minor
