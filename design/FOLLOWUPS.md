@@ -5599,3 +5599,38 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: saveload-errata-fold
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-directfix-saveload-pins.md` (N-1)
 - Owed: the two GUI rows keep `delay_ms` at 400 for the whole close; correct and intended (it catches hide-before-second-save); a one-line comment would stop a later tidy-up from resetting it.
+
+## gui-consent-untick-row
+- Tier: GUI Replace consent rw#107 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: ownerless (Minor batch)
+- Source: whole-diff review of PR #107 (coordinator `agent-reports/whole-diff-xr-gui-replace-consent.md` M-1)
+- Owed: `create_round.rs:~436`: no row unticks a ticked consent (P6 passes); the guarantee "unticking takes it back" is unpinned. Add a second invoke of the tick after Minted and assert `consent_ticked` false / no new job.
+
+## gui-consent-tick-two-offers-row
+- Tier: GUI Replace consent rw#107 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: ownerless (Minor batch)
+- Source: whole-diff review of PR #107 (coordinator `agent-reports/whole-diff-xr-gui-replace-consent.md` M-2)
+- Owed: the tick row has one offer, so the label match cannot be told from "first offer" (P7). A row with a flag consent offered beside hot/cold (Advanced) would pin the mapping.
+
+## gui-replace-asked-not-cleared
+- Tier: GUI Replace consent rw#107 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: ownerless (Minor batch)
+- Source: whole-diff review of PR #107 (coordinator `agent-reports/whole-diff-xr-gui-replace-consent.md` M-3)
+- Owed: `asked` is not cleared by Go back, `open_save`, `open_kit_save`, and the Rust `on_replace` is not gated on `ask_replace`; unreachable from the UI (the Replace button is drawn only under `save-ask-replace`, and `open_*` clear it), so no write results. Clearing `asked` there would make it hold by construction.
+
+## gui-replace-question-follows-live-field
+- Tier: GUI Replace consent rw#107 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: ownerless (Minor batch)
+- Source: whole-diff review of PR #107 (coordinator `agent-reports/whole-diff-xr-gui-replace-consent.md` M-4)
+- Owed: `create_round.rs:2161`, `balance_round.rs:667`: the question text is built from the LIVE field at each refresh while Replace now compares to `asked`. After an edit plus any refresh the screen reads "exists at B. Replace it?" and the first Replace press does nothing visible (re-asks, same text); the second writes. Fails closed, no loss. Better: build the question from `asked` (the path Replace will write) so the screen and the button agree.
+
+## gui-kit-notes-replace-row
+- Tier: GUI Replace consent rw#107 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: ownerless (Minor batch)
+- Source: whole-diff review of PR #107 (coordinator `agent-reports/whole-diff-xr-gui-replace-consent.md` M-5)
+- Owed: the kit-notes dialog (`SaveTarget::Kit`) has no row of its own; it shares `create_round::save` with the whole-card row, so it is covered by construction, but a plant in only the `Kit` arm is not exercised.
