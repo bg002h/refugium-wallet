@@ -32,3 +32,20 @@ Not run: `scripts/ci-fetch.sh` (needs the read token; the dependencies were alre
 None. No STOP point arose.
 
 Critical 0, Important 0, Minor 0.
+
+## Fold of whole-diff I-1
+Commits: a8dcd41 (test rows: I-1 assertions appended to the Create and Send Replace rows; N-1 comment fixes), eacc1ea (five Minors M-1..M-5 filed in design/FOLLOWUPS.md as deferred-minor). Test rows and FOLLOWUPS only.
+
+Step 2, on the head (`-E 'test(/replace_writes_only_the_file_asked$/) | test(hot_cold_tick_on_screen_mints)'`):
+`Summary 3 tests run: 3 passed, 346 skipped`
+With plant P1 (`let replace = false && replace && ...` in create_round.rs and balance_round.rs, scratch, restored by `git checkout --`):
+`Summary 3 tests run: 1 passed, 2 failed, 346 skipped` (both Replace rows FAIL)
+
+Gate (logs in /scratch/cache/xr-gui-replace-consent-fold-logs):
+- cargo fmt --check: pass
+- clippy workspace all-targets, and mr-gui --features sitting all-targets, -D warnings: pass
+- nextest mr-gui --features sitting --all-targets: `Summary 334 tests run: 334 passed (4 slow), 15 skipped`
+- xvfb-tests.sh in .#xvfb: `Summary 9 tests run: 9 passed, 0 skipped`
+No test was killed by a timeout.
+
+STOPs: none.
