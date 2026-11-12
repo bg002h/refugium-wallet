@@ -13,3 +13,5 @@ Commits after the merge: RED bcebfef (blocks R-a, R-b), GREEN aa7aa0b (D-a, D-a2
 
 ## STOPs
 None. Every block applied after the merge (line offsets only).
+
+PR: #111 (draft). Pushed head before this line: 84f4d9fda014efd0ee0011101fc6e2d6817642dc.
