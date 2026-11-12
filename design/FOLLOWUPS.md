@@ -5604,5 +5604,5 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: review r1 M-b of FIX_xr_send_change_refuge (Minor, unfixed)
 - Status: deferred-minor
 - Owning phase: Receive track (SPEC_receive_refuges_epochs)
-- Source: review r1 M-b of FIX_xr_send_change_refuge
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-change-r1.md` (M-b)
 - Owed: When mr's export lists no member (0, 0) of the From member's shape while it lists shape 0's, Send and Receive stop at No member (0, 0) with the text 'mr listed no receive descriptor for member (0, 0)', which names no shape and is untrue of shape 0. Name the shape in the No member (0, 0) and No unused texts.
