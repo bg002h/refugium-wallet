@@ -5606,3 +5606,31 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Receive track (SPEC_receive_refuges_epochs)
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-change-r1.md` (M-b)
 - Owed: When mr's export lists no member (0, 0) of the From member's shape while it lists shape 0's, Send and Receive stop at No member (0, 0) with the text 'mr listed no receive descriptor for member (0, 0)', which names no shape and is untrue of shape 0. Name the shape in the No member (0, 0) and No unused texts.
+
+## xr-send-change-s2-m1-change-index-unpinned
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (M-1)
+- Owed: P13: the `index` field of `change_request` can be pinned to 0 and every send row still passes (the rows' mr stub and the regtest row both use index 0; only a used change index would show it). Pre-existing line, not in this diff; fails closed on a real Core (mr's index-0 address would differ from Core's, giving "Addresses disagree"). A row with `script_change(&sc, 1)` asserting the recorded request's `index == 1` would kill it.
+
+## xr-send-change-s2-m2-change-filter-unpinned
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (M-2)
+- Owed: P15: dropping `.filter(|w| w.change)` survives; a receive descriptor right after member (0, 0)'s receive would be taken as change. Pre-existing; fails closed (mr, asked for `change: true`, disagrees with Core). No row has an export with no change descriptor after R.
+
+## xr-send-change-s2-m3-change-step-order-unpinned
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (M-3)
+- Owed: P20: the position of the change step relative to ListUnspent is pinned by no row; only affects which stop wins when both No member and the sum-short apply. Pre-existing.
+
+## xr-send-change-s2-n1-regtest-row-skips-without-core
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (N-1)
+- Owed: Regtest row passes as "skipped" if run with `--run-ignored` without RW_BITCOIN_BIN and without RW_REQUIRE_BITCOIND (existing pattern in regtest_support).
