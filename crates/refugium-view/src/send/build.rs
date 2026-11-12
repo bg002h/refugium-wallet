@@ -34,10 +34,13 @@ pub struct BuildCall {
     pub(crate) wallet: String,
     /// The From member's descriptors (its receive and change chains).
     pub(crate) from: Vec<String>,
-    /// Member (0, 0)'s receive descriptor R and the change descriptor
-    /// after it (PMD-7b: `None` without R).
+    /// The change descriptor right after member (0, 0)'s receive descriptor
+    /// of the From member's shape (PMD-7b: `None` without that receive
+    /// descriptor).
     pub(crate) change: Option<WatchDescriptor>,
     pub(crate) has_r: bool,
+    /// The From member's shape k, when it is not shape 0 (mr's default).
+    pub(crate) shape: Option<usize>,
     pub(crate) inputs: Inputs,
     /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
     pub(crate) pay_to: String,
@@ -92,8 +95,8 @@ pub(crate) enum Outcome {
     PayToInvalid,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
     SumShort(u64),
-    /// PMD-7b: no member (0, 0) receive descriptor (or no change
-    /// descriptor after it).
+    /// PMD-7b: no member (0, 0) receive descriptor of the From member's
+    /// shape (or no change descriptor after it).
     NoMember,
     /// Every change index 0 to 999 has received a payment.
     NoUnused,
@@ -146,13 +149,20 @@ fn list(o: &Obj, k: &str) -> Option<Vec<Obj>> {
 }
 
 /// Receive's item 3 for the change: the card, keys and seat checks of
-/// §12.1, `epoch` 0, `slot` 0, `index` `i`, `change` true and Build's tip;
-/// every other field at its default.
-fn change_request(inputs: &Inputs, index: u32, tip: Tip) -> Option<AddressRequest> {
+/// §12.1, `epoch` 0, `slot` 0, the From member's `shape` k (`None` for
+/// shape 0), `index` `i`, `change` true and Build's tip; every other field
+/// at its default.
+fn change_request(
+    inputs: &Inputs,
+    shape: Option<usize>,
+    index: u32,
+    tip: Tip,
+) -> Option<AddressRequest> {
     Some(AddressRequest {
         card: inputs.card.clone(),
         epoch: 0,
         slot: 0,
+        shape,
         index,
         keys: inputs.keys(),
         seat_checks: inputs.seat_checks(),
@@ -203,8 +213,8 @@ fn change_address(
         }
     }
     let (index, core_address) = found.ok_or(Stop::Outcome(Outcome::NoUnused))?;
-    let req =
-        change_request(&call.inputs, index, tip).ok_or(unreadable(Method::GetBlockchainInfo))?;
+    let req = change_request(&call.inputs, call.shape, index, tip)
+        .ok_or(unreadable(Method::GetBlockchainInfo))?;
     let mut io = ScriptedIo::new("");
     let o = api.address(req, mr_network(call.ticket.network()), &mut io);
     let shown = Shown::of(&o, &io);

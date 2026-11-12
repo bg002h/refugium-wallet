@@ -6125,10 +6125,16 @@ classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, a
 to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are
 editable again and Build stays enabled.
 
-**Change address.** As Receive's steps 1 to 4 on member (0, 0)'s change descriptor
-(the `WatchDescriptor` right after R, `change` true), with `api::address` given
-`change` true and Build's tip (its first call; no second tip read); an "Addresses disagree" or a refusal there stops Send with that state
-(*pending* MD23-15).
+**Change address.** As Receive's steps 1 to 4 on the change descriptor of
+member (0, 0) of the From member's own shape: the `WatchDescriptor` right after
+the first one (export order) whose `change` is false, whose label begins
+`member (0, 0) ` and whose label's last `; ` part is `shape k (id
+...)` with the same k as the last part of the From member's label (a From member whose label
+does not end in a `shape k (id ...)` part has no such descriptor: Receive's step 1, No member
+(0, 0)); with `api::address` given `change` true, `shape` k when k is not 0,
+and Build's tip (its first call; no second tip read); an "Addresses disagree" or a refusal there stops Send with that state
+(*pending* MD23-15). On a card with one shape that descriptor is the one right after R.
+Change never leaves the From member's shape (its refuge).
 
 **The call** (named arguments, as Bitcoin Core 31.1's `walletcreatefundedpsbt` help
 gives them), on wallet N:
@@ -6374,7 +6380,8 @@ since `mr` reads its secret lines from stdin.**
 - **MD23-15 Where change goes.** (a) Member (0, 0)'s change chain at its first unused
   index, checked by mr and Core [§12.3]; (b) the spent member's own change chain.
   **Recommend (a)**: mr's closing checklist asks that change go to the current epoch
-  ("migrate on spend"), which this round's Receive member is.
+  ("migrate on spend"), which this round's Receive member is. On a card with two or
+  more shapes, member (0, 0) here is the From member's own shape's.
 - **MD23-16 Restore's "why" question.** (a) Not asked this round [§12.1]: it decides
   only the spending wallet, which this round does not have; (b) asked, with only the
   "lost or compromised" path. **Recommend (a)**.

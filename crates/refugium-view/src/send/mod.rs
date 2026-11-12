@@ -29,7 +29,7 @@ pub use build::{BuildCall, BuildDone, ReviewOutput, run_build};
 pub use texts::*;
 
 use crate::balance::read::members;
-use crate::balance::receive::receive_descriptor;
+use crate::balance::receive::MEMBER_00_PREFIX;
 use crate::balance::{AddressApi, BalanceModel, NO_MEMBER_TEXT, NO_UNUSED_TEXT, disagree_text};
 use crate::create::{Gate, SaveResult, save_failed};
 use crate::field_guard::GuardedText;
@@ -185,6 +185,12 @@ fn any_time_parts(label: &str) -> Vec<String> {
         .filter(|p| p.ends_with(" any time"))
         .map(str::to_owned)
         .collect()
+}
+
+/// The number k of the label's last part, `shape k (id ...)`.
+fn shape_of(label: &str) -> Option<usize> {
+    let part = label.rsplit("; ").next()?;
+    part.strip_prefix("shape ")?.split(' ').next()?.parse().ok()
 }
 
 /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
@@ -569,7 +575,16 @@ impl SendModel {
             .filter(|w| of.get(&w.descriptor) == Some(&mi))
             .map(|w| w.descriptor.clone())
             .collect();
-        let r = receive_descriptor(&kept.descriptors);
+        // Change stays in the From member's own refuge: member (0, 0) of the
+        // From member's shape (the label's last part, `shape k (id ...)`),
+        // which on a card with one shape is Receive's R.
+        let shape = shape_of(&item.label);
+        let r = kept.descriptors.iter().find(|w| {
+            !w.change
+                && w.label.starts_with(MEMBER_00_PREFIX)
+                && shape.is_some()
+                && shape_of(&w.label) == shape
+        });
         let change = r.and_then(|r| {
             let at = kept.descriptors.iter().position(|w| std::ptr::eq(w, r))?;
             kept.descriptors.get(at + 1).filter(|w| w.change).cloned()
@@ -593,6 +608,7 @@ impl SendModel {
             wallet: kept.wallet,
             from,
             has_r: r.is_some(),
+            shape: shape.filter(|k| *k != 0),
             change,
             inputs,
             pay_to,
