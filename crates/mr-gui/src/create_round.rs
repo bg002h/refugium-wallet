@@ -63,6 +63,8 @@ pub(crate) struct Ctl {
     save_open: bool,
     save_target: SaveTarget,
     ask_replace: bool,
+    /// The path the replace question named: "Replace" writes only it.
+    asked: Option<String>,
     save_message: String,
     pub(crate) close_asking: bool,
     /// The save and load state (the open file, the dialogs, the autosave).
@@ -145,6 +147,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         save_open: false,
         save_target: SaveTarget::Whole,
         ask_replace: false,
+        asked: None,
         save_message: String::new(),
         close_asking: false,
         save: SaveState::new(),
@@ -412,9 +415,19 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_consent(move |flag| {
+    b.on_toggle_consent(move |label| {
         let Some(app) = w.upgrade() else { return };
-        let Some(consent) = Consent::from_flag(&flag) else {
+        // The tick passes its label: mr's flag, or for `hot_cold_seed` the
+        // sentence naming the seeds (S4-8).
+        let offered = {
+            let ctl = c.borrow();
+            ctl.node
+                .with_ref(|n| ctl.model.consent_offers(n))
+                .into_iter()
+                .find(|o| o.label == label.as_str())
+                .map(|o| o.consent)
+        };
+        let Some(consent) = offered.or_else(|| Consent::from_flag(&label)) else {
             return;
         };
         if c.borrow().model.consent_ticked(consent) {
@@ -730,6 +743,10 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<CreateBridge>().get_save_path().to_string();
     {
         let mut ctl = c.borrow_mut();
+        // "Replace" writes only the file the replace question named: a path
+        // edited since is asked about again.
+        let replace = replace && ctl.asked.as_deref() == Some(path.as_str());
+        ctl.asked = None;
         // SL-6 "Exports and the open file": refused before the Replace question.
         let result = if ctl.save.export_refused(Path::new(&path)) {
             SaveResult::Failed(refugium_view::saveload::texts::T29.to_owned())
@@ -747,6 +764,7 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
             }
             SaveResult::AskReplace => {
                 ctl.ask_replace = true;
+                ctl.asked = Some(path.clone());
                 ctl.save_message.clear();
             }
             SaveResult::Failed(t) => {
@@ -859,6 +877,19 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
     }
 }
 
+/// Drop `m`'s rows from the first whose id differs from `want`'s at that
+/// index, so Slint draws them afresh. A field the holder typed in has lost
+/// its `text:` binding to its row (the typing replaced it); kept in place
+/// and given another row's data, it would go on showing the old row's text.
+fn drop_moved<T: Clone + 'static>(m: &VecModel<T>, want: &[i32], id: impl Fn(&T) -> i32) {
+    let first = (0..m.row_count()).find(|&i| m.row_data(i).map(|o| id(&o)) != want.get(i).copied());
+    if let Some(i) = first {
+        while m.row_count() > i {
+            m.remove(m.row_count() - 1);
+        }
+    }
+}
+
 /// The role at an index of Creator, Co-signer, Heir, Executor.
 fn role_at(i: i32) -> Option<Role> {
     usize::try_from(i)
@@ -872,6 +903,7 @@ fn role_at(i: i32) -> Option<Role> {
 /// holder pressed (walk1 M-1). A fresh model in their place made Slint draw
 /// the row's controls again and drop the focus to the window's start.
 fn sync_rows(m: &VecModel<CrRow>, want: Vec<CrRow>) {
+    drop_moved(m, &want.iter().map(|w| w.id).collect::<Vec<_>>(), |o| o.id);
     let want = want
         .into_iter()
         .enumerate()
@@ -1430,6 +1462,13 @@ fn sync_bands(m: &VecModel<CrBand>, want: Vec<CrBand>) {
         .map(|(i, mut w)| {
             if let Some(old) = m.row_data(i) {
                 w.offers = keep(&old.offers, &w.offers);
+                if let Some(v) = old.refuges.as_any().downcast_ref::<VecModel<CrRefuge>>() {
+                    drop_moved(
+                        v,
+                        &w.refuges.iter().map(|r| r.id).collect::<Vec<_>>(),
+                        |o| o.id,
+                    );
+                }
                 w.refuges = keep_with(&old.refuges, &w.refuges, refuge);
             }
             w
@@ -1440,6 +1479,7 @@ fn sync_bands(m: &VecModel<CrBand>, want: Vec<CrBand>) {
 
 /// Step 2's people rows, synced in place as `sync_rows` does the presets'.
 fn sync_people(m: &VecModel<CrPerson>, want: Vec<CrPerson>) {
+    drop_moved(m, &want.iter().map(|w| w.id).collect::<Vec<_>>(), |o| o.id);
     let want = want
         .into_iter()
         .enumerate()

@@ -2144,3 +2144,62 @@ fn slp1_gui_change_during_autosave_is_saved() {
         "the change made while the save ran was never written"
     );
 }
+
+// ---- Replace writes only the file the question named (Create) ----
+/// The replace question names one file. When the holder edits "Save to" while it
+/// shows, "Replace" must not overwrite the newly named file without a question
+/// naming it, so file B would be overwritten.
+#[test]
+fn create_replace_writes_only_the_file_asked() {
+    let dir = root("create_replace_writes_only_the_file_asked");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let home = dir.join("home");
+    let a = home.join("a.txt");
+    let other = home.join("b.txt");
+    std::fs::write(&a, b"file A").unwrap();
+    std::fs::write(&other, b"file B: keep me").unwrap();
+    let b = app.global::<CreateBridge>();
+    press(&app, "Save as text file\u{2026}");
+    assert!(b.get_save_open(), "the dialog did not open");
+    field(&app, "Save to").set_accessible_value(a.display().to_string());
+    b.invoke_save();
+    settle(&app);
+    assert!(b.get_save_ask_replace(), "no replace question for A");
+    // The holder edits the path while the question about A shows.
+    field(&app, "Save to").set_accessible_value(other.display().to_string());
+    settle(&app);
+    let shown = b.get_save_question().to_string();
+    let field_now = b.get_save_path().to_string();
+    // The only primary button now is "Replace".
+    b.invoke_replace();
+    settle(&app);
+    assert_eq!(
+        std::fs::read(&other).unwrap(),
+        b"file B: keep me",
+        "Replace overwrote {field_now} while the question on screen said: {shown}"
+    );
+    // The file the field now names is asked about before anything is written.
+    assert!(
+        b.get_save_ask_replace(),
+        "the edited path was not asked about"
+    );
+    assert_eq!(
+        b.get_save_question().to_string(),
+        format!("A file already exists at {}. Replace it?", other.display())
+    );
+    // Back on the file the question named, Replace writes it once.
+    field(&app, "Save to").set_accessible_value(a.display().to_string());
+    b.invoke_replace();
+    settle(&app);
+    assert!(b.get_save_ask_replace(), "no replace question for A again");
+    b.invoke_replace();
+    settle(&app);
+    assert!(
+        !b.get_save_ask_replace(),
+        "Replace on the asked file wrote nothing"
+    );
+    assert_ne!(std::fs::read(&a).unwrap(), b"file A", "A was not replaced");
+    assert_eq!(std::fs::read(&other).unwrap(), b"file B: keep me");
+}
