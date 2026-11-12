@@ -6906,3 +6906,120 @@ fn slp5_remint_same_card_later_tip_writes_nothing() {
         "the setup keeps the first Mint's kit notes"
     );
 }
+
+// ---- rows added by the whole-feature review --------------------------------
+
+/// The two nonces of the file at `bytes`: slot 0's wrap and slot 0's body.
+fn nonces_of(bytes: &[u8]) -> ([u8; 24], [u8; 24]) {
+    (
+        bytes[SLOT0_OFFSET..SLOT0_OFFSET + 24].try_into().unwrap(),
+        bytes[BODY0_OFFSET..BODY0_OFFSET + 24].try_into().unwrap(),
+    )
+}
+
+// SL-2 "Layout" and "Creating": every byte of a new file is CSPRNG output or
+// ciphertext; the hidden slots are CSPRNG fill; K1 and both nonces come from
+// the CSPRNG, so two files made alike share none of them.
+#[test]
+fn slp1_create_bytes_from_csprng() {
+    let dir = scratch("csprng");
+    let svc = std_services();
+    let (a, b) = (dir.join("a.dat"), dir.join("b.dat"));
+    drop(create_file(&svc, &a, "pw", vec![draft(1, 10)]));
+    drop(create_file(&svc, &b, "pw", vec![draft(1, 10)]));
+    let (a, b) = (fs::read(&a).unwrap(), fs::read(&b).unwrap());
+    for (name, bytes) in [("a", &a), ("b", &b)] {
+        let blank = bytes.chunks(64).position(|c| c.iter().all(|x| *x == 0));
+        assert_eq!(blank, None, "{name}: a 64-byte run of zeros (chunk index)");
+        let hidden = &bytes[SLOT0_OFFSET + SLOT0_LEN..];
+        assert_eq!(hidden.len(), HIDDEN_SLOTS * HIDDEN_SLOT_LEN);
+        let zeros = hidden.iter().filter(|x| **x == 0).count();
+        // 3,145,728 uniform bytes hold 12,288 zeros on average (sigma 111).
+        assert!(
+            (11_000..13_600).contains(&zeros),
+            "{name}: {zeros} zero bytes in the hidden slots"
+        );
+    }
+    assert_ne!(a[..SALT_LEN], b[..SALT_LEN], "the salt");
+    assert_ne!(
+        a[SLOT0_OFFSET + SLOT0_LEN..],
+        b[SLOT0_OFFSET + SLOT0_LEN..],
+        "the hidden slots"
+    );
+    let (k1a, k1b) = (k1_of(&a, "pw"), k1_of(&b, "pw"));
+    assert_ne!(k1a, [0u8; 32], "K1 is from the CSPRNG");
+    assert_ne!(k1a, k1b, "K1 is fresh per file");
+    let ((wa, ba), (wb, bb)) = (nonces_of(&a), nonces_of(&b));
+    for n in [wa, ba, wb, bb] {
+        assert_ne!(n, [0u8; 24], "a nonce is from the CSPRNG");
+    }
+    assert_ne!(wa, ba, "wrap and body nonce of one file");
+    assert_ne!(wa, wb, "wrap nonce per file");
+    assert_ne!(ba, bb, "body nonce per file");
+}
+
+// SL-2 "Seals" and "Writing": every seal takes a fresh nonce, so each save's
+// body block starts with a nonce no earlier save of this file used.
+#[test]
+fn slp1_save_takes_fresh_nonce() {
+    let dir = scratch("freshnonce");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let id = item_id(&f);
+    let mut seen = vec![nonces_of(&fs::read(&path).unwrap()).1];
+    for n in 2u8..6 {
+        f.save(id, &[draft(n, 10)]).unwrap();
+        let nonce = nonces_of(&fs::read(&path).unwrap()).1;
+        assert_ne!(nonce, [0u8; 24]);
+        assert!(!seen.contains(&nonce), "save {n} reused a body nonce");
+        seen.push(nonce);
+    }
+    f.add_item(1, &[draft(7, 10)]).unwrap();
+    let nonce = nonces_of(&fs::read(&path).unwrap()).1;
+    assert!(!seen.contains(&nonce), "add_item reused a body nonce");
+    seen.push(nonce);
+    f.delete_item(id).unwrap();
+    let nonce = nonces_of(&fs::read(&path).unwrap()).1;
+    assert!(!seen.contains(&nonce), "delete_item reused a body nonce");
+    // The primitive itself: two seals of one plaintext under one key differ.
+    let (x, y) = (
+        format::seal(&[9u8; 32], &OsRandom, b"aad", b"same"),
+        format::seal(&[9u8; 32], &OsRandom, b"aad", b"same"),
+    );
+    assert_ne!(x[..24], y[..24]);
+    assert_ne!(x[..24], [0u8; 24]);
+}
+
+// SL-2 "Key derivation", the format's frozen input: Argon2id over the NFKD
+// password and the 32-byte salt, no secret, associated data
+// `refugium-wallet-file` then the version byte 0x00, 40 bytes out. The
+// expected bytes are a known answer; the same call is made here with the
+// spec's literal associated data through `format::argon2id`, which
+// `slp1_argon2id_rfc9106_vector` pins to RFC 9106.
+#[test]
+fn slp1_derive_known_answer() {
+    let salt: [u8; SALT_LEN] = core::array::from_fn(|i| i as u8);
+    // U+00E9 and U+FB01: NFKD gives "cafe" U+0301 "fi" (NFC and NFKC give other bytes).
+    let typed = "caf\u{e9}\u{fb01}";
+    let nfkd = "cafe\u{301}fi";
+    let mut want = [0u8; KDF_OUT_LEN];
+    format::argon2id(
+        nfkd.as_bytes(),
+        &salt,
+        &[],
+        b"refugium-wallet-file\x00",
+        &KdfParams::TEST,
+        &mut want,
+    )
+    .unwrap();
+    assert_eq!(
+        want.to_vec(),
+        hex("5aca9863ab15953702f146b5750232bdb927aefdf20871e0fa242cfcd521dbffd8a12651d2b29760"),
+        "Argon2id(m=64 KiB, t=1, p=1) of the spec's inputs"
+    );
+    let d = format::derive(&KdfParams::TEST, &pw(typed), &salt).unwrap();
+    assert_eq!(d.p.as_slice(), &want[..32], "P");
+    let index = u64::from_le_bytes(want[32..].try_into().unwrap());
+    assert_eq!(u64::from(d.slot), 1 + index % 48, "the derived slot");
+}

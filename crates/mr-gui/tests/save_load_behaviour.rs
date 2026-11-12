@@ -2098,3 +2098,49 @@ fn slp4_gui_failed_close_other_screen_save_again() {
     assert_eq!(b.get_save_line().as_str(), texts::T8B);
     assert!(!b.get_close_failed(), "Close without saving still shows");
 }
+
+#[test]
+fn slp1_gui_window_close_keeps_edit_during_save() {
+    // A change made while the window close's save runs is in the file after
+    // the window closes (the close saves again before it lets the file go).
+    let (app, dir, path, knobs) = saved_window("p1_close_edit", true);
+    knobs.delay_ms.store(400, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    request_close(&app);
+    assert!(
+        app.window().is_visible(),
+        "the window did not wait for its save"
+    );
+    rename(&app, "Ann2");
+    pump_until(&app, "the window did not close", |a| {
+        !a.window().is_visible()
+    });
+    assert!(
+        file_draft(&dir, &path).contains("Ann2"),
+        "the change made during the close's save was dropped"
+    );
+}
+
+#[test]
+fn slp1_gui_change_during_autosave_is_saved() {
+    // SL-4: "a change made while a save runs is written by the next save",
+    // with no further change and no Save press.
+    let (app, dir, path, knobs) = saved_window("p1_change_during_save", true);
+    knobs.delay_ms.store(400, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    mock_elapsed_time(Duration::from_millis(1000));
+    assert!(app.global::<SaveLoadBridge>().get_running(), "no save runs");
+    rename(&app, "Ann2");
+    settle(&app);
+    knobs.delay_ms.store(0, Ordering::SeqCst);
+    assert!(
+        file_draft(&dir, &path).contains("Ann1"),
+        "the first save did not write"
+    );
+    mock_elapsed_time(Duration::from_millis(1000));
+    settle(&app);
+    assert!(
+        file_draft(&dir, &path).contains("Ann2"),
+        "the change made while the save ran was never written"
+    );
+}
