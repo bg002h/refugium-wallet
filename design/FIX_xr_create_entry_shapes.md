@@ -14,13 +14,13 @@
 | 3 | b | s10 I-1 with s7 M-3 (Important) | When Build my own's working file (the shapes file) cannot be written, no `api::create` call is made: Mint ends with the wallet's text, and the path line shows it in place of its waiting text |
 | 4 | b2 | s10 N-1 (Nit, inline) | `write_shapes` removes the file it made when `write_all` fails |
 
-Item keys tag the blocks: ```` ```diff fix-<kind>-<key> ````. Kind D is production code and R is a new row; no test that is on the base changes (section 6). The build applies the blocks in document order: D-a, D-a2, R-a, D-b, D-b2, R-b. Each one applies with `git apply --recount` (the gate does this).
+Item keys tag the blocks: ```` ```diff fix-<kind>-<key> ````. Kind D is production code and R is a new row; no test that is on the base changes (section 6). The build applies the blocks in document order: D-a, D-a2, D-b, D-b2, R-a, R-b. Each one applies with `git apply --recount` (the gate does this).
 
 Commits: RED = blocks R-a and R-b (section 7's RED tree); GREEN = blocks D-a, D-a2, D-b and D-b2, with the spec delta S1 and S2 (section 3).
 
 ## 2. What the holder sees
 
-- **a.** In the Preset entry, a holder who picks Build my own and then picks a preset again finds step 2's seat pickers as they left them, with their first-word ticks. Every key field is still cleared by each switch, with the step 1 notice when a field held text (S4-1, unchanged). On the base the seats came back empty after a bare round trip, and after Build my own's step 4 letters were set they came back holding Build my own's letters in Build my own's seat order, so step 2's gate was on and Mint would mint a seat binding the holder never chose (2of3-heir, chosen B, F, G, P: "Key 3 of 3" got the Heir's seed P, and "Heir" got the co-signer's seed G). After a draft saved while Build my own was the entry is loaded, a switch to a preset starts the seat pickers empty, and step 2's gate reads "Choose the seed for Key 1 of 3." (2of3-heir). A switch to Build my own after loading a draft saved in a preset changes nothing new: Build my own has no seat pickers (S4-3, "no seat pickers. Letters move to step 4"), and its people, refuges and letters are the draft's, as on the base.
+- **a.** In the Preset entry, a holder who picks Build my own and then picks a preset again finds step 2's seat pickers as they left them, with their first-word ticks. Build my own's first-word ticks are kept the same way across a switch to a preset and back. Every key field is still cleared by each switch, with the step 1 notice when a field held text (S4-1, unchanged). On the base the seats came back empty after a bare round trip, and after Build my own's step 4 letters were set they came back holding Build my own's letters in Build my own's seat order, so step 2's gate was on and Mint would mint a seat binding the holder never chose (2of3-heir, chosen B, F, G, P: "Key 3 of 3" got the Heir's seed P, and "Heir" got the co-signer's seed G). After a draft saved while Build my own was the entry is loaded, a switch to a preset starts the seat pickers empty, and step 2's gate reads "Choose the seed for Key 1 of 3." (2of3-heir). A switch to Build my own after loading a draft saved in a preset changes nothing new: Build my own has no seat pickers (S4-3, "no seat pickers. Letters move to step 4"), and its people, refuges and letters are the draft's, as on the base.
 - **a2.** On a preset, in Guided or Advanced, the `hot_cold_seed` tick ("I accept: …" naming the seeds) is not shown, even after a Build my own refusal named it or the holder ticked it there, and a preset's Mint does not send `--hot-cold-seed`. Back in Build my own the tick is as the holder left it. On the base the tick stayed offered on the preset, its label named Build my own's seeds, and a ticked one went with the preset's Mint (mr then warns that the flag changes nothing).
 - **b.** In Build my own, when the computer's temporary folder is missing, full or not writable, pressing Mint makes no call and mints nothing; it ends as S4-9's refusal does, with the text "Refugium could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.". The path line shows the same text in place of its waiting text. On the base mr was asked anyway, without the file, and refused with "mr: create needs a template, or --template-preset NAME", a remedy the holder cannot follow in the wallet. The text is with Brian for approval (section 10).
 - **b2.** No change on screen. A working file whose write fails is removed from the temporary folder rather than left half-written.
@@ -33,7 +33,7 @@ Old:
 > A switch between the two entries keeps each entry's inputs separately for the session.
 
 New:
-> A switch between the two entries keeps each entry's inputs separately for the session. A draft keeps the seat choices of the entry it was saved in only: after a load, a switch to the other entry starts its seat choices empty.
+> A switch between the two entries keeps each entry's inputs separately for the session. A draft saved in Build my own does not keep the Preset seat choices: after loading it, a switch to a preset starts the Preset seat choices empty. (Every draft keeps Build my own's letters.)
 
 **S2 (L635-637, "The request", the `shapes` item).** The item gains one sentence.
 
@@ -53,7 +53,7 @@ Item a2 needs no spec sentence: SPEC_ui §8.3 already leaves `hot_cold_seed` at 
 
 ### 4.1 a: the Preset seats kept across Build my own (crates/refugium-view/src/create/mod.rs :640, :747, :1041, :2066; create/draft.rs :275)
 
-The ruled amended patch (coordinator report section 2 FIX-rw-2; `/scratch/cache/xr-grade-rw/plants/fix-s7-I1-amended.patch`), unchanged but for one line: rustfmt puts the `preset_kept` assignment in `choose_build_my_own` on one line (the patch's two-line form fails `cargo fmt --all --check`). A new `CreateModel` field `preset_kept` holds the Preset seats and first-word ticks while Build my own is the entry. `choose_build_my_own` takes the seats into it; `choose_preset`, coming back from Build my own, takes them out, or starts empty when nothing is kept (a model loaded from a draft starts with `preset_kept: None`, because `from_draft` builds a new model, draft.rs:311). The draft does not hold the field (`preset_kept: _`). The reviewer's unamended patch kept Build my own's seats when nothing was kept; the gate's PA2 plant puts that back and shows the draft row failing.
+The ruled amended patch (coordinator report section 2 FIX-rw-2; `/scratch/cache/xr-grade-rw/plants/fix-s7-I1-amended.patch`), unchanged but for one line: rustfmt puts the `preset_kept` assignment in `choose_build_my_own` on one line (the patch's two-line form fails `cargo fmt --all --check`). A new `CreateModel` field `preset_kept` holds the Preset seats and first-word ticks while Build my own is the entry. `choose_build_my_own` takes the seats into it; `choose_preset`, coming back from Build my own, takes them out, or starts empty when nothing is kept (a model loaded from a draft starts with `preset_kept: None`, because `from_draft` builds a new model, draft.rs:311). A second new field `bmo_first_words` keeps Build my own's first-word ticks the other way round: `choose_preset`, leaving Build my own, takes them into it, and `choose_build_my_own` gives them back when it holds some. The draft holds neither field (`preset_kept: _`, `bmo_first_words: _`), so a draft file is unchanged. The reviewer's unamended patch kept Build my own's seats when nothing was kept; the gate's PA2 plant puts that back and shows the draft row failing.
 
 ```diff fix-D-a
 diff --git a/crates/refugium-view/src/create/draft.rs b/crates/refugium-view/src/create/draft.rs
@@ -65,6 +65,7 @@ index fed700f..c79eb8c 100644
              mints_minted: _,
              cards_minted: _,
 +            preset_kept: _,
++            bmo_first_words: _,
          } = self;
          let v = json!({
              "schema": SCHEMA,
@@ -79,6 +80,9 @@ index d6fd583..3c7065d 100644
 +    /// The Preset entry's seat letters and first-word ticks while Build my own
 +    /// is the entry (S4-1: each entry's inputs are kept separately).
 +    preset_kept: Option<(Vec<Option<char>>, BTreeSet<char>)>,
++    /// Build my own's first-word ticks while a preset is the entry (the same
++    /// rule, the other way round).
++    bmo_first_words: Option<BTreeSet<char>>,
  }
  
  impl Default for CreateModel {
@@ -87,6 +91,7 @@ index d6fd583..3c7065d 100644
              mints_minted: 0,
              cards_minted: 0,
 +            preset_kept: None,
++            bmo_first_words: None,
          }
      }
  
@@ -95,6 +100,11 @@ index d6fd583..3c7065d 100644
              // Every key field goes with the switch; the notice is the step 1
              // one when a field held text.
 +            self.preset_kept = Some((std::mem::take(&mut self.seats), self.first_words.clone()));
++            // Back from a preset: the ticks Build my own kept (`changed` drops
++            // a tick whose letter fills no seat).
++            if let Some(kept) = self.bmo_first_words.take() {
++                self.first_words = kept;
++            }
              let held = self.clear_all_keys();
              self.entry = Entry::BuildMyOwn;
              self.step1_changed();
@@ -105,6 +115,7 @@ index d6fd583..3c7065d 100644
 +            // Back from Build my own: the Preset seats it kept, or none (a
 +            // draft keeps one entry's seats only; S4-1 is for the session).
 +            if self.entry == Entry::BuildMyOwn {
++                self.bmo_first_words = Some(std::mem::take(&mut self.first_words));
 +                let (seats, ticks) = self.preset_kept.take().unwrap_or_default();
 +                self.seats = seats;
 +                self.first_words = ticks;
@@ -151,7 +162,7 @@ index 3c7065d..dd7a4b7 100644
 
 ### 4.3 b: no call without the shapes file (crates/refugium-view/src/create/run.rs :104, :227, :304; create/mod.rs :619, :734, :781, :3231, :3283; create/draft.rs :262)
 
-The s10 reviewer's patch as written (`/scratch/cache/xr-s10/red/I-1-fix.patch`; its added lines unchanged). The holder text is ONE named constant, `SHAPES_FILE_TEXT` in run.rs. `run_path_call` makes no call when Build my own's request lost its shapes file, and gives the text as `PathDone.refusal`; `finish_path_call` keeps it in a new `CreateModel` field `path_text`, which `path_line` shows as `PathLine::Waiting` and every steps-1-or-2 change clears. `run_mint` sets the text as its refusal in place of the call.
+The s10 reviewer's patch as written (`/scratch/cache/xr-s10/red/I-1-fix.patch`; its added lines unchanged). The holder text is ONE named constant, `SHAPES_FILE_TEXT` in run.rs. `run_path_call` makes no call when Build my own's request lost its shapes file, and gives the text as `PathDone.refusal`; `finish_path_call` keeps it in a new `CreateModel` field `path_text`, which `path_line` shows as `PathLine::Waiting` and every steps-1-or-2 change clears. `run_mint` sets the text as its refusal in place of the call. After a working-file refusal `path` stays `None`, so the path line call is tried again at the next node change.
 
 ```diff fix-D-b
 diff --git a/crates/refugium-view/src/create/draft.rs b/crates/refugium-view/src/create/draft.rs
@@ -302,7 +313,7 @@ index 8c951c2..0d0e9b0 100644
 
 ## 5. New rows
 
-All seven rows go into `crates/refugium-view/tests/create_menu.rs` and keep the names the coordinator report gives them (the B2 row's name is this FIX's). They use the file's own helpers `add_path` (:632), `letters`, `creator_seed`, `emerg`, `heir_seed`, `G4_TIP` (:1716, the reviewer's `TIP`, same value), `NOW` (:24, same value), `example`, `ready`, `connected`, `press`, `Rec`, `Fake` and `big`.
+All eight rows go into `crates/refugium-view/tests/create_menu.rs` and keep the names the coordinator report gives them (the B2 row's name is this FIX's). They use the file's own helpers `add_path` (:632), `letters`, `creator_seed`, `emerg`, `heir_seed`, `G4_TIP` (:1716, the reviewer's `TIP`, same value), `NOW` (:24, same value), `example`, `ready`, `connected`, `press`, `Rec`, `Fake` and `big`.
 
 ### 5.1 a and a2 (after `s4p_entry_and_step1_rules`, :463-506)
 
@@ -310,6 +321,8 @@ From `/scratch/cache/xr-s7/red/xr_s7_entry_switch.rs` (2 rows), `/scratch/cache/
 
 - One helper, `xr_s7_bmo_vault`, holds the Build my own Vault setup the switch row and the draft row both made inline, through the file's `letters` helper.
 - The draft row loads the draft into the same model (which holds kept Preset seats) rather than a new one, and asserts the ruled result, the seat pickers empty and step 2's gate "Choose the seed for Key 1 of 3.", where the grader's row accepted the holder's own seats too. It is RED on the base for the same reason.
+- `xr_s7_preset_setup` also ticks the first word of seed F (through a new helper, `xr_s7_ticked`), and the round-trip row asserts that tick after the return. The round-trip row ends with a direct change from the set-up preset to `owner-heir`, which keeps the first seat's seed B as it does on the base (it pins that the guard in `choose_preset` is Build my own's only).
+- One new row, `xr_s7_bmo_first_word_ticks_survive_a_preset_visit`: in Build my own's example Vault, seeds B and P ticked, a switch to a preset and back gives the same two ticks. It passes on the base, which keeps them, and fails on this FIX without `bmo_first_words` (the PM2 plant).
 - The hot/cold row asserted the base's behaviour (it was evidence). Here it asserts the fix: nothing offered on the preset after a Build my own refusal named the consent; then, with the tick ticked in Build my own, nothing offered and the preset's request `hot_cold_seed` false; and the tick still ticked back in Build my own.
 
 ```diff fix-R-a
@@ -345,7 +358,18 @@ index 0c08ad2..b209832 100644
 +        assert!(m.choose_seat_seed(s, l));
 +    }
 +    assert!(m.step2_gate().enabled, "{:?}", m.step2_gate());
++    m.set_first_word_tick('F', true);
++    assert_eq!(xr_s7_ticked(&m), ['F']);
 +    m
++}
++
++/// The letters whose first-word check is ticked.
++fn xr_s7_ticked(m: &CreateModel) -> Vec<char> {
++    m.first_word_checks()
++        .into_iter()
++        .filter(|c| c.ticked)
++        .map(|c| c.letter)
++        .collect()
 +}
 +
 +/// Build my own's example Vault (Multisig, Emergency key, Primary heir,
@@ -386,6 +410,38 @@ index 0c08ad2..b209832 100644
 +        seats,
 +        [Some('B'), Some('F'), Some('G'), Some('P')],
 +        "seat choices lost"
++    );
++    assert_eq!(
++        xr_s7_ticked(&m),
++        ['F'],
++        "the first-word tick was not given back"
++    );
++    // A change straight to another preset is no round trip: the seats keep
++    // what they kept on the base.
++    let mut m = xr_s7_preset_setup();
++    assert!(m.choose_preset("owner-heir"));
++    assert_eq!(
++        m.seat_letter(0),
++        Some('B'),
++        "a direct change to another preset emptied the seat choices"
++    );
++}
++
++/// Build my own's first-word ticks, across a switch to a preset and back.
++#[test]
++fn xr_s7_bmo_first_word_ticks_survive_a_preset_visit() {
++    let mut m = CreateModel::new();
++    assert!(m.choose_build_my_own());
++    xr_s7_bmo_vault(&mut m);
++    m.set_first_word_tick('B', true);
++    m.set_first_word_tick('P', true);
++    assert_eq!(xr_s7_ticked(&m), ['B', 'P']);
++    assert!(m.choose_preset("2of3-heir"));
++    assert!(m.choose_build_my_own());
++    assert_eq!(
++        xr_s7_ticked(&m),
++        ['B', 'P'],
++        "Build my own's first-word ticks were not given back"
 +    );
 +}
 +
@@ -503,7 +559,7 @@ index 0c08ad2..b209832 100644
 
 ### 5.2 b and b2 (appended at the end)
 
-The two rows of `/scratch/cache/xr-s10/red/I-1-red-rows.patch` as written, in rustfmt's layout (the patch has two lines `cargo fmt --all --check` refuses), then this FIX's B2 row. The B2 row runs itself again in a child, under `/bin/sh` with SIGXFSZ ignored and `ulimit -f 0`, with `TMPDIR` a new empty directory: `create_new` makes the file and its first write fails (EFBIG). The parent then lists the directory. It is `#[cfg(unix)]`.
+The two rows of `/scratch/cache/xr-s10/red/I-1-red-rows.patch` as written, in rustfmt's layout (the patch has two lines `cargo fmt --all --check` refuses), then this FIX's B2 row. The path line row also asserts that a step change takes the text away, and the two child-running parents assert that the child ran one test (`" 1 passed;"` in its output), so a misspelt name fails instead of passing on `running 0 tests`. The B2 row runs itself again in a child, under `/bin/sh` with SIGXFSZ ignored and `ulimit -f 0`, with `TMPDIR` a new empty directory: `create_new` makes the file and its first write fails (EFBIG). The parent then lists the directory. It is `#[cfg(unix)]`.
 
 ```diff fix-R-b
 diff --git a/crates/refugium-view/tests/create_menu.rs b/crates/refugium-view/tests/create_menu.rs
@@ -543,6 +599,10 @@ index b209832..08c3e24 100644
 +        "{name} without a temp dir:\n{}\n{}",
 +        String::from_utf8_lossy(&out.stdout),
 +        String::from_utf8_lossy(&out.stderr)
++    );
++    assert!(
++        String::from_utf8_lossy(&out.stdout).contains(" 1 passed;"),
++        "{name}: the child ran no test"
 +    );
 +    true
 +}
@@ -597,6 +657,13 @@ index b209832..08c3e24 100644
 +        panic!("{shown}");
 +    };
 +    assert!(text.contains("temporary folder"), "{text}");
++    // A change at step 1 or 2 takes the text away: the call is made again later.
++    m.add_person();
++    let after = format!("{:?}", m.path_line(&node));
++    assert!(
++        !after.contains("temporary folder"),
++        "the path line call text stayed after a step change: {after}"
++    );
 +}
 +
 +/// s10 N-1: a shapes file whose write fails after the file is made is removed,
@@ -640,6 +707,10 @@ index b209832..08c3e24 100644
 +        "{NAME} with no room for a file:\n{}\n{}",
 +        String::from_utf8_lossy(&out.stdout),
 +        String::from_utf8_lossy(&out.stderr)
++    );
++    assert!(
++        String::from_utf8_lossy(&out.stdout).contains(" 1 passed;"),
++        "{NAME}: the child ran no test"
 +    );
 +    assert_eq!(
 +        left,
@@ -719,9 +790,19 @@ with `<row>` its name. On the RED tree each prints `1 test run: 0 passed, 1 fail
 | `xr_s10_red_shapes_unwritable_path_line` | b | `the path line blames a missing template: Other { heading: "Correct what mr names before the paths can be shown.", shown: Shown { state: Refused, lead: ["mr: create needs a template, or --template-preset NAME"], ...` | passes; fails with PBP |
 | `xr_s10_shapes_write_fails_after_create_leaves_no_file` | b2 | `... failed: a half-written shapes file was left behind` / `left: ["refugium-shapes-<pid>-0.txt"]` / `right: []` | passes; fails with PB2 |
 
-The two B rows print a second panic line first: each runs itself again in a child, and the parent's `assert!(out.status.success(), ...)` reports the child's failure. Every row is RED on the base for its stated reason, not a build error: no row needs a seam this FIX adds.
+The two B rows print a second panic line first: each runs itself again in a child, and the parent's `assert!(out.status.success(), ...)` reports the child's failure. Seven rows are RED on the base for their stated reason, not a build error: no row needs a seam this FIX adds. The eighth, `xr_s7_bmo_first_word_ticks_survive_a_preset_visit`, passes on the base (the base keeps Build my own's ticks) and is RED on this FIX's tree without the `bmo_first_words` field (the PM2 plant); the gate's red stage checks that it passes there.
 
-The gate's text check (proof tree) reads S2's quoted text out of this document and `SHAPES_FILE_TEXT` out of run.rs as Rust reads it (a `\` line continuation drops the newline and the next line's leading blanks), and requires them equal.
+Four more plants, on the proof tree, show the assertions added in review r1: **PN1** deletes `choose_preset`'s `self.first_words = ticks;` (the round-trip row fails on its tick assertion), **PN2** makes the Build my own guard in `choose_preset` always true (the round-trip row fails on its direct-change assertion), **PN3** deletes `changed`'s `self.path_text = None;` (the path line row fails on its step-change assertion) and **PM2** deletes `choose_preset`'s `self.bmo_first_words = ...` line (the eighth row fails). The plant lines are in the gate (`PN1`, `PN2`, `PN3`, `PM2`).
+
+```sh
+sed -i '/self\.first_words = ticks;/d' crates/refugium-view/src/create/mod.rs
+sed -i '/self\.path_text = None;/d' crates/refugium-view/src/create/mod.rs
+sed -i '/self\.bmo_first_words = Some(std::mem::take(&mut self\.first_words));/d' crates/refugium-view/src/create/mod.rs
+```
+
+The gate also misspells the two names the child-running rows run (`..._unwritable_mint` as `..._unwritable_minX`, `..._leaves_no_file` as `..._leaves_no_filX`) and requires both rows to fail with "the child ran no test".
+
+The gate's text check (proof tree) reads S2's quoted text out of this document and `SHAPES_FILE_TEXT` out of run.rs as Rust reads it (a `\` line continuation drops the newline and the next line's leading blanks), and requires them equal. When S2 is already in `design/SPEC_w14s2_s4_create.md` of the checkout that runs the gate, it reads S2's quote there too and requires it equal as well.
 
 ## 8. Coverage map (spec sentence or ruling -> row)
 
@@ -729,11 +810,15 @@ The gate's text check (proof tree) reads S2's quoted text out of this document a
 |---|---|
 | S1 (L74, kept): a switch keeps each entry's inputs separately; the Preset seats survive a bare round trip | `xr_s7_entry_round_trip_keeps_seat_choices` (RED on the base; the PA1 plant) |
 | S1 (L74, kept): Build my own's letters never become the Preset seats | `xr_s7_entry_switch_does_not_rebind_seats` (RED on the base; the PA1 plant) |
-| S1 (new) and ruling s7 OQ-1: after a load, a switch to the other entry starts its seat choices empty | `xr_grade_draft_in_bmo_does_not_rebind_preset_seats` (RED on the base; the PA2 plant, the reviewer's unamended return) |
+| S1 (new) and ruling s7 OQ-1: a draft saved in Build my own does not keep the Preset seat choices; after loading it, a switch to a preset starts the Preset seat choices empty | `xr_grade_draft_in_bmo_does_not_rebind_preset_seats` (RED on the base; the PA2 plant, the reviewer's unamended return) |
 | S1 (L74) with SPEC_ui:4830, s7 M-2: a preset neither offers nor sends `hot_cold_seed`; Build my own keeps its tick | `xr_s7_hot_cold_consent_leaks_into_preset` (RED on the base; the PA2O and PA2R plants) |
 | S2: Mint makes no call without the file and ends with the text | `xr_s10_red_shapes_unwritable_mint` (RED on the base; the PBM plant) |
 | S2: the path line shows the text in place of its waiting text | `xr_s10_red_shapes_unwritable_path_line` (RED on the base; the PBP plant) |
 | S2: the text is the one quoted | the gate's text check (the S2 quote equals `SHAPES_FILE_TEXT` as Rust reads it) |
+| S1 (L74, kept): each entry keeps its inputs separately; Build my own's first-word ticks survive a switch to a preset and back (section 2) | `xr_s7_bmo_first_word_ticks_survive_a_preset_visit` (passes on the base; the PM2 plant) |
+| S1 (L74, kept): the Preset first-word ticks come back after the round trip; a direct change to another preset keeps the seats as the base does | `xr_s7_entry_round_trip_keeps_seat_choices` (its tick assertion: the PN1 plant; its direct-change assertion: the PN2 plant) |
+| S2: a step 1 or 2 change takes the path line text away (the call is made again at the next node change) | `xr_s10_red_shapes_unwritable_path_line` (its step-change assertion: the PN3 plant) |
+| S2, L636: the children of the three child-running rows ran their test | the `" 1 passed;"` assertions in the helper and in the B2 row (the gate's misspelt-name check) |
 | L636 "removed after the call returns", s10 N-1: a failed write leaves no file | `xr_s10_shapes_write_fails_after_create_leaves_no_file` (RED on the base; the PB2 plant; the gate's self-test) |
 
 ## 9. Gate
@@ -741,22 +826,33 @@ The gate's text check (proof tree) reads S2's quoted text out of this document a
 `FIX=design/FIX_xr_create_entry_shapes.md nix develop .# -c bash scripts/xr-create-entry-fix-gate.sh all` does three things:
 
 1. It extracts the six blocks and builds both trees from the base (569889ab; `BASE=` names another).
-2. It runs every row in section 7, red and proof, with the plants, and the text check.
+2. It runs every row in section 7 (the eight), red and proof, with the plants, the misspelt-name check and the text check.
 3. It runs the full CI suite on the proof tree: fmt, nextest (whole workspace, and mr-gui with `sitting`), doc tests, clippy (native, `sitting`, windows-gnu, and the regtest job's `test-regtest` clippy), deny self-test, codec-check and its self-test, sitting-feature-check and its self-test, unwrap-deny and its plant-target test, run-decision-test and code-docs-check. It also runs code-docs-check on this checkout.
 
-`FIX=design/FIX_xr_create_entry_shapes.md nix develop .# -c bash scripts/xr-create-entry-fix-gate.sh self-test` takes the "nothing left behind" assertion out of the B2 row and shows the gate going RED: the PB2 plant then survives, the gate prints `FAIL B2 (broken row): ...` and `RESULT: 1 failure(s)`, and it exits 1. That exit is the expected result. The script header lists what the gate does not cover: the xvfb, windows, regtest and G-13 jobs (CI on the head), the B2 row on Windows, and the wording.
+`FIX=design/FIX_xr_create_entry_shapes.md nix develop .# -c bash scripts/xr-create-entry-fix-gate.sh self-test` takes the "nothing left behind" assertion out of the B2 row and shows the gate going RED: the PB2 plant then survives, the gate prints `FAIL B2 (broken row): ...` and `RESULT: 1 failure(s)`, and it exits 1. That exit is the expected result. The script header lists what the gate does not cover: the xvfb, windows, regtest and G-13 jobs (CI on the head), the B2 row on Windows (the FOLLOWUPS entry in section 10), the spec file before S2 is applied to it, and the wording.
 
-The author's run (base 569889ab, 2026-11-11; logs under /scratch/cache/xr-create-entry-logs/):
+The review r1 fold's run (base 569889ab, 2026-11-12; logs under /scratch/cache/fold-xr-create-entry-r1/):
 
-- `red`: `RESULT: 0 failure(s)`: the seven rows each fail for the reason in section 7.
-- `proof`: `RESULT: 0 failure(s)`: `GREEN the seven rows: 7 passed`; the text check `one text`; the seven plants each make their row fail; every CI step `ok`; whole-workspace nextest `1056 tests run: 1056 passed (5 slow), 16 skipped`; mr-gui with `sitting` `331 tests run: 331 passed (3 slow), 15 skipped`.
+- `red`: the seven rows each fail for the reason in section 7, and the eighth passes (`ok   RED tree: xr_s7_bmo_first_word_ticks_survive_a_preset_visit (the base keeps Build my own's ticks): 1 passed`).
+- `proof`: `ok   GREEN the eight rows: 8 passed`; the text check `ok   B text: one text: ... (spec file: S2 not yet applied )`; the eleven plants each make their row fail; `ok   misspelt names: 2 failed`; every CI step `ok`; whole-workspace nextest `1057 tests run: 1057 passed (5 slow), 16 skipped` (the whole workspace, so every refugium-view and mr-gui test); mr-gui with `sitting` `331 tests run: 331 passed (3 slow), 15 skipped`.
+- `all`: `RESULT: 0 failure(s)`.
 - `self-test`: `FAIL B2 (broken row): the half-written file kept: expected a failure showing 'a half-written shapes file was left behind' (rc 0, ...)`, `RESULT: 1 failure(s)`, exit 1 (the expected result).
 
 ## 10. FOLLOWUPS and the holder text
 
-No `design/FOLLOWUPS.md` entry names these findings, so none closes, and this FIX adds none. The coordinator report's section 4 entries (s7 M-1, the s7 I-2 residual, s7 N-3/s10 N-4 and the rest) are not this FIX's.
+No `design/FOLLOWUPS.md` entry names these findings, so none closes. This FIX adds one entry (below): B2's Windows case, which no row tests. The coordinator report's section 4 entries (s7 M-1, the s7 I-2 residual, s7 N-3/s10 N-4 and the rest) are not this FIX's.
 
-The holder text of item b is the coordinator report's question 4 text, as written; it is with Brian for approval. A changed wording goes in two places, together: the constant `SHAPES_FILE_TEXT` in `crates/refugium-view/src/create/run.rs` (block D-b) and the quoted text in S2's sentence in `design/SPEC_w14s2_s4_create.md`. The gate's text check fails while the two differ. The two B rows assert only that the text contains "temporary folder"; a wording without those words changes them too.
+The holder text of item b is the coordinator report's question 4 text, as written; it is with Brian for approval. A changed wording goes in two places, together: the constant `SHAPES_FILE_TEXT` in `crates/refugium-view/src/create/run.rs` (block D-b) and the quoted text in S2's sentence in `design/SPEC_w14s2_s4_create.md`. The gate's text check compares the constant with S2's quote in this document and, once S2 is in `design/SPEC_w14s2_s4_create.md` (the checkout that runs the gate), with the spec's quote too; it fails while any two differ. The two B rows assert only that the text contains "temporary folder"; a wording without those words changes them too.
+
+```
+## xr-create-entry-r1-m5
+
+- Tier: review r1 of FIX_xr_create_entry_shapes (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-r1.md` (M-5)
+- Owed: `write_shapes` closes the file (`drop(f)`) before `remove_file` so that Windows can remove it (`crates/refugium-view/src/create/run.rs`), and no test tries that: the B2 row `xr_s10_shapes_write_fails_after_create_leaves_no_file` is `#[cfg(unix)]` (`ulimit -f` has no Windows twin). Fix: a row that makes a write fail on Windows and lists the temporary folder.
+```
 
 ## 11. Not in this FIX
 

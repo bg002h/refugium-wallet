@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# xr-create-entry-fix-gate.sh: the gate of design/FIX_xr_create_entry_shapes.md (small-fix track;
-# xr fix stream FIX-rw-2 + FIX-rw-3).
+# xr-create-entry-fix-gate.sh: the gate of the xr create entry shapes FIX document (small-fix
+# track; xr fix stream FIX-rw-2 + FIX-rw-3).
 #
 # Modes:
 #   red         every RED row as printed, against BASE plus the FIX's row blocks (no production
-#               block): each of the seven rows must fail for its stated reason
-#   proof       BASE plus every block (the FIX built as written): the seven rows pass, each planted
-#               mutant makes its row fail, the holder text in the spec delta equals the one named
-#               constant, then the full CI suite on that tree
+#               block): each of the seven rows must fail for its stated reason; the eighth row
+#               (Build my own's first-word ticks) passes there, as the base keeps them
+#   proof       BASE plus every block (the FIX built as written): the eight rows pass, each planted
+#               mutant makes its row fail, the child-running rows fail when the name they run
+#               is misspelt, the holder text in the spec delta equals the one named constant
+#               (and the spec file's quote, once S2 is in it), then the full CI suite on that tree
 #   self-test   the gate going RED on a broken row: the s10 N-1 row without its "nothing left
 #               behind" assertion, so the PB2 plant (the removal deleted) survives and the gate
 #               must print FAIL
@@ -26,7 +28,9 @@
 # against Core 31.1 and 26.0) and G-13 jobs (CI on the head); the s10 N-1 row on Windows (it is
 # `#[cfg(unix)]`: `ulimit -f` has no Windows twin); a shapes file write that fails part way through
 # a longer text (the row's limit of 0 fails the first write); whether the holder text reads well
-# (it is with Brian; the gate checks only that the spec and the constant agree); the Slint screens
+# (it is with Brian; the gate checks only that the spec and the constant agree); the spec file before
+# S2 is applied to it (the text check then reads only this FIX's S2 quote and the constant); a Windows
+# half-written file (`drop(f)` before `remove_file`, FOLLOWUPS); the Slint screens
 # (no .slint file changes: the path line and the job text already show any text); the spec delta
 # prose and section 2 of the FIX (prose); the coordinator's script catalog row (coordinator repo).
 set -uo pipefail
@@ -116,6 +120,14 @@ PBP='s/let unwritten = c\.inputs\.shapes\.is_some() && req\.shapes\.is_none();/l
 PBM='s/if inputs\.shapes\.is_some() && req\.shapes\.is_none() {/if false {/'
 # PB2: write_shapes no longer removes a half-written file.
 PB2='/let _ = std::fs::remove_file(&path);/d'
+# PN1: choose_preset does not give the Preset first-word ticks back.
+PN1='/self\.first_words = ticks;/d'
+# PN2: every direct preset change empties the seats (the Build my own guard in choose_preset dropped).
+PN2='/Back from Build my own: the Preset seats it kept/,/self\.preset = Some(p);/ s/if self\.entry == Entry::BuildMyOwn {/if true {/'
+# PN3: a change at step 1 or 2 leaves the path line call text standing.
+PN3='/self\.path_text = None;/d'
+# PM2: choose_preset does not keep Build my own's first-word ticks.
+PM2='/self\.bmo_first_words = Some(std::mem::take(&mut self\.first_words));/d'
 
 R_A1=xr_s7_entry_round_trip_keeps_seat_choices
 R_A2=xr_s7_entry_switch_does_not_rebind_seats
@@ -124,11 +136,16 @@ R_A4=xr_s7_hot_cold_consent_leaks_into_preset
 R_B1=xr_s10_red_shapes_unwritable_mint
 R_B2=xr_s10_red_shapes_unwritable_path_line
 R_B3=xr_s10_shapes_write_fails_after_create_leaves_no_file
+R_A5=xr_s7_bmo_first_word_ticks_survive_a_preset_visit
 T_A1='seat choices lost'
 T_A2='the Preset entry'"'"'s seat binding changed without the holder choosing it'
 T_A3='a loaded Build my own draft gives the Preset seats letters'
 T_A4O='the Build my own consent is offered on a preset'
 T_A4R='a preset'"'"'s request carries Build my own'"'"'s hot_cold_seed tick'
+T_A1T='the first-word tick was not given back'
+T_A1D='a direct change to another preset emptied the seat choices'
+T_A5='Build my own'"'"'s first-word ticks were not given back'
+T_B2T='the path line call text stayed after a step change'
 T_B1='a create call was made with no shapes file'
 T_B2='the path line blames a missing template'
 T_B3='a half-written shapes file was left behind'
@@ -146,6 +163,7 @@ part_red() {
   grep -qF 'seat_map Some("B,F,P,G"), step 2 gate Gate { enabled: true, reason: None }' "$out/red-a3.txt" \
     && good "RED A $R_A3 shows the rebinding, gate on" || bad "RED A $R_A3 does not show the rebinding"
   nt "$t" red-a4 $R_A4; rc=$?; expect_fail "RED A2 $R_A4" red-a4 "$T_A4O"
+  nt "$t" red-a5 $R_A5; rc=$?; expect_pass "RED tree: $R_A5 (the base keeps Build my own's ticks)" red-a5 1
   nt "$t" red-b1 $R_B1; rc=$?; expect_fail "RED B $R_B1" red-b1 "$T_B1"
   grep -qF 'left: (1, true)' "$out/red-b1.txt" && good "RED B $R_B1 shows one call, a card" \
     || bad "RED B $R_B1 does not show (1, true)"
@@ -160,11 +178,12 @@ part_red() {
 # The holder text: the spec delta's S2 quote, and SHAPES_FILE_TEXT as Rust reads it, are one text.
 text_check() {
   local t=$1
-  python3 -I - "$FIX" "$t/$RUN" <<'PY' > "$out/text-check.txt" 2>&1
+  python3 -I - "$FIX" "$t/$RUN" "$here/design/SPEC_w14s2_s4_create.md" <<'PY' > "$out/text-check.txt" 2>&1
 import re, sys
 fix = open(sys.argv[1], encoding="utf-8").read()
 src = open(sys.argv[2], encoding="utf-8").read()
-spec = re.findall(r"the path line shows in place of its waiting text, the text \"([^\"]+)\"", fix)
+pat = r"the path line shows in place of its waiting text, the text \"([^\"]+)\""
+spec = re.findall(pat, fix)
 m = re.findall(r'pub\(crate\) const SHAPES_FILE_TEXT: &str = "((?:[^"\\]|\\.)*)";', src, re.S)
 if len(m) != 1:
     sys.exit(f"SHAPES_FILE_TEXT defined {len(m)} times in run.rs, want 1")
@@ -173,7 +192,11 @@ if len(set(spec)) != 1:
     sys.exit(f"the FIX quotes {len(set(spec))} distinct texts in the S2 sentence, want 1")
 if spec[0] != const:
     sys.exit(f"spec text {spec[0]!r} != constant {const!r}")
-print("one text:", const)
+spec_file = open(sys.argv[3], encoding="utf-8").read()
+in_spec = re.findall(pat, spec_file)
+if in_spec and set(in_spec) != {const}:
+    sys.exit(f"design/SPEC_w14s2_s4_create.md quotes {set(in_spec)!r} != constant {const!r}")
+print("one text:", const, "(spec file:", "S2 present" if in_spec else "S2 not yet applied", ")")
 PY
   [ $? -eq 0 ] && good "B text: $(tail -1 "$out/text-check.txt")" || bad "B text: $(tail -1 "$out/text-check.txt")"
 }
@@ -181,14 +204,23 @@ PY
 part_proof() {
   echo "== proof: BASE + every block (the FIX as written)"
   local t="$out/proof"; tree "$t" DR
-  nt "$t" green $R_A1 $R_A2 $R_A3 $R_A4 $R_B1 $R_B2 $R_B3; rc=$?
-  expect_pass "GREEN the seven rows" green 7
+  nt "$t" green $R_A1 $R_A2 $R_A3 $R_A4 $R_A5 $R_B1 $R_B2 $R_B3; rc=$?
+  expect_pass "GREEN the eight rows" green 8
   text_check "$t"
   echo "== proof: plants"
   plant "$t" $MOD "$PA1"; nt "$t" pa1 $R_A1 $R_A2 $R_A3; rc=$?
   if [ "$rc" -ne 0 ] && grep -q '2 failed' "$out/pa1.txt" && grep -qF "$T_A1" "$out/pa1.txt" \
       && grep -qF "$T_A2" "$out/pa1.txt"; then good "A: nothing kept: the round-trip and switch rows fail, the draft row passes"
   else bad "A: PA1 expected 2 failed ($T_A1; $T_A2) (rc $rc, see $out/pa1.txt)"; fi
+  unplant "$t"
+  plant "$t" $MOD "$PN1"; nt "$t" pn1 $R_A1; rc=$?
+  expect_fail "A: Preset first-word ticks not given back" pn1 "$T_A1T"
+  unplant "$t"
+  plant "$t" $MOD "$PN2"; nt "$t" pn2 $R_A1; rc=$?
+  expect_fail "A: every direct preset change empties the seats" pn2 "$T_A1D"
+  unplant "$t"
+  plant "$t" $MOD "$PM2"; nt "$t" pm2 $R_A5; rc=$?
+  expect_fail "A: Build my own's first-word ticks not kept" pm2 "$T_A5"
   unplant "$t"
   plant "$t" $MOD "$PA2"; nt "$t" pa2 $R_A3; rc=$?
   expect_fail "A: the reviewer's unamended return (Build my own's seats kept)" pa2 "$T_A3"
@@ -202,11 +234,23 @@ part_proof() {
   plant "$t" $RUN "$PBP"; nt "$t" pbp $R_B2; rc=$?
   expect_fail "B: the path line call made without the file" pbp "$T_B2"
   unplant "$t"
+  plant "$t" $MOD "$PN3"; nt "$t" pn3 $R_B2; rc=$?
+  expect_fail "B: the path line call text kept after a step change" pn3 "$T_B2T"
+  unplant "$t"
   plant "$t" $RUN "$PBM"; nt "$t" pbm $R_B1; rc=$?
   expect_fail "B: Mint made without the file" pbm "$T_B1"
   unplant "$t"
   plant "$t" $RUN "$PB2"; nt "$t" pb2 $R_B3; rc=$?
   expect_fail "B2: the half-written file kept" pb2 "$T_B3"
+  unplant "$t"
+  echo "== proof: the child-running rows fail when the name they run is misspelt (M-4)"
+  local rows="crates/refugium-view/tests/create_menu.rs"
+  plant "$t" $rows 's/in_child_without_temp_dir("xr_s10_red_shapes_unwritable_mint")/in_child_without_temp_dir("xr_s10_red_shapes_unwritable_minX")/'
+  plant "$t" $rows 's/const NAME: &str = "xr_s10_shapes_write_fails_after_create_leaves_no_file";/const NAME: \&str = "xr_s10_shapes_write_fails_after_create_leaves_no_filX";/'
+  nt "$t" misspelt $R_B1 $R_B3; rc=$?
+  expect_fail "B: the mint row, name misspelt" misspelt "xr_s10_red_shapes_unwritable_minX: the child ran no test"
+  expect_fail "B2: the file row, name misspelt" misspelt "the child ran no test"
+  grep -q '2 failed' "$out/misspelt.txt" && good "misspelt names: 2 failed" || bad "misspelt names: expected 2 failed (see $out/misspelt.txt)"
   unplant "$t"
   echo "== full CI on the proof tree (RULES: Builds and tests; ci.yml linux, policy, regtest's clippy)"
   step() { local l=$1; shift; ( cd "$t" && "$@" ) > "$out/ci-$l.txt" 2>&1 && good "ci: $l" || bad "ci: $l (see $out/ci-$l.txt)"; }
