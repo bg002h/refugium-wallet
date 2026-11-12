@@ -412,7 +412,7 @@ fn node_screen_gated_during_mint() {
     assert!(b.get_minted());
 }
 
-/// D23-3 STOP 8 (PROVISIONAL, option C; `design/agent-reports/
+/// D23-3 STOP 8 (option C; `design/agent-reports/
 /// gui-d23-3-stops-decided.md`): while a Mint job runs, steps 1 to 3's
 /// inputs are disabled with Mint's line and a change is refused; the Mint's
 /// card is shown when it ends.

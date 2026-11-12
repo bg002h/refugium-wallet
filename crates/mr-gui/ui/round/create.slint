@@ -1351,7 +1351,8 @@ component MenuEdPart inherits VerticalLayout {
             QuietButton {
                 label: "−";
                 spoken: root.part.fewer-spoken;
-                enabled: root.part.number > root.part.lo;
+                enabled: root.part.number > root.part.lo && CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
                 clicked => { CreateBridge.set-path-keys(root.path, root.part.id, root.part.number - 1); }
             }
             Text {
@@ -1364,7 +1365,8 @@ component MenuEdPart inherits VerticalLayout {
             QuietButton {
                 label: "+";
                 spoken: root.part.more-spoken;
-                enabled: root.part.number < root.part.hi;
+                enabled: root.part.number < root.part.hi && CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
                 clicked => { CreateBridge.set-path-keys(root.path, root.part.id, root.part.number + 1); }
             }
         }
@@ -1376,6 +1378,8 @@ component MenuEdPart inherits VerticalLayout {
             for m in root.part.pills: Pill {
                 label: m.label;
                 chosen: m.selected;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
                 picked => { CreateBridge.set-path-unit(root.path, m.value == "days" ? 1 : 0); }
             }
         }
@@ -1383,8 +1387,13 @@ component MenuEdPart inherits VerticalLayout {
     if root.part.kind == 3: VerticalLayout {
         spacing: 4px;
         GuardedField {
+            // Typing drops the `text:` binding; a model-side change (a unit
+            // switch empties the waits) must still reach the field.
+            property <string> model-text: root.part.text;
+            changed model-text => { if self.text != self.model-text { self.text = self.model-text; } }
             label: root.part.label;
             font-family: Theme.body;
+            enabled: CreateBridge.inputs-enabled;
             text: root.part.text;
             edited(t) => { CreateBridge.set-path-field(root.path, root.part.id, t); }
         }
@@ -1396,8 +1405,8 @@ component MenuEdPart inherits VerticalLayout {
         TickBox {
             label: root.part.label;
             checked: root.part.on;
-            enabled: root.part.enabled;
-            reason: root.part.note;
+            enabled: root.part.enabled && CreateBridge.inputs-enabled;
+            reason: root.part.enabled ? CreateBridge.inputs-reason : root.part.note;
             toggled => {
                 if (root.part.kind == 4) { CreateBridge.set-path-wait-on(root.path, !root.part.on); }
                 else { CreateBridge.set-nb-on(root.path, !root.part.on); }
@@ -1408,12 +1417,18 @@ component MenuEdPart inherits VerticalLayout {
             for m in root.part.pills: Pill {
                 label: m.label;
                 chosen: m.selected;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
                 picked => { CreateBridge.set-nb-mode(root.path, m.value == "date" ? 1 : 0); }
             }
         }
         if root.part.on: GuardedField {
+            // As the DecayWait field: a unit or Not before mode switch empties it.
+            property <string> model-text: root.part.text;
+            changed model-text => { if self.text != self.model-text { self.text = self.model-text; } }
             label: root.part.field-label;
             font-family: Theme.body;
+            enabled: CreateBridge.inputs-enabled;
             text: root.part.text;
             edited(t) => { CreateBridge.set-path-field(root.path, root.part.id, t); }
         }
@@ -1431,6 +1446,8 @@ component MenuPicker inherits VerticalLayout {
     for p in root.picker.people: TickBox {
         label: p.label;
         checked: p.ticked;
+        enabled: CreateBridge.inputs-enabled;
+        reason: CreateBridge.inputs-reason;
         toggled => { CreateBridge.picker-tick(p.id, !p.ticked); }
     }
     if root.picker.hint != "": Muted { text: root.picker.hint; }
@@ -1440,8 +1457,8 @@ component MenuPicker inherits VerticalLayout {
             Pill {
                 label: k.label;
                 chosen: k.chosen;
-                enabled: k.enabled;
-                reason: k.reason;
+                enabled: k.enabled && CreateBridge.inputs-enabled;
+                reason: k.enabled ? CreateBridge.inputs-reason : k.reason;
                 picked => { CreateBridge.picker-choose(k.kind); }
             }
             QuietButton {
@@ -1465,11 +1482,12 @@ component MenuPicker inherits VerticalLayout {
         IceButton {
             label: "Add this path";
             primary: true;
-            enabled: root.picker.add-enabled;
+            enabled: root.picker.add-enabled && CreateBridge.inputs-enabled;
             clicked => { CreateBridge.picker-add(); }
         }
         IceButton {
             label: "Cancel";
+            enabled: CreateBridge.inputs-enabled;
             clicked => { CreateBridge.picker-cancel(); }
         }
     }
@@ -1520,6 +1538,7 @@ component MenuRefuge inherits Rectangle {
                 for part in p.parts: MenuEdPart { part: part; path: p.id; }
                 IceButton {
                     label: "Done";
+                    enabled: CreateBridge.inputs-enabled;
                     clicked => { CreateBridge.close-editor(); }
                 }
             }
@@ -1564,12 +1583,12 @@ component MenuBand inherits Rectangle {
             alignment: start;
             for o in root.band.offers: IceButton {
                 label: o.label;
-                enabled: o.enabled;
+                enabled: o.enabled && CreateBridge.inputs-enabled;
                 clicked => { CreateBridge.press-offer(o.index); }
             }
             IceButton {
                 label: "Add a refuge here";
-                enabled: root.band.add-enabled;
+                enabled: root.band.add-enabled && CreateBridge.inputs-enabled;
                 clicked => { CreateBridge.add-refuge(root.band.index); }
             }
         }
