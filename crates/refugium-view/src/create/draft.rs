@@ -260,6 +260,7 @@ impl CreateModel {
             key_ids,
             current,
             path: _,
+            path_text: _,
             generation: _,
             path_generation: _,
             consents: _,
@@ -273,6 +274,8 @@ impl CreateModel {
             open_details: _,
             mints_minted: _,
             cards_minted: _,
+            preset_kept: _,
+            bmo_first_words: _,
         } = self;
         let v = json!({
             "schema": SCHEMA,

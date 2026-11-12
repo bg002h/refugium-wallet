@@ -94,7 +94,13 @@ fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
             .open(&path)
         {
             Ok(mut f) => {
-                f.write_all(text.as_bytes()).ok()?;
+                if f.write_all(text.as_bytes()).is_err() {
+                    // A half-written file is not left behind (closed first,
+                    // so Windows can remove it).
+                    drop(f);
+                    let _ = std::fs::remove_file(&path);
+                    return None;
+                }
                 return Some(path);
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -103,6 +109,12 @@ fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
     }
     None
 }
+
+/// Build my own: the shapes file could not be written, so `api::create` is not
+/// called (a request without it would be refused by mr for another reason).
+pub(crate) const SHAPES_FILE_TEXT: &str = "Refugium could not write its working file in this \
+     computer's temporary folder, so mr was not asked and nothing was minted. Free some space \
+     there, or make it writable, then try again.";
 
 /// The least seconds a Secondary heir path's Date may lie past the tip's time
 /// (455 days, plus the 65,535-unit older() granularity; U9, S4-9).
@@ -227,15 +239,21 @@ pub struct PathCall {
 /// A path line call's result, for [`crate::create::CreateModel::finish_path_call`].
 #[derive(Debug)]
 pub struct PathDone {
-    pub(crate) result: Called,
+    /// `None` when the call was not made (`refusal`).
+    pub(crate) result: Option<Called>,
     pub(crate) generation: u64,
+    /// Build my own: the shapes file could not be written.
+    pub(crate) refusal: Option<String>,
 }
 
 /// Run a path line call (on a `STACK_BYTES` thread). It makes no Core call.
 pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
+    let req = c.inputs.request(Some(c.tip), false);
+    let unwritten = c.inputs.shapes.is_some() && req.shapes.is_none();
     PathDone {
-        result: call(api, c.inputs.request(Some(c.tip), false), Some(c.tip)),
+        result: (!unwritten).then(|| call(api, req, Some(c.tip))),
         generation: c.generation,
+        refusal: unwritten.then(|| SHAPES_FILE_TEXT.to_owned()),
     }
 }
 
@@ -304,7 +322,13 @@ pub fn run_mint(
                 if refusal.is_some() {
                     None
                 } else {
-                    Some(call(api, inputs.request(Some(tip), true), Some(tip)))
+                    let req = inputs.request(Some(tip), true);
+                    if inputs.shapes.is_some() && req.shapes.is_none() {
+                        refusal = Some(SHAPES_FILE_TEXT.to_owned());
+                        None
+                    } else {
+                        Some(call(api, req, Some(tip)))
+                    }
                 }
             }
             _ => None,
