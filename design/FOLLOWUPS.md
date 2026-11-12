@@ -5487,3 +5487,87 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: saveload-errata-fold
 - Source: design/agent-reports/rereview-saveload-p4p5-fold2.md (N-1)
 - Owed: format.rs:66 doc comment says the kit-notes record is exactly the text "Save as text file" writes (true only of the Mint that wrote it; same as M-2); the mirror direction of SL-E32's Save (Restore item open, Close failing on Create's screen) has no committed row.
+
+## saveload-fable-v0-m1
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, unfixed, found by reading)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-1)
+- Owed: `crates/mr-gui/src/save_load.rs:576` (`delete_confirm`): `ctl.save.saving = job.is_some();` clears the flag when no job starts, also while another job holds the file. Fix text: `ctl.save.saving |= job.is_some();`.
+
+## saveload-fable-v0-m2
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, unfixed, found by reading)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-2)
+- Owed: `crates/refugium-view/src/saveload/model.rs:1264-1270` (`press_close_with`): when a save is due but `start` gives `None` (a job holds the file), control falls through to `end_item` and Create is reset with the due change unwritten. Reached only when the bridge's `saving` flag is wrong (M-1 is one way). Fix text: a third `Closing::Busy`, which `close_item` (save_load.rs:487) treats as `closing_item = true`.
+
+## saveload-fable-v0-m3-argon2-zeroize
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, secret handling (never gates, operator ruling 2026-08-27))
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-3)
+- Owed: `crates/refugium-view/Cargo.toml:42` builds argon2 with `features = ["alloc"]`, so its `zeroize` feature is off and the pre-hash and final block hash stay in freed memory after every open and first save. Reproduction: `grep -n '^argon2' crates/refugium-view/Cargo.toml`. Fix (run by the reviewer): `features = ["alloc", "zeroize"]` plus the one `Cargo.lock` line it adds.
+
+## saveload-fable-v0-m4
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, unfixed, found by reading)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-4)
+- Owed: `crates/mr-gui/src/save_load.rs:810-836` (`close_requested`): a first save's job is not counted by `saving`, so a window close during it asks T15 and Close hides the window while the worker is mid-create; `<name>.tmp` can be left and the next save to that name is refused with T17b. Fix text in the source: `close_requested` keeps the window while `save_dialog` is busy.
+
+## saveload-fable-v0-m5
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, unfixed, found by reading)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-5)
+- Owed: `crates/mr-gui/src/save_load.rs:184-191` and `:199-206` (`save-cancel`, `open-cancel`): the handlers drop the dialog without looking at `busy()`; if reached while the job runs, `jobs_ended` drops the result and a file just created stays on disk unheld, with nothing told to the holder. Fix text: each handler returns at once when its dialog is busy.
+
+## saveload-fable-v0-m6
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, unfixed, found by reading)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-6)
+- Owed: `crates/mr-gui/src/save_load.rs:513-525` (`close_without_saving`): `item_ended` runs also when the model refused, so the start screen shows while the item is still open. Fix text: `close_without_saving_with` returns whether it ended the item and the bridge calls `item_ended` only then.
+
+## saveload-fable-v0-m7
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Minor, unfixed, found by reading; fails safe)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (M-7)
+- Owed: `crates/refugium-view/src/saveload/model.rs:790-792` (`save_line_for`): drawing a screen with no input clears the T20 latch, so after T20 on Create a visit to an empty Restore screen removes the advice to save into a new file (the close question still asks T15). Fix text in the source.
+
+## saveload-fable-v0-n1
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (N-1)
+- Owed: `crates/refugium-view/src/saveload/file.rs:175`: the comment says a failed OS random source will stop the thread; the release profile is `panic = "abort"`, so it ends the program.
+
+## saveload-fable-v0-n2
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (N-2)
+- Owed: `crates/refugium-view/src/saveload/file.rs:651-661` (`commit`): the whole file is read before its size is tested (`open` tests the size first, :492). Test `len` first.
+
+## saveload-fable-v0-n3
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (N-3)
+- Owed: `crates/refugium-view/src/saveload/format.rs:428`, `:440`: an item record's home-tier byte is not kept (written as 1 on every save) and every byte after L is written as zero; one sentence in SL-2 should say a later build must not put data in either place of slot 0's body.
+
+## saveload-fable-v0-n4
+- Tier: save/load v0 Fable whole-feature review @884670b6 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (N-4)
+- Owed: `crates/refugium-view/tests/save_file.rs:562` (`sl1_password_nfkd`): its two spellings are equal under NFC and NFKC too, so it does not tell NFKD from them (the I-1 row `slp1_derive_known_answer` does).
+
+## saveload-fable-v0-oq1-dangling-link
+- Tier: save/load v0 Fable whole-feature review @884670b6 (product ruling, Brian 2026-11-11: "replace the link")
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (OQ-1)
+- Owed: ruled as built: a first save whose typed name is a symbolic link with no file behind it replaces the link with the new file (no data is lost). SL-2 ("Creation never replaces an existing file") gains one sentence saying so, and one committed row pins it (the reviewer's probe: `create_ok=true link_after=false target_exists=false`).
