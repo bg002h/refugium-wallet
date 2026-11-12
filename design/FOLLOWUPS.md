@@ -5634,3 +5634,206 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless (Minor batch)
 - Source: whole-diff review of PR #107 (coordinator `agent-reports/whole-diff-xr-gui-replace-consent.md` M-5)
 - Owed: the kit-notes dialog (`SaveTarget::Kit`) has no row of its own; it shares `create_round::save` with the whole-card row, so it is covered by construction, but a plant in only the `Kit` arm is not exercised.
+
+## xr-2026-11-11-s7-m1
+- Tier: xhigh whole-code review 2026-11-11 slice 7 @5fb33a1b (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (M-1); grade `coordinator/agent-reports/xr-grade-rw.md`
+- Owed: `crates/refugium-view/src/create/mod.rs:807-809` (`sync_menu_seats`, S4-7's "same seed" half) has no test that fails when a key field is kept on a letter match alone: plant `/scratch/cache/xr-s7/plants/plantG-bmo-keys-kept-on-seat-change.patch` passes `--test create_round --test create_menu` (219 passed). Reachable by a Creator tick on a row holding a Co-signer and an Heir seed. No wrong binding follows (step 4's record command depends only on seat and letter). Fix: add `xr_s7_new_seed_same_letter_clears_field` from `/scratch/cache/xr-s7/red/xr_s7_minors.rs` to `tests/create_menu.rs` (passes at head, fails under the plant).
+
+## xr-2026-11-11-s7-i2-residual
+- Tier: xhigh whole-code review 2026-11-11 slice 7 @5fb33a1b (Minor, residual of the false-positive I-2, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (I-2) and `xr-2026-11-11-s7-verify.md` (I-2); grade `coordinator/agent-reports/xr-grade-rw.md`
+- Owed: `crates/refugium-view/tests/save_file.rs:2032-2039` (`slp1_draft_roundtrip`, "the old Mint result is dropped") cannot fail: its Mint gets no tip reply and ends at "cannot reach Bitcoin Core" with or without STOP 8's check (`create/mod.rs:3454-3458`). Fix: script a `getblockchaininfo` tip reply before `run_mint` and make `mint_call.expect(..)` unconditional (or delete the assertion, since `slp1_draft_load_drops_old_mint` covers the draft-load route). Also add the input-change route's row `stop_8_change_during_mint_drops_result` from `/scratch/cache/xr-s7/red/xr_s7_stop8_test.patch` to `tests/create_round.rs` (fails under `/scratch/cache/xr-s7/plants/plantA-no-generation-check.patch`, passes at head).
+
+## xr-2026-11-11-s7-n1
+- Tier: xhigh whole-code review 2026-11-11 slice 7 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (N-1)
+- Owed: `crates/refugium-view/src/wizard/texts.rs:235-239` (`fill`) replaces placeholders one after another, so a typed name holding a later placeholder (a row titled `<later row title>` in `GATE_DUPLICATE_CASE`, people.rs:233-237) is substituted again. Fix: substitute in one pass.
+
+## xr-2026-11-11-s7-n2
+- Tier: xhigh whole-code review 2026-11-11 slice 7 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (N-2)
+- Owed: `crates/refugium-view/src/create/texts.rs:230-231`, `create/mod.rs:3982-3983`: in Guided, an unticked `hot_cold_seed` (the one consent Guided shows) still gets "Switch to Advanced and tick the consent again to save this card."; following it works, but Guided can tick it in place.
+
+## xr-2026-11-11-s7-n3-s10-n4
+- Tier: xhigh whole-code review 2026-11-11 slices 7 and 10 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (N-3) and `xr-2026-11-11-s10-seams.md` (N-4)
+- Owed: `create/mod.rs:2930-2937` (`mint_request`/`path_request`, test use only) write Build my own's shapes file and nothing removes it (only `create/run.rs:204` does, after a call): `tests/create_menu.rs:5967` `s6_sealing_follows_heir` leaves one `refugium-shapes-<pid>-0.txt` per suite run in the real temporary folder (`/scratch/cache/xr-s10/logs/tmp-leak-one.log`); `/tmp` on the dev machine held 96-98 such files. Fix: remove the file in that test as its siblings do (`:4327-4330`), or have the two test-only builders not write one.
+
+## xr-2026-11-11-s8-m1
+- Tier: xhigh whole-code review 2026-11-11 slice 8 @5fb33a1b (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s8-rw-view-restore-send-node.md` (M-1)
+- Owed: `crates/refugium-view/src/send/build.rs:196`: the change step's `getreceivedbyaddress [addr, 0]` minconf is pinned by no test (plant `/scratch/cache/xr-s8/plants/PL5-change-minconf.diff`, 0 -> 1, passes all 36 `--test send` rows). A regression would hand out an unconfirmed earlier change output's index again (address reuse, privacy only). Fix: `/scratch/cache/xr-s8/red/M-change-minconf-test.diff` (in `send_build_order`, pin the two calls as `(Some(N), Some(json!(0)))`); RED on the plant, GREEN at head.
+
+## xr-2026-11-11-s8-m2
+- Tier: xhigh whole-code review 2026-11-11 slice 8 @5fb33a1b (Minor, fails closed, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s8-rw-view-restore-send-node.md` (M-2)
+- Owed: `crates/refugium-node/src/reply.rs:269` with `SPEC_ui_refugium_wallet.md` §4.2.1 R3 ("every call") and U6: a `loadwallet` -18 in a Run is read as "it has restarted", but Core v31.1 gives -18 to `loadwallet` also for not-found, bad-format and (v30+) legacy-disabled wallets (`src/wallet/rpc/util.cpp` L134-137), so a hand-made legacy wallet named `watch-<8>` on Core 30+ loops Retry on a false text. Needs a legacy wallet at N's exact name made on Core before 30. Fix (spec first): R3 excludes `loadwallet` in a Run, which falls to R8 "Core refused" with Core's own message.
+
+## xr-2026-11-11-s8-n1
+- Tier: xhigh whole-code review 2026-11-11 slice 8 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s8-rw-view-restore-send-node.md` (N-1)
+- Owed: `crates/refugium-node/src/cookie.rs:34` `read()` has no size cap and no file-type check: a holder-typed cookie path at `/dev/zero` grows memory until the process dies, a FIFO blocks the job thread for good. Fix: open, refuse a non-regular file, read at most 4096 bytes (`take(4096)`), U1a otherwise.
+
+## xr-2026-11-11-s8-n2
+- Tier: xhigh whole-code review 2026-11-11 slice 8 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s8-rw-view-restore-send-node.md` (N-2)
+- Owed: `crates/refugium-node/src/job.rs:283-286` runs `tip_checks` again after `reply::classify` (`reply.rs:291`) passed it, each with its own `clock.now()`: a tip turning 2 h old between the two gives `Reply::Used` with `tip()` None, so Build/Receive show an "unreadable getblockchaininfo" error in place of check 7's text (fails closed). Fix: classify once and carry the `Tip` out (or pass the first `now`).
+
+## xr-2026-11-11-s8-n3
+- Tier: xhigh whole-code review 2026-11-11 slice 8 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s8-rw-view-restore-send-node.md` (N-3)
+- Owed: `crates/refugium-view/src/send/amounts.rs:53-55` `amount_string` (the `outputs` amount sent to Core) is the dashboard's display formatter (`dashboard/format.rs:21`), pinned only below 13 coins; a later display change (digit grouping) would change Core's argument unseen (Core then refuses, R9). Fix: its own `format!("{}.{:08}", sats / COIN, sats % COIN)` and one pinned value of 1,000 coins or more.
+
+## xr-2026-11-11-s9-m1
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (M-1)
+- Owed: `crates/mr-gui/src/balance_round.rs:637-647` (`members()`): nothing outside the CI-only `xvfb` job pins which member amount sits under Confirmed and which under Unconfirmed; plant `/scratch/cache/xr-s9/plants/plant-batch1-balance-restore-swaps.diff` passed balance_behaviour, send_behaviour, restore_behaviour, round_screens and behaviour (86 run). Fix: one fixture member with different confirmed and unconfirmed sums, each text asserted under its own header.
+
+## xr-2026-11-11-s9-m2
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (M-2)
+- Owed: `crates/mr-gui/src/restore_round.rs:622-623`: a swap of step 5's set id and card digest survives the suite (same plant run as s9 M-1): `restore_behaviour` finds `SET_ID` and `DIGEST` anywhere on the page and `round_screens_selectable_blocks` takes its expectations from the bridge. Fix: assert `get_set_id()`/`get_card_digest()` against the fixture's own values, or the line under each label.
+
+## xr-2026-11-11-s9-m3
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (M-3)
+- Owed: `crates/mr-gui/src/create_round.rs:1984-1987` with `ui/round/create.slint:1854-1856`: the "What Mint makes" SEED and HELD BY columns are pinned nowhere; plant `/scratch/cache/xr-s9/plants/plant-batch2-create-summary-setid.diff` (swap `seed`/`held_by`) passed `create_step4_summary_on_screen` and `s4p_mint_on_screen`. Fix: in `create_step4_summary_on_screen`, check each cell's x lies inside its header's column.
+
+## xr-2026-11-11-s9-m4
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (M-4)
+- Owed: `crates/mr-gui/src/round_timers.rs:63-66` (`ClipboardClear::start`): the "unless the clipboard holds something else" branch is untested; plant `/scratch/cache/xr-s9/plants/plant-batch3-clipboard-clear.diff` (clear every time) passed `receive_copy_clipboard_rule` and the round_fields and selection_paste rows. A regression would wipe a text the holder copied after the address. Fix: in `receive_copy_clipboard_rule`, put another text on the clipboard at 30 s and assert it survives the 60 s timer.
+
+## xr-2026-11-11-s9-m5-secret
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Minor, secret handling: never gates, operator ruling 2026-08-27; found by reading)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (M-5)
+- Owed: `crates/mr-gui/src/sitting/root.rs:232-239` with `sitting/screen.rs:464-467`: `still_current()` is checked before `write_part(Words)`, not around it, so an `invalidate` landing between check and write lets a stale core write `out/root-1.words` after the deletes; the words of a superseded root stay on disk until the next root core runs (never shown). Reproduction needs a pause hook between the check and the write. Fix: one `Mutex<()>` shared by the core and `invalidate`, held across the core's check and write and across invalidate's generation bump and deletes.
+
+## xr-2026-11-11-s9-n1
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Nit, developer mode only, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (N-1)
+- Owed: `crates/mr-gui/src/args.rs:74-86`: `--screenshot` takes the next argument as DIR whatever it is, so `mr-gui --screenshot --software-render` writes into a directory named `--software-render`. Fix: `Mode::Usage` for a DIR starting with `--`.
+
+## xr-2026-11-11-s9-n2
+- Tier: xhigh whole-code review 2026-11-11 slice 9 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s9-rw-mr-gui.md` (N-2)
+- Owed: `crates/mr-gui/src/launcher.rs:361-378` (`read_records`): `read_until(b'\n')` has no length cap, so the child (mr-gui's own UI process, or a library in it) printing a long line with no newline grows the launcher's buffer without bound. Fix: read through `take(MAX_LINE + 1)` and skip over-long lines.
+
+## xr-2026-11-11-s10-m1
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams, mr fe4e09b8 x rw 5fb33a1b) (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-1)
+- Owed: the wallet's preset tables (`crates/refugium-view/src/create/seats.rs:9-11,52-75`, `create/minted.rs:15-22`) are tied to mr's templates only by text pins; no wallet test reads mr's own paths. They agree today (s10 S-4). Fix: adopt `/scratch/cache/xr-s10/red/xr_s10_presets_oracle.rs` as a test.
+
+## xr-2026-11-11-s10-m2
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-2)
+- Owed: no wallet test signs a PSBT that Send builds (`tests/regtest_send.rs` decodes only), so §12.3's "can be signed only by a path that spends at any time" is never tried. It holds today (s10 S-5). Fix: add the signing leg of `xr_s10_fresh_card_restore_receive_send_sign` (`/scratch/cache/xr-s10/red/xr_s10_e2e.rs`) to a regtest row.
+
+## xr-2026-11-11-s10-m3
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-3)
+- Owed: `crates/refugium-view/src/create/kits.rs` reads mr's kit lines as text where mr's API gives typed kits (`TypedOutcome.kits`; mr `SPEC_mr_codec_api.md:410` says the GUI reads results as data); no test in either repo ties the two. They agree today (s10 S-2). Fix: adopt `/scratch/cache/xr-s10/red/xr_s10_kits_oracle.rs`, or read the typed kits.
+
+## xr-2026-11-11-s10-m4
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-4)
+- Owed: no regtest row pays a setup before its first Watch (every `pay` in `tests/regtest_*.rs` follows `first_session`); finding earlier coins rests on mr's `"timestamp": 0`, pinned only as a literal at `tests/restore_watch.rs:476`. It works (s10 S-8). Fix: add `xr_s10_restore_finds_earlier_funds` (`/scratch/cache/xr-s10/red/xr_s10_e2e.rs`) as a regtest row (and raise `scripts/regtest.sh`'s `EXPECT_310100` by one).
+
+## xr-2026-11-11-s10-m5
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-5)
+- Owed: every wallet regtest row uses one fixture card (`tests/support/mod.rs` `CARD`, set id 2137a84b584e5429, delta 65,536 blocks) that no present preset mints; a card from today's `create` is never restored on regtest. It works (s10 S-5). Fix: one row on a card the test mints through `api::create`.
+
+## xr-2026-11-11-s10-m6
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, fails closed, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-6)
+- Owed: `crates/refugium-view/src/balance/receive.rs:24` `LAST_INDEX = 999` repeats mr's `export::CORE_RANGE[1]` (mr `crates/mr-codec/src/export.rs:31`) with no test tying them; if mr's import range shrank, Receive would derive indices Core does not watch (fails closed at `getreceivedbyaddress`). Fix: take the value from `CORE_RANGE`.
+
+## xr-2026-11-11-s10-m7-secret
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, secret handling: never gates, operator ruling 2026-08-27)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-7)
+- Owed: `crates/refugium-view/src/create/run.rs:80-105` creates Build my own's shapes file world-readable while a call runs (`/scratch/cache/xr-s10/plants/shapes-file-mode.patch`, log `/scratch/cache/xr-s10/logs/shapes-mode.log`: `/tmp/refugium-shapes-2544564-0.txt mode 644`); it holds templates, delta and refuge names, no key. Fix: create it with mode 600 (`OpenOptionsExt::mode` on Unix).
+
+## xr-2026-11-11-s10-m8
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, fails closed, unfixed)
+- Status: deferred-minor
+- Owning phase: the Receive track (rw spec `design/SPEC_receive_refuges_epochs.md`); the owner answered yes on 2026-11-11 to question 2 of `coordinator/agent-reports/xr-grade-rw.md` (s10 OQ-4): Receive and Send's change use the earliest epoch mr still hands out
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-8)
+- Owed: a Build my own card whose first refuge starts at epoch 1 (Not before under 4,800 blocks: spec row S4-M03e, `design/SPEC_w14s2_s4_create.md:865`) can never Receive in the wallet, which asks mr for epoch 0 only (`balance/receive.rs:126`, MD23-7): `mr address` at its Mint tip gives "mr: deadline: height 324,701 (...): closer than --min-lead to the tip", exit 1; `--epoch 1` gives the address (`/scratch/cache/xr-s10/work/c-m03e.out`). Conditions: Not before ticked on a path where it is off by default, and under 4,800 blocks against the field's hint.
+
+## xr-2026-11-11-s10-n2
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (N-2)
+- Owed: the offline root sitting (`crates/mr-gui/src/sitting/root.rs:8-13`, `sitting/files.rs:164`, `sitting/screen.rs:12-14`) calls mr-codec modules outside `mr_codec::api` (`root`, `app::root`, `error`), which mr's API spec does not promise to keep; they agree today (s10 S-3). Fix: an mr ask to expose them through `api`, then switch.
+
+## xr-2026-11-11-s10-n3
+- Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (N-3)
+- Owed: `design/SPEC_ui_refugium_wallet.md` §12.3 Review's "Change, back to this setup" names neither member nor refuge (part of the ungraded concern at `design/FOLLOWUPS.md:624`). After FIX-rw-1 the change is in the From member's refuge; on a card with several refuges the line could name it (a wording for Brian).
+
+## receive-refusal-printed-command-fails
+- Tier: architect pass for the Receive track, 2026-11-11 (Important, a printed command fails as printed, unfixed)
+- Status: open (Important)
+- Owning phase: the Receive track (rw spec `design/SPEC_receive_refuges_epochs.md`); it gates that spec's build
+- Source: refugium-coordinator `coordinator/agent-reports/architect-receive-refuges-epochs.md` (I-1)
+- Owed: when mr refuses the epoch-0 hand-out on its deadline, Receive and Send's change step show mr's line "take its epoch from `mr current ... --lead L --slot 0`" (`crates/refugium-view/src/mr_panel.rs:110-111` puts `outcome.stderr` in the panel) with no word on `L`; run as printed it ends "error: invalid value for '--lead <L>'", exit 2. Reachable on Mint day for a card whose first refuge starts at epoch 1 (S4-M03e) and on every card from 30 days before its epoch-0 deadline. The track's spec owes a row: Receive and change never ask mr for an epoch below the first receivable one, so this refusal no longer appears there.
+
+## xr-2026-11-11-s8-oq1-stale-review
+- Tier: xhigh whole-code review 2026-11-11 slice 8 (open question OQ-1, ruled)
+- Status: open (ruled; small FIX owed)
+- Owning phase: a small FIX after FIX-rw-1 (the same `send/` code)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-grade-rw.md` (section 3b question 5); the owner answered yes on 2026-11-11
+- Owed: after Build, when a good Balance Refresh shows the From member with no confirmed output left (spent elsewhere), the Review and "Save unsigned PSBT…" go. STOP 1(b) ("a good Refresh shows them again") gains "unless the From member has no confirmed output left", with one `stop_1_*` row. Today the holder can save a PSBT that cannot be broadcast (no funds lost).
