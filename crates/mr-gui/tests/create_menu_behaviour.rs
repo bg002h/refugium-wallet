@@ -1622,10 +1622,10 @@ fn type_key(app: &AppWindow, label: &str, key: &str) {
 }
 
 /// STOP 8 (D23-3): steps 1 to 3's inputs are not editable while a Mint runs.
-/// Build my own's path editor fields carry no `enabled` binding, so they take
-/// typing during a Mint; `act` drops the edit, and the field keeps the typed
-/// text: after the Mint the screen shows a wait the model (and the card, and
-/// any re-Mint) does not hold.
+/// Build my own's path editor fields once carried no `enabled` binding (before
+/// the fix that added it), so they took typing during a Mint; `act` drops the
+/// edit, and the field kept the typed text: after the Mint the screen showed a
+/// wait the model (and the card, and any re-Mint) did not hold.
 #[test]
 fn stop_8_bmo_editor_field_during_mint() {
     const LABEL: &str = "Wait after each deposit (number)";
@@ -1774,7 +1774,7 @@ fn bmo_name_fields_follow_their_rows() {
     );
 }
 
-/// A unit switch empties the waits in the model (`set_unit`, path.rs:364-372);
+/// A unit switch empties the waits in the model (`set_unit`);
 /// a Wait field the holder typed in has lost its `text:` binding and keeps
 /// showing the number.
 #[test]
@@ -1850,5 +1850,169 @@ fn refuge_name_fields_follow_their_rows() {
         "after removing Ann the Refuge name fields show {:?}, the refuges hold {:?}",
         shown(&app),
         names(&b)
+    );
+}
+
+/// STOP 8 across Build my own's steps 3 and 2: while a Mint runs, no tick, pill,
+/// button or field is enabled but the four navigation buttons. No `settle`
+/// while the Mint is held: it would wait the 60 s the job takes to time out.
+#[test]
+fn stop_8_bmo_sweep() {
+    const LABEL: &str = "Wait after each deposit (number)";
+    let sc = ScriptedCore::new().synced(now());
+    let go = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    // Alice's Everyday refuge; its path's editor open, Wait ticked, "12" typed.
+    one_seed_state(&app);
+    b.invoke_open_path_editor(1, 1);
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    type_two(&app, LABEL);
+    assert_eq!(bridge_part_text(&app, 4), "12");
+    // Step 4 filled, step 5 open, Mint pressed and held.
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    bar_button(&app, "Mint").invoke_accessible_default_action();
+    assert!(app.global::<NodeBridge>().get_job_running(), "no Mint job");
+    assert!(!b.get_inputs_enabled(), "inputs editable during the Mint");
+    // Back to step 3 while the Mint runs: the editor is still open.
+    assert!(b.invoke_open_step(3));
+
+    let live_now = |app: &AppWindow| {
+        let mut live = Vec::new();
+        for ty in ["TickBox", "Pill", "IceButton", "QuietButton", "TextInput"] {
+            for e in ElementHandle::find_by_element_type_name(app, ty) {
+                let l = e.accessible_label().unwrap_or_default().to_string();
+                if e.accessible_enabled() == Some(true)
+                    && ![
+                        "Save",
+                        "Back to start",
+                        "Back to People and roles",
+                        "Back to Setup",
+                    ]
+                    .contains(&l.as_str())
+                {
+                    live.push(format!("{ty}:{l}"));
+                }
+            }
+        }
+        live
+    };
+    let step3 = live_now(&app);
+    assert!(b.invoke_open_step(2));
+    let step2 = live_now(&app);
+    go.send(()).unwrap();
+    settle(&app);
+    assert!(
+        step3.is_empty() && step2.is_empty(),
+        "enabled during the Mint: step 3 {step3:?}, step 2 {step2:?}"
+    );
+}
+
+/// The same unit switch in a Decaying path's "Wait before fewer keys are
+/// needed" field (kind 3), then a held Mint: the field is disabled.
+#[test]
+fn unit_switch_empties_typed_decay_wait() {
+    const LABEL: &str = "Wait before fewer keys are needed";
+    let sc = ScriptedCore::new().synced(now());
+    let go = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    for _ in 0..2 {
+        let id = b.invoke_add_person();
+        let h = m.add_person();
+        b.invoke_tick_role(id, 2, true);
+        m.tick_role(h, Role::Heir, true);
+    }
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    for id in m.people() {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Decaying.label(), 0);
+    m.picker_choose(PathKind::Decaying);
+    click(&app, "Add this path", 0);
+    let _ = m.picker_add().unwrap();
+    b.invoke_open_path_editor(1, 1);
+    type_two(&app, LABEL);
+    assert_eq!(bridge_part_text(&app, 3), "12");
+    click(&app, "Days", 0);
+    settle(&app);
+    let shown = ElementHandle::find_by_accessible_label(&app, LABEL)
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
+        .unwrap()
+        .accessible_value()
+        .unwrap_or_default()
+        .to_string();
+    assert_eq!(
+        shown,
+        bridge_part_text(&app, 3),
+        "DecayWait field vs model after the Days pill"
+    );
+    // The Days pill emptied the wait; a Decaying path needs one to go on.
+    type_two(&app, LABEL);
+    assert_eq!(bridge_part_text(&app, 3), "12");
+    // Step 4 filled, step 5 open, Mint pressed and held.
+    assert!(b.invoke_open_step(4));
+    assert!(m.open_step(4));
+    settle(&app);
+    for s in 0..m.seat_count() {
+        let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
+    }
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    bar_button(&app, "Mint").invoke_accessible_default_action();
+    assert!(app.global::<NodeBridge>().get_job_running(), "no Mint job");
+    // Back to step 3 while the Mint runs: the editor is still open.
+    assert!(b.invoke_open_step(3));
+    let enabled = ElementHandle::find_by_accessible_label(&app, LABEL)
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
+        .unwrap()
+        .accessible_enabled();
+    go.send(()).unwrap();
+    settle(&app);
+    assert_eq!(
+        enabled,
+        Some(false),
+        "STOP 8: the DecayWait field was editable while the Mint ran"
     );
 }
