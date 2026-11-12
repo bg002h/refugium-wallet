@@ -44,4 +44,10 @@ Windows job, xvfb job, regtest job (no regtest row or Core call changes), G-13 w
 
 Note: the machine load was 140 to 240 during the run, so the gate took about 90 minutes.
 
+## After architect s1
+
+- STOP-1 answered: architect xr-send-stale-review-s1 ruled Q1 (b); the fewer-outputs case is built in this FIX under one rule, with the new line COINS_GONE_TEXT.
+- D-1 answered: Q2, hide not drop, stands for both cases; the same Review returns when a later read lists every spent output again.
+- P-1 answered: accepted, reworded (FIX section 3, S1); the folded FIX and gate are in fold-xr-send-stale-review-s1.md.
+
 0 C / 0 I / 0 M / 0 N (author report; one STOP, one proposal).
