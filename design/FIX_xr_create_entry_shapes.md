@@ -16,7 +16,7 @@
 
 Item keys tag the blocks: ```` ```diff fix-<kind>-<key> ````. Kind D is production code and R is a new row; no test that is on the base changes (section 6). The build applies the blocks in document order: D-a, D-a2, D-b, D-b2, R-a, R-b. Each one applies with `git apply --recount` (the gate does this).
 
-Commits: RED = blocks R-a and R-b (section 7's RED tree); GREEN = blocks D-a, D-a2, D-b and D-b2, with the spec delta S1 and S2 (section 3).
+Commits: RED = blocks R-a and R-b (section 7's RED tree); GREEN = blocks D-a, D-a2, D-b and D-b2, with the spec delta S1 and S2 (section 3). After S1 and S2 are applied to the spec file, rerun the gate's `proof`; its text check line must end `(spec file: S2 present )`.
 
 ## 2. What the holder sees
 
@@ -840,7 +840,7 @@ The review r1 fold's run (base 569889ab, 2026-11-12; logs under /scratch/cache/f
 
 ## 10. FOLLOWUPS and the holder text
 
-No `design/FOLLOWUPS.md` entry names these findings, so none closes. This FIX adds one entry (below): B2's Windows case, which no row tests. The coordinator report's section 4 entries (s7 M-1, the s7 I-2 residual, s7 N-3/s10 N-4 and the rest) are not this FIX's.
+No `design/FOLLOWUPS.md` entry names these findings, so none closes. This FIX adds two entries (below): B2's Windows case, which no row tests. The coordinator report's section 4 entries (s7 M-1, the s7 I-2 residual, s7 N-3/s10 N-4 and the rest) are not this FIX's.
 
 The holder text of item b is the coordinator report's question 4 text, as written; it is with Brian for approval. A changed wording goes in two places, together: the constant `SHAPES_FILE_TEXT` in `crates/refugium-view/src/create/run.rs` (block D-b) and the quoted text in S2's sentence in `design/SPEC_w14s2_s4_create.md`. The gate's text check compares the constant with S2's quote in this document and, once S2 is in `design/SPEC_w14s2_s4_create.md` (the checkout that runs the gate), with the spec's quote too; it fails while any two differ. The two B rows assert only that the text contains "temporary folder"; a wording without those words changes them too.
 
@@ -852,6 +852,14 @@ The holder text of item b is the coordinator report's question 4 text, as writte
 - Owning phase: rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-r1.md` (M-5)
 - Owed: `write_shapes` closes the file (`drop(f)`) before `remove_file` so that Windows can remove it (`crates/refugium-view/src/create/run.rs`), and no test tries that: the B2 row `xr_s10_shapes_write_fails_after_create_leaves_no_file` is `#[cfg(unix)]` (`ulimit -f` has no Windows twin). Fix: a row that makes a write fail on Windows and lists the temporary folder.
+
+## xr-create-entry-fold-scoped-minors
+
+- Tier: scoped re-review of the FIX_xr_create_entry_shapes fold (3 Minor, 2 Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-fold-scoped.md` (M-1, M-2, M-3, N-1, N-2)
+- Owed: M-1 and M-2: the gate header and this FIX's section 9 say the misspelt-name check covers the three child-running rows; it plants two of them (not `xr_s10_red_shapes_unwritable_path_line`). M-3: the direct-change assertion checks seat 0 only. N-1: section 8 says "The two B rows" print a second panic line, while three rows run a child. N-2: the gate header's first line no longer names the FIX file.
 ```
 
 ## 11. Not in this FIX

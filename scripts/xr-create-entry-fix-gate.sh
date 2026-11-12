@@ -193,7 +193,10 @@ if len(set(spec)) != 1:
 if spec[0] != const:
     sys.exit(f"spec text {spec[0]!r} != constant {const!r}")
 spec_file = open(sys.argv[3], encoding="utf-8").read()
+spec_file = re.sub(r"\s*\n\s*", " ", spec_file)
 in_spec = re.findall(pat, spec_file)
+if not in_spec and "When the file cannot be written" in spec_file:
+    sys.exit("the spec file has the S2 sentence but not in the quoted form")
 if in_spec and set(in_spec) != {const}:
     sys.exit(f"design/SPEC_w14s2_s4_create.md quotes {set(in_spec)!r} != constant {const!r}")
 print("one text:", const, "(spec file:", "S2 present" if in_spec else "S2 not yet applied", ")")
