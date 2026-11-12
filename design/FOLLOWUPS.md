@@ -5675,7 +5675,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (M-1); grade `coordinator/agent-reports/xr-grade-rw.md`
-- Owed: `crates/refugium-view/src/create/mod.rs:807-809` (`sync_menu_seats`, S4-7's "same seed" half) has no test that fails when a key field is kept on a letter match alone: plant `/scratch/cache/xr-s7/plants/plantG-bmo-keys-kept-on-seat-change.patch` passes `--test create_round --test create_menu` (219 passed). Reachable by a Creator tick on a row holding a Co-signer and an Heir seed. No wrong binding follows (step 4's record command depends only on seat and letter). Fix: add `xr_s7_new_seed_same_letter_clears_field` from `/scratch/cache/xr-s7/red/xr_s7_minors.rs` to `tests/create_menu.rs` (passes at head, fails under the plant).
+- Owed: `crates/refugium-view/src/create/mod.rs:820-822` (`sync_menu_seats`, S4-7's "same seed" half) has no test that fails when a key field is kept on a letter match alone: plant `/scratch/cache/xr-s7/plants/plantG-bmo-keys-kept-on-seat-change.patch` passes `--test create_round --test create_menu` (219 passed). Reachable by a Creator tick on a row holding a Co-signer and an Heir seed. No wrong binding follows (step 4's record command depends only on seat and letter). Fix: add `xr_s7_new_seed_same_letter_clears_field` from `/scratch/cache/xr-s7/red/xr_s7_minors.rs` to `tests/create_menu.rs` (passes at head, fails under the plant).
 
 ## xr-2026-11-11-s7-i2-residual
 - Tier: xhigh whole-code review 2026-11-11 slice 7 @5fb33a1b (Minor, residual of the false-positive I-2, unfixed)
@@ -5703,7 +5703,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s7-rw-view-create-wizard.md` (N-3) and `xr-2026-11-11-s10-seams.md` (N-4)
-- Owed: `create/mod.rs:2930-2937` (`mint_request`/`path_request`, test use only) write Build my own's shapes file and nothing removes it (only `create/run.rs:204` does, after a call): `tests/create_menu.rs:5967` `s6_sealing_follows_heir` leaves one `refugium-shapes-<pid>-0.txt` per suite run in the real temporary folder (`/scratch/cache/xr-s10/logs/tmp-leak-one.log`); `/tmp` on the dev machine held 96-98 such files. Fix: remove the file in that test as its siblings do (`:4327-4330`), or have the two test-only builders not write one.
+- Owed: `create/mod.rs:2962-2969` (`mint_request`/`path_request`, test use only) write Build my own's shapes file and nothing removes it (only `create/run.rs:216` does, after a call): `tests/create_menu.rs:6185` `s6_sealing_follows_heir` leaves one `refugium-shapes-<pid>-0.txt` per suite run in the real temporary folder (`/scratch/cache/xr-s10/logs/tmp-leak-one.log`); `/tmp` on the dev machine held 96-98 such files. Fix: remove the file in that test as its siblings do (`:4545-4548`), or have the two test-only builders not write one.
 
 ## xr-2026-11-11-s8-m1
 - Tier: xhigh whole-code review 2026-11-11 slice 8 @5fb33a1b (Minor, test gap, unfixed)
@@ -5836,7 +5836,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s10-seams.md` (M-7)
-- Owed: `crates/refugium-view/src/create/run.rs:80-105` creates Build my own's shapes file world-readable while a call runs (`/scratch/cache/xr-s10/plants/shapes-file-mode.patch`, log `/scratch/cache/xr-s10/logs/shapes-mode.log`: `/tmp/refugium-shapes-2544564-0.txt mode 644`); it holds templates, delta and refuge names, no key. Fix: create it with mode 600 (`OpenOptionsExt::mode` on Unix).
+- Owed: `crates/refugium-view/src/create/run.rs:80-111` creates Build my own's shapes file world-readable while a call runs (`/scratch/cache/xr-s10/plants/shapes-file-mode.patch`, log `/scratch/cache/xr-s10/logs/shapes-mode.log`: `/tmp/refugium-shapes-2544564-0.txt mode 644`); it holds templates, delta and refuge names, no key. Fix: create it with mode 600 (`OpenOptionsExt::mode` on Unix).
 
 ## xr-2026-11-11-s10-m8
 - Tier: xhigh whole-code review 2026-11-11 slice 10 (seams) (Minor, fails closed, unfixed)
@@ -5921,3 +5921,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: rw-6 (Create's on-screen fields follow the model), inline
 - Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-verify.md` (open question); grade `coordinator/agent-reports/xr-grade-rw-2.md`
 - Owed: `crates/mr-gui/tests/create_round_behaviour.rs:415` calls STOP 8 "PROVISIONAL, option C", but `design/FOLLOWUPS.md:723` records it ratified by Brian 2026-10-20. Fix: drop "PROVISIONAL" from the comment (comment only).
+
+## xr-create-entry-r1-m5
+
+- Tier: review r1 of FIX_xr_create_entry_shapes (Minor, test gap, unfixed)
+- Status: deferred-minor
+- Owning phase: rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-r1.md` (M-5)
+- Owed: `write_shapes` closes the file (`drop(f)`) before `remove_file` so that Windows can remove it (`crates/refugium-view/src/create/run.rs`), and no test tries that: the B2 row `xr_s10_shapes_write_fails_after_create_leaves_no_file` is `#[cfg(unix)]` (`ulimit -f` has no Windows twin). Fix: a row that makes a write fail on Windows and lists the temporary folder.
+
+## xr-create-entry-fold-scoped-minors
+
+- Tier: scoped re-review of the FIX_xr_create_entry_shapes fold (3 Minor, 2 Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-fold-scoped.md` (M-1, M-2, M-3, N-1, N-2)
+- Owed: M-1 and M-2: the gate header and this FIX's section 9 say the misspelt-name check covers the three child-running rows; it plants two of them (not `xr_s10_red_shapes_unwritable_path_line`). M-3: the direct-change assertion checks seat 0 only. N-1: section 8 says "The two B rows" print a second panic line, while three rows run a child. N-2: the gate header's first line no longer names the FIX file.
