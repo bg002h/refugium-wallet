@@ -6933,6 +6933,19 @@ fn slp1_create_bytes_from_csprng() {
         assert_eq!(blank, None, "{name}: a 64-byte run of zeros (chunk index)");
         let hidden = &bytes[SLOT0_OFFSET + SLOT0_LEN..];
         assert_eq!(hidden.len(), HIDDEN_SLOTS * HIDDEN_SLOT_LEN);
+        assert_ne!(
+            hidden[..HIDDEN_SLOT_LEN],
+            hidden[HIDDEN_SLOT_LEN..2 * HIDDEN_SLOT_LEN],
+            "{name}: hidden slots 1 and 2 are one block"
+        );
+        let distinct = bytes[..SALT_LEN]
+            .iter()
+            .collect::<std::collections::HashSet<_>>()
+            .len();
+        assert!(
+            distinct >= 16,
+            "{name}: the salt has {distinct} distinct bytes"
+        );
         let zeros = hidden.iter().filter(|x| **x == 0).count();
         // 3,145,728 uniform bytes hold 12,288 zeros on average (sigma 111).
         assert!(
@@ -6949,6 +6962,12 @@ fn slp1_create_bytes_from_csprng() {
     let (k1a, k1b) = (k1_of(&a, "pw"), k1_of(&b, "pw"));
     assert_ne!(k1a, [0u8; 32], "K1 is from the CSPRNG");
     assert_ne!(k1a, k1b, "K1 is fresh per file");
+    for (name, bytes, k1) in [("a", &a, k1a), ("b", &b, k1b)] {
+        assert!(
+            !bytes.windows(32).any(|w| w == k1),
+            "{name}: K1 sits in the file in the clear"
+        );
+    }
     let ((wa, ba), (wb, bb)) = (nonces_of(&a), nonces_of(&b));
     for n in [wa, ba, wb, bb] {
         assert_ne!(n, [0u8; 24], "a nonce is from the CSPRNG");

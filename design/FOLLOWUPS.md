@@ -5571,3 +5571,31 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: saveload-errata-fold
 - Source: refugium-coordinator `coordinator/agent-reports/fable-review-saveload-v0.md` (OQ-1)
 - Owed: ruled as built: a first save whose typed name is a symbolic link with no file behind it replaces the link with the new file (no data is lost). SL-2 ("Creation never replaces an existing file") gains one sentence saying so, and one committed row pins it (the reviewer's probe: `create_ok=true link_after=false target_exists=false`).
+
+## saveload-pins-wholediff-m1
+- Tier: save/load test pins rw#105 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-directfix-saveload-pins.md` (M-1)
+- Owed: `slp1_create_bytes_from_csprng`: the zero-count window 11000..13600 is asymmetric about the mean 12288 (both sides about 12 sigma); harmless; the comment should say "about 12 sigma".
+
+## saveload-pins-wholediff-m2
+- Tier: save/load test pins rw#105 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-directfix-saveload-pins.md` (M-2)
+- Owed: `slp1_save_takes_fresh_nonce` checks only the body nonce; the wrap nonce is not re-sealed on save (file.rs:670), so nothing is missed today, but a later rekey or password change needs its own row.
+
+## saveload-pins-wholediff-m3
+- Tier: save/load test pins rw#105 whole-diff review (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-directfix-saveload-pins.md` (M-3)
+- Owed: `slp1_derive_known_answer` pins TEST parameters; the V0 production values are pinned at save_file.rs:328-344, so there is no gap, but the row comment does not say so.
+
+## saveload-pins-wholediff-n1
+- Tier: save/load test pins rw#105 whole-diff review (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: saveload-errata-fold
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-directfix-saveload-pins.md` (N-1)
+- Owed: the two GUI rows keep `delay_ms` at 400 for the whole close; correct and intended (it catches hide-before-second-save); a one-line comment would stop a later tidy-up from resetting it.
