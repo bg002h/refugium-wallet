@@ -1117,6 +1117,177 @@ fn send_change_address() {
     }
 }
 
+/// A label of member (0, `i`) of shape `k` (display id `id`), any time.
+fn shape_member(k: usize, i: u32, id: &str) -> String {
+    format!(
+        "member (0, {i}) [card 688c769b]: chain {}, change chain {}; {ANY}; shape {k} (id {id})",
+        2 * i,
+        2 * i + 1
+    )
+}
+
+/// The `deriveaddresses` calls' descriptors, in order.
+fn derived(sc: &ScriptedCore) -> Vec<Value> {
+    sc.events()
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Call {
+                method: Method::DeriveAddresses,
+                params,
+                ..
+            } => params.first().cloned(),
+            _ => None,
+        })
+        .collect()
+}
+
+/// FIX_xr_send_change_refuge: on a card with two shapes, change goes to the
+/// change chain of member (0, 0) of the From member's own shape, and the
+/// change step's `api::address` is given that shape (`None` for shape 0).
+#[test]
+fn send_change_stays_in_its_refuge() {
+    let descs = vec![
+        wd(
+            &shape_member(0, 0, "bba93cf8"),
+            "wsh(pk(A00))#aaaaaaaa",
+            false,
+        ),
+        wd("", "wsh(pk(A00c))#aaaaaaab", true),
+        wd(
+            &shape_member(0, 1, "bba93cf8"),
+            "wsh(pk(A01))#aaaaaaac",
+            false,
+        ),
+        wd("", "wsh(pk(A01c))#aaaaaaad", true),
+        wd(
+            &shape_member(1, 0, "c2a070fd"),
+            "wsh(pk(B00))#aaaaaaae",
+            false,
+        ),
+        wd("", "wsh(pk(B00c))#aaaaaaaf", true),
+        wd(
+            &shape_member(1, 1, "c2a070fd"),
+            "wsh(pk(B01))#aaaaaaag",
+            false,
+        ),
+        wd("", "wsh(pk(B01c))#aaaaaaah", true),
+    ];
+    let outputs = [
+        send_support::out(1, 0, "0.00200000", 1, &["wsh(pk(A01))#aaaaaaac"]),
+        send_support::out(2, 0, "0.00200000", 1, &["wsh(pk(B00))#aaaaaaae"]),
+        send_support::out(3, 0, "0.00200000", 1, &["wsh(pk(B01))#aaaaaaag"]),
+    ];
+    for (i, from, change, shape) in [
+        (
+            0,
+            shape_member(0, 1, "bba93cf8"),
+            "wsh(pk(A00c))#aaaaaaab",
+            None,
+        ),
+        (
+            1,
+            shape_member(1, 0, "c2a070fd"),
+            "wsh(pk(B00c))#aaaaaaaf",
+            Some(1),
+        ),
+        (
+            2,
+            shape_member(1, 1, "c2a070fd"),
+            "wsh(pk(B00c))#aaaaaaaf",
+            Some(1),
+        ),
+    ] {
+        let (mut s, b, m, mut node, sc) = watching_set(descs.clone(), &outputs);
+        assert_eq!(view(&s, &b, &m, &node).from[i].label, from, "From {i}");
+        assert!(s.choose_from(&b, &m, &node, i));
+        assert!(!s.edit_pay_to(PAY));
+        assert!(!s.edit_amount("0.0015"));
+        assert!(!s.edit_fee("1.5"));
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        let rec = Recording::default();
+        build(&mut s, &b, &m, &mut node, &sc, &rec).unwrap();
+        assert_eq!(
+            derived(&sc),
+            vec![json!(change)],
+            "From {from}: the change chain of member (0, 0) of its own shape"
+        );
+        assert_eq!(rec.count(), 1, "From {from}");
+        assert_eq!(
+            rec.0.lock().unwrap()[0].shape,
+            shape,
+            "From {from}: api::address given its shape"
+        );
+    }
+}
+
+/// FIX_xr_send_change_refuge: a From member whose label has no `shape k
+/// (id ...)` part gives no change descriptor: Build stops at the change step
+/// with the state No member (0, 0), and no `api::address` call.
+#[test]
+fn send_change_no_shape_part() {
+    let bare = |i: u32| {
+        format!(
+            "member (0, {i}) [card 688c769b]: chain {}, change chain {}; {ANY}",
+            2 * i,
+            2 * i + 1
+        )
+    };
+    for (case, label00) in [
+        ("member (0, 0) with its shape part", member(0, ANY)),
+        ("member (0, 0) without one", bare(0)),
+    ] {
+        let descs = vec![
+            wd(&label00, "wsh(pk(A00))#aaaaaaaa", false),
+            wd("", "wsh(pk(A00c))#aaaaaaab", true),
+            wd(&bare(1), "wsh(pk(A01))#aaaaaaac", false),
+            wd("", "wsh(pk(A01c))#aaaaaaad", true),
+        ];
+        let (mut s, b, m, mut node, sc) = watching_set(
+            descs,
+            &[send_support::out(
+                1,
+                0,
+                "0.00200000",
+                1,
+                &["wsh(pk(A01))#aaaaaaac"],
+            )],
+        );
+        assert_eq!(view(&s, &b, &m, &node).from[0].label, bare(1), "{case}");
+        assert!(s.choose_from(&b, &m, &node, 0), "{case}");
+        assert!(!s.edit_pay_to(PAY));
+        assert!(!s.edit_amount("0.0015"));
+        assert!(!s.edit_fee("1.5"));
+        let n = sc.events().len();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        let api = change_api();
+        build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
+        assert_eq!(
+            calls_after(&sc, n),
+            vec![
+                Method::GetBlockchainInfo,
+                Method::ValidateAddress,
+                Method::GetAddressInfo
+            ],
+            "{case}: stopped at the change step"
+        );
+        assert_eq!(
+            *api.calls.lock().unwrap(),
+            0,
+            "{case}: no api::address call"
+        );
+        assert_eq!(
+            view(&s, &b, &m, &node).result,
+            vec![NO_MEMBER.to_owned()],
+            "{case}"
+        );
+    }
+}
+
 // ---- SND-11 --------------------------------------------------------------------------
 
 #[test]
