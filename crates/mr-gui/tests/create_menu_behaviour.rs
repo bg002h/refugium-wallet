@@ -1484,7 +1484,7 @@ fn s6_kit_page_on_screen() {
 // ---- the on-screen hot/cold consent tick runs its Mint ----
 /// The consent tick ON SCREEN (the TickBox calls `toggle-consent(c.label)`)
 /// must run the Mint under `--hot-cold-seed` when its label names the seeds
-/// (S4-8). the label is not a flag, so the tick does nothing.
+/// (S4-8). The label is not a flag, so the tick does nothing.
 #[test]
 fn hot_cold_tick_on_screen_mints() {
     let sc = script();

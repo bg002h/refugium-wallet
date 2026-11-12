@@ -437,4 +437,17 @@ fn send_replace_writes_only_the_file_asked() {
         s.get_save_question().to_string(),
         format!("A file already exists at {}. Replace it?", other.display())
     );
+    // Back on the file the question named, Replace writes it once.
+    field("Save to").set_accessible_value(a.display().to_string());
+    press(&app, "Replace");
+    pump_until(&app, "settled", |_| true);
+    assert!(s.get_save_ask_replace(), "no replace question for A again");
+    press(&app, "Replace");
+    pump_until(&app, "settled", |_| true);
+    assert!(
+        !s.get_save_ask_replace(),
+        "Replace on the asked file wrote nothing"
+    );
+    assert_ne!(std::fs::read(&a).unwrap(), b"file A", "A was not replaced");
+    assert_eq!(std::fs::read(&other).unwrap(), b"file B: keep me");
 }

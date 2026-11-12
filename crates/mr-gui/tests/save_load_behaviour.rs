@@ -2148,7 +2148,7 @@ fn slp1_gui_change_during_autosave_is_saved() {
 // ---- Replace writes only the file the question named (Create) ----
 /// The replace question names one file. When the holder edits "Save to" while it
 /// shows, "Replace" must not overwrite the newly named file without a question
-/// naming it (the file B is overwritten).
+/// naming it, so file B would be overwritten.
 #[test]
 fn create_replace_writes_only_the_file_asked() {
     let dir = root("create_replace_writes_only_the_file_asked");
@@ -2189,4 +2189,17 @@ fn create_replace_writes_only_the_file_asked() {
         b.get_save_question().to_string(),
         format!("A file already exists at {}. Replace it?", other.display())
     );
+    // Back on the file the question named, Replace writes it once.
+    field(&app, "Save to").set_accessible_value(a.display().to_string());
+    b.invoke_replace();
+    settle(&app);
+    assert!(b.get_save_ask_replace(), "no replace question for A again");
+    b.invoke_replace();
+    settle(&app);
+    assert!(
+        !b.get_save_ask_replace(),
+        "Replace on the asked file wrote nothing"
+    );
+    assert_ne!(std::fs::read(&a).unwrap(), b"file A", "A was not replaced");
+    assert_eq!(std::fs::read(&other).unwrap(), b"file B: keep me");
 }
