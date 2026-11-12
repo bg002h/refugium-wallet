@@ -29,8 +29,9 @@ Commits: RED = blocks `fix-R-fast`, `fix-R-regtest`, `fix-T-count` (section 7's 
 - **A Send from refuge 0** (shape 0) on such a card: no change (refuge 0's change chain, and `api::address` given no `shape`, as today).
 - **A card with one refuge**: no change. Every member's change goes to member (0, 0)'s change chain, the one right after Receive's R, as today.
 - **A From member whose label has no `shape k (id ...)` part.** mr at the pinned rev ends every member label with that part (mr-codec 32dab049 `app/export.rs:2533-2540`, "the shape's display id ends the head"), so a holder does not meet this. If one did, Build stops at the change step with the existing state **No member (0, 0)** and its text "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this setup." (fails closed: no PSBT). On main it built with refuge 0's change chain.
+- **A From member of refuge k when mr lists no member (0, 0) of shape k** (its slot 0 is not valid at epoch 0, or the row check refuses it): Build stops at the change step with **No member (0, 0)**, with "Send everything" too (fails closed: no PSBT). On main it built with refuge 0's change chain. Its text names member (0, 0) without its shape (section 11).
 - **Receive** does not change: it still hands out member (0, 0) of shape 0 (PMD-7a).
-- **An "Addresses disagree" or a refusal** at the change step stops Send with that state, as today. mr now answers for shape k, so a wrong pick of descriptor (or a request without the shape) disagrees with Core and stops (the PPICK and PSHAPE plants, section 7).
+- **An "Addresses disagree" or a refusal** at the change step stops Send with that state (for example on a refuge whose first path starts at epoch 1, S4-M03e: mr's epoch-0 deadline refusal, FOLLOWUPS `receive-refusal-printed-command-fails`, owned by the Receive track; on main that Send built with refuge 0's change), as today. mr now answers for shape k, so a wrong pick of descriptor (or a request without the shape) disagrees with Core and stops (the PPICK and PSHAPE plants, section 7).
 
 ## 3. Spec delta (design/SPEC_ui_refugium_wallet.md)
 
@@ -46,11 +47,13 @@ New:
 > **Change address.** As Receive's steps 1 to 4 on the change descriptor of
 > member (0, 0) of the From member's own shape: the `WatchDescriptor` right after
 > the first one (export order) whose `change` is false, whose label begins
-> `member (0, 0) ` and whose label's last `; ` part (`shape k (id ...)`) equals the
-> From member's; with `api::address` given `change` true, `shape` k when k is not 0,
+> `member (0, 0) ` and whose label's last `; ` part is `shape k (id
+> ...)` with the same k as the last part of the From member's label (a From member whose label
+> does not end in a `shape k (id ...)` part has no such descriptor: Receive's step 1, No member
+> (0, 0)); with `api::address` given `change` true, `shape` k when k is not 0,
 > and Build's tip (its first call; no second tip read); an "Addresses disagree" or a refusal there stops Send with that state
 > (*pending* MD23-15). On a card with one shape that descriptor is the one right after R.
-> Change never leaves the From member's refuge.
+> Change never leaves the From member's shape (its refuge).
 
 The new words are the s10 report's "Fix text (spec)" as written. Its replacement ends at "Build's tip"; the sentence's existing tail "(its first call; ...) (*pending* MD23-15)." stays attached to "Build's tip", and the report's last two sentences follow it.
 
@@ -94,6 +97,17 @@ index 914c966..fd6297e 100644
      pub(crate) inputs: Inputs,
      /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
      pub(crate) pay_to: String,
+@@ -92,8 +95,8 @@ pub(crate) enum Outcome {
+     PayToInvalid,
+     /// From's outputs in Build's `listunspent` sum to less than Amount.
+     SumShort(u64),
+-    /// PMD-7b: no member (0, 0) receive descriptor (or no change
+-    /// descriptor after it).
++    /// PMD-7b: no member (0, 0) receive descriptor of the From member's
++    /// shape (or no change descriptor after it).
+     NoMember,
+     /// Every change index 0 to 999 has received a payment.
+     NoUnused,
 @@ -146,13 +149,20 @@ fn list(o: &Obj, k: &str) -> Option<Vec<Obj>> {
  }
  
@@ -648,11 +662,11 @@ scripts/regtest.sh "$CORE31"
 | sentence or ruling | row |
 |---|---|
 | S1: the change descriptor is that of member (0, 0) of the From member's own shape | `send_change_stays_in_its_refuge` (From shape 1's member (0, 0) and member (0, 1) -> `B00c`; the PPICK plant), `regtest_send_change_stays_in_its_refuge` (the PPICK plant) |
-| S1: the `WatchDescriptor` right after the first one (export order) whose `change` is false, whose label begins `member (0, 0) ` and whose last `; ` part equals the From member's | `send_change_stays_in_its_refuge` (the one `deriveaddresses` descriptor is the change descriptor right after shape k's member (0, 0)) |
+| S1: the `WatchDescriptor` right after the first one (export order) whose `change` is false, whose label begins `member (0, 0) ` and whose label's last `; ` part is `shape k (id ...)` with the same k as the last part of the From member's label (a From member whose label does not end in a `shape k (id ...)` part has no such descriptor: Receive's step 1, No member (0, 0)) | `send_change_stays_in_its_refuge` (the one `deriveaddresses` descriptor is the change descriptor right after shape k's member (0, 0)) |
 | S1: `api::address` given `change` true, `shape` k when k is not 0, and Build's tip (its first call; no second tip read) | `send_change_stays_in_its_refuge` (`shape` `Some(1)` for shape 1, `None` for shape 0; the PSHAPE plant), `send_change_address` (a) (`change` true, `shape` `None`, Build's tip, one tip read), `regtest_send_change_stays_in_its_refuge` (the PSHAPE plant) |
 | S1: an "Addresses disagree" or a refusal there stops Send with that state | `send_change_address` (b) and (c) (unchanged); on Core 31.1, the PSHAPE and PPICK plants of `regtest_send_change_stays_in_its_refuge` (Addresses disagree, no Review) |
 | S1: on a card with one shape that descriptor is the one right after R | `send_change_address` (a), `send_one_member_per_psbt` (From member (0, 1)), `regtest_send_psbt_member_inputs_only` |
-| S1: change never leaves the From member's refuge | `regtest_send_change_stays_in_its_refuge` (Review and saved PSBT, Core 31.1), `send_change_stays_in_its_refuge` |
+| S1: change never leaves the From member's shape (its refuge) | `regtest_send_change_stays_in_its_refuge` (Review and saved PSBT, Core 31.1), `send_change_stays_in_its_refuge` |
 | S2: on a card with two or more shapes, member (0, 0) is the From member's own shape's | `send_change_stays_in_its_refuge` (all three From members), `regtest_send_change_stays_in_its_refuge` |
 | Grading report FIX-rw-1: a label with no `shape k (id ...)` part gives no change descriptor; Build stops at No member (0, 0) (fails closed) | `send_change_no_shape_part` (both cases; the PNONE plant) |
 | PMD-7b (unchanged): no member (0, 0) receive descriptor -> No member (0, 0), no `walletcreatefundedpsbt` | `send_change_address` (d) |
@@ -681,13 +695,22 @@ New:
 
 > - The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded. [across refuges: settled by design/FIX_xr_send_change_refuge.md (xhigh review s10 C-1; Brian 2026-11-11: change stays in the From member's refuge, at member (0, 0) of its own shape); within one refuge (a member of another epoch or slot): still open]
 
-No entry closes: s10 C-1 has no FOLLOWUPS slug of its own.
+No entry closes: s10 C-1 has no FOLLOWUPS slug of its own. One entry is added, at the end of the file:
+
+```
+## send-no-member-text-names-no-shape
+- Tier: review r1 M-b of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: review r1 M-b of FIX_xr_send_change_refuge
+- Owed: When mr's export lists no member (0, 0) of the From member's shape while it lists shape 0's, Send and Receive stop at No member (0, 0) with the text 'mr listed no receive descriptor for member (0, 0)', which names no shape and is untrue of shape 0. Name the shape in the No member (0, 0) and No unused texts.
+```
 
 ## 11. Not in this FIX
 
 - Change from a member of another epoch or slot of the same refuge (it still goes to that refuge's member (0, 0)): the open half of the FOLLOWUPS:624 concern, and Brian's question 2 (later epochs), which edits the same `change_request` after this FIX lands.
-- Review's "Change, back to this setup" names neither member nor refuge (s10 N-3); the Addresses-disagree text names "member (0, 0)" but not its shape. Both are wordings, unchanged here.
-- A card with several seatings: each seating's member (0, 0) of shape k carries the same `shape k (id ...)` part, and Build takes the first in export order, as Receive does (PMD-7a). No seating is chosen here.
+- Review's "Change, back to this setup" names neither member nor refuge (s10 N-3); the Addresses-disagree text and the No member (0, 0) and No unused texts name "member (0, 0)" but not its shape. Both are wordings, unchanged here.
+- A card with several seatings (not reachable today: the wallet's export gives no seeds and no `try_seatings`, so mr emits one seating, `export.rs:2023-2029`): each seating's member (0, 0) of shape k carries the same `shape k (id ...)` part, and Build takes the first in export order, as Receive does (PMD-7a). No seating is chosen here.
 - Refuge names on Receive (Brian's question 3; a cross-repo ask of mr).
 - Signing a PSBT that Send builds (s10 M-2): the regtest row decodes the PSBT; it does not sign it.
 - `design/IMPLEMENTATION_PLAN_mr_gui_v1.md:3825` (`send_change_address`'s plan row says "member (0, 0)'s change descriptor"): not edited here; this document's section 8 traces the new rows.
