@@ -339,3 +339,115 @@ fn send_screen_builds_and_saves() {
         &format!("Saved to {}.", path.display())
     ));
 }
+
+// ---- Replace writes only the file the question named (Send) ----
+/// Send's save dialog: the replace question names one file; editing "Save to"
+/// while it shows and pressing "Replace" must not overwrite the newly named
+/// file without a question naming it.
+#[test]
+fn send_replace_writes_only_the_file_asked() {
+    i_slint_backend_testing::init_integration_test_with_mock_time();
+    let (r, c, change, label) = export();
+    let sc = script(&r, &c, &change);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(TestClock::default()),
+    ));
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    pump_until(&app, "the start-up Connect", idle);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+    press(&app, "Watch this setup");
+    pump_until(&app, "Watching", |a| {
+        idle(a) && common::shows_line(a, "Watching")
+    });
+    press(&app, "Continue");
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && common::shows_line(a, "Confirmed")
+    });
+    press(&app, "Send");
+    pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
+    let s = app.global::<SendBridge>();
+    by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        &format!("{label}: 0.00200000 sBTC"),
+    )
+    .unwrap()
+    .invoke_accessible_default_action();
+    s.invoke_pay_to_edited(PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    pump_until(&app, "Build enabled", |a| {
+        a.global::<SendBridge>().get_build_enabled()
+    });
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<SendBridge>().get_has_review()
+    });
+    press(&app, "Save unsigned PSBT\u{2026}");
+    pump_until(&app, "the save dialog", |a| {
+        a.global::<SendBridge>().get_save_open()
+    });
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("send-replace-writes-only-the-file-asked")
+        .join(std::process::id().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let a = dir.join("a.psbt");
+    let other = dir.join("b.psbt");
+    std::fs::write(&a, b"file A").unwrap();
+    std::fs::write(&other, b"file B: keep me").unwrap();
+    let field = |label: &str| by_role(&app, AccessibleRole::TextInput, label).unwrap();
+    field("Save to").set_accessible_value(a.display().to_string());
+    press(&app, "Save");
+    pump_until(&app, "the replace question", |a| {
+        a.global::<SendBridge>().get_save_ask_replace()
+    });
+    // The holder edits the path while the question about A shows.
+    field("Save to").set_accessible_value(other.display().to_string());
+    pump_until(&app, "settled", |_| true);
+    let shown = s.get_save_question().to_string();
+    let field_now = s.get_save_path().to_string();
+    press(&app, "Replace");
+    pump_until(&app, "settled", |_| true);
+    assert_eq!(
+        std::fs::read(&other).unwrap(),
+        b"file B: keep me",
+        "Replace overwrote {field_now} while the question on screen said: {shown}"
+    );
+    // The file the field now names is asked about before anything is written.
+    assert!(
+        s.get_save_ask_replace(),
+        "the edited path was not asked about"
+    );
+    assert_eq!(
+        s.get_save_question().to_string(),
+        format!("A file already exists at {}. Replace it?", other.display())
+    );
+    // Back on the file the question named, Replace writes it once.
+    field("Save to").set_accessible_value(a.display().to_string());
+    press(&app, "Replace");
+    pump_until(&app, "settled", |_| true);
+    assert!(s.get_save_ask_replace(), "no replace question for A again");
+    press(&app, "Replace");
+    pump_until(&app, "settled", |_| true);
+    assert!(
+        !s.get_save_ask_replace(),
+        "Replace on the asked file wrote nothing"
+    );
+    assert_ne!(std::fs::read(&a).unwrap(), b"file A", "A was not replaced");
+    assert_eq!(std::fs::read(&other).unwrap(), b"file B: keep me");
+}
