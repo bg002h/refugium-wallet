@@ -5872,3 +5872,45 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: a small FIX after FIX-rw-1 (the same `send/` code)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-grade-rw.md` (section 3b question 5); the owner answered yes on 2026-11-11
 - Owed: after Build, when a good Balance Refresh shows the From member with no confirmed output left (spent elsewhere), the Review and "Save unsigned PSBT…" go. STOP 1(b) ("a good Refresh shows them again") gains "unless the From member has no confirmed output left", with one `stop_1_*` row. Today the holder can save a PSBT that cannot be broadcast (no funds lost).
+
+## xr-2026-11-11-s17-m1
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (M-1); grade `coordinator/agent-reports/xr-grade-rw-2.md`
+- Owed: `crates/mr-gui/ui/round/create.slint:2390-2393`: the action bar's Back has no `enabled`/`reason`. `action_bar` computes `back.enabled = self.step_open(n - 1)` (`crates/refugium-view/src/create/mod.rs:3095-3101`), but no `bar-back-enabled` reaches `CreateBridge`. At Build my own's step 5, once the clock passes a Not before date (step 3's gate off, `step_open(4)` false), "Back to …" looks enabled and does nothing, with no reason. It fails closed (the rail's step 3 and Mint's reason remain). Fix: add `in property <bool> bar-back-enabled` to `CreateBridge`, set it from `back.enabled` in `create_round.rs` `draw`, and bind `enabled: CreateBridge.bar-back-enabled` on that IceButton. It owes a RED row (a Not before date passing at step 5, Back reported disabled) seen to fail first.
+
+## xr-2026-11-11-s17-n1
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-1)
+- Owed: `crates/mr-gui/ui/round/create.slint:1641`: `SeedBlock`'s `words-open` is per element, and `sync_seed_blocks` updates in place. After a seed above is removed, the words disclosure's open or closed state stays with the position, not the seed, so S5-5 "keeps it open or closed as it was" holds only for a letter change. Display only. Fix: keep the open state in the model row, or redraw moved rows as rw-6's `drop_moved` does.
+
+## xr-2026-11-11-s17-n2
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-2)
+- Owed: `crates/mr-gui/src/wizard.rs:134-138`: `pick_preset(i)` indexes `Preset::ALL`, not the drawn `draft.presets[i].preset`. The two lists share an order today, so it is correct, but a filtered or reordered preset list would pick the wrong preset. Fix: index the drawn list (stand-in screen).
+
+## xr-2026-11-11-s17-n3
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-3)
+- Owed: `crates/mr-gui/src/dashboard.rs:189-191`: a stand-in notice ("Stand-in: this action arrives with plan A2.") is cleared only on a profile change, so it stays under later, unrelated actions. Fix: clear it on the next action (stand-in screen).
+
+## xr-2026-11-11-s17-n4
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-4)
+- Owed: `crates/mr-gui/src/launcher.rs:180-184` with `crates/refugium-view/src/texts.rs:31`: with no DISPLAY or WAYLAND_DISPLAY, the start failure says "To see why, run mr-gui --diagnostic from a terminal.". That command's output names the cause only as the Debug line `library check: LibCheck { session: None, … }`. The plain sentence "No DISPLAY or WAYLAND_DISPLAY: no window can open." is printed only by `--check-libs` (`libcheck.rs:162-164`). Fix: under `--diagnostic`, also print `libcheck::report(&libs)`.
+
+## xr-2026-11-11-s17-n5
+- Tier: xhigh whole-code review 2026-11-11 slice 17 verification @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: rw-6 (Create's on-screen fields follow the model), inline
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-verify.md` (open question); grade `coordinator/agent-reports/xr-grade-rw-2.md`
+- Owed: `crates/mr-gui/tests/create_round_behaviour.rs:415` calls STOP 8 "PROVISIONAL, option C", but `design/FOLLOWUPS.md:723` records it ratified by Brian 2026-10-20. Fix: drop "PROVISIONAL" from the comment (comment only).
