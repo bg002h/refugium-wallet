@@ -621,7 +621,7 @@ line reads "pending" until the owning thread files the primary entry.
 - N-2: §12.2 item 1: name Node error's text (and Not connected) too. [→ D23-6] [D23-6: built as written: item 1 shows the node state's text, Node error's included; Not connected has no text and no kept results, so item 2 shows; still deferred as spec text]
 - N-3: §12.2 `getbalances` check: the difference can be negative; say it is shown with a minus sign. [→ D23-6] [D23-6: built with a minus sign (`balance_getbalances_line`); still deferred as spec text]
 - N-4: §12.1 E24 for a Mint when a card is already Minted: "R10's text in place of the job's result" against §8.3's "only a change to steps 1 to 3 clears it"; say the earlier card stays (the r1 fold's row E34 refers to E24, so the same applies to it). [→ D23-3] [settled by MR-2 (plan fold of the Mint rulings; its sha is in `design/agent-reports/gui-plan-d24-mint-rulings.md`): no spec text affected; `create_remint_failure_keeps_card`]
-- The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded.
+- The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded. [across refuges: settled by design/FIX_xr_send_change_refuge.md (xhigh review s10 C-1; Brian 2026-11-11: change stays in the From member's refuge, at member (0, 0) of its own shape); within one refuge (a member of another epoch or slot): still open]
 
 ## ui-spec-d24-r2-node-restore-deferred-minors
 
@@ -5600,6 +5600,41 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-directfix-saveload-pins.md` (N-1)
 - Owed: the two GUI rows keep `delay_ms` at 400 for the whole close; correct and intended (it catches hide-before-second-save); a one-line comment would stop a later tidy-up from resetting it.
 
+## send-no-member-text-names-no-shape
+- Tier: review r1 M-b of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-change-r1.md` (M-b)
+- Owed: When mr's export lists no member (0, 0) of the From member's shape while it lists shape 0's, Send and Receive stop at No member (0, 0) with the text 'mr listed no receive descriptor for member (0, 0)', which names no shape and is untrue of shape 0. Name the shape in the No member (0, 0) and No unused texts.
+
+## xr-send-change-s2-m1-change-index-unpinned
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (M-1)
+- Owed: P13: the `index` field of `change_request` can be pinned to 0 and every send row still passes (the rows' mr stub and the regtest row both use index 0; only a used change index would show it). Pre-existing line, not in this diff; fails closed on a real Core (mr's index-0 address would differ from Core's, giving "Addresses disagree"). A row with `script_change(&sc, 1)` asserting the recorded request's `index == 1` would kill it.
+
+## xr-send-change-s2-m2-change-filter-unpinned
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (M-2)
+- Owed: P15: dropping `.filter(|w| w.change)` survives; a receive descriptor right after member (0, 0)'s receive would be taken as change. Pre-existing; fails closed (mr, asked for `change: true`, disagrees with Core). No row has an export with no change descriptor after R.
+
+## xr-send-change-s2-m3-change-step-order-unpinned
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: Receive track (SPEC_receive_refuges_epochs)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (M-3)
+- Owed: P20: the position of the change step relative to ListUnspent is pinned by no row; only affects which stop wins when both No member and the sum-short apply. Pre-existing.
+
+## xr-send-change-s2-n1-regtest-row-skips-without-core
+- Tier: rw#108 whole-diff review s2 of FIX_xr_send_change_refuge (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-change-s2.md` (N-1)
+- Owed: Regtest row passes as "skipped" if run with `--run-ignored` without RW_BITCOIN_BIN and without RW_REQUIRE_BITCOIND (existing pattern in regtest_support).
+
 ## gui-consent-untick-row
 - Tier: GUI Replace consent rw#107 whole-diff review (Minor, unfixed)
 - Status: deferred-minor
@@ -5844,3 +5879,45 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-fields.md` (M-1)
 - Owed: no row for "a row that did not move keeps its caret and typing" (remove the last row, remove a middle row): a `drop_moved` that always drops from index 0 would pass the five rows; the walk1 focus rows probably catch it but it was not planted.
+
+## xr-2026-11-11-s17-m1
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (M-1); grade `coordinator/agent-reports/xr-grade-rw-2.md`
+- Owed: `crates/mr-gui/ui/round/create.slint:2390-2393`: the action bar's Back has no `enabled`/`reason`. `action_bar` computes `back.enabled = self.step_open(n - 1)` (`crates/refugium-view/src/create/mod.rs:3095-3101`), but no `bar-back-enabled` reaches `CreateBridge`. At Build my own's step 5, once the clock passes a Not before date (step 3's gate off, `step_open(4)` false), "Back to …" looks enabled and does nothing, with no reason. It fails closed (the rail's step 3 and Mint's reason remain). Fix: add `in property <bool> bar-back-enabled` to `CreateBridge`, set it from `back.enabled` in `create_round.rs` `draw`, and bind `enabled: CreateBridge.bar-back-enabled` on that IceButton. It owes a RED row (a Not before date passing at step 5, Back reported disabled) seen to fail first.
+
+## xr-2026-11-11-s17-n1
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-1)
+- Owed: `crates/mr-gui/ui/round/create.slint:1641`: `SeedBlock`'s `words-open` is per element, and `sync_seed_blocks` updates in place. After a seed above is removed, the words disclosure's open or closed state stays with the position, not the seed, so S5-5 "keeps it open or closed as it was" holds only for a letter change. Display only. Fix: keep the open state in the model row, or redraw moved rows as rw-6's `drop_moved` does.
+
+## xr-2026-11-11-s17-n2
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-2)
+- Owed: `crates/mr-gui/src/wizard.rs:134-138`: `pick_preset(i)` indexes `Preset::ALL`, not the drawn `draft.presets[i].preset`. The two lists share an order today, so it is correct, but a filtered or reordered preset list would pick the wrong preset. Fix: index the drawn list (stand-in screen).
+
+## xr-2026-11-11-s17-n3
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-3)
+- Owed: `crates/mr-gui/src/dashboard.rs:189-191`: a stand-in notice ("Stand-in: this action arrives with plan A2.") is cleared only on a profile change, so it stays under later, unrelated actions. Fix: clear it on the next action (stand-in screen).
+
+## xr-2026-11-11-s17-n4
+- Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after rw-6)
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-rw-mr-gui-rest.md` (N-4)
+- Owed: `crates/mr-gui/src/launcher.rs:180-184` with `crates/refugium-view/src/texts.rs:31`: with no DISPLAY or WAYLAND_DISPLAY, the start failure says "To see why, run mr-gui --diagnostic from a terminal.". That command's output names the cause only as the Debug line `library check: LibCheck { session: None, … }`. The plain sentence "No DISPLAY or WAYLAND_DISPLAY: no window can open." is printed only by `--check-libs` (`libcheck.rs:162-164`). Fix: under `--diagnostic`, also print `libcheck::report(&libs)`.
+
+## xr-2026-11-11-s17-n5
+- Tier: xhigh whole-code review 2026-11-11 slice 17 verification @5fb33a1b (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: rw-6 (Create's on-screen fields follow the model), inline
+- Source: refugium-coordinator `coordinator/agent-reports/xr-2026-11-11-s17-verify.md` (open question); grade `coordinator/agent-reports/xr-grade-rw-2.md`
+- Owed: `crates/mr-gui/tests/create_round_behaviour.rs:415` calls STOP 8 "PROVISIONAL, option C", but `design/FOLLOWUPS.md:723` records it ratified by Brian 2026-10-20. Fix: drop "PROVISIONAL" from the comment (comment only).
