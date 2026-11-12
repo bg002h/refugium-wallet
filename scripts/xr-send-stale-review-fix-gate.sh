@@ -213,13 +213,13 @@ part_proof() {
 }
 
 part_self_test() {
-  echo "== self-test: the gone-drops row without its Review and Save assertions (the gate must go RED)"
+  echo "== self-test: the gone-drops row without its Review, Save and coins-gone-line assertions (the gate must go RED)"
   local t="$out/self-test"; tree "$t" DTR
   local f="$t/$PUB"
   awk -v row="fn $GONE" '
     $0 ~ "^"row"\\(" { inrow = 1 }
     inrow && /^}/ { inrow = 0 }
-    inrow && ($0 == "    assert!(v.review.is_none(), \"no Review\");" || $0 == "    assert!(v.save_label.is_none(), \"no Save\");") { next }
+    inrow && ($0 == "    assert!(v.review.is_none(), \"no Review\");" || $0 == "    assert!(v.save_label.is_none(), \"no Save\");" || $0 == "    assert_eq!(v.result, owned(&[COINS_GONE]), \"the coins-gone line\");") { next }
     { print }' "$f" > "$f.broken" && mv "$f.broken" "$f"
   [ "$(grep -cF 'assert!(v.review.is_none(), "no Review");' "$f")" = 1 ] && good "self-test: the first row lost its Review assertion" \
     || bad "self-test: the Review assertion count is not 1"
