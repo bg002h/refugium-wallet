@@ -1480,3 +1480,101 @@ fn s6_kit_page_on_screen() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+// ---- the on-screen hot/cold consent tick runs its Mint ----
+/// The consent tick ON SCREEN (the TickBox calls `toggle-consent(c.label)`)
+/// must run the Mint under `--hot-cold-seed` when its label names the seeds
+/// (S4-8). The label is not a flag, so the tick does nothing.
+#[test]
+fn hot_cold_tick_on_screen_mints() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    let a = m.people()[0];
+    b.invoke_set_person_name(a.0 as i32, "Alice".into());
+    m.set_person_name(a, "Alice");
+    let bob = b.invoke_add_person();
+    assert_eq!(m.add_person().0 as i32, bob);
+    b.invoke_set_person_name(bob, "Bob".into());
+    b.invoke_tick_role(bob, 1, true);
+    b.invoke_tick_role(bob, 2, true);
+    let carol = b.invoke_add_person();
+    assert_eq!(m.add_person().0 as i32, carol);
+    b.invoke_set_person_name(carol, "Carol".into());
+    b.invoke_tick_role(carol, 3, true);
+    b.invoke_set_person_heir_card(bob, format!("executor:{carol}").into());
+    let (bob, carol) = (
+        refugium_view::create::RowId(bob as u32),
+        refugium_view::create::RowId(carol as u32),
+    );
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Cosigner, true);
+    m.tick_role(bob, Role::Heir, true);
+    m.set_person_name(carol, "Carol");
+    m.tick_role(carol, Role::Helper, true);
+    m.set_person_heir_card(bob, HeirCard::Executor(Some(carol)));
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_add_refuge(0);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    s6_path(&app, &mut m, e, &[a], PathKind::Multisig, None);
+    b.invoke_add_refuge(2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    s6_path(&app, &mut m, v, &[a, bob], PathKind::Multisig, None);
+    s6_path(&app, &mut m, v, &[a], PathKind::Emergency, Some("61215"));
+    s6_path(
+        &app,
+        &mut m,
+        v,
+        &[bob],
+        PathKind::PrimaryHeir,
+        Some("26280"),
+    );
+    assert!(b.invoke_open_step(4));
+    assert!(m.open_step(4));
+    for s in 0..m.seat_count() {
+        let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
+    }
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    b.invoke_mint();
+    settle(&app);
+    assert!(!b.get_minted(), "minted without the consent");
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let _ = (&m, a);
+    let consents: Vec<_> = slint::Model::iter(&b.get_consents()).collect();
+    let labels: Vec<String> = consents.iter().map(|c| c.label.to_string()).collect();
+    assert_eq!(labels.len(), 1, "{labels:?}");
+    let label = labels[0].clone();
+    let tick = by_role(&app, &label, AccessibleRole::Checkbox);
+    assert_eq!(tick.len(), 1, "the consent tick on screen: {label}");
+    assert_eq!(tick[0].accessible_enabled(), Some(true), "{label}");
+    // The holder ticks it.
+    tick[0].invoke_accessible_default_action();
+    settle(&app);
+    assert!(
+        b.get_minted(),
+        "the on-screen tick {label:?} did not mint; consents now {:?}; job text {:?}",
+        slint::Model::iter(&b.get_consents())
+            .map(|c| (c.label.to_string(), c.ticked))
+            .collect::<Vec<_>>(),
+        b.get_job_text()
+    );
+}

@@ -63,6 +63,8 @@ pub(crate) struct Ctl {
     save_open: bool,
     save_target: SaveTarget,
     ask_replace: bool,
+    /// The path the replace question named: "Replace" writes only it.
+    asked: Option<String>,
     save_message: String,
     pub(crate) close_asking: bool,
     /// The save and load state (the open file, the dialogs, the autosave).
@@ -145,6 +147,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         save_open: false,
         save_target: SaveTarget::Whole,
         ask_replace: false,
+        asked: None,
         save_message: String::new(),
         close_asking: false,
         save: SaveState::new(),
@@ -412,9 +415,19 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_consent(move |flag| {
+    b.on_toggle_consent(move |label| {
         let Some(app) = w.upgrade() else { return };
-        let Some(consent) = Consent::from_flag(&flag) else {
+        // The tick passes its label: mr's flag, or for `hot_cold_seed` the
+        // sentence naming the seeds (S4-8).
+        let offered = {
+            let ctl = c.borrow();
+            ctl.node
+                .with_ref(|n| ctl.model.consent_offers(n))
+                .into_iter()
+                .find(|o| o.label == label.as_str())
+                .map(|o| o.consent)
+        };
+        let Some(consent) = offered.or_else(|| Consent::from_flag(&label)) else {
             return;
         };
         if c.borrow().model.consent_ticked(consent) {
@@ -730,6 +743,10 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<CreateBridge>().get_save_path().to_string();
     {
         let mut ctl = c.borrow_mut();
+        // "Replace" writes only the file the replace question named: a path
+        // edited since is asked about again.
+        let replace = replace && ctl.asked.as_deref() == Some(path.as_str());
+        ctl.asked = None;
         // SL-6 "Exports and the open file": refused before the Replace question.
         let result = if ctl.save.export_refused(Path::new(&path)) {
             SaveResult::Failed(refugium_view::saveload::texts::T29.to_owned())
@@ -747,6 +764,7 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
             }
             SaveResult::AskReplace => {
                 ctl.ask_replace = true;
+                ctl.asked = Some(path.clone());
                 ctl.save_message.clear();
             }
             SaveResult::Failed(t) => {

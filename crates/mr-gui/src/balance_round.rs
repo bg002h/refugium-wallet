@@ -59,6 +59,8 @@ struct Ctl {
     home: PathBuf,
     save_open: bool,
     ask_replace: bool,
+    /// The path the replace question named: "Replace" writes only it.
+    asked: Option<String>,
     save_message: String,
     /// Send's change-step panel last drawn.
     send_drawn: Option<Panel>,
@@ -105,6 +107,7 @@ pub fn install(
         home: std::env::home_dir().unwrap_or_default(),
         save_open: false,
         ask_replace: false,
+        asked: None,
         save_message: String::new(),
         send_drawn: None,
     }));
@@ -365,6 +368,10 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
+        // "Replace" writes only the file the replace question named: a path
+        // edited since is asked about again.
+        let replace = replace && ctl.asked.as_deref() == Some(path.as_str());
+        ctl.asked = None;
         let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
         // SL-6 "Exports and the open file": refused before the Replace question.
         let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
@@ -382,6 +389,7 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
             }
             SaveResult::AskReplace => {
                 ctl.ask_replace = true;
+                ctl.asked = Some(path.clone());
                 ctl.save_message.clear();
             }
             SaveResult::Failed(t) => {
