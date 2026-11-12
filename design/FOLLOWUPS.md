@@ -5873,6 +5873,13 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: refugium-coordinator `coordinator/agent-reports/xr-grade-rw.md` (section 3b question 5); the owner answered yes on 2026-11-11
 - Owed: after Build, when a good Balance Refresh shows the From member with no confirmed output left (spent elsewhere), the Review and "Save unsigned PSBT…" go. STOP 1(b) ("a good Refresh shows them again") gains "unless the From member has no confirmed output left", with one `stop_1_*` row. Today the holder can save a PSBT that cannot be broadcast (no funds lost).
 
+## xr-create-fields-wd-m1
+- Tier: whole-diff review of rw#109 (Create's fields follow the model) (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch (after FIX-rw-1 to FIX-rw-5)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-fields.md` (M-1)
+- Owed: no row for "a row that did not move keeps its caret and typing" (remove the last row, remove a middle row): a `drop_moved` that always drops from index 0 would pass the five rows; the walk1 focus rows probably catch it but it was not planted.
+
 ## xr-2026-11-11-s17-m1
 - Tier: xhigh whole-code review 2026-11-11 slice 17 @5fb33a1b (Minor, unfixed)
 - Status: deferred-minor
