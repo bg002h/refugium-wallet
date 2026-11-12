@@ -47,3 +47,13 @@ Logs: /scratch/cache/fold-xr-create-entry-r1/ (gate-all1 = first full run; gate-
 - No refugium-view-only or mr-gui-only nextest beyond the gate's workspace and sitting runs.
 
 0 Critical / 0 Important (fold report: 6 coordinator questions above) 
+
+## scoped re-review fold
+
+Fold of the scoped re-review's I-1 (gate text check joins wrapped lines; fails closed on an unquoted S2 sentence; FIX section 7 says to rerun `proof` after S1 and S2) and of its Minors and Nits (FIX section 10: `two entries`, new entry `xr-create-entry-fold-scoped-minors`). Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-fold-scoped.md`. Only `scripts/xr-create-entry-fix-gate.sh` and `design/FIX_xr_create_entry_shapes.md` changed in the fold commit.
+
+- Fold commit: 729d20c76cf9f6e382d13d91d0c4a5b9a56162b5 (on `fix/xr-create-entry-shapes`, pushed; previous head 5d59d65f).
+- `FIX=design/FIX_xr_create_entry_shapes.md ... all`: `RESULT: 0 failure(s)`
+- `... self-test`: `FAIL B2 (broken row): the half-written file kept` then `RESULT: 1 failure(s)` (the expected result)
+- `ci/code-docs-check.sh`: `code-docs check: ok (267 code files, 584 docs files, 26 listed as code)`
+- Gate text check line (`all`): `ok   B text: one text: Refugium could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again. (spec file: S2 not yet applied )`
