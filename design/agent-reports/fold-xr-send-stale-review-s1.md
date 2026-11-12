@@ -1,4 +1,4 @@
-**⚠ STOP (1 Important): the gate's `self-test` no longer fails as designed.** See STOP-1 below.
+STOP-1 resolved by the coordinator's ruling (see "After the ruling"); no open STOP.
 
 # fold-xr-send-stale-review-s1
 
@@ -29,4 +29,7 @@ Gate `self-test` plants PVIEW on the proof tree with `stop_1_refresh_from_member
 ## Not run
 Windows native job, xvfb, regtest (scripts/regtest.sh), the G-13 workflow (CI on the head). Nothing pushed by me before the commit of this report.
 
-0 C / 1 I / 0 M / 0 N (one STOP: self-test)
+## After the ruling (STOP-1)
+The broken copy in `self-test` now also loses `assert_eq!(v.result, owned(&[COINS_GONE]), ...)`. Measured (`selftest2.log`, exit 1): `ok   PVIEW (broken row): fails (13 tests run: 8 passed, 5 failed)` and `FAIL PVIEW (broken row): stop_1_refresh_from_member_gone_drops_review should fail`; `RESULT: 1 failure(s)`. Exit 1 is for the designed reason. FIX section 9: known-gap note removed, description made true. Only the self-test path and section 9 prose changed (the blocks and the `all` path untouched), so `all` was not re-run.
+
+0 C / 0 I / 0 M / 0 N
