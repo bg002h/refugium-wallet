@@ -61,62 +61,119 @@ Not in this FIX: `CHANGELOG.md:8-9` (stale, cites `93643997`): section 7's FOLLO
 
 ## 2. The RED row (through rw's public API)
 
-One row, `pin_3815bb4e_verify_line_glosses_seeds_you_hold`, in `crates/refugium-view/tests/create_round.rs` (after `xf_card_text_at_save_tmp_survives_autosave`, the last test). It reuses the file's own helper `minted_example()` (a real `api::create` of the example setup at the test tip) and asserts one line three ways: `CreateModel::step5().checklist[1]` (the closing checklist the Create screen shows at step 5), the Minted panel's lines (mr's stdout), and `CreateModel::save_text()` (what "Save as text file" writes). The line is mr-codec's `verify` sentence (section 3, item 4a). It fails on the base for the reason "the old pin lacks the mr fix that glosses SEEDS_YOU_HOLD in the verify sentence" and passes with the bump. It does not test the rev string.
+One row, `step5_verify_line_glosses_seeds_you_hold`, in `crates/refugium-view/tests/create_round.rs` (after `xf_card_text_at_save_tmp_survives_autosave`, the last test). It reuses the file's own helper `minted_example()` (a real `api::create` of the example setup at the test tip) and asserts one line three ways: `CreateModel::step5().checklist[1]` (the closing checklist the Create screen shows at step 5), the Minted panel's lines (mr's stdout), and `CreateModel::save_text()` (what "Save as text file" writes). The line is mr-codec's `verify` sentence (section 3, item 4a). It fails on the base for the reason "the old pin lacks the mr fix that glosses SEEDS_YOU_HOLD in the verify sentence" and passes with the bump. It does not test the rev string.
 
-Name: the brief names no row; the name is the author's (open point 1 of the report).
+Name: given by review r1 (ruling 1, M-8): it names the text it tests, not a rev. The row pins the line's start and the new clause, not mr's whole sentence, so a later rewording of the rest of mr's sentence does not break it.
 
 ```diff fix-R-row
-diff --git a/crates/refugium-view/tests/create_round.rs b/crates/refugium-view/tests/create_round.rs
-index 343d4a7..5d8b214 100644
---- a/crates/refugium-view/tests/create_round.rs
-+++ b/crates/refugium-view/tests/create_round.rs
-@@ -6504,3 +6504,25 @@ fn xf_card_text_at_save_tmp_survives_autosave() {
+diff --git i/crates/refugium-view/tests/create_round.rs w/crates/refugium-view/tests/create_round.rs
+index 343d4a7..6360094 100644
+--- i/crates/refugium-view/tests/create_round.rs
++++ w/crates/refugium-view/tests/create_round.rs
+@@ -6504,3 +6504,27 @@ fn xf_card_text_at_save_tmp_survives_autosave() {
          card.display()
      );
  }
 +
-+/// The closing checklist's first line, as mr-codec at 3815bb4e prints it: the
-+/// `SEEDS_YOU_HOLD` placeholder is glossed (comma-separated in one pair of
-+/// quotes, or one pair of quotes each), which the pin 32dab049 does not do.
++/// The closing checklist's verify line glosses `SEEDS_YOU_HOLD` (mr-codec
++/// from 3815bb4e; the pin 32dab049 does not), and the Create screen, the
++/// Minted panel and "Save as text file" show that one line alike.
 +#[test]
-+fn pin_3815bb4e_verify_line_glosses_seeds_you_hold() {
++fn step5_verify_line_glosses_seeds_you_hold() {
 +    let (m, out) = minted_example();
-+    let want = "  - this set is unrecoverable until this card is engraved and `mr verify MR1_CARD \
-+        --network signet --set-id 881b843e8775d317 --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \
-+        \"KEY_2\"` passes, MR1_CARD being this card's strings, SEEDS_YOU_HOLD every seed your \
-+        role lists that has no passphrase of its own, comma-separated inside the one pair of \
-+        quotes, or one pair of quotes each (a seed with its own passphrase is given by its \
-+        seat's record or plate in `--keys`), and KEY_1, KEY_2 and so on the record or plate of \
-+        each seat, one quoted value each";
 +    let s = m.step5().expect("step 5");
-+    assert_eq!(s.checklist[1], want, "the checklist's first line");
-+    assert!(out.iter().any(|l| l == want), "mr's stdout");
++    let line = &s.checklist[1];
 +    assert!(
-+        m.save_text().unwrap().contains(&format!("{want}\n")),
++        line.starts_with(
++            "  - this set is unrecoverable until this card is engraved and `mr verify "
++        ) && line.contains(
++            ", SEEDS_YOU_HOLD every seed your role lists that has no passphrase of its own, \
++                 comma-separated inside the one pair of quotes, or one pair of quotes each"
++        ),
++        "the checklist's first line: {line}"
++    );
++    assert!(out.iter().any(|l| l == line), "mr's stdout");
++    assert!(
++        m.save_text().unwrap().contains(&format!("{line}\n")),
 +        "the saved file"
 +    );
 +}
 ```
 
-(The same diff is `/scratch/cache/rw-pin-3815bb4e/red-row.diff`; `cargo fmt --all --check` passes with it applied.)
+(The same diff is the file `/scratch/cache/rw-pin-3815bb4e/red-row-1.diff`; `cargo fmt --all --check` passes with it applied.)
 
 Commands, from a worktree of the base, each run as printed (cargo for this repo runs inside `nix develop`; `--locked`, `-j 8`, no `--release`):
 
 ```
-git apply /scratch/cache/rw-pin-3815bb4e/red-row.diff
-nix develop .# -c cargo nextest run --locked -j 8 -p refugium-view --test create_round pin_3815bb4e
+git apply /scratch/cache/rw-pin-3815bb4e/red-row-1.diff
+nix develop .# -c cargo nextest run --locked -j 8 -p refugium-view --test create_round step5_verify_line_glosses_seeds_you_hold
 git apply /scratch/cache/rw-pin-3815bb4e/bump.patch
-nix develop .# -c cargo nextest run --locked -j 8 -p refugium-view --test create_round pin_3815bb4e
+nix develop .# -c cargo nextest run --locked -j 8 -p refugium-view --test create_round step5_verify_line_glosses_seeds_you_hold
 ```
 
-| step | tree | expected result lines (pasted from `logs/row_red3.log`, `logs/row_green3.log`) |
+| step | tree | expected result lines (pasted from `logs/fold_row1_red.log`, `logs/fold_row1_green.log`) |
 |---|---|---|
-| RED | base + row | `FAIL [   0.038s] (1/1) refugium-view::create_round pin_3815bb4e_verify_line_glosses_seeds_you_hold` and `Summary [   0.039s] 1 test run: 0 passed, 1 failed, 124 skipped`; the panic is `assertion `left == right` failed: the checklist's first line`, left ending `..., MR1_CARD being this card's strings and KEY_1, KEY_2 and so on the record or plate of each seat, one quoted value each`, right the new sentence of item 4a |
-| GREEN | base + row + bump | `PASS [   0.038s] (1/1) refugium-view::create_round pin_3815bb4e_verify_line_glosses_seeds_you_hold` and `Summary [   0.038s] 1 test run: 1 passed, 124 skipped` |
+| RED | base + row | `FAIL [   0.036s] (1/1) refugium-view::create_round step5_verify_line_glosses_seeds_you_hold` and `Summary [   0.037s] 1 test run: 0 passed, 1 failed, 124 skipped`; the panic is at `create_round.rs:6516:5`, message `the checklist's first line: ` and the line, ending `..., MR1_CARD being this card's strings and KEY_1, KEY_2 and so on the record or plate of each seat, one quoted value each` (`logs/fold_row1_red.log`) |
+| GREEN | base + row + bump | `PASS [   0.038s] (1/1) refugium-view::create_round step5_verify_line_glosses_seeds_you_hold` and `Summary [   0.038s] 1 test run: 1 passed, 124 skipped` (`logs/fold_row1_green.log`) |
+
+## 2b. The second RED row: the classic-slots warning (review r1, I-1)
+
+An Advanced refuge whose Slot table pill is classic writes `slots classic` (`crates/refugium-view/src/create/menu/derive.rs:208-216`, `create/run.rs:158-163`). From 3815bb4e mr-codec warns on its repeated rows (item 6); the pin 32dab049 printed no such warning for a shapes file. The row `s4_advanced_classic_refuge_warns_repeated_rows` is appended after the last test of `crates/refugium-view/tests/create_menu.rs`, in the RED commit beside `fix-R-row`; it goes through `mr_run(&m, ..)` (`m.mint_request(G4_TIP)` plus `api::create`) with Alice and Bob, one Vault, Multisig 2-of-2 with wait 1000, Advanced and `set_refuge_classic(v, true)`. Probe on the base pin: code 0 and two warnings; with the bump: code 0 and a third, the classic-slots warning (reviewer's logs `/scratch/cache/review-fix-rw-pin-3815bb4e/logs/probe_classic_{base,new}.txt`).
+
+```diff fix-R-row-2
+diff --git i/crates/refugium-view/tests/create_menu.rs w/crates/refugium-view/tests/create_menu.rs
+index 225cf4c..70f7930 100644
+--- i/crates/refugium-view/tests/create_menu.rs
++++ w/crates/refugium-view/tests/create_menu.rs
+@@ -7217,3 +7217,27 @@ fn xr_s10_shapes_write_fails_after_create_leaves_no_file() {
+         "a half-written shapes file was left behind"
+     );
+ }
++
++/// An Advanced refuge whose Slot table is classic writes `slots classic`, and
++/// mr-codec from 3815bb4e warns on its repeated rows as it does for
++/// `--preset classic`; the pin 32dab049 printed no such warning for a
++/// shapes file.
++#[test]
++fn s4_advanced_classic_refuge_warns_repeated_rows() {
++    let (mut m, a) = alice_only();
++    let b = person(&mut m, "Bob", &[Role::Cosigner]);
++    let v = m.add_refuge(Band::Vault).unwrap();
++    let p = add_path(&mut m, v, &[a, b], PathKind::Multisig);
++    set_wait(&mut m, p, "1000");
++    letters(&mut m, &[(creator_seed(a), 'B'), (cosigner_seed(b), 'G')]);
++    m.set_level(Level::Advanced);
++    m.set_refuge_classic(v, true);
++    let words = [(creator_seed(a), "bacon"), (cosigner_seed(b), "gas")];
++    let (code, err, _) = mr_run(&m, &words, false);
++    assert_eq!(code, 0, "{err}");
++    let w: Vec<&str> = err
++        .lines()
++        .filter(|l| l.starts_with("warning: `slots classic` repeats rows on this template:"))
++        .collect();
++    assert_eq!(w.len(), 1, "{err}");
++}
+```
+
+(The same diff is the file `/scratch/cache/rw-pin-3815bb4e/red-row-2.diff`; `cargo fmt --all --check` passes with it applied.)
+
+Commands, from a worktree of the base, each run as printed:
+
+```
+git apply /scratch/cache/rw-pin-3815bb4e/red-row-2.diff
+nix develop .# -c cargo nextest run --locked -j 8 -p refugium-view --test create_menu s4_advanced_classic_refuge_warns_repeated_rows
+git apply /scratch/cache/rw-pin-3815bb4e/bump.patch
+nix develop .# -c cargo nextest run --locked -j 8 -p refugium-view --test create_menu s4_advanced_classic_refuge_warns_repeated_rows
+```
+
+| step | tree | expected result lines (pasted from `logs/fold_row2_red.log`, `logs/fold_row2_green.log`) |
+|---|---|---|
+| RED | base + row | `FAIL [   0.038s] (1/1) refugium-view::create_menu s4_advanced_classic_refuge_warns_repeated_rows`, panic at `create_menu.rs:7242:5`, `left: 0` `right: 1`, and `Summary [   0.038s] 1 test run: 0 passed, 1 failed, 104 skipped` |
+| GREEN | base + row + bump | `PASS [   0.034s] (1/1) refugium-view::create_menu s4_advanced_classic_refuge_warns_repeated_rows` and `Summary [   0.034s] 1 test run: 1 passed, 104 skipped` |
 
 ## 3. The holder-visible texts that change
 
-Source: `git diff 32dab049 3815bb4e -- crates/mr-codec/src` in the mr clone (saved as `/scratch/cache/rw-pin-3815bb4e/mr.diff`, 21 files, +903 -134), limited to quoted text in `-` lines (the recon's finding; the saved mr.diff line numbers are given). Rust format templates are shown as in source: `{...}` are filled by mr. Where rw shows each text was checked by one probe run (a test that wrote the example's Minted stdout to a file, on the base and with the bump; `logs/probe_base.log`, `logs/probe_new.log`; probe deleted, not in this branch): `diff out_base.txt out_new.txt` shows exactly one changed line, item 4a. Items 1, 2, 3, 5, 6 and 4b do not occur in the example's output on either pin (grep counts in the report); no rw row reaches them, so they are stated from the mr diff, not from an rw run.
+Source: `git diff 32dab049 3815bb4e -- crates/mr-codec/src` in the mr clone (saved as `/scratch/cache/rw-pin-3815bb4e/mr.diff`, 21 files, +903 -134), limited to quoted text in `-` lines (the recon's finding; the saved mr.diff line numbers are given). Rust format templates are shown as in source: `{...}` are filled by mr. Where rw shows each text was checked by one probe run (a test that wrote the example's Minted stdout to a file, on the base and with the bump; `logs/probe_base.log`, `logs/probe_new.log`; probe deleted, not in this branch): `diff out_base.txt out_new.txt` shows exactly one changed line, item 4a. Items 1, 2, 3, 5, 6 and 4b do not occur in the example's output on either pin (grep counts in the report). Item 6's classic-slots warning is reached by rw's Advanced menu Create and is run by the row of section 2b; the others are stated from the mr diff, not from an rw run.
 
 ### Item 4a: the closing checklist's verify sentence (mr `guard.rs`, mr.diff L898-923), the RED row's subject
 
@@ -190,9 +247,9 @@ Old: ` --min-lead {d}`, `d` the whole days from `call.min_lead_days: Option<u32>
 - `LetterNotComparedNoFingerprints{a,b,letter,upgrade,follows}`: `seat @{a} and seat @{b} have letter {letter}, but `{verb}` cannot tell whether they are one seed: no given seed derives both keys, and a record's `00000000` is no fingerprint to compare; a card without fingerprints reads one letter as one seed, {remedy}` (`{verb}` is `upgrade` or `create`; `{remedy}` is mr's `no_tlv_letter_remedy`).
 - `ListedFingerprintNoSeat{name,seed,letter}`: `role {name} lists seed {seed}, but seed {letter} fills no seat of this card, so no seat's fingerprint can confirm it: write `{letter}`, the letter alone`.
 - `--shapes` block 0 order refusals (mr.diff L239 and L266): "`--shapes` block 0 is the new card's shape 0, ..." and "`--shapes` block 0 is the card's shape 0, ..." (two long texts; read them in mr.diff).
-- Warning prefix `shape {k}: {w}` (mr.diff L487), and, in a `--shapes` block's classic-slots warning, `slots classic`, `slots none` and `slots FILE` in place of `--preset classic`, `--preset none` and `--slots` (mr.diff L617-631).
+- A new warning, not a changed one: at 32dab049 the classic-repeat warning is printed for `--preset classic` only; from 3815bb4e a `--shapes` block whose slot table is `slots classic` gets it too (mr.diff L459-487), worded `slots classic`, `slots none` and `slots FILE` in place of `--preset classic`, `--preset none` and `--slots` (mr.diff L617-631), and named `shape {k}: ` on a card of two or more shapes. rw reaches it: an Advanced refuge whose Slot table pill is classic writes `slots classic` (`create/menu/derive.rs:208-216`), so step 5's Minted screen shows one more amber warning (SPEC_ui_refugium_wallet.md item 5 of the Minted screen) and "Save as text file" writes it. Its remedy names shapes-file keywords; `slots FILE` has no control in the GUI, as the preset path's `--slots` already has none (FOLLOWUPS `rw-classic-warning-shapes-keywords`). Row `s4_advanced_classic_refuge_warns_repeated_rows` pins its start.
 
-These are reached through `api::create` and `api::address`/`export` and are shown by rw as mr's text; no row builds the cases (no rw row quotes them; the suite is green).
+These are reached through `api::create` and `api::address`/`export` and are shown by rw as mr's text; only the classic-slots warning has a row (section 2b); no rw row quotes the others.
 
 ### No rw sentence or test quotes an old text
 
@@ -206,35 +263,134 @@ Result: no line quotes an old text. (A `--min-lead` grep finds `design/SPEC_ui_r
 
 ## 4. The tests that change
 
-None. The recon ran the whole suite on the bumped tree (`/scratch/cache/recon-rw-pin-3815bb4e/logs/suite.log`): `Summary [  85.997s] 1084 tests run: 1084 passed (1 slow), 16 skipped`, exit 0, 0 FAIL lines; `sitting.log`: `341 tests run: 341 passed (1 slow), 15 skipped`; regtest 17 of 17 (Core 31.1) and 3 of 3 (Core 26.0). The four "pinned mr text" rows of `refugium-view/tests/wizard_texts.rs` pass (they read mr's own constants, which this range does not change). One test is added: the section 2 row (the suite then runs 1085).
+None. The recon ran the whole suite on the bumped tree (`/scratch/cache/recon-rw-pin-3815bb4e/logs/suite.log`): `Summary [  85.997s] 1084 tests run: 1084 passed (1 slow), 16 skipped`, exit 0, 0 FAIL lines; `sitting.log`: `341 tests run: 341 passed (1 slow), 15 skipped`; regtest 17 of 17 (Core 31.1) and 3 of 3 (Core 26.0). The four "pinned mr text" rows of `refugium-view/tests/wizard_texts.rs` pass (they read mr's own constants, which this range does not change). Two tests are added: the section 2 row and the section 2b row (the suite then runs 1086).
 
 ## 5. The planted-fault table
 
 | # | plant | failing line |
 |---|---|---|
-| 1 | the bump undone (base `Cargo.toml` and `Cargo.lock`, row applied) | `FAIL [   0.038s] (1/1) refugium-view::create_round pin_3815bb4e_verify_line_glosses_seeds_you_hold`, panic `assertion `left == right` failed: the checklist's first line` (`logs/row_red3.log`) |
+| 1 | the bump undone (base `Cargo.toml` and `Cargo.lock`, row applied) | `FAIL [   0.036s] (1/1) refugium-view::create_round step5_verify_line_glosses_seeds_you_hold`, panic at `create_round.rs:6516:5`, message `the checklist's first line: ` and the line (`logs/fold_row1_red.log`) |
+| 1b | the bump undone (base `Cargo.toml` and `Cargo.lock`, section 2b's row applied) | `FAIL [   0.038s] (1/1) refugium-view::create_menu s4_advanced_classic_refuge_warns_repeated_rows`, panic at `create_menu.rs:7242:5`, `left: 0` `right: 1` (`logs/fold_row2_red.log`) |
 | 2 | half the bump: `Cargo.toml` changed, `Cargo.lock` not (row applied) | `error: the lock file /scratch/cache/wt-rw-pin-3815bb4e/Cargo.lock needs to be updated but --locked was passed to prevent this`, exit 102 (`logs/plant_tomlonly.log`) |
 
 Plant 2 shows that the lock line is part of the delta: the `--locked` gate refuses a `Cargo.toml`-only bump.
 
 ## 6. Not run here; left to CI on the build's PR
 
-Windows (windows-gnu clippy and nextest), the xvfb job, cargo-deny (`deny.toml:54` allows the repository URL only, no rev) and the Nix package builds (`flake.nix` vendors from `Cargo.lock` by crane `vendorCargoDeps`, with no `outputHashes` entry for mr-codec, so no hash is edited; a Nix build of it is unrun). The build also runs the full gate of the repo (`nix develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast`, clippy `-D warnings`, `cargo fmt --all --check`, `scripts/codec-check.sh`, `scripts/regtest.sh`) once on its head.
+Windows (windows-gnu clippy and nextest), the xvfb job, cargo-deny (`deny.toml:54` allows the repository URL only, no rev) and the Nix package builds (`flake.nix` vendors from `Cargo.lock` by crane `vendorCargoDeps`, with no `outputHashes` entry for mr-codec, so no hash is edited; a Nix build of it is unrun). The build also runs the repo's CI commands once on its head, each to its own file, from the worktree:
 
-## 7. FOLLOWUPS entry (for the build to append to `design/FOLLOWUPS.md`)
+```
+nix develop .# -c cargo nextest run --locked -j 8 --workspace --all-targets --no-fail-fast
+nix develop .# -c cargo nextest run --locked -j 8 -p mr-gui --features sitting --all-targets --no-fail-fast
+nix develop .# -c cargo test --locked --workspace --doc
+nix develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
+nix develop .# -c cargo clippy --locked -p mr-gui --features sitting --all-targets -- -D warnings
+nix develop .# -c cargo fmt --all --check
+nix develop .# -c bash scripts/codec-check.sh
+nix develop .# -c bash scripts/codec-check.sh --self-test
+nix develop .# -c bash scripts/sitting-feature-check.sh
+nix develop .# -c bash scripts/sitting-feature-check.sh --self-test
+bash ci/code-docs-check.sh
+nix develop .# -c scripts/regtest.sh /scratch/cache/rw-core-cache/run.AiELEM/bitcoin-31.1/bin
+nix develop .# -c scripts/regtest.sh /scratch/cache/rw-core-cache/run.PkUKAc/bitcoin-26.0/bin
+```
+
+(The two Core directories are the cached, hash-checked extracts listed in `/scratch/cache/rw-core-cache/paths`.) The review (r1, I-2) ran this block as printed on head + `bump.patch` + both rows: all 13 commands rc 0; nextest `1086 tests run: 1086 passed (1 slow), 16 skipped`; sitting `341 tests run: 341 passed (1 slow), 15 skipped`; `regtest: Core 310100: 17 of 17 rows passed`; `regtest: Core 260000: 3 of 3 rows passed`. This fold did not rerun the block.
+
+## 7. FOLLOWUPS entries (for the build to append to `design/FOLLOWUPS.md`)
 
 ```
 ## rw-changelog-stale-pin
 
 - Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
 - Status: deferred-minor
-- Owning phase: rw mr-codec pin bump 3815bb4e
+- Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/recon-rw-pin-bump-3815bb4e.md` (section 1)
-- Owed: `CHANGELOG.md:8-9` says the wallet links `mr-codec` at `93643997`; the pin is `3815bb4e` after design/FIX_mr_codec_pin_3815bb4e.md. Fix: write the pin the changelog's date calls for, or drop the sha and say only that `Cargo.lock` pins it by git rev.
+- Owed: `CHANGELOG.md:8-9` says the wallet links `mr-codec` at `93643997`; the pin is `3815bb4e` after design/FIX_mr_codec_pin_3815bb4e.md. Fix: replace "at `93643997` (pinned in `Cargo.lock`)" with "by git rev (pinned in `Cargo.lock`)".
+
+## rw-classic-warning-shapes-keywords
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (I-1)
+- Owed: from mr-codec 3815bb4e, an Advanced refuge with the classic Slot table gets mr's warning "`slots classic` repeats rows on this template: ... `slots none` gives one slot, and `slots FILE` a table whose rows differ" on step 5; the GUI has the Slot table pills none and classic and no slot-table file, as the preset path's "`--slots` a table" already has none. Decide whether the Minted screen glosses these keywords (a legend line in the placeholder-legend style) or shows the warning as it is.
+
+## rw-pin-3815bb4e-r1-m1
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-1)
+- Owed: section 3 limits itself to quoted text in `-` lines and leaves out lost_text.rs (mr.diff L1430-1490: the `--held` value, "counted as gone", "at least N"). rw never calls `api::lost` (its `mr_codec::api` calls are create, address, verify and export), so these texts are unreachable; section 3 does not say so. Not fixed.
+
+## rw-pin-3815bb4e-r1-m2
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-2)
+- Owed: item 4b says "rw has no root-mode path", which is not true: the mr-gui Sitting has root cores (`crates/mr-gui/src/sitting/root.rs:10-13`). The real reason is that rw's `CreateRequest` never sets `root` (`create/run.rs:154-193`). Not fixed.
+
+## rw-pin-3815bb4e-r1-m3
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-3)
+- Owed: item 5 says "Whether and where rw shows it was not run"; it can be settled by reading: rw sets no `min_lead` and passes no chain, so the printed command is unchanged in rw. Not fixed.
+
+## rw-pin-3815bb4e-r1-m4
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-4)
+- Owed: the sentence "These are reached through `api::create` and `api::address`/`export`" after item 6 is too broad. Only the classic warning and the no-fingerprint text can be reached from rw; the `--shapes` block 0 refusals, `ListedFingerprintNoSeat` and `LetterNotComparedNoFingerprints` cannot (rw numbers seats in plane, path and person order, `create/menu/derive.rs:34-63`; it writes letters only, `create/mod.rs:2903-2920`; its `CreateRequest` sets neither `--no-fingerprints` nor a chain, `create/run.rs:154-193`). The block 0 refusals need not be pasted in full, but item 6 does not say they are unreachable. Not fixed.
+
+## rw-pin-3815bb4e-r1-m5
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-5)
+- Owed: item 3 describes the changed bag lines only; it also changes the kit notes (`print_kits`, `kit_views`, mr.diff L289-300 and L489-497). With rw's identity numbering there is no visible change; item 3 does not say so. Not fixed.
+
+## rw-pin-3815bb4e-r1-m6
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-6)
+- Owed: section 6 calls a subset of the repo's CI commands "the full gate"; its printed bare `scripts/regtest.sh` exits at once with its usage line (it needs the Core directory), and the list leaves out the `sitting` nextest and clippy, the doc tests, the `codec-check.sh` and `sitting-feature-check.sh` self-tests and `ci/code-docs-check.sh`. Not fixed.
+
+## rw-pin-3815bb4e-r1-m9
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-9)
+- Owed: rw's `SEEDS_YOU_HOLD` legend (`create/texts.rs:554-563`, SPEC_ui_refugium_wallet.md:4931-4933, "the seed words ... of whoever runs the command") now sits on the step 5 panel beside mr's narrower gloss (no seed with its own passphrase). It is not contradictory, but a holder who reads only the legend may put a passphrase seed in `--seeds`. File it for the legend's next fold. Not fixed.
+
+## rw-pin-3815bb4e-r1-n2
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (N-2)
+- Owed: the grep printed in section 3 has no hit in `create/texts.rs` (the phrase breaks across L546-547), yet the text after it reads as if `texts.rs:556-561` were a hit. Not fixed.
+
+## rw-pin-3815bb4e-r1-n3
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (N-3)
+- Owed: section 8 step 2's "apply `fix-D-pin` (run `cargo update -p mr-codec` rather than editing the lock by hand ...)" reads two ways. The review's wording: "edit the three `Cargo.toml` lines of section 1, run `nix develop .# -c cargo update -p mr-codec`, and check that `git diff Cargo.toml Cargo.lock` equals `fix-D-pin`." Not fixed.
 ```
 
 ## 8. Build order
 
-1. RED commit: apply `fix-R-row`; section 2's RED line.
-2. GREEN commit: apply `fix-D-pin` (run `cargo update -p mr-codec` rather than editing the lock by hand and check the diff equals the block); section 2's GREEN line; section 7's entry in `design/FOLLOWUPS.md`.
-3. The gate of section 6 once, to a file, grepped.
+1. RED commit: apply `fix-R-row` and section 2b's row; both RED lines.
+2. GREEN commit: apply `fix-D-pin` (run `cargo update -p mr-codec` rather than editing the lock by hand and check the diff equals the block); section 2's GREEN line and section 2b's; section 7's entries in `design/FOLLOWUPS.md`.
+3. The commands of section 6 once on the head, each to its own file, grepped.
