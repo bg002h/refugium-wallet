@@ -4836,7 +4836,7 @@ then `api::create`) with the field set, never a bare `api::create` call [D24-E1]
 Minted card, re-ticking a consent the card was minted under runs no job (Gating
 below) [D24-E3]. This round offers exactly four (Build my own five, with `hot_cold_seed`): `same_seed` (one
 seed on two seats, §4.6.3 item 3), `reorder_slot`, `lockup_slot` and
-`lockup_no_window` (§8 step 4). In Guided, a refusal naming one of them shows mr's
+`lockup_no_window` (§8 step 4). A refusal names a consent when its `mr: ` line or its `override: ` line holds the consent's flag (mr prints a guardrail's flag, such as `--reorder-slot`, only on `override: `). In Guided, a refusal naming one of them shows mr's
 text and "Switch to Advanced to consent, or change the setup." Ticked consents are
 kept with the draft for this session (§7's "recorded consents").
 
