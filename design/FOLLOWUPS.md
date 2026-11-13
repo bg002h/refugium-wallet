@@ -6064,3 +6064,91 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/review-xr-create-entry-fold-s1-scoped.md` (N-1)
 - Owed: the gate header (L8-10) says the leaked tick is "shown by the row at the head before the GREEN change"; that holds only for the RED commit 4053195, not for any gate stage (same root as M-2).
+
+## rw-changelog-stale-pin
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/recon-rw-pin-bump-3815bb4e.md` (section 1)
+- Owed: `CHANGELOG.md:8-9` says the wallet links `mr-codec` at `93643997`; the pin is `3815bb4e` after design/FIX_mr_codec_pin_3815bb4e.md. Fix: replace "at `93643997` (pinned in `Cargo.lock`)" with "by git rev (pinned in `Cargo.lock`)".
+
+## rw-classic-warning-shapes-keywords
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (I-1)
+- Owed: from mr-codec 3815bb4e, an Advanced refuge with the classic Slot table gets mr's warning "`slots classic` repeats rows on this template: ... `slots none` gives one slot, and `slots FILE` a table whose rows differ" on step 5; the GUI has the Slot table pills none and classic and no slot-table file, as the preset path's "`--slots` a table" already has none. Decide whether the Minted screen glosses these keywords (a legend line in the placeholder-legend style) or shows the warning as it is.
+
+## rw-pin-3815bb4e-r1-m1
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-1)
+- Owed: section 3 limits itself to quoted text in `-` lines and leaves out lost_text.rs (mr.diff L1430-1490: the `--held` value, "counted as gone", "at least N"). rw never calls `api::lost` (its `mr_codec::api` calls are create, address, verify and export), so these texts are unreachable; section 3 does not say so. Not fixed.
+
+## rw-pin-3815bb4e-r1-m2
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-2)
+- Owed: item 4b says "rw has no root-mode path", which is not true: the mr-gui Sitting has root cores (`crates/mr-gui/src/sitting/root.rs:10-13`). The real reason is that rw's `CreateRequest` never sets `root` (`create/run.rs:154-193`). Not fixed.
+
+## rw-pin-3815bb4e-r1-m3
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-3)
+- Owed: item 5 says "Whether and where rw shows it was not run"; it can be settled by reading: rw sets no `min_lead` and passes no chain, so the printed command is unchanged in rw. Not fixed.
+
+## rw-pin-3815bb4e-r1-m4
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-4)
+- Owed: the sentence "These are reached through `api::create` and `api::address`/`export`" after item 6 is too broad. Only the classic warning and the no-fingerprint text can be reached from rw; the `--shapes` block 0 refusals, `ListedFingerprintNoSeat` and `LetterNotComparedNoFingerprints` cannot (rw numbers seats in plane, path and person order, `create/menu/derive.rs:34-63`; it writes letters only, `create/mod.rs:2903-2920`; its `CreateRequest` sets neither `--no-fingerprints` nor a chain, `create/run.rs:154-193`). The block 0 refusals need not be pasted in full, but item 6 does not say they are unreachable. Not fixed.
+
+## rw-pin-3815bb4e-r1-m5
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-5)
+- Owed: item 3 describes the changed bag lines only; it also changes the kit notes (`print_kits`, `kit_views`, mr.diff L289-300 and L489-497). With rw's identity numbering there is no visible change; item 3 does not say so. Not fixed.
+
+## rw-pin-3815bb4e-r1-m6
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-6)
+- Owed: section 6 calls a subset of the repo's CI commands "the full gate"; its printed bare `scripts/regtest.sh` exits at once with its usage line (it needs the Core directory), and the list leaves out the `sitting` nextest and clippy, the doc tests, the `codec-check.sh` and `sitting-feature-check.sh` self-tests and `ci/code-docs-check.sh`. Not fixed.
+
+## rw-pin-3815bb4e-r1-m9
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-9)
+- Owed: rw's `SEEDS_YOU_HOLD` legend (`create/texts.rs:554-563`, SPEC_ui_refugium_wallet.md:4931-4933, "the seed words ... of whoever runs the command") now sits on the step 5 panel beside mr's narrower gloss (no seed with its own passphrase). It is not contradictory, but a holder who reads only the legend may put a passphrase seed in `--seeds`. File it for the legend's next fold. Not fixed.
+
+## rw-pin-3815bb4e-r1-n2
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (N-2)
+- Owed: the grep printed in section 3 has no hit in `create/texts.rs` (the phrase breaks across L546-547), yet the text after it reads as if `texts.rs:556-561` were a hit. Not fixed.
+
+## rw-pin-3815bb4e-r1-n3
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (N-3)
+- Owed: section 8 step 2's "apply `fix-D-pin` (run `cargo update -p mr-codec` rather than editing the lock by hand ...)" reads two ways. The review's wording: "edit the three `Cargo.toml` lines of section 1, run `nix develop .# -c cargo update -p mr-codec`, and check that `git diff Cargo.toml Cargo.lock` equals `fix-D-pin`." Not fixed.
