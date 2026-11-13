@@ -1,0 +1,538 @@
+# seed 8
+# prepared 2
+# actions 1000
+key	Down
+press	Checkbox	0	Co-signer
+nav	Balance
+click	Left	Button	0	Back to start
+key	ShiftTab
+press	Button	0	Open a setup from its plates
+press	Button	0	Continue
+press	Button	0	Save
+settle
+press	TextInput	0	Save to
+type	set	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	TextInput	0	Save to
+press	Button	0	Save
+press	Button	0	Go back
+settle
+key	SelectAll
+nav	ReportCompromise
+key	PageDown
+click	Right	Button	0	Back to start
+click	Left	Button	0	Back to start
+settle
+press	Button	0	Connect to your node
+key	Delete
+type	keys	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	Text	0	Cookie file
+press	Text	0	Network: signet
+type	keys	lit:688c769b7ed82ceee	TextInput	0	Port
+advance	59
+press	Text	0	Port: from 1 to 65535.
+key	SelectAll
+press	TextInput	0	Cookie file
+settle
+press	Text	0	Network: signet
+press	Button	0	Continue to the start screen
+press	Button	0	Create a setup
+settle
+press	Checkbox	0	F
+type	keys	lit:2147483648	Text	0	Seed F in Creator's kit fills no seat: choose it for a seat, or untick it.
+type	set	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	Text	0	Choose the seed for Heir.
+click	Middle	Checkbox	0	J
+press	Button	0	Back to start
+press	Button	0	Open saved work
+press	Button	0	Open saved work
+key	Space
+nav	CreateWizard
+key	End
+press	Button	0	Create a setup
+key	End
+key	Copy
+key	Tab
+press	Tab	1	Seed F, kept by Creator
+type	set	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	Text	0	Choose the seed for Owner.
+press	Checkbox	0	B
+resize	1440	4000
+open_profile	3
+key	Down
+key	Space
+key	ShiftTab
+press	Button	0	New setup
+key	SelectAll
+press	Button	0	Leave for now
+click	Left	Tab	0	Overview
+press	Tab	0	Recovery manual
+click	Left	Tab	0	Setups
+key	Escape
+nav	Epochs
+press	Tab	0	Recovery manual
+click	Left	Tab	0	Plates & kits
+key	Return
+key	Tab
+click	Left	Tab	0	Overview
+nav	Node
+key	End
+type	keys	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage above	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+type	keys	lit:line one\nline two\ttabbed\r\n	Text	0	127.0.0.1
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+key	Right
+type	keys	lit:0.00100000	Text	0	Cookie file
+nav	Epochs
+key	PageUp
+press	Tab	0	Recovery manual
+key	ShiftTab
+click	Middle	Button	0	Switch profile
+key	ShiftTab
+key	SelectAll
+click	Left	Tab	0	Receive
+press	Tab	0	Epochs
+press	Tab	0	Epochs
+click	Left	Tab	0	Overview
+resize	1440	4000
+click	Left	Tab	0	Signers
+press	Tab	0	Recovery manual
+press	Tab	0	Receive
+press	Tab	0	Epochs
+press	Tab	0	Signers
+press	Tab	0	Plates & kits
+advance	3600
+key	Left
+key	Cut
+settle
+key	Right
+settle
+key	Down
+key	Backspace
+click	Middle	Tab	0	Overview
+advance	5
+click	Left	Tab	0	Signers
+resize	1440	4000
+key	Delete
+key	Left
+key	Cut
+nav	RoundReceive
+type	set	lit:watch-2137a84b	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+press	Button	0	Back
+click	Left	Button	0	Send
+type	set	lit:0	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+key	Space
+type	set	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+type	set	lit:0	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+key	Copy
+press	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+press	Button	0	Back to start
+press	Button	0	Create a setup
+key	PageUp
+type	set	lit:2137a84b584e5429	Text	0	Seed B in Creator's kit fills no seat: choose it for a seat, or untick it.
+resize	1294	1342
+key	Escape
+key	Space
+key	Escape
+key	Left
+key	Copy
+type	set	lit:\u{feff}abc\u{feff}	TextInput	0	Name
+press	Checkbox	0	Executor
+type	set	lit:cHNidP8BAA==	TextInput	0	Name
+click	Left	Checkbox	0	D
+click	Middle	Checkbox	0	K
+key	Left
+type	keys	lit:legal winner thank year wave sausage worth useful legal winner thank yellow	TextInput	0	Name
+type	keys	lit:\u{feff}abc\u{feff}	Text	0	This looks like seed words. Refugium never takes cold seeds here. If these are the words of one of your cold seeds, trea
+key	Home
+type	set	lit:688769b7ed82cee	TextInput	0	Name
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	TextInput	0	Name
+key	Escape
+press	Checkbox	0	C
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art	TextInput	0	Name
+press	Checkbox	0	N
+press	Checkbox	0	D
+type	keys	lit:-1	Text	0	This looks like seed words. Refugium never takes cold seeds here. If these are the words of one of your cold seeds, trea
+key	End
+key	Paste
+key	Up
+key	Left
+press	Checkbox	0	A
+press	Checkbox	0	Creator
+press	Text	0	This looks like seed words. Refugium never takes cold seeds here. If these are the words of one of your cold seeds, trea
+press	Checkbox	0	Co-signer
+resize	1440	4000
+key	Return
+click	Left	Button	0	Save
+type	keys	lit:1227.0.0.1	Text	0	Choose the seed for Heir.
+key	Space
+key	PageUp
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abanndon abandon abandon about	Text	0	This looks like seed words. Refugium never takes cold seeds here. If these are the words of one of your cold seeds, trea
+type	keys	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage axove	TextInput	0	Save to
+press	Button	0	Save
+press	Checkbox	0	Heir
+press	Checkbox	0	J
+key	Up
+key	PageUp
+click	Right	Checkbox	0	J
+type	set	lit:2147483648	Text	0	Seed J in Heir 1's kit (Heir) fills no seat: choose it for a seat, or untick it.
+key	Left
+key	Space
+nav	Start
+press	Button	0	Create a setup
+type	set	lit:18446744073709551616	Text	0	Choose the seed for Owner.
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	Text	0	Choose the seed for Heir.
+click	Middle	Checkbox	0	L
+type	keys	lit:line one\nline two\ttabbed\r\n	TextInput	0	Password again, hidden
+settle
+press	Button	0	Save
+press	Checkbox	0	P
+press	Checkbox	0	A
+press	Checkbox	0	G
+settle
+type	set	lit:4294967296	TextInput	0	Name
+key	Tab
+press	Text	0	Choose the seed for Heir.
+resize	1144	4000
+press	Tab	0	Step 1, Setup, reached, done
+settle
+key	Cut
+press	RadioButton	0	3-of-5 and two heirs
+key	Up
+type	keys	lit:0	Text	0	This looks like seed words. Refugium never takes cold seeds here. If these are the words of one of your cold seeds, trea
+click	Middle	Text	0	This looks like seed words. Refugium never takes cold seeds here. If these are the words of one of your cold seeds, trea
+press	Button	0	Go back
+press	Button	0	Continue to People and roles
+press	Tab	3	Seed J, kept by 4294967296
+type	set	lit:0	Text	0	Choose the seed for Key 2 of 5.
+click	Left	Tab	4	Seed P, kept by 4294967296
+click	Right	Text	0	Seed G in 4294967296's kit (Heir) fills no seat: choose it for a seat, or untick it.
+type	set	rep:100000:a	Text	0	Choose the seed for Heir 1.
+settle
+key	Delete
+key	Escape
+key	Backspace
+resize	2018	4000
+type	keys	lit:\u{feff}abc\u{feff}	Text	0	Seed A in 4294967296's kit (Heir) fills no seat: choose it for a seat, or untick it.
+settle
+type	keys	lit:4294967296	Text	0	Choose the seed for Key 1 of 5.
+press	Tab	5	Seed J, kept by 4294967296
+press	Text	0	Seed G in 4294967296's kit (Heir) fills no seat: choose it for a seat, or untick it.
+type	set	lit:owner-heir-tr	TextInput	0	Name
+settle
+press	Tab	1	Seed A, kept by owner-heir-tr
+type	set	lit:legal winner thank year wave sausage worth useful legal winner thank yellow	Text	0	Seed G in owner-heir-tr's kit (Heir) fills no seat: choose it for a seat, or untick it.
+click	Right	Tab	4	Seed J, kept by owner-heir-tr
+type	set	lit:0	Text	0	Seed G in owner-heir-tr's kit (Heir) fills no seat: choose it for a seat, or untick it.
+press	Checkbox	0	L
+type	set	lit:-1	Text	0	Choose the seed for Heir 2.
+open_profile	0
+key	Right
+click	Left	Button	0	New setup
+key	Space
+key	PageDown
+advance	59
+key	PageDown
+key	Return
+click	Left	Tab	0	Overview
+key	Right
+press	Tab	0	Recovery manual
+click	Right	Tab	0	Signers
+press	Tab	0	Epochs
+press	Tab	0	Receive
+resize	1440	1823
+key	PageUp
+press	Tab	0	Setups
+key	Return
+key	Copy
+key	SelectAll
+key	Paste
+press	ListItem	0	Origin epoch, Empty, no coins, opens block 900,000, reached
+key	Left
+settle
+key	Paste
+settle
+settle
+key	SelectAll
+advance	59
+press	Button	0	Plan the move
+press	Tab	0	Signers
+key	Up
+press	Tab	0	Recovery manual
+click	Left	Tab	0	Setups
+click	Left	Tab	0	Overview
+key	Copy
+advance	59
+press	ListItem	0	Epoch 3, Funded, 0.75000000 BTC, opens block 975,535, estimated between 2026-10-14 and 2026-11-27
+key	Home
+press	Tab	0	Receive
+key	Escape
+key	Down
+settle
+click	Left	Tab	0	Epochs
+key	Paste
+press	Button	0	Switch profile
+press	Button	0	Create a setup
+key	Escape
+type	keys	lit:2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a	Text	0	Seed L in owner-heir-tr's kit (Heir) fills no seat: choose it for a seat, or untick it.
+type	keys	lit:0	TextInput	0	Name
+resize	1440	4000
+press	Tab	6	Seed L, kept by 0
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong	Text	0	Choose the seed for Heir 1.
+press	Checkbox	0	A
+settle
+key	Backspace
+type	keys	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	Text	0	Choose the seed for Heir 1.
+press	Tab	0	Seed P, kept by 0
+press	Checkbox	0	P
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	Text	0	Choose the seed for Key 3 of 5.
+nav	Epochs
+settle
+press	Checkbox	0	C
+type	keys	lit:watch-2137a84b	Text	0	Choose the seed for Key 2 of 5.
+press	Tab	0	Seed L, kept by 0
+type	keys	lit:line one\nline two\ttabbed\r\n	Text	0	Choose the seed for Heir 1.
+settle
+press	Checkbox	0	K
+press	Checkbox	0	O
+press	Text	0	Choose the seed for Heir 1.
+type	keys	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage above	Text	0	Choose the seed for Key 2 of 5.
+settle
+settle
+settle
+click	Left	Checkbox	0	F
+resize	2344	334
+click	Left	Checkbox	0	L
+settle
+type	keys	lit:9223372036854775808	Text	0	Seed F in 0's kit (Heir) fills no seat: choose it for a seat, or untick it.
+type	keys	lit:18446744073709551616	Text	0	Seed F in 0's kit (Heir) fills no seat: choose it for a seat, or untick it.
+key	Paste
+press	Checkbox	0	D
+type	set	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	TextInput	0	Name
+key	Copy
+key	Backspace
+click	Right	Checkbox	0	I
+press	Checkbox	0	N
+key	Backspace
+nav	Signers
+key	Left
+press	Tab	0	Step 1, Setup, reached, done
+key	Up
+press	Button	0	Back to start
+press	Button	0	Create a setup
+key	Tab
+key	PageDown
+click	Left	Button	0	Continue to People and roles
+click	Left	Button	0	Back to start
+press	Button	0	Open a setup from its plates
+type	set	lit:mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	TextInput	0	Card strings
+settle
+type	set	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage above	TextInput	0	Card strings
+key	Delete
+key	Escape
+type	keys	lit:legal winner thank year wave sausage worth useful legal winner thank yellow	TextInput	0	Card strings
+click	Middle	Button	0	Save
+press	Tab	0	Step 2, Card, current step
+press	Button	0	Save
+press	Button	1	Save
+type	set	rep:100000:1	TextInput	0	Card strings
+key	Down
+press	Button	0	Save
+press	Tab	0	Step 1, Node, reached
+type	keys	lit:line one\nline two\ttabbed\r\n	TextInput	0	Save to
+press	TextInput	0	Save to
+key	Tab
+type	keys	lit:127.0.0.x	TextInput	0	Password again, hidden
+key	Paste
+key	PageUp
+press	Tab	0	Step 3, Plates, reached
+key	PageUp
+key	Right
+press	Button	0	Go back
+key	PageDown
+nav	Restore
+key	Tab
+settle
+key	Down
+key	Cut
+press	Tab	0	Step 4, Seat checks, reached
+key	Tab
+key	Right
+click	Right	Tab	0	Step 3, Plates, reached
+key	SelectAll
+press	Tab	0	Step 4, Seat checks, current step
+key	Cut
+key	ShiftTab
+press	Tab	0	Step 3, Plates, reached
+press	Button	0	Back to start
+settle
+press	Button	0	Open a setup from its plates
+click	Left	Tab	0	Step 2, Card, current step
+type	set	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art	TextInput	0	Card strings
+advance	59
+press	Tab	0	Step 1, Node, reached
+type	set	lit:line one\nline two\ttabbed\r\n	Text	0	Network: signet
+click	Middle	Tab	0	Step 2, Card, reached
+press	Text	0	127.0.0.1
+press	Button	0	Save
+settle
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	TextInput	0	Password, hidden
+type	keys	lit:tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx	TextInput	0	Password, hidden
+press	Tab	0	Step 4, Seat checks, reached
+press	TextInput	0	Password, hidden
+type	keys	lit:2of3-heir	TextInput	0	Password again, hidden
+type	set	lit:2147483648	TextInput	0	Save to
+click	Left	Tab	0	Step 2, Card, reached
+type	keys	lit:	TextInput	0	Password, hidden
+advance	1
+press	TextInput	0	Save to
+key	Space
+nav	RoundReceive
+type	set	lit:zoo zoo zoo zoo zoo zoo zoo zoo zzoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	TextInput	0	Password, hidden
+press	TextInput	0	Password, hidden
+type	set	lit:cHNiP8BAA==	TextInput	0	Password, hidden
+press	Button	0	Save
+resize	1440	4000
+press	Button	0	Refresh
+key	Down
+press	Button	0	Back
+advance	3600
+press	Button	0	Go back
+press	Button	0	Receive
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+key	Copy
+press	Button	0	Back to start
+key	ShiftTab
+key	Escape
+key	Return
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	Text	0	Port: from 1 to 65535.
+key	Delete
+press	Button	0	Connect
+press	Text	0	Port: from 1 to 65535.
+press	Button	0	Connect
+key	Down
+press	TextInput	0	Cookie file
+key	End
+key	ShiftTab
+key	PageUp
+type	keys	lit:@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	Text	0	127.0.0.1
+press	TextInput	0	Port
+resize	1440	4000
+press	Button	0	Continue to the start screen
+press	Button	0	Connect to your node
+press	TextInput	0	Cookie file
+press	Text	0	127.0.0.1
+type	keys	lit:18446744073709551616	Text	0	Port: from 1 to 65535.
+press	Text	0	127.0.0.1
+press	Text	0	Port: from 1 to 65535.
+press	TextInput	0	Port
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+resize	1440	4000
+press	Button	0	Continue to the start screen
+settle
+key	Return
+press	Button	0	Create a setup
+press	Checkbox	0	A
+press	Tab	3	Seed F, kept by \u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}
+press	Text	0	Choose the seed for Heir 1.
+press	Checkbox	0	N
+key	Return
+advance	61
+open_profile	4
+key	Return
+key	Space
+press	Tab	0	Recovery manual
+click	Middle	Tab	0	Plates & kits
+key	Escape
+press	Tab	0	Signers
+key	Tab
+press	Tab	0	Signers
+key	Left
+press	Tab	0	Recovery manual
+key	Escape
+press	Tab	0	Receive
+press	Tab	0	Plates & kits
+settle
+key	Return
+press	Button	0	Create a setup
+press	Button	0	Back to Setup
+key	Home
+key	Right
+nav	Balance
+nav	Receive
+press	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+press	Button	0	Back to start
+press	Button	0	Open a setup from its plates
+type	set	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	TextInput	0	Card strings
+key	Cut
+type	set	rep:100000:a	TextInput	0	Card strings
+press	Tab	0	Step 6, Watch wallet, reached
+press	Tab	0	Step 1, Node, reached
+key	Return
+press	Tab	0	Step 1, Node, current step
+click	Left	Tab	0	Step 2, Card, reached
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong	TextInput	0	Card digest (from your kit notes)
+key	Paste
+type	set	rep:100000:\u{e9}	TextInput	0	Card digest (from your kit notes)
+press	Tab	0	Step 2, Card, current step
+press	Button	0	Back
+type	set	lit:@	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+settle
+type	set	lit:0.00100000	TextInput	0	Cookie file
+key	Paste
+press	Button	0	Save
+key	End
+press	TextInput	0	Password again, hidden
+click	Middle	Button	0	Save
+type	keys	lit:mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgxuc	TextInput	0	Cookie file
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Text	0	$HOME/.bitcoin/signet/.cookie
+type	set	lit:owner-hei-tr	TextInput	0	Password again, hidden
+key	Space
+key	End
+settle
+click	Middle	TextInput	0	Password again, hidden
+type	set	lit:owner-heir-tr	TextInput	0	Password, hidden
+type	keys	lit:owwner-heir	Text	0	Cookie file
+press	TextInput	0	Cookie file
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art	Text	0	127.0.0.1
+key	End
+key	PageDown
+click	Right	Text	0	Cookie file
+click	Left	Button	0	Use $HOME/.bitcoin/signet/.cookie
+settle
+key	Copy
+type	keys	lit:2147483648	Text	0	$HOME/.bitcoin/signet/.cookie
+key	Escape
+press	TextInput	0	Save to
+press	Tab	0	Step 6, Watch wallet, reached
+key	Home
+key	PageUp
+key	PageUp
+press	Tab	0	Step 3, Plates, reached
+press	TextInput	0	Save to
+key	Tab
+press	Button	0	Back to start
+type	keys	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	TextInput	0	Password, hidden
+type	set	lit:383322	TextInput	0	Save to
+type	keys	lit:4294967296	TextInput	0	Password again, hidden
+press	TextInput	0	Save to
+press	Button	0	Connect to your node
+press	Button	0	Use $HOME/.bitcoin/signet/.cookie
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Button	0	Continue to the start screen
+type	set	lit:\u{1f600}	TextInput	0	Password again, hidden
+press	Button	0	Open a setup from its plates
+settle
+type	keys	lit:legal winner thank year wave sausage worth useful legal winner thank yellow	Text	0	Line 1 is not a card string: a card string begins with mr1.
+settle
+press	Tab	0	Step 5, Check, reached
+key	PageDown
+press	Tab	0	Step 2, Card, reached
+type	set	lit:cHNidP8BAA==	TextInput	0	Card digest (from your kit notes)
+type	keys	lit:2137a84b584e5429	Text	0	Line 1 is not a card string: a card string begins with mr1.
+type	set	rep:100000:mk1	TextInput	0	Save to
+open_profile	4
+press	ListItem	0	Epoch 2, No node set up, opens block 3,000, estimated between 2025-10-09 and 2025-10-10 (estimated, no node)
+key	Space
+key	Right
+key	Down
+type	keys	lit:2of3-heeir	TextInput	0	Password again, hidden
+type	set	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art	TextInput	0	Password, hidden
+key	PageUp
+advance	5
+type	keys	lit:legal winner thank year wave sausage worth useful legal winner thank yellow	TextInput	0	Save to

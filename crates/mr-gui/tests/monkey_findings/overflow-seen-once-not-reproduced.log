@@ -1,0 +1,445 @@
+# seed 1180
+# prepared 4
+# actions 5000
+nav	Send
+press	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+settle
+type	keys	lit:2137a84b584e55429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+resize	1752	4000
+press	Button	0	Back to start
+settle
+click	Right	Button	0	Connect to your node
+key	Up
+key	Up
+key	Cut
+press	Button	0	Create a setup
+key	Cut
+key	Left
+press	RadioButton	0	Owner and heir
+press	Tab	0	Manual
+press	Button	0	Continue to People and roles
+press	Checkbox	0	Co-signer
+type	keys	lit:688c769b7ed82cee	Text	0	Choose the seed for Heir.
+advance	59
+key	End
+type	set	lit:cHNidP8BA==	TextInput	0	Name
+press	Tab	0	Step 1, Setup, reached, done
+key	Space
+press	RadioButton	0	Owner and heir
+press	Tab	0	Manual
+click	Left	RadioButton	0	Owner and heir
+press	RadioButton	0	3-of-5 and two heirs
+click	Left	Button	0	Show details
+resize	1394	4000
+press	Button	0	Hide details
+press	Tab	0	Manual
+key	Tab
+press	Tab	0	Step 1, Setup, current step, done
+press	Button	0	Show details
+press	Tab	0	Step 1, Setup, current step, done
+key	Escape
+press	Tab	0	Step 2, People and roles, reached
+settle
+press	Checkbox	0	L
+key	Return
+settle
+press	Text	0	Choose the seed for Key 3 of 5.
+click	Left	Checkbox	0	B
+resize	1576	2613
+key	Space
+press	Checkbox	0	I
+press	Text	0	Choose the seed for Key 1 of 5.
+click	Right	Button	0	Back to start
+type	set	lit:2147483648	Text	0	Choose the seed for Key 3 of 5.
+press	Text	0	Choose the seed for Heir 1.
+key	PageUp
+press	Checkbox	0	Creator
+key	Return
+press	Button	0	Remove cHNidP8BA==
+key	PageDown
+press	Text	0	Choose the seed for Key 2 of 5.
+press	Text	0	Choose the seed for Key 2 of 5.
+press	Button	0	Show the letter table
+click	Middle	Button	0	Back to start
+press	Text	0	Choose the seed for Key 4 of 5.
+type	keys	lit:oowner-heir-tr	Text	0	Choose the seed for Key 2 of 5.
+type	set	lit:0	Text	0	Choose the seed for Key 2 of 5.
+press	Text	0	Choose the seed for Heir 2.
+press	Button	0	Continue to Seeds and keys
+type	keys	lit:3of5-2heirs-tr	Text	0	Choose the seed for Heir 2.
+key	Left
+settle
+type	keys	lit:line one\nline two\ttabbed\r\n	Text	0	Choose the seed for Key 3 of 5.
+key	Cut
+key	Cut
+advance	61
+type	keys	lit:watchh-2137a84b	Text	0	Choose the seed for Heir 1.
+advance	61
+press	Text	0	Choose the seed for Key 2 of 5.
+resize	1440	289
+press	Tab	0	Step 2, People and roles, current step
+click	Right	Tab	0	Step 1, Setup, reached, done
+key	End
+nav	Overview
+key	Down
+press	Button	0	Save
+press	Text	0	Choose the seed for Heir 1.
+key	Tab
+key	Backspace
+key	Up
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	TextInput	0	Save to
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	TextInput	0	Password, hidden
+press	Tab	0	Step 2, People and roles, current step
+type	keys	lit:-1	TextInput	0	Save to
+type	set	lit:mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq	TextInput	0	Password, hidden
+key	Delete
+settle
+click	Right	TextInput	0	Password, hidden
+press	Tab	0	Step 1, Setup, reached, done
+key	Up
+click	Left	Button	1	Save
+key	ShiftTab
+press	TextInput	0	Save to
+press	TextInput	0	Save to
+key	PageDown
+press	Button	0	Back to start
+key	PageDown
+key	Delete
+press	Text	0	The two passwords differ. Type the password again in both fields.
+type	keys	lit:0	TextInput	0	Save to
+click	Left	Text	0	The two passwords differ. Type the password again in both fields.
+nav	Start
+type	set	lit:@0=mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu8\u{e9}dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	TextInput	0	Password, hidden
+type	set	rep:100000:1	TextInput	0	Password, hidden
+key	Tab
+key	Copy
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	Text	0	The two passwords differ. Type the password again in both fields.
+click	Left	TextInput	0	Password, hidden
+advance	1
+press	Button	0	Go back
+press	Button	0	Open a setup from its plates
+press	Button	0	Back to start
+key	Backspace
+key	Backspace
+press	Button	0	Create a setup
+settle
+resize	1440	4000
+open_profile	0
+key	Copy
+press	Tab	0	Plates & kits
+press	Button	0	Switch profile
+nav	Node
+press	Button	0	Continue to the start screen
+key	Down
+key	SelectAll
+settle
+key	Copy
+key	Cut
+key	Down
+press	Button	0	Create a setup
+settle
+key	Paste
+key	End
+press	RadioButton	0	Build my own
+press	Tab	0	Manual
+press	Tab	0	Guided
+key	Home
+key	Delete
+click	Right	Tab	0	Manual
+press	RadioButton	0	2-of-3 and heir
+key	Escape
+key	Home
+key	PageDown
+press	Tab	0	Step 1, Setup, current step, done
+key	Home
+key	Space
+press	Button	0	Back to start
+key	Up
+key	Return
+key	Paste
+press	Button	0	Connect to your node
+click	Middle	Button	0	Back to start
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Text	0	Network: signet
+type	keys	lit:0	Text	0	Cookie file
+settle
+key	Delete
+key	Backspace
+press	TextInput	0	Cookie file
+advance	61
+key	Space
+press	Text	0	Network: signet
+type	keys	lit:2137a84b584e5429:@0=sc:c400-b6d-75c8-f0f0-9bec-abd1-8fe8-c6f5	Text	0	Network: signet
+click	Right	Button	0	Back to start
+key	PageDown
+press	TextInput	0	Port
+type	keys	lit:338332	TextInput	0	Port
+type	set	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	Text	0	127.0.0.1
+click	Right	Button	0	Connect
+press	Button	0	Continue to the start screen
+advance	59
+key	Copy
+click	Left	Button	0	Create a setup
+press	Tab	0	Guided
+key	Paste
+key	Cut
+press	Tab	0	Advanced
+press	Tab	0	Guided
+settle
+key	PageUp
+key	Space
+key	SelectAll
+press	Tab	0	Manual
+advance	5
+key	Copy
+key	Copy
+key	Cut
+press	RadioButton	0	Owner and heir
+key	Left
+key	Escape
+key	Escape
+key	Return
+key	Home
+press	Button	0	Save
+press	Button	0	Hide details
+press	TextInput	0	Password again, hidden
+settle
+press	TextInput	0	Save to
+key	Space
+key	SelectAll
+press	Tab	0	Step 1, Setup, current step, done
+key	Delete
+press	Tab	0	Guided
+settle
+type	set	lit:9223372036854775808	TextInput	0	Password, hidden
+settle
+type	set	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	TextInput	0	Save to
+click	Right	Tab	0	Manual
+type	set	lit:\u{feff}abc\u{feff}	TextInput	0	Save to
+click	Left	Button	1	Save
+key	Tab
+type	set	lit:zoo zoo zoo zoo zoo zoo zoozoo zoo zoo zoo wrong	Text	0	The two passwords differ. Type the password again in both fields.
+nav	PlatesKits
+key	Down
+type	keys	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	TextInput	0	Password, hidden
+key	Tab
+press	TextInput	0	Password, hidden
+press	Button	0	Show details
+type	keys	lit:0.00100000	TextInput	0	Save to
+key	Right
+press	Button	1	Save
+type	set	lit:-1	TextInput	0	Password again, hidden
+key	Home
+click	Left	Button	0	Continue to People and roles
+type	keys	lit:2of3-heiir	TextInput	0	Save to
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong	TextInput	0	Password, hidden
+key	Copy
+type	keys	lit:2137a841584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a	TextInput	0	Save to
+click	Right	RadioButton	0	3-of-5 and two heirs
+key	Right
+key	ShiftTab
+type	keys	lit:Annn	Text	0	The two passwords differ. Type the password again in both fields.
+settle
+key	Up
+press	RadioButton	0	2-of-3 and heir
+press	Tab	0	Step 2, People and roles, reached
+press	Button	0	Continue to Seeds and keys
+key	Left
+resize	1440	4000
+nav	CreateSetup
+click	Left	TextInput	0	Save to
+press	Button	0	Back to start
+type	set	rep:100000:1	TextInput	0	Password again, hidden
+click	Left	Button	0	Open a setup from its plates
+click	Middle	Button	0	Connect to your node
+key	Copy
+type	keys	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	TextInput	0	Password, hidden
+click	Left	Button	0	Open a setup from its plates
+press	TextInput	0	Password again, hidden
+key	Space
+key	Up
+type	keys	lit:\u{feff}abc\u{feff}	Text	0	The two passwords differ. Type the password again in both fields.
+key	SelectAll
+click	Left	Button	0	Open saved work
+type	set	lit:2137a84b584e5429	TextInput	0	Password, hidden
+press	Button	0	Connect to your node
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+type	keys	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	TextInput	0	Save to
+press	Button	0	Back to start
+click	Left	TextInput	0	Password, hidden
+key	Escape
+press	Text	0	The two passwords differ. Type the password again in both fields.
+settle
+key	SelectAll
+click	Left	Button	0	Open a setup from its plates
+type	keys	lit:1	TextInput	0	Password, hidden
+type	keys	lit:-1	Text	0	The two passwords differ. Type the password again in both fields.
+advance	5
+resize	1440	4000
+press	Button	0	Go back
+press	Button	0	Connect to your node
+press	Text	0	Network: signet
+settle
+press	Button	0	Show details
+press	Button	0	Hide details
+key	Tab
+key	Paste
+key	Right
+press	TextInput	0	Port
+click	Left	Button	0	Show details
+key	SelectAll
+type	keys	lit:38332	TextInput	0	Cookie file
+type	keys	lit: 	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+key	Return
+press	Button	0	Continue to the start screen
+key	Copy
+press	Button	0	Connect to your node
+settle
+click	Left	Button	0	Hide details
+resize	350	4000
+key	Space
+key	SelectAll
+key	Down
+key	ShiftTab
+type	set	lit:31332	Text	0	Port: from 1 to 65535.
+key	Escape
+press	TextInput	0	Port
+press	Text	0	127.0.0.1
+press	Button	0	Back to start
+press	Button	0	Connect to your node
+click	Left	Button	0	Back to start
+resize	1440	4000
+key	Home
+press	Button	0	Create a setup
+press	Button	0	Back to start
+settle
+advance	59
+settle
+click	Left	Button	0	Connect to your node
+key	Left
+press	Text	0	127.0.0.1
+key	Paste
+type	keys	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	Text	0	$HOME/.bitcoin/signet/.cookie
+press	Text	0	Port: from 1 to 65535.
+key	PageUp
+press	Text	0	Network: signet
+nav	OpenFromPlates
+press	Button	0	Back to start
+key	Delete
+press	Button	0	Connect to your node
+click	Left	Text	0	Port: from 1 to 65535.
+click	Middle	Button	0	Back to start
+key	Backspace
+key	Return
+key	Down
+key	Right
+type	keys	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage above	Text	0	127.0.0.1
+press	Text	0	Signet challenge: 512103ad
+press	Text	0	127.0.0.1
+type	set	lit:[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	Text	0	Network: signet
+press	Text	0	Cookie file
+press	TextInput	0	Port
+key	Copy
+press	Button	0	Back to start
+press	Button	0	Open saved work
+press	Button	0	Open saved work
+press	Button	0	Open saved work
+press	Button	0	Open a setup from its plates
+key	Delete
+press	Button	0	Back
+press	Button	0	Connect
+key	Backspace
+resize	1440	2060
+key	End
+type	keys	lit:	TextInput	0	Port
+click	Middle	Tab	0	Step 6, Watch wallet, reached
+press	Text	0	Network: signet
+press	Tab	0	Step 6, Watch wallet, reached
+resize	782	4000
+key	Up
+click	Middle	Button	0	Save
+key	Tab
+key	Return
+press	TextInput	0	Save to
+click	Left	Button	0	Back
+key	Cut
+press	Button	0	Go back
+key	Down
+advance	61
+key	PageUp
+press	Button	0	Continue
+settle
+press	Button	0	Back
+settle
+key	Backspace
+press	Button	0	Back
+key	Left
+settle
+key	ShiftTab
+press	Button	0	Add another
+type	set	lit:owner-he1r-tr	TextInput	0	Seat check
+type	set	lit:mk1qpe88wpqqsqs464za dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	TextInput	0	Seat check
+advance	1
+key	Tab
+key	Down
+press	Text	0	it takes the card's set id and a colon (optional on a run of one card), then @<i>=sc: and the seat check's 32 hex digits
+key	Tab
+key	Copy
+press	Button	0	Add another
+click	Left	Text	0	it takes the card's set id and a colon (optional on a run of one card), then @<i>=sc: and the seat check's 32 hex digits
+type	keys	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	TextInput	1	Seat check
+key	Left
+press	TextInput	1	Seat check
+type	set	lit:@1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 m\u{e9}1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq	Text	1	it takes the card's set id and a colon (optional on a run of one card), then @<i>=sc: and the seat check's 32 hex digits
+press	Button	0	Back to start
+key	Up
+click	Left	Button	0	Create a setup
+click	Left	Text	0	Choose the seed for Key 1 of 3.
+key	Down
+click	Left	Text	0	Choose the seed for Key 2 of 3.
+click	Middle	Button	0	Back to start
+type	set	rep:100000:\u{e9}	Text	0	Choose the seed for Key 1 of 3.
+press	Button	0	Copy Your setup at a glance
+key	SelectAll
+press	Text	0	Choose the seed for Heir.
+press	Button	0	Save
+key	ShiftTab
+click	Left	Text	0	Choose the seed for Heir.
+type	set	lit:2147483648	TextInput	0	Save to
+type	set	lit:@0=mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	Text	0	Choose the seed for Key 2 of 3.
+press	Button	0	Back to Setup
+press	TextInput	0	Password, hidden
+key	Space
+advance	1
+type	set	lit:0	TextInput	0	Password, hidden
+press	Button	1	Save
+click	Left	Button	0	Hide details
+press	TextInput	0	Password, hidden
+type	keys	lit:3832	Text	0	The two passwords differ. Type the password again in both fields.
+type	keys	lit:[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	TextInput	0	Password again, hidden
+press	RadioButton	0	2-of-3 and heir
+type	keys	lit:	TextInput	0	Password, hidden
+settle
+click	Left	TextInput	0	Password again, hidden
+type	set	lit:	TextInput	0	Save to
+type	set	lit:688cc769b7ed82cee	Text	0	The two passwords differ. Type the password again in both fields.
+type	keys	lit:[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	TextInput	0	Password, hidden
+type	keys	lit:1	Text	0	The two passwords differ. Type the password again in both fields.
+click	Left	RadioButton	0	3-of-5 and two heirs
+click	Left	RadioButton	0	3-of-5 and two heirs
+type	set	lit:9223372036854775808	TextInput	0	Password again, hidden
+settle
+type	keys	lit:	TextInput	0	Password again, hidden
+press	RadioButton	0	2-of-3 and heir
+advance	5
+advance	1
+key	PageDown
+click	Middle	Text	0	The two passwords differ. Type the password again in both fields.
+key	Space
+press	Button	0	Hide details
+click	Left	RadioButton	0	3-of-5 and two heirs
+key	ShiftTab
+type	keys	lit:mr1q2qgytesqqs2pprl6hkvsyppqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc	TextInput	0	Password again, hidden
+press	Tab	0	Manual
+type	set	rep:100000:mk1	TextInput	0	Password, hidden

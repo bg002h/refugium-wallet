@@ -895,3 +895,354 @@ fn an_unparsable_lock_or_a_lone_socket_is_kept_and_its_number_skipped() {
         drop(x);
     }
 }
+
+// ---- The monkey, part (b): seeded synthetic input to the real window --------
+//
+// The debug `mr-gui` launcher with its real UI child under Xvfb, and a seeded
+// stream of X key and pointer events (XTEST through `xdotool`, which the
+// flake's `xvfb` shell provides: no crate and no workflow change) sent to the
+// real window. Crashes only. A run FAILS when the launcher or a child dies by
+// a signal the test did not send, when the launcher exits with a code its own
+// tests do not allow for the setup (0 for a clean session; 1 and UI §10.3's
+// crash message for a UI child the test killed), or when anything prints a
+// panic or an internal-error line.
+
+/// The seeded generator of the event stream (splitmix64).
+struct Stream(u64);
+
+impl Stream {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+
+    /// `n` events as the arguments of one `xdotool` run.
+    fn batch(&mut self, n: usize) -> Vec<String> {
+        // Tab, Shift+Tab, Return and space come up more often: they move the
+        // focus and press what has it, which is most of what a user does.
+        const KEYS: &[&str] = &[
+            "Tab",
+            "Tab",
+            "Tab",
+            "shift+Tab",
+            "shift+Tab",
+            "Return",
+            "Return",
+            "Return",
+            "space",
+            "space",
+            "Escape",
+            "space",
+            "Left",
+            "Right",
+            "Up",
+            "Down",
+            "BackSpace",
+            "Delete",
+            "Home",
+            "End",
+            "Prior",
+            "Next",
+            "ctrl+a",
+            "ctrl+c",
+            "ctrl+v",
+            "ctrl+x",
+        ];
+        // Valid signet values, digits at the limits, and odd text.
+        let texts = [
+            "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc"
+                .to_owned(),
+            "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
+            "0".to_owned(),
+            "-1".to_owned(),
+            "2147483648".to_owned(),
+            "4294967296".to_owned(),
+            "9223372036854775808".to_owned(),
+            "18446744073709551616".to_owned(),
+            "Ann".to_owned(),
+            "\u{5e9}\u{5dc}\u{5d5}\u{5dd} abc".to_owned(),
+            format!("e{}", "\u{301}".repeat(40)),
+            "\u{1f600}\u{1f469}\u{200d}\u{1f469}".to_owned(),
+        ];
+        let (w, h) = (SCREEN.0, SCREEN.1);
+        let mut a: Vec<String> = Vec::new();
+        for _ in 0..n {
+            let step: Vec<String> = match self.below(10) {
+                0..=3 => vec!["key".into(), KEYS[self.below(KEYS.len())].into()],
+                4 | 5 => vec![
+                    "mousemove".into(),
+                    self.below(w).to_string(),
+                    self.below(h).to_string(),
+                    "click".into(),
+                    "1".into(),
+                ],
+                6 => vec![
+                    "mousemove".into(),
+                    self.below(w).to_string(),
+                    self.below(h).to_string(),
+                    "click".into(),
+                    "3".into(),
+                ],
+                7 => vec![
+                    "mousemove".into(),
+                    self.below(w).to_string(),
+                    self.below(h).to_string(),
+                    "click".into(),
+                    "--repeat".into(),
+                    "3".into(),
+                    if self.below(2) == 0 { "4" } else { "5" }.into(),
+                ],
+                8 => vec![
+                    "type".into(),
+                    "--delay".into(),
+                    "3".into(),
+                    "--".into(),
+                    texts[self.below(texts.len())].clone(),
+                ],
+                _ => vec![
+                    "mousemove".into(),
+                    self.below(w).to_string(),
+                    self.below(h).to_string(),
+                    "mousedown".into(),
+                    "1".into(),
+                    "mousemove".into(),
+                    self.below(w).to_string(),
+                    self.below(h).to_string(),
+                    "mouseup".into(),
+                    "1".into(),
+                ],
+            };
+            a.extend(step);
+        }
+        a
+    }
+}
+
+/// One `xdotool` run against `x`'s display; `false` when it failed. It first
+/// gives the app's window the X input focus (there is no window manager to
+/// do it), as the W-38 rows do.
+fn xdotool(x: &Xvfb, args: &[String]) -> bool {
+    let bin = std::env::var("W38_XDOTOOL").unwrap_or_else(|_| "xdotool".into());
+    let mut cmd = Command::new(bin);
+    cmd.args([
+        "search",
+        "--onlyvisible",
+        "--name",
+        ".",
+        "windowfocus",
+        "--sync",
+        "%1",
+    ])
+    .args(args)
+    .env("DISPLAY", &x.display)
+    .env_remove("WAYLAND_DISPLAY")
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+    cmd.status().is_ok_and(|s| s.success())
+}
+
+/// The pids whose parent is `pid` (the launcher's children).
+fn children_of(pid: u32) -> Vec<u32> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir("/proc").unwrap().flatten() {
+        let Ok(child) = e.file_name().to_string_lossy().parse::<u32>() else {
+            continue;
+        };
+        let Ok(stat) = std::fs::read_to_string(e.path().join("stat")) else {
+            continue;
+        };
+        // "pid (comm) S ppid ...": comm may hold spaces and parentheses.
+        let ppid = stat
+            .rsplit_once(')')
+            .and_then(|(_, r)| r.split_whitespace().nth(1))
+            .and_then(|p| p.parse::<u32>().ok());
+        if ppid == Some(pid) {
+            out.push(child);
+        }
+    }
+    out
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Setup {
+    /// A clean sandbox.
+    Clean,
+    /// The config folder (XDG_CONFIG_HOME) read-only.
+    ReadOnlyConfig,
+    /// The Node screen's port set to 1, so the node address is 127.0.0.1:1,
+    /// where nothing listens.
+    DeadNode,
+    /// The UI child killed with SIGKILL in the middle of the walk.
+    KillChild,
+}
+
+/// The seeded walk in one setup (see the section's header for the oracle).
+fn real_monkey(name: &str, seed: u64, setup: Setup) {
+    const WALK: Duration = Duration::from_secs(12);
+    let s = Sandbox::new(name);
+    if setup == Setup::ReadOnlyConfig {
+        std::fs::set_permissions(
+            s.watched.join("config"),
+            std::fs::Permissions::from_mode(0o555),
+        )
+        .unwrap();
+    }
+    let x = Xvfb::start(&s.root);
+    // The UI child closes itself (as a user would) after the walk.
+    let close = WALK.as_millis() as u64 + 4_000;
+    let mut child = s.launch(&x, "", &["--software-render"], close);
+    let err = stderr_of(&mut child);
+    let launcher = child.id();
+    let fail = |what: &str| -> ! {
+        let stderr = err.lock().unwrap().clone();
+        panic!("monkey {name} (seed {seed}): {what}; launcher stderr: {stderr}");
+    };
+
+    // Wait for the first real frame.
+    let until = Instant::now() + Duration::from_secs(30);
+    while window_box(&x.screen()).is_none() {
+        if Instant::now() > until {
+            fail("no window was drawn");
+        }
+        if child.try_wait().unwrap().is_some() {
+            fail("the launcher ended before a window was drawn");
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+
+    let mut stream = Stream(seed);
+    if setup == Setup::DeadNode {
+        // With no cookie file the window opens on the Node screen; five Tabs
+        // from the start reach its Port field, which takes the typed text over
+        // the old (counted in a headless run of this build). The port is then
+        // 1: the node address is 127.0.0.1:1, where nothing listens. If a UI
+        // change moves the field, the port stays at its default and the walk
+        // still runs; this is not read back.
+        let mut pre: Vec<String> = Vec::new();
+        for _ in 0..5 {
+            pre.extend(["key".into(), "Tab".into()]);
+        }
+        pre.extend(["type".into(), "--delay".into(), "30".into(), "1".into()]);
+        pre.extend(["key".into(), "Tab".into()]);
+        xdotool(&x, &pre);
+    }
+
+    let began = Instant::now();
+    let mut killed = false;
+    let mut batches = 0;
+    let mut sent = 0;
+    while began.elapsed() < WALK {
+        if let Some(st) = child.try_wait().unwrap() {
+            // The launcher may only end by itself after the walk.
+            fail(&format!(
+                "the launcher ended in the middle of the walk: {st:?}"
+            ));
+        }
+        if setup == Setup::KillChild && !killed && began.elapsed() > WALK / 2 {
+            let kids = children_of(launcher);
+            assert!(!kids.is_empty(), "the launcher has no child to kill");
+            // SAFETY: SIGKILL to a pid that is a live child of our own child.
+            unsafe { libc::kill(kids[0] as libc::pid_t, libc::SIGKILL) };
+            killed = true;
+            break;
+        }
+        let args = stream.batch(12);
+        sent += usize::from(xdotool(&x, &args));
+        batches += 1;
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    eprintln!("monkey {name}: {batches} batches sent, {sent} accepted by xdotool");
+    assert!(batches > 0, "no event batch was sent");
+    // Events that cannot be sent make the walk empty: that is a failure, not
+    // a pass (a missing xdotool or an X server refusing XTEST).
+    assert!(
+        sent > 0 || setup == Setup::KillChild,
+        "no xdotool run succeeded: the walk sent no event"
+    );
+
+    if setup == Setup::KillChild {
+        assert!(killed, "the child was never killed");
+        // UI §10.3: the crash message, printed and shown in a real window.
+        let version = env!("CARGO_PKG_VERSION");
+        let printed = |t: &str| {
+            [false, true]
+                .into_iter()
+                .map(|hint| texts::crash_message(version, None, hint))
+                .find(|m| t.contains(m.as_str()))
+        };
+        wait_for_window(
+            &x,
+            |size| {
+                let msg = printed(&err.lock().unwrap())?;
+                Some(expected_message(&msg, size))
+            },
+            || err.lock().unwrap().clone(),
+        );
+    }
+
+    let until = Instant::now() + Duration::from_secs(60);
+    let status = loop {
+        if let Some(st) = child.try_wait().unwrap() {
+            break st;
+        }
+        if Instant::now() > until {
+            let _ = child.kill();
+            fail("the launcher did not exit");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    std::thread::sleep(Duration::from_millis(200));
+    let stderr = err.lock().unwrap().clone();
+    let want = if setup == Setup::KillChild { 1 } else { 0 };
+    if status.code() != Some(want) {
+        fail(&format!(
+            "the launcher ended {status:?} (a signal, or a code other than {want})"
+        ));
+    }
+    for bad in ["panicked at", "internal error", "RUST_BACKTRACE"] {
+        if stderr.to_lowercase().contains(&bad.to_lowercase()) {
+            fail(&format!(
+                "a panic or internal-error line ({bad:?}) was printed"
+            ));
+        }
+    }
+    if setup != Setup::KillChild {
+        for headline in [texts::CRASH_HEADLINE, texts::START_FAILURE_HEADLINE] {
+            if stderr.contains(headline) {
+                fail("the launcher showed a crash or start-failure message");
+            }
+        }
+    }
+    assert!(s.helpers_run().is_empty(), "a helper ran: {stderr}");
+}
+
+#[test]
+#[ignore = "needs Xvfb, xdotool and the window-system libraries: scripts/xvfb-tests.sh"]
+fn monkey_real_window_clean_sandbox() {
+    real_monkey("monkey-clean", 101, Setup::Clean);
+}
+
+#[test]
+#[ignore = "needs Xvfb, xdotool and the window-system libraries: scripts/xvfb-tests.sh"]
+fn monkey_real_window_read_only_config_folder() {
+    real_monkey("monkey-readonly", 102, Setup::ReadOnlyConfig);
+}
+
+#[test]
+#[ignore = "needs Xvfb, xdotool and the window-system libraries: scripts/xvfb-tests.sh"]
+fn monkey_real_window_node_address_nothing_listens() {
+    real_monkey("monkey-deadnode", 103, Setup::DeadNode);
+}
+
+#[test]
+#[ignore = "needs Xvfb, xdotool and the window-system libraries: scripts/xvfb-tests.sh"]
+fn monkey_real_window_ui_child_killed_mid_walk() {
+    real_monkey("monkey-kill", 104, Setup::KillChild);
+}
