@@ -6127,7 +6127,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (M-6)
-- Owed: section 6 calls a subset of the repo's CI commands "the full gate"; its printed bare `scripts/regtest.sh` exits at once with its usage line (it needs the Core directory), and the list leaves out the `sitting` nextest and clippy, the doc tests, the `codec-check.sh` and `sitting-feature-check.sh` self-tests and `ci/code-docs-check.sh`. Not fixed.
+- Owed: section 6 calls a subset of the repo's CI commands "the full gate"; its printed bare `scripts/regtest.sh` exits at once with its usage line (it needs the Core directory), and the list leaves out the `sitting` nextest and clippy, the doc tests, the `codec-check.sh` and `sitting-feature-check.sh` self-tests and `ci/code-docs-check.sh`. Fixed in `design/FIX_mr_codec_pin_3815bb4e.md` by the I-2 block of its section 6 (fold e258d583); no action owed.
 
 ## rw-pin-3815bb4e-r1-m9
 
@@ -6152,3 +6152,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-r1.md` (N-3)
 - Owed: section 8 step 2's "apply `fix-D-pin` (run `cargo update -p mr-codec` rather than editing the lock by hand ...)" reads two ways. The review's wording: "edit the three `Cargo.toml` lines of section 1, run `nix develop .# -c cargo update -p mr-codec`, and check that `git diff Cargo.toml Cargo.lock` equals `fix-D-pin`." Not fixed.
+
+## rw-pin-3815bb4e-wd-s1-m1
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw-pin-3815bb4e-s1.md` (M-1)
+- Owed: `design/FIX_mr_codec_pin_3815bb4e.md:250` (item 6) says an Advanced refuge whose Slot table pill is classic gives "one more amber warning" on step 5's Minted screen; it gives one per repeating classic shape (two locked classic refuges show two, `shape 0: ` and `shape 1: `), and none where mr refuses (two or more lock-holding paths: no warning once the reorder consent is set). Design text, not holder-visible. The review's wording: "so step 5's Minted screen shows one more amber warning for each classic refuge whose rows repeat (`shape k: ` before it on a card of two or more refuges)". Not fixed.
+
+## rw-pin-3815bb4e-wd-s2-m1
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw-pin-3815bb4e-s2.md` (M-1)
+- Owed: `crates/refugium-view/tests/create_menu.rs:7221-7243`: the row `s4_advanced_classic_refuge_warns_repeated_rows` reads mr's stderr only; the PR body's "a new `slots classic` warning on step 5" is not checked through rw's panel or `warning_lines` (the line is shown there only if the panel carries it). Not fixed.
+
+## rw-pin-3815bb4e-wd-s2-m2
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw-pin-3815bb4e-s2.md` (M-2)
+- Owed: `crates/refugium-view/tests/create_round.rs:6522-6523` and `:6526`: the `out` and `save_text` assertions of `step5_verify_line_glosses_seeds_you_hold` are the same panel lines, so the third assertion adds nothing over the second. Not fixed.
+
+## rw-pin-3815bb4e-wd-s2-n1
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw-pin-3815bb4e-s2.md` (N-1)
+- Owed: `design/agent-reports/build-mr-codec-pin-3815bb4e.md` says "87 lines copied"; the file gained 88 (a blank separator line). Not fixed.
+
+## rw-pin-3815bb4e-fold-n1
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-fold-scoped.md` (N-1)
+- Owed: `design/FIX_mr_codec_pin_3815bb4e.md:60` says "section 7's FOLLOWUPS entry" (singular); section 7 holds 11 entries. The review's wording: "section 7's FOLLOWUPS entries". Not fixed.
+
+## rw-pin-3815bb4e-fold-n2
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-fold-scoped.md` (N-2)
+- Owed: `design/FIX_mr_codec_pin_3815bb4e.md` section 8 step 1 says "section 2b's row"; the block label is `fix-R-row-2`. The review's wording: "apply `fix-R-row` and `fix-R-row-2`; both RED lines". Not fixed.
+
+## rw-pin-3815bb4e-fold-n3
+
+- Tier: rw mr-codec pin bump to 3815bb4e (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-fold-scoped.md` (N-3)
+- Owed: `design/FIX_mr_codec_pin_3815bb4e.md` plant table row 2 says "(row applied)"; the document now has two rows. The review's wording: "(row `fix-R-row` applied)" (the logged run used one row). Not fixed.
