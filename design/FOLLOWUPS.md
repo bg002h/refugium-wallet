@@ -5868,7 +5868,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## xr-2026-11-11-s8-oq1-stale-review
 - Tier: xhigh whole-code review 2026-11-11 slice 8 (open question OQ-1, ruled)
-- Status: closed (design/FIX_xr_send_stale_review.md, GREEN `<sha>`; the fewer-outputs case ruled by architect xr-send-stale-review-s1 and built in the same FIX)
+- Status: closed (design/FIX_xr_send_stale_review.md, GREEN `67af850`; the fewer-outputs case ruled by architect xr-send-stale-review-s1 and built in the same FIX)
 - Owning phase: a small FIX after FIX-rw-1 (the same `send/` code)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-grade-rw.md` (section 3b question 5); the owner answered yes on 2026-11-11
 - Owed: after Build, when a good Balance Refresh shows the From member with no confirmed output left (spent elsewhere), the Review and "Save unsigned PSBT…" go. STOP 1(b) ("a good Refresh shows them again") gains "unless the From member has no confirmed output left", with one `stop_1_*` row. Today the holder can save a PSBT that cannot be broadcast (no funds lost).
