@@ -412,7 +412,7 @@ fn node_screen_gated_during_mint() {
     assert!(b.get_minted());
 }
 
-/// D23-3 STOP 8 (PROVISIONAL, option C; `design/agent-reports/
+/// D23-3 STOP 8 (option C; `design/agent-reports/
 /// gui-d23-3-stops-decided.md`): while a Mint job runs, steps 1 to 3's
 /// inputs are disabled with Mint's line and a change is refused; the Mint's
 /// card is shown when it ends.
@@ -3340,5 +3340,87 @@ fn survivor_row_sets_carry_their_role_index() {
             (common::role_index("cosigner"), vec!["M".to_owned()]),
             (common::role_index("heir"), vec!["G".to_owned()]),
         ]
+    );
+}
+
+/// The text inputs labelled `label`, top to bottom.
+fn inputs(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(app, label)
+        .filter(|e| e.type_name().as_deref() == Some("TextInput"))
+        .collect();
+    v.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+    v
+}
+
+/// Tab to the `nth` (from 0, top to bottom) text input labelled `label` and
+/// type `s` key by key, as a holder does.
+fn type_into(app: &AppWindow, label: &str, nth: usize, s: &str) {
+    let field = || {
+        inputs(app, label)
+            .into_iter()
+            .nth(nth)
+            .unwrap_or_else(|| panic!("no text input {nth} labelled {label:?}"))
+    };
+    let inside = || {
+        let f = field();
+        let (q, z) = (f.absolute_position(), f.size());
+        common::focus_rings(app).iter().any(|&(x, y, w, h)| {
+            x <= q.x && y <= q.y && q.x + z.width <= x + w && q.y + z.height <= y + h && h < 80.0
+        })
+    };
+    let mut n = 0;
+    while !inside() {
+        common::tab(app.window());
+        n += 1;
+        assert!(n < 500, "Tab never reached {label:?} {nth}");
+    }
+    for c in s.chars() {
+        common::press(app.window(), c.to_string());
+    }
+}
+
+/// Each step 2 Name field shows its own row's name after a row above it is
+/// removed. The names are typed on screen (key by key), as a holder types
+/// them; the row tests call `set-name`, which never breaks the field's
+/// `text: root.person.name` binding.
+#[test]
+fn preset_name_fields_follow_their_rows() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let _ = b.invoke_add_participant();
+    let _ = b.invoke_add_participant();
+    settle(&app);
+    for (i, name) in ["Ann", "Ben", "Cy"].iter().enumerate() {
+        type_into(&app, "Name", i, name);
+    }
+    let model_names = |b: &CreateBridge| -> Vec<String> {
+        slint::Model::iter(&b.get_rows())
+            .map(|r| r.name.to_string())
+            .collect()
+    };
+    let shown = |app: &AppWindow| -> Vec<String> {
+        inputs(app, "Name")
+            .iter()
+            .map(|e| e.accessible_value().unwrap_or_default().to_string())
+            .collect()
+    };
+    assert_eq!(model_names(&b), ["Ann", "Ben", "Cy"]);
+    assert_eq!(shown(&app), ["Ann", "Ben", "Cy"]);
+    // Remove Ann's row, the first.
+    press(&app, "Remove Ann");
+    settle(&app);
+    let titles: Vec<String> = slint::Model::iter(&b.get_rows())
+        .map(|r| r.title.to_string())
+        .collect();
+    assert_eq!(model_names(&b), ["Ben", "Cy"]);
+    assert_eq!(
+        shown(&app),
+        model_names(&b),
+        "after removing Ann the Name fields show {:?}, the rows (titled {titles:?}) hold {:?}",
+        shown(&app),
+        model_names(&b)
     );
 }
