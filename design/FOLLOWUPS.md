@@ -6224,3 +6224,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/grade-rw-advanced-reorder-slot.md` (section 4, interaction)
 - Owed: the dashboard's hand-out "consent now" (`design/SPEC_ui_refugium_wallet.md:4143-4146`, `crates/refugium-view/src/dashboard/mod.rs:246-261`) is fixture-only today. When it becomes real, its refusal-kind detection must read mr's `override: ` line as well as the `mr: ` line (the rule of §8.3). Not fixed.
+
+## xr-consent-override-wd-m1
+
+- Tier: xr-consent-override-line (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (M-1)
+- Owed: `crates/refugium-view/src/create/mod.rs:3662-3665`: no row pins the prefix and the space of `starts_with("override: ")` (the plants `starts_with("override:")` and `contains("override: ")` pass all four `s4_override_*` rows); equivalent on real mr output, so only a unit test on a synthetic panel could pin it. Not fixed.
+
+## xr-consent-override-wd-m2
+
+- Tier: xr-consent-override-line (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (M-2)
+- Owed: `crates/refugium-view/tests/create_menu.rs` (`OverrideRows::create`): the rows-file path is written unquoted into the `slots ` line; a `CARGO_TARGET_TMPDIR` holding a space may fail to parse, and the row would then fail for a reason other than the one it names. CI paths hold no space. Not fixed.
+
+## xr-consent-override-wd-n1
+
+- Tier: xr-consent-override-line (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (N-1)
+- Owed: `crates/refugium-view/tests/create_menu.rs`: the four `s4_override_*` rows keep their `eprintln!("PANEL ...")` debug prints (noise only). Not fixed.
+
+## xr-consent-override-wd-n2
+
+- Tier: xr-consent-override-line (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (N-2)
+- Owed: no row shows that a refusal naming no consent offers no tick after the fix; the review argued it from the flag names and did not run it. Not fixed.
