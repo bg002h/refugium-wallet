@@ -663,6 +663,32 @@ fn xr_grade_draft_in_bmo_does_not_rebind_preset_seats() {
     );
 }
 
+/// A draft saved in a preset, loaded, then Build my own: its first-word
+/// checks start unticked, never the Preset ticks (S4-1).
+#[test]
+fn xr_s7_preset_draft_ticks_stay_with_the_preset() {
+    let mut m = xr_s7_preset_setup();
+    assert!(m.choose_build_my_own());
+    xr_s7_bmo_vault(&mut m);
+    assert!(xr_s7_ticked(&m).is_empty());
+    assert!(m.choose_preset("2of3-heir"));
+    let draft = m.to_draft();
+    assert!(m.from_draft(&draft), "the draft loads");
+    assert_eq!(xr_s7_ticked(&m), ['F'], "the Preset tick loads");
+    assert!(m.choose_build_my_own());
+    assert_eq!(
+        xr_s7_ticked(&m),
+        Vec::<char>::new(),
+        "a Preset first-word tick shows in Build my own after a load"
+    );
+    assert!(m.choose_preset("2of3-heir"));
+    assert_eq!(
+        xr_s7_ticked(&m),
+        ['F'],
+        "the Preset tick was not given back"
+    );
+}
+
 /// Build my own's fifth consent (`hot_cold_seed`) is offered and sent in
 /// Build my own only (UI §8.3 "Fields left at their default"): a refusal
 /// that named it, and its tick, stay with Build my own.
