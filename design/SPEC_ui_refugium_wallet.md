@@ -6126,7 +6126,7 @@ and after a good Refresh they are shown again, unless a Balance read that ended 
 Build does not list, with 1 or more confirmations, every output the PSBT spends; then, until
 a good Refresh lists them all again, the Review, Save and "Saved to" lines are not shown and
 Build's result reads "Balance's latest read no longer shows every coin this PSBT spends as
-confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one."
+confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one."
 A Core reply to any of these calls is
 classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, and R1
 to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are

@@ -52,7 +52,7 @@ pub const SAME_COINS_TEXT: &str =
 /// In place of a Review whose coins Balance's latest read no longer shows
 /// as confirmed (architect xr-send-stale-review-s1).
 pub const COINS_GONE_TEXT: &str = "Balance's latest read no longer shows every coin this PSBT \
-spends as confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one.";
+spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one.";
 
 /// Amount's refusal text, `sum` in satoshis (From's confirmed sum, or the
 /// sum Build's `listunspent` found).

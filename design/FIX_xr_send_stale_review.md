@@ -47,7 +47,7 @@ Why "hidden, not dropped" (case 6): STOP 1(b) as ratified (FOLLOWUPS `gui-d23-7-
 
 The file a holder already saved stays on disk (this FIX never touches it). A Build result that is not a PSBT (`Shows::Text`, `Shows::Change`: a refusal, "Addresses disagree") is unchanged by this FIX in every case: it names no output.
 
-One new line, shown first in Build's result area (SendView.result) whenever the Review is withheld, followed by the lines of any failed Build kept beside the earlier Built (row 14; ruled by the coordinator): COINS_GONE_TEXT, "Balance's latest read no longer shows every coin this PSBT spends as confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one." (architect xr-send-stale-review-s1). mr-gui already renders that area; no GUI change.
+One new line, shown first in Build's result area (SendView.result) whenever the Review is withheld, followed by the lines of any failed Build kept beside the earlier Built (row 14; ruled by the coordinator): COINS_GONE_TEXT, "Balance's latest read no longer shows every coin this PSBT spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one." (architect xr-send-stale-review-s1 ruled the line; this wording is Brian's of 2026-11-12, whole-diff s1 I-1: the earlier wording told a holder who had signed and sent the PSBT to build a new one). mr-gui already renders that area; no GUI change.
 
 ## 3. Spec delta (design/SPEC_ui_refugium_wallet.md)
 
@@ -67,7 +67,7 @@ New:
 > Build does not list, with 1 or more confirmations, every output the PSBT spends; then, until
 > a good Refresh lists them all again, the Review, Save and "Saved to" lines are not shown and
 > Build's result reads "Balance's latest read no longer shows every coin this PSBT spends as
-> confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one."
+> confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one."
 > A Core reply to any of these calls is
 
 ## 4. Code delta
@@ -401,7 +401,7 @@ index 501fa28..e7ea60b 100644
 +/// In place of a Review whose coins Balance's latest read no longer shows
 +/// as confirmed (architect xr-send-stale-review-s1).
 +pub const COINS_GONE_TEXT: &str = "Balance's latest read no longer shows every coin this PSBT \
-+spends as confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one.";
++spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one.";
 +
  /// Amount's refusal text, `sum` in satoshis (From's confirmed sum, or the
  /// sum Build's `listunspent` found).
@@ -791,7 +791,7 @@ index 89225e4..bc518cc 100644
      "Building another PSBT may spend the same coins; only one of them can confirm.";
 +/// The coins-gone line (architect xr-send-stale-review-s1).
 +pub const COINS_GONE: &str = "Balance's latest read no longer shows every coin this PSBT spends as \
-+confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one.";
++confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one.";
  
  pub fn amount_refused(sum: &str) -> String {
      format!(
