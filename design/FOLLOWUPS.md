@@ -5880,6 +5880,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-stale-review-r1.md` (M-3)
 - Owed: no row pins a Text or Change result (`Shows::Text`, `Shows::Change`) after a gone read; code-read only (the arm for those results is unchanged and names no output).
 
+## xr-send-stale-review-wd-s1-m1
+- Tier: whole-diff review s1 of rw#112 (FIX xr send stale review) (Minor, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s1.md` (M-1)
+- Owed: `crates/mr-gui/src/balance_round.rs:244-262,366-399,662-666`: the save dialog stays open over a withheld Review. A read started before "Save unsigned PSBT…" was pressed can end while the dialog is open and lack a coin; the Review goes, the dialog stays, and pressing its button closes it with nothing written and no message. Fails safe (nothing is saved). The report's M-1 gives a compiled fix (close the dialog in `refresh` when `send.psbt(..)` is none).
+
+## xr-send-stale-review-wd-s1-n1
+- Tier: whole-diff review s1 of rw#112 (FIX xr send stale review) (Nit, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s1.md` (N-1)
+- Owed: spec S1 says Build's result "reads" the coins-gone line, but after a failed rebuild the line is followed by the rebuild's reason (FIX section 2, row 14); the spec sentence should say the line comes first, followed by any failed Build's lines.
+
 ## xr-create-fields-wd-m1
 - Tier: whole-diff review of rw#109 (Create's fields follow the model) (Minor, unfixed)
 - Status: deferred-minor
