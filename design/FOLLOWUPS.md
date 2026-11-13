@@ -5937,3 +5937,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-create-entry-fold-scoped.md` (M-1, M-2, M-3, N-1, N-2)
 - Owed: M-1 and M-2: the gate header and this FIX's section 9 say the misspelt-name check covers the three child-running rows; it plants two of them (not `xr_s10_red_shapes_unwritable_path_line`). M-3: the direct-change assertion checks seat 0 only. N-1: section 8 says "The two B rows" print a second panic line, while three rows run a child. N-2: the gate header's first line no longer names the FIX file.
+
+## xr-create-entry-s1-m2
+
+- Tier: whole-diff review s1 of rw#111 (Minor, pre-existing, outside the diff, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-entry-s1.md` (M-2)
+- Owed: `crates/refugium-view/src/create/mod.rs:2431` (`choose_seat_seed`): Guided's rule that two seats may not take the same seed is not applied to seats chosen in Advanced and then carried into Guided. Probe p07: B,B,G,P stays in Guided after a direct Advanced -> Guided change at the base, and the same after a Build my own visit at the head.
+
+## xr-create-entry-s1-n1
+
+- Tier: whole-diff review s1 of rw#111 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-entry-s1.md` (N-1)
+- Owed: `crates/refugium-view/src/create/mod.rs:796` and `:3262`: with the model alone, after a repaired temp folder and a successful Mint, `path_line` still reads "... so mr was not asked and nothing was minted ..." until the next path call (`path_text` is cleared only by `changed(true)` and `finish_path_call`). mr-gui's node-change path call (`crates/mr-gui/src/create_round.rs:566-575`) clears it on screen, so nothing wrong is shown, but no row pins that. Fix: clear `path_text` in `take_result` (`mod.rs:3584`) when a Mint gives a result, or add a row on the mr-gui side.
