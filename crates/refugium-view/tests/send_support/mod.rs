@@ -41,6 +41,9 @@ pub const CHANGE_MARK: &str = "Change, back to this setup";
 pub const FEE_WARNING: &str = "The fee is more than a tenth of the amount.";
 pub const SAME_COINS: &str =
     "Building another PSBT may spend the same coins; only one of them can confirm.";
+/// The coins-gone line (architect xr-send-stale-review-s1).
+pub const COINS_GONE: &str = "Balance's latest read no longer shows every coin this PSBT spends as \
+confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one.";
 
 pub fn amount_refused(sum: &str) -> String {
     format!(

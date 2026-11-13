@@ -1816,7 +1816,10 @@ fn stop_1_new_watching_drops_psbt() {
 
 /// (b) ratified (Brian 2026-10-21 ratification batch): a Balance Refresh that ends at item 6 or 7 under the
 /// same Watching hides the Review and Save while Send is disabled; a good
-/// Refresh shows them again.
+/// Refresh shows them again, unless a Balance read that ended after the Build
+/// no longer lists, with 1 or more confirmations, every output the PSBT spends
+/// (`stop_1_refresh_from_member_gone_drops_review`,
+/// `stop_1_refresh_fewer_outputs_drops_review`).
 #[test]
 fn stop_1_balance_refresh_hides_then_restores() {
     for case in ["(6) scanning", "(7) row R10", "(7) row R14"] {
@@ -1856,6 +1859,363 @@ fn stop_1_balance_refresh_hides_then_restores() {
             "{case}: the same Review"
         );
     }
+}
+
+/// A Balance read in which only member (0, 1) has an output.
+fn script_read_member_1_only(sc: &ScriptedCore) {
+    script_read(
+        sc,
+        TIP_HEIGHT,
+        &unspent(&[out(4, 2, "0.00300000", 2, &[&d(2)])]),
+        &balances("0.00300000", "0.00000000"),
+    );
+}
+
+/// A Balance read in which no member has an output.
+fn script_read_no_outputs(sc: &ScriptedCore) {
+    script_read(
+        sc,
+        TIP_HEIGHT,
+        &unspent(&[]),
+        &balances("0.00000000", "0.00000000"),
+    );
+}
+
+/// (b) amended (ruling of Brian, 2026-11-11): a good Refresh under the same
+/// Watching shows the Review and Save again, unless a Balance read that ended
+/// after the Build no longer lists, with 1 or more confirmations, every output
+/// the PSBT spends (`stop_1_refresh_from_member_gone_drops_review`,
+/// `stop_1_refresh_fewer_outputs_drops_review`). Here no member has one: From
+/// says so, and neither the Review, Save nor the PSBT is held out.
+#[test]
+fn stop_1_refresh_from_member_gone_drops_review() {
+    let (s, mut b, m, mut node, sc) = built();
+    script_read_no_outputs(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.gate.enabled, "Send enabled");
+    assert_eq!(v.from_none, Some(send::FROM_NONE_TEXT), "From says none");
+    assert!(v.from.is_empty(), "From lists no member");
+    assert_eq!(v.chosen, None, "nothing chosen");
+    assert!(v.review.is_none(), "no Review");
+    assert!(v.save_label.is_none(), "no Save");
+    assert_eq!(v.result, owned(&[COINS_GONE]), "the coins-gone line");
+    assert!(!v.build.enabled, "Build disabled");
+    assert!(s.psbt(&b, &m, &node).is_none(), "no PSBT held out");
+}
+
+/// The same when other members still have outputs: only the From member's
+/// outputs decide.
+#[test]
+fn stop_1_refresh_other_member_left_drops_review() {
+    let (mut s, mut b, m, mut node, sc) = built();
+    script_read_member_1_only(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.gate.enabled, "Send enabled");
+    assert_eq!(v.from.len(), 1, "From lists the member that has an output");
+    assert_eq!(v.from_none, None, "From does not say none");
+    assert_eq!(v.chosen, None, "the From member is not listed");
+    assert!(v.review.is_none(), "no Review");
+    assert!(v.save_label.is_none(), "no Save");
+    assert_eq!(v.result, owned(&[COINS_GONE]), "the coins-gone line");
+    assert!(!v.build.enabled, "Build disabled");
+    assert!(s.psbt(&b, &m, &node).is_none(), "no PSBT held out");
+    let path = tmp("stop1b-other").join("unsigned.psbt");
+    assert_eq!(
+        s.save(&b, &m, &node, &path, false),
+        SaveResult::NothingToSave
+    );
+    assert!(!path.exists(), "nothing written");
+}
+
+/// A good Refresh that lists the From member again shows the same Review
+/// and Save, with From chosen and no new Build.
+#[test]
+fn stop_1_refresh_from_member_returns_shows_review() {
+    let (mut s, mut b, m, mut node, sc) = built();
+    let before = view(&s, &b, &m, &node);
+    script_read_no_outputs(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(view(&s, &b, &m, &node).review.is_none(), "gone: no Review");
+    script_read_send(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "returned");
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.review, before.review, "the same Review");
+    assert_eq!(v.chosen, before.chosen, "From chosen again");
+    assert!(v.result.is_empty(), "no line beside the Review");
+    assert!(v.build.enabled, "Build enabled");
+    let path = tmp("stop1b-return").join("unsigned.psbt");
+    assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
+    assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES);
+}
+
+/// A good Refresh with the From member's outputs unchanged keeps the Review
+/// and Save.
+#[test]
+fn stop_1_refresh_same_outputs_keeps_review() {
+    let (s, mut b, m, mut node, sc) = built();
+    let before = view(&s, &b, &m, &node).review;
+    script_read_send(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "same outputs");
+    assert_eq!(view(&s, &b, &m, &node).review, before, "the same Review");
+}
+
+/// The "Saved to" lines go with the Review and come back with it.
+#[test]
+fn stop_1_refresh_from_member_gone_hides_saved_lines() {
+    let (mut s, mut b, m, mut node, sc) = built();
+    let path = tmp("stop1b-saved").join("unsigned.psbt");
+    assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
+    let saved = view(&s, &b, &m, &node).saved;
+    assert_eq!(saved.len(), 2, "the two lines after a save");
+    script_read_no_outputs(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(view(&s, &b, &m, &node).saved.is_empty(), "no Saved lines");
+    script_read_send(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_eq!(view(&s, &b, &m, &node).saved, saved, "the lines return");
+}
+
+/// A Balance read in which member (0, 0) keeps only its receive output
+/// (`case` "spent": the change output is gone) or holds the change output
+/// with 0 confirmations (`case` "unconfirmed", as after a reorg); member
+/// (0, 1) is unchanged.
+fn script_read_fewer(sc: &ScriptedCore, case: &str) {
+    let mut outs = vec![
+        out(1, 0, "0.00150000", 3, &[&d(0)]),
+        out(4, 2, "0.00300000", 2, &[&d(2)]),
+    ];
+    if case == "unconfirmed" {
+        outs.push(out(2, 1, "0.00050000", 0, &[&d(1)]));
+    }
+    script_read(
+        sc,
+        TIP_HEIGHT,
+        &unspent(&outs),
+        &balances("0.00450000", "0.00000000"),
+    );
+}
+
+/// (b) amended (architect xr-send-stale-review-s1, Q1 (b)): a good Refresh
+/// that leaves the From member listed and chosen but no longer lists, with 1
+/// or more confirmations, every output the PSBT spends: no Review, no Save,
+/// no PSBT held out, and the coins-gone line; Build stays enabled.
+#[test]
+fn stop_1_refresh_fewer_outputs_drops_review() {
+    for case in ["spent", "unconfirmed"] {
+        let (mut s, mut b, m, mut node, sc) = built();
+        script_read_fewer(&sc, case);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        let v = view(&s, &b, &m, &node);
+        assert!(v.gate.enabled, "{case}: Send enabled");
+        assert_eq!(v.chosen, Some(0), "{case}: From still chosen");
+        assert!(v.review.is_none(), "{case}: no Review");
+        assert!(v.save_label.is_none(), "{case}: no Save");
+        assert_eq!(
+            v.result,
+            owned(&[COINS_GONE]),
+            "{case}: the coins-gone line"
+        );
+        assert!(v.build.enabled, "{case}: Build enabled");
+        assert!(s.psbt(&b, &m, &node).is_none(), "{case}: no PSBT held out");
+        let path = tmp(&format!("stop1b-fewer-{case}")).join("unsigned.psbt");
+        assert_eq!(
+            s.save(&b, &m, &node, &path, false),
+            SaveResult::NothingToSave,
+            "{case}"
+        );
+        assert!(!path.exists(), "{case}: nothing written");
+    }
+}
+
+/// Hidden, not dropped (Q2): a later good Refresh that lists every output
+/// the PSBT spends again shows the same Review, with no line beside it.
+#[test]
+fn stop_1_refresh_fewer_outputs_returns_shows_review() {
+    let (s, mut b, m, mut node, sc) = built();
+    let before = view(&s, &b, &m, &node);
+    script_read_fewer(&sc, "spent");
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(view(&s, &b, &m, &node).review.is_none(), "fewer: no Review");
+    script_read_send(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "returned");
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.review, before.review, "the same Review");
+    assert!(v.result.is_empty(), "no line beside the Review");
+}
+
+/// Q1 (b), not (c): a good Refresh that lists a new confirmed output of the
+/// From member, and every output the PSBT spends, keeps the Review and Save.
+#[test]
+fn stop_1_refresh_new_output_keeps_review() {
+    let (s, mut b, m, mut node, sc) = built();
+    let before = view(&s, &b, &m, &node).review;
+    let mut outs = outputs_all();
+    outs.push(out(5, 0, "0.00020000", 1, &[&d(0)]));
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&outs),
+        &balances("0.00520000", "0.00010000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "new output");
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.review, before, "the same Review");
+    assert!(v.result.is_empty(), "no line beside the Review");
+}
+
+/// Only a Balance read that ended after the Build decides: a Build that
+/// spends an output Balance's earlier read showed with 0 confirmations (it
+/// confirmed before Build's `listunspent`) shows its Review.
+#[test]
+fn stop_1_build_after_older_read_shows_review() {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            out(1, 0, "0.00150000", 3, &[&d(0)]),
+            out(2, 1, "0.00050000", 0, &[&d(1)]),
+            out(4, 2, "0.00300000", 2, &[&d(2)]),
+        ]),
+        &balances("0.00450000", "0.00050000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let mut s = SendModel::new();
+    fill(&mut s, &b, &m, &node, PAY);
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "built after the older read");
+    assert!(
+        view(&s, &b, &m, &node).result.is_empty(),
+        "no line beside the Review"
+    );
+}
+
+fn read_fewer_spent(sc: &ScriptedCore) {
+    script_read(
+        sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            out(1, 0, "0.00150000", 3, &[&d(0)]),
+            out(4, 2, "0.00300000", 2, &[&d(2)]),
+        ]),
+        &balances("0.00450000", "0.00000000"),
+    );
+}
+
+#[test]
+fn stop_1_swap_same_count_hidden() {
+    let (s, mut b, m, mut node, sc) = built();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            out(1, 0, "0.00150000", 3, &[&d(0)]),
+            out(5, 0, "0.00050000", 1, &[&d(0)]),
+            out(4, 2, "0.00300000", 2, &[&d(2)]),
+        ]),
+        &balances("0.00500000", "0.00000000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.review.is_none(), "swap: no Review");
+    assert!(v.save_label.is_none(), "swap: no Save");
+    assert!(s.psbt(&b, &m, &node).is_none(), "swap: no PSBT");
+}
+
+#[test]
+fn stop_1_saved_lines_hidden_fewer() {
+    let (mut s, mut b, m, mut node, sc) = built();
+    let path = tmp("rv-saved-fewer").join("unsigned.psbt");
+    assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
+    read_fewer_spent(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.saved.is_empty(), "no Saved lines");
+    assert_eq!(v.result, owned(&[COINS_GONE]));
+}
+
+#[test]
+fn stop_1_gone_then_failed_read_then_good() {
+    let (s, mut b, m, mut node, sc) = built();
+    read_fewer_spent(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(s.psbt(&b, &m, &node).is_none(), "failed read: no PSBT");
+    assert!(
+        view(&s, &b, &m, &node).review.is_none(),
+        "failed read: no Review"
+    );
+    read_fewer_spent(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(s.psbt(&b, &m, &node).is_none(), "fewer again: no PSBT");
+    script_read_send(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "back");
+}
+
+#[test]
+fn stop_1_second_build_after_gone_shows_new_review() {
+    let (mut s, mut b, m, mut node, sc) = built();
+    read_fewer_spent(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    sc.clear();
+    assert_review_held(&s, &b, &m, &node, "rebuilt");
+}
+
+#[test]
+fn stop_1_rebuild_fail_after_gone_shows_reason() {
+    let (mut s, mut b, m, mut node, sc) = built();
+    read_fewer_spent(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        chain_info("signet", TIP_HEIGHT, TIP_HEIGHT, NOW - 3 * 3600, TIP_TIME),
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    sc.clear();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.review.is_none(), "rebuild failed: no Review");
+    assert!(s.psbt(&b, &m, &node).is_none());
+    eprintln!("RESULT AREA: {:?}", v.result);
+    assert!(
+        v.result.iter().any(|l| l.contains("more than 2 hours old")),
+        "the failed rebuild's reason is shown: {:?}",
+        v.result
+    );
 }
 
 /// (c) ratified (Brian 2026-10-21 ratification batch): "Build PSBT" pressed again (no field change) and ended by
