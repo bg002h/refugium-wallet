@@ -6504,3 +6504,27 @@ fn xf_card_text_at_save_tmp_survives_autosave() {
         card.display()
     );
 }
+
+/// The closing checklist's verify line glosses `SEEDS_YOU_HOLD` (mr-codec
+/// from 3815bb4e; the pin 32dab049 does not), and the Create screen, the
+/// Minted panel and "Save as text file" show that one line alike.
+#[test]
+fn step5_verify_line_glosses_seeds_you_hold() {
+    let (m, out) = minted_example();
+    let s = m.step5().expect("step 5");
+    let line = &s.checklist[1];
+    assert!(
+        line.starts_with(
+            "  - this set is unrecoverable until this card is engraved and `mr verify "
+        ) && line.contains(
+            ", SEEDS_YOU_HOLD every seed your role lists that has no passphrase of its own, \
+                 comma-separated inside the one pair of quotes, or one pair of quotes each"
+        ),
+        "the checklist's first line: {line}"
+    );
+    assert!(out.iter().any(|l| l == line), "mr's stdout");
+    assert!(
+        m.save_text().unwrap().contains(&format!("{line}\n")),
+        "the saved file"
+    );
+}
