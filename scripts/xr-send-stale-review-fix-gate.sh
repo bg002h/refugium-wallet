@@ -5,16 +5,20 @@
 #
 # Modes:
 #   red         the RED row run as printed (the stop_1_ family), against BASE plus the FIX's row and
-#               test blocks (no production block): six rows fail for their stated reasons, the guard
-#               rows pass, and the family shows 7 passed, 6 failed
-#   proof       BASE plus every block (the FIX built as written): all 13 rows pass; each of the six
+#               test blocks (no production block): ten rows fail for their stated reasons, the guard
+#               rows pass, and the family shows 8 passed, 10 failed
+#   proof       BASE plus every block (the FIX built as written): all 18 rows pass; each of the seven
 #               planted mutants makes its rows fail (PVIEW: view shows the Review whatever
 #               coins_gone says; PPSBT: psbt holds the bytes; PREAD: coins_gone compares a read that
 #               did not end after the Build; PANY: coins_gone is true after any read; PUNCONF: a read
-#               records an output at 0 confirmations as confirmed; PNOTEXT: no COINS_GONE_TEXT in
+#               records an output at 0 confirmations as confirmed; PSWAP: coins_gone compares the From
+#               member's confirmed count with the spent count in place of membership; PNOTEXT: no COINS_GONE_TEXT in
 #               result); then the CI jobs that apply to this change on that tree
-#   self-test   the gate going RED on a broken row: the gone-drops row without its Review and Save
-#               assertions, so PVIEW survives it and the gate must print FAIL
+#   self-test   the gate going RED on a broken row: the gone-drops row without its Review, Save and
+#               coins-gone-line assertions, so PVIEW survives it and the gate must print FAIL.
+#               It exits 0 exactly when that one FAIL line is printed (PVIEW (broken row): <the
+#               gone-drops row> should fail) and the failure count is 1; it exits non-zero
+#               otherwise (a compile error or a mis-applied block is then a failure)
 #   all         red then proof
 #
 # Environment:
@@ -47,7 +51,7 @@ BASE=${BASE:-ec0c90880921b209497a8287f3780c60782216b8}
 out=${OUT:-$(mktemp -d "${TMPBASE:-/scratch/cache}/xr-send-stale-review-fix-gate.XXXX")}
 mkdir -p "$out"; echo "output dir: $out"
 fails=0
-bad() { echo "FAIL $*"; fails=$((fails + 1)); }
+bad() { echo "FAIL $*"; echo "FAIL $*" >> "$out/fail-lines.txt"; fails=$((fails + 1)); }
 good() { echo "ok   $*"; }
 
 cargo --version | grep -q '^cargo 1\.92\.0 ' && good "pin: $(cargo --version)" || bad "pin: $(cargo --version) is not 1.92.0"
@@ -103,11 +107,12 @@ unplant() { ( cd "$1" && git checkout -q -- . ); }
 
 PUB=crates/refugium-view/tests/send.rs
 MOD_RS=crates/refugium-view/src/send/mod.rs
-PVIEW='s/^                    if self\.coins_gone(built, \*read, balance, restore, node) =>$/                    if false =>/'
+PVIEW='s/} if self\.coins_gone(built, \*read, balance, restore, node) => {$/} if false => {/'
 PPSBT='s/^                if !self\.coins_gone(built, \*read, balance, restore, node) =>$/                if true =>/'
 PREAD='/^        if balance\.reads() == read {$/,+2d'
 PANY='s/\.any(|p| !c\.confirmed_outpoints\.contains(p))/.any(|_| true)/'
 PUNCONF='s/^            row\.unconfirmed = row\.unconfirmed\.saturating_add(o\.sats);$/&\n            if let Some(p) = \&o.outpoint {\n                confirmed_outpoints.insert(p.clone());\n            }/'
+PSWAP='/^            built$/,/^                \.any(|p| !c\.confirmed_outpoints\.contains(p))$/c\            c.confirmed_outputs.first().copied().unwrap_or(0) < built.spent.len()'
 PNOTEXT='s/^                    v\.result = vec!\[COINS_GONE_TEXT\.to_owned()\];$/                    let _ = COINS_GONE_TEXT;/'
 READ_RS=crates/refugium-view/src/balance/read.rs
 FAM='test(/^stop_1_/)'
@@ -132,18 +137,26 @@ FEWD=stop_1_refresh_fewer_outputs_drops_review
 FEWR=stop_1_refresh_fewer_outputs_returns_shows_review
 NEWO=stop_1_refresh_new_output_keeps_review
 OLDR=stop_1_build_after_older_read_shows_review
+SWAP=stop_1_swap_same_count_hidden
+SAVF=stop_1_saved_lines_hidden_fewer
+GFG=stop_1_gone_then_failed_read_then_good
+SECB=stop_1_second_build_after_gone_shows_new_review
+REBF=stop_1_rebuild_fail_after_gone_shows_reason
 
 part_red() {
   echo "== red: BASE + row and test blocks (no production block)"
   local t="$out/red"; tree "$t" TR
   run "$t" red-1 "$FAM"; rc=$?
-  expect_fail "RED-1 stop_1_ family" red-1 '13 tests run: 7 passed, 6 failed' \
-    'gone: no Review' 'no Saved lines' 'spent: no Review' 'fewer: no Review'
+  expect_fail "RED-1 stop_1_ family" red-1 '18 tests run: 8 passed, 10 failed' \
+    'gone: no Review' 'no Saved lines' 'spent: no Review' 'fewer: no Review' 'swap: no Review' \
+    'fewer again: no PSBT' 'rebuild failed: no Review'
   row_fails "RED-1" red-1 "$GONE"; row_fails "RED-1" red-1 "$OTHER"
   row_fails "RED-1" red-1 "$BACK"; row_fails "RED-1" red-1 "$SAVED"
   row_fails "RED-1" red-1 "$FEWD"; row_fails "RED-1" red-1 "$FEWR"
+  row_fails "RED-1" red-1 "$SWAP"; row_fails "RED-1" red-1 "$SAVF"
+  row_fails "RED-1" red-1 "$GFG"; row_fails "RED-1" red-1 "$REBF"
   row_passes "RED-1 (guard)" red-1 "$SAME"; row_passes "RED-1 (guard)" red-1 "$NEWO"
-  row_passes "RED-1 (guard)" red-1 "$OLDR"
+  row_passes "RED-1 (guard)" red-1 "$OLDR"; row_passes "RED-1 (guard)" red-1 "$SECB"
   [ "$(grep -cF 'no Review' "$out/red-1.txt")" -ge 2 ] && good "RED-1: 'no Review' panics" || bad "RED-1: no 'no Review' panic"
 }
 
@@ -151,37 +164,42 @@ part_proof() {
   echo "== proof: BASE + every block (the FIX as written)"
   local t="$out/proof"; tree "$t" DTR
   run "$t" g-1 "$FAM"; rc=$?
-  expect_pass "GREEN RED-1 stop_1_ family" g-1 '13 tests run: 13 passed'
+  expect_pass "GREEN RED-1 stop_1_ family" g-1 '18 tests run: 18 passed'
   echo "== proof: plants"
   plant "$t" "$MOD_RS" "$PVIEW"
   run "$t" pview "$FAM"; rc=$?
-  expect_fail "PVIEW" pview '13 tests run: 7 passed, 6 failed'
-  for r in "$GONE" "$OTHER" "$BACK" "$SAVED" "$FEWD" "$FEWR"; do row_fails PVIEW pview "$r"; done
+  expect_fail "PVIEW" pview '18 tests run: 9 passed, 9 failed'
+  for r in "$GONE" "$OTHER" "$BACK" "$SAVED" "$FEWD" "$FEWR" "$SWAP" "$SAVF" "$REBF"; do row_fails PVIEW pview "$r"; done
   unplant "$t"
   plant "$t" "$MOD_RS" "$PPSBT"
   run "$t" ppsbt "$FAM"; rc=$?
-  expect_fail "PPSBT" ppsbt '13 tests run: 10 passed, 3 failed'
-  for r in "$FEWD" "$GONE" "$OTHER"; do row_fails PPSBT ppsbt "$r"; done
+  expect_fail "PPSBT" ppsbt '18 tests run: 12 passed, 6 failed'
+  for r in "$FEWD" "$GONE" "$OTHER" "$SWAP" "$GFG" "$REBF"; do row_fails PPSBT ppsbt "$r"; done
   unplant "$t"
   plant "$t" "$MOD_RS" "$PREAD"
   run "$t" pread "$FAM"; rc=$?
-  expect_fail "PREAD" pread '13 tests run: 12 passed, 1 failed'
-  row_fails PREAD pread "$OLDR"
+  expect_fail "PREAD" pread '18 tests run: 16 passed, 2 failed'
+  row_fails PREAD pread "$OLDR"; row_fails PREAD pread "$SECB"
   unplant "$t"
   plant "$t" "$MOD_RS" "$PANY"
   run "$t" pany "$FAM"; rc=$?
-  expect_fail "PANY" pany '13 tests run: 7 passed, 6 failed'
-  for r in stop_1_balance_refresh_hides_then_restores "$FEWR" "$SAVED" "$BACK" "$NEWO" "$SAME"; do row_fails PANY pany "$r"; done
+  expect_fail "PANY" pany '18 tests run: 11 passed, 7 failed'
+  for r in stop_1_balance_refresh_hides_then_restores "$FEWR" "$SAVED" "$BACK" "$NEWO" "$SAME" "$GFG"; do row_fails PANY pany "$r"; done
   unplant "$t"
   plant "$t" "$READ_RS" "$PUNCONF"
   run "$t" punconf "$FAM"; rc=$?
-  expect_fail "PUNCONF" punconf '13 tests run: 12 passed, 1 failed' 'unconfirmed: no Review'
+  expect_fail "PUNCONF" punconf '18 tests run: 17 passed, 1 failed' 'unconfirmed: no Review'
   row_fails PUNCONF punconf "$FEWD"
+  unplant "$t"
+  plant "$t" "$MOD_RS" "$PSWAP"
+  run "$t" pswap "$FAM"; rc=$?
+  expect_fail "PSWAP" pswap '18 tests run: 17 passed, 1 failed'
+  row_fails PSWAP pswap "$SWAP"
   unplant "$t"
   plant "$t" "$MOD_RS" "$PNOTEXT"
   run "$t" pnotext "$FAM"; rc=$?
-  expect_fail "PNOTEXT" pnotext '13 tests run: 10 passed, 3 failed'
-  for r in "$FEWD" "$GONE" "$OTHER"; do row_fails PNOTEXT pnotext "$r"; done
+  expect_fail "PNOTEXT" pnotext '18 tests run: 14 passed, 4 failed'
+  for r in "$FEWD" "$GONE" "$OTHER" "$SAVF"; do row_fails PNOTEXT pnotext "$r"; done
   unplant "$t"
   echo "== CI jobs that apply, on the proof tree"
   step() { local l=$1; shift; ( cd "$t" && "$@" ) > "$out/ci-$l.txt" 2>&1 && good "ci: $l" || bad "ci: $l (see $out/ci-$l.txt)"; }
@@ -227,7 +245,7 @@ part_self_test() {
       && git -c user.name=gate -c user.email=gate@invalid -c commit.gpgsign=false commit -q -m broken )
   plant "$t" "$MOD_RS" "$PVIEW"
   run "$t" self-pview "$FAM"; rc=$?
-  expect_fail "PVIEW (broken row)" self-pview '13 tests run: 8 passed, 5 failed'
+  expect_fail "PVIEW (broken row)" self-pview '18 tests run: 10 passed, 8 failed'
   row_fails "PVIEW (broken row)" self-pview "$GONE"
 }
 
@@ -235,7 +253,15 @@ extract
 case $mode in
   red) part_red ;;
   proof) part_proof ;;
-  self-test) part_self_test ;;
+  self-test)
+    part_self_test
+    echo "RESULT: $fails failure(s)"
+    # Exit 0 exactly when the one expected FAIL line was printed and it is the only failure; a compile
+    # error, a mis-applied block or any other FAIL line exits non-zero.
+    if [ "$fails" -eq 1 ] && grep -qF "FAIL PVIEW (broken row): $GONE should fail" "$out/fail-lines.txt"; then
+      echo "self-test: the one expected FAIL line was printed"; exit 0
+    fi
+    echo "self-test: NOT the one expected FAIL line"; exit 1 ;;
   all) part_red; part_proof ;;
   *) echo "usage: FIX=<doc> $0 red|proof|self-test|all"; exit 2 ;;
 esac

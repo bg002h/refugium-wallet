@@ -17,7 +17,7 @@ Blocks are tagged ```` ```diff fix-<kind>-<key> ````: kind D is production code,
 | block | kind | file |
 |---|---|---|
 | `fix-D-send` | D | crates/refugium-view/src/send/{mod,build,texts}.rs, crates/refugium-view/src/balance/{mod,read}.rs |
-| `fix-R-rows` | R | crates/refugium-view/tests/send.rs (nine rows and three read helpers, after `stop_1_balance_refresh_hides_then_restores`) and tests/send_support/mod.rs (the text COINS_GONE) |
+| `fix-R-rows` | R | crates/refugium-view/tests/send.rs (fourteen rows and four read helpers, after `stop_1_balance_refresh_hides_then_restores`) and tests/send_support/mod.rs (the text COINS_GONE) |
 | `fix-T-doc` | T | crates/refugium-view/tests/send.rs (that row's doc comment names the exception) |
 
 Commits: RED = blocks `fix-R-rows` and `fix-T-doc` (section 7's RED tree); GREEN = block `fix-D-send`, the spec delta S1 (section 3) and the section 10 FOLLOWUPS edits.
@@ -37,12 +37,17 @@ The state is: a Build has shown its Review under the latest run's Watching; then
 | 7 | as 4, after the PSBT was saved | the "Saved to <path>" and same-coins lines go with the Review, and come back with it in row 6's state | yes | `stop_1_refresh_from_member_gone_hides_saved_lines` |
 | 8 | good, the From member has a new confirmed output and every one the PSBT spends | Review, Save, PSBT unchanged (rule (b), not (c)) | yes (guard) | stop_1_refresh_new_output_keeps_review |
 | 9 | no read since the Build, which spent an output Balance's earlier read showed at 0 confirmations | the Review and Save as built | yes (guard) | stop_1_build_after_older_read_shows_review |
+| 10 | good, a swap: one output the PSBT spends is gone and a new confirmed one is added (the member's count of confirmed outputs is the same) | as row 3: no Review, no Save, `psbt()` holds nothing (membership decides, not the count) | yes | `stop_1_swap_same_count_hidden` |
+| 11 | as 3, after the PSBT was saved | the "Saved to <path>" and same-coins lines go with the Review; COINS_GONE_TEXT in the result area | yes | `stop_1_saved_lines_hidden_fewer` |
+| 12 | as 3, then a failed read, then a good read that again lacks an output, then a good read that lists every output again | `psbt()` holds nothing and no Review through the failed read and the second short read; after the last read the SAME Review is shown | yes | `stop_1_gone_then_failed_read_then_good` |
+| 13 | as 3, then Build pressed again and it ends well | the NEW Review and Save are shown | yes | `stop_1_second_build_after_gone_shows_new_review` |
+| 14 | as 3, then Build pressed again and it ends at row R14 (the node's newest block is more than 2 hours old) | no Review, no PSBT; the result area shows COINS_GONE_TEXT first, then the failed Build's lines (its reason: the R14 text), so the holder sees why the Build failed | yes | `stop_1_rebuild_fail_after_gone_shows_reason` |
 
 Why "hidden, not dropped" (case 6): STOP 1(b) as ratified (FOLLOWUPS `gui-d23-7-provisional-stops`) is "the Review and Save are hidden while Send is disabled and shown again after a good Refresh; nothing is dropped", and the ruling adds the one exception to the "shown again". An output that Core stops listing can return (a spending transaction that left the mempool, or a reorg), and the PSBT is then still valid. The rule is evaluated on each view: Balance counts its stored reads, a Build records the count it started at and the outputs it spends, and a read records its confirmed outputs (section 4).
 
 The file a holder already saved stays on disk (this FIX never touches it). A Build result that is not a PSBT (`Shows::Text`, `Shows::Change`: a refusal, "Addresses disagree") is unchanged by this FIX in every case: it names no output.
 
-One new line, shown in Build's result area (SendView.result) whenever the Review is withheld: COINS_GONE_TEXT, "Balance's latest read no longer shows every coin this PSBT spends as confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one." (architect xr-send-stale-review-s1). mr-gui already renders that area; no GUI change.
+One new line, shown first in Build's result area (SendView.result) whenever the Review is withheld, followed by the lines of any failed Build kept beside the earlier Built (row 14; ruled by the coordinator): COINS_GONE_TEXT, "Balance's latest read no longer shows every coin this PSBT spends as confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one." (architect xr-send-stale-review-s1). mr-gui already renders that area; no GUI change.
 
 ## 3. Spec delta (design/SPEC_ui_refugium_wallet.md)
 
@@ -327,14 +332,18 @@ index 22887a1..6502853 100644
      fn shown_result(&self, restore: &RestoreModel, node: &Node) -> Option<&Latest> {
          let stamp = restore.watch_stamp(node);
          self.result.as_ref().filter(|r| Some(r.stamp) == stamp)
-@@ -427,10 +462,16 @@ impl SendModel {
+@@ -427,10 +462,20 @@ impl SendModel {
          }
          if let Some(r) = self.shown_result(restore, node) {
              match &r.shows {
-+                Shows::Built { built, read, .. }
-+                    if self.coins_gone(built, *read, balance, restore, node) =>
-+                {
++                Shows::Built {
++                    built,
++                    read,
++                    failed,
++                    ..
++                } if self.coins_gone(built, *read, balance, restore, node) => {
 +                    v.result = vec![COINS_GONE_TEXT.to_owned()];
++                    v.result.extend(failed.iter().cloned());
 +                }
                  Shows::Built {
                      built,
@@ -344,7 +353,7 @@ index 22887a1..6502853 100644
                  } => {
                      v.result = failed.clone();
                      v.review = Some(review_of(built, &r.any_time));
-@@ -615,6 +656,7 @@ impl SendModel {
+@@ -615,6 +660,7 @@ impl SendModel {
              amount,
              fee,
              stamp,
@@ -352,7 +361,7 @@ index 22887a1..6502853 100644
          })
      }
  
-@@ -634,6 +676,7 @@ impl SendModel {
+@@ -634,6 +680,7 @@ impl SendModel {
              outcome,
              ismine,
              stamp,
@@ -360,7 +369,7 @@ index 22887a1..6502853 100644
          } = done;
          let reply = end.reply.clone();
          node.finish_job(ticket, end);
-@@ -660,6 +703,7 @@ impl SendModel {
+@@ -660,6 +707,7 @@ impl SendModel {
                  built,
                  saved: None,
                  failed: Vec::new(),
@@ -368,7 +377,7 @@ index 22887a1..6502853 100644
              },
              (build::Outcome::PayToInvalid, None) => {
                  self.pay_to_invalid = true;
-@@ -747,7 +791,11 @@ impl SendModel {
+@@ -747,7 +795,11 @@ impl SendModel {
              return None;
          }
          match &self.shown_result(restore, node)?.shows {
@@ -401,14 +410,14 @@ index 501fa28..e7ea60b 100644
 
 ## 5. New rows
 
-Block `fix-R-rows` adds three read helpers and nine rows to `crates/refugium-view/tests/send.rs`, after `stop_1_balance_refresh_hides_then_restores`, and the text COINS_GONE to `crates/refugium-view/tests/send_support/mod.rs`. The rows are the `stop_1_*` family (D23-7 STOP 1(b)); none needs Core, so none is a regtest row.
+Block `fix-R-rows` adds four read helpers and fourteen rows to `crates/refugium-view/tests/send.rs`, after `stop_1_balance_refresh_hides_then_restores`, and the text COINS_GONE to `crates/refugium-view/tests/send_support/mod.rs`. The rows are the `stop_1_*` family (D23-7 STOP 1(b)); none needs Core, so none is a regtest row.
 
 ```diff fix-R-rows
 diff --git a/crates/refugium-view/tests/send.rs b/crates/refugium-view/tests/send.rs
 index 01586f6..df5af37 100644
 --- a/crates/refugium-view/tests/send.rs
 +++ b/crates/refugium-view/tests/send.rs
-@@ -1859,6 +1859,254 @@ fn stop_1_balance_refresh_hides_then_restores() {
+@@ -1859,6 +1859,363 @@ fn stop_1_balance_refresh_hides_then_restores() {
      }
  }
  
@@ -433,9 +442,11 @@ index 01586f6..df5af37 100644
 +}
 +
 +/// (b) amended (ruling of Brian, 2026-11-11): a good Refresh under the same
-+/// Watching shows the Review and Save again, unless the From member has no
-+/// confirmed output left. Here no member has one: From says so, and neither
-+/// the Review, Save nor the PSBT is held out.
++/// Watching shows the Review and Save again, unless a Balance read that ended
++/// after the Build no longer lists, with 1 or more confirmations, every output
++/// the PSBT spends (`stop_1_refresh_from_member_gone_drops_review`,
++/// `stop_1_refresh_fewer_outputs_drops_review`). Here no member has one: From
++/// says so, and neither the Review, Save nor the PSBT is held out.
 +#[test]
 +fn stop_1_refresh_from_member_gone_drops_review() {
 +    let (s, mut b, m, mut node, sc) = built();
@@ -660,6 +671,113 @@ index 01586f6..df5af37 100644
 +    );
 +}
 +
++fn read_fewer_spent(sc: &ScriptedCore) {
++    script_read(
++        sc,
++        TIP_HEIGHT,
++        &unspent(&[
++            out(1, 0, "0.00150000", 3, &[&d(0)]),
++            out(4, 2, "0.00300000", 2, &[&d(2)]),
++        ]),
++        &balances("0.00450000", "0.00000000"),
++    );
++}
++
++#[test]
++fn stop_1_swap_same_count_hidden() {
++    let (s, mut b, m, mut node, sc) = built();
++    script_read(
++        &sc,
++        TIP_HEIGHT,
++        &unspent(&[
++            out(1, 0, "0.00150000", 3, &[&d(0)]),
++            out(5, 0, "0.00050000", 1, &[&d(0)]),
++            out(4, 2, "0.00300000", 2, &[&d(2)]),
++        ]),
++        &balances("0.00500000", "0.00000000"),
++    );
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    let v = view(&s, &b, &m, &node);
++    assert!(v.review.is_none(), "swap: no Review");
++    assert!(v.save_label.is_none(), "swap: no Save");
++    assert!(s.psbt(&b, &m, &node).is_none(), "swap: no PSBT");
++}
++
++#[test]
++fn stop_1_saved_lines_hidden_fewer() {
++    let (mut s, mut b, m, mut node, sc) = built();
++    let path = tmp("rv-saved-fewer").join("unsigned.psbt");
++    assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
++    read_fewer_spent(&sc);
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    let v = view(&s, &b, &m, &node);
++    assert!(v.saved.is_empty(), "no Saved lines");
++    assert_eq!(v.result, owned(&[COINS_GONE]));
++}
++
++#[test]
++fn stop_1_gone_then_failed_read_then_good() {
++    let (s, mut b, m, mut node, sc) = built();
++    read_fewer_spent(&sc);
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
++    sc.reply(Method::GetWalletInfo, walletinfo(0));
++    sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    assert!(s.psbt(&b, &m, &node).is_none(), "failed read: no PSBT");
++    assert!(
++        view(&s, &b, &m, &node).review.is_none(),
++        "failed read: no Review"
++    );
++    read_fewer_spent(&sc);
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    assert!(s.psbt(&b, &m, &node).is_none(), "fewer again: no PSBT");
++    script_read_send(&sc);
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    assert_review_held(&s, &b, &m, &node, "back");
++}
++
++#[test]
++fn stop_1_second_build_after_gone_shows_new_review() {
++    let (mut s, mut b, m, mut node, sc) = built();
++    read_fewer_spent(&sc);
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    script_build(&sc);
++    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
++    sc.clear();
++    assert_review_held(&s, &b, &m, &node, "rebuilt");
++}
++
++#[test]
++fn stop_1_rebuild_fail_after_gone_shows_reason() {
++    let (mut s, mut b, m, mut node, sc) = built();
++    read_fewer_spent(&sc);
++    read(&mut b, &m, &mut node, &sc).unwrap();
++    sc.clear();
++    sc.reply(
++        Method::GetBlockchainInfo,
++        chain_info("signet", TIP_HEIGHT, TIP_HEIGHT, NOW - 3 * 3600, TIP_TIME),
++    );
++    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
++    sc.clear();
++    let v = view(&s, &b, &m, &node);
++    assert!(v.review.is_none(), "rebuild failed: no Review");
++    assert!(s.psbt(&b, &m, &node).is_none());
++    eprintln!("RESULT AREA: {:?}", v.result);
++    assert!(
++        v.result.iter().any(|l| l.contains("more than 2 hours old")),
++        "the failed rebuild's reason is shown: {:?}",
++        v.result
++    );
++}
++
  /// (c) ratified (Brian 2026-10-21 ratification batch): "Build PSBT" pressed again (no field change) and ended by
  /// row R10 or R14, or by a result it cannot use (row R10's text): the earlier
  /// Review and Save stay, that row's text beside them, until the next Build
@@ -694,13 +812,15 @@ No other test changes. These rows pass unchanged and pin the behaviour this FIX 
 diff --git a/crates/refugium-view/tests/send.rs b/crates/refugium-view/tests/send.rs
 --- a/crates/refugium-view/tests/send.rs
 +++ b/crates/refugium-view/tests/send.rs
-@@ -1816,7 +1816,8 @@ fn stop_1_new_watching_drops_psbt() {
+@@ -1816,7 +1816,10 @@ fn stop_1_new_watching_drops_psbt() {
  
  /// (b) ratified (Brian 2026-10-21 ratification batch): a Balance Refresh that ends at item 6 or 7 under the
  /// same Watching hides the Review and Save while Send is disabled; a good
 -/// Refresh shows them again.
-+/// Refresh shows them again, unless the From member has no confirmed output
-+/// left (`stop_1_refresh_from_member_gone_drops_review`).
++/// Refresh shows them again, unless a Balance read that ended after the Build
++/// no longer lists, with 1 or more confirmations, every output the PSBT spends
++/// (`stop_1_refresh_from_member_gone_drops_review`,
++/// `stop_1_refresh_fewer_outputs_drops_review`).
  #[test]
  fn stop_1_balance_refresh_hides_then_restores() {
      for case in ["(6) scanning", "(7) row R10", "(7) row R14"] {
@@ -708,27 +828,27 @@ diff --git a/crates/refugium-view/tests/send.rs b/crates/refugium-view/tests/sen
 
 ## 7. RED rows
 
-Each command runs from the tree root, in the `nix develop .#` devShell, with the tree's own `target/`. The gate runs each as printed. "RED tree" is the base plus blocks `fix-R-rows` and `fix-T-doc`, with no D block. "Proof tree" is the base plus every block. A plant is a one-line `sed -i` edit (PREAD deletes three lines) that the gate makes on the proof tree and then reverts. Every plant and the RED run use the family filter `test(/^stop_1_/)`.
+Each command runs from the tree root, in the `nix develop .#` devShell, with the tree's own `target/`. The gate runs each as printed. "RED tree" is the base plus blocks `fix-R-rows` and `fix-T-doc`, with no D block. "Proof tree" is the base plus every block. A plant is a `sed -i` edit (one line; PREAD deletes three lines and PSWAP replaces four) that the gate makes on the proof tree and then reverts. Every plant and the RED run use the family filter `test(/^stop_1_/)`.
 
-- **PVIEW** on `crates/refugium-view/src/send/mod.rs`: `view` shows the Review whatever `coins_gone` says. Breaks the six rows that need a withheld Review.
+- **PVIEW** on `crates/refugium-view/src/send/mod.rs`: `view` shows the Review whatever `coins_gone` says. Breaks the nine rows that need a withheld Review.
 
   ```sh
-  sed -i 's/^                    if self\.coins_gone(built, \*read, balance, restore, node) =>$/                    if false =>/' crates/refugium-view/src/send/mod.rs
+  sed -i 's/} if self\.coins_gone(built, \*read, balance, restore, node) => {$/} if false => {/' crates/refugium-view/src/send/mod.rs
   ```
 
-- **PPSBT** on `crates/refugium-view/src/send/mod.rs`: `psbt` holds the bytes whatever `coins_gone` says. Breaks `stop_1_refresh_fewer_outputs_drops_review`, `stop_1_refresh_from_member_gone_drops_review` and `stop_1_refresh_other_member_left_drops_review`.
+- **PPSBT** on `crates/refugium-view/src/send/mod.rs`: `psbt` holds the bytes whatever `coins_gone` says. Breaks `stop_1_refresh_fewer_outputs_drops_review`, `stop_1_refresh_from_member_gone_drops_review`, `stop_1_refresh_other_member_left_drops_review`, `stop_1_swap_same_count_hidden`, `stop_1_gone_then_failed_read_then_good` and `stop_1_rebuild_fail_after_gone_shows_reason`.
 
   ```sh
   sed -i 's/^                if !self\.coins_gone(built, \*read, balance, restore, node) =>$/                if true =>/' crates/refugium-view/src/send/mod.rs
   ```
 
-- **PREAD** on `crates/refugium-view/src/send/mod.rs`: `coins_gone` compares a read that did not end after the Build (the count check is removed). Breaks `stop_1_build_after_older_read_shows_review`.
+- **PREAD** on `crates/refugium-view/src/send/mod.rs`: `coins_gone` compares a read that did not end after the Build (the count check is removed). Breaks `stop_1_build_after_older_read_shows_review` and `stop_1_second_build_after_gone_shows_new_review`.
 
   ```sh
   sed -i '/^        if balance\.reads() == read {$/,+2d' crates/refugium-view/src/send/mod.rs
   ```
 
-- **PANY** on `crates/refugium-view/src/send/mod.rs`: `coins_gone` is true whenever a read ended after the Build. Breaks six rows, among them the guards `stop_1_refresh_same_outputs_keeps_review`, `stop_1_refresh_new_output_keeps_review` and the existing `stop_1_balance_refresh_hides_then_restores`.
+- **PANY** on `crates/refugium-view/src/send/mod.rs`: `coins_gone` is true whenever a read ended after the Build. Breaks seven rows, among them `stop_1_gone_then_failed_read_then_good`, the guards `stop_1_refresh_same_outputs_keeps_review`, `stop_1_refresh_new_output_keeps_review` and the existing `stop_1_balance_refresh_hides_then_restores`.
 
   ```sh
   sed -i 's/\.any(|p| !c\.confirmed_outpoints\.contains(p))/.any(|_| true)/' crates/refugium-view/src/send/mod.rs
@@ -740,7 +860,13 @@ Each command runs from the tree root, in the `nix develop .#` devShell, with the
   sed -i 's/^            row\.unconfirmed = row\.unconfirmed\.saturating_add(o\.sats);$/&\n            if let Some(p) = \&o.outpoint {\n                confirmed_outpoints.insert(p.clone());\n            }/' crates/refugium-view/src/balance/read.rs
   ```
 
-- **PNOTEXT** on `crates/refugium-view/src/send/mod.rs`: `view` withholds the Review but does not put COINS_GONE_TEXT in `result`. Breaks `stop_1_refresh_fewer_outputs_drops_review`, `stop_1_refresh_from_member_gone_drops_review` and `stop_1_refresh_other_member_left_drops_review`.
+- **PSWAP** on `crates/refugium-view/src/send/mod.rs`: `coins_gone` compares the From member's count of confirmed outputs with the number of outputs the PSBT spends, in place of membership of each spent output. Breaks `stop_1_swap_same_count_hidden`. The sed replaces the four lines from `            built` to the `.any(|p| !c.confirmed_outpoints.contains(p))` line.
+
+  ```sh
+  sed -i '/^            built$/,/^                \.any(|p| !c\.confirmed_outpoints\.contains(p))$/c\            c.confirmed_outputs.first().copied().unwrap_or(0) < built.spent.len()' crates/refugium-view/src/send/mod.rs
+  ```
+
+- **PNOTEXT** on `crates/refugium-view/src/send/mod.rs`: `view` withholds the Review but does not put COINS_GONE_TEXT in `result`. Breaks `stop_1_refresh_fewer_outputs_drops_review`, `stop_1_refresh_from_member_gone_drops_review`, `stop_1_refresh_other_member_left_drops_review` and `stop_1_saved_lines_hidden_fewer`.
 
   ```sh
   sed -i 's/^                    v\.result = vec!\[COINS_GONE_TEXT\.to_owned()\];$/                    let _ = COINS_GONE_TEXT;/' crates/refugium-view/src/send/mod.rs
@@ -752,21 +878,26 @@ Each command runs from the tree root, in the `nix develop .#` devShell, with the
 cargo nextest run --locked -j 8 -p refugium-view --test send --no-fail-fast -E 'test(/^stop_1_/)'
 ```
 
-- RED tree: `13 tests run: 7 passed, 6 failed`. Each failure panics at its first assertion about the Review or the Saved lines:
+- RED tree: `18 tests run: 8 passed, 10 failed`. Each failure panics at its first assertion about the Review, the Saved lines or the PSBT:
   - `stop_1_refresh_from_member_gone_drops_review`: `no Review`
   - `stop_1_refresh_other_member_left_drops_review`: `no Review`
   - `stop_1_refresh_from_member_returns_shows_review`: `gone: no Review`
   - `stop_1_refresh_from_member_gone_hides_saved_lines`: `no Saved lines`
   - `stop_1_refresh_fewer_outputs_drops_review`: `spent: no Review`
   - `stop_1_refresh_fewer_outputs_returns_shows_review`: `fewer: no Review`
-  - The guards `stop_1_refresh_same_outputs_keeps_review`, `stop_1_refresh_new_output_keeps_review` and `stop_1_build_after_older_read_shows_review` pass on the base, as do the four existing rows.
-- Proof tree: `13 tests run: 13 passed`.
-- PVIEW on the proof tree: `13 tests run: 7 passed, 6 failed`.
-- PPSBT on the proof tree: `13 tests run: 10 passed, 3 failed`.
-- PREAD on the proof tree: `13 tests run: 12 passed, 1 failed`.
-- PANY on the proof tree: `13 tests run: 7 passed, 6 failed`.
-- PUNCONF on the proof tree: `13 tests run: 12 passed, 1 failed`.
-- PNOTEXT on the proof tree: `13 tests run: 10 passed, 3 failed`.
+  - `stop_1_swap_same_count_hidden`: `swap: no Review`
+  - `stop_1_saved_lines_hidden_fewer`: `no Saved lines`
+  - `stop_1_gone_then_failed_read_then_good`: `fewer again: no PSBT`
+  - `stop_1_rebuild_fail_after_gone_shows_reason`: `rebuild failed: no Review`
+  - The guards `stop_1_refresh_same_outputs_keeps_review`, `stop_1_refresh_new_output_keeps_review`, `stop_1_build_after_older_read_shows_review` and `stop_1_second_build_after_gone_shows_new_review` pass on the base, as do the four existing rows.
+- Proof tree: `18 tests run: 18 passed`.
+- PVIEW on the proof tree: `18 tests run: 9 passed, 9 failed`.
+- PPSBT on the proof tree: `18 tests run: 12 passed, 6 failed`.
+- PREAD on the proof tree: `18 tests run: 16 passed, 2 failed`.
+- PANY on the proof tree: `18 tests run: 11 passed, 7 failed`.
+- PUNCONF on the proof tree: `18 tests run: 17 passed, 1 failed`.
+- PSWAP on the proof tree: `18 tests run: 17 passed, 1 failed`.
+- PNOTEXT on the proof tree: `18 tests run: 14 passed, 4 failed`.
 
 ## 8. Coverage map (spec sentence or ruling -> row)
 
@@ -785,6 +916,12 @@ cargo nextest run --locked -j 8 -p refugium-view --test send --no-fail-fast -E '
 | (b) not (c) | stop_1_refresh_new_output_keeps_review |
 | only reads after the Build decide | stop_1_build_after_older_read_shows_review |
 | COINS_GONE_TEXT shown | the three drops_review rows |
+| a swap (one spent output gone, a new confirmed one added, same count) withholds the Review (any spent output not listed with 1 or more confirmations) | `stop_1_swap_same_count_hidden` |
+| the "Saved to" lines go with the Review in the fewer-outputs case too | `stop_1_saved_lines_hidden_fewer` |
+| gone, then a failed read, then a good read: hidden until a read lists every spent output again, then the same Review | `stop_1_gone_then_failed_read_then_good` |
+| a second Build after a gone read shows the new Review | `stop_1_second_build_after_gone_shows_new_review` |
+| a Build pressed again after the coins went and ended at row R14 shows its reason after COINS_GONE_TEXT (coordinator ruling, review r1 I-1) | `stop_1_rebuild_fail_after_gone_shows_reason` |
+| a Text or Change result after a gone read: not pinned (code-read only; FOLLOWUPS `xr-send-stale-review-r1-m3`) | none |
 | mr-gui `on_open_save` opens no dialog when `psbt()` is empty (`balance_round.rs:253`) | covered through `psbt()` in the rows above; no GUI row (not covered, section 11) |
 
 ## 9. Gate
@@ -796,7 +933,7 @@ FIX=design/FIX_xr_send_stale_review.md nix develop .# -c scripts/xr-send-stale-r
 FIX=design/FIX_xr_send_stale_review.md nix develop .# -c scripts/xr-send-stale-review-fix-gate.sh self-test
 ```
 
-It extracts the blocks, checks that the RED tree fails each RED row for its stated reason, applies the D block and shows the rows pass, plants PVIEW, PPSBT, PREAD, PANY, PUNCONF and PNOTEXT and shows the rows each must break fail, runs the CI jobs that apply to this change on the proof tree (fmt, nextest workspace and mr-gui `sitting`, doc tests, clippy, the policy scripts), and ends `RESULT: 0 failure(s)`. `self-test` must end `RESULT: 1 failure(s)` (exit 1) with the line `FAIL PVIEW (broken row): stop_1_refresh_from_member_gone_drops_review should fail`: a row that lost its Review, Save and coins-gone-line assertions lets PVIEW through (`13 tests run: 8 passed, 5 failed`), and the gate says so. Its header says what it does not cover.
+It extracts the blocks, checks that the RED tree fails each RED row for its stated reason, applies the D block and shows the rows pass, plants PVIEW, PPSBT, PREAD, PANY, PUNCONF, PSWAP and PNOTEXT and shows the rows each must break fail, runs the CI jobs that apply to this change on the proof tree (fmt, nextest workspace and mr-gui `sitting`, doc tests, clippy, the policy scripts), and ends `RESULT: 0 failure(s)`. `self-test` must end `RESULT: 1 failure(s)` with the line `FAIL PVIEW (broken row): stop_1_refresh_from_member_gone_drops_review should fail`: a row that lost its Review, Save and coins-gone-line assertions lets PVIEW through (`18 tests run: 10 passed, 8 failed`), and the gate says so. `self-test` exits 0 exactly when that one FAIL line is printed and the failure count is 1, and non-zero otherwise (a compile error or a mis-applied block is then a failure, and so is any other FAIL line). Its header says what it does not cover.
 
 ## 10. FOLLOWUPS edits (design/FOLLOWUPS.md, in the GREEN commit)
 
@@ -806,7 +943,7 @@ It extracts the blocks, checks that the RED tree fails each RED row for its stat
 
 New:
 
-> the Review and Save are hidden while Send is disabled and shown again after a good Refresh, unless a Balance read after the Build does not list every output the PSBT spends with 1 or more confirmations (Brian 2026-11-11; architect xr-send-stale-review-s1; rows `stop_1_refresh_from_member_gone_drops_review` and `stop_1_refresh_fewer_outputs_drops_review`); nothing is dropped.
+> the Review and Save are hidden while Send is disabled and shown again after a good Refresh, unless a Balance read that ended after the Build does not list every output the PSBT spends with 1 or more confirmations (Brian 2026-11-11; architect xr-send-stale-review-s1; rows `stop_1_refresh_from_member_gone_drops_review` and `stop_1_refresh_fewer_outputs_drops_review`); nothing is dropped.
 
 **F2.** Entry `xr-2026-11-11-s8-oq1-stale-review`. Old:
 
@@ -815,6 +952,17 @@ New:
 New (the build writes the GREEN commit's short sha in place of `<sha>`):
 
 > - Status: closed (design/FIX_xr_send_stale_review.md, GREEN `<sha>`; the fewer-outputs case ruled by architect xr-send-stale-review-s1 and built in the same FIX)
+
+**F3.** A new entry, appended after F2's entry (the repo file's form):
+
+```
+## xr-send-stale-review-r1-m3
+- Tier: FIX_xr_send_stale_review Opus review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-stale-review-r1.md` (M-3)
+- Owed: no row pins a Text or Change result (`Shows::Text`, `Shows::Change`) after a gone read; code-read only (the arm for those results is unchanged and names no output).
+```
 
 ## 11. Not in this FIX
 
