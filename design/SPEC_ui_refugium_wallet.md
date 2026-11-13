@@ -6120,7 +6120,14 @@ that sum. The screen shows "Building…" and the fields are read-only meanwhile.
 success the Review block and "Save unsigned PSBT…" appear under the fields. Any later
 change to From, Pay to, Amount, "Send everything" or Fee rate removes the Review block
 and the PSBT (a PSBT not yet saved is dropped) and enables Build again; Save is never
-shown without the Review of the PSBT it writes. A Core reply to any of these calls is
+shown without the Review of the PSBT it writes.
+A Balance Refresh drops nothing: while Send is disabled the Review and Save are not shown,
+and after a good Refresh they are shown again, unless a Balance read that ended after the
+Build does not list, with 1 or more confirmations, every output the PSBT spends; then, until
+a good Refresh lists them all again, the Review, Save and "Saved to" lines are not shown and
+Build's result reads "Balance's latest read no longer shows every coin this PSBT spends as
+confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one."
+A Core reply to any of these calls is
 classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, and R1
 to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are
 editable again and Build stays enabled.

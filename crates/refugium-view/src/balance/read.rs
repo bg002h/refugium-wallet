@@ -7,7 +7,7 @@
 //! own (ruling S1): it runs only when the holder opens Balance or presses
 //! Refresh.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
@@ -77,6 +77,9 @@ pub(crate) struct Counted {
     /// Each member's count of outputs with 1 confirmation or more (§12.3
     /// From), in the same order.
     pub(crate) confirmed_outputs: Vec<usize>,
+    /// The members' outputs with 1 confirmation or more, as (txid, vout)
+    /// (Send: a Review is withheld when one it spends is not here).
+    pub(crate) confirmed_outpoints: BTreeSet<(String, u64)>,
     /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
     pub(crate) difference: i128,
 }
@@ -135,6 +138,8 @@ fn object(raw: &RawValue) -> Option<HashMap<String, Box<RawValue>>> {
 
 /// One `listunspent` entry, as the split needs it.
 struct Output {
+    /// Its txid and vout; `None` when either is missing or not readable.
+    outpoint: Option<(String, u64)>,
     sats: u64,
     confirmations: u64,
     parents: Vec<String>,
@@ -153,7 +158,15 @@ fn outputs(raw: &RawValue) -> Option<Vec<Output>> {
                 Some(p) => serde_json::from_str::<Vec<String>>(p.get()).ok()?,
                 None => Vec::new(),
             };
+            let outpoint = e
+                .get("txid")
+                .and_then(|t| serde_json::from_str::<String>(t.get()).ok())
+                .zip(
+                    e.get("vout")
+                        .and_then(|v| serde_json::from_str::<u64>(v.get()).ok()),
+                );
             Some(Output {
+                outpoint,
                 sats,
                 confirmations,
                 parents,
@@ -174,9 +187,12 @@ fn core_total(raw: &RawValue) -> Option<u64> {
 /// The split (§12.2): an output counts when its `parent_descs` include the
 /// `descriptor` (with its checksum) of one of the export's
 /// `WatchDescriptor`s, for that descriptor's member.
-fn count(descs: &[WatchDescriptor], outs: &[Output]) -> (Vec<MemberRow>, Vec<usize>) {
+type Split = (Vec<MemberRow>, Vec<usize>, BTreeSet<(String, u64)>);
+
+fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
     let (labels, of) = members(descs);
     let mut confirmed_outputs = vec![0; labels.len()];
+    let mut confirmed_outpoints = BTreeSet::new();
     let mut rows: Vec<MemberRow> = labels
         .into_iter()
         .map(|label| MemberRow {
@@ -197,11 +213,14 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> (Vec<MemberRow>, Vec<usi
             if let Some(n) = confirmed_outputs.get_mut(i) {
                 *n += 1;
             }
+            if let Some(p) = &o.outpoint {
+                confirmed_outpoints.insert(p.clone());
+            }
         } else {
             row.unconfirmed = row.unconfirmed.saturating_add(o.sats);
         }
     }
-    (rows, confirmed_outputs)
+    (rows, confirmed_outputs, confirmed_outpoints)
 }
 
 fn tip_blocks(raw: &RawValue) -> Option<u64> {
@@ -243,7 +262,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
     let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
     let raw = send(n, Method::GetBalances, vec![])?;
     let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
-    let (members, confirmed_outputs) = count(&call.descriptors, &outs);
+    let (members, confirmed_outputs, confirmed_outpoints) = count(&call.descriptors, &outs);
     let total: u128 = members
         .iter()
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
@@ -253,6 +272,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
         blocks,
         members,
         confirmed_outputs,
+        confirmed_outpoints,
         difference,
     }))
 }

@@ -762,7 +762,7 @@ line reads "pending" until the owning thread files the primary entry.
   §12.2 "Reads" with §12.3 Save and is not listed). Decided by the
   coordinator's decision agent under the D23 autonomy, not by Brian. Rows in
   `crates/refugium-view/tests/send.rs`.
-- STOP 1 (b) (a Balance Refresh ending at item 6 or 7 under the same Watching): the Review and Save are hidden while Send is disabled and shown again after a good Refresh; nothing is dropped. Alternative: B, drop the PSBT whenever Send is disabled. Switch: clear `result` in `refugium_view::send::SendModel` when its gate is off (a `&mut` step from the bridge); row `stop_1_balance_refresh_hides_then_restores` then expects no Review after the good Refresh. **ratified by Brian 2026-10-21 ratification batch (item 31)**.
+- STOP 1 (b) (a Balance Refresh ending at item 6 or 7 under the same Watching): the Review and Save are hidden while Send is disabled and shown again after a good Refresh, unless a Balance read that ended after the Build does not list every output the PSBT spends with 1 or more confirmations (Brian 2026-11-11; architect xr-send-stale-review-s1; rows `stop_1_refresh_from_member_gone_drops_review` and `stop_1_refresh_fewer_outputs_drops_review`); nothing is dropped. Alternative: B, drop the PSBT whenever Send is disabled. Switch: clear `result` in `refugium_view::send::SendModel` when its gate is off (a `&mut` step from the bridge); row `stop_1_balance_refresh_hides_then_restores` then expects no Review after the good Refresh. **ratified by Brian 2026-10-21 ratification batch (item 31)**.
 - STOP 1 (c) ("Build PSBT" pressed again, no field change, ending without a PSBT): rows R10 and R14 (§12.1 E24, E34) and a result the Build cannot use keep the earlier Review and Save under the same Watching, with that row's text beside them until the next Build starts (ruling MR-2's reading; D23-3 STOP 3); R9 (Not built), a change-step state, `isvalid` false and the sum check replace the Review (each says the PSBT's basis changed); E18 drops it (bound). Alternative: A (the implementer's stand-in), every ending replaces the Review; or C, every ending but E18 keeps it. Switch: A, remove the two `keep_beside` calls in `SendModel::finish_build` and invert `stop_1_rebuild_reply_keeps_review`; C, route every non-E18 arm through `keep_beside` and invert `stop_1_rebuild_state_drops_review`. **ratified by Brian 2026-10-21 ratification batch (item 32)**.
 - STOP 2 (the Review's line forms): in §12.3's order, `<address>: <amount> sBTC` per output in the PSBT's order, the change as `<address>: <amount> sBTC (Change, back to this setup)`, then `Fee: <amount> sBTC`, `Inputs: <count>, <sum> sBTC`, the fee warning when it applies, and the "Not signed. …" text last. Alternative: B, a two-column table; or other words from the spec thread. Switch: `output_line`, `fee_line`, `inputs_line` in `refugium_view::send::texts` (and `review_of`'s order); row `stop_2_review_line_forms`. **ratified by Brian 2026-10-21 ratification batch (item 33)**.
 
@@ -5868,10 +5868,73 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## xr-2026-11-11-s8-oq1-stale-review
 - Tier: xhigh whole-code review 2026-11-11 slice 8 (open question OQ-1, ruled)
-- Status: open (ruled; small FIX owed)
+- Status: closed (design/FIX_xr_send_stale_review.md, GREEN `67af850`; the fewer-outputs case ruled by architect xr-send-stale-review-s1 and built in the same FIX)
 - Owning phase: a small FIX after FIX-rw-1 (the same `send/` code)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-grade-rw.md` (section 3b question 5); the owner answered yes on 2026-11-11
 - Owed: after Build, when a good Balance Refresh shows the From member with no confirmed output left (spent elsewhere), the Review and "Save unsigned PSBT…" go. STOP 1(b) ("a good Refresh shows them again") gains "unless the From member has no confirmed output left", with one `stop_1_*` row. Today the holder can save a PSBT that cannot be broadcast (no funds lost).
+
+## xr-send-stale-review-r1-m3
+- Tier: FIX_xr_send_stale_review Opus review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-stale-review-r1.md` (M-3)
+- Owed: no row pins a Text or Change result (`Shows::Text`, `Shows::Change`) after a gone read; code-read only (the arm for those results is unchanged and names no output).
+
+## xr-send-stale-review-wd-s1-m1
+- Tier: whole-diff review s1 of rw#112 (FIX xr send stale review) (Minor, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s1.md` (M-1)
+- Owed: `crates/mr-gui/src/balance_round.rs:244-262,366-399,662-666`: the save dialog stays open over a withheld Review. A read started before "Save unsigned PSBT…" was pressed can end while the dialog is open and lack a coin; the Review goes, the dialog stays, and pressing its button closes it with nothing written and no message. Fails safe (nothing is saved). The report's M-1 gives a compiled fix (close the dialog in `refresh` when `send.psbt(..)` is none).
+
+## xr-send-stale-review-wd-s1-n1
+- Tier: whole-diff review s1 of rw#112 (FIX xr send stale review) (Nit, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s1.md` (N-1)
+- Owed: spec S1 says Build's result "reads" the coins-gone line, but after a failed rebuild the line is followed by the rebuild's reason (FIX section 2, row 14); the spec sentence should say the line comes first, followed by any failed Build's lines.
+
+## xr-send-stale-review-wd-s2-m1
+- Tier: whole-diff review s2 of rw#112 (FIX xr send stale review) (Minor, test gap, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s2.md` (M-1)
+- Owed: (survivor, "no member chosen" branch). `send/mod.rs` coins_gone, the `if self.chosen(...).is_none() { return true; }` block (spec rule, architect ruling "From has no member chosen"). Removing it, or restricting it to a Counted read, passes all 18. Reason: whenever Send is enabled and a Counted read has no chosen From member, the From member has no confirmed output, so a spent output is missing from `confirmed_outpoints` and the second test withholds anyway; a failed read disables Send before coins_gone is reached. Only a read that lists every spent output as confirmed under another member reaches the branch alone. Production is correct; the rule has no row of its own. Fix wording: add to tests/send.rs after `stop_1_swap_same_count_hidden`: The report gives the row stop_1_spent_listed_under_other_member_hidden (RED on the mutant, GREEN on the head).
+
+## xr-send-stale-review-wd-s2-m2
+- Tier: whole-diff review s2 of rw#112 (FIX xr send stale review) (Minor, test gap, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s2.md` (M-2)
+- Owed: (survivor, spent from the wrong list). `send/build.rs:394` `spent: mine.iter()...`. Taking `outs.iter()` (every confirmed output of every member, not only those given to walletcreatefundedpsbt) passes all 18. Effect: a Review is hidden, with a notice saying this PSBT "may not be accepted", when an output the PSBT does not spend goes away (another member's coin). It fails closed, but it breaks the spec sentence "every output the PSBT spends" and tells the holder something false. The coverage map has the opposite direction only (`other_member_left`). Fix wording: add to tests/send.rs: The report gives the row stop_1_unspent_output_gone_keeps_review (RED on the mutant, GREEN on the head).
+
+## xr-send-stale-review-wd-s2-m3
+- Tier: whole-diff review s2 of rw#112 (FIX xr send stale review) (Minor, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s2.md` (M-3)
+- Owed: The gate's default `BASE` is still ec0c908 (script line 50), not the merge commit 367d54d; the document prints the gate command with no `BASE`. Run as printed (default BASE) it passes. Both bases work (the blocks apply to each), so no wrong result; the 1068/334 test counts differ from the build report's 1075/341 only because of that base. Fix wording: set the default to 367d54d, or print `BASE=367d54d` in section 9.
+
+## xr-send-stale-review-wd-s2-n1
+- Tier: whole-diff review s2 of rw#112 (FIX xr send stale review) (Nit, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s2.md` (N-1)
+- Owed: An Unreadable `listunspent`/`getbalances` outcome is not pinned by any row in the whole refugium-view suite (plant above: 678 pass). Pre-existing line, outside the diff; a row "Unreadable read after Build hides the Review" would be the stop_1 case. Not blocking.
+
+## xr-send-stale-review-wd-s2-n2
+- Tier: whole-diff review s2 of rw#112 (FIX xr send stale review) (Nit, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s2.md` (N-2)
+- Owed: Two assertions in `stop_1_gone_then_failed_read_then_good` ("failed read: no PSBT", "failed read: no Review") pass on the base too (a failed read disables Send); the later "fewer again" and "back" assertions carry the test. Fine, noted.
+
+## xr-send-stale-review-wd-s2-n3
+- Tier: whole-diff review s2 of rw#112 (FIX xr send stale review) (Nit, deferred)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-send-stale-review-s2.md` (N-3)
+- Owed: `stop_1_rebuild_fail_after_gone_shows_reason` keeps a debug `eprintln!("RESULT AREA: ...")` (tests/send.rs:2213); `stop_1_swap_same_count_hidden`, `stop_1_saved_lines_hidden_fewer`, `stop_1_gone_then_failed_read_then_good`, `stop_1_second_build_after_gone_shows_new_review`, `stop_1_rebuild_fail_after_gone_shows_reason` have no doc comment.
 
 ## xr-create-fields-wd-m1
 - Tier: whole-diff review of rw#109 (Create's fields follow the model) (Minor, unfixed)
