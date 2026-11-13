@@ -159,7 +159,7 @@ line reads "pending" until the owning thread files the primary entry.
   `ui-spec-d23-r1-restore.md`, `ui-spec-d23-r1-send.md`); not fixed in the r1 fold
   (record `design/agent-reports/ui-spec-d23-r1-fold.md`).
 - create M-1: §8.4 "unchanged" rows for texts the GUI's `fixtures/wizard.rs` does not hold should read "cited". [d24 → D23-3]
-- create M-2: §8.3's Guided consent-refusal detection rule is not fixed (the `mr: ` line contains `--same-seed`, `--reorder-slot`, `--lockup-slot` or `--lockup-no-window`).
+- create M-2: §8.3's Guided consent-refusal detection rule is not fixed (the `mr: ` line contains `--same-seed`, `--reorder-slot`, `--lockup-slot` or `--lockup-no-window`). [xr-consent-override-line: done: a `mr: ` or `override: ` line holding the flag names the consent (UI §8.3); rows `s4_override_*`]
 - create M-3: the step-2 sibling form's input format for `sibling_keys` is not fixed.
 - create M-4: Mint waits for Synced, which includes states 8 and 9; create needs only the tip. [d24 → D23-3]
 - create M-5: the file-entropy ruling is in the Must-decide header only; §8.3 and MD23-1 (a) still say "from words or dice they type". [d24 → D23-3]
@@ -459,7 +459,7 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-7 [D23-6]: `balance_getbalances_line` with `getbalances` below the members' total gives a negative difference; sign and format undecided. [D23-6: built with a minus sign (the d24 r1 create-balance-send N-3 suggestion), case in `balance_getbalances_line`; the spec text is still to add]
 - tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound. [D23-5: done: `regtest_restore.rs` holds each window open with a Core wrapper acting between the run's calls (a `loadwallet`, a `rescanblockchain` or a `stop` started by the test), with bounded attempts (5, 4); `regtest_rescan_during_import` is not a draft 24 row]
 - tests M-9 [D23-0]: `api_runs_on_stack_bytes_worker` tests a helper the crate table puts in `mr-gui`; `mr_call_uses_stack_bytes` asserts a stack size std does not expose; put the spawn helper in `refugium-view` behind a seam the test reads.
-- tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row. [D23-3: `classic`'s mapping asserted in `create_step1_advanced_choices`; the three other consents have no fixture that makes mr name them, so no row; `create_step4_consents` pins the four flags]
+- tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row. [D23-3: `classic`'s mapping asserted in `create_step1_advanced_choices`; the three other consents have no fixture that makes mr name them, so no row [xr-consent-override-line: rows `s4_override_*`: classic on the example Vault and on `3of5-2heirs` names `--reorder-slot`; the lock-up consents through a test rows file, since no rw input writes a lock-up row]; `create_step4_consents` pins the four flags]
 - tests M-11 [D23-2]: check 1's advice on a node with `rpcpassword` set (no cookie) cannot resolve it this round; add "Refugium signs in with Core's cookie file only in this version." (spec draft 24). [settled by draft 24 (reason U1 says "Refugium signs in with the cookie file only in this version")]
 - tests M-12 [D23-5]: ruling (B) end to end (Check and "Watch this setup" after Reconnecting or Connect giving "Watching, earlier scan" with the amber text) has no row; extend `regtest_restart_during_import`. [d24: reshaped: after Retry, Check and "Watch this setup", item 5a rescans by itself; `run_journey_seat_checks_then_restart` and `regtest_restart_during_import` now walk it] [D23-5: done: `run_journey_seat_checks_then_restart`, `regtest_restart_during_import`]
 - tests M-13 [D23-2]: `reply_first_matching_row` covers only R5's error on another call; add R7's message on a call R7 does not list. [d24: R7 is gone (MD24-7); `reply_first_matching_row` was rewritten with R6's -35 and R1's 401 on other calls]
@@ -6208,3 +6208,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/review-fix-rw-pin-3815bb4e-fold-scoped.md` (N-3)
 - Owed: `design/FIX_mr_codec_pin_3815bb4e.md` plant table row 2 says "(row applied)"; the document now has two rows. The review's wording: "(row `fix-R-row` applied)" (the logged run used one row). Not fixed.
+
+## xr-consent-override-lockup-promise
+
+- Tier: xr-consent-override-line (product decision owed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-advanced-reorder-slot.md` (D-2, D-3, open question)
+- Owed: `design/SPEC_ui_refugium_wallet.md` §8.3 promises `lockup_slot` and `lockup_no_window` ticks, but no request rw builds can draw mr's lock-up refusals today (rw writes only `slots none` or `slots classic`, and classic rows add no lock-up). Since xr-consent-override-line both ticks are offered when mr names them (row `s4_override_lockup_consents_offered`, through a test rows file). Decide whether §8.3 says the two are unreachable today or keeps them for a later custom Slot table. Not decided.
+
+## xr-consent-override-dashboard-consent-now
+
+- Tier: xr-consent-override-line (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-advanced-reorder-slot.md` (section 4, interaction)
+- Owed: the dashboard's hand-out "consent now" (`design/SPEC_ui_refugium_wallet.md:4143-4146`, `crates/refugium-view/src/dashboard/mod.rs:246-261`) is fixture-only today. When it becomes real, its refusal-kind detection must read mr's `override: ` line as well as the `mr: ` line (the rule of §8.3). Not fixed.
+
+## xr-consent-override-wd-m1
+
+- Tier: xr-consent-override-line (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (M-1)
+- Owed: `crates/refugium-view/src/create/mod.rs:3662-3665`: no row pins the prefix and the space of `starts_with("override: ")` (the plants `starts_with("override:")` and `contains("override: ")` pass all four `s4_override_*` rows); equivalent on real mr output, so only a unit test on a synthetic panel could pin it. Not fixed.
+
+## xr-consent-override-wd-m2
+
+- Tier: xr-consent-override-line (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (M-2)
+- Owed: `crates/refugium-view/tests/create_menu.rs` (`OverrideRows::create`): the rows-file path is written unquoted into the `slots ` line; a `CARGO_TARGET_TMPDIR` holding a space may fail to parse, and the row would then fail for a reason other than the one it names. CI paths hold no space. Not fixed.
+
+## xr-consent-override-wd-n1
+
+- Tier: xr-consent-override-line (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (N-1)
+- Owed: `crates/refugium-view/tests/create_menu.rs`: the four `s4_override_*` rows keep their `eprintln!("PANEL ...")` debug prints (noise only). Not fixed.
+
+## xr-consent-override-wd-n2
+
+- Tier: xr-consent-override-line (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (N-2)
+- Owed: no row shows that a refusal naming no consent offers no tick after the fix; the review argued it from the flag names and did not run it. Not fixed.

@@ -164,8 +164,8 @@ impl Consent {
         Consent::LockupNoWindow,
     ];
 
-    /// mr's flag: a refusal "names" the consent when its `mr: ` line holds it
-    /// (FOLLOWUPS r1 create M-2); the tick's label.
+    /// mr's flag: a refusal "names" the consent when its `mr: ` line or its
+    /// `override: ` line holds it (UI §8.3); the tick's label.
     pub fn flag(self) -> &'static str {
         match self {
             Consent::SameSeed => "--same-seed",
@@ -3655,11 +3655,15 @@ impl CreateModel {
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
                 let shown = Shown::new(code, r.panel);
+                // mr names a guardrail's flag on its own `override: ` line.
                 let lines: Vec<String> = shown
                     .panel()
-                    .top()
+                    .lines()
                     .iter()
-                    .map(|l| (*l).to_owned())
+                    .filter(|l| {
+                        l.mark == crate::mr_panel::Mark::Failure || l.text.starts_with("override: ")
+                    })
+                    .map(|l| l.text.clone())
                     .collect();
                 self.note_refusal(
                     &lines,

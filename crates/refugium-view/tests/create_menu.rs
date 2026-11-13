@@ -7241,3 +7241,289 @@ fn s4_advanced_classic_refuge_warns_repeated_rows() {
         .collect();
     assert_eq!(w.len(), 1, "{err}");
 }
+
+// ---- UI §8.3 consents named on mr's `override: ` line --------------------
+
+/// The example's Vault at Advanced, every key and tick in place.
+fn s4_override_ready() -> (CreateModel, RefugeId) {
+    let ex = example();
+    let (mut m, v) = (ex.m, ex.vault);
+    m.set_level(Level::Advanced);
+    for (s, w) in ["bacon", "flag", "gas", "slice"].iter().enumerate() {
+        m.edit_key(s, menu_records::record(w, s as u32));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    (m, v)
+}
+
+fn s4_override_panel(m: &CreateModel) -> Vec<String> {
+    let s = m.mint_shown().or(m.refused()).expect("a refusal is shown");
+    s.panel().lines().iter().map(|l| l.text.clone()).collect()
+}
+
+fn s4_override_offers(m: &CreateModel, node: &Node) -> Vec<refugium_view::create::Consent> {
+    m.consent_offers(node).iter().map(|o| o.consent).collect()
+}
+
+fn s4_override_tick(
+    m: &mut CreateModel,
+    c: refugium_view::create::Consent,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &dyn CreateApi,
+) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(NOW, 324_700, u64::from(TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    big(|| m.tick_consent(c, node, &mut core, &FixedClock(NOW), api)).unwrap();
+}
+
+/// mr itself, with each refuge's `slots` line replaced by a rows file: no
+/// input of rw writes a lock-up row (its `classic` rows only keep, scale and
+/// open), so this is the only way to draw mr's lock-up refusals.
+struct OverrideRows(&'static str, &'static str);
+
+impl CreateApi for OverrideRows {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: mr_api::Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let rows = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(self.0);
+        std::fs::write(&rows, self.1).unwrap();
+        let f = req
+            .shapes
+            .clone()
+            .expect("Build my own writes a shapes file");
+        let text = std::fs::read_to_string(&f).unwrap();
+        let text: String = text
+            .lines()
+            .map(|l| {
+                if l.starts_with("slots ") {
+                    format!("slots {}\n", rows.display())
+                } else {
+                    format!("{l}\n")
+                }
+            })
+            .collect();
+        std::fs::write(&f, text).unwrap();
+        mr_api::create(req, network, io)
+    }
+}
+
+/// Build my own, Advanced, classic: mr refuses for the order of paths and
+/// names `--reorder-slot` on its `override: ` line; the tick is offered.
+#[test]
+fn s4_override_bmo_classic_offers_reorder_slot() {
+    use refugium_view::create::Consent;
+    let (mut m, v) = s4_override_ready();
+    m.set_refuge_classic(v, true);
+    let (mut node, sc) = connected(324_700);
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &RealApi,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    let lines = s4_override_panel(&m);
+    eprintln!("PANEL {lines:#?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("the order of paths changes")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|l| l == "override: --reorder-slot"),
+        "{lines:?}"
+    );
+    assert_eq!(
+        s4_override_offers(&m, &node),
+        [Consent::ReorderSlot],
+        "reorder tick"
+    );
+    s4_override_tick(&mut m, Consent::ReorderSlot, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+}
+
+/// The preset path: Advanced, `3of5-2heirs`, Slot table classic (mr-cli
+/// m13a_create_classic_3of5_needs_reorder): the same refusal, the same tick.
+#[test]
+fn s4_override_preset_3of5_classic_offers_reorder_slot() {
+    use refugium_view::create::{Consent, SlotTable};
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    let rows = [
+        (Role::Creator, 'B'),
+        (Role::Cosigner, 'C'),
+        (Role::Cosigner, 'D'),
+        (Role::Cosigner, 'E'),
+        (Role::Cosigner, 'F'),
+        (Role::Heir, 'G'),
+        (Role::Heir, 'H'),
+    ];
+    for (i, (role, l)) in rows.into_iter().enumerate() {
+        let r = if i == 0 {
+            m.participants()[0]
+        } else {
+            m.add_participant()
+        };
+        // create_round.rs's `one_set_role` and `one_toggle`, inline.
+        if m.roles(r) != [role] && (m.tick_row_role(r, role, true) || m.roles(r).contains(&role)) {
+            for other in Role::ALL {
+                if other != role {
+                    m.tick_row_role(r, other, false);
+                }
+            }
+        }
+        m.toggle_kit_letter(r, role, l);
+    }
+    for (seat, (_, l)) in rows.into_iter().enumerate() {
+        assert!(m.choose_seat_seed(seat, l), "seat {seat}");
+    }
+    fill_keys(&mut m);
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    let (mut node, sc) = connected(324_700);
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &RealApi,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    let lines = s4_override_panel(&m);
+    eprintln!("PANEL {lines:#?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("the order of paths changes")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|l| l == "override: --reorder-slot"),
+        "{lines:?}"
+    );
+    assert_eq!(
+        s4_override_offers(&m, &node),
+        [Consent::ReorderSlot],
+        "reorder tick"
+    );
+    s4_override_tick(&mut m, Consent::ReorderSlot, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+}
+
+/// A lock-up row (rows file, real mr): `--lockup-slot` is offered, then
+/// `--lockup-no-window`, each from its `override: ` line, and the ticks mint.
+#[test]
+fn s4_override_lockup_consents_offered() {
+    use refugium_view::create::Consent;
+    let api = OverrideRows("s4-override-lockup.txt", "add-wait:26000 keep keep keep\n");
+    let (mut m, _v) = s4_override_ready();
+    let (mut node, sc) = connected(324_700);
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    let lines = s4_override_panel(&m);
+    eprintln!("PANEL1 {lines:#?}");
+    assert!(
+        lines.iter().any(|l| l.contains("is a lock-up")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|l| l == "override: --lockup-slot"),
+        "{lines:?}"
+    );
+    assert_eq!(
+        s4_override_offers(&m, &node),
+        [Consent::LockupSlot],
+        "lock-up tick"
+    );
+    s4_override_tick(&mut m, Consent::LockupSlot, &mut node, &sc, &api);
+    let lines = s4_override_panel(&m);
+    eprintln!("PANEL2 {lines:#?}");
+    assert!(
+        lines.iter().any(|l| l.contains("less than --min-lead")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|l| l == "override: --lockup-no-window"),
+        "{lines:?}"
+    );
+    assert_eq!(
+        s4_override_offers(&m, &node),
+        [Consent::LockupSlot, Consent::LockupNoWindow],
+        "window tick"
+    );
+    s4_override_tick(&mut m, Consent::LockupNoWindow, &mut node, &sc, &api);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+}
+
+/// `hot_cold_seed` through Mint (S4-M03, real mr): its flag is on the `mr: `
+/// line, so the tick is offered today, in Guided and Advanced.
+#[test]
+fn s4_override_hot_cold_offered_through_mint() {
+    use refugium_view::create::{Consent, menu::Band as B};
+    for level in [Level::Guided, Level::Advanced] {
+        let (mut m, a, d, _) = hc_model(true, false);
+        m.set_level(level);
+        let e = m.add_refuge(B::Everyday).unwrap();
+        add_path(&mut m, e, &[a], PathKind::Multisig);
+        let q = m.add_refuge(B::Middle).unwrap();
+        add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+        hc_letters(&mut m, a, d, None);
+        let words = hc_words(a, d, None);
+        for (s, sd) in m.seat_seeds().into_iter().enumerate() {
+            let w = words.iter().find(|(x, _)| *x == sd).unwrap().1;
+            m.edit_key(s, menu_records::record(w, s as u32));
+        }
+        m.set_sibling_tick(true);
+        for c in m.first_word_checks() {
+            m.set_first_word_tick(c.letter, true);
+        }
+        let (mut node, sc) = connected(324_700);
+        press(
+            &mut m,
+            &mut node,
+            &sc,
+            &RealApi,
+            NOW,
+            324_700,
+            u64::from(TIP_TIME),
+        );
+        let lines = s4_override_panel(&m);
+        eprintln!("PANEL {level:?} {lines:#?}");
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.starts_with("mr: ") && l.contains("--hot-cold-seed")),
+            "{lines:?}"
+        );
+        assert_eq!(
+            s4_override_offers(&m, &node),
+            [Consent::HotColdSeed],
+            "{level:?}"
+        );
+    }
+}
