@@ -4,9 +4,12 @@
 #
 # Modes:
 #   red         every RED row as printed, against BASE plus the FIX's row blocks (no production
-#               block): each of the seven rows must fail for its stated reason; the eighth row
-#               (Build my own's first-word ticks) passes there, as the base keeps them
-#   proof       BASE plus every block (the FIX built as written): the eight rows pass, each planted
+#               block): each of the eight rows must fail for its stated reason; the ninth row
+#               (Build my own's first-word ticks) passes there, as the base keeps them. The
+#               xr_s7_preset_draft_ticks_stay_with_the_preset row fails there on its earlier
+#               "the Preset tick loads" assertion (the base loses the Preset tick); the leaked tick
+#               it pins is shown by the row at the head before the GREEN change
+#   proof       BASE plus every block (the FIX built as written): the nine rows pass, each planted
 #               mutant makes its row fail, the child-running rows fail when the name they run
 #               is misspelt, the holder text in the spec delta equals the one named constant
 #               (and the spec file's quote, once S2 is in it), then the full CI suite on that tree
@@ -137,6 +140,7 @@ R_B1=xr_s10_red_shapes_unwritable_mint
 R_B2=xr_s10_red_shapes_unwritable_path_line
 R_B3=xr_s10_shapes_write_fails_after_create_leaves_no_file
 R_A5=xr_s7_bmo_first_word_ticks_survive_a_preset_visit
+R_A6=xr_s7_preset_draft_ticks_stay_with_the_preset
 T_A1='seat choices lost'
 T_A2='the Preset entry'"'"'s seat binding changed without the holder choosing it'
 T_A3='a loaded Build my own draft gives the Preset seats letters'
@@ -144,6 +148,7 @@ T_A4O='the Build my own consent is offered on a preset'
 T_A4R='a preset'"'"'s request carries Build my own'"'"'s hot_cold_seed tick'
 T_A1T='the first-word tick was not given back'
 T_A1D='a direct change to another preset emptied the seat choices'
+T_A6='the Preset tick loads'
 T_A5='Build my own'"'"'s first-word ticks were not given back'
 T_B2T='the path line call text stayed after a step change'
 T_B1='a create call was made with no shapes file'
@@ -164,6 +169,9 @@ part_red() {
     && good "RED A $R_A3 shows the rebinding, gate on" || bad "RED A $R_A3 does not show the rebinding"
   nt "$t" red-a4 $R_A4; rc=$?; expect_fail "RED A2 $R_A4" red-a4 "$T_A4O"
   nt "$t" red-a5 $R_A5; rc=$?; expect_pass "RED tree: $R_A5 (the base keeps Build my own's ticks)" red-a5 1
+  nt "$t" red-a6 $R_A6; rc=$?; expect_fail "RED A $R_A6" red-a6 "$T_A6"
+  grep -qF "right: ['F']" "$out/red-a6.txt" && good "RED A $R_A6 shows the lost Preset tick" \
+    || bad "RED A $R_A6 does not show the lost Preset tick"
   nt "$t" red-b1 $R_B1; rc=$?; expect_fail "RED B $R_B1" red-b1 "$T_B1"
   grep -qF 'left: (1, true)' "$out/red-b1.txt" && good "RED B $R_B1 shows one call, a card" \
     || bad "RED B $R_B1 does not show (1, true)"
@@ -207,8 +215,8 @@ PY
 part_proof() {
   echo "== proof: BASE + every block (the FIX as written)"
   local t="$out/proof"; tree "$t" DR
-  nt "$t" green $R_A1 $R_A2 $R_A3 $R_A4 $R_A5 $R_B1 $R_B2 $R_B3; rc=$?
-  expect_pass "GREEN the eight rows" green 8
+  nt "$t" green $R_A1 $R_A2 $R_A3 $R_A4 $R_A5 $R_A6 $R_B1 $R_B2 $R_B3; rc=$?
+  expect_pass "GREEN the nine rows" green 9
   text_check "$t"
   echo "== proof: plants"
   plant "$t" $MOD "$PA1"; nt "$t" pa1 $R_A1 $R_A2 $R_A3; rc=$?

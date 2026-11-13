@@ -1055,11 +1055,9 @@ impl CreateModel {
             // Every key field goes with the switch; the notice is the step 1
             // one when a field held text.
             self.preset_kept = Some((std::mem::take(&mut self.seats), self.first_words.clone()));
-            // Back from a preset: the ticks Build my own kept (`changed` drops
-            // a tick whose letter fills no seat).
-            if let Some(kept) = self.bmo_first_words.take() {
-                self.first_words = kept;
-            }
+            // Back from a preset: the ticks Build my own kept, or none (a
+            // draft keeps one entry's ticks only; S4-1 is for the session).
+            self.first_words = self.bmo_first_words.take().unwrap_or_default();
             let held = self.clear_all_keys();
             self.entry = Entry::BuildMyOwn;
             self.step1_changed();

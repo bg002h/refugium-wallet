@@ -71,7 +71,7 @@ the card takes the next place. It is a radio button of the same group.
 Picking it makes the setup's entry **Build my own**. Picking a preset card makes the
 entry **Preset**, as today. The rail and steps 2 to 10 then follow the entry (S4-2).
 
-A switch between the two entries keeps each entry's inputs separately for the session. A draft saved in Build my own does not keep the Preset seat choices: after loading it, a switch to a preset starts the Preset seat choices empty. (Every draft keeps Build my own's letters.)
+A switch between the two entries keeps each entry's inputs separately for the session. A draft saved in Build my own does not keep the Preset seat choices: after loading it, a switch to a preset starts the Preset seat choices empty, and after loading a draft saved in a preset, a switch to Build my own starts its first-word checks unticked. (Every draft keeps Build my own's letters.)
 It clears every key field, as a step 1 change does today
 (at design/SPEC_ui_refugium_wallet.md:5144 "A change to step 1 (preset or slot table) clears every").
 
