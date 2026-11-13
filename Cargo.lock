@@ -2931,7 +2931,7 @@ dependencies = [
 [[package]]
 name = "mr-codec"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=32dab049e8848c3a4491d651f3758d540012553e#32dab049e8848c3a4491d651f3758d540012553e"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=3815bb4e16cdbb6e662752ce10f711004bf3d417#3815bb4e16cdbb6e662752ce10f711004bf3d417"
 dependencies = [
  "bip39",
  "bitcoin",

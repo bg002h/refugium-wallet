@@ -7217,3 +7217,27 @@ fn xr_s10_shapes_write_fails_after_create_leaves_no_file() {
         "a half-written shapes file was left behind"
     );
 }
+
+/// An Advanced refuge whose Slot table is classic writes `slots classic`, and
+/// mr-codec from 3815bb4e warns on its repeated rows as it does for
+/// `--preset classic`; the pin 32dab049 printed no such warning for a
+/// shapes file.
+#[test]
+fn s4_advanced_classic_refuge_warns_repeated_rows() {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    set_wait(&mut m, p, "1000");
+    letters(&mut m, &[(creator_seed(a), 'B'), (cosigner_seed(b), 'G')]);
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(v, true);
+    let words = [(creator_seed(a), "bacon"), (cosigner_seed(b), "gas")];
+    let (code, err, _) = mr_run(&m, &words, false);
+    assert_eq!(code, 0, "{err}");
+    let w: Vec<&str> = err
+        .lines()
+        .filter(|l| l.starts_with("warning: `slots classic` repeats rows on this template:"))
+        .collect();
+    assert_eq!(w.len(), 1, "{err}");
+}
