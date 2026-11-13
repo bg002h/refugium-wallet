@@ -762,7 +762,7 @@ line reads "pending" until the owning thread files the primary entry.
   §12.2 "Reads" with §12.3 Save and is not listed). Decided by the
   coordinator's decision agent under the D23 autonomy, not by Brian. Rows in
   `crates/refugium-view/tests/send.rs`.
-- STOP 1 (b) (a Balance Refresh ending at item 6 or 7 under the same Watching): the Review and Save are hidden while Send is disabled and shown again after a good Refresh; nothing is dropped. Alternative: B, drop the PSBT whenever Send is disabled. Switch: clear `result` in `refugium_view::send::SendModel` when its gate is off (a `&mut` step from the bridge); row `stop_1_balance_refresh_hides_then_restores` then expects no Review after the good Refresh. **ratified by Brian 2026-10-21 ratification batch (item 31)**.
+- STOP 1 (b) (a Balance Refresh ending at item 6 or 7 under the same Watching): the Review and Save are hidden while Send is disabled and shown again after a good Refresh, unless a Balance read that ended after the Build does not list every output the PSBT spends with 1 or more confirmations (Brian 2026-11-11; architect xr-send-stale-review-s1; rows `stop_1_refresh_from_member_gone_drops_review` and `stop_1_refresh_fewer_outputs_drops_review`); nothing is dropped. Alternative: B, drop the PSBT whenever Send is disabled. Switch: clear `result` in `refugium_view::send::SendModel` when its gate is off (a `&mut` step from the bridge); row `stop_1_balance_refresh_hides_then_restores` then expects no Review after the good Refresh. **ratified by Brian 2026-10-21 ratification batch (item 31)**.
 - STOP 1 (c) ("Build PSBT" pressed again, no field change, ending without a PSBT): rows R10 and R14 (§12.1 E24, E34) and a result the Build cannot use keep the earlier Review and Save under the same Watching, with that row's text beside them until the next Build starts (ruling MR-2's reading; D23-3 STOP 3); R9 (Not built), a change-step state, `isvalid` false and the sum check replace the Review (each says the PSBT's basis changed); E18 drops it (bound). Alternative: A (the implementer's stand-in), every ending replaces the Review; or C, every ending but E18 keeps it. Switch: A, remove the two `keep_beside` calls in `SendModel::finish_build` and invert `stop_1_rebuild_reply_keeps_review`; C, route every non-E18 arm through `keep_beside` and invert `stop_1_rebuild_state_drops_review`. **ratified by Brian 2026-10-21 ratification batch (item 32)**.
 - STOP 2 (the Review's line forms): in §12.3's order, `<address>: <amount> sBTC` per output in the PSBT's order, the change as `<address>: <amount> sBTC (Change, back to this setup)`, then `Fee: <amount> sBTC`, `Inputs: <count>, <sum> sBTC`, the fee warning when it applies, and the "Not signed. …" text last. Alternative: B, a two-column table; or other words from the spec thread. Switch: `output_line`, `fee_line`, `inputs_line` in `refugium_view::send::texts` (and `review_of`'s order); row `stop_2_review_line_forms`. **ratified by Brian 2026-10-21 ratification batch (item 33)**.
 
@@ -5868,10 +5868,17 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## xr-2026-11-11-s8-oq1-stale-review
 - Tier: xhigh whole-code review 2026-11-11 slice 8 (open question OQ-1, ruled)
-- Status: open (ruled; small FIX owed)
+- Status: closed (design/FIX_xr_send_stale_review.md, GREEN `<sha>`; the fewer-outputs case ruled by architect xr-send-stale-review-s1 and built in the same FIX)
 - Owning phase: a small FIX after FIX-rw-1 (the same `send/` code)
 - Source: refugium-coordinator `coordinator/agent-reports/xr-grade-rw.md` (section 3b question 5); the owner answered yes on 2026-11-11
 - Owed: after Build, when a good Balance Refresh shows the From member with no confirmed output left (spent elsewhere), the Review and "Save unsigned PSBT…" go. STOP 1(b) ("a good Refresh shows them again") gains "unless the From member has no confirmed output left", with one `stop_1_*` row. Today the holder can save a PSBT that cannot be broadcast (no funds lost).
+
+## xr-send-stale-review-r1-m3
+- Tier: FIX_xr_send_stale_review Opus review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-fix-xr-send-stale-review-r1.md` (M-3)
+- Owed: no row pins a Text or Change result (`Shows::Text`, `Shows::Change`) after a gone read; code-read only (the arm for those results is unchanged and names no output).
 
 ## xr-create-fields-wd-m1
 - Tier: whole-diff review of rw#109 (Create's fields follow the model) (Minor, unfixed)

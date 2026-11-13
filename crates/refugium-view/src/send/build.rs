@@ -49,6 +49,8 @@ pub struct BuildCall {
     /// Fee rate in thousandths of a sat/vB.
     pub(crate) fee: u64,
     pub(crate) stamp: WatchStamp,
+    /// Balance's read count when "Build PSBT" was pressed.
+    pub(crate) read: u64,
 }
 
 impl BuildCall {
@@ -84,6 +86,9 @@ pub(crate) struct Built {
     pub(crate) fee: u64,
     pub(crate) inputs: usize,
     pub(crate) inputs_sum: u64,
+    /// The outputs it spends, as (txid, vout): every one Build gave
+    /// `walletcreatefundedpsbt` (with `add_inputs` false Core spends each).
+    pub(crate) spent: Vec<(String, u64)>,
 }
 
 /// How a Build ended.
@@ -119,6 +124,8 @@ pub struct BuildDone {
     /// `getaddressinfo`'s `ismine`, when the Build got that far.
     pub(crate) ismine: Option<bool>,
     pub(crate) stamp: WatchStamp,
+    /// [`BuildCall`]'s `read`.
+    pub(crate) read: u64,
 }
 
 enum Stop {
@@ -384,6 +391,7 @@ fn calls(
         fee,
         inputs,
         inputs_sum,
+        spent: mine.iter().map(|o| (o.txid.clone(), o.vout)).collect(),
     }))
 }
 
@@ -407,6 +415,7 @@ pub fn run_build(
     };
     BuildDone {
         stamp: call.stamp,
+        read: call.read,
         ticket: call.ticket,
         end,
         outcome,

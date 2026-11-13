@@ -135,7 +135,7 @@ pub struct ReceiveView {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Read {
     /// The sums shown, and the read they came from (Send's From, MD24-10).
-    Counted(Sums, read::Counted),
+    Counted(Sums, Box<read::Counted>),
     Scanning(u32),
     Failed(String),
 }
@@ -162,6 +162,9 @@ struct RecvAt {
 #[derive(Debug, Default)]
 pub struct BalanceModel {
     read: Option<ReadAt>,
+    /// How many reads ended with a result this session (a Build records
+    /// the count it started at).
+    reads: u64,
     recv: Option<RecvAt>,
 }
 
@@ -326,12 +329,18 @@ impl BalanceModel {
                     return;
                 }
             },
-            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(&c, at), c),
+            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(&c, at), Box::new(c)),
             (read::Outcome::Scanning(p), None) => Read::Scanning(p),
             (read::Outcome::Unreadable(m), None) => Read::Failed(read::unreadable_text(m)),
             (read::Outcome::Ended, None) => return,
         };
+        self.reads += 1;
         self.read = Some(ReadAt { stamp, read });
+    }
+
+    /// How many reads ended with a result this session.
+    pub(crate) fn reads(&self) -> u64 {
+        self.reads
     }
 
     /// Open Balance, or press its Refresh, and run the read on this thread.
@@ -361,7 +370,7 @@ impl BalanceModel {
             return None;
         }
         match self.read_now(restore.watch_stamp(node)) {
-            Some(Read::Counted(_, c)) => Some(c),
+            Some(Read::Counted(_, c)) => Some(c.as_ref()),
             _ => None,
         }
     }

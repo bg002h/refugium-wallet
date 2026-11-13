@@ -11,6 +11,13 @@
 //! Build's result is shown only while
 //! the latest run's Watching it was built under stands (rows E1, E8, E18,
 //! E25 and a new run drop it), and a later Build's own result replaces it.
+//! STOP 1 (b) (a good Balance Refresh shows a hidden Review again) has one
+//! exception (Brian 2026-11-11, architect xr-send-stale-review-s1): while a
+//! Balance read that ended after the Build does not list, with 1 or more
+//! confirmations, every output the PSBT spends, the Review, "Save unsigned
+//! PSBT…" and the PSBT are not shown or held out and the coins-gone line is
+//! shown; nothing is dropped, so a later good Refresh that lists them all
+//! again shows them again.
 
 mod amounts;
 mod build;
@@ -144,6 +151,8 @@ enum Shows {
         /// shown beside the kept Review until the next Build starts (D23-7
         /// STOP 1 (c), ratified, Brian 2026-10-21 ratification batch).
         failed: Vec<String>,
+        /// Balance's read count when its Build started.
+        read: u64,
     },
     Text(Vec<String>),
     Change {
@@ -305,6 +314,32 @@ impl SendModel {
         parse_fee(self.fee.text()).filter(|v| (FEE_MIN..=FEE_MAX).contains(v))
     }
 
+    /// The PSBT's coins are gone: the From member is not chosen (not
+    /// listed), or a Balance read that ended after its Build (`read` is the
+    /// count it started at) does not list, with 1 or more confirmations,
+    /// every output it spends.
+    fn coins_gone(
+        &self,
+        built: &build::Built,
+        read: u64,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> bool {
+        if self.chosen(&self.listed(balance, restore, node)).is_none() {
+            return true;
+        }
+        if balance.reads() == read {
+            return false;
+        }
+        balance.latest_counted(restore, node).is_some_and(|c| {
+            built
+                .spent
+                .iter()
+                .any(|p| !c.confirmed_outpoints.contains(p))
+        })
+    }
+
     fn shown_result(&self, restore: &RestoreModel, node: &Node) -> Option<&Latest> {
         let stamp = restore.watch_stamp(node);
         self.result.as_ref().filter(|r| Some(r.stamp) == stamp)
@@ -429,8 +464,18 @@ impl SendModel {
             match &r.shows {
                 Shows::Built {
                     built,
+                    read,
+                    failed,
+                    ..
+                } if self.coins_gone(built, *read, balance, restore, node) => {
+                    v.result = vec![COINS_GONE_TEXT.to_owned()];
+                    v.result.extend(failed.iter().cloned());
+                }
+                Shows::Built {
+                    built,
                     saved,
                     failed,
+                    ..
                 } => {
                     v.result = failed.clone();
                     v.review = Some(review_of(built, &r.any_time));
@@ -615,6 +660,7 @@ impl SendModel {
             amount,
             fee,
             stamp,
+            read: balance.reads(),
         })
     }
 
@@ -634,6 +680,7 @@ impl SendModel {
             outcome,
             ismine,
             stamp,
+            read,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
@@ -660,6 +707,7 @@ impl SendModel {
                 built,
                 saved: None,
                 failed: Vec::new(),
+                read,
             },
             (build::Outcome::PayToInvalid, None) => {
                 self.pay_to_invalid = true;
@@ -747,7 +795,11 @@ impl SendModel {
             return None;
         }
         match &self.shown_result(restore, node)?.shows {
-            Shows::Built { built, .. } => Some(&built.psbt),
+            Shows::Built { built, read, .. }
+                if !self.coins_gone(built, *read, balance, restore, node) =>
+            {
+                Some(&built.psbt)
+            }
             _ => None,
         }
     }

@@ -49,6 +49,11 @@ pub const FEE_WARNING_TEXT: &str = "The fee is more than a tenth of the amount."
 pub const SAME_COINS_TEXT: &str =
     "Building another PSBT may spend the same coins; only one of them can confirm.";
 
+/// In place of a Review whose coins Balance's latest read no longer shows
+/// as confirmed (architect xr-send-stale-review-s1).
+pub const COINS_GONE_TEXT: &str = "Balance's latest read no longer shows every coin this PSBT \
+spends as confirmed, so this PSBT, and any copy saved, may not be accepted. Build a new one.";
+
 /// Amount's refusal text, `sum` in satoshis (From's confirmed sum, or the
 /// sum Build's `listunspent` found).
 pub fn amount_refused(sum: u64) -> String {
