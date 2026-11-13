@@ -5953,3 +5953,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-entry-s1.md` (N-1)
 - Owed: `crates/refugium-view/src/create/mod.rs:796` and `:3262`: with the model alone, after a repaired temp folder and a successful Mint, `path_line` still reads "... so mr was not asked and nothing was minted ..." until the next path call (`path_text` is cleared only by `changed(true)` and `finish_path_call`). mr-gui's node-change path call (`crates/mr-gui/src/create_round.rs:566-575`) clears it on screen, so nothing wrong is shown, but no row pins that. Fix: clear `path_text` in `take_result` (`mod.rs:3584`) when a Mint gives a result, or add a row on the mr-gui side.
+
+## xr-create-entry-s2-n1
+
+- Tier: whole-diff review s2 of rw#111 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-entry-s2.md` (N-1)
+- Owed: Section 7 prints sed lines for PN1, PN3, PM2 but not PN2 (it is only in the gate script); a reader reproducing the "four more plants" by hand cannot. Fix wording: add to the code block `sed -i '/Back from Build my own: the Preset seats it kept/,/self\.preset = Some(p);/ s/if self\.entry == Entry::BuildMyOwn {/if true {/' crates/refugium-view/src/create/mod.rs` (the gate's PN2 program; ran `ok` in the gate).
+
+## xr-create-entry-s2-n2
+
+- Tier: whole-diff review s2 of rw#111 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-create-entry-s2.md` (N-2)
+- Owed: Gate default BASE is 569889ab while the head's base is b45fdf86 (merge); the blocks apply to both (checked: identical crates/), so the printed command still works. Informational.
+
+## xr-create-entry-fold-s1-m1
+
+- Tier: scoped review of the s1 fold of rw#111 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-xr-create-entry-fold-s1-scoped.md` (M-1)
+- Owed: (stale expected output, design/FIX_xr_create_entry_shapes.md:863-864): section 9 still says "`red`: the seven rows each fail ... and the eighth passes", "`ok   GREEN the eight rows: 8 passed`" and "nextest `1057 tests run: 1057 passed (5 slow), 16 skipped`". The gate prints `GREEN the nine rows: 9 passed`; the proof tree ran `1058 tests run: 1058 passed (3 slow), 16 skipped`. Fix: L863 "the eight rows each fail for the reason in section 7, and the ninth passes"; L864 "`ok   GREEN the nine rows: 9 passed`" and "`1058 tests run: 1058 passed (3 slow), 16 skipped`". The commands as printed pass; only the expected text is wrong.
+
+## xr-create-entry-fold-s1-m2
+
+- Tier: scoped review of the s1 fold of rw#111 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-xr-create-entry-fold-s1-scoped.md` (M-2)
+- Owed: (no gate plant for the new line): no proof-stage plant reverts the `unwrap_or_default` line, so the gate's own stages never show the leaked-tick assertion (L679) fail; the red stage sees only the earlier assertion. The mutation gate (22 caught) covers the line, and by hand, reverting it makes the row fail at L679 with `left: ['F']`, `right: []`. Fix: add a plant PA3 with sed `s/self\.first_words = self\.bmo_first_words\.take()\.unwrap_or_default();/if let Some(kept) = self.bmo_first_words.take() { self.first_words = kept; }/` (the same revert I applied) and `expect_fail "A: Preset ticks leak into Build my own" pa3 'a Preset first-word tick shows in Build my own after a load'` on `$R_A6`.
+
+## xr-create-entry-fold-s1-m3
+
+- Tier: scoped review of the s1 fold of rw#111 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-xr-create-entry-fold-s1-scoped.md` (M-3)
+- Owed: (approval wording, FIX L25 and L872): s1's N-2 gave "The text is approved by Brian (coordinator ruling)."; the fold wrote "approved by Brian (2026-11-12)", a date nothing in this scope records. Fix: use "(coordinator ruling)" in both places.
+
+## xr-create-entry-fold-s1-n1
+
+- Tier: scoped review of the s1 fold of rw#111 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: xr-2026-11-11 rw minors batch
+- Source: refugium-coordinator `coordinator/agent-reports/review-xr-create-entry-fold-s1-scoped.md` (N-1)
+- Owed: the gate header (L8-10) says the leaked tick is "shown by the row at the head before the GREEN change"; that holds only for the RED commit 4053195, not for any gate stage (same root as M-2).
