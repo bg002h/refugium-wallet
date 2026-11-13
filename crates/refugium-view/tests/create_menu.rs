@@ -505,6 +505,250 @@ fn s4p_entry_and_step1_rules() {
     assert!(bar.primary.unwrap().enabled);
 }
 
+// ---- xr-2026-11-11 slice 7, I-1 and M-2: each entry keeps its own inputs (S4-1) ----------
+
+/// 2of3-heir, Guided: Ann (Creator, B), Cid (Co-signer, F), Dee (Co-signer, G),
+/// Ben (Heir, P); seats chosen B, F, G, P.
+fn xr_s7_preset_setup() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("2of3-heir"));
+    let ann = m.participants()[0];
+    m.set_name(ann, "Ann");
+    m.toggle_kit_letter(ann, Role::Creator, 'B');
+    for (name, role, l) in [
+        ("Cid", Role::Cosigner, 'F'),
+        ("Dee", Role::Cosigner, 'G'),
+        ("Ben", Role::Heir, 'P'),
+    ] {
+        let r = m.add_participant();
+        assert!(m.tick_row_role(r, role, true));
+        m.set_name(r, name);
+        m.toggle_kit_letter(r, role, l);
+    }
+    for (s, l) in ['B', 'F', 'G', 'P'].into_iter().enumerate() {
+        assert!(m.choose_seat_seed(s, l));
+    }
+    assert!(m.step2_gate().enabled, "{:?}", m.step2_gate());
+    m.set_first_word_tick('F', true);
+    assert_eq!(xr_s7_ticked(&m), ['F']);
+    m
+}
+
+/// The letters whose first-word check is ticked.
+fn xr_s7_ticked(m: &CreateModel) -> Vec<char> {
+    m.first_word_checks()
+        .into_iter()
+        .filter(|c| c.ticked)
+        .map(|c| c.letter)
+        .collect()
+}
+
+/// Build my own's example Vault (Multisig, Emergency key, Primary heir,
+/// Secondary heir) with the letters B, F, P, G: the Preset seats' letters in
+/// another order.
+fn xr_s7_bmo_vault(m: &mut CreateModel) {
+    m.set_now(NOW);
+    let a = m.people()[0];
+    let b = m.add_person();
+    m.tick_role(b, Role::Heir, true);
+    let c = m.add_person();
+    m.tick_role(c, Role::Heir, true);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(m, vault, &[a], PathKind::Multisig);
+    add_path(m, vault, &[a], PathKind::Emergency);
+    add_path(m, vault, &[b], PathKind::PrimaryHeir);
+    add_path(m, vault, &[c], PathKind::SecondaryHeir);
+    letters(
+        m,
+        &[
+            (creator_seed(a), 'B'),
+            (emerg(a), 'F'),
+            (heir_seed(b), 'P'),
+            (heir_seed(c), 'G'),
+        ],
+    );
+}
+
+/// Only opening Build my own and coming back.
+#[test]
+fn xr_s7_entry_round_trip_keeps_seat_choices() {
+    let mut m = xr_s7_preset_setup();
+    assert_eq!(m.mint_request(G4_TIP).seat_map.as_deref(), Some("B,F,G,P"));
+    assert!(m.choose_build_my_own());
+    assert!(m.choose_preset("2of3-heir"));
+    let seats: Vec<Option<char>> = (0..4).map(|s| m.seat_letter(s)).collect();
+    assert_eq!(
+        seats,
+        [Some('B'), Some('F'), Some('G'), Some('P')],
+        "seat choices lost"
+    );
+    assert_eq!(
+        xr_s7_ticked(&m),
+        ['F'],
+        "the first-word tick was not given back"
+    );
+    // A change straight to another preset is no round trip: the seats keep
+    // what they kept on the base.
+    let mut m = xr_s7_preset_setup();
+    assert!(m.choose_preset("owner-heir"));
+    assert_eq!(
+        m.seat_letter(0),
+        Some('B'),
+        "a direct change to another preset emptied the seat choices"
+    );
+}
+
+/// Build my own's first-word ticks, across a switch to a preset and back.
+#[test]
+fn xr_s7_bmo_first_word_ticks_survive_a_preset_visit() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    xr_s7_bmo_vault(&mut m);
+    m.set_first_word_tick('B', true);
+    m.set_first_word_tick('P', true);
+    assert_eq!(xr_s7_ticked(&m), ['B', 'P']);
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_build_my_own());
+    assert_eq!(
+        xr_s7_ticked(&m),
+        ['B', 'P'],
+        "Build my own's first-word ticks were not given back"
+    );
+}
+
+/// Build my own's example Vault with its own letters, then back to the preset.
+#[test]
+fn xr_s7_entry_switch_does_not_rebind_seats() {
+    let mut m = xr_s7_preset_setup();
+    assert!(m.choose_build_my_own());
+    xr_s7_bmo_vault(&mut m);
+    // Back to the preset the holder set up.
+    assert!(m.choose_preset("2of3-heir"));
+    println!("gate after return: {:?}", m.step2_gate());
+    println!(
+        "seat_map after return: {:?}",
+        m.mint_request(G4_TIP).seat_map
+    );
+    assert_eq!(
+        m.mint_request(G4_TIP).seat_map.as_deref(),
+        Some("B,F,G,P"),
+        "the Preset entry's seat binding changed without the holder choosing it"
+    );
+}
+
+/// Build my own's example Vault saved as a draft and loaded into the same
+/// model, then back to the preset: the Preset seats start empty and step 2
+/// asks again (S4-1, ruling s7 OQ-1), never Build my own's letters in Build
+/// my own's order, nor the seats the session kept before the load.
+#[test]
+fn xr_grade_draft_in_bmo_does_not_rebind_preset_seats() {
+    let mut m = xr_s7_preset_setup();
+    assert!(m.choose_build_my_own());
+    xr_s7_bmo_vault(&mut m);
+    let draft = m.to_draft();
+    assert!(m.from_draft(&draft), "the draft loads");
+    assert!(m.choose_preset("2of3-heir"));
+    let seats: Vec<Option<char>> = (0..4).map(|s| m.seat_letter(s)).collect();
+    let map = m.mint_request(G4_TIP).seat_map.clone();
+    let gate = m.step2_gate();
+    println!("after load and return: seat_map {map:?}, step 2 gate {gate:?}");
+    assert_eq!(
+        seats, [None; 4],
+        "a loaded Build my own draft gives the Preset seats letters: seat_map {map:?}, step 2 gate {gate:?}"
+    );
+    assert!(!gate.enabled);
+    assert_eq!(
+        gate.reason.as_deref(),
+        Some("Choose the seed for Key 1 of 3.")
+    );
+}
+
+/// A draft saved in a preset, loaded, then Build my own: its first-word
+/// checks start unticked, never the Preset ticks (S4-1).
+#[test]
+fn xr_s7_preset_draft_ticks_stay_with_the_preset() {
+    let mut m = xr_s7_preset_setup();
+    assert!(m.choose_build_my_own());
+    xr_s7_bmo_vault(&mut m);
+    assert!(xr_s7_ticked(&m).is_empty());
+    assert!(m.choose_preset("2of3-heir"));
+    let draft = m.to_draft();
+    assert!(m.from_draft(&draft), "the draft loads");
+    assert_eq!(xr_s7_ticked(&m), ['F'], "the Preset tick loads");
+    assert!(m.choose_build_my_own());
+    assert_eq!(
+        xr_s7_ticked(&m),
+        Vec::<char>::new(),
+        "a Preset first-word tick shows in Build my own after a load"
+    );
+    assert!(m.choose_preset("2of3-heir"));
+    assert_eq!(
+        xr_s7_ticked(&m),
+        ['F'],
+        "the Preset tick was not given back"
+    );
+}
+
+/// Build my own's fifth consent (`hot_cold_seed`) is offered and sent in
+/// Build my own only (UI §8.3 "Fields left at their default"): a refusal
+/// that named it, and its tick, stay with Build my own.
+#[test]
+fn xr_s7_hot_cold_consent_leaks_into_preset() {
+    use refugium_view::create::Consent;
+    // Named by a refusal in Build my own, then a preset in Guided.
+    let (mut node, _sc) = connected(324_700);
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.note_refusal(
+        &["mr: a constructed refusal naming --hot-cold-seed".to_owned()],
+        G4_TIP,
+    );
+    assert!(m.choose_preset("owner-heir"));
+    let offered: Vec<Consent> = m
+        .consent_offers(&node)
+        .into_iter()
+        .map(|o| o.consent)
+        .collect();
+    println!("Preset entry, Guided, offers: {offered:?}");
+    assert_eq!(
+        offered,
+        [],
+        "the Build my own consent is offered on a preset"
+    );
+    // Ticked in Build my own, then a preset: not offered, not sent.
+    let mut m = example().m;
+    ready(&mut m);
+    m.note_refusal(
+        &["mr: a constructed refusal naming --hot-cold-seed".to_owned()],
+        G4_TIP,
+    );
+    assert!(matches!(
+        m.begin_consent(Consent::HotColdSeed, &mut node),
+        Ok(Some(_))
+    ));
+    assert!(m.consent_ticked(Consent::HotColdSeed));
+    assert!(m.choose_preset("owner-heir"));
+    let offered: Vec<Consent> = m
+        .consent_offers(&node)
+        .into_iter()
+        .map(|o| o.consent)
+        .collect();
+    let sent = m.mint_request(G4_TIP).hot_cold_seed;
+    println!("Preset entry after a tick: offers {offered:?}, request hot_cold_seed {sent}");
+    assert_eq!(
+        offered,
+        [],
+        "the ticked Build my own consent is offered on a preset"
+    );
+    assert!(
+        !sent,
+        "a preset's request carries Build my own's hot_cold_seed tick"
+    );
+    // Back in Build my own the tick is as left.
+    assert!(m.choose_build_my_own());
+    assert!(m.consent_ticked(Consent::HotColdSeed));
+}
+
 // ---- G3a: refuge containers and names (S4-4) -----------------------------------
 
 use refugium_view::create::menu::Band;
@@ -6823,5 +7067,153 @@ fn s6_creator_only_kit_save_holds_extra_plates() {
             .notes
             .iter()
             .any(|l| l.starts_with("extra ") || l.starts_with("for seed "))
+    );
+}
+
+// ---- xr-2026-11-11 slice 10, I-1: the shapes file cannot be written -------------
+
+/// Runs test `name` of this binary again, in a child whose temporary folder
+/// (`TMPDIR`; `TMP` and `TEMP` on Windows) names a directory that does not
+/// exist. True in the parent, once the child has passed; false in the child.
+fn in_child_without_temp_dir(name: &str) -> bool {
+    if std::env::var_os("XR_S10_NO_TEMP_DIR").is_some() {
+        assert!(
+            !std::env::temp_dir().exists(),
+            "the child's temp dir exists"
+        );
+        return false;
+    }
+    let missing = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("xr-s10-no-such-dir");
+    assert!(!missing.exists());
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env("TMPDIR", &missing)
+        .env("TMP", &missing)
+        .env("TEMP", &missing)
+        .env("XR_S10_NO_TEMP_DIR", "1")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{name} without a temp dir:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains(" 1 passed;"),
+        "{name}: the child ran no test"
+    );
+    true
+}
+
+/// Mint: no `api::create` call without the shapes file, and a text of the wallet's.
+#[test]
+fn xr_s10_red_shapes_unwritable_mint() {
+    if in_child_without_temp_dir("xr_s10_red_shapes_unwritable_mint") {
+        return;
+    }
+    let mut m = example().m;
+    ready(&mut m);
+    let api = Rec::with(Fake::Card);
+    let (mut node, sc) = connected(324_700);
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    assert_eq!(
+        (api.calls(), m.minted().is_some()),
+        (0, false),
+        "a create call was made with no shapes file: job text {:?}",
+        m.job_text()
+    );
+    let text = m.job_text().expect("the wallet says why");
+    assert!(text.contains("temporary folder"), "{text}");
+}
+
+/// The keys step's path line: the wallet's text, not mr's "create needs a template".
+#[test]
+fn xr_s10_red_shapes_unwritable_path_line() {
+    if in_child_without_temp_dir("xr_s10_red_shapes_unwritable_path_line") {
+        return;
+    }
+    let (node, _sc) = connected(324_700);
+    let mut m = example().m;
+    assert!(big(
+        || m.open_seat_step(&node, &refugium_view::create::RealApi)
+    ));
+    let line = m.path_line(&node);
+    let shown = format!("{line:?}");
+    assert!(
+        !shown.contains("create needs a template"),
+        "the path line blames a missing template: {shown}"
+    );
+    let PathLine::Waiting(text) = line else {
+        panic!("{shown}");
+    };
+    assert!(text.contains("temporary folder"), "{text}");
+    // A change at step 1 or 2 takes the text away: the call is made again later.
+    m.add_person();
+    let after = format!("{:?}", m.path_line(&node));
+    assert!(
+        !after.contains("temporary folder"),
+        "the path line call text stayed after a step change: {after}"
+    );
+}
+
+/// s10 N-1: a shapes file whose write fails after the file is made is removed,
+/// not left half-written. The row runs itself again in a child whose temporary
+/// folder is a new empty directory and whose file size limit is 0 (`ulimit -f
+/// 0`, with SIGXFSZ ignored): the file is made, and its first write fails.
+#[cfg(unix)]
+#[test]
+fn xr_s10_shapes_write_fails_after_create_leaves_no_file() {
+    const NAME: &str = "xr_s10_shapes_write_fails_after_create_leaves_no_file";
+    if std::env::var_os("XR_S10_NO_FILE_ROOM").is_some() {
+        let req = example().m.path_request(G4_TIP);
+        assert_eq!(
+            req.shapes, None,
+            "a shapes file was named though its write failed"
+        );
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("xr-s10-no-file-room-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = std::process::Command::new("/bin/sh")
+        .args([
+            "-c",
+            "trap '' XFSZ; ulimit -f 0 && exec \"$0\" --exact \"$1\" --nocapture",
+        ])
+        .arg(std::env::current_exe().unwrap())
+        .arg(NAME)
+        .env("TMPDIR", &dir)
+        .env("XR_S10_NO_FILE_ROOM", "1")
+        .output()
+        .unwrap();
+    let left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        out.status.success(),
+        "{NAME} with no room for a file:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains(" 1 passed;"),
+        "{NAME}: the child ran no test"
+    );
+    assert_eq!(
+        left,
+        Vec::<String>::new(),
+        "a half-written shapes file was left behind"
     );
 }

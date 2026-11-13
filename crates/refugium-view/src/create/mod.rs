@@ -619,6 +619,9 @@ pub struct CreateModel {
     key_ids: Vec<(menu::seeds::SeedId, Option<char>)>,
     current: u8,
     path: Option<run::Called>,
+    /// A path line call that was not made, with its text (Build my own: the
+    /// shapes file could not be written).
+    path_text: Option<String>,
     /// Moves on every change to steps 1 to 3 and on a dropped consent; a
     /// call made before a change gives no result (STOP 8's defence for a
     /// Mint).
@@ -640,6 +643,12 @@ pub struct CreateModel {
     mints_minted: u64,
     /// The Mints that gave a card other than the one kept (SL-11's setup key).
     cards_minted: u64,
+    /// The Preset entry's seat letters and first-word ticks while Build my own
+    /// is the entry (S4-1: each entry's inputs are kept separately).
+    preset_kept: Option<(Vec<Option<char>>, BTreeSet<char>)>,
+    /// Build my own's first-word ticks while a preset is the entry (the same
+    /// rule, the other way round).
+    bmo_first_words: Option<BTreeSet<char>>,
 }
 
 impl Default for CreateModel {
@@ -734,6 +743,7 @@ impl CreateModel {
             keys: Vec::new(),
             current: 1,
             path: None,
+            path_text: None,
             generation: 0,
             path_generation: 0,
             consents: [false; 5],
@@ -747,6 +757,8 @@ impl CreateModel {
             open_details: BTreeSet::new(),
             mints_minted: 0,
             cards_minted: 0,
+            preset_kept: None,
+            bmo_first_words: None,
         }
     }
 
@@ -781,6 +793,7 @@ impl CreateModel {
         if paths {
             self.path_generation += 1;
             self.path = None;
+            self.path_text = None;
         }
         self.clear_card();
         self.sanitize_picker();
@@ -1041,6 +1054,10 @@ impl CreateModel {
         if self.entry != Entry::BuildMyOwn {
             // Every key field goes with the switch; the notice is the step 1
             // one when a field held text.
+            self.preset_kept = Some((std::mem::take(&mut self.seats), self.first_words.clone()));
+            // Back from a preset: the ticks Build my own kept, or none (a
+            // draft keeps one entry's ticks only; S4-1 is for the session).
+            self.first_words = self.bmo_first_words.take().unwrap_or_default();
             let held = self.clear_all_keys();
             self.entry = Entry::BuildMyOwn;
             self.step1_changed();
@@ -2066,6 +2083,14 @@ impl CreateModel {
             return false;
         };
         if self.preset != Some(p) || self.entry != Entry::Preset {
+            // Back from Build my own: the Preset seats it kept, or none (a
+            // draft keeps one entry's seats only; S4-1 is for the session).
+            if self.entry == Entry::BuildMyOwn {
+                self.bmo_first_words = Some(std::mem::take(&mut self.first_words));
+                let (seats, ticks) = self.preset_kept.take().unwrap_or_default();
+                self.seats = seats;
+                self.first_words = ticks;
+            }
             self.preset = Some(p);
             self.entry = Entry::Preset;
             self.step1_changed();
@@ -2920,7 +2945,12 @@ impl CreateModel {
             seat_map,
             heir_card,
             keys: self.keys_values(),
-            consents: self.consents,
+            // Build my own's `hot_cold_seed` tick stays with that entry.
+            consents: {
+                let mut c = self.consents;
+                c[Consent::HotColdSeed.index()] = false;
+                c
+            },
             creator_letters: None,
             shapes: None,
         }
@@ -3231,7 +3261,8 @@ impl CreateModel {
     /// 1 or 2 is dropped (the next opening calls again).
     pub fn finish_path_call(&mut self, done: PathDone) {
         if done.generation == self.path_generation {
-            self.path = Some(done.result);
+            self.path = done.result;
+            self.path_text = done.refusal;
         }
     }
 
@@ -3282,6 +3313,9 @@ impl CreateModel {
         }
         if node.state() != &NodeState::Synced {
             return PathLine::Waiting(path_waits(node.state().name()));
+        }
+        if let Some(t) = &self.path_text {
+            return PathLine::Waiting(t.clone());
         }
         let Some(r) = &self.path else {
             return PathLine::Waiting(path_waits(node.state().name()));
@@ -3712,6 +3746,9 @@ impl CreateModel {
         Consent::EVERY
             .into_iter()
             .filter(|c| self.level == Level::Advanced || *c == Consent::HotColdSeed)
+            // `hot_cold_seed` is Build my own's (UI §8.3 "Fields left at
+            // their default"): a preset neither offers nor sends it.
+            .filter(|c| *c != Consent::HotColdSeed || self.entry == Entry::BuildMyOwn)
             .filter(|c| self.named[c.index()] || self.consents[c.index()])
             .map(|c| ConsentOffer {
                 consent: c,
