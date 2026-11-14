@@ -324,12 +324,19 @@ fn length_rule_counts_scalar_values_not_utf16_units_or_graphemes() {
     PlatformClipboard.set_text(&"\u{1F600}".repeat(4_096));
     paste(w.window());
     assert_eq!(w.get_field_text().chars().count(), 4_096);
-    assert!(!has_label(&w, LINE_TEXT), "4,096 emoji are within the limit");
+    assert!(
+        !has_label(&w, LINE_TEXT),
+        "4,096 emoji are within the limit"
+    );
     // 2,049 letters each with a combining mark: 2,049 graphemes but 4,098
     // scalar values: refused and cleared.
     let w = parts_window();
     PlatformClipboard.set_text(&"e\u{301}".repeat(2_049));
     paste(w.window());
-    assert_eq!(w.get_field_text(), "", "4,098 scalar values are over the limit");
+    assert_eq!(
+        w.get_field_text(),
+        "",
+        "4,098 scalar values are over the limit"
+    );
     assert!(has_label(&w, LINE_TEXT));
 }
