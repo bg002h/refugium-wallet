@@ -50,20 +50,33 @@ fn core_bin() -> Option<PathBuf> {
 impl Regtest {
     fn start(name: &str) -> Option<Regtest> {
         let bin = core_bin()?;
-        let datadir = support::dir(&format!("regtest-{name}"));
-        let mut r = Regtest {
-            bin,
-            datadir,
-            rpc_port: free_port(),
-            p2p_port: free_port(),
-            child: None,
-        };
-        r.launch();
-        Some(r)
+        // `free_port` frees its port before bitcoind binds it, so a parallel row
+        // can take the same one: then this bitcoind exits at start, and the
+        // next try takes fresh ports.
+        for _ in 0..5 {
+            let datadir = support::dir(&format!("regtest-{name}"));
+            let mut r = Regtest {
+                bin: bin.clone(),
+                datadir,
+                rpc_port: free_port(),
+                p2p_port: free_port(),
+                child: None,
+            };
+            if r.try_launch() {
+                return Some(r);
+            }
+        }
+        panic!("bitcoind exited at start on 5 tries (its ports taken?)");
     }
 
     fn launch(&mut self) {
-        let child = Command::new(self.bin.join("bitcoind"))
+        assert!(self.try_launch(), "bitcoind exited at start");
+    }
+
+    /// Start bitcoind; `false` if it exits before it writes its cookie (it
+    /// writes the cookie only after it has bound its RPC port).
+    fn try_launch(&mut self) -> bool {
+        let mut child = Command::new(self.bin.join("bitcoind"))
             .arg("-regtest")
             .arg(format!("-datadir={}", self.datadir.display()))
             .arg(format!("-rpcport={}", self.rpc_port))
@@ -73,8 +86,17 @@ impl Regtest {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
+        let until = Instant::now() + Duration::from_secs(60);
+        while !self.cookie().exists() {
+            if child.try_wait().unwrap().is_some() {
+                return false;
+            }
+            assert!(Instant::now() < until, "bitcoind wrote no cookie in 60 s");
+            std::thread::sleep(Duration::from_millis(20));
+        }
         self.child = Some(child);
         self.cli(&["-rpcwait", "-rpcwaittimeout=60", "getblockcount"]);
+        true
     }
 
     fn cookie(&self) -> PathBuf {
