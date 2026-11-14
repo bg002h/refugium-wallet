@@ -45,6 +45,8 @@ export global RoundBridge {
     // each class's limit). Rust also clears the clipboard after a paste the
     // seed rule refused.
     callback guard(string, int) -> FieldEdit;
+    // The length rule alone (100 characters), on a password field's whole text.
+    callback guard-secret(string) -> FieldEdit;
     // "Copy all": put this text on the clipboard.
     callback copy(string);
     // Receive's "Copy" (§8 step 9's clipboard rule): put this text on the

@@ -2213,18 +2213,18 @@ The field was cleared; nothing of it was kept.";
 /// 100 characters are kept (also 100 two-byte ones), 101 are refused,
 /// cleared, and the rule's text is shown.
 fn password_takes_100(app: &AppWindow, label: &str, held: impl Fn() -> String) {
+    // A refusal under an earlier field stays shown: count the text.
+    let shown = || ElementHandle::find_by_accessible_label(app, PW_LONG_TEXT).count();
+    let before = shown();
     field(app, label).set_accessible_value("a".repeat(100));
     assert_eq!(held().chars().count(), 100, "{label}: 100 characters kept");
-    assert!(!has_label(app, PW_LONG_TEXT), "{label}: no refusal at 100");
+    assert_eq!(shown(), before, "{label}: no refusal at 100");
     field(app, label).set_accessible_value("é".repeat(100));
     assert_eq!(held(), "é".repeat(100), "{label}: 100 x é kept (not bytes)");
-    assert!(
-        !has_label(app, PW_LONG_TEXT),
-        "{label}: no refusal at 100 é"
-    );
+    assert_eq!(shown(), before, "{label}: no refusal at 100 é");
     field(app, label).set_accessible_value("a".repeat(101));
     assert_eq!(held(), "", "{label}: 101 characters cleared");
-    assert!(has_label(app, PW_LONG_TEXT), "{label}: the rule's text");
+    assert_eq!(shown(), before + 1, "{label}: the rule's text is shown");
 }
 
 #[test]

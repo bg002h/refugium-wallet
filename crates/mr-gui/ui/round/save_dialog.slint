@@ -4,7 +4,7 @@
 // refugium-view's `saveload` model (src/save_load.rs sets this bridge).
 import { Theme } from "../theme.slint";
 import { FocusRing, IceButton } from "../widgets.slint";
-import { GuardedField, SelectableNotice } from "parts.slint";
+import { GuardedField, RoundBridge, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 
 // One row of the list (SL-9).
@@ -93,6 +93,8 @@ component SecretField inherits VerticalLayout {
     in property <string> label;
     in property <bool> enabled: true;
     in-out property <string> text;
+    // The length rule's text after a refusal, else empty.
+    out property <string> message;
     spacing: 6px;
     Text {
         text: root.label;
@@ -123,12 +125,21 @@ component SecretField inherits VerticalLayout {
             color: Theme.text;
             accessible-label: root.label + ", hidden";
             accessible-value: "";
+            edited => {
+                // Rust decides what the field holds after this edit.
+                let r = RoundBridge.guard-secret(self.text);
+                root.message = r.message;
+                if (!r.accepted) {
+                    self.text = r.text;
+                }
+            }
         }
         if input.has-focus: FocusRing {
             x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
             radius: 10px;
         }
     }
+    if root.message != "": secret-refusal := SelectableNotice { text: root.message; in-page: false; }
 }
 
 // The first Save (SL-4): a modal over the screen.
