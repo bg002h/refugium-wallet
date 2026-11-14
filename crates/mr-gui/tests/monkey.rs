@@ -42,8 +42,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::MonotonicClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, BalanceBridge, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, ShellBridge,
-    WizardBridge,
+    AppWindow, BalanceBridge, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, SaveLoadBridge,
+    ShellBridge, WizardBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -1001,8 +1001,9 @@ struct Real {
 
 /// Whether one of the app's worker threads (`refugium-worker`,
 /// `refugium-mr-call`) still runs: its result may not be queued yet, and which
-/// action it lands after would depend on the machine's load. Linux only; where
-/// threads cannot be listed the walk relies on the jobs' own flags.
+/// action it lands after would depend on the machine's load. Linux only, and
+/// it misses a thread not yet named (Rust names a thread from inside it), so
+/// `idle` reads every job's own flag first; this list is a second check.
 fn workers_alive() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -1019,9 +1020,13 @@ fn workers_alive() -> bool {
     }
 }
 
+/// No job is running: a node job, an mr call, or a save, open or close (each
+/// flag is set on the UI thread before its worker starts and cleared after its
+/// result is handled), and no worker thread is listed.
 fn idle(a: &AppWindow) -> bool {
     !a.global::<NodeBridge>().get_job_running()
         && a.global::<RoundBridge>().get_mr_running() == 0
+        && !a.global::<SaveLoadBridge>().get_running()
         && !workers_alive()
 }
 
@@ -1036,6 +1041,12 @@ fn name_of(e: &ElementHandle) -> String {
     // element's identity, so a log replays from any folder.
     let name = match std::env::var("HOME") {
         Ok(h) if !h.is_empty() => name.replace(&h, "$HOME"),
+        _ => name,
+    };
+    // A path under the sandbox but not under HOME (Windows' default cookie
+    // file is under LOCALAPPDATA) loses the sandbox's folder too.
+    let name = match std::env::var("MONKEY_INNER_SANDBOX") {
+        Ok(s) if !s.is_empty() => name.replace(&s, "$SANDBOX"),
         _ => name,
     };
     name.chars().take(120).collect()
@@ -1558,6 +1569,7 @@ impl Job {
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("XDG_RUNTIME_DIR")
             .env("MONKEY_INNER", "1")
+            .env("MONKEY_INNER_SANDBOX", &sand)
             .env("MONKEY_INNER_DIR", &self.dir)
             .env("MONKEY_INNER_SEED", self.seed.to_string())
             .env("MONKEY_INNER_ACTIONS", self.actions.to_string());
@@ -1712,7 +1724,27 @@ fn monkey_default_run() {
     assert!(bad.is_empty(), "{bad}");
     let a = std::fs::read_to_string(jobs[0].dir.join("actions.log")).unwrap();
     let b = std::fs::read_to_string(jobs.last().unwrap().dir.join("actions.log")).unwrap();
-    assert_eq!(a, b, "the same seed and count gave a different action list");
+    // A failure names the first line that differs (two 2000-line texts do not
+    // survive a CI log); every line of both lists is still compared.
+    let (al, bl): (Vec<&str>, Vec<&str>) = (a.lines().collect(), b.lines().collect());
+    let first = al
+        .iter()
+        .zip(&bl)
+        .position(|(x, y)| x != y)
+        .or((al.len() != bl.len()).then(|| al.len().min(bl.len())));
+    if let Some(i) = first {
+        let at = |v: &[&str], k: usize| v.get(k).copied().unwrap_or("<end of list>").to_owned();
+        panic!(
+            "the same seed and count gave a different action list: first difference at line {} \
+             of {} and {}\n  first walk:  {:?}\n  second walk: {:?}\n  before it:   {:?}",
+            i + 1,
+            al.len(),
+            bl.len(),
+            at(&al, i),
+            at(&bl, i),
+            &al[i.saturating_sub(3)..i],
+        );
+    }
 
     let mut cov = Coverage::default();
     for j in &jobs[..DEFAULT_SEEDS.len()] {
