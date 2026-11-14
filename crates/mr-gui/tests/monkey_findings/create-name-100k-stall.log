@@ -1,0 +1,537 @@
+# seed 1000
+# prepared 4
+# actions 5000
+open_profile	0
+press	Button	0	Switch profile
+press	Button	0	Create a setup
+advance	61
+nav	Receive
+settle
+key	Left
+resize	1046	1200
+click	Left	Tab	0	Guided
+key	PageDown
+key	Copy
+key	Left
+press	Button	0	Back to start
+key	Up
+press	Button	0	Create a setup
+click	Left	RadioButton	0	2-of-3 and heir
+click	Right	RadioButton	0	Build my own
+advance	59
+nav	RecoveryManual
+key	SelectAll
+key	Down
+click	Left	Tab	0	Step 1, Setup, current step, done
+press	Button	0	Show details
+key	SelectAll
+press	Tab	0	Step 2, People and roles, reached
+key	Left
+click	Left	Tab	0	Step 1, Setup, reached, done
+press	Tab	0	Advanced
+press	RadioButton	0	Owner and heir
+press	RadioButton	0	2-of-3 and heir
+key	Escape
+press	RadioButton	0	Owner and heir
+key	Paste
+click	Left	RadioButton	0	3-of-5 and two heirs (taproot)
+press	RadioButton	0	Owner and heir
+press	RadioButton	0	Owner and heir
+advance	3600
+settle
+click	Middle	RadioButton	0	3-of-5 and two heirs
+key	Tab
+press	RadioButton	0	3-of-5 and two heirs (taproot)
+press	Button	0	Continue to People and roles
+settle
+press	Button	0	Show the letter table
+key	Right
+resize	2225	4000
+press	Checkbox	0	F
+press	Checkbox	0	Co-signer
+press	Tab	5	Seed F, kept by Creator
+type	keys	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	Text	0	Choose the seed for Key 2 of 5.
+press	Tab	6	Seed F, kept by Creator
+press	Tab	6	Seed F, kept by Creator
+key	PageUp
+type	set	rep:100000:mk1	Text	0	Choose the seed for Key 4 of 5.
+click	Left	Button	0	Continue to Seeds and keys
+key	Down
+type	set	rep:100000:a	Text	0	Choose the seed for Key 3 of 5.
+press	Checkbox	1	K
+advance	3600
+settle
+key	SelectAll
+nav	Node
+resize	1239	4000
+press	Button	0	Back to start
+key	PageUp
+press	Button	0	Connect to your node
+press	Button	0	Continue to the start screen
+key	PageDown
+key	Cut
+resize	1440	4000
+click	Left	Button	0	Create a setup
+key	Copy
+key	Paste
+press	Tab	1	Seed F, kept by Creator
+press	Tab	6	Seed F, kept by Creator
+type	set	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	Text	0	Creator is the Creator, who holds no other role: untick their other roles.
+type	set	lit:\u{0}\u{1}\u{7}\u{1b}[31m\u{7f}\u{8}	Text	0	Seed K in Creator's kit (Co-signer) fills no seat: choose it for a seat, or untick it.
+press	Tab	6	Seed F, kept by Creator
+press	Checkbox	0	B
+settle
+type	keys	lit:tb1qb508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx	Text	0	Choose the seed for Key 5 of 5.
+key	Right
+advance	1
+press	Checkbox	0	B
+key	Cut
+advance	61
+press	Tab	0	Step 1, Setup, reached, done
+key	Cut
+key	Backspace
+key	Delete
+press	Tab	0	classic
+click	Middle	RadioButton	0	Owner and heir (taproot)
+press	Button	0	Continue to People and roles
+press	TextInput	0	Name
+settle
+type	keys	lit:4294967296	Text	0	Choose the seed for Key 4 of 5.
+key	Left
+key	Up
+press	Checkbox	0	L
+press	Tab	0	Step 2, People and roles, current step
+press	Checkbox	0	O
+press	Tab	6	Seed F, kept by Creator
+press	Checkbox	1	J
+press	Checkbox	1	I
+press	Checkbox	1	O
+press	Button	0	Copy Your setup at a glance
+key	SelectAll
+press	Tab	0	Seed L, kept by Creator
+settle
+type	keys	lit:2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5	Text	0	Choose the seed for Key 4 of 5.
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	Text	0	Choose the seed for Key 5 of 5.
+press	Text	0	Choose the seed for Key 4 of 5.
+type	keys	lit:18446744073709551616	Text	0	Creator is the Creator, who holds no other role: untick their other roles.
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	Text	0	Seed K in Creator's kit (Co-signer) fills no seat: choose it for a seat, or untick it.
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	Text	0	Seed K in Creator's kit (Co-signer) fills no seat: choose it for a seat, or untick it.
+key	Left
+resize	1440	4000
+key	Space
+type	keys	lit:Ann	Text	0	Seed J in Creator's kit (Co-signer) fills no seat: choose it for a seat, or untick it.
+press	Tab	6	Seed K, kept by Creator
+advance	61
+press	Tab	5	Seed J, kept by Creator
+key	Right
+type	keys	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	Text	0	Choose the seed for Key 4 of 5.
+press	Tab	5	Seed K, kept by Creator
+press	Tab	4	Seed F, kept by Creator
+type	set	lit:mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	TextInput	0	Name
+key	Right
+settle
+resize	608	4000
+type	set	lit:3of5-2heirs	TextInput	0	Name
+press	Checkbox	0	D
+type	set	lit:owner-heir	Text	0	3of5-2heirs is the Creator, who holds no other role: untick their other roles.
+resize	1440	4000
+key	ShiftTab
+press	Checkbox	0	G
+type	keys	lit:line one\nline two\ttabbed\r\n	Text	0	Choose the seed for Key 3 of 5.
+click	Right	Tab	2	Seed I, kept by 3of5-2heirs
+click	Right	Tab	4	Seed D, kept by 3of5-2heirs
+press	Checkbox	1	J
+press	Checkbox	0	Heir
+type	set	rep:100000:1	Text	0	Choose the seed for Key 3 of 5.
+key	Tab
+settle
+click	Left	Tab	1	Seed K, kept by 3of5-2heirs
+press	Button	0	Hide the letter table
+settle
+key	Paste
+key	Escape
+press	Tab	1	Seed O, kept by 3of5-2heirs
+press	Tab	0	Seed F, kept by 3of5-2heirs
+press	Button	0	Back to Setup
+press	Tab	0	Step 1, Setup, current step, done
+press	Button	0	Save
+press	RadioButton	0	3-of-5 and two heirs (taproot)
+key	End
+press	RadioButton	0	3-of-5 and two heirs (taproot)
+key	Left
+type	keys	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage above	TextInput	0	Password, hidden
+press	Tab	0	Manual
+type	set	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong	TextInput	0	Password again, hidden
+type	set	lit:-1	TextInput	0	Password again, hidden
+key	Return
+click	Left	RadioButton	0	3-of-5 and two heirs
+type	set	lit:cHNidP8BAA==	TextInput	0	Password, hidden
+key	SelectAll
+type	keys	lit:2147483648	TextInput	0	Save to
+press	Tab	0	Manual
+key	Up
+click	Left	Tab	0	Step 1, Setup, current step, done
+key	Left
+resize	1440	4000
+press	RadioButton	0	Build my own
+advance	1
+press	Button	0	Hide details
+key	Right
+press	Button	0	Show details
+type	keys	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	TextInput	0	Save to
+press	Button	0	Go back
+press	RadioButton	0	Owner and heir (taproot)
+press	Tab	0	Advanced
+press	Button	0	Hide details
+advance	1
+key	Delete
+press	RadioButton	0	Owner and heir (taproot)
+key	Right
+press	RadioButton	0	2-of-3 and heir (taproot)
+press	RadioButton	0	3-of-5 and two heirs (taproot)
+click	Left	RadioButton	0	Build my own
+key	Copy
+press	Button	0	Back to start
+press	Button	0	Create a setup
+key	Paste
+press	Button	0	Continue to People and roles
+click	Left	Checkbox	0	Executor
+click	Left	TextInput	0	Name
+key	Tab
+press	Checkbox	0	Creator
+resize	802	4000
+click	Left	Tab	0	Step 2, People and roles, current step
+advance	59
+press	Button	0	Back to Setup
+key	Down
+key	Home
+key	Return
+press	RadioButton	0	3-of-5 and two heirs (taproot)
+key	PageDown
+press	Button	0	Save
+press	RadioButton	0	3-of-5 and two heirs
+click	Left	RadioButton	0	Build my own
+settle
+press	Button	0	Show details
+press	Button	0	Continue to People and roles
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	Text	0	Choose the seed for Key 4 of 5.
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	Text	0	Seed G in 3of5-2heirs's kit (Creator) fills no seat: choose it for a seat, or untick it.
+settle
+type	set	lit:0	Text	0	Seed D in 3of5-2heirs's kit (Creator) fills no seat: choose it for a seat, or untick it.
+type	set	lit:@1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq	TextInput	0	Name
+type	set	lit:	Text	0	Seed G in @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy
+key	Space
+settle
+settle
+key	Right
+settle
+press	Text	0	Tick the seeds @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgy
+settle
+advance	59
+press	Checkbox	1	I
+key	End
+key	Down
+type	keys	lit:ownerheir	TextInput	0	Password again, hidden
+press	Tab	0	Seed F, kept by @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rg
+type	set	lit:3of5-2heir	TextInput	0	Save to
+nav	Start
+key	PageDown
+key	Home
+press	TextInput	0	Password, hidden
+resize	1440	4000
+press	Button	0	Open saved work
+key	Left
+press	TextInput	0	Password again, hidden
+press	Button	0	Go back
+key	Paste
+open_profile	3
+key	Home
+press	Button	0	Switch profile
+key	ShiftTab
+settle
+settle
+key	PageDown
+key	Copy
+press	Button	0	Create a setup
+key	End
+nav	PlatesKits
+open_profile	3
+key	Cut
+press	Button	0	Switch profile
+advance	1
+press	Button	0	Open saved work
+key	End
+key	Escape
+key	SelectAll
+key	Cut
+click	Right	Button	0	Open saved work
+resize	1440	2063
+key	End
+advance	61
+key	Escape
+press	Button	0	Open a setup from its plates
+type	keys	lit:zoo zoo zoo zoo zo zoo zoo zoo zoo zoo zoo wrong	TextInput	0	Card digest (from your kit notes)
+press	Tab	0	Step 6, Watch wallet, reached
+key	Right
+press	Button	0	Save
+type	keys	lit:[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	TextInput	0	Save to
+press	TextInput	0	Save to
+advance	61
+press	Tab	0	Step 2, Card, reached
+type	set	lit:@0=mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmz2ys08lyfdq	TextInput	0	Password again, hidden
+press	TextInput	0	Save to
+press	Button	0	Go back
+press	Button	0	Back
+key	Delete
+type	keys	lit:2147483648	Text	0	127.0.0.1
+type	set	lit:mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+type	keys	lit:ttb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+type	keys	lit:9223372036854775808	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+type	set	lit:4294967296	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+type	keys	lit:2147483648	Text	0	127.0.0.1
+press	Text	0	127.0.0.1
+nav	ReportCompromise
+key	Backspace
+key	Return
+key	SelectAll
+key	Copy
+press	Button	0	Back to start
+click	Left	Button	0	Open a setup from its plates
+press	Tab	0	Step 1, Node, reached
+type	keys	lit:3of5-2heirs	TextInput	0	Port
+settle
+type	keys	lit:cHxidP8BAA==	TextInput	0	Port
+press	Tab	0	Step 1, Node, current step
+press	TextInput	0	Cookie file
+advance	5
+press	Text	0	Network: signet
+click	Middle	Text	0	127.0.0.1
+press	Text	0	Port: from 1 to 65535.
+press	Text	0	127.0.0.1
+settle
+key	Tab
+resize	1440	2940
+type	keys	lit:38332	TextInput	0	Cookie file
+resize	1440	2584
+key	Escape
+key	Space
+key	ShiftTab
+press	Tab	0	Step 5, Check, reached
+settle
+press	Button	0	Check
+press	Button	0	Back to start
+press	Button	0	Open a setup from its plates
+type	keys	lit:	TextInput	0	Card strings
+key	Left
+click	Left	Button	0	Save
+settle
+press	TextInput	0	Password again, hidden
+settle
+nav	PlatesKits
+press	Button	0	Save
+nav	Setups
+press	Button	1	Save
+click	Middle	Button	1	Save
+press	TextInput	0	Card strings
+type	set	lit:18446744073709551616	TextInput	0	Password again, hidden
+type	keys	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	TextInput	0	Card digest (from your kit notes)
+key	Delete
+press	Tab	0	Step 2, Card, current step
+type	set	lit:owner-heiir-tr	TextInput	0	Card digest (from your kit notes)
+press	Tab	0	Step 6, Watch wallet, reached
+type	set	lit:@1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq	TextInput	0	Save to
+key	ShiftTab
+type	keys	lit:@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	TextInput	0	Password again, hidden
+key	ShiftTab
+type	keys	lit:letter advice cage absurd amount doctor acoustic avoid letter advice cage above	TextInput	0	Save to
+type	set	lit:0.00100000	TextInput	0	Password again, hidden
+press	Tab	0	Step 1, Node, reached
+press	Text	0	Cookie file
+key	End
+key	PageUp
+press	Tab	0	Step 3, Plates, reached
+press	TextInput	0	Password again, hidden
+press	TextInput	0	Password, hidden
+click	Left	Button	0	Continue
+key	Down
+press	Tab	0	Step 1, Node, reached
+press	Text	0	Cookie file
+key	Down
+advance	61
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	Text	0	Port: from 1 to 65535.
+settle
+resize	1440	4000
+resize	1440	4000
+click	Middle	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Button	0	Connect
+key	SelectAll
+key	SelectAll
+type	keys	lit:-1	Text	0	127.0.0.1
+open_profile	3
+press	Tab	0	Plates & kits
+key	Escape
+click	Left	Button	0	Go back
+key	Delete
+press	Tab	0	Receive
+key	Cut
+key	PageDown
+key	Space
+resize	1440	875
+press	Tab	0	Epochs
+key	Up
+nav	CreateWizard
+key	Tab
+advance	61
+press	RadioButton	0	2-of-3 and heir (2of3-heir). 2-of-3, or the heir after the deadline. Any 2 of 3 keys: any time; Your heir: from block 1,
+key	Return
+key	Escape
+press	Button	0	Connect to your node
+type	keys	lit:line one\nline two\ttabbed\r\n	Text	0	$HOME/.bitcoin/signet/.cookie
+type	keys	lit:cHNiddP8BAA==	Text	0	127.0.0.1
+press	Button	0	Connect
+settle
+type	set	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Text	0	Network: signet
+press	TextInput	0	Cookie file
+press	TextInput	0	Cookie file
+press	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Button	0	Continue to the start screen
+press	Button	0	Open a setup from its plates
+type	set	lit:tb11w508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx	Text	0	A card digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.
+press	Tab	0	Step 6, Watch wallet, reached
+nav	Send
+press	Button	0	Back
+press	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+advance	5
+press	Text	0	Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.
+press	Button	0	Back to start
+key	Up
+key	ShiftTab
+press	Button	0	Connect to your node
+advance	5
+key	Paste
+press	Button	0	Continue to the start screen
+press	Button	0	Open a setup from its plates
+type	keys	lit:0	TextInput	0	Card strings
+press	Tab	0	Step 4, Seat checks, reached
+key	Delete
+key	Backspace
+click	Left	Tab	0	Step 4, Seat checks, current step
+key	Left
+key	Space
+key	Space
+resize	1440	4000
+key	Space
+press	Tab	0	Step 1, Node, reached
+type	keys	lit:3of5-2heirrs	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+nav	Overview
+press	Tab	0	Step 6, Watch wallet, reached
+press	Button	0	Back
+resize	750	4000
+press	Tab	0	Step 4, Seat checks, reached
+click	Left	Tab	0	Step 3, Plates, reached
+press	Button	0	Back to start
+key	Right
+key	Cut
+advance	59
+key	ShiftTab
+advance	3600
+press	Button	0	Create a setup
+key	Cut
+key	PageUp
+type	set	lit:legal winner thank year wave sausage worth useful legal winner thank yellow	Text	0	@1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qp
+nav	Restore
+key	Right
+press	Button	0	Back
+press	Button	0	Add another
+press	TextInput	0	Plate
+press	TextInput	0	Plate
+key	SelectAll
+key	Left
+press	TextInput	0	Plate
+press	Button	0	Back
+type	set	lit:9223372036854775808	Text	0	Line 1 is not a card string: a card string begins with mr1.
+settle
+press	Text	0	Line 1 is not a card string: a card string begins with mr1.
+click	Left	TextInput	0	Card digest (from your kit notes)
+key	Escape
+press	Text	0	Line 1 is not a card string: a card string begins with mr1.
+press	Button	0	Back to start
+press	Button	0	Open a setup from its plates
+press	Tab	0	Step 5, Check, reached
+key	Left
+press	Button	0	Watch this setup
+key	Return
+resize	300	4000
+key	End
+key	Down
+press	Button	0	Back to start
+settle
+press	Button	0	Create a setup
+key	Escape
+key	Up
+key	Return
+key	Tab
+key	Return
+type	keys	lit:\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{202e}abc\u{202c} \u{627}\u{644}	TextInput	0	Password, hidden
+click	Right	TextInput	0	Password again, hidden
+press	Button	0	Save
+press	Button	1	Save
+settle
+click	Middle	TextInput	0	Password again, hidden
+press	Button	1	Save
+press	Button	0	Back to Setup
+resize	2066	4000
+key	Down
+type	keys	lit:2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7	TextInput	0	Password again, hidden
+nav	Receive
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon ab\u{e9}ndon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art	TextInput	0	Password again, hidden
+press	Button	0	Continue to People and roles
+key	End
+open_profile	-1
+press	Tab	1	Seed L, kept by @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rg
+type	set	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	Text	0	Choose the seed for Key 4 of 5.
+settle
+press	TextInput	0	Password, hidden
+key	Space
+press	Checkbox	0	Co-signer
+press	Checkbox	1	M
+press	Tab	1	Seed I, kept by @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rg
+advance	3600
+type	keys	lit:abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	Text	0	Seed G in @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy
+press	Tab	0	Seed G, kept by @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rg
+press	Tab	2	Seed G, kept by @1=mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rg
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	TextInput	0	Name
+type	keys	lit:0	Text	0	Choose the seed for Key 4 of 5.
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong	TextInput	0	Name
+press	TextInput	0	Name
+click	Left	Checkbox	2	H
+key	Left
+type	set	rep:100000:a	Text	0	Seed M in e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+press	Button	0	Show the letter table
+type	set	lit:zoo zoo zoo zoo zoo zoo zoo  zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	Text	0	Choose the seed for Heir 1.
+press	Text	0	Choose the seed for Heir 1.
+press	Tab	0	Seed M, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+click	Right	Tab	4	Seed D, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+type	keys	lit:9223372036854775808	Text	0	Choose the seed for Key 5 of 5.
+key	Return
+press	Checkbox	1	F
+press	TextInput	0	Save to
+press	Tab	0	Seed D, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+type	keys	lit:2137a84b58e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5	TextInput	0	Password again, hidden
+press	Checkbox	0	Heir
+press	Tab	6	Seed G, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+click	Middle	Checkbox	0	E
+key	Down
+key	PageUp
+key	Home
+press	Tab	1	Seed D, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+type	keys	lit:	TextInput	0	Name
+press	Checkbox	1	I
+press	Tab	5	Seed F, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+press	Tab	4	Seed I, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+press	Tab	5	Seed G, kept by e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+click	Left	Checkbox	0	O
+type	set	lit:2of3heir-tr	Text	0	Seed M in e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+type	keys	lit:2137a84b584e54x9	Text	0	Seed F in e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}
+type	set	rep:100000:1	TextInput	0	Name

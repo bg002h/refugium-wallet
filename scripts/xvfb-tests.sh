@@ -3,7 +3,9 @@
 # U1's Done-when; R1-I9): the launcher with its real UI and message-only
 # children under Xvfb, a provoked crash after a real frame and a provoked start
 # failure in real windows, each read back off the framebuffer, and a clean
-# session. Any file written under HOME, XDG or TMPDIR fails.
+# session. Any file written under HOME, XDG or TMPDIR fails. The same file's
+# monkey rows (`monkey_real_window_*`) send a seeded stream of X key and pointer
+# events (xdotool, from the flake's xvfb shell) to the real window.
 #
 # Needs Xvfb and G-8's window-system libraries. In CI they come from the
 # flake: `nix develop .#xvfb -c scripts/xvfb-tests.sh` (Xvfb, the X11 set,
