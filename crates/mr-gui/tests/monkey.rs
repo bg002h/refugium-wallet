@@ -682,8 +682,16 @@ fn spawn_watchdog(ctx: &Shared) {
                 let c = ctx.lock().unwrap_or_else(|e| e.into_inner());
                 (c.in_flight, c.cap, c.rss_cap_kb, c.cpu0_ms)
             };
+            // A stall is an action that used `cap` of CPU (a loop), or sat
+            // for six times `cap` of wall time with little (a block). Wall time
+            // alone fails a walk the machine starved: one action of seed 10
+            // needs about 4.5 s of CPU, and a loaded runner gives a walk a
+            // fraction of a core. Off Linux the CPU time is not read: wall only.
             if let Some(t) = started
                 && t.elapsed() > cap
+                && (!cfg!(target_os = "linux")
+                    || cpu_ms().saturating_sub(cpu0) >= cap.as_millis() as u64
+                    || t.elapsed() > cap * 6)
             {
                 // The CPU the process used meanwhile tells a busy action from
                 // a starved machine (cpu far below wall).
@@ -987,6 +995,8 @@ struct Real {
     clock: TestClock,
     /// Pumps that gave up waiting for the jobs to end.
     settle_timeouts: usize,
+    /// Set once the walk starts (see `settle`).
+    armed: bool,
 }
 
 /// Whether one of the app's worker threads (`refugium-worker`,
@@ -1062,16 +1072,21 @@ impl Real {
             app,
             clock,
             settle_timeouts: 0,
+            armed: false,
         };
         shell::start_up_connect(&r.app);
         r.settle();
         r.prepare(prepared);
+        r.armed = true;
         r
     }
 
     /// Run the event loop until the jobs and workers are idle (at most 10 s).
     fn settle(&mut self) {
-        let until = Instant::now() + Duration::from_secs(10);
+        // In the walk the watchdog's action cap ends a worker that never ends;
+        // giving up quietly after 10 s would turn that stall into a pass.
+        let wait = if self.armed { 3_600 } else { 10 };
+        let until = Instant::now() + Duration::from_secs(wait);
         for _ in 0..2 {
             loop {
                 slint::quit_event_loop().unwrap();
@@ -1659,7 +1674,13 @@ fn does_not_cover(c: &Coverage, note: &str) -> String {
          {} of {} controls seen were never pressed (e.g. {:?}); the Sitting build (feature \
          `sitting`, its own window; not walked); real windows (Xvfb: see the ignored rows of \
          xvfb.rs); a real node (only the scripted fake); the release profile (panic=abort); right \
-         answers, texts and layout (crashes only). Starting states: {note}",
+         answers, texts and layout (crashes only); texts are held below the findings' triggers \
+         (long text {DEFAULT_LONG_TEXT} characters, not 100,000, finding F2; combining marks \
+         {COMBINING_MARKS}, not 300, finding F1); memory fails only above 2 GiB, so a leak of about \
+         1 MB per action goes unseen; when this line was written the 16 walks never entered the \
+         Send form's handlers (pay to, amount, fee, build, save), Balance's Copy, Create's Mint and \
+         consent ticks, or a worker call of the mr stack after the start (0 to 2 per walk). \
+         Starting states: {note}",
         unpressed.len(),
         c.seen.len(),
         unpressed.iter().take(6).collect::<Vec<_>>(),
