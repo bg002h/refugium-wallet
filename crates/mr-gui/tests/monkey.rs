@@ -114,7 +114,7 @@ const BIP39: &[&str] = &[
 ];
 
 /// How many combining marks follow one letter in the "combining marks" text.
-/// FINDING (reported, ungraded; `design/agent-reports/build-mr-gui-monkey.md`):
+/// FINDING (reported, ungraded; the build report of this test, rw PR #115):
 /// 256 or more characters in one shaping cluster overflow `parley` 0.11.1's
 /// `map_len: u8` (`src/shape/mod.rs:270`, "attempt to add with overflow") in any
 /// text field. The walk holds the run at 200 so it can go on past that text
