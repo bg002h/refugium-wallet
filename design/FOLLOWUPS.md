@@ -6257,6 +6257,79 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (N-2)
 - Owed: no row shows that a refusal naming no consent offers no tick after the fix; the review argued it from the flag names and did not run it. Not fixed.
 
+## monkey-f1-parley-cluster-cap
+
+- Tier: mr-gui monkey F1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: the Slint 1.19 upgrade (parley 0.12)
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-monkey-findings.md` (F1); triage `coordinator/agent-reports/triage-rw-monkey-findings.md` (F1)
+- Owed: one grapheme cluster of 256 or more characters panics `parley-0.11.1/src/shape/mod.rs:270` ("attempt to add with overflow", a u8 `map_len`) in any build with overflow checks on (test, dev); with 255 Arabic marks it is instead the `debug_assert_ne!(glyph_len, 0)` at `parley-0.11.1/src/layout/data.rs:947`. The installed and shipped builds use `[profile.release]` (overflow checks off): no panic, at worst another font for that cluster. After the length rule (UI §4.6.1) a name field (200 characters) cannot hold such a cluster; a one-line value field (4,096), a multi-line field (16,384) and any text shown from a working file or a node message still can. Fixed by parley 0.12 (no `map_len`), which Slint 1.19 requires; with that upgrade replay `crates/mr-gui/tests/monkey_findings/parley-cluster-overflow.log` (on rw#115) clean and add a row that types one letter plus 255 U+0301 into a field and shows the same in a read-only block, both GREEN with overflow checks on. Not fixed.
+
+## monkey-f2-open-over-long
+
+- Tier: mr-gui monkey F2 (Minor, unfixed; residual of the length rule)
+- Status: deferred-minor
+- Owning phase: save/load after v0
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-monkey-findings.md` (F2, ruling 3)
+- Owed: the length rule runs on an edit only. A value over its class's limit already in a working file (one saved before the rule, or a file made by hand with its password) opens as saved: `crates/refugium-view/src/create/draft.rs:528,549,616` read names as stored, with no length check. Measured on the unfixed code: Open of a file holding a 100,000-character name takes about 10 ms and clearing it through the model is immediate, but the step-2 glance then is about 40,000 px tall, no "Name" field is in a 40,000 px window, and Slint's software renderer overflows its i16 coordinates (`euclid-0.22.14/src/length.rs:201`, a panic with overflow checks, a silent wrap without). Product question for Brian: keep "opens as saved", or clear each over-limit value on Open with the length rule's text under its field. Not fixed.
+
+## monkey-f2-accessibility-walk
+
+- Tier: mr-gui monkey F2 (Minor, unmeasured)
+- Status: deferred-minor
+- Owning phase: v1 ship prep (accessibility pass)
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-monkey-findings.md` (F2, 2(c))
+- Owed: the monkey's multi-second stall at 10,000 characters is Slint's element walk (`i-slint-backend-testing-1.18.1/search_api.rs:374-377` `is_visible()` per item), not the drawn frame (2066x3000 software-renderer frames stay under 0.1 s at 30,000 characters). AccessKit's tree build makes the same calls (`i-slint-backend-winit-1.18.1/accesskit.rs:761-772`) while an accessibility client is attached. Measure one action with a screen reader attached, on a 4,096-character one-line value and a 16,384-character multi-line value (the length rule's limits); if either takes over 1 s, lower that limit or file it upstream. Not measured.
+
+## monkey-f2-secret-field-length
+
+- Tier: mr-gui monkey F2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: save/load after v0
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-monkey-findings.md` (F2, reach)
+- Owed: the length rule covers every `GuardedField`; the Save and Open dialogs' password fields (`crates/mr-gui/ui/round/save_dialog.slint:110`, their own `TextInput`) and the Sitting window's field (`crates/mr-gui/ui/sitting.slint:108`, `sitting` feature) have none. zxcvbn scores the first 100 characters only. Decide a limit for them (with their own text: a password field never echoes its value). Not fixed.
+
+## monkey-f3-multiply-overflow
+
+- Tier: mr-gui monkey F3 (not reproduced)
+- Status: closed
+- Owning phase: none (the monkey's long run watches for a repeat)
+- Source: refugium-coordinator `coordinator/agent-reports/grade-rw-monkey-findings.md` (F3); triage `coordinator/agent-reports/triage-rw-monkey-findings.md` (F3)
+- Owed: nothing now. "attempt to multiply with overflow" at `core/src/iter/traits/accum.rs:204` was seen once (seed 1180) and not again in 56 reruns, a 5,000-action run and a 500-action run; candidates (`zxcvbn-3.1.1/src/scoring.rs:272-273` factorial, `mr-codec` `plates.rs:1634`) not shown reachable. A repeat prints its seed, action and full backtrace (`crates/mr-gui/tests/monkey.rs:624-640` on rw#115, `Backtrace::force_capture`); reopen with that backtrace.
+- Closed: not reproduced (grade 2026-11-13).
+
+## field-length-wd-m3
+
+- Tier: mr-gui field length rule (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-field-length.md` (M-3)
+- Owed: `crates/mr-gui/src/round_fields.rs` `class_of` maps every number but 1 and 2 to `Line` (`_ => Line`), so a mistyped class number silently gets the 4,096 limit on a name field. Not reachable today: the only caller passes 0, 1 or 2 (`crates/mr-gui/ui/parts.slint:417`). No row passes an out-of-range number. Not fixed.
+
+## field-length-wd-m4
+
+- Tier: mr-gui field length rule (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-field-length.md` (M-4)
+- Owed: `crates/mr-gui/tests/field_length.rs`: the one-line fields other than the Restore digest and the parts window (Send, Save to, Open from, Port, Cookie file, seat check, Create path numbers) have no row of their own and rely on the default class; a `holds-name` or `multi-line` added to one of them by mistake is not seen (it would give a smaller limit, not a wrong text). Not fixed.
+
+## field-length-wd-n1
+
+- Tier: mr-gui field length rule (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-field-length.md` (N-1)
+- Owed: `crates/mr-gui/tests/field_length.rs`, first row, step 3 (the 100,000-character paste): `has_label(LINE_TEXT)` already holds from step 2 and adds nothing; the `field == ""` assert carries the step. Not fixed.
+
+## field-length-wd-n2
+
+- Tier: mr-gui field length rule (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-field-length.md` (N-2)
+- Owed: `crates/mr-gui/ui/parts.slint`: the comment on `FieldEdit.accepted` has an 86-character line; the file's other comments wrap at about 80. Not fixed.
+
 ## monkey-wd-m1
 
 - Tier: mr-gui monkey test (Minor, unfixed)

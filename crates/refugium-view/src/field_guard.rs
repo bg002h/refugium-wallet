@@ -10,12 +10,19 @@
 //! over a multi-line field's lines is refused too. The GUI's field (in
 //! `mr-gui`) also clears the clipboard after a refused paste.
 //!
+//! The length rule: a field refuses and clears a text longer than its class
+//! takes ([`FieldClass::max_chars`]), with [`too_long_text`]. It runs after
+//! the seed rule, which wins on a text both refuse. It leaves the clipboard
+//! alone: an over-long text is not a secret.
+//!
 //! The whitespace rule: before anything reaches mr, each value has every run
 //! of spaces, tabs and line breaks replaced by one space and is trimmed
 //! ([`value`]); on a field of one value per line (Card strings), each line
 //! is a value ([`line_values`]).
 
 use mr_codec::seeds::SeedLanguage;
+
+use crate::create::menu::path::commas;
 
 /// §4.6.1: the seed rule's text, verbatim.
 pub const SEED_RULE_TEXT: &str = "This looks like seed words. Refugium never takes cold seeds \
@@ -27,6 +34,66 @@ pub const SEED_RUN: usize = 6;
 
 /// The prefix of a codex32 (ms1) string.
 const MS1: &str = "ms1";
+
+/// The length rule's classes (UI §4.6.1 "No field takes an over-long value").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldClass {
+    /// A one-line field that holds a name: a participant's or a refuge's.
+    Name,
+    /// Any other one-line field.
+    Line,
+    /// A multi-line field: Card strings, a plate, a key record.
+    Block,
+}
+
+impl FieldClass {
+    /// The most characters (Unicode scalar values) a field of this class
+    /// holds. Every number of the rule is here.
+    ///
+    /// - Name: 200. No format bounds a name; the longest refuge name mr
+    ///   takes is 40 (`SPEC_w14s2_s4_create.md`), and 200 keeps one grapheme
+    ///   cluster under parley 0.11.1's 256-character cap.
+    /// - Line: 4,096, Linux's PATH_MAX: the longest one-line value is a
+    ///   file path ("Save to", "Open from", "Cookie file").
+    /// - Block: 16,384, over twice the longest card: 64 mr1 strings of 96
+    ///   characters, written in groups of 4, one per line (7,679).
+    pub const fn max_chars(self) -> usize {
+        match self {
+            FieldClass::Name => 200,
+            FieldClass::Line => 4_096,
+            FieldClass::Block => 16_384,
+        }
+    }
+}
+
+/// The length rule's text, for a field of at most `max` characters.
+pub fn too_long_text(max: usize) -> String {
+    format!(
+        "This is longer than this field takes: at most {} characters. \
+The field was cleared; nothing of it was kept.",
+        commas(max as u64)
+    )
+}
+
+/// Why a text was refused by the length rule: its class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooLong(pub FieldClass);
+
+impl TooLong {
+    /// The rule's text.
+    pub fn text(self) -> String {
+        too_long_text(self.0.max_chars())
+    }
+}
+
+/// The length rule on a field's whole text: `Err` when it holds more than
+/// `class` takes.
+pub fn check_length(text: &str, class: FieldClass) -> Result<(), TooLong> {
+    match text.chars().nth(class.max_chars()) {
+        Some(_) => Err(TooLong(class)),
+        None => Ok(()),
+    }
+}
 
 /// Why a text was refused: the seed rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -252,7 +252,7 @@ order is the shapes file's (S4-8) and so mr's "refuge <k>".
 space at its start or end (Rust's `str::trim` must leave the name unchanged), unique on the card. When it breaks the rule, the field shows
 the first that applies:
 1. "Type a name for this refuge." (empty)
-2. "A refuge name has at most 40 characters." (over 40)
+2. "A refuge name has at most 40 characters." (over 40; over 200 the field's length rule, UI §4.6.1, refuses and clears it instead)
 3. "A refuge name cannot start or end with a space." (outer space)
 4. "A refuge name cannot hold a tab, a line break or another control character."
 5. "Another refuge is named "<name>": give each its own name." (a later refuge with an

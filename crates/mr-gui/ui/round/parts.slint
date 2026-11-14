@@ -12,7 +12,7 @@ import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel } from "../wid
 // guard installed) refuses and clears (FOLLOWUPS
 // gui-d23-1-whole-diff-deferred-minors M-1).
 export struct FieldEdit {
-    // Whether the seed rule let it through; otherwise the field then holds
+    // Whether the seed and length rules let it through; otherwise the field then holds
     // `text` ("").
     accepted: bool,
     text: string,
@@ -40,9 +40,11 @@ export struct PanelView {
 }
 
 export global RoundBridge {
-    // The seed rule on a field's whole text (Rust also clears the clipboard
-    // after a refused paste).
-    callback guard(string) -> FieldEdit;
+    // The seed rule, then the length rule, on a field's whole text, for the
+    // field's class (0 a one-line value, 1 a name, 2 multi-line; Rust holds
+    // each class's limit). Rust also clears the clipboard after a paste the
+    // seed rule refused.
+    callback guard(string, int) -> FieldEdit;
     // "Copy all": put this text on the clipboard.
     callback copy(string);
     // Receive's "Copy" (§8 step 9's clipboard rule): put this text on the
@@ -357,6 +359,8 @@ export component GuardedField inherits VerticalLayout {
     // The input's spoken label when not empty (else the label).
     in property <string> spoken;
     in property <bool> multi-line: false;
+    // A one-line field that holds a name (the length rule's Name class).
+    in property <bool> holds-name: false;
     in property <bool> enabled: true;
     // False in a dialog: the page under it is not scrolled to its field.
     in property <bool> in-page: true;
@@ -410,7 +414,7 @@ export component GuardedField inherits VerticalLayout {
             }
             edited => {
                 // Rust decides what the field holds after this edit.
-                let r = RoundBridge.guard(self.text);
+                let r = RoundBridge.guard(self.text, root.multi-line ? 2 : root.holds-name ? 1 : 0);
                 root.message = r.message;
                 if (!r.accepted) {
                     self.text = r.text;
