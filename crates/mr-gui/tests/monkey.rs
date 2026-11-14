@@ -69,18 +69,15 @@ const PREPARED: u64 = 6;
 /// finds a real panic is left out of this list with a comment naming the
 /// finding; the fix adds it back.
 ///
-/// No seed is left out for a panic. One finding is worked around by a knob
-/// instead of a list: FINDING (reported, ungraded) a 100,000-character value
-/// set into a text field (the Create screen's `Name` above all, also "Save to"
-/// and "Card strings"; seed 8 reaches it at action 535) takes the UI thread
-/// from about 10 s to minutes, and every key typed into such a field after it,
-/// so whether a walk beats the 20 s rule depends on the machine's load. The
-/// default run would then pass or fail by load, so its walks type
-/// [`DEFAULT_LONG_TEXT`] characters instead; the long run and `monkey_env`
-/// keep 100,000. The fix of the finding sets this back to 100,000. Logs of the
-/// finding: `crates/mr-gui/tests/monkey_findings/create-name-100k-stall.log`
-/// and `seed-8-after-create-name-100k.log`.
-const DEFAULT_LONG_TEXT: usize = 10_000;
+/// No seed is left out for a panic. The default run types a long text of
+/// [`DEFAULT_LONG_TEXT`] characters, 100,000. That value once stalled the UI
+/// thread (finding F2, reported, ungraded: the Create screen's `Name` above
+/// all, also "Save to" and "Card strings"; seed 8 reached it at action 535);
+/// the fix is rw#116, where every guarded field refuses and clears an
+/// over-long value, so no workaround remains. Logs of the finding:
+/// `crates/mr-gui/tests/monkey_findings/create-name-100k-stall.log` and
+/// `seed-8-after-create-name-100k.log`.
+const DEFAULT_LONG_TEXT: usize = 100_000;
 const DEFAULT_SEEDS: &[u64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const DEFAULT_ACTIONS: usize = 2000;
 /// How many walks run at once.
@@ -431,8 +428,8 @@ fn valid_values() -> Vec<String> {
 }
 
 /// How many characters the "long text" is: 100,000, as the brief says, unless
-/// `MONKEY_INNER_LONG_TEXT` says otherwise (the default run sets it, see
-/// [`DEFAULT_LONG_TEXT`]).
+/// `MONKEY_INNER_LONG_TEXT` says otherwise (the default run sets it to
+/// [`DEFAULT_LONG_TEXT`], also 100,000).
 fn long_text_len() -> usize {
     static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *N.get_or_init(|| {
@@ -1686,9 +1683,9 @@ fn does_not_cover(c: &Coverage, note: &str) -> String {
          {} of {} controls seen were never pressed (e.g. {:?}); the Sitting build (feature \
          `sitting`, its own window; not walked); real windows (Xvfb: see the ignored rows of \
          xvfb.rs); a real node (only the scripted fake); the release profile (panic=abort); right \
-         answers, texts and layout (crashes only); texts are held below the findings' triggers \
-         (long text {DEFAULT_LONG_TEXT} characters, not 100,000, finding F2; combining marks \
-         {COMBINING_MARKS}, not 300, finding F1); memory fails only above 2 GiB, so a leak of about \
+         answers, texts and layout (crashes only); long text is {DEFAULT_LONG_TEXT} characters (the guarded \
+         fields refuse it, rw#116, finding F2); combining marks are held below the finding's trigger \
+         ({COMBINING_MARKS}, not 300, finding F1); memory fails only above 2 GiB, so a leak of about \
          1 MB per action goes unseen; when this line was written the 16 walks never entered the \
          Send form's handlers (pay to, amount, fee, build, save), Balance's Copy, Create's Mint and \
          consent ticks, or a worker call of the mr stack after the start (0 to 2 per walk). \
