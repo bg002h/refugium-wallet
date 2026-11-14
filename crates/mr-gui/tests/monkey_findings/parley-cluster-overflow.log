@@ -1,0 +1,158 @@
+# seed 3
+# prepared 3
+# actions 160
+settle
+key	ShiftTab
+press	Button	0	Back
+key	PageUp
+press	Button	0	Back to start
+press	Button	0	Open a setup from its plates
+click	Middle	Tab	0	Step 3, Plates, reached
+press	Tab	0	Step 1, Node, reached
+key	Copy
+advance	61
+key	Delete
+advance	61
+type	set	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+press	Text	0	Cookie file
+press	Tab	0	Step 5, Check, reached
+key	ShiftTab
+type	keys	lit:0	Text	0	tip = 324,700, \u{2248} 2026-10-03; this must be the current tip\nnetwork: signet, coin type 1\ncard 1: set id 2137a84b584e5429, 
+press	Button	0	Watch this setup
+key	Left
+press	Button	0	Save
+key	SelectAll
+settle
+type	set	lit:@0=mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	TextInput	0	Save to
+click	Left	TextInput	0	Save to
+press	Button	0	Back to start
+key	End
+type	set	lit:0	TextInput	0	Save to
+type	set	lit:	TextInput	0	Password, hidden
+press	TextInput	0	Password again, hidden
+press	Button	0	Open saved work
+type	keys	lit:18446744073709551616	TextInput	0	Save to
+press	TextInput	0	Password, hidden
+press	Button	0	Go back
+press	Button	0	Open a setup from its plates
+press	TextInput	0	Card strings
+click	Right	Button	0	Back
+key	Up
+press	TextInput	0	Card strings
+click	Left	Tab	0	Step 4, Seat checks, reached
+type	keys	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong	TextInput	1	Seat check
+press	Button	0	Save
+type	set	lit:legal winner thank year wave sausage worth useful legal winner thank yelow	TextInput	0	Password, hidden
+click	Middle	Button	0	Back
+press	TextInput	1	Seat check
+settle
+press	TextInput	0	Password, hidden
+press	Button	0	Back
+key	PageDown
+press	Button	0	Continue
+resize	1440	1796
+press	TextInput	0	Password, hidden
+settle
+type	set	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	TextInput	0	Password, hidden
+advance	61
+press	Tab	0	Step 1, Node, reached
+press	TextInput	0	Password again, hidden
+key	Escape
+press	Text	0	127.0.0.1
+press	TextInput	0	Cookie file
+type	keys	lit:\u{feff}abc\u{feff}	Text	0	Connected to Bitcoin Core 31.1 on signet, synced to block 324,700.
+resize	1378	4000
+type	keys	lit:-1	TextInput	0	Cookie file
+press	Button	0	Continue
+advance	59
+type	keys	lit:688c769b7ed82cee	TextInput	0	Save to
+click	Right	Tab	0	Step 6, Watch wallet, reached
+type	keys	lit:9223372036854775808	TextInput	0	Password, hidden
+press	Tab	0	Step 3, Plates, reached
+type	keys	lit:4294967296	TextInput	0	Plate
+type	set	lit:@0=mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq	TextInput	0	Password again, hidden
+click	Right	Tab	0	Step 2, Card, reached
+type	set	lit:\u{1f600}\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}	TextInput	1	Plate
+press	Tab	0	Step 5, Check, reached
+settle
+key	PageDown
+press	Button	0	Back
+press	TextInput	0	Seat check
+press	Button	0	Back
+press	Tab	0	Step 2, Card, reached
+key	PageDown
+type	keys	lit:	TextInput	0	Password, hidden
+key	End
+key	Down
+type	keys	lit:[9aa2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	TextInput	0	Password, hidden
+type	keys	lit:4294967296	TextInput	0	Save to
+press	Button	0	Back to start
+press	TextInput	0	Password again, hidden
+type	keys	lit:abandon abandon abandon abandon abandon abandon ab1ndon abandon abandon abandon abandon about	TextInput	0	Password, hidden
+click	Right	Button	0	Connect to your node
+click	Left	Button	0	Go back
+key	Backspace
+press	Button	0	Create a setup
+key	Down
+press	RadioButton	0	2-of-3 and heir
+press	RadioButton	0	3-of-5 and two heirs
+key	PageUp
+press	RadioButton	0	Owner and heir
+resize	1440	4000
+press	Tab	0	Manual
+key	Delete
+key	End
+key	Paste
+key	Paste
+key	End
+press	Button	0	Show details
+press	Button	0	Hide details
+press	Button	0	Save
+press	TextInput	0	Password, hidden
+press	TextInput	0	Password again, hidden
+press	Button	1	Save
+key	PageDown
+key	Paste
+key	Return
+press	Tab	0	Advanced
+type	keys	lit:line one\nline two\ttabbed\r\n	TextInput	0	Save to
+press	RadioButton	0	2-of-3 and heir (taproot)
+press	Button	1	Save
+advance	1
+press	RadioButton	0	Build my own
+type	keys	lit:4294967296	TextInput	0	Save to
+key	SelectAll
+advance	3600
+type	set	lit:zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote	TextInput	0	Password again, hidden
+key	Home
+advance	5
+type	keys	lit:[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ	TextInput	0	Save to
+key	Down
+key	Escape
+type	set	lit:688c769b7ed82cee	TextInput	0	Password, hidden
+settle
+settle
+key	Paste
+type	set	rep:100000:a	TextInput	0	Save to
+key	SelectAll
+press	Button	0	Continue to People and roles
+key	Tab
+type	set	rep:100000:a	TextInput	0	Password, hidden
+settle
+key	Copy
+press	Button	0	Back to start
+settle
+type	keys	lit:2147483648	TextInput	0	Password again, hidden
+key	ShiftTab
+press	TextInput	0	Password, hidden
+type	set	lit:@	Text	0	The two passwords differ. Type the password again in both fields.
+press	Button	0	Go back
+key	Escape
+click	Right	Button	0	Create a setup
+key	Backspace
+key	SelectAll
+press	Button	0	Create a setup
+type	set	rep:100000:\u{e9}	TextInput	0	Name
+advance	5
+click	Right	Checkbox	0	Creator
+type	set	lit:e\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}\u{301}	TextInput	0	Name
