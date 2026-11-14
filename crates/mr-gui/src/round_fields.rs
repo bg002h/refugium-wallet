@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use refugium_view::field_guard;
+use refugium_view::field_guard::{self, FieldClass};
 use refugium_view::mr_panel::{self, LegendContext, Mark, Panel};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -28,7 +28,7 @@ where
 {
     let bridge = window.global::<RoundBridge>();
     let c = clipboard.clone();
-    bridge.on_guard(move |text| guard(&text, c.as_ref()));
+    bridge.on_guard(move |text, class| guard(&text, class_of(class), c.as_ref()));
     let c = clipboard.clone();
     bridge.on_copy(move |text| c.set_text(&text));
     let clear = ClipboardClear::default();
@@ -38,14 +38,32 @@ where
     });
 }
 
-/// The seed rule on one edit. A refused text is cleared; when the clipboard
-/// holds text the edit put into the field (a paste), it is left empty.
-pub fn guard(text: &str, clipboard: &dyn Clipboard) -> FieldEdit {
+/// `GuardedField`'s class number (`ui/round/parts.slint`): 1 a name, 2 a
+/// multi-line field, anything else a one-line value.
+fn class_of(n: i32) -> FieldClass {
+    match n {
+        1 => FieldClass::Name,
+        2 => FieldClass::Block,
+        _ => FieldClass::Line,
+    }
+}
+
+/// The seed rule, then the length rule, on one edit. A refused text is
+/// cleared; after the seed rule refused it, when the clipboard holds text the
+/// edit put into the field (a paste), the clipboard is left empty.
+pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldEdit {
     match field_guard::check(text) {
-        Ok(()) => FieldEdit {
-            accepted: true,
-            text: text.into(),
-            message: SharedString::new(),
+        Ok(()) => match field_guard::check_length(text, class) {
+            Ok(()) => FieldEdit {
+                accepted: true,
+                text: text.into(),
+                message: SharedString::new(),
+            },
+            Err(long) => FieldEdit {
+                accepted: false,
+                text: SharedString::new(),
+                message: long.text().into(),
+            },
         },
         Err(r) => {
             if pasted_from(text, clipboard) {
