@@ -1,5 +1,6 @@
 # Build report: rw regtest harness port-race fix
 
+PR: https://github.com/bg002h/refugium-wallet/pull/117 (draft)
 Base: origin/main 15ee41aa6330dc33719688005d1f44efb8c7a407 (fetched twice, unmoved at the final gate; no merge needed).
 Code head (gated): 43e4d407b46795b6c374386ee0928b50d5678b98. The head containing this report is one commit later (report only).
 Head contains main commit 15ee41a (PR 115 merge). PR 116 had not landed on origin/main at the last fetch.
