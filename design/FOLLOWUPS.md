@@ -6256,3 +6256,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: xr-2026-11-11 rw minors batch
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-xr-consent-override-line.md` (N-2)
 - Owed: no row shows that a refusal naming no consent offers no tick after the fix; the review argued it from the flag names and did not run it. Not fixed.
+
+## monkey-wd-m1
+
+- Tier: mr-gui monkey test (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-monkey.md` (M1)
+- Owed: `crates/mr-gui/tests/monkey.rs` (`Job::spawn`): `remove_dir_all(&sand)` runs before the walk only, so every walk leaves `target/tmp/monkey-sandbox/<pid>-<seed>-<n>` behind (415 directories, 1.6 GB after about 25 runs). Remove the sandbox after a passing walk in `run_all`, keep it on failure. Not fixed.
+
+## monkey-wd-m2
+
+- Tier: mr-gui monkey test (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-monkey.md` (M2)
+- Owed: possible nondeterminism under load, not confirmed in the spawn environment: replaying one logged prefix (seed 10, first 1608 actions, `monkey_walk` run directly in 4 fresh HOMEs at once) ended in 3 of 4 with `1 found nothing to act on` and in 1 of 4 with `122 found nothing` (the node shown as "No node set up" rather than the scripted synced one). If real, `monkey_default_run`'s `again` equality assertion can flake and a printed replay may not reproduce. Confirm with 20 concurrent spawn-environment replays. Not fixed.
+
+## monkey-wd-m3
+
+- Tier: mr-gui monkey test (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-monkey.md` (M3)
+- Owed: `crates/mr-gui/tests/monkey.rs`: `Real::new` (connect, `prepare`, settle) runs before the panic hook and the watchdog exist, so a stall there has no cap, and there is no nextest or job timeout (a panic there still fails, but without seed or action). Install the hook and a prepare cap first. Not fixed.
+
+## monkey-wd-m4
+
+- Tier: mr-gui monkey test (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-monkey.md` (M4)
+- Owed: `crates/mr-gui/tests/monkey.rs`: a walk killed by a signal or abort (stack overflow, double panic) prints `seed N exited None:` and its stderr but not the action; only `actions.log` names it, and that branch does not print its path. Print the `actions.log` path and its last line there. No plant was run. Not fixed.
+
+## monkey-wd-n1
+
+- Tier: mr-gui monkey test (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-monkey.md` (N1)
+- Owed: `design/agent-reports/build-mr-gui-monkey.md` line 7 says "Not pushed", and the replay commands under Findings use `/scratch/cache/wt-rw-monkey/...` paths, stale once the PR exists; use repo-relative paths. Not fixed.
