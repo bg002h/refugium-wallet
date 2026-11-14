@@ -6296,3 +6296,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: crash testing part 2 (mr-gui monkey) follow-ups
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-mr-gui-monkey.md` (N1)
 - Owed: `design/agent-reports/build-mr-gui-monkey.md` line 7 says "Not pushed", and the replay commands under Findings use `/scratch/cache/wt-rw-monkey/...` paths, stale once the PR exists; use repo-relative paths. Not fixed.
+
+## regtest-port-race-m2
+
+- Tier: rw regtest harness (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: rw regtest harness follow-ups
+- Source: `coordinator/agent-reports/review-rw-regtest-port-race.md` (M2)
+- Owed: a half-bound port collision (IPv6 bound, IPv4 foreign) is not retried and gives an auth error (Task 4); fails closed; needs a collision of one address family only.
+
+## regtest-port-race-m3
+
+- Tier: rw regtest harness (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: rw regtest harness follow-ups
+- Source: `coordinator/agent-reports/review-rw-regtest-port-race.md` (M3)
+- Owed: a failed row leaves its datadir and now a `.stderr` in the fix (same as base for the datadir).
+
+## regtest-port-race-n1
+
+- Tier: rw regtest harness (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: rw regtest harness follow-ups
+- Source: `coordinator/agent-reports/review-rw-regtest-port-race.md` (N1)
+- Owed: comment "writes the cookie only after it has bound its RPC port" is true only for at least one of the two RPC binds (see M2); say "after it has bound an RPC port".

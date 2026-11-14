@@ -65,6 +65,7 @@ impl Regtest {
         // `free_port` frees its port before bitcoind binds it, so a parallel row
         // can take the same one: then this bitcoind exits at start, and the
         // next try takes fresh ports.
+        let mut last = String::new();
         for _ in 0..5 {
             let r = Arc::new(Regtest {
                 bin: bin.clone(),
@@ -73,22 +74,28 @@ impl Regtest {
                 p2p_port: free_port(),
                 child: Mutex::new(None),
             });
-            if r.try_launch() {
-                // One block at this computer's time: initial block download ends.
-                r.mine(1);
-                return Some(r);
+            match r.try_launch() {
+                Ok(()) => {
+                    // One block at this computer's time: initial block download ends.
+                    r.mine(1);
+                    return Some(r);
+                }
+                Err(e) => last = e,
             }
         }
-        panic!("bitcoind exited at start on 5 tries (its ports taken?)");
+        panic!("bitcoind exited at start on 5 tries; the last: {last}");
     }
 
     pub fn launch(&self) {
-        assert!(self.try_launch(), "bitcoind exited at start");
+        if let Err(e) = self.try_launch() {
+            panic!("bitcoind exited at start: {e}");
+        }
     }
 
-    /// Start bitcoind; `false` if it exits before it writes its cookie (it
-    /// writes the cookie only after it has bound its RPC port).
-    fn try_launch(&self) -> bool {
+    /// Start bitcoind; `Err` (with its stderr) if it exits before it writes its
+    /// cookie (it writes the cookie only after it has bound its RPC port).
+    fn try_launch(&self) -> Result<(), String> {
+        let errfile = self.datadir.with_extension("stderr");
         let mut child = Command::new(self.bin.join("bitcoind"))
             .arg("-regtest")
             .arg(format!("-datadir={}", self.datadir.display()))
@@ -96,20 +103,25 @@ impl Regtest {
             .arg(format!("-port={}", self.p2p_port))
             .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(std::fs::File::create(&errfile).unwrap())
             .spawn()
             .unwrap();
         let until = Instant::now() + Duration::from_secs(60);
         while !self.cookie().exists() {
-            if child.try_wait().unwrap().is_some() {
-                return false;
+            if let Some(st) = child.try_wait().unwrap() {
+                let err = std::fs::read_to_string(&errfile).unwrap_or_default();
+                return Err(format!("{st}: {}", err.trim()));
             }
-            assert!(Instant::now() < until, "bitcoind wrote no cookie in 60 s");
+            if Instant::now() >= until {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("bitcoind wrote no cookie in 60 s");
+            }
             std::thread::sleep(Duration::from_millis(20));
         }
         *self.child.lock().unwrap() = Some(child);
         self.cli(&["-rpcwait", "-rpcwaittimeout=60", "getblockcount"]);
-        true
+        Ok(())
     }
 
     pub fn cookie(&self) -> PathBuf {
