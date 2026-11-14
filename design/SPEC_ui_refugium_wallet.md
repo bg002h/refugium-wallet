@@ -3060,6 +3060,10 @@ display and an NFC reader [A5-I1].
   takes: at most <n> characters. The field was cleared; nothing of it was kept." with <n>
   written with commas (200, 4,096, 16,384). A value already in a saved file opens as saved
   (FOLLOWUPS `monkey-f2-open-over-long`). [monkey F2]
+- **A password field takes at most 100 characters.** The Save and Open dialogs' password field
+  and the Sitting window's passphrase fields refuse and clear a longer text with the same text
+  (<n> = 100) and leave the clipboard alone; 100 is a SeedHammer passphrase's cap (BIP-39 sets
+  none). [monkey F2, FOLLOWUPS `monkey-f2-secret-field-length`]
 - **Keys come from signers** over USB at each seat's Refugium path, during the seed
   sitting (§4.6.3), for every cold seed, including seeds that will not stay on a
   signer. Holder seeds come as key records (`[fp/path]xpub`) from the holder's own
