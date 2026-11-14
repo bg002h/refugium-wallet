@@ -3050,6 +3050,16 @@ display and an NFC reader [A5-I1].
   any deposit, make a new seed for its seat; if the setup holds coins, plan a move
   (Recovery manual)." In "Kept at" the first line is gentler ("Use a code, not a list of
   ordinary words") [B3-I5, B4-N2].
+- **No field takes an over-long value.** Every field the seed rule guards also refuses and
+  clears a text longer than its class takes, after the seed rule (which wins on a text both
+  refuse), and leaves the clipboard alone. The classes: a participant's or a refuge's name,
+  at most 200 characters; any other one-line field, at most 4,096 (a file path, Linux's
+  PATH_MAX); a multi-line field (Card strings, a plate, a key record), at most 16,384 (over
+  twice the longest card, 64 strings of 96 characters in groups of 4 with line breaks,
+  7,679). Characters are Unicode scalar values. Its text: "This is longer than this field
+  takes: at most <n> characters. The field was cleared; nothing of it was kept." with <n>
+  written with commas (200, 4,096, 16,384). A value already in a saved file opens as saved
+  (FOLLOWUPS `monkey-f2-open-over-long`). [monkey F2]
 - **Keys come from signers** over USB at each seat's Refugium path, during the seed
   sitting (§4.6.3), for every cold seed, including seeds that will not stay on a
   signer. Holder seeds come as key records (`[fp/path]xpub`) from the holder's own
@@ -5585,7 +5595,8 @@ fields, `chain`, `more`, `horizon`, `epochs`, `exhaustive`, `next`, `history`,
 **What each field accepts.** Before anything reaches mr, each typed value has every
 run of spaces, tabs and line breaks replaced by one space, and is trimmed at both
 ends; §4.6.1's "No other field takes a seed" rule then runs on it (it refuses and
-clears seed words or an `ms1` string, with that rule's text). A value left empty (a
+clears seed words or an `ms1` string, with that rule's text), then its length rule
+(a value over its class's limit is refused and cleared). A value left empty (a
 blank Card-strings line, or an empty plate or seat-check entry) is dropped, not
 refused: it carries no data, and refusing it would block a correct card for nothing.
 Then:

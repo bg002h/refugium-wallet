@@ -1059,6 +1059,7 @@ component PersonCard inherits Rectangle {
             if !b.enabled: Muted { text: b.reason; }
         }
         GuardedField {
+            holds-name: true;
             label: "Name";
             // A name, not a value (§5.2).
             font-family: Theme.body;
@@ -1185,6 +1186,7 @@ component MenuPersonCard inherits Rectangle {
             }
         }
         GuardedField {
+            holds-name: true;
             label: "Name";
             font-family: Theme.body;
             enabled: CreateBridge.inputs-enabled;
@@ -1504,6 +1506,7 @@ component MenuRefuge inherits Rectangle {
         padding: 16px;
         spacing: 10px;
         GuardedField {
+            holds-name: true;
             label: "Refuge name";
             font-family: Theme.body;
             enabled: CreateBridge.inputs-enabled;
