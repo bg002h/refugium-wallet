@@ -852,3 +852,42 @@ fn w14s4_close_asks() {
     close_request(&e.w);
     assert!(!e.w.window().is_visible());
 }
+
+// monkey F2, FOLLOWUPS `monkey-f2-secret-field-length`: the passphrase fields
+// take at most 100 characters (Unicode scalar values), refuse and clear a
+// longer text with the length rule's text.
+const PASS_LONG_TEXT: &str = "This is longer than this field takes: at most 100 characters. \
+The field was cleared; nothing of it was kept.";
+
+#[test]
+fn password_length_sitting_passphrase_fields_take_100() {
+    let e = env("pass-length");
+    to_draws(&e, &["B", "D"], PILLS, P);
+    for (i, held) in [
+        (
+            0,
+            (|b: &SittingBridge| b.get_pass1().to_string()) as fn(&SittingBridge) -> String,
+        ),
+        (1, |b: &SittingBridge| b.get_pass2().to_string()),
+    ] {
+        let b = bridge(&e.w);
+        type_into(&e.w, pass_label(i), &"a".repeat(100));
+        assert_eq!(held(&b).chars().count(), 100, "field {i}: 100 kept");
+        assert!(
+            !has_label(&e.w, PASS_LONG_TEXT),
+            "field {i}: no refusal at 100"
+        );
+        type_into(&e.w, pass_label(i), &"é".repeat(100));
+        assert_eq!(held(&b), "é".repeat(100), "field {i}: 100 x é kept");
+        assert!(
+            !has_label(&e.w, PASS_LONG_TEXT),
+            "field {i}: no refusal at 100 é"
+        );
+        type_into(&e.w, pass_label(i), &"a".repeat(101));
+        assert_eq!(held(&b), "", "field {i}: 101 cleared");
+        assert!(
+            has_label(&e.w, PASS_LONG_TEXT),
+            "field {i}: the rule's text"
+        );
+    }
+}

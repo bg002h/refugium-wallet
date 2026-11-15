@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use mr_codec::app::root::{ENGRAVE, NONE_WARNING, TOSS_RULE};
 use mr_codec::error::destroy_line;
 use mr_codec::root::Source;
+use refugium_view::field_guard::{FieldClass, check_length};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use super::dir::{self, CoreCount};
@@ -235,8 +236,19 @@ fn wire(b: &SittingBridge<'_>, st: &Shared) {
     b.on_draws_next(move || draws_next(&s));
 
     let s = st.clone();
-    b.on_pass_changed(move |_, _| {
-        with_bridge(&s, |b| invalidate(&s, b, Edited::Passphrase));
+    b.on_pass_changed(move |i, text| {
+        with_bridge(&s, |b| {
+            invalidate(&s, b, Edited::Passphrase);
+            // At most 100 characters: a longer text is refused and cleared.
+            if let Err(long) = check_length(&text, FieldClass::Password) {
+                if i == 0 {
+                    b.set_pass1("".into());
+                } else {
+                    b.set_pass2("".into());
+                }
+                b.set_pass_refusal(long.text().into());
+            }
+        });
     });
 
     let s = st.clone();

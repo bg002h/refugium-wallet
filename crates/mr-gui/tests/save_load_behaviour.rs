@@ -2203,3 +2203,50 @@ fn create_replace_writes_only_the_file_asked() {
     assert_ne!(std::fs::read(&a).unwrap(), b"file A", "A was not replaced");
     assert_eq!(std::fs::read(&other).unwrap(), b"file B: keep me");
 }
+
+// monkey F2, FOLLOWUPS `monkey-f2-secret-field-length`: a password field
+// takes at most 100 characters (Unicode scalar values), refuses and clears a
+// longer text with the length rule's text, and says so.
+const PW_LONG_TEXT: &str = "This is longer than this field takes: at most 100 characters. \
+The field was cleared; nothing of it was kept.";
+
+/// 100 characters are kept (also 100 two-byte ones), 101 are refused,
+/// cleared, and the rule's text is shown.
+fn password_takes_100(app: &AppWindow, label: &str, held: impl Fn() -> String) {
+    // A refusal under an earlier field stays shown: count the text.
+    let shown = || ElementHandle::find_by_accessible_label(app, PW_LONG_TEXT).count();
+    let before = shown();
+    field(app, label).set_accessible_value("a".repeat(100));
+    assert_eq!(held().chars().count(), 100, "{label}: 100 characters kept");
+    assert_eq!(shown(), before, "{label}: no refusal at 100");
+    field(app, label).set_accessible_value("é".repeat(100));
+    assert_eq!(held(), "é".repeat(100), "{label}: 100 x é kept (not bytes)");
+    assert_eq!(shown(), before, "{label}: no refusal at 100 é");
+    field(app, label).set_accessible_value("a".repeat(101));
+    assert_eq!(held(), "", "{label}: 101 characters cleared");
+    assert_eq!(shown(), before + 1, "{label}: the rule's text is shown");
+}
+
+#[test]
+fn password_length_save_dialog_fields_take_100() {
+    let dir = root("pw_len_save");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<SaveLoadBridge>();
+    press_id(&app, "StartFlowHeader::header-save");
+    password_takes_100(&app, "Password, hidden", || b.get_save_password().into());
+    password_takes_100(&app, "Password again, hidden", || b.get_save_again().into());
+}
+
+#[test]
+fn password_length_open_dialog_field_takes_100() {
+    let dir = root("pw_len_open");
+    let knobs = Arc::new(Knobs::default());
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    let b = app.global::<SaveLoadBridge>();
+    password_takes_100(&app, "Password, hidden", || b.get_open_password().into());
+}

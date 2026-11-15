@@ -6284,7 +6284,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## monkey-f2-secret-field-length
 
 - Tier: mr-gui monkey F2 (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed, by this PR (limit 100 characters)
 - Owning phase: save/load after v0
 - Source: refugium-coordinator `coordinator/agent-reports/grade-rw-monkey-findings.md` (F2, reach)
 - Owed: the length rule covers every `GuardedField`; the Save and Open dialogs' password fields (`crates/mr-gui/ui/round/save_dialog.slint:110`, their own `TextInput`) and the Sitting window's field (`crates/mr-gui/ui/sitting.slint:108`, `sitting` feature) have none. zxcvbn scores the first 100 characters only. Decide a limit for them (with their own text: a password field never echoes its value). Not fixed.

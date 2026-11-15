@@ -29,6 +29,7 @@ where
     let bridge = window.global::<RoundBridge>();
     let c = clipboard.clone();
     bridge.on_guard(move |text, class| guard(&text, class_of(class), c.as_ref()));
+    bridge.on_guard_secret(|text| guard_secret(&text));
     let c = clipboard.clone();
     bridge.on_copy(move |text| c.set_text(&text));
     let clear = ClipboardClear::default();
@@ -75,6 +76,24 @@ pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldE
                 message: r.text().into(),
             }
         }
+    }
+}
+
+/// The length rule alone, on a password field's whole text (limit 100). The
+/// seed rule does not run: a passphrase may be words. A refused text is
+/// cleared and the clipboard is left alone.
+pub fn guard_secret(text: &str) -> FieldEdit {
+    match field_guard::check_length(text, FieldClass::Password) {
+        Ok(()) => FieldEdit {
+            accepted: true,
+            text: text.into(),
+            message: SharedString::new(),
+        },
+        Err(long) => FieldEdit {
+            accepted: false,
+            text: SharedString::new(),
+            message: long.text().into(),
+        },
     }
 }
 

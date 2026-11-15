@@ -44,6 +44,8 @@ pub enum FieldClass {
     Line,
     /// A multi-line field: Card strings, a plate, a key record.
     Block,
+    /// A password or passphrase field (mr-gui monkey F2).
+    Password,
 }
 
 impl FieldClass {
@@ -57,11 +59,14 @@ impl FieldClass {
     ///   file path ("Save to", "Open from", "Cookie file").
     /// - Block: 16,384, over twice the longest card: 64 mr1 strings of 96
     ///   characters, written in groups of 4, one per line (7,679).
+    /// - Password: 100, the cap of a SeedHammer passphrase (BIP-39 sets
+    ///   none).
     pub const fn max_chars(self) -> usize {
         match self {
             FieldClass::Name => 200,
             FieldClass::Line => 4_096,
             FieldClass::Block => 16_384,
+            FieldClass::Password => 100,
         }
     }
 }
