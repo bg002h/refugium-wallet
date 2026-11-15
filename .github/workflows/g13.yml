@@ -4,8 +4,9 @@ name: G-13
 # out of ci.yml. The three targets run as parallel matrix legs, one per runner
 # labelled `g13` (three, on the self-hosted Linux VM), so a run takes as long as
 # its slowest leg; a cancelled run proves nothing. G-13 runs only on
-# workflow_dispatch: the coordinator's merge script dispatches it on the PR branch's final head after
-# the CI workflow is green and merges only if it succeeds (Brian 2026-10-21:
+# workflow_dispatch: the coordinator's merge script dispatches it on the PR branch's final head
+# alongside the CI workflow (not after it) and merges only if both succeed; it cancels the G-13 run
+# when CI fails (Brian 2026-10-21:
 # "run G-13 only before a merge not at every push and merge"). There is no run
 # on a push to a PR branch and none on a push to main after a merge. Run it by
 # hand with `gh workflow run g13.yml --ref <branch>`. Triggers, runners,
