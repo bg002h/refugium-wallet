@@ -1,10 +1,12 @@
 name: G-13
 
 # Addendum G-13's reproducibility gate and G-8's portable-binary gates, split
-# out of ci.yml. A run takes about 20 minutes on the self-hosted Linux VM and,
-# cancelled, proves nothing. G-13 runs only on workflow_dispatch: the
-# coordinator's merge script dispatches it on the PR branch's final head after
-# the CI workflow is green and merges only if it succeeds (Brian 2026-10-21:
+# out of ci.yml. The three targets run as parallel matrix legs, one per runner
+# labelled `g13` (three, on the self-hosted Linux VM), so a run takes as long as
+# its slowest leg; a cancelled run proves nothing. G-13 runs only on
+# workflow_dispatch: the coordinator's merge script dispatches it on the PR branch's final head
+# alongside the CI workflow (not after it) and merges only if both succeed; it cancels the G-13 run
+# when CI fails (Brian 2026-10-21:
 # "run G-13 only before a merge not at every push and merge"). There is no run
 # on a push to a PR branch and none on a push to main after a merge. Run it by
 # hand with `gh workflow run g13.yml --ref <branch>`. Triggers, runners,
@@ -36,15 +38,21 @@ env:
 
 jobs:
   g13:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux-portable, windows, linux-nix-native]
     # Addendum G-13's one-machine reproducibility gate (scripts/g13-repro.sh):
     # each target built in two clean, empty stores, A sandboxed, B unsandboxed
     # as another uid, in another zone and build dir, every locally built output
-    # compared by NAR hash; then G-8's gates on the shipped Linux binary.
-    name: G-13 reproducibility + G-8 (linux-portable, windows, linux-nix-native)
+    # compared by NAR hash; then G-8's gates on the shipped Linux binary (the
+    # linux-portable leg). One leg per target, each on its own `g13` runner.
+    name: G-13 reproducibility + G-8 (${{ matrix.target }})
     # Self-hosted runs go to the dedicated runner labelled `g13`
     # (refugium-wallet-ci-linux-g13, Brian 2026-10-21), which carries no default
-    # labels, so ci.yml's [self-hosted, Linux] jobs never wait behind G-13 and
-    # G-13 never waits behind them.
+    # labels (three such runners, each with its own G13_BUILD_DIR), so ci.yml's
+    # [self-hosted, Linux] jobs never wait behind G-13 and G-13 never waits
+    # behind them.
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["g13"]') }}
     timeout-minutes: 300
     steps:
@@ -76,15 +84,16 @@ jobs:
         run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c scripts/ci-fetch.sh --nix
       # Tools from the flake's g13 shell (python3, git, binutils), not the
       # runner; Nix and unshare are the host's (see flake.nix).
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g13-repro.sh linux-portable windows linux-nix-native
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g13-repro.sh ${{ matrix.target }}
       - name: G-8 self-test (the Nix-native build must fail the portable gates)
+        if: matrix.target == 'linux-nix-native'
         run: |
           out=$(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths .#linux-nix-native)
           nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g8-portable-check.sh --expect-fail "$out/bin/mr-gui"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: g13
+          name: g13-${{ matrix.target }}
           path: |
             target/g13/*.log
             target/g13/*.txt
