@@ -2388,6 +2388,10 @@ fn slp1_t14_no_create_draft() {
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(!ok, "the dialog stays open");
     assert_eq!(d.message(), Some(texts::T14));
+    assert_eq!(
+        texts::T14,
+        "This file holds nothing this version of Refugium Wallet can open."
+    );
     assert!(!d.busy());
     assert!(lock_is_free(&path), "the lock is released");
     assert!(!session.is_open());
@@ -7294,7 +7298,7 @@ fn sl5_reopen_list_row() {
         };
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
-            ("Minted Refugium, not engraved", Some(step), false),
+            ("Minted Refugium, engraving not recorded", Some(step), false),
             "{label}"
         );
         assert_eq!(rows[1].kind, "Create draft", "{label}");
@@ -7310,6 +7314,21 @@ fn sl5_reopen_list_row() {
         );
         assert!(!session.item_open(), "{label}");
         assert!(session.reopen_question().is_some(), "{label}");
+        // T30 and the button name the step Continue opens: the rail's own title for the entry.
+        let at = if bmo { "Backup kits" } else { "Plate plan" };
+        assert_eq!(
+            session.reopen_question(),
+            Some(format!(
+                "{} is minted, and no engraving is recorded. Continue at {at}, or open it in Restore to watch its wallet?",
+                rows[0].name
+            )),
+            "{label}"
+        );
+        assert_eq!(
+            session.reopen_continue_label(),
+            Some(format!("Continue at {at}")),
+            "{label}"
+        );
         assert_eq!(
             restore.to_draft(),
             RestoreModel::new().to_draft(),
@@ -7592,6 +7611,10 @@ fn sl5_continue_other_card_refused() {
     let (mut session, mut create, mut restore) = open_asked(&svc, &other);
     press_and_run(&mut session, &mut create, &CardApi);
     assert_eq!(session.reopen_message(), Some(texts::T31));
+    assert_eq!(
+        texts::T31,
+        "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet."
+    );
     let b = session.reopen_buttons();
     assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (false, true, true));
     assert!(
