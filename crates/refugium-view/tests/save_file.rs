@@ -7626,6 +7626,82 @@ fn sl5_continue_other_card_refused() {
     assert!(session.open_in_restore(&mut restore));
     assert_eq!(restore.current_step(), 3);
 
+    // A file whose kit notes (0x0009) the replay does not reproduce gives T31
+    // as well (s1 I1): a changed 0x000A tip or consents byte, or edited notes.
+    let edits: Vec<(&str, Box<dyn Fn(&mut Item)>)> = vec![
+        (
+            "tip blocks + 1000",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    let b = u64::from_le_bytes(r.data[0..8].try_into().unwrap()) + 1000;
+                    r.data[0..8].copy_from_slice(&b.to_le_bytes());
+                }
+            }),
+        ),
+        (
+            "tip time + 86400",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    let b = u64::from_le_bytes(r.data[8..16].try_into().unwrap()) + 86_400;
+                    r.data[8..16].copy_from_slice(&b.to_le_bytes());
+                }
+            }),
+        ),
+        (
+            "consents byte 0x01",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() = 0x01;
+                }
+            }),
+        ),
+        (
+            "consents bit 1",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() |= 0x02;
+                }
+            }),
+        ),
+        (
+            "consents bit 2",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() |= 0x04;
+                }
+            }),
+        ),
+        (
+            "consents bit 3",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() |= 0x08;
+                }
+            }),
+        ),
+        (
+            "kit notes edited",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 9) {
+                    r.data.extend_from_slice(b"X");
+                }
+            }),
+        ),
+    ];
+    for (label, edit) in &edits {
+        let mut items = peek(&svc, &path);
+        edit(&mut items[0]);
+        let edited = path.with_file_name("edited-kit.dat");
+        file_of(&svc, &edited, items);
+        let before = fs::read(&edited).unwrap();
+        let (mut session, mut create, _restore) = open_asked(&svc, &edited);
+        press_and_run(&mut session, &mut create, &CardApi);
+        assert_eq!(session.reopen_message(), Some(texts::T31), "{label}");
+        assert!(!session.item_open(), "{label}: no item is open");
+        assert_eq!(create.to_draft(), fresh_draft(), "{label}: draft is fresh");
+        assert_eq!(fs::read(&edited).unwrap(), before, "{label}: file unchanged");
+    }
+
     // An API that refuses (code 2) gives T31 as well.
     let (mut session, mut create, _restore) = open_asked(&svc, &path);
     press_and_run(&mut session, &mut create, &RefusingApi);
