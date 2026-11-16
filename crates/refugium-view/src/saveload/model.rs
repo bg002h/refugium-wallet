@@ -15,9 +15,9 @@ use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
-    T1, T2, T4, T5, T6, T6B, T7, T8, T8B, T8C, T8C_RESTORE, T9, T10, T11, T12, T13, T14, T15,
-    T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25,
-    T26, T27, T30, T31, fill,
+    T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
+    T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T30, T31,
+    T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -740,7 +740,7 @@ impl ContinueJob {
 /// Continue's call, ended: for [`SaveSession::finish_continue`].
 pub struct ContinueDone(ReplayDone);
 
-/// The window's open file, its autosave state and the start screen's T8.
+/// The window's open file, its autosave state and the close-and-open question.
 pub struct SaveSession {
     /// The open file; `None` while a save job holds it.
     file: Option<OpenFile>,
@@ -756,8 +756,9 @@ pub struct SaveSession {
     last_error: Option<String>,
     /// T20 filled, until a save succeeds or Create has no input.
     latch: Option<String>,
-    /// T8 or T8c, while the start screen shows it.
-    refusal: Option<&'static str>,
+    /// The close-and-open question (T32 to T35) while it shows, and whether it is
+    /// the saved form (T32: "Close and open" and "Go back").
+    open_q: Option<(String, bool)>,
     /// The list's rows while the list shows.
     list: Option<Vec<ItemRow>>,
     /// A failed Delete's text above the list, or T20 after a Delete found the file changed.
@@ -792,7 +793,7 @@ impl SaveSession {
             last_written: None,
             last_error: None,
             latch: None,
-            refusal: None,
+            open_q: None,
             list: None,
             list_message: None,
             close_failed: false,
@@ -815,7 +816,6 @@ impl SaveSession {
         self.last_written = Some(draft);
         self.last_error = None;
         self.latch = None;
-        self.refusal = None;
         self.list = None;
         self.list_message = None;
         self.close_failed = false;
@@ -1166,43 +1166,44 @@ impl SaveSession {
         self.list_message = None;
         self.close_failed = false;
         self.question = None;
+        self.open_q = None;
     }
 
-    /// Press "Open saved work": the dialog (no file open), or `None` with T8
-    /// (no file open, Create has input), T8c (a file open and an item open or
-    /// Create has input), or, with a file open and nothing else open, the
-    /// file's list in [`SaveSession::list`] (no password asked).
+    /// Press "Open saved work": the dialog (no file open and no input), or
+    /// `None` with the close-and-open question in [`SaveSession::open_question`]
+    /// (a file open with an item open, or input on Create or Restore), or, with a
+    /// file open and nothing else open, the file's list in [`SaveSession::list`]
+    /// (no password asked). The caller first ends a running save and writes any
+    /// due save.
     pub fn press_open(&mut self, svc: &SaveServices, create: &CreateModel) -> Option<OpenDialog> {
         self.press_open_with(svc, create, &RestoreModel::new())
     }
 
-    /// As [`SaveSession::press_open`], Restore's input counting too (SL-10):
-    /// T8c in its Restore form when the open item is Restore's, or Restore's
-    /// input is all there is.
+    /// As [`SaveSession::press_open`], Restore's input counting too (SL-10).
     pub fn press_open_with(
         &mut self,
         svc: &SaveServices,
         create: &CreateModel,
         restore: &RestoreModel,
     ) -> Option<OpenDialog> {
-        if self.question.is_some() {
+        if self.question.is_some() || self.open_q.is_some() {
             return None;
         }
-        if !self.is_open() {
-            if create.has_input() || restore.has_input() {
-                self.refusal = Some(T8);
-                return None;
-            }
-            self.refusal = None;
+        let input = create.has_input() || restore.has_input();
+        if !self.is_open() && !input {
             return Some(OpenDialog::new(svc));
         }
-        if self.item.is_some() || create.has_input() || restore.has_input() {
-            let restore_form =
-                self.item_on_restore() || (self.item.is_none() && !create.has_input());
-            self.refusal = Some(if restore_form { T8C_RESTORE } else { T8C });
+        if self.item.is_some() || input {
+            self.open_q = Some(match close_question_with(create, restore, self) {
+                Some(lost) => (open_form_of(lost).to_owned(), false),
+                None if self.is_due_with(create, restore) => {
+                    let form = if create.has_input() { T33 } else { T33_RESTORE };
+                    (form.to_owned(), false)
+                }
+                None => (fill(T32, &[("file name", &self.file_name)]), true),
+            });
             return None;
         }
-        self.refusal = None;
         if let Some(file) = &self.file {
             self.list = Some(items::rows(file.body(), file.clock()));
             self.list_message = None;
@@ -1210,14 +1211,42 @@ impl SaveSession {
         None
     }
 
-    /// T8 or T8c, while the start screen shows it.
-    pub fn open_refusal(&self) -> Option<&'static str> {
-        self.refusal
+    /// The close-and-open question's text (T32 to T35), while it shows.
+    pub fn open_question(&self) -> Option<&str> {
+        self.open_q.as_ref().map(|(text, _)| text.as_str())
     }
 
-    /// Leaving the start screen clears T8 and a closed list's T20.
+    /// Whether the question is the saved form, T32 (buttons "Close and open" and "Go back").
+    pub fn open_question_saved(&self) -> bool {
+        self.open_q.as_ref().is_some_and(|(_, saved)| *saved)
+    }
+
+    /// The question's "Go back": nothing ends.
+    pub fn open_question_back(&mut self) {
+        self.open_q = None;
+    }
+
+    /// The question's "Close and open" (T32) or "Close without saving" (T33 to T35),
+    /// and the end of its "Save": Create and Restore start afresh, nothing more is
+    /// written, the open file closes (lock released, K1 zeroized) and the Open
+    /// dialog is returned. `None` while no question shows or a save runs.
+    pub fn close_and_open(
+        &mut self,
+        svc: &SaveServices,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> Option<OpenDialog> {
+        if self.open_q.is_none() || self.running {
+            return None;
+        }
+        *create = CreateModel::new();
+        restore.clear();
+        self.close();
+        Some(OpenDialog::new(svc))
+    }
+
+    /// Leaving the start screen clears a closed list's T20.
     pub fn leave_start(&mut self) {
-        self.refusal = None;
         if self.list.is_none() {
             self.list_message = None;
         }
@@ -1792,6 +1821,17 @@ pub struct SaveDone {
     action: Action,
     /// The item written, added or removed.
     result: Result<[u8; 16], SaveError>,
+}
+
+/// The close-and-open question's form of a close question's text (SL-5).
+fn open_form_of(close_text: &str) -> &'static str {
+    match close_text {
+        t if t == T15 => T33,
+        t if t == T15_RESTORE => T33_RESTORE,
+        t if t == T16 => T34,
+        t if t == T16_RESTORE => T34_RESTORE,
+        _ => T35,
+    }
 }
 
 /// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The

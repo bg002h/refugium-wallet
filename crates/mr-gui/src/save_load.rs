@@ -19,7 +19,8 @@ use refugium_view::restore::RestoreModel;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
-    Closing, ContinueDone, OpenDialog, SaveDialog, SaveDone, SaveSession, close_question_with,
+    Closing, ContinueDone, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession,
+    close_question_with,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
@@ -39,6 +40,15 @@ pub(crate) enum JobDone {
     Close(SaveDone),
     /// The question's Continue: the Mint's call made again (SL-11).
     Continue(ContinueDone),
+}
+
+/// What a question's "Save" goes on to do once everything it counts is saved (SL-5, SL-6).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum After {
+    /// The window closes.
+    CloseWindow,
+    /// The file closes and the Open dialog shows.
+    OpenAnother,
 }
 
 /// Create's save state: the services, the session (the open file), the two
@@ -69,6 +79,15 @@ pub(crate) struct SaveState {
     restore: Option<RestoreHandle>,
     /// The open Save dialog was opened from Restore's screen.
     save_from_restore: bool,
+    /// A question's Save runs: what follows once everything it counts is saved. The question
+    /// is out of the way while this is set.
+    after: Option<After>,
+    /// A save job of that Save ended and its result is not yet judged.
+    judge: bool,
+    /// "Open saved work" waits for a running save and writes the due save before it asks.
+    opening: bool,
+    /// The failure of the Save a question started, for the question's message line.
+    question_message: String,
 }
 
 impl SaveState {
@@ -90,7 +109,26 @@ impl SaveState {
             list_drawn: None,
             restore: None,
             save_from_restore: false,
+            after: None,
+            judge: false,
+            opening: false,
+            question_message: String::new(),
         }
+    }
+
+    /// Whether a question's Save runs, so the question stays out of the way.
+    pub(crate) fn question_hidden(&self) -> bool {
+        self.after.is_some()
+    }
+
+    /// The failure of the Save a question started, for its message line.
+    pub(crate) fn question_message(&self) -> &str {
+        &self.question_message
+    }
+
+    /// The close question's "Go back" (or a new question): no failure text is left over.
+    pub(crate) fn clear_question_message(&mut self) {
+        self.question_message.clear();
     }
 
     /// Whether an export's `path` is a save file a window has open (SL-6 "Exports and the open
@@ -185,7 +223,12 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_save_cancel(move || {
         if let Some(app) = w.upgrade() {
-            c.borrow_mut().save.save_dialog = None;
+            {
+                let mut ctl = c.borrow_mut();
+                ctl.save.save_dialog = None;
+                // A question's Save was cancelled: the question shows again, nothing written.
+                ctl.save.after = None;
+            }
             clear_save_fields(&app);
             app.global::<SaveLoadBridge>().set_save_open(false);
             refresh(&app, &c);
@@ -254,9 +297,26 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_close_without_saving(move || {
+    b.on_open_question_save(move || {
         if let Some(app) = w.upgrade() {
-            close_without_saving(&app, &c);
+            save_then(&app, &c, After::OpenAnother);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_question_close(move || {
+        if let Some(app) = w.upgrade() {
+            close_and_open(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_question_back(move || {
+        if let Some(app) = w.upgrade() {
+            {
+                let mut ctl = c.borrow_mut();
+                ctl.save.session.open_question_back();
+                ctl.save.clear_question_message();
+            }
+            refresh(&app, &c);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -303,7 +363,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_left_start(move || {
-        // Leaving the start screen clears T8 (SL-5), also on the bridge: the
+        // Leaving the start screen clears a closed list's T20 (SL-5), also on the bridge: the
         // start screen shows the bridge's text when it comes back.
         if let Ok(mut ctl) = c.try_borrow_mut() {
             ctl.save.session.leave_start();
@@ -378,18 +438,30 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
         ctl.save.session.save_line_for(false, ctl.model.has_input())
     };
     b.set_save_line(line.text().unwrap_or_default().into());
-    // T8 or T8c; after a Delete found the file changed (the list closed), T20 in the same place.
+    // After a Delete found the file changed (the list closed), T20 shows under the button.
     let session = &ctl.save.session;
-    let refusal = session.open_refusal().or_else(|| {
-        session
-            .list()
-            .is_none()
-            .then(|| session.list_message())
-            .flatten()
-    });
+    let refusal = session
+        .list()
+        .is_none()
+        .then(|| session.list_message())
+        .flatten();
     b.set_open_refusal(refusal.unwrap_or_default().into());
     b.set_file_open(session.is_open());
-    b.set_close_failed(session.close_failed());
+    // The close-and-open question; out of the way while its Save runs.
+    let shown = !ctl.save.question_hidden();
+    b.set_open_question(
+        session
+            .open_question()
+            .filter(|_| shown)
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_open_question_saved(session.open_question_saved());
+    b.set_open_question_message(if shown {
+        ctl.save.question_message.as_str().into()
+    } else {
+        "".into()
+    });
     b.set_list_message(
         session
             .list()
@@ -465,7 +537,6 @@ fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
         })
     };
     if due && start_save(&app, &c) {
-        // The bridge drops "Close without saving" as the save starts (SL-E24).
         refresh(&app, &c);
     }
 }
@@ -535,21 +606,6 @@ fn close_item(app: &AppWindow, c: &Shared) {
         ctl.save.session.close();
     }
     refresh(app, c);
-}
-
-/// "Close without saving" (SL-E24): the item ends with nothing written.
-fn close_without_saving(app: &AppWindow, c: &Shared) {
-    {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
-        let restore = ctl.save.restore.clone();
-        with_restore(&restore, |r| {
-            ctl.save
-                .session
-                .close_without_saving_with(&mut ctl.model, r);
-        });
-    }
-    item_ended(app, c);
 }
 
 /// The item ended and Create is fresh: the start screen.
@@ -760,7 +816,44 @@ fn save_press(app: &AppWindow, c: &Shared) {
     refresh(app, c);
 }
 
+/// "Open saved work": any running save ends and any due save is written first (§SL-4), then the
+/// dialog, the list or the close-and-open question shows (§SL-5).
 fn open_saved_work(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.opening = true;
+    continue_open(app, c);
+}
+
+/// After a job: an "Open saved work" that waits goes on.
+fn continue_open(app: &AppWindow, c: &Shared) {
+    let due = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if !ctl.save.opening || ctl.save.saving {
+            return;
+        }
+        !ctl.save.session.save_failed()
+            && with_restore(&ctl.save.restore, |r| {
+                ctl.save.session.is_due_with(&ctl.model, r)
+            })
+    };
+    if due && start_save(app, c) {
+        return;
+    }
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        ctl.save.opening = false;
+        // A due save that failed: its text shows in the question's message line.
+        ctl.save.question_message = if ctl.save.session.save_failed() {
+            failure_text(&mut ctl.save.session)
+        } else {
+            String::new()
+        };
+    }
+    show_open(app, c);
+}
+
+fn show_open(app: &AppWindow, c: &Shared) {
     {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -810,6 +903,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     let b = app.global::<SaveLoadBridge>();
     let mut opened = false;
     let mut closed = false;
+    let mut failed_close = false;
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -847,6 +941,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
             JobDone::Save(done) => {
                 ctl.save.session.finish_save(done);
                 ctl.save.saving = false;
+                ctl.save.judge = true;
             }
             JobDone::Continue(done) => {
                 ctl.save.session.finish_continue(done, &mut ctl.model);
@@ -859,6 +954,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                     ctl.save.session.finish_close_with(done, &mut ctl.model, r)
                 });
                 ctl.save.saving = false;
+                ctl.save.judge = true;
+                failed_close = !closed && ctl.save.session.close_failed();
                 // Create changed while the Close's save ran: Close goes on with the newer draft.
                 ctl.save.closing_item =
                     !closed && !ctl.save.session.close_failed() && ctl.save.session.is_open();
@@ -874,6 +971,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         app.invoke_switch_profile();
         redraw_restore(app, c);
     }
+    if failed_close {
+        // SL-E36: a Close whose save failed asks the close question, the failure in its message line.
+        ask_after_failed_close(app, c);
+    }
     refresh(app, c);
     let again = {
         let ctl = c.borrow();
@@ -884,6 +985,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         close_item(app, c);
     }
     continue_close(app, c);
+    continue_open(app, c);
+    advance(app, c);
 }
 
 // ---- the close request ---------------------------------------------------------------
@@ -966,6 +1069,14 @@ fn finish_close(app: &AppWindow, c: &Shared) -> CloseRequestResponse {
             {
                 let mut ctl = c.borrow_mut();
                 ctl.close_asking = true;
+                // A due save that failed: its text shows in the question's message line.
+                ctl.save.question_message = if ctl.save.session.save_failed() {
+                    failure_text(&mut ctl.save.session)
+                } else {
+                    String::new()
+                };
+                // The close-and-open question goes: the close question asks (SL-5).
+                ctl.save.session.open_question_back();
             }
             app.global::<CreateBridge>().set_close_question(text.into());
             refresh(app, c);
@@ -974,11 +1085,193 @@ fn finish_close(app: &AppWindow, c: &Shared) -> CloseRequestResponse {
     }
 }
 
-/// "Close" on the close question: the file is released and the window closes.
+/// The text of the failure a save left, for a question's message line.
+fn failure_text(session: &mut SaveSession) -> String {
+    let on_restore = session.item_on_restore();
+    match session.save_line_for(on_restore, true) {
+        SaveLine::Failed(text) | SaveLine::Changed(text) => text,
+        _ => String::new(),
+    }
+}
+
+/// A Close whose save failed ended nothing: the close question asks, the failure in its message line.
+fn ask_after_failed_close(app: &AppWindow, c: &Shared) {
+    let asked = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let text = with_restore(&ctl.save.restore, |r| {
+            close_question_with(&ctl.model, r, &ctl.save.session)
+        });
+        text.map(|text| {
+            ctl.close_asking = true;
+            ctl.save.question_message = failure_text(&mut ctl.save.session);
+            text
+        })
+    };
+    if let Some(text) = asked {
+        app.global::<CreateBridge>().set_close_question(text.into());
+    }
+}
+
+/// The close question's "Save" and the close-and-open question's "Save": save everything the
+/// question counts, then go on as `after` says (SL-5, SL-6). A cancelled Save dialog or a failed
+/// save leaves the question up.
+pub(crate) fn save_then(app: &AppWindow, c: &Shared, after: After) {
+    {
+        let mut ctl = c.borrow_mut();
+        ctl.save.after = Some(after);
+        ctl.save.judge = false;
+        ctl.save.question_message.clear();
+    }
+    advance(app, c);
+}
+
+/// The close question's "Save".
+pub(crate) fn close_save(app: &AppWindow, c: &Shared) {
+    save_then(app, c, After::CloseWindow);
+}
+
+/// One go at the Save a question started: write what is due, end the open item so the other
+/// screen's input becomes a new item, open the Save dialog when no file is open, and when
+/// everything is saved go on. A failed save ends it with the failure in the question's message
+/// line; nothing is ever closed after a failed save.
+fn advance(app: &AppWindow, c: &Shared) {
+    enum Step {
+        Wait,
+        Stop,
+        Dialog(bool),
+        Save,
+        EndItem,
+        Done(After),
+    }
+    for _ in 0..8 {
+        let step = {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let Some(after) = ctl.save.after else {
+                return;
+            };
+            if ctl.save.saving {
+                return;
+            }
+            let judge = std::mem::take(&mut ctl.save.judge);
+            let session = &mut ctl.save.session;
+            let lost = with_restore(&ctl.save.restore, |r| {
+                close_question_with(&ctl.model, r, session)
+            });
+            if judge && (session.save_failed() || file_closed_by_change(session)) {
+                ctl.save.question_message = failure_text(session);
+                ctl.save.after = None;
+                Step::Stop
+            } else if !session.is_open() {
+                if lost.is_none() {
+                    Step::Done(after)
+                } else if ctl.save.save_dialog.is_some() {
+                    Step::Wait
+                } else {
+                    Step::Dialog(!ctl.model.has_input())
+                }
+            } else if with_restore(&ctl.save.restore, |r| session.is_due_with(&ctl.model, r)) {
+                Step::Save
+            } else if lost.is_some() && session.item_open() {
+                Step::EndItem
+            } else if lost.is_some() {
+                // Nothing more can be saved and the question still counts work: leave it up.
+                ctl.save.after = None;
+                Step::Stop
+            } else {
+                Step::Done(after)
+            }
+        };
+        match step {
+            Step::Wait => return,
+            Step::Stop => {
+                refresh(app, c);
+                return;
+            }
+            Step::Dialog(on_restore) => {
+                header_save_for(app, c, on_restore);
+                return;
+            }
+            Step::Save => {
+                if !start_save(app, c) {
+                    c.borrow_mut().save.after = None;
+                    refresh(app, c);
+                }
+                return;
+            }
+            Step::EndItem => {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                let restore = ctl.save.restore.clone();
+                let closing = with_restore(&restore, |r| {
+                    ctl.save.session.press_close_with(&mut ctl.model, r)
+                });
+                if let Closing::Save(job) = closing {
+                    // Nothing was due, so no save can come back; do not lose the file's key.
+                    drop(job);
+                    ctl.save.session.close();
+                    ctl.save.after = None;
+                    return;
+                }
+            }
+            Step::Done(After::CloseWindow) => {
+                c.borrow_mut().save.after = None;
+                close_now(app, c);
+                return;
+            }
+            Step::Done(After::OpenAnother) => {
+                close_and_open(app, c);
+                return;
+            }
+        }
+    }
+    c.borrow_mut().save.after = None;
+    refresh(app, c);
+}
+
+/// Whether a save found the file changed (T20): the file is closed and the save line says so.
+fn file_closed_by_change(session: &mut SaveSession) -> bool {
+    let on_restore = session.item_on_restore();
+    matches!(
+        session.save_line_for(on_restore, true),
+        SaveLine::Changed(_)
+    )
+}
+
+/// The close-and-open question's "Close and open" or "Close without saving", and the end of its
+/// Save: the work ends, the file closes and the Open dialog shows (SL-5).
+fn close_and_open(app: &AppWindow, c: &Shared) {
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let svc = ctl.save.svc.borrow().clone();
+        let restore = ctl.save.restore.clone();
+        ctl.save.after = None;
+        ctl.save.question_message.clear();
+        let dialog = with_restore(&restore, |r| {
+            ctl.save.session.close_and_open(&svc, &mut ctl.model, r)
+        });
+        if let Some(dialog) = dialog {
+            let b = app.global::<SaveLoadBridge>();
+            b.set_open_from(dialog.path().into());
+            b.set_open_message("".into());
+            b.set_open_busy(false);
+            clear_open_fields(app);
+            b.set_open_open(true);
+            ctl.save.open_dialog = Some(dialog);
+        }
+    }
+    redraw_restore(app, c);
+    refresh(app, c);
+}
+
+/// "Close without saving" on the close question: the file is released and the window closes.
 pub(crate) fn close_now(app: &AppWindow, c: &Shared) {
     {
         let mut ctl = c.borrow_mut();
         ctl.close_asking = false;
+        ctl.save.after = None;
         ctl.save.session.close();
     }
     if let Err(e) = app.hide() {

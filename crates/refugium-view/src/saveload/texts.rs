@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
 //! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21, T17b,
-//! T29, T30, T31 and T25 to T27 are here (T3 is shown by the dialog's view).
+//! T29, T30, T31, T32 to T35 and T25 to T27 are here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -18,9 +18,6 @@ pub const T6: &str = "That file exists: open it, or choose another name";
 pub const T6B: &str = "Refugium uses that name for its own files. Choose another name.";
 /// T7: a save runs.
 pub const T7: &str = "Saving\u{2026}";
-/// T8: Open saved work is refused.
-pub const T8: &str =
-    "This window already has work open. Close Refugium first, then open the file in a new window.";
 /// T9: the Open dialog's reason while "Open from" names no file.
 pub const T9: &str = "Name the file.";
 /// T10: no file at the path.
@@ -73,8 +70,6 @@ pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {
     out
 }
 
-/// T8c: Open saved work while a file and an item are open (SL-9).
-pub const T8C: &str = "Close the work open in this window first: choose Create a setup to return to it, then press Close beside Save.";
 /// T22: Delete's question (SL-9); `<name>` is the row's name.
 pub const T22: &str = "Delete draft '<name>'? This cannot be undone.";
 /// T23: the warning above Mint while no file is open (SL-11).
@@ -93,8 +88,6 @@ pub const T20B: &str =
 
 /// T8b: Save on a screen while the open item is the other screen's (SL-10).
 pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";
-/// T8c's Restore form: the open item is Restore's (SL-5, SL-10).
-pub const T8C_RESTORE: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
 /// T15's Restore form: unsaved Restore work (SL-10).
 pub const T15_RESTORE: &str = "Close Refugium? Your work in Restore is not saved.";
 /// T16's Restore form: unsaved Restore work and an unsaved card (SL-10).
@@ -108,3 +101,17 @@ pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue 
 pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet.";
 /// The list's kind word of a finished setup that can continue (SL-9).
 pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, engraving not recorded";
+
+/// T32: Open saved work while saved work is open (SL-5, SL-E35); `<file name>` is the open file.
+pub const T32: &str = "Close <file name> and open another file? All your work is saved in it: there is no unsaved work.";
+/// T33: Open saved work while Create's work is not saved (SL-5, SL-E35).
+pub const T33: &str = "Close your work and open another file? Your work in Create is not saved.";
+/// T33's Restore form: Restore's work is not saved.
+pub const T33_RESTORE: &str =
+    "Close your work and open another file? Your work in Restore is not saved.";
+/// T34: T33 with a minted Refugium not saved anywhere (SL-5, SL-E35).
+pub const T34: &str = "Close your work and open another file? Your work in Create is not saved, and the Refugium you minted is not saved anywhere: Close without saving loses both.";
+/// T34's Restore form.
+pub const T34_RESTORE: &str = "Close your work and open another file? Your work in Restore is not saved, and the Refugium you minted in Create is not saved anywhere: Close without saving loses both.";
+/// T35: only a minted Refugium is not saved (SL-5, SL-E35).
+pub const T35: &str = "Close your work and open another file? The Refugium you minted is not saved anywhere: Close without saving loses it.";

@@ -184,17 +184,17 @@ fn create_close_question_unsaved() {
     request_close(&app);
     assert!(app.window().is_visible(), "closed without asking");
     assert!(has_label(&app, texts::T16));
-    assert!(by_role(&app, AccessibleRole::Button, "Close").is_some());
+    assert!(by_role(&app, AccessibleRole::Button, "Close without saving").is_some());
     assert!(by_role(&app, AccessibleRole::Button, "Go back").is_some());
     // "Go back": the question goes, Refugium stays open, the card stays.
     press(&app, "Go back");
     assert!(!has_label(&app, texts::T16));
     assert!(app.window().is_visible());
     assert!(app.global::<CreateBridge>().get_minted());
-    // "Close": Refugium closes.
+    // "Close without saving": Refugium closes.
     request_close(&app);
     assert!(has_label(&app, texts::T16));
-    press(&app, "Close");
+    press(&app, "Close without saving");
     assert!(!app.window().is_visible(), "Close did not close");
 }
 
@@ -505,7 +505,7 @@ fn fold_r1_i2_close_question_on_every_route() {
         assert!(app.window().is_visible(), "{case}: closed without asking");
         assert!(has_label(&app, texts::T16), "{case}: no close question");
         assert!(
-            by_role(&app, AccessibleRole::Button, "Close").is_some(),
+            by_role(&app, AccessibleRole::Button, "Close without saving").is_some(),
             "{case}"
         );
         assert!(
@@ -519,10 +519,10 @@ fn fold_r1_i2_close_question_on_every_route() {
         assert_eq!(route(&app), to, "{case}: the screen changed");
         assert!(app.global::<CreateBridge>().get_minted(), "{case}");
     }
-    // "Close", from the Node screen: Refugium closes.
+    // "Close without saving", from the Node screen: Refugium closes.
     request_close(&app);
     assert!(has_label(&app, texts::T16));
-    press(&app, "Close");
+    press(&app, "Close without saving");
     assert!(!app.window().is_visible(), "Close did not close");
 }
 

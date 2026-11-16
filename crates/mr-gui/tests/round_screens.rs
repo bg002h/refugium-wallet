@@ -28,7 +28,7 @@ use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckReq
 use mr_gui::shell;
 use mr_gui::ui::{
     AppWindow, BalanceBridge, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, Route,
-    SendBridge, ShellBridge, Theme,
+    SaveLoadBridge, SendBridge, ShellBridge, Theme,
 };
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
@@ -1069,7 +1069,34 @@ fn key_of(n: &Node) -> String {
 fn round_screens_keyboard() {
     let mut failures = Vec::new();
     tour(|name, app| {
-        let all: BTreeSet<String> = stops(app).iter().map(key_of).collect();
+        let mut all: BTreeSet<String> = stops(app).iter().map(key_of).collect();
+        if name.contains("dialog") || name.contains("close question") {
+            // A modal holds the keyboard (SL-E36): Tab goes round its own controls only, the
+            // default button first, and never reaches the page under it.
+            let first = match focused(app) {
+                Ok(n) => key_of(&n),
+                Err(e) => {
+                    failures.push(format!("{name}: no default focus: {e}"));
+                    return;
+                }
+            };
+            let mut cycle = vec![first.clone()];
+            for _ in 0..12 {
+                common::tab(app.window());
+                match focused(app) {
+                    Ok(n) if key_of(&n) == first => break,
+                    Ok(n) => cycle.push(key_of(&n)),
+                    Err(e) => {
+                        failures.push(format!("{name}: in the modal's cycle: {e}"));
+                        return;
+                    }
+                }
+            }
+            if cycle.iter().any(|k| k.contains("Back to start")) || cycle.len() > 8 {
+                failures.push(format!("{name}: Tab left the modal: {cycle:?}"));
+            }
+            return;
+        }
         let mut order = Vec::new();
         for _ in 0..all.len() {
             common::tab(app.window());
@@ -3084,6 +3111,10 @@ fn check_blocks(name: &str, app: &AppWindow, failures: &mut Vec<String>) {
                 .map(|(n, t)| format!("{n}: {t}"))
                 .collect::<Vec<_>>()
         ));
+        return;
+    }
+    // A modal holds the keyboard (SL-E36): the page's blocks are not Tab stops under it.
+    if name.contains("dialog") || name.contains("close question") {
         return;
     }
     let n = stops(app).len();
@@ -5283,6 +5314,14 @@ fn minted_example() -> AppWindow {
     let c = app.global::<CreateBridge>();
     assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
     assert_eq!(c.get_set_id(), "881b843e8775d317", "the §8.3 example card");
+    // T24 holds the keyboard (SL-E36): the page under it is reached after "Not now".
+    if !app
+        .global::<SaveLoadBridge>()
+        .get_mint_question()
+        .is_empty()
+    {
+        press(&app, "Not now");
+    }
     app
 }
 
@@ -6634,6 +6673,14 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     press(&app, "Mint");
     pump_until(&app, "the re-Mint", idle);
     assert!(b.get_minted() && b.get_has_refused(), "no refused re-Mint");
+    // T24 holds the keyboard (SL-E36): the page under it is reached after "Not now".
+    if !app
+        .global::<SaveLoadBridge>()
+        .get_mint_question()
+        .is_empty()
+    {
+        press(&app, "Not now");
+    }
     app
 }
 

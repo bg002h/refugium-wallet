@@ -2796,25 +2796,30 @@ fn slp1_open_refusal_rules() {
     let mut session = SaveSession::new();
     let mut create = CreateModel::new();
     // Allowed: no file, no input.
-    assert_eq!(session.open_refusal(), None);
+    assert_eq!(session.open_question(), None);
     assert!(session.press_open(&svc, &create).is_some());
-    assert_eq!(session.open_refusal(), None);
-    // Refused while Create has input.
+    assert_eq!(session.open_question(), None);
+    // Asked while Create has input (T33), never refused.
     assert!(create.choose_preset("owner-heir"));
     assert!(session.press_open(&svc, &create).is_none());
-    assert_eq!(session.open_refusal(), Some(texts::T8));
-    // The refusal clears when the holder leaves the start screen.
-    session.leave_start();
-    assert_eq!(session.open_refusal(), None);
-    // Refused while a file is open.
+    assert_eq!(session.open_question(), Some(texts::T33));
+    session.open_question_back();
+    assert_eq!(session.open_question(), None);
+    // Asked while a file is open with an item open (T32).
     let path = dir.join("o.dat");
     let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
     assert!(ok, "{:?}", d.message());
-    let empty = CreateModel::new();
-    assert!(session.press_open(&svc, &empty).is_none());
-    assert_eq!(session.open_refusal(), Some(texts::T8C));
-    session.leave_start();
-    assert_eq!(session.open_refusal(), None);
+    assert!(session.press_open(&svc, &create).is_none());
+    assert_eq!(
+        session.open_question(),
+        Some(
+            "Close o.dat and open another file? All your work is saved in it: there is no unsaved work."
+        )
+    );
+    assert!(session.open_question_saved());
+    session.open_question_back();
+    assert_eq!(session.open_question(), None);
+    session.close();
 }
 
 #[test]
@@ -3419,7 +3424,6 @@ fn slp1_texts_match_spec() {
         ("T6", T6),
         ("T6b", T6B),
         ("T7", T7),
-        ("T8", T8),
         ("T9", T9),
         ("T10", T10),
         ("T11", T11),
@@ -3438,7 +3442,12 @@ fn slp1_texts_match_spec() {
         ("T25", T25),
         ("T26", T26),
         ("T27", T27),
-        ("T8c", T8C),
+        ("T32", T32),
+        ("T33", T33),
+        ("T33's Restore form", T33_RESTORE),
+        ("T34", T34),
+        ("T34's Restore form", T34_RESTORE),
+        ("T35", T35),
         ("T22", T22),
         ("T28", T28),
         ("T17c", T17C),
@@ -4553,7 +4562,7 @@ fn sl3_one_item_direct() {
     // SL-E24a: with that item closed, "Open saved work" lists the one item, asking no password.
     assert!(matches!(session.press_close(&mut create), Closing::Ended));
     assert!(session.press_open(&svc, &create).is_none(), "no dialog");
-    assert_eq!(session.open_refusal(), None, "and no refusal");
+    assert_eq!(session.open_question(), None, "and no question");
     let rows = session.list().expect("a one-row list");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name, "Owner and heir, started 2026-11-07");
@@ -5368,7 +5377,7 @@ fn s2_open_saved_work_with_input_and_no_item_is_t8c() {
     assert!(create.has_input());
     assert!(!session.item_open());
     assert!(session.press_open(&svc, &create).is_none());
-    assert_eq!(session.open_refusal(), Some(texts::T8C));
+    assert_eq!(session.open_question(), Some(texts::T33));
     assert_eq!(session.list(), None, "a list over Create's unsaved input");
     session.close();
 }
@@ -5502,7 +5511,6 @@ fn save_due(session: &mut SaveSession, create: &CreateModel, restore: &RestoreMo
 }
 
 const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
-const T8C_RESTORE_TEXT: &str = "Close the work open in this window first: choose Open a setup from its plates to return to it, then press Close beside Save.";
 const T15_RESTORE_TEXT: &str = "Close Refugium? Your work in Restore is not saved.";
 
 /// A file at `path` whose one item is `m`'s Restore draft turned into a finished setup at
@@ -5657,9 +5665,10 @@ fn slp4_view_one_open_item() {
         2,
         "still the draft and its name"
     );
-    // Open saved work with a Create draft open: T8c.
+    // Open saved work with a Create draft open and Restore's input unsaved: T33's Restore form.
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
-    assert_eq!(session.open_refusal(), Some(texts::T8C));
+    assert_eq!(session.open_question(), Some(texts::T33_RESTORE));
+    session.open_question_back();
     session.close();
 
     // A Restore draft is the open item; Create has input.
@@ -5669,11 +5678,11 @@ fn slp4_view_one_open_item() {
     assert!(ok, "{:?}", d.message());
     assert!(session.item_open() && session.item_on_restore());
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
-    assert_eq!(
-        session.open_refusal(),
-        Some(T8C_RESTORE_TEXT),
-        "T8c's Restore form"
+    assert!(
+        session.open_question_saved(),
+        "T32 for a saved Restore draft"
     );
+    session.open_question_back();
     assert!(create.choose_preset("owner-heir"));
     assert_eq!(
         session.save_line_for(false, create.has_input()).text(),
@@ -5853,7 +5862,7 @@ fn slp4_view_open_refused_restore_input() {
         session.press_open_with(&svc, &create, &restore).is_none(),
         "no dialog"
     );
-    assert_eq!(session.open_refusal(), Some(texts::T8));
+    assert_eq!(session.open_question(), Some(texts::T33_RESTORE));
     assert_eq!(
         close_question_with(&create, &restore, &session),
         Some(T15_RESTORE_TEXT)
@@ -7831,24 +7840,22 @@ fn sl5_question_close_window() {
 
 #[test]
 fn co_no_dead_end_refusal() {
-    // RED on 02fa78a with today's API only: T8 and T8c are gone from Open saved work.
+    // T8 and T8c are gone from Open saved work: the question asks instead.
     let dir = scratch("co-refusal");
     let svc = std_p1b(&dir);
     let (mut session, create, restore) = (SaveSession::new(), owner_heir(), RestoreModel::new());
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
-    assert_eq!(
-        session.open_refusal(),
-        None,
-        "T8 with Create input and no file"
+    assert!(
+        session.open_question().is_some(),
+        "no question over Create's input"
     );
     let path = dir.join("r.dat");
     let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
     assert!(ok, "{:?}", d.message());
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
-    assert_eq!(
-        session.open_refusal(),
-        None,
-        "T8c with a file and an item open"
+    assert!(
+        session.open_question().is_some(),
+        "no question over an open item"
     );
     session.close();
 }
@@ -7865,11 +7872,6 @@ fn co_saved_work_asks_close_and_open() {
     assert!(session.item_open() && !session.is_due_with(&create, &restore));
     // Back to start, Open saved work: no dead-end refusal, the saved form of the question.
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
-    assert_eq!(
-        session.open_refusal(),
-        None,
-        "a refusal where the question belongs"
-    );
     assert_eq!(
         session.open_question(),
         Some(
@@ -7897,11 +7899,6 @@ fn co_unsaved_work_no_file_asks_three_ways() {
     let (mut session, mut create, mut restore) =
         (SaveSession::new(), owner_heir(), RestoreModel::new());
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
-    assert_eq!(
-        session.open_refusal(),
-        None,
-        "T8 where the question belongs"
-    );
     assert_eq!(
         session.open_question(),
         Some("Close your work and open another file? Your work in Create is not saved."),
