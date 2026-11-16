@@ -717,7 +717,7 @@ struct Reopen {
 /// Which of the question's buttons are enabled (FIX D6, D7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReopenButtons {
-    /// "Continue at Plate plan".
+    /// "Continue at <step>".
     pub continue_enabled: bool,
     /// "Open in Restore".
     pub restore_enabled: bool,
@@ -1291,7 +1291,14 @@ impl SaveSession {
     /// T30 filled with the item's name, while the question shows.
     pub fn reopen_question(&self) -> Option<String> {
         let q = self.question.as_ref()?;
-        Some(fill(T30, &[("name", &q.name)]))
+        Some(fill(T30, &[("name", &q.name), ("step", q.cont.title)]))
+    }
+
+    /// The question's first button: "Continue at <step>", the step Continue opens ("Plate plan"
+    /// for a preset, "Backup kits" for Build my own), while the question shows.
+    pub fn reopen_continue_label(&self) -> Option<String> {
+        let q = self.question.as_ref()?;
+        Some(format!("Continue at {}", q.cont.title))
     }
 
     /// The question's message line: T12 while Continue runs, T31 after it failed.
@@ -1320,7 +1327,7 @@ impl SaveSession {
         }
     }
 
-    /// "Continue at Plate plan": the call that makes the card again, or `None` while no question
+    /// "Continue at <step>": the call that makes the card again, or `None` while no question
     /// shows, a call runs or Continue failed. The question's message line reads T12 until
     /// [`SaveSession::finish_continue`].
     pub fn press_continue(&mut self) -> Option<ContinueJob> {

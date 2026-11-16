@@ -2288,7 +2288,7 @@ fn sl5_gui_reopen_question() {
     drop(app);
     let items = items_in(&dir, &path);
     let name = text_of(&items[0], KIND_NAME);
-    let t30 = texts::fill(texts::T30, &[("name", &name)]);
+    let t30 = texts::fill(texts::T30, &[("name", &name), ("step", "Plate plan")]);
 
     let fresh = || {
         let app = start_window(&dir, &knobs);

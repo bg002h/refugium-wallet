@@ -75,6 +75,7 @@ export global SaveLoadBridge {
     // T30 on opening a minted setup with no engraving recorded; empty: not asked (SL-11).
     in property <string> reopen-question;
     // Its message line: T12 while Continue runs, T31 after it failed; empty: none.
+    in property <string> reopen-continue-label;
     in property <string> reopen-message;
     in property <bool> reopen-continue-enabled;
     in property <bool> reopen-restore-enabled;
@@ -316,7 +317,7 @@ export component SlReopenQuestion inherits Modal {
             spacing: 12px;
             alignment: start;
             reopen-continue := IceButton {
-                label: "Continue at Plate plan";
+                label: SaveLoadBridge.reopen-continue-label;
                 primary: true;
                 enabled: SaveLoadBridge.reopen-continue-enabled;
                 clicked => { SaveLoadBridge.reopen-continue(); }

@@ -28,7 +28,7 @@ pub const T10: &str = "There is no file at <path>.";
 /// T12: an open runs.
 pub const T12: &str = "Opening\u{2026}";
 /// T14: the file holds nothing this version can open.
-pub const T14: &str = "This file holds nothing this version of Refugium can open.";
+pub const T14: &str = "This file holds nothing this version of Refugium Wallet can open.";
 /// T15: the close question, unsaved Create work.
 pub const T15: &str = "Close Refugium? Your work in Create is not saved.";
 /// T16: the close question, unsaved Create work and an unsaved card.
@@ -103,8 +103,8 @@ pub const T16_RESTORE: &str =
 
 /// T30: the question on opening a minted setup with no engraving recorded (SL-11); `<name>` is
 /// the item's name.
-pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue at Plate plan, or open it in Restore to watch its wallet?";
+pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue at <step>, or open it in Restore to watch its wallet?";
 /// T31: the replay did not give the card the file holds (SL-11).
-pub const T31: &str = "This version of Refugium cannot make this Refugium plate again from its saved inputs. Open it in Restore to watch its wallet.";
+pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet.";
 /// The list's kind word of a finished setup that can continue (SL-9).
-pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, not engraved";
+pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, engraving not recorded";

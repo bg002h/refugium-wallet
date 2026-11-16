@@ -6465,3 +6465,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the Create Engrave step's spec
 - Source: design/FIX_gui_reopen_unengraved.md D10
 - Owed: decide how engraving progress, per plate, is recorded on a finished setup, and when such an item stops asking T30 (the kept 0x0002 and 0x000A go, or a new record says engraving is done)
+
+## reopen-wording-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui GUI-wide rename FIX
+- Source: `design/agent-reports/review-wording-reopen-unengraved.md` (M2)
+- Owed: "setup" collides with the new texts: the item name "Setup <8 chars>" (T30's `<name>`), the kind "Finished setup", and Restore's button "Watch this setup" (restore/texts.rs:30). T30 reads "Setup 1a2b3c4d is minted, ..." until the rename lands.
+
+## reopen-wording-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-wording-reopen-unengraved.md` (M3)
+- Owed: "Open in Restore to watch its wallet" does not say that Restore then asks for each seat's mk1 plate (step 3, Plates; restore/texts.rs:20-21). A holder who has not made the plates yet is stopped on step 3. Optional: T30 "... or open it in Restore, with its plates, to watch its wallet?" (a wording point for Brian).
+
+## reopen-wording-m4
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-wording-reopen-unengraved.md` (M4)
+- Owed: "minted" is the Create rail's own word ("Check and mint"); an heir who never used Create may not know it. The review requires no change (the default button leads back to that rail); recorded in case a later wording pass wants a plainer word.

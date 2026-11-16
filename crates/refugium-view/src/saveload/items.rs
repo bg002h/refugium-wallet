@@ -23,7 +23,7 @@ pub struct ItemRow {
     pub id: [u8; 16],
     /// Its name.
     pub name: String,
-    /// "Create draft", "Restore draft", "Finished setup" or "Minted Refugium, not engraved".
+    /// "Create draft", "Restore draft", "Finished setup" or "Minted Refugium, engraving not recorded".
     pub kind: &'static str,
     /// A draft's `"Step <n>: <title>"`.
     pub step: Option<String>,

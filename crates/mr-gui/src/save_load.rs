@@ -400,6 +400,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     b.set_mint_warning(session.mint_warning().unwrap_or_default().into());
     b.set_mint_question(session.mint_question(&ctl.model).unwrap_or_default().into());
     b.set_reopen_question(session.reopen_question().unwrap_or_default().into());
+    b.set_reopen_continue_label(session.reopen_continue_label().unwrap_or_default().into());
     b.set_reopen_message(session.reopen_message().unwrap_or_default().into());
     let buttons = session.reopen_buttons();
     b.set_reopen_continue_enabled(buttons.continue_enabled);
@@ -590,7 +591,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
     }
 }
 
-/// The question's "Continue at Plate plan": the Mint's call made again on a worker thread
+/// The question's "Continue at <step>": the Mint's call made again on a worker thread
 /// with the codec's stack, with no node call (SL-11).
 fn reopen_continue(app: &AppWindow, c: &Shared) {
     let (job, api) = {
