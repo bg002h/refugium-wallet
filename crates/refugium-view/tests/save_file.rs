@@ -7826,3 +7826,137 @@ fn sl5_question_close_window() {
     session.close();
     assert_eq!(fs::read(&path).unwrap(), before);
 }
+
+// ---- close-and-open (architect close-and-open, Brian 2026-11-16 walk item 14) ----------
+
+#[test]
+fn co_no_dead_end_refusal() {
+    // RED on 02fa78a with today's API only: T8 and T8c are gone from Open saved work.
+    let dir = scratch("co-refusal");
+    let svc = std_p1b(&dir);
+    let (mut session, create, restore) = (SaveSession::new(), owner_heir(), RestoreModel::new());
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(
+        session.open_refusal(),
+        None,
+        "T8 with Create input and no file"
+    );
+    let path = dir.join("r.dat");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(
+        session.open_refusal(),
+        None,
+        "T8c with a file and an item open"
+    );
+    session.close();
+}
+
+#[test]
+fn co_saved_work_asks_close_and_open() {
+    let dir = scratch("co-saved");
+    let svc = std_p1b(&dir);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), owner_heir(), RestoreModel::new());
+    let path = dir.join("co.dat");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.item_open() && !session.is_due_with(&create, &restore));
+    // Back to start, Open saved work: no dead-end refusal, the saved form of the question.
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(
+        session.open_refusal(),
+        None,
+        "a refusal where the question belongs"
+    );
+    assert_eq!(
+        session.open_question(),
+        Some(
+            "Close co.dat and open another file? All your work is saved in it: there is no unsaved work."
+        ),
+    );
+    assert!(session.open_question_saved());
+    // Close and open: the work ends, the file closes, the Open dialog shows.
+    let dialog = session.close_and_open(&svc, &mut create, &mut restore);
+    assert!(dialog.is_some(), "no Open dialog after Close and open");
+    assert_eq!(session.open_question(), None);
+    assert!(!session.is_open() && !session.item_open());
+    assert!(!create.has_input() && !restore.has_input());
+    // The lock is free: the same file opens again (its password asked).
+    let (mut s2, mut c2) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut s2, &mut c2, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    s2.close();
+}
+
+#[test]
+fn co_unsaved_work_no_file_asks_three_ways() {
+    let dir = scratch("co-unsaved");
+    let svc = std_p1b(&dir);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), owner_heir(), RestoreModel::new());
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(
+        session.open_refusal(),
+        None,
+        "T8 where the question belongs"
+    );
+    assert_eq!(
+        session.open_question(),
+        Some("Close your work and open another file? Your work in Create is not saved."),
+    );
+    assert!(!session.open_question_saved());
+    // Go back: nothing changes.
+    session.open_question_back();
+    assert_eq!(session.open_question(), None);
+    assert!(create.has_input());
+    // Close without saving: the work ends unsaved, the Open dialog shows.
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert!(
+        session
+            .close_and_open(&svc, &mut create, &mut restore)
+            .is_some()
+    );
+    assert!(!create.has_input() && !session.is_open());
+}
+
+#[test]
+fn co_unsaved_restore_form() {
+    let dir = scratch("co-restore");
+    let svc = std_p1b(&dir);
+    let (mut session, create, restore) = (SaveSession::new(), CreateModel::new(), r_model());
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(
+        session.open_question(),
+        Some("Close your work and open another file? Your work in Restore is not saved."),
+    );
+}
+
+#[test]
+fn co_texts_pinned() {
+    assert_eq!(
+        texts::T32,
+        "Close <file name> and open another file? All your work is saved in it: there is no unsaved work."
+    );
+    assert_eq!(
+        texts::T33,
+        "Close your work and open another file? Your work in Create is not saved."
+    );
+    assert_eq!(
+        texts::T33_RESTORE,
+        "Close your work and open another file? Your work in Restore is not saved."
+    );
+    assert_eq!(
+        texts::T34,
+        "Close your work and open another file? Your work in Create is not saved, and the Refugium you minted is not saved anywhere: Close without saving loses both."
+    );
+    assert_eq!(
+        texts::T34_RESTORE,
+        "Close your work and open another file? Your work in Restore is not saved, and the Refugium you minted in Create is not saved anywhere: Close without saving loses both."
+    );
+    assert_eq!(
+        texts::T35,
+        "Close your work and open another file? The Refugium you minted is not saved anywhere: Close without saving loses it."
+    );
+}

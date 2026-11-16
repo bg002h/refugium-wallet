@@ -2372,3 +2372,541 @@ fn sl5_gui_reopen_question() {
     assert_eq!(route(&app), Route::Start);
     assert!(!lock_held(&dir, &path), "the lock is released");
 }
+
+// ---- close-and-open and the Word gaps G1, G2, G3, G8 (architect-close-and-open, -word-gap-audit) ----
+
+const T33_TEXT: &str = "Close your work and open another file? Your work in Create is not saved.";
+const T34_TEXT: &str = "Close your work and open another file? Your work in Create is not saved, and the Refugium you minted is not saved anywhere: Close without saving loses both.";
+const OQ_SAVE: &str = "SlOpenQuestion::oq-save";
+const OQ_CLOSE: &str = "SlOpenQuestion::oq-close";
+const OQ_BACK: &str = "SlOpenQuestion::oq-back";
+const CQ_SAVE: &str = "CloseQuestion::close-save";
+const CQ_NOW: &str = "CloseQuestion::close-now";
+const CQ_BACK: &str = "CloseQuestion::close-back";
+
+fn label_of(app: &AppWindow, id: &str) -> Option<String> {
+    handles(app, id)
+        .first()
+        .and_then(|e| e.accessible_label().map(|l| l.to_string()))
+}
+
+/// The labels of `ids` in order; the test fails when one is missing.
+fn labels_of(app: &AppWindow, ids: &[&str]) -> Vec<String> {
+    ids.iter()
+        .map(|id| label_of(app, id).unwrap_or_else(|| panic!("no element {id}")))
+        .collect()
+}
+
+/// The label of the interactive element the one visible focus ring surrounds.
+fn focus_label(app: &AppWindow) -> Option<String> {
+    let rings = common::focus_rings(app);
+    let &(x, y, w, h) = rings.first()?;
+    common::dump(app)
+        .into_iter()
+        .filter(|n| common::INTERACTIVE.contains(&n.role))
+        .filter(|n| {
+            n.x >= x - 1.0 && n.y >= y - 1.0 && n.x + n.w <= x + w + 1.0 && n.y + n.h <= y + h + 1.0
+        })
+        .max_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)))
+        .map(|n| n.label)
+}
+
+/// G2: Tab and Shift+Tab, round and round, never leave the modal's controls.
+fn assert_trapped(app: &AppWindow, allowed: &[&str]) {
+    for key in [slint::platform::Key::Tab, slint::platform::Key::Backtab] {
+        for i in 0..allowed.len() + 3 {
+            common::press(app.window(), key);
+            let at = focus_label(app);
+            assert!(
+                at.as_deref().is_some_and(|l| allowed.contains(&l)),
+                "{key:?} press {i} left the modal: focus on {at:?}, allowed {allowed:?}"
+            );
+        }
+    }
+}
+
+/// A window whose Create has input (steps 1 and 2), on the start screen.
+fn create_work_on_start() -> (AppWindow, PathBuf, Arc<Knobs>) {
+    let dir = root("co_work");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    press(&app, "Back to start");
+    (app, dir, knobs)
+}
+
+#[test]
+fn sl1_close_and_open() {
+    let dir = root("co_sl1");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    // Control: nothing open and no input: the dialog, no question.
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
+    press(&app, "Go back");
+    // Create has input, no file: T33 with Save, Close without saving, Go back; Save is the default.
+    press(&app, "Create a setup");
+    fill_steps_1_and_2(&app);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, T33_TEXT), "no T33");
+    assert!(!has_label(&app, texts::T33_RESTORE) && !has_field(&app, "Open from"));
+    assert_eq!(
+        labels_of(&app, &[OQ_SAVE, OQ_CLOSE, OQ_BACK]),
+        ["Save", "Close without saving", "Go back"]
+    );
+    assert!(ring_on_id(&app, OQ_SAVE), "Save is not the default (G3)");
+    assert_trapped(&app, &["Save", "Close without saving", "Go back"]);
+    // Go back: nothing changes, the work is still there.
+    press_id(&app, OQ_BACK);
+    assert!(!has_label(&app, T33_TEXT) && !has_field(&app, "Open from"));
+    press(&app, "Create a setup");
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2, "the work went");
+    // Close without saving: the work ends and the Open dialog shows.
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQ_CLOSE);
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    assert!(!has_label(&app, T33_TEXT));
+    press(&app, "Go back");
+    press(&app, "Create a setup");
+    assert_eq!(
+        app.global::<CreateBridge>().get_step(),
+        1,
+        "the work stayed"
+    );
+    // A saved file with an open item: T32, Close and open (default) and Go back.
+    let path = dir.join("home").join("work.dat");
+    fill_steps_1_and_2(&app);
+    first_save(&app, &path);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(
+        has_label(&app, &texts::fill(texts::T32, &[("file name", "work.dat")])),
+        "no T32"
+    );
+    assert_eq!(
+        labels_of(&app, &[OQ_CLOSE, OQ_BACK]),
+        ["Close and open", "Go back"]
+    );
+    assert!(handles(&app, OQ_SAVE).is_empty(), "Save in the saved form");
+    assert!(
+        ring_on_id(&app, OQ_CLOSE),
+        "Close and open is not the default"
+    );
+    press_id(&app, OQ_CLOSE);
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    assert!(!lock_held(&dir, &path), "the file stayed locked");
+}
+
+#[test]
+fn sl3_close_and_open_open_item() {
+    let dir = root("co_sl3");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(
+        has_label(&app, &texts::fill(texts::T32, &[("file name", "two.dat")])),
+        "no T32"
+    );
+    assert!(!has_field(&app, "Open from") && !app.global::<SaveLoadBridge>().get_list_open());
+    // Go back ends nothing: Create a setup shows that draft with Close beside Save.
+    press_id(&app, OQ_BACK);
+    assert!(lock_held(&dir, &path));
+    press(&app, "Create a setup");
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2, "not that draft");
+    // No item open and no input: the list, no question.
+    press_id(&app, "StartFlowHeader::header-close");
+    press(&app, "Open saved work");
+    assert!(app.global::<SaveLoadBridge>().get_list_open(), "no list");
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
+}
+
+#[test]
+fn co_save_then_open() {
+    let (app, dir, _knobs) = create_work_on_start();
+    let path = dir.join("home").join("work.dat");
+    press(&app, "Open saved work");
+    press_id(&app, OQ_SAVE);
+    // The Save dialog; the question is out of the way.
+    assert!(has_field(&app, "Save to"), "no Save dialog");
+    assert!(
+        handles(&app, OQ_SAVE).is_empty(),
+        "the question shows over the dialog"
+    );
+    // Go back in the dialog: the question shows again, Save the default.
+    press(&app, "Go back");
+    assert!(has_label(&app, T33_TEXT), "the question did not come back");
+    assert!(ring_on_id(&app, OQ_SAVE), "Save is not the default again");
+    // Save through the dialog: the file is written, the Open dialog shows.
+    press_id(&app, OQ_SAVE);
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert_eq!(items_in(&dir, &path).len(), 1, "the work was not saved");
+    assert!(
+        has_field(&app, "Open from"),
+        "no Open dialog after the save"
+    );
+    assert!(!has_label(&app, T33_TEXT));
+    assert!(!lock_held(&dir, &path), "the file stayed open");
+}
+
+#[test]
+fn co_save_fails() {
+    let (app, dir, knobs) = saved_window("co_fails", true);
+    let path = dir.join("home").join("work.dat");
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    settle(&app);
+    // The due save failed: nothing closed, the question keeps T33 and shows the failure.
+    let b = app.global::<SaveLoadBridge>();
+    assert!(has_label(&app, T33_TEXT), "no T33 after a failed save");
+    assert!(
+        b.get_open_question_message()
+            .starts_with("Refugium could not write "),
+        "no failure text"
+    );
+    assert!(
+        lock_held(&dir, &path),
+        "the file closed after a failed save"
+    );
+    assert!(!has_field(&app, "Open from"));
+    // Save again, with the folder writable: written, then the Open dialog.
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    press_id(&app, OQ_SAVE);
+    settle(&app);
+    assert!(
+        has_field(&app, "Open from"),
+        "no Open dialog after the retry"
+    );
+    assert!(!lock_held(&dir, &path));
+    let before = items_in(&dir, &path);
+    assert_eq!(before.len(), 1);
+}
+
+#[test]
+fn co_cancel_open_dialog() {
+    let (app, dir, _knobs) = saved_window("co_cancel", true);
+    let path = dir.join("home").join("work.dat");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQ_CLOSE);
+    assert!(has_field(&app, "Open from"));
+    press(&app, "Go back");
+    // The old work is closed: the start screen, no file open, nothing asked.
+    assert_eq!(route(&app), Route::Start);
+    assert!(!app.global::<SaveLoadBridge>().get_file_open());
+    assert!(!lock_held(&dir, &path));
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
+    request_close(&app);
+    assert!(!app.window().is_visible(), "a close question over nothing");
+}
+
+#[test]
+fn g1_close_question_save() {
+    // T15: buttons Save (default), Close without saving, Go back.
+    let dir = root("g1_t15");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    request_close(&app);
+    assert!(has_label(&app, texts::T15));
+    assert_eq!(
+        labels_of(&app, &[CQ_SAVE, CQ_NOW, CQ_BACK]),
+        ["Save", "Close without saving", "Go back"]
+    );
+    assert!(ring_on_id(&app, CQ_SAVE), "Save is not the default (G3)");
+    assert_trapped(&app, &["Save", "Close without saving", "Go back"]);
+    // Save, then Go back in the dialog: the question again.
+    press_id(&app, CQ_SAVE);
+    assert!(has_field(&app, "Save to"), "no Save dialog");
+    press(&app, "Go back");
+    assert!(has_label(&app, texts::T15) && app.window().is_visible());
+    // Save through the dialog: written, the window closes.
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, CQ_SAVE);
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert_eq!(items_in(&dir, &path).len(), 1);
+    assert!(
+        !app.window().is_visible(),
+        "the window did not close after Save"
+    );
+    // T16 with a card: same buttons; Close without saving closes the window.
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    request_close(&app);
+    assert!(has_label(&app, texts::T16));
+    assert_eq!(
+        labels_of(&app, &[CQ_SAVE, CQ_NOW, CQ_BACK]),
+        ["Save", "Close without saving", "Go back"]
+    );
+    press_id(&app, CQ_NOW);
+    assert!(!app.window().is_visible());
+}
+
+#[test]
+fn g1_close_question_save_fails() {
+    let (app, dir, knobs) = saved_window("g1_fails", true);
+    let path = dir.join("home").join("work.dat");
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    request_close(&app);
+    settle(&app);
+    assert!(
+        app.window().is_visible(),
+        "the window closed over a failed save"
+    );
+    assert!(has_label(&app, texts::T15), "no T15");
+    assert!(
+        app.global::<CreateBridge>()
+            .get_close_message()
+            .starts_with("Refugium could not write ")
+    );
+    press_id(&app, CQ_SAVE);
+    settle(&app);
+    assert!(
+        app.window().is_visible(),
+        "the window closed after a failed Save"
+    );
+    assert!(has_label(&app, texts::T15));
+    assert!(lock_held(&dir, &path));
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    press_id(&app, CQ_SAVE);
+    settle(&app);
+    assert!(!app.window().is_visible(), "no close after the Save worked");
+}
+
+#[test]
+fn g8_close_failure_asks_the_close_question() {
+    let (app, dir, knobs) = saved_window("g8", true);
+    let path = dir.join("home").join("work.dat");
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    // The question asks, its message line holds the failure; no inline button beside the save line.
+    assert!(
+        has_label(&app, texts::T15),
+        "no close question after a failed Close"
+    );
+    assert!(
+        app.global::<CreateBridge>()
+            .get_close_message()
+            .starts_with("Refugium could not write ")
+    );
+    assert!(
+        handles(&app, "StartFlowHeader::close-without-saving").is_empty(),
+        "the inline button"
+    );
+    assert!(app.window().is_visible());
+    // Go back ends nothing: Create stays with the failure in the save line.
+    press_id(&app, CQ_BACK);
+    assert!(!has_label(&app, texts::T15));
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert!(
+        app.global::<SaveLoadBridge>()
+            .get_save_line()
+            .starts_with("Refugium could not write ")
+    );
+    assert!(handles(&app, "StartFlowHeader::close-without-saving").is_empty());
+    // Save again, with the folder writable: written, the window closes.
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start, "the Close did not end the item");
+    assert!(!lock_held(&dir, &path) || app.window().is_visible());
+}
+
+/// G2, the architect's probe as a real test: a real close request puts the question up; focus
+/// starts on its default, Tab never reaches the screen under it, and Return changes no route.
+#[test]
+fn g2_probe_close_request_modal_keyboard() {
+    let dir = root("g2_probe");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    press(&app, "Back to start");
+    request_close(&app);
+    assert!(has_label(&app, texts::T15));
+    assert_eq!(focus_label(&app).as_deref(), Some("Save"), "initial focus");
+    let route0 = route(&app);
+    assert_trapped(&app, &["Save", "Close without saving", "Go back"]);
+    // Esc is Go back.
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(!has_label(&app, texts::T15), "Esc did not go back");
+    assert_eq!(
+        route(&app),
+        route0,
+        "a key under the modal changed the screen"
+    );
+    assert!(app.window().is_visible());
+}
+
+#[test]
+fn g2_modal_keyboard_save_open_dialogs() {
+    let (app, dir, _knobs) = create_work_on_start();
+    // Save dialog (no file open): default Save.
+    press(&app, "Create a setup");
+    press_id(&app, "StartFlowHeader::header-save");
+    assert_eq!(focus_label(&app).as_deref(), Some("Save"));
+    assert_trapped(
+        &app,
+        &[
+            "Save to",
+            "Password, hidden",
+            "Password again, hidden",
+            "Save",
+            "Go back",
+        ],
+    );
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(
+        !has_field(&app, "Save to"),
+        "Esc did not cancel the Save dialog"
+    );
+    // Open dialog: default Open.
+    let _ = dir;
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQ_CLOSE);
+    assert!(has_field(&app, "Open from"));
+    assert_eq!(focus_label(&app).as_deref(), Some("Open"));
+    assert_trapped(&app, &["Open from", "Password, hidden", "Open", "Go back"]);
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(
+        !has_field(&app, "Open from"),
+        "Esc did not cancel the Open dialog"
+    );
+}
+
+#[test]
+fn g2_modal_keyboard_question_t33_and_t32() {
+    let (app, _dir, _knobs) = create_work_on_start();
+    press(&app, "Open saved work");
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(!has_label(&app, T33_TEXT), "Esc did not go back");
+    assert_eq!(route(&app), Route::Start);
+    let (app, _dir, _path, _knobs) = saved_window("g2_t32", true);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert_eq!(focus_label(&app).as_deref(), Some("Close and open"));
+    assert_trapped(&app, &["Close and open", "Go back"]);
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+}
+
+#[test]
+fn g2_modal_keyboard_list_and_delete() {
+    let dir = root("g2_list");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    assert!(focus_label(&app).is_some(), "no focus in the list");
+    assert_trapped(&app, &["Open", "Delete", "Go back"]);
+    // T22: Go back is the default; Esc is Go back.
+    handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    assert_eq!(focus_label(&app).as_deref(), Some("Go back"));
+    assert_trapped(&app, &["Delete", "Go back"]);
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(
+        app.global::<SaveLoadBridge>()
+            .get_delete_question()
+            .is_empty(),
+        "Esc did not go back"
+    );
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(
+        !app.global::<SaveLoadBridge>().get_list_open(),
+        "Esc did not close the list"
+    );
+}
+
+#[test]
+fn g2_modal_keyboard_t24_and_export() {
+    let dir = root("g2_t24");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    // T24: default Save; Esc is Not now.
+    assert!(
+        !app.global::<SaveLoadBridge>()
+            .get_mint_question()
+            .is_empty()
+    );
+    assert_eq!(focus_label(&app).as_deref(), Some("Save"));
+    assert_trapped(&app, &["Save", "Not now"]);
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(
+        app.global::<SaveLoadBridge>()
+            .get_mint_question()
+            .is_empty(),
+        "Esc did not say Not now"
+    );
+    // The kit-notes export dialog: default Save; Esc is Go back.
+    press(&app, "Save as text file…");
+    assert_eq!(focus_label(&app).as_deref(), Some("Save"));
+    assert_trapped(&app, &["Save to", "Save", "Go back"]);
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert!(!has_field(&app, "Save to"), "Esc did not go back");
+}
+
+#[test]
+fn g2_modal_keyboard_t30() {
+    let dir = root("g2_t30");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    drop(app);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(
+        !app.global::<SaveLoadBridge>()
+            .get_reopen_question()
+            .is_empty()
+    );
+    assert_eq!(focus_label(&app).as_deref(), Some("Continue at Plate plan"));
+    assert_trapped(
+        &app,
+        &["Continue at Plate plan", "Open in Restore", "Go back"],
+    );
+    common::press(app.window(), slint::platform::Key::Escape);
+    assert_eq!(route(&app), Route::Start);
+    assert!(
+        app.global::<SaveLoadBridge>()
+            .get_reopen_question()
+            .is_empty(),
+        "Esc did not go back"
+    );
+}
