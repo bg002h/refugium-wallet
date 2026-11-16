@@ -6393,3 +6393,67 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: rw regtest harness follow-ups
 - Source: `coordinator/agent-reports/review-rw-regtest-port-race.md` (N1)
 - Owed: comment "writes the cookie only after it has bound its RPC port" is true only for at least one of the two RPC binds (see M2); say "after it has bound an RPC port".
+
+## reopen-r1-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (M1)
+- Owed: D2's rationale says "The card does not depend on the tip". It does: the request carries height and time (run.rs:180-183), and a Build my own Not before in Blocks mode is `height + n` (path.rs:577). Harmless, because the tip is stored. Say "The card and its kit notes depend on the tip".
+
+## reopen-r1-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (M2)
+- Owed: The FIX does not say that 0x0002 and 0x000A stay out of `setup_work`'s key (model.rs:1360-1369, as the kit notes do), nor name the existing guards that catch a key holding them: `sl5_change_after_mint_new_item` (the "p5-change-none" leg) and `slp5_remint_same_card_later_tip_writes_nothing`. Add one D14 sentence and a "plausible wrong build" bullet.
+
+## reopen-r1-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (M3)
+- Owed: The shapes file can fail to be written (`SHAPES_FILE_TEXT`, run.rs:112-115), for example when the temp folder is full. T31 then names the wrong cause (this version cannot make the plate again); a reopen works once there is space. On that refusal, show `SHAPES_FILE_TEXT` in the message line instead of T31 and keep Continue enabled. This is a holder text and needs a ruling.
+
+## reopen-r1-m4
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (M4)
+- Owed: `sl5_continue_opens_plate_plan` asserts "`save_text()` equals the 0x0009 text" for the preset only; its BMO leg reads "step 6". State that the BMO leg asserts the same kit-notes equality.
+
+## reopen-r1-m5
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (M5)
+- Owed: S4/D3 do not say that the replay skips Mint's gate (`mint_gate`: other-cards tick, first-word ticks, key records, node; mod.rs:3430-3452). A first save made after the Mint can hold an unticked first word (a tick leaves the card). Add "without Mint's gate" to D3.
+
+## reopen-r1-m6
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (M6)
+- Owed: Whether 0x000A joins `KNOWN_KINDS` (file.rs:711-721) is not stated. Harmless today, because no save rewrites a kind-3 item. State "0x000A joins `KNOWN_KINDS`, as 0x0009 did".
+
+## reopen-r1-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (N1)
+- Owed: T30 with a setup that has no name record (`setup_row`'s fallback "Finished setup") reads "Finished setup is minted, and no engraving...". Every Mint writes a name record, so this is unreachable in practice.
+
+## reopen-r1-concern
+
+- Tier: save/load v0 (mr-gui), Design concern (ungraded), unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved build
+- Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (Design concern)
+- Owed: Nothing ever stops the question: after Continue and a change, after old-build Restore plates, or after engraving outside the app, the setup asks at every open until the Engrave spec's FOLLOWUP (`reopen-unengraved-engrave-progress`) lands.
