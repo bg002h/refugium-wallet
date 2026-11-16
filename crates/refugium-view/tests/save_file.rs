@@ -7628,7 +7628,8 @@ fn sl5_continue_other_card_refused() {
 
     // A file whose kit notes (0x0009) the replay does not reproduce gives T31
     // as well (s1 I1): a changed 0x000A tip or consents byte, or edited notes.
-    let edits: Vec<(&str, Box<dyn Fn(&mut Item)>)> = vec![
+    type Edit = Box<dyn Fn(&mut Item)>;
+    let edits: Vec<(&str, Edit)> = vec![
         (
             "tip blocks + 1000",
             Box::new(|it: &mut Item| {
