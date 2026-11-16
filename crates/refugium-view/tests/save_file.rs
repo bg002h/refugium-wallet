@@ -7194,10 +7194,18 @@ fn sl5_mint_keeps_inputs() {
         assert_eq!(items[0].kind, 3, "a finished setup, {label}");
         let d = recs_of(&items[0], 2);
         assert_eq!(d.len(), 1, "one Create draft record kept, {label}");
-        assert_eq!((d[0].tier, &d[0].data), (2, &draft), "the draft at Mint, {label}");
+        assert_eq!(
+            (d[0].tier, &d[0].data),
+            (2, &draft),
+            "the draft at Mint, {label}"
+        );
         let r = recs_of(&items[0], 0x000A);
         assert_eq!(r.len(), 1, "one Mint replay record, {label}");
-        assert_eq!((r[0].tier, &r[0].data), (2, &replay_bytes(NOW, 0)), "{label}");
+        assert_eq!(
+            (r[0].tier, &r[0].data),
+            (2, &replay_bytes(NOW, 0)),
+            "{label}"
+        );
     }
 }
 
@@ -7252,7 +7260,11 @@ fn sl5_reopen_asks_first() {
     assert!(session.is_open(), "the file is open");
     assert!(!session.item_open(), "no item is open before the answer");
     assert!(session.reopen_question().is_some(), "the question shows");
-    assert_eq!(restore.to_draft(), RestoreModel::new().to_draft(), "Restore untouched");
+    assert_eq!(
+        restore.to_draft(),
+        RestoreModel::new().to_draft(),
+        "Restore untouched"
+    );
     assert_eq!(create.to_draft(), fresh_draft(), "Create untouched");
 }
 
@@ -7275,7 +7287,11 @@ fn sl5_reopen_list_row() {
         save_due(&mut session, &m, &none);
         session.close();
         let rows = list_of(&svc, &path);
-        let step = if bmo { "Step 6: Backup kits" } else { "Step 5: Plate plan" };
+        let step = if bmo {
+            "Step 6: Backup kits"
+        } else {
+            "Step 5: Plate plan"
+        };
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
             ("Minted Refugium, not engraved", Some(step), false),
@@ -7288,10 +7304,17 @@ fn sl5_reopen_list_row() {
             (SaveSession::new(), CreateModel::new(), RestoreModel::new());
         let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
         assert!(ok, "{:?}", d.message());
-        assert!(!session.open_item_with(0, &mut create, &mut restore), "{label}");
+        assert!(
+            !session.open_item_with(0, &mut create, &mut restore),
+            "{label}"
+        );
         assert!(!session.item_open(), "{label}");
         assert!(session.reopen_question().is_some(), "{label}");
-        assert_eq!(restore.to_draft(), RestoreModel::new().to_draft(), "{label}");
+        assert_eq!(
+            restore.to_draft(),
+            RestoreModel::new().to_draft(),
+            "{label}"
+        );
     }
 }
 
@@ -7311,14 +7334,23 @@ fn sl5_damaged_setup_opens_plates() {
     *bit5.last_mut().unwrap() = 0x20;
     let bad_draft = br#"{"schema":999}"#.to_vec();
     // (leg, the Create draft records to write (None: the setup's own draft), the replay records)
-    let legs: Vec<(&str, Vec<Option<Vec<u8>>>, Vec<Vec<u8>>)> = vec![
+    type Leg = (&'static str, Vec<Option<Vec<u8>>>, Vec<Vec<u8>>);
+    let legs: Vec<Leg> = vec![
         ("both records removed", vec![], vec![]),
         ("24-byte replay record", vec![None], vec![short]),
         ("bit 5 of the consents byte", vec![None], vec![bit5]),
-        ("two replay records", vec![None], vec![valid.clone(), valid.clone()]),
+        (
+            "two replay records",
+            vec![None],
+            vec![valid.clone(), valid.clone()],
+        ),
         ("draft with no replay record", vec![None], vec![]),
         ("replay record with no draft", vec![], vec![valid.clone()]),
-        ("a draft that does not load", vec![Some(bad_draft)], vec![valid.clone()]),
+        (
+            "a draft that does not load",
+            vec![Some(bad_draft)],
+            vec![valid.clone()],
+        ),
     ];
     for (n, (label, drafts, replays)) in legs.into_iter().enumerate() {
         let mut m = example();
@@ -7328,7 +7360,9 @@ fn sl5_damaged_setup_opens_plates() {
         let own = m.to_draft();
         items[0].records.retain(|r| r.kind != 2 && r.kind != 0x000A);
         for d in drafts {
-            items[0].records.push(rec(2, d.unwrap_or_else(|| own.clone())));
+            items[0]
+                .records
+                .push(rec(2, d.unwrap_or_else(|| own.clone())));
         }
         for r in replays {
             items[0].records.push(rec(0x000A, r));
@@ -7337,15 +7371,30 @@ fn sl5_damaged_setup_opens_plates() {
         file_of(&svc, &damaged, items);
         let (mut session, mut create, mut restore) =
             (SaveSession::new(), CreateModel::new(), RestoreModel::new());
-        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &damaged, "pw");
+        let (d, ok) = open_both(
+            &svc,
+            &mut session,
+            &mut create,
+            &mut restore,
+            &damaged,
+            "pw",
+        );
         assert!(ok, "{label}: {:?}", d.message());
         assert!(session.reopen_question().is_none(), "{label}: no question");
         assert!(session.item_open() && session.item_on_restore(), "{label}");
         assert_eq!(restore.current_step(), 3, "{label}: opens on Plates");
         assert_eq!(restore.card_field().text(), card_lines(&m), "{label}");
-        assert_eq!(restore.digest_field().text(), m.minted().unwrap().digest, "{label}");
+        assert_eq!(
+            restore.digest_field().text(),
+            m.minted().unwrap().digest,
+            "{label}"
+        );
         assert!(restore.plates().is_empty(), "{label}: no plate");
-        assert_eq!(create.to_draft(), fresh_draft(), "{label}: Create untouched");
+        assert_eq!(
+            create.to_draft(),
+            fresh_draft(),
+            "{label}: Create untouched"
+        );
     }
 }
 
@@ -7370,11 +7419,29 @@ fn sl5_continue_opens_plate_plan() {
         assert_eq!(card.strings.join("\n"), one_text(&items[0], 4), "{label}");
         assert_eq!(card.digest, one_text(&items[0], 5), "{label}");
         assert!(session.item_open() && !session.item_on_restore(), "{label}");
-        assert!(session.reopen_question().is_none(), "{label}: the question closed");
-        assert!(session.begin_save_with(&create, &restore).is_none(), "{label}: nothing due");
-        assert_eq!(close_question_with(&create, &restore, &session), None, "{label}");
-        assert_eq!(fs::read(&path).unwrap(), before, "{label}: the file is unchanged");
-        assert_eq!(create.save_text().unwrap(), one_text(&items[0], 9), "{label}");
+        assert!(
+            session.reopen_question().is_none(),
+            "{label}: the question closed"
+        );
+        assert!(
+            session.begin_save_with(&create, &restore).is_none(),
+            "{label}: nothing due"
+        );
+        assert_eq!(
+            close_question_with(&create, &restore, &session),
+            None,
+            "{label}"
+        );
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            before,
+            "{label}: the file is unchanged"
+        );
+        assert_eq!(
+            create.save_text().unwrap(),
+            one_text(&items[0], 9),
+            "{label}"
+        );
         assert_eq!(
             session.save_line_for(false, true),
             SaveLine::On(texts::fill(texts::T2, &[("file name", "w.dat")])),
@@ -7404,7 +7471,10 @@ fn sl5_continue_consented() {
     );
     let mut core = sc.clone();
     big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
-    assert!(m.minted().is_none(), "the Mint is refused without the consent");
+    assert!(
+        m.minted().is_none(),
+        "the Mint is refused without the consent"
+    );
     sc.reply(
         Method::GetBlockchainInfo,
         json!({
@@ -7414,8 +7484,16 @@ fn sl5_continue_consented() {
         }),
     );
     let mut core = sc.clone();
-    big(|| m.tick_consent(Consent::SameSeed, &mut node, &mut core, &FixedClock(NOW), &CardApi))
-        .unwrap();
+    big(|| {
+        m.tick_consent(
+            Consent::SameSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &CardApi,
+        )
+    })
+    .unwrap();
     assert!(m.minted().is_some(), "Minted under same_seed");
     assert!(mint_save(&mut session, &m), "the Mint saves at once");
     m.untick_consent(Consent::SameSeed);
@@ -7457,8 +7535,16 @@ fn sl5_continue_consented() {
     let mut core = sc.clone();
     big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
     let mut core = sc.clone();
-    big(|| m.tick_consent(Consent::SameSeed, &mut node, &mut core, &FixedClock(NOW), &CardApi))
-        .unwrap();
+    big(|| {
+        m.tick_consent(
+            Consent::SameSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &CardApi,
+        )
+    })
+    .unwrap();
     assert!(m.minted().is_some());
     session.note_create(&m);
     session.mint_not_now();
@@ -7483,7 +7569,10 @@ fn sl5_continue_busy() {
         (off.continue_enabled, off.restore_enabled, off.back_enabled) == (false, false, false),
         "all three are disabled while it runs"
     );
-    assert!(session.press_continue().is_none(), "a second press starts no job");
+    assert!(
+        session.press_continue().is_none(),
+        "a second press starts no job"
+    );
     let done = big(|| job.run(&CardApi));
     session.finish_continue(done, &mut create);
     assert!(session.item_open());
@@ -7505,7 +7594,10 @@ fn sl5_continue_other_card_refused() {
     assert_eq!(session.reopen_message(), Some(texts::T31));
     let b = session.reopen_buttons();
     assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (false, true, true));
-    assert!(session.press_continue().is_none(), "Continue stays disabled");
+    assert!(
+        session.press_continue().is_none(),
+        "Continue stays disabled"
+    );
     assert!(!session.item_open(), "no item is open");
     assert_eq!(create.to_draft(), fresh_draft(), "Create's draft is fresh");
     assert!(session.open_in_restore(&mut restore));
@@ -7532,7 +7624,10 @@ fn sl5_question_open_in_restore() {
     assert!(session.item_on_restore());
     assert!(session.reopen_question().is_none(), "the question closed");
     assert_eq!(create.to_draft(), fresh_draft(), "Create is fresh");
-    assert!(session.begin_save_with(&create, &restore).is_none(), "nothing due");
+    assert!(
+        session.begin_save_with(&create, &restore).is_none(),
+        "nothing due"
+    );
 }
 
 #[test]
@@ -7545,7 +7640,10 @@ fn sl5_question_go_back() {
     assert!(!session.is_open(), "the file is closed");
     assert!(lock_is_free(&path), "the lock is free");
     let (session, _create, _restore) = open_asked(&svc, &path);
-    assert!(session.reopen_question().is_some(), "a second open succeeds");
+    assert!(
+        session.reopen_question().is_some(),
+        "a second open succeeds"
+    );
 
     // Two items, from the list: the list shows again with the same rows.
     let dir = scratch("fix-reopen-go-back-list");
@@ -7563,7 +7661,10 @@ fn sl5_question_go_back() {
     assert!(ok, "{:?}", d.message());
     let rows = session.list().expect("the list shows").to_vec();
     assert!(!session.open_item_with(0, &mut create, &mut restore));
-    assert!(session.list().is_none(), "the list is hidden under the question");
+    assert!(
+        session.list().is_none(),
+        "the list is hidden under the question"
+    );
     session.reopen_go_back();
     assert!(session.is_open() && !session.item_open());
     assert_eq!(session.list().expect("the list shows again"), &rows[..]);
@@ -7592,9 +7693,16 @@ fn sl5_question_every_open() {
     };
     assert!(session.press_open_with(&svc, &create, &restore).is_none());
     assert!(!session.open_item_with(0, &mut create, &mut restore));
-    assert!(session.reopen_question().is_some(), "asked again after Continue");
+    assert!(
+        session.reopen_question().is_some(),
+        "asked again after Continue"
+    );
     session.close();
-    assert_eq!(fs::read(&path).unwrap(), before, "no answer and no Close wrote");
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        before,
+        "no answer and no Close wrote"
+    );
 }
 
 #[test]
@@ -7602,7 +7710,7 @@ fn sl5_question_close_window() {
     let mut m = example();
     let (svc, path) = minted_file("fix-reopen-close-window", &mut m);
     let before = fs::read(&path).unwrap();
-    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let (mut session, create, restore) = open_asked(&svc, &path);
     assert_eq!(close_question_with(&create, &restore, &session), None);
     assert!(!session.is_due_with(&create, &restore));
     assert_eq!(fs::read(&path).unwrap(), before);
@@ -7613,5 +7721,4 @@ fn sl5_question_close_window() {
     drop(job);
     session.close();
     assert_eq!(fs::read(&path).unwrap(), before);
-    let _ = &mut create;
 }

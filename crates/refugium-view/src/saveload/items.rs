@@ -2,10 +2,11 @@
 
 use super::file::Clock;
 use super::format::{
-    Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NAME,
-    Record,
+    Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES,
+    KIND_MINT_REPLAY, KIND_NAME, Record,
 };
-use crate::create::CreateModel;
+use super::texts::KIND_MINTED_UNENGRAVED;
+use crate::create::{CreateModel, MintReplay};
 use crate::restore::RestoreModel;
 
 /// The item kind of a Create draft (D-5).
@@ -22,7 +23,7 @@ pub struct ItemRow {
     pub id: [u8; 16],
     /// Its name.
     pub name: String,
-    /// "Create draft", "Restore draft" or "Finished setup".
+    /// "Create draft", "Restore draft", "Finished setup" or "Minted Refugium, not engraved".
     pub kind: &'static str,
     /// A draft's `"Step <n>: <title>"`.
     pub step: Option<String>,
@@ -185,12 +186,82 @@ fn restore_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
     ))
 }
 
-/// A finished setup's row, when it loads: Open only, no step.
+/// What a finished setup that can continue keeps of its Mint (FIX_gui_reopen_unengraved D1).
+#[derive(Clone, Debug)]
+pub(super) struct Continuation {
+    /// The Create draft record's bytes.
+    pub(super) draft: Vec<u8>,
+    /// The Mint replay record.
+    pub(super) replay: MintReplay,
+    /// The card text record's text: the card's strings, one per line.
+    pub(super) card_text: String,
+    /// The card digest record's text.
+    pub(super) digest: String,
+    /// The step Continue opens.
+    pub(super) step: u8,
+    /// That step's title.
+    pub(super) title: &'static str,
+}
+
+/// The one record of `kind` in `item`; `None` when it holds none or several.
+fn only_record(item: &Item, kind: u16) -> Option<&Record> {
+    let mut all = item.records.iter().filter(|r| r.kind == kind);
+    let first = all.next()?;
+    all.next().is_none().then_some(first)
+}
+
+/// What `item` keeps for Continue, when it is a finished setup that can continue: exactly one
+/// Create draft record that loads and exactly one valid Mint replay record, and it opens in
+/// Restore as well (D1, D11).
+pub(super) fn continuation(item: &Item) -> Option<Continuation> {
+    if item.kind != ITEM_KIND_SETUP {
+        return None;
+    }
+    let draft = only_record(item, KIND_CREATE_DRAFT)?.data.clone();
+    let replay = MintReplay::from_bytes(&only_record(item, KIND_MINT_REPLAY)?.data)?;
+    let mut model = CreateModel::new();
+    if !model.from_draft(&draft) {
+        return None;
+    }
+    if !RestoreModel::new().from_setup(&item.records) {
+        return None;
+    }
+    let card_text = String::from_utf8(only_record(item, KIND_CARD_TEXT)?.data.clone()).ok()?;
+    let digest = String::from_utf8(only_record(item, KIND_CARD_DIGEST)?.data.clone()).ok()?;
+    let step = model.after_mint_step();
+    let title = model.rail().get(usize::from(step) - 1)?.title;
+    Some(Continuation {
+        draft,
+        replay,
+        card_text,
+        digest,
+        step,
+        title,
+    })
+}
+
+/// A finished setup's name as the list shows it.
+pub(super) fn setup_display_name(item: &Item) -> String {
+    name_record(item).unwrap_or_else(|| "Finished setup".to_owned())
+}
+
+/// A finished setup's row, when it loads: Open only; a setup that can continue shows
+/// its kind word and the step Continue opens.
 fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
     RestoreModel::new()
         .from_setup(&item.records)
         .then_some(())?;
-    let name = name_record(item).unwrap_or_else(|| "Finished setup".to_owned());
+    let name = setup_display_name(item);
+    if let Some(c) = continuation(item) {
+        let step = format!("Step {}: {}", c.step, c.title);
+        return Some(row_of(
+            item,
+            name,
+            KIND_MINTED_UNENGRAVED,
+            Some(step),
+            clock,
+        ));
+    }
     Some(row_of(item, name, "Finished setup", None, clock))
 }
 
@@ -223,8 +294,9 @@ pub fn setup_name(set_id: &str) -> String {
 }
 
 /// The records a Minted card makes of Create's work (SL-11), without the name:
-/// the card's strings one per line, its digest and the kit notes, all home tier
-/// 2; with the card's set id. `None` while Create shows no Minted card.
+/// the card's strings one per line, its digest and the kit notes, then the Create
+/// draft as it is and the Mint replay record, all home tier 2; with the card's set
+/// id. `None` while Create shows no Minted card.
 pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
     let card = create.minted()?;
     let text = |kind, data: String| Record {
@@ -238,6 +310,16 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
             text(KIND_CARD_TEXT, card.strings.join("\n")),
             text(KIND_CARD_DIGEST, card.digest.clone()),
             text(KIND_KIT_NOTES, create.save_text()?),
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: create.to_draft(),
+            },
+            Record {
+                kind: KIND_MINT_REPLAY,
+                tier: 2,
+                data: create.mint_replay()?.to_bytes(),
+            },
         ],
     ))
 }

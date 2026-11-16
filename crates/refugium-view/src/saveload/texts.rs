@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
 //! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21, T17b,
-//! T29 and T25 to T27 are here (T3 is shown by the dialog's view).
+//! T29, T30, T31 and T25 to T27 are here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -100,3 +100,11 @@ pub const T15_RESTORE: &str = "Close Refugium? Your work in Restore is not saved
 /// T16's Restore form: unsaved Restore work and an unsaved card (SL-10).
 pub const T16_RESTORE: &str =
     "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere.";
+
+/// T30: the question on opening a minted setup with no engraving recorded (SL-11); `<name>` is
+/// the item's name.
+pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue the Refugium, or open it in Restore to watch its wallet?";
+/// T31: the replay did not give the card the file holds (SL-11).
+pub const T31: &str = "This version of Refugium cannot make this Refugium plate again from its saved inputs. Open it in Restore to watch its wallet.";
+/// The list's kind word of a finished setup that can continue (SL-9).
+pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, not engraved";

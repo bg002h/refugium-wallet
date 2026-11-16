@@ -6457,3 +6457,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui reopen-unengraved build
 - Source: `design/agent-reports/review-fix-gui-reopen-unengraved-r1.md` (Design concern)
 - Owed: Nothing ever stops the question: after Continue and a change, after old-build Restore plates, or after engraving outside the app, the setup asks at every open until the Engrave spec's FOLLOWUP (`reopen-unengraved-engrave-progress`) lands.
+
+## reopen-unengraved-engrave-progress
+
+- Tier: save/load v0 (mr-gui)
+- Status: deferred
+- Owning phase: the Create Engrave step's spec
+- Source: design/FIX_gui_reopen_unengraved.md D10
+- Owed: decide how engraving progress, per plate, is recorded on a finished setup, and when such an item stops asking T30 (the kept 0x0002 and 0x000A go, or a new record says engraving is done)

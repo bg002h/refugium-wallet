@@ -707,7 +707,7 @@ impl OpenFile {
 
 /// The record kinds this build owns (the Create draft, the name, Restore's
 /// card, digest, plates, seat checks and step, and a finished setup's kit
-/// notes): a save replaces these within the
+/// notes and Mint replay): a save replaces these within the
 /// open item and keeps every other kind.
 pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_CREATE_DRAFT,
@@ -718,6 +718,7 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_SEAT_CHECK,
     super::format::KIND_STEP,
     super::format::KIND_KIT_NOTES,
+    super::format::KIND_MINT_REPLAY,
 ];
 
 #[cfg(test)]

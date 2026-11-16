@@ -2297,7 +2297,11 @@ fn sl5_gui_reopen_question() {
     };
     // T30 shows over the start screen, with the three buttons in order, the focus on Continue.
     let app = fresh();
-    assert!(has_label(&app, &t30), "no question T30; route {:?}", route(&app));
+    assert!(
+        has_label(&app, &t30),
+        "no question T30; route {:?}",
+        route(&app)
+    );
     assert_eq!(route(&app), Route::Start, "the route stays Start");
     let ids = [
         "SlReopenQuestion::reopen-continue",
@@ -2306,7 +2310,11 @@ fn sl5_gui_reopen_question() {
     ];
     let labels: Vec<_> = ids
         .iter()
-        .map(|id| handles(&app, id)[0].accessible_label().map(|l| l.to_string()))
+        .map(|id| {
+            handles(&app, id)[0]
+                .accessible_label()
+                .map(|l| l.to_string())
+        })
         .collect();
     assert_eq!(
         labels,
@@ -2321,6 +2329,13 @@ fn sl5_gui_reopen_question() {
     assert!(ring_on_id(&app, ids[1]), "Tab reaches Open in Restore");
     common::tab(app.window());
     assert!(ring_on_id(&app, ids[2]), "Tab reaches Go back");
+    // Closing the window while the question shows asks no close question.
+    request_close(&app);
+    assert!(
+        !app.window().is_visible(),
+        "the window closes with no question"
+    );
+    assert!(!lock_held(&dir, &path), "the lock is released");
     drop(app);
 
     // Continue: Create on step 5, step 6 disabled.
@@ -2333,6 +2348,11 @@ fn sl5_gui_reopen_question() {
     let step6 = slint::Model::row_data(&b.get_rail(), 5).unwrap();
     assert!(!step6.open, "step 6's rail item is disabled");
     drop(b);
+    request_close(&app);
+    assert!(
+        !app.window().is_visible(),
+        "the card counts as saved: no close question"
+    );
     drop(app);
 
     // Open in Restore: Restore on step 3.
@@ -2341,6 +2361,8 @@ fn sl5_gui_reopen_question() {
     settle(&app);
     assert_eq!(route(&app), Route::Restore);
     assert_eq!(app.global::<RestoreBridge>().get_step(), 3);
+    request_close(&app);
+    assert!(!app.window().is_visible());
     drop(app);
 
     // Go back: the start screen, the lock released.
