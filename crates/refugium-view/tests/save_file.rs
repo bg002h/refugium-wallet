@@ -7852,7 +7852,10 @@ fn sl5_replay_bytes_each_consent() {
         let mut consents = [false; 5];
         consents[i] = true;
         let r = MintReplay {
-            tip: refugium_node::node::Tip { blocks: 7, mediantime: 9 },
+            tip: refugium_node::node::Tip {
+                blocks: 7,
+                mediantime: 9,
+            },
             now: 11,
             consents,
         };
