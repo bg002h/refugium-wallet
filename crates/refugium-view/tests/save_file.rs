@@ -7846,7 +7846,7 @@ fn sl5_question_close_window() {
 }
 
 #[test]
-fn s2_replay_bytes_each_consent() {
+fn sl5_replay_bytes_each_consent() {
     use refugium_view::create::MintReplay;
     for i in 0..5 {
         let mut consents = [false; 5];
@@ -7863,7 +7863,7 @@ fn s2_replay_bytes_each_consent() {
 }
 
 #[test]
-fn s2_abandon_continue_restores_buttons() {
+fn sl5_abandon_continue_restores_buttons() {
     let mut m = example();
     let (svc, path) = minted_file("s2-abandon", &mut m);
     let (mut session, mut create, _restore) = open_asked(&svc, &path);
