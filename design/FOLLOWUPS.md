@@ -6561,3 +6561,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui reopen-unengraved follow-ups
 - Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (N2)
 - Owed: Where `crates/refugium-view/src/create/replay.rs:54-56` `u64_at`. It returns `Option` with `?` though the length check above makes every slice exist. Style only. Fix: plain slicing, no `Option`.
+
+## reopen-s2-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s2.md` in the coordinator repo (M1)
+- Owed: Where `continuation()` and SPEC §SL-11. It requires more than the spec's can-continue sentence (valid UTF-8 single 0x0004/0x0005/0x0009 records, Restore loads); fail closed, harmless. Fix: add one clause to §SL-11 or note it in FIX D1.
+
+## reopen-s2-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s2.md` in the coordinator repo (M2)
+- Owed: Where FIX D12 ("old builds open the new file in Restore"). It has no executable row; it is reasoned from 02fa78a only. Fix: a row run against an old build, or a recorded probe.
+
+## reopen-s2-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s2.md` in the coordinator repo (N1)
+- Owed: Where the plant-proof rows in `crates/refugium-view/tests/save_file.rs`. They would be cheaper as unit tests of `MintReplay::{to_bytes,from_bytes}` inside replay.rs (cfg(test)) than as file edits. Style only.
