@@ -63,9 +63,7 @@ const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
 const PSBT_B64: &str = "cHNidP8BAA==";
 /// Seed words, refused by every round field (UI §4.6.1).
 const SEED_WORDS: &str = "bacon bacon bacon bacon bacon bacon";
-const SEED_TEXT: &str = "This looks like seed words. Refugium never takes cold seeds here. If \
-these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, \
-make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+const SEED_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 const MINUTES_61: Duration = Duration::from_secs(61 * 60);
 
 fn now() -> u64 {
@@ -398,7 +396,7 @@ fn open_node_screen(app: &AppWindow) {
 /// callbacks, from the start screen.
 fn create_steps_1_and_2(app: &AppWindow) {
     to_start(app);
-    by_label(app, "Create a setup").invoke_accessible_default_action();
+    by_label(app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
@@ -452,7 +450,7 @@ fn fill_restore_set(b: &RestoreBridge) {
 /// Restore steps 2 to 4 filled, step 5 open, from the start screen.
 fn restore_step5(app: &AppWindow) {
     to_start(app);
-    by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(route(app), Route::Restore);
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
@@ -471,7 +469,7 @@ fn checked(app: &AppWindow) {
 /// Step 6 at Watching (the script holds a Check and a run).
 fn watching(app: &AppWindow) {
     checked(app);
-    press(app, "Watch this setup");
+    press(app, "Watch this Refugium");
     pump_until(app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
@@ -543,7 +541,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     visit("start screen", &app);
 
     // Create.
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     visit("Create step 1, Guided", &app);
     c.invoke_set_advanced(true);
@@ -586,7 +584,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
 
     // Restore.
     to_start(&app);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let r = app.global::<RestoreBridge>();
     assert_eq!(r.get_step(), 2, "Synced: step 1 is skipped");
     visit("Restore step 2", &app);
@@ -615,7 +613,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     visit("Restore step 5, Checked", &app);
     sc.reply(Method::ListWallets, json!([]));
     sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
@@ -1164,16 +1162,16 @@ fn round_entry_points() {
     assert_eq!(
         labels,
         [
-            "Create a setup",
-            "Open a setup from its plates",
+            "Create a Refugium",
+            "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node"
         ],
         "the start screen's controls"
     );
     for (button, want) in [
-        ("Create a setup", Route::CreateSetup),
-        ("Open a setup from its plates", Route::Restore),
+        ("Create a Refugium", Route::CreateSetup),
+        ("Open a Refugium from its plates", Route::Restore),
         ("Connect to your node", Route::Node),
     ] {
         to_start(&app);
@@ -1369,7 +1367,7 @@ fn round_entry_points() {
 /// The Node screen's opener on the screens that need the node (STOP 1 (a),
 /// PROVISIONAL): the start screen's label.
 const OPENER: &str = "Connect to your node";
-const CHECK_AGAIN_TEXT: &str = "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.";
+const CHECK_AGAIN_TEXT: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
 
 fn has_button(app: &AppWindow, label: &str) -> bool {
     by_role(app, AccessibleRole::Button, label).is_some()
@@ -1491,7 +1489,7 @@ fn stop_1_node_opener_only_while_not_synced() {
     pump_for(Duration::from_millis(20));
     assert!(sc.events().is_empty(), "the opener calls Core");
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
     assert_eq!(b.get_step(), 4, "Create's step");
@@ -1578,7 +1576,7 @@ fn stop_1_retry_beside_check_state_text() {
 /// Node not reachable's text with reason U2 at the default port (§4.2.1).
 const NOT_REACHABLE_U2: &str = "Refugium cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running.";
 /// A Connect's line (§4.2.1 "One Core job at a time").
-const CONNECT_LINE: &str = "Refugium is connecting to Bitcoin Core.";
+const CONNECT_LINE: &str = "Refugium Wallet is connecting to Bitcoin Core.";
 
 /// A step that opens a screen.
 type Open = fn(&AppWindow);
@@ -1719,7 +1717,7 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
             "Restore",
             |a| {
                 to_start(a);
-                by_label(a, "Open a setup from its plates").invoke_accessible_default_action();
+                by_label(a, "Open a Refugium from its plates").invoke_accessible_default_action();
             },
             Route::Restore,
         ),
@@ -1751,7 +1749,7 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
             "Restore step 2",
             |a| {
                 to_start(a);
-                by_label(a, "Open a setup from its plates").invoke_accessible_default_action();
+                by_label(a, "Open a Refugium from its plates").invoke_accessible_default_action();
                 assert!(a.global::<RestoreBridge>().invoke_open_step(2));
             },
             Route::Restore,
@@ -2130,7 +2128,7 @@ fn status_bar_name_only_on_node_form() {
     };
     let restore_step = |app: &AppWindow, step: i32| {
         to_start(app);
-        by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+        by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
         let b = app.global::<RestoreBridge>();
         if b.get_step() != step {
             assert!(b.invoke_open_step(step));
@@ -2193,7 +2191,7 @@ fn status_bar_name_only_on_node_form() {
         open_node_screen(&app);
         name_only(&app, name, &format!("{name}, the Node screen"));
         to_start(&app);
-        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
         name_only(&app, name, &format!("{name}, Restore"));
         create_step4(&app);
         name_only(&app, name, &format!("{name}, Create step 4"));
@@ -2240,9 +2238,9 @@ fn continue_after_synced_connect() {
     press(&app, "Connect to your node");
     assert_eq!(route(&app), Route::Node);
     connect_synced(&app, &sc, "Connect", nothing);
-    focus_on(&app, "Continue to Create a setup", "Create step 3");
+    focus_on(&app, "Continue to Create a Refugium", "Create step 3");
     let calls = sc.calls().len();
-    press(&app, "Continue to Create a setup");
+    press(&app, "Continue to Create a Refugium");
     pump_until(&app, "Create step 3", idle);
     assert_eq!(route(&app), Route::CreateSetup);
     assert_eq!(b.get_step(), 3, "Create's step");
@@ -2277,7 +2275,7 @@ fn continue_after_synced_connect() {
     connect_synced(&app, &sc, "Retry", nothing);
     focus_on(
         &app,
-        "Continue to Create a setup",
+        "Continue to Create a Refugium",
         "Create, the try ended on Node",
     );
     drop(app);
@@ -2340,7 +2338,7 @@ fn continue_after_synced_connect() {
     let sc = ScriptedCore::new();
     let app = app_with(&sc, &TestClock::default());
     to_start(&app);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let r = app.global::<RestoreBridge>();
     assert_eq!((route(&app), r.get_step()), (Route::Restore, 1));
     press(&app, "Continue");
@@ -2359,10 +2357,10 @@ fn continue_after_synced_connect() {
     connect_synced(&app, &sc, "Retry", nothing);
     focus_on(
         &app,
-        "Continue to Open a setup from its plates",
+        "Continue to Open a Refugium from its plates",
         "Restore step 3",
     );
-    press(&app, "Continue to Open a setup from its plates");
+    press(&app, "Continue to Open a Refugium from its plates");
     assert_eq!(route(&app), Route::Restore);
     assert_eq!(r.get_step(), 3, "Restore's step");
     assert_eq!(r.get_card_text().as_str(), CARD, "the card kept");
@@ -4013,7 +4011,7 @@ fn add_run_start(sc: &ScriptedCore) {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Held {
     /// Item 5c's first `rescanblockchain` (every descriptor present):
-    /// "Watch this setup" gives the offer, then "Rescan the chain" (rescan
+    /// "Watch this Refugium" gives the offer, then "Rescan the chain" (rescan
     /// ruling 2026-10-21).
     Rescan,
     /// Item 6's `importdescriptors`.
@@ -4084,7 +4082,7 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
     let app = app_with(&sc, &clock);
     start_up(&app);
     checked(&app);
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     if held == Held::Rescan {
         pump_until(&app, "the rescan offer", |a| {
             has_label(a, "Rescan the chain") && !a.global::<NodeBridge>().get_job_running()
@@ -4158,7 +4156,7 @@ fn run_ended(script: fn(&ScriptedCore)) -> Case {
     at_rest(sc, |a| {
         start_up(a);
         checked(a);
-        press(a, "Watch this setup");
+        press(a, "Watch this Refugium");
         pump_until(a, "the run's end", |a| {
             idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
         });
@@ -4525,7 +4523,7 @@ fn round_no_call_on_mock_time() {
             a.global::<ShellBridge>().invoke_navigate(Route::Balance);
             assert!(common::shows_line(
                 a,
-                "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'."
+                "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'."
             ));
         }),
         &mut failures,
@@ -4549,7 +4547,7 @@ fn round_no_call_on_mock_time() {
             at_rest(sc, |a| {
                 start_up(a);
                 checked(a);
-                press(a, "Watch this setup");
+                press(a, "Watch this Refugium");
                 pump_until(a, "Import failed", |a| {
                     idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
                 });
@@ -4605,7 +4603,7 @@ fn round_no_call_on_mock_time() {
                 a.global::<ShellBridge>().invoke_navigate(Route::Balance);
                 assert!(common::shows_line(
                     a,
-                    "Press Refresh to read this setup's amounts."
+                    "Press Refresh to read this Refugium's amounts."
                 ));
             },
         ),
@@ -4799,7 +4797,7 @@ fn round_no_call_on_mock_time() {
         let app = app_with(&sc, &clock);
         start_up(&app);
         checked(&app);
-        press(&app, "Watch this setup");
+        press(&app, "Watch this Refugium");
         pump_until(&app, "the wallet-file screen", |a| {
             a.global::<RestoreBridge>().get_s6_kind() == 2
         });
@@ -4857,9 +4855,7 @@ fn round_no_call_on_mock_time() {
             assert_eq!(
                 common::shows_line(
                     &app,
-                    "Bitcoin Core is scanning the whole chain for this setup's wallet again, as you \
-                     asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
-                     ends."
+                    "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends."
                 ),
                 rescan,
                 "{screen_name}, {item}"
@@ -5013,7 +5009,7 @@ fn round_fields_take_seed_rule() {
         "Node screen, Synced: Cookie file",
         "Create step 2: Name",
         "Create, the save dialog: ",
-        "Restore step 2: Card strings",
+        "Restore step 2: Refugium plate strings",
         "Restore step 3: Plate",
         "Restore step 4: Seat check",
         "Send: ",
@@ -5337,14 +5333,14 @@ fn walk1_i1_watch_by_tab_from_copy_all() {
     for (w, h) in WALK1_SIZES {
         let app = checked_restore_set();
         app.window().set_size(slint::LogicalSize::new(w, h));
-        match copy_all_reach(&app, "Watch this setup") {
+        match copy_all_reach(&app, "Watch this Refugium") {
             Ok(()) => {}
             Err(e) => failures.push(format!("Restore step 5 at {w}x{h}: {e}")),
         }
     }
     assert!(
         failures.is_empty(),
-        "\"Watch this setup\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
+        "\"Watch this Refugium\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
         failures.join("\n")
     );
 }
@@ -5449,7 +5445,7 @@ fn walk1_m1_pick_keeps_focus() {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
@@ -5502,8 +5498,8 @@ fn walk1_m1_pick_keeps_focus() {
     );
 }
 
-const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends.";
-const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that.";
+const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
 
 /// Restore at item 3's screen (the wallet file), the run waiting for the
 /// holder's answer.
@@ -5514,7 +5510,7 @@ fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
     let app = app_with(sc, &TestClock::default());
     start_up(&app);
     checked(&app);
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
@@ -5560,7 +5556,7 @@ fn walk1_m2_wallet_file_wait_line() {
     // "Back" at the wallet-file screen (row E8): the run ends, the line goes.
     assert!(r.invoke_open_step(6));
     press(&app, "Back");
-    assert_eq!(r.get_s6_kind(), 0, "Watch this setup again");
+    assert_eq!(r.get_s6_kind(), 0, "Watch this Refugium again");
     assert!(r.invoke_open_step(2));
     if !r.get_inputs_enabled() || !r.get_inputs_reason().is_empty() {
         failures.push(format!(
@@ -5603,14 +5599,14 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     create_step4(&app);
     want(&app, "Mint", true, "with the keys given");
     restore_step5(&app);
-    want(&app, "Watch this setup", false, "before a Check");
+    want(&app, "Watch this Refugium", false, "before a Check");
     want(&app, "Check", true, "before a Check");
     press(&app, "Check");
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
-    want(&app, "Watch this setup", true, "after a Check");
-    press(&app, "Watch this setup");
+    want(&app, "Watch this Refugium", true, "after a Check");
+    press(&app, "Watch this Refugium");
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
@@ -5618,16 +5614,16 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     assert!(r.invoke_open_step(5));
     want(&app, "Check", false, "while the run waits");
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     assert!(c.invoke_open_step(4));
     want(&app, "Mint", false, "while a Restore run waits");
     to_start(&app);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert!(r.invoke_open_step(6));
     press(&app, "Back");
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert!(c.invoke_open_step(4));
     want(&app, "Mint", true, "after the run ended");
     sc.reply(Method::GetBlockchainInfo, tip());
@@ -5752,7 +5748,7 @@ fn walk1_n1_steps_open_at_top() {
         start_up(&app);
         app.window().set_size(slint::LogicalSize::new(w, h));
         to_start(&app);
-        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
         assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
         let r = opens_at_top(&app, "Who can spend, and when?")
             .map_err(|e| format!("first open: {e}"))
@@ -5761,13 +5757,13 @@ fn walk1_n1_steps_open_at_top() {
             failures.push(format!("Create at {at}: {e}"));
         }
         to_start(&app);
-        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
         assert_eq!(
             app.global::<RestoreBridge>().get_step(),
             2,
             "Restore at {at}"
         );
-        let r = opens_at_top(&app, "Card")
+        let r = opens_at_top(&app, "Refugium plate")
             .map_err(|e| format!("first open: {e}"))
             .and_then(|()| tab_in_view(&app, refugium_view::restore::texts::CARD_LABEL));
         if let Err(e) = r {
@@ -5780,7 +5776,7 @@ fn walk1_n1_steps_open_at_top() {
     for (w, h) in NARROW_SIZES {
         let at = format!("{w}x{h}");
         let app = minted_example();
-        if let Err(e) = crossings(&app, (w, h), "Check, then mint the card") {
+        if let Err(e) = crossings(&app, (w, h), "Check, then mint the Refugium") {
             failures.push(format!("Create, 1512x700 and {at}: {e}"));
         }
         let app = checked_restore_set();
@@ -5793,11 +5789,11 @@ fn walk1_n1_steps_open_at_top() {
     // the step's top moves.
     let app = minted_example();
     app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
-    let r = opens_at_top(&app, "Check, then mint the card")
-        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check, then mint the card"))
+    let r = opens_at_top(&app, "Check, then mint the Refugium")
+        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check, then mint the Refugium"))
         .and_then(|()| {
             app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
-            match opens_at_top(&app, "Check, then mint the card") {
+            match opens_at_top(&app, "Check, then mint the Refugium") {
                 Ok(()) => Err("the scrolled step jumped back to its top".to_owned()),
                 Err(_) => Ok(()),
             }
@@ -6585,7 +6581,7 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
     b.invoke_choose_preset("2of3-heir".into());
@@ -6646,7 +6642,7 @@ fn round_type_roles() {
         "What mr printed",
         "This Mint was refused",
         "What Mint makes",
-        "Card minted",
+        "Refugium minted",
         "Who can spend, and when",
         "To do before the first deposit",
         "Keep a copy",
@@ -6733,7 +6729,7 @@ fn round_type_roles() {
             {
                 found.insert("card strings field");
                 if !look_is(t, MONO, 400, 14.0, 0.0, Some(C_TEXT)) {
-                    fail(&mut failures, "Restore's Card strings field", t);
+                    fail(&mut failures, "Restore's Refugium plate strings field", t);
                 }
             }
         }
@@ -6879,7 +6875,7 @@ fn round_type_roles() {
         ("Restore", "What mr printed"),
         ("Receive", "What mr printed"),
         ("Create", "This Mint was refused"),
-        ("Create", "Card minted"),
+        ("Create", "Refugium minted"),
         ("Create", "What Mint makes"),
         ("Create", "Ann's kit"),
     ] {
@@ -6990,7 +6986,7 @@ fn create_action_bar_on_screen() {
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 700.0));
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     c.invoke_choose_preset("owner-heir".into());
     assert!(c.invoke_open_step(2));
@@ -7046,7 +7042,7 @@ fn create_action_bar_on_screen() {
         }
         let buttons = bar_buttons(&app);
         let labels: Vec<&str> = buttons.iter().map(|b| b.0.as_str()).collect();
-        if labels != ["Back to Setup", "Continue to Seeds and keys"] {
+        if labels != ["Back to step 1: Start", "Continue to Seeds and keys"] {
             return Err(format!("the bar's buttons {labels:?}"));
         }
         let (back, cont) = (&buttons[0], &buttons[1]);
@@ -7192,7 +7188,7 @@ fn create_action_bar_keyboard() {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     c.invoke_choose_preset("owner-heir".into());
     assert!(c.invoke_open_step(2));
@@ -7422,7 +7418,7 @@ fn create_minted_section_on_screen() {
     pump_once();
     let c = app.global::<CreateBridge>();
     let items = shown_items(&app);
-    let headline = items.iter().find(|t| t.text == "Card minted").cloned();
+    let headline = items.iter().find(|t| t.text == "Refugium minted").cloned();
     let check = common::paths(app.window())
         .into_iter()
         .find(|p| p.commands == CHECK_D && p.within("MintedSection"));
@@ -7446,14 +7442,14 @@ fn create_minted_section_on_screen() {
     let input = |text: &str| top_where(&items, |t| t.input && t.text == text);
     let label = |text: &str| top_where(&items, |t| !t.input && t.text == text);
     let mut tops = vec![
-        ("Card minted", label("Card minted")),
+        ("Refugium minted", label("Refugium minted")),
         ("the set line", input(set_line)),
         ("Set id", label("Set id")),
         ("the set id", input("881b843e8775d317")),
-        ("Card digest", label("Card digest")),
+        ("Refugium digest", label("Refugium digest")),
         ("the digest", input("e453a45deb8c4ca4")),
-        ("Card", label("Card")),
-        ("the card", input(&c.get_card_text())),
+        ("Refugium plate", label("Refugium plate")),
+        ("the Refugium plate", input(&c.get_card_text())),
         ("Who can spend, and when", label("Who can spend, and when")),
         ("its lines", input(who)),
         (
@@ -7572,14 +7568,14 @@ fn create_minted_section_on_screen() {
         app.window().set_size(slint::LogicalSize::new(w, h));
         pump_once();
         let r = (|| -> Result<(), String> {
-            scroll_down(&app, (w, h), "Check, then mint the card")?;
+            scroll_down(&app, (w, h), "Check, then mint the Refugium")?;
             sc.reply(Method::GetBlockchainInfo, tip());
             press(&app, "Mint");
             pump_until(&app, "the Mint", idle);
             if !app.global::<CreateBridge>().get_minted() {
                 return Err("not Minted".to_owned());
             }
-            opens_at_top(&app, "Check, then mint the card")?;
+            opens_at_top(&app, "Check, then mint the Refugium")?;
             let (top, _) = content_area(&app)?;
             let rail_in_view =
                 ElementHandle::find_by_element_type_name(&app, "RailStep").any(|e| {
@@ -7741,7 +7737,7 @@ fn create_minted_warnings_on_screen() {
     start_up(&app);
     let b = app.global::<CreateBridge>();
     to_start(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     b.invoke_set_advanced(true);
     b.invoke_choose_slot("classic".into());
     // The example's rows and records (Advanced and `classic` are kept).
@@ -7802,7 +7798,7 @@ fn create_remint_refused_on_screen() {
     let mut failures = Vec::new();
     let app = refused_remint();
     let items = shown_items(&app);
-    let lead = "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3, which sign \
+    let lead = "mr refused to mint this Refugium. One seed fills Key 1 of 3 and Key 2 of 3, which sign \
                 together, so the quorum is weaker than it looks. Choose another seed for one of \
                 them at step 2, or, in Advanced, tick `--same-seed` above to accept it.";
     let reason = "Correct it at step 2, then press Mint again.";
@@ -7810,8 +7806,8 @@ fn create_remint_refused_on_screen() {
         by_role(&app, AccessibleRole::Checkbox, "--same-seed").map(|e| e.absolute_position().y);
     let tops = [
         (
-            "Card minted",
-            top_where(&items, |t| !t.input && t.text == "Card minted"),
+            "Refugium minted",
+            top_where(&items, |t| !t.input && t.text == "Refugium minted"),
         ),
         ("the --same-seed tick", tick),
         (
@@ -8345,7 +8341,7 @@ fn create_step5_bar_save_on_screen() {
     let c = app.global::<CreateBridge>();
     assert!(c.invoke_open_step(5));
     pump_once();
-    let wait = "Tick the consent again to save this card.";
+    let wait = "Tick the consent again to save this Refugium.";
     match by_role(&app, AccessibleRole::Button, "Save as text file…") {
         Some(s)
             if s.accessible_enabled() == Some(false)
@@ -8559,7 +8555,7 @@ fn create_refused_warnings_on_screen() {
     let lead = top_where(&items, |t| {
         t.input
             && t.text.starts_with(
-                "mr refused to mint this card. Owner, Heir: the key record is not at the seat's \
+                "mr refused to mint this Refugium. Owner, Heir: the key record is not at the seat's \
                  path.",
             )
     });
@@ -8643,7 +8639,7 @@ fn create_remint_refused_warnings_on_screen() {
     let lead = items_in(&items, below.0, below.1, |t| {
         t.input
             && t.text.starts_with(
-                "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3,",
+                "mr refused to mint this Refugium. One seed fills Key 1 of 3 and Key 2 of 3,",
             )
     })
     .first()

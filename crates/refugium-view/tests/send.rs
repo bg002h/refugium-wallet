@@ -1615,7 +1615,7 @@ fn send_node_not_reachable_drops_unsaved() {
             assert!(s.psbt(&b, &m, &node).is_none(), "{case}: no PSBT held");
 
             // Retry gives Synced: the check-again text until Check and
-            // "Watch this setup" reach Watching again, with no rescan: row
+            // "Watch this Refugium" reach Watching again, with no rescan: row
             // E18 left "scanned" (rescan ruling 2026-10-21, item 5b).
             reconnect(&mut node);
             assert_eq!(
@@ -2357,7 +2357,7 @@ fn stop_2_review_line_forms() {
         vec![
             format!("{PAY}: 0.00150000 sBTC"),
             format!(
-                "{}: 0.00049859 sBTC (Change, back to this setup)",
+                "{}: 0.00049859 sBTC (Change, back to this Refugium)",
                 addr(1, 0)
             ),
             "Fee: 0.00000141 sBTC".to_owned(),

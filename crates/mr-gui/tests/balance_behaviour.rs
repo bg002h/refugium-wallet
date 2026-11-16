@@ -223,7 +223,7 @@ fn receive_copy_clipboard_rule() {
     // Restore to Watching.
     shell::start_up_connect(&app);
     pump_until(&app, "the start-up Connect", idle);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
@@ -231,7 +231,7 @@ fn receive_copy_clipboard_rule() {
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     pump_until(&app, "Watching", |a| idle(a) && has_label(a, "Watching"));
 
     // Step 6's Continue opens Balance, which reads; its Receive opens

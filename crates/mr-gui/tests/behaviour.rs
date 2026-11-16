@@ -34,13 +34,13 @@ fn route(app: &AppWindow) -> Route {
 fn start_screen_lists_every_profile() {
     // Rewritten in D23-2 (plan lane D23, "Existing tests and goldens"; PMD-6,
     // UI §6 "This round"): no profile picker and no lost-computer report;
-    // "Connect to your node" and "Open a setup from its plates". D23-3 adds
-    // "Create a setup" (UI §6 "This round": the first of the three).
+    // "Connect to your node" and "Open a Refugium from its plates". D23-3 adds
+    // "Create a Refugium" (UI §6 "This round": the first of the three).
     let app = app();
     assert_eq!(route(&app), Route::Start);
-    assert!(has_label(&app, "Create a setup"));
+    assert!(has_label(&app, "Create a Refugium"));
     assert!(has_label(&app, "Connect to your node"));
-    assert!(has_label(&app, "Open a setup from its plates"));
+    assert!(has_label(&app, "Open a Refugium from its plates"));
     assert!(has_label(&app, "Open saved work"));
     let nodes = common::dump(&app);
     assert!(
@@ -59,8 +59,8 @@ fn start_screen_lists_every_profile() {
     assert_eq!(
         buttons,
         [
-            "Create a setup",
-            "Open a setup from its plates",
+            "Create a Refugium",
+            "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node"
         ]
@@ -179,10 +179,10 @@ fn new_setup_opens_the_wizard_and_cancel_returns() {
 #[test]
 fn start_actions_need_no_profile() {
     // Rewritten in D23-4 (plan lane D23, "Existing tests and goldens"): the
-    // start screen's "Open a setup from its plates" opens the round's
+    // start screen's "Open a Refugium from its plates" opens the round's
     // Restore (UI §12.1); the stand-in flow stays at `Route::OpenFromPlates`.
     let app = app();
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::Restore);
 }
 
@@ -235,7 +235,7 @@ fn start_flows_show_no_profile_chrome() {
         .invoke_navigate(Route::OpenFromPlates);
     assert_eq!(route(&app), Route::OpenFromPlates);
     assert_no_profile_chrome(&app, &["Old testnet"]);
-    assert!(has_label(&app, "Open a setup from its plates"));
+    assert!(has_label(&app, "Open a Refugium from its plates"));
     by_label(&app, "Back to start").invoke_accessible_default_action();
     app.invoke_open_profile(0);
     by_label(&app, "Switch profile").invoke_accessible_default_action();

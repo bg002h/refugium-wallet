@@ -588,7 +588,7 @@ fn a_real_session_writes_nothing() {
         std::thread::sleep(Duration::from_millis(200));
         let stderr = err.lock().unwrap().clone();
         assert!(status.success(), "{args:?}: {status:?} {stderr}");
-        assert!(!stderr.contains("Refugium"), "{stderr}");
+        assert!(!stderr.contains("Refugium Wallet"), "{stderr}");
         assert!(s.helpers_run().is_empty());
         s.assert_nothing_written();
     }

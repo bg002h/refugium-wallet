@@ -23,7 +23,7 @@ use refugium_view::fixtures;
 use serde_json::json;
 use slint::{ComponentHandle, Timer, TimerMode};
 
-const CONNECTING: &str = "Refugium is connecting to Bitcoin Core.";
+const CONNECTING: &str = "Refugium Wallet is connecting to Bitcoin Core.";
 const NOT_USED: &str = "Not used until you press Connect.";
 
 fn now() -> u64 {
@@ -210,7 +210,7 @@ fn node_screen_only_when_defaults_fail() {
 fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, ScriptedCore)> {
     let nr = |reason: &str| {
         format!(
-            "Refugium cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
+            "Refugium Wallet cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
         )
     };
     let failing = |m: Method, f: Failure| {
@@ -274,8 +274,7 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
             "Node not reachable",
             format!(
                 "Refugium cannot reach Bitcoin Core: it cannot read the cookie file {cookie} \
-                 (Permission denied (os error 13)). Run Refugium as the user that runs Bitcoin \
-                 Core, then press Retry."
+                 (Permission denied (os error 13)). Run Refugium Wallet as the user that runs Bitcoin Core, then press Retry."
             ),
             cookie_error(ReadKind::PermissionDenied, "Permission denied (os error 13)"),
         ),
@@ -504,9 +503,7 @@ fn node_fields_take_seed_rule() {
     assert_eq!(field.accessible_value().unwrap(), "", "refused and cleared");
     assert!(has_label(
         &app,
-        "This looks like seed words. Refugium never takes cold seeds here. If these are the words \
-         of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed \
-         for its seat; if the setup holds coins, plan a move (Recovery manual)."
+        "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual)."
     ));
     let port = by_role(&app, AccessibleRole::TextInput, "Port").unwrap();
     port.set_accessible_value("ms10testsxxxxxxxx");
@@ -580,7 +577,7 @@ fn node_states_6_7_9_reach_other_screens() {
         assert_eq!(route(&app), Route::Start, "{name}");
 
         // Create: steps 1 to 4 open; Mint waits.
-        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
         assert_eq!(route(&app), Route::CreateSetup, "{name}");
         let c = app.global::<CreateBridge>();
         c.invoke_choose_preset("owner-heir".into());
@@ -610,7 +607,7 @@ fn node_states_6_7_9_reach_other_screens() {
 
         // Restore: it opens at step 1 (the node is not Synced); steps 1 to 5
         // open; Check waits.
-        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
         assert_eq!(route(&app), Route::Restore, "{name}");
         let r = app.global::<RestoreBridge>();
         assert_eq!(r.get_step(), 1, "{name}");
@@ -685,7 +682,7 @@ fn to_restore_step_1(app: &AppWindow) {
     if route(app) != Route::Start {
         by_label(app, "Back to start").invoke_accessible_default_action();
     }
-    by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(route(app), Route::Restore);
     let b = app.global::<RestoreBridge>();
     if b.get_step() != 1 {
@@ -1149,9 +1146,7 @@ fn connect_secondary_while_synced() {
 
 // ---- Walk-2 PR 1: remembered cookie files on screen (D24-E17) --------------
 
-const FIRST_RUN: &str = "Refugium needs your Bitcoin Core node, running on signet on this \
-                         computer. It did not find the node's cookie file where Bitcoin Core \
-                         keeps it by default.";
+const FIRST_RUN: &str = "Refugium Wallet needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
 const HEADING: &str = "Cookie files that worked before:";
 
 /// A window over `sc` whose node has `store` (when given) set before any

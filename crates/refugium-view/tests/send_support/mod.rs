@@ -33,11 +33,11 @@ pub const NO_ANYTIME: &str =
 pub const PAY_TO_REFUSED: &str = "Bitcoin Core does not accept this as a signet address.";
 pub const FEE_REFUSED: &str =
     "Fee rate: from 1 to 1000 sat/vB, digits with \".\" as the decimal point, at most 3 decimals.";
-pub const ISMINE: &str = "This address belongs to this setup.";
-pub const BUILD_LINE: &str = "Refugium is building the PSBT.";
+pub const ISMINE: &str = "This address belongs to this Refugium.";
+pub const BUILD_LINE: &str = "Refugium Wallet is building the PSBT.";
 pub const BUILDING: &str = "Building…";
 pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
-pub const CHANGE_MARK: &str = "Change, back to this setup";
+pub const CHANGE_MARK: &str = "Change, back to this Refugium";
 pub const FEE_WARNING: &str = "The fee is more than a tenth of the amount.";
 pub const SAME_COINS: &str =
     "Building another PSBT may spend the same coins; only one of them can confirm.";

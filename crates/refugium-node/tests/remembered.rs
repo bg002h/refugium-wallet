@@ -219,9 +219,7 @@ fn node_remembers_on_synced() {
 
 #[test]
 fn first_run_line_rule() {
-    const LINE: &str = "Refugium needs your Bitcoin Core node, running on signet on this \
-                        computer. It did not find the node's cookie file where Bitcoin Core \
-                        keeps it by default.";
+    const LINE: &str = "Refugium Wallet needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
     let u1a = ScriptedCore::new();
     u1a.cookie_error(CookieReadError {
         kind: ReadKind::Folder,

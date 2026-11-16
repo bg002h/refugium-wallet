@@ -16,7 +16,7 @@ use support::{BALANCE, bci, bci_with, job, synced};
 
 fn not_reachable(reason: &str) -> String {
     format!(
-        "Refugium cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
+        "Refugium Wallet cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
     )
 }
 
@@ -121,7 +121,7 @@ fn reply_r13_cookie_changed() {
     assert_eq!(*reason(r), Reason::U7);
     assert_eq!(
         r.text().unwrap(),
-        "Refugium cannot reach Bitcoin Core: Bitcoin Core has restarted since Refugium connected. \
+        "Refugium cannot reach Bitcoin Core: Bitcoin Core has restarted since Refugium Wallet connected. \
          Press Retry when Bitcoin Core is running."
     );
     assert_eq!(ran.ended(), Some(r), "the job ends");
@@ -208,7 +208,7 @@ fn reply_r3_wallet_not_found() {
     assert_eq!(*reason(r), Reason::U6);
     assert_eq!(
         r.text().unwrap(),
-        not_reachable("Bitcoin Core has not loaded this setup's wallet: it has restarted")
+        not_reachable("Bitcoin Core has not loaded this Refugium's wallet: it has restarted")
     );
     assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U6));
 }

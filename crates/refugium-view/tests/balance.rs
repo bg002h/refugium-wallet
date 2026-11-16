@@ -49,7 +49,7 @@ fn check_again(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     check_fast(m, node, sc);
 }
 
-/// A run from "Watch this setup" on this thread, scripted by `script`.
+/// A run from "Watch this Refugium" on this thread, scripted by `script`.
 fn run_watch_with(
     m: &mut RestoreModel,
     node: &mut Node,
@@ -393,7 +393,7 @@ fn balance_shown_only_when() {
 #[test]
 fn balance_uses_kept_results_export() {
     // A Check of another setup while Watching (row E4; E29 then disables
-    // "Watch this setup"): the kept results stay the restore set's.
+    // "Watch this Refugium"): the kept results stay the restore set's.
     let (mut m, mut node, sc) = watching_fast();
     let other = SetApi::other(4);
     check_other(&mut m, &mut node, &sc, &other);
@@ -423,7 +423,7 @@ fn balance_uses_kept_results_export() {
     assert_eq!(s.members[0].label, label(0));
 
     // A Check of the same set id with a smaller export: the kept results
-    // stay until "Watch this setup" (row E5) makes it the kept results.
+    // stay until "Watch this Refugium" (row E5) makes it the kept results.
     check_other(&mut m, &mut node, &sc, &SetApi::restore().first(2));
     script_read(
         &sc,

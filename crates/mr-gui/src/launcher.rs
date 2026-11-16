@@ -644,7 +644,7 @@ mod tests {
             }
         );
         let msg = message_for(&v).unwrap_or_default();
-        assert!(msg.starts_with("Refugium could not start on this computer."));
+        assert!(msg.starts_with("Refugium Wallet could not start on this computer."));
         assert!(!msg.contains("--software-render"));
     }
 

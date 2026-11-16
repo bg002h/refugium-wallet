@@ -36,21 +36,14 @@ const Z: Duration = Duration::ZERO;
 
 /// UI §12.1 item 5a: the rescan offer, verbatim (wording ratified, Brian
 /// 2026-10-21 ratification batch).
-const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
-this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts and \
-addresses can miss payments. A rescan scans the whole chain again: hours without \
-`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
-without one.";
+const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
 /// UI §12.1 item 5a, row E35: the offer's button.
 const RESCAN_LABEL: &str = "Rescan the chain";
 /// UI §12.2 "The offer note", verbatim (wording ratified, Brian 2026-10-21
 /// ratification batch).
-const NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
-this setup's wallet in this session or the last 24 hours, so these amounts and addresses can \
-miss payments. Restore, step 6, offers a rescan.";
+const NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
 /// UI §12.1 item 5c: the rescan text, verbatim.
-const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this setup's wallet again, as \
-you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
+const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
 
 fn labels(s: &restore::Step6) -> Vec<&'static str> {
     s.actions.iter().map(|a| a.label).collect()
@@ -78,7 +71,7 @@ fn rescan(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     m.rescan(node, &mut core, &CLOCK, Z).unwrap();
 }
 
-/// Check, then "Watch this setup" on N holding every descriptor; returns the
+/// Check, then "Watch this Refugium" on N holding every descriptor; returns the
 /// event count before the run.
 fn check_and_watch(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) -> usize {
     check_fast(m, node, sc);
@@ -557,7 +550,7 @@ fn rescan_ruling_record_path() {
     );
     assert_eq!(
         record_path(ConfigOs::Windows, &env),
-        Some(PathBuf::from("C:\\A").join("Refugium").join("scan-records"))
+        Some(PathBuf::from("C:\\A").join("Refugium Wallet").join("scan-records"))
     );
     assert_eq!(record_path(ConfigOs::Unix, &ConfigEnv::default()), None);
 }
@@ -744,7 +737,7 @@ fn rescan_ruling_pending_app_closed_mid_import_offers() {
 /// Whole-diff r1 C1, scenario 2: Core stops after the import returns and
 /// before item 7's first call (row E18 on its `getwalletinfo`); debug.log
 /// shows the import's whole-chain scan completed. Reconnect, Check and
-/// "Watch this setup" in the same session offer, and so does the next
+/// "Watch this Refugium" in the same session offer, and so does the next
 /// session.
 #[test]
 fn rescan_ruling_pending_core_stopped_before_item7_offers() {
@@ -769,7 +762,7 @@ fn rescan_ruling_pending_core_stopped_before_item7_offers() {
         Some(Mark::Pending),
         "the pending line stays"
     );
-    // Same session: Core back, Reconnect, Check, "Watch this setup".
+    // Same session: Core back, Reconnect, Check, "Watch this Refugium".
     reconnect(&mut node);
     let before = check_and_watch(&mut m, &mut node, &sc);
     assert_offer("same session, after Reconnect", &m, &node, &sc, before);
@@ -995,7 +988,7 @@ fn press_refused(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) -> us
     before
 }
 
-/// "Watch this setup" with every descriptor missing, scripted up to item
+/// "Watch this Refugium" with every descriptor missing, scripted up to item
 /// 6's `txcount` read; returns the event count before it.
 fn import_refused(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) -> usize {
     let before = sc.events().len();
@@ -1495,23 +1488,20 @@ fn wait_lines(file: &Path) -> Vec<String> {
     let me = Holder::this_process();
     let held = if cfg!(any(target_os = "linux", windows)) {
         format!(
-            "The lock is held by Refugium process {} on this computer ({}), which is still \
-             running.",
+            "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
             me.pid,
             this_host()
         )
     } else {
         format!(
-            "The lock is held by Refugium process {} on this computer ({}); Refugium cannot \
-             tell whether it is still running.",
+            "The lock is held by Refugium Wallet process {} on this computer ({}); Refugium Wallet cannot tell whether it is still running.",
             me.pid,
             this_host()
         )
     };
     vec![
         format!(
-            "Another Refugium is writing its scan record, so this one is waiting for its lock \
-             file, {}.",
+            "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
             lock.display()
         ),
         held,
@@ -1833,7 +1823,7 @@ fn config_dir_is_the_scan_records_folder() {
             "Windows",
             ConfigOs::Windows,
             &env,
-            PathBuf::from("C:\\A").join("Refugium"),
+            PathBuf::from("C:\\A").join("Refugium Wallet"),
         ),
     ] {
         assert_eq!(config_dir(os, e), Some(want.clone()), "{case}");

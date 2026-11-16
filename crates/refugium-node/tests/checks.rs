@@ -17,7 +17,7 @@ use support::{FakeClock, bci, bci_with, networkinfo};
 /// "Press Retry when Bitcoin Core is running." after the reason.
 fn not_reachable(reason: &str) -> String {
     format!(
-        "Refugium cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
+        "Refugium Wallet cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
     )
 }
 
@@ -145,7 +145,7 @@ fn check_1_cookie_unreadable_u1a() {
     assert_eq!(
         n.state().text().unwrap(),
         format!(
-            "{} Run Refugium as the user that runs Bitcoin Core, then press Retry.",
+            "{} Run Refugium Wallet as the user that runs Bitcoin Core, then press Retry.",
             head(&p, "Permission denied (os error 13)")
         ),
         "a permission refusal"

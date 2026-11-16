@@ -71,7 +71,7 @@ const NO: Dating = Dating::Unknown;
 
 const BMO_LINES: [&str; 2] = [
     "You choose the people first, then each refuge and who can spend from it.",
-    "Up to 8 refuges on one card.",
+    "Up to 8 refuges in one Refugium.",
 ];
 
 #[test]
@@ -163,7 +163,7 @@ fn s4_rail_ten_steps() {
     assert_eq!(
         titles,
         [
-            "Setup",
+            "Start",
             "People and roles",
             "Refuges",
             "Seeds and keys",
@@ -188,7 +188,7 @@ fn s4_rail_ten_steps() {
             "Who is in this Refugium?",
             "What goes in each refuge?",
             "Bring each seat's public key",
-            "Check, then mint the card",
+            "Check, then mint the Refugium",
             "Backup kits",
             "",
             "",
@@ -231,7 +231,7 @@ fn s4_action_bar_texts() {
         back,
         [
             None,
-            Some("Back to Setup".to_owned()),
+            Some("Back to step 1: Start".to_owned()),
             Some("Back to People and roles".to_owned()),
             Some("Back to Refuges".to_owned()),
             Some("Back to Seeds and keys".to_owned()),
@@ -263,11 +263,11 @@ fn s4_action_bar_texts() {
     assert!(m.open_step(2));
     let bar = m.action_bar(&node);
     let b = bar.back.unwrap();
-    assert_eq!((b.label.as_str(), b.opens), ("Back to Setup", Some(1)));
+    assert_eq!((b.label.as_str(), b.opens), ("Back to step 1: Start", Some(1)));
     assert_eq!(bar.primary.unwrap().label, "Continue to Refuges");
     // The preset entry keeps its own texts.
     let p = CreateModel::new();
-    assert_eq!(p.bar_labels(2).0.as_deref(), Some("Back to Setup"));
+    assert_eq!(p.bar_labels(2).0.as_deref(), Some("Back to step 1: Start"));
     assert_eq!(
         p.bar_labels(2).1.as_deref(),
         Some("Continue to Seeds and keys")
@@ -280,7 +280,7 @@ use refugium_view::create::{HeirCard, Role, RowId};
 
 const ADD_FIRST: &str = "Add a participant first.";
 const MAKE_CREATOR: &str =
-    "Make one person the Creator: the one making this setup, who keeps a seed of it.";
+    "Make one person the Creator: the one making this Refugium, who keeps a seed of it.";
 
 fn bmo() -> CreateModel {
     let mut m = CreateModel::new();
@@ -489,7 +489,7 @@ fn s4p_entry_and_step1_rules() {
     let bar = fresh.action_bar(&node);
     assert_eq!(
         bar.reason.as_deref(),
-        Some("Pick a shape for this setup first.")
+        Some("Pick a shape for this Refugium first.")
     );
     assert!(!bar.primary.unwrap().enabled);
     assert!(
@@ -1100,7 +1100,7 @@ fn s4_editor_field_refusals() {
         Some("About 82 days after Mint.")
     );
     // A4: under 4,800 blocks the hint adds its sentence.
-    let low = "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
+    let low = "Under 4,800 blocks, the Refugium may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
     for (t, base, sentence) in [
         ("4799", "About 29 days after Mint.", true),
         ("1", "About less than 1 hour after Mint.", true),
@@ -1869,7 +1869,7 @@ fn s4_eight_refuges_cap() {
     assert_eq!(m.refuges().len(), 8);
     // The ninth is refused, with one reason for every offer and Add a refuge here.
     assert_eq!(m.refuge_cap_reason(), Some(CAP_REASON));
-    assert_eq!(CAP_REASON, "A card holds at most 8 refuges.");
+    assert_eq!(CAP_REASON, "A Refugium holds at most 8 refuges.");
     assert!(!m.add_refuge_enabled());
     for o in Offer::ALL {
         assert!(!m.offer_enabled(o));
@@ -2051,7 +2051,7 @@ fn taken(l: char, title: &str) -> String {
 }
 
 /// S5-4's help under the pills, verbatim.
-const LETTER_HELP_S5: &str = "This seed's letter. Make the seed so that its first word falls in this letter's block (below). Refugium cannot see your seed, so it cannot check the letter: a seed whose first word falls in another block names the wrong seed on the card, and the check each holder runs with their own seed before the first deposit refuses it. Each seed on this card has its own letter. Use a letter that no other seed of this person's, on any other card, already has.";
+const LETTER_HELP_S5: &str = "This seed's letter. Make the seed so that its first word falls in this letter's block (below). Refugium Wallet cannot see your seed, so it cannot check the letter: a seed whose first word falls in another block names the wrong seed in the Refugium, and the check each holder runs with their own seed before the first deposit refuses it. Each seed in this Refugium has its own letter. Use a letter that no other seed of this person's, on any other Refugium, already has.";
 
 #[test]
 fn s4_seed_letters() {
@@ -3834,7 +3834,7 @@ fn s4_mint_leads_step_four() {
              see \"If a seat's key is in doubt\" in `mr --help`"
         ]),
         at(
-            "mr refused to mint this card. Alice's seed, Bob's seed: the key record is not at \
+            "mr refused to mint this Refugium. Alice's seed, Bob's seed: the key record is not at \
             the seat's path. Export each again from its seed's hardware wallet, at the path \
             step 4 shows for its seat, and paste it there."
         ),
@@ -3843,7 +3843,7 @@ fn s4_mint_leads_step_four() {
     assert_eq!(
         lead(&["seats @0 and @1: equal master fingerprints need one letter, not B and F"]),
         at(
-            "mr refused to mint this card. The key records for Alice's seed and Alice's \
+            "mr refused to mint this Refugium. The key records for Alice's seed and Alice's \
             emergency key come from one seed (they have the same master fingerprint), but they \
             are seats of two different seeds, B and F. Paste each seat's key record from the \
             hardware wallet that holds that seat's own seed. If one seed is meant to serve \
@@ -3857,14 +3857,14 @@ fn s4_mint_leads_step_four() {
              of them with a free letter; an heir holding both could not tell them apart"
         ]),
         at(
-            "mr refused to mint this card. Alice's seed and Bob's seed are both seed B, but \
+            "mr refused to mint this Refugium. Alice's seed and Bob's seed are both seed B, but \
             their key records come from two different seeds. Paste each seat's key record from \
             the hardware wallet that holds seed B."
         ),
         "row 3"
     );
     let none = Some((
-        "mr refused to mint this card.".to_owned(),
+        "mr refused to mint this Refugium.".to_owned(),
         None,
         "mr refused: correct what its text names, then try again.".to_owned(),
     ));
@@ -5772,7 +5772,7 @@ fn s5p_sorted_mint() {
 }
 
 /// S5-1's text under step 4's title, verbatim.
-const STEP4_INTRO: &str = "Here you make every seed this card needs, on this computer, and bring each seat's public key back to this page. Refugium shows the commands; it never sees a seed's words.";
+const STEP4_INTRO: &str = "Here you make every seed this Refugium needs, on this computer, and bring each seat's public key back to this page. Refugium Wallet shows the commands; it never sees a seed's words.";
 
 #[test]
 fn s5_page_parts_order() {
@@ -5800,7 +5800,7 @@ fn s5_order_explanation() {
     let (a, vault) = (ex.a, ex.vault);
     let paragraphs = [
         "Each seed has a letter, A to P. The letter is the block of 128 words in the English word list that the seed's first word falls in: B is the block from avoid to cable. You make each seed below so that its first word falls in its letter's block. The letter is engraved next to the seed's plate, so people can tell the plates apart.",
-        "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The card records which seed fills each place (its seat map), so no one has to remember the order. Keep the card: rebuilding a refuge needs the card as well as the seeds.",
+        "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The Refugium plate records which seed fills each place (its seat map), so no one has to remember the order. Keep the Refugium plate: rebuilding a refuge needs the Refugium plate as well as the seeds.",
         "Whether the order changes a refuge's addresses depends on the refuge:",
     ];
     let closing = "In this version every seed is made on its own. Growing an heir's seed from yours, as a second backup, comes in a later version.";
@@ -5845,7 +5845,7 @@ fn s5_order_explanation() {
 }
 
 // ---- G5: seed blocks, make and record commands (S5-5 to S5-7) ----
-const T_LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this card's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
+const T_LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this Refugium's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
 const T_PROGRAM: &str = "These commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this prints `mnemonic` and its version:";
 const T_NOT_FOUND: &str = "If the terminal says `mnemonic` is not found, or the version is older, install it from mnemonic-toolkit (github.com/bg002h/mnemonic-toolkit, the Install section of its README; `--only mnemonic` installs this program alone), then check again. A command that says `mnemonic` is not found has not read your seed's file: your words are not wrong.";
 const T_FLIP: &str = "Flip a coin 7 times. Heads is 1, tails is 0, and the first flip is the leftmost digit. The 7 digits are the number of your first word in this list.";
@@ -6248,7 +6248,7 @@ fn s6_sealing_follows_heir() {
     assert!(!panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
 }
 
-const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
+const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium Wallet does not engrave in this version.";
 
 #[test]
 fn s6_page_title_intro() {
@@ -6266,8 +6266,7 @@ fn s6_page_title_intro() {
     assert_eq!(preset.page_title(5), "What each kit gets");
     assert_eq!(
         preset.page_intro(5),
-        "Each person gets a kit. These are the plates to engrave for each kit, and its notes. \
-         Refugium does not engrave in this version."
+        "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version."
     );
     // Plan leg (b): the kicker stays "STEP VI OF X".
     assert_eq!(m.kicker(6), "STEP VI OF X");

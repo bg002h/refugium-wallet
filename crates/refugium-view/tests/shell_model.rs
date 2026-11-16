@@ -187,12 +187,12 @@ fn footer_shows_node_band_and_tagline() {
 
 #[test]
 fn crash_text_is_the_owners_copy() {
-    // UI §10.3 (P-16): "Refugium stopped unexpectedly." with the version and the
+    // UI §10.3 (P-16): "Refugium Wallet stopped unexpectedly." with the version and the
     // source location, and nothing else but the documented hints.
-    assert_eq!(texts::CRASH_HEADLINE, "Refugium stopped unexpectedly.");
+    assert_eq!(texts::CRASH_HEADLINE, "Refugium Wallet stopped unexpectedly.");
     assert_eq!(
         texts::START_FAILURE_HEADLINE,
-        "Refugium could not start on this computer."
+        "Refugium Wallet could not start on this computer."
     );
     assert_eq!(
         texts::SOFTWARE_RENDER_HINT,
@@ -201,12 +201,12 @@ fn crash_text_is_the_owners_copy() {
     let m = texts::crash_message("0.1.0-dev", Some("crates/x.rs:7"), false);
     assert_eq!(
         m,
-        "Refugium stopped unexpectedly.\n\nVersion 0.1.0-dev, at crates/x.rs:7"
+        "Refugium Wallet stopped unexpectedly.\n\nVersion 0.1.0-dev, at crates/x.rs:7"
     );
     let m = texts::crash_message("0.1.0-dev", Some("crates/x.rs:7"), true);
     assert_eq!(
         m,
-        "Refugium stopped unexpectedly.\n\nVersion 0.1.0-dev, at crates/x.rs:7\n\n\
+        "Refugium Wallet stopped unexpectedly.\n\nVersion 0.1.0-dev, at crates/x.rs:7\n\n\
          Try starting it with --software-render."
     );
 }
@@ -215,7 +215,7 @@ fn crash_text_is_the_owners_copy() {
 fn start_failure_never_carries_the_software_hint() {
     for linux in [false, true] {
         let m = texts::start_failure_message("0.1.0-dev", None, linux, &[]);
-        assert!(m.starts_with("Refugium could not start on this computer.\n\nVersion 0.1.0-dev"));
+        assert!(m.starts_with("Refugium Wallet could not start on this computer.\n\nVersion 0.1.0-dev"));
         assert!(!m.contains("--software-render"));
         assert_eq!(m.contains("mr-gui --diagnostic"), linux);
     }
@@ -283,11 +283,11 @@ fn continue_place_kept_when_node_reopens() {
     for (from, want) in [
         (
             Route::CreateSetup,
-            (Route::CreateSetup, "Continue to Create a setup"),
+            (Route::CreateSetup, "Continue to Create a Refugium"),
         ),
         (
             Route::Restore,
-            (Route::Restore, "Continue to Open a setup from its plates"),
+            (Route::Restore, "Continue to Open a Refugium from its plates"),
         ),
         (Route::Start, (Route::Start, "Continue to the start screen")),
     ] {
@@ -306,11 +306,11 @@ fn continue_place_labels() {
         (Route::Start, (Route::Start, "Continue to the start screen")),
         (
             Route::CreateSetup,
-            (Route::CreateSetup, "Continue to Create a setup"),
+            (Route::CreateSetup, "Continue to Create a Refugium"),
         ),
         (
             Route::Restore,
-            (Route::Restore, "Continue to Open a setup from its plates"),
+            (Route::Restore, "Continue to Open a Refugium from its plates"),
         ),
         (Route::Balance, (Route::Balance, "Continue to Balance")),
         (

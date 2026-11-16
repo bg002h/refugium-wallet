@@ -90,13 +90,11 @@ const SAME_SEED_LINE: &str = "mr: seats @0 and @1 hold one seed (equal master fi
 inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
 quorum is weaker than it looks; pass `--same-seed` to accept";
 
-const MINT_LINE: &str = "Refugium is minting the card.";
-const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat \
-checks can change when it ends.";
+const MINT_LINE: &str = "Refugium Wallet is minting the Refugium.";
+const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
 const SYNCING_10_OF_20: &str =
     "Your node is still syncing (block 10 of 20). Press Mint when it has caught up.";
-const CLEARED: &str = "Cleared: the setup changed. Paste this seat's key record again, exported \
-at the path shown.";
+const CLEARED: &str = "Cleared: the Refugium changed. Paste this seat's key record again, exported at the path shown.";
 
 fn waits(state: &str) -> String {
     format!("Mint waits for a key record for every seat and a synced node (Node: {state}).")
@@ -776,13 +774,7 @@ fn create_step2_letter_table() {
     assert_eq!(&t[1..], &from_mr[..]);
     assert_eq!(
         create::LETTER_HELP,
-        "Tick the letter of each seed phrase this person keeps in their kit. A seed's letter is \
-         the block of the word list its first word falls in: B for a seed whose first word is \
-         between avoid and cable. Refugium cannot see your seed, so it cannot check the letter. \
-         Not made the seed yet? Make it on the hardware wallet first, then come back: what you \
-         entered here is kept. A wrong letter mints a card that names the wrong seed: the check \
-         each holder runs with their own seed before the first deposit refuses it, and the card \
-         must be minted again."
+        "Tick the letter of each seed phrase this person keeps in their kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose first word is between avoid and cable. Refugium Wallet cannot see your seed, so it cannot check the letter. Not made the seed yet? Make it on the hardware wallet first, then come back: what you entered here is kept. A wrong letter mints a Refugium that names the wrong seed: the check each holder runs with their own seed before the first deposit refuses it, and the Refugium must be minted again."
     );
 }
 
@@ -1148,7 +1140,7 @@ fn step2_gate_order() {
         (
             &[(Some(Heir), "Ann", "B")],
             &[],
-            Some("Make one person the Creator: the one making this setup, who keeps a seed of it."),
+            Some("Make one person the Creator: the one making this Refugium, who keeps a seed of it."),
         ),
         (
             &[(Some(Creator), "Ann", "B"), (Some(Creator), "Cy", "P")],
@@ -1480,7 +1472,7 @@ fn step2_glance() {
     );
     assert_eq!(
         g.copy_text,
-        "Your setup at a glance\nOwner: spends Alone, any time; seed B; held by Ann\nHeir: \
+        "Your Refugium at a glance\nOwner: spends Alone, any time; seed B; held by Ann\nHeir: \
          spends Alone, from block 1,260,000; seed P; held by Ben\nThis shape has 2 seats. In \
          Guided each seat needs its own seed phrase."
     );
@@ -1784,7 +1776,7 @@ fn create_refused_warnings_above_details() {
     let lead = create::refusal::lead_of(&m, shown).expect("(i) a lead");
     assert!(
         lead.text.starts_with(
-            "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path."
+            "mr refused to mint this Refugium. Owner, Heir: the key record is not at the seat's path."
         ),
         "(i) {}",
         lead.text
@@ -1925,9 +1917,7 @@ fn create_tip_note_under_last_tip_warning() {
     // The note is in no panel.
     assert_eq!(
         create::TIP_NOTE,
-        "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. \
-         If this warning is unexpected, let the node finish syncing and check that it is on the \
-         right network, then press Connect again."
+        "In Refugium Wallet the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again."
     );
     assert!(
         place1_panel
@@ -2273,19 +2263,19 @@ fn lead_on(m: &CreateModel, failure_lines: &[&str]) -> Option<create::refusal::L
     create::refusal::lead_of(m, &Shown::new(1, Panel::new("", "", &err)))
 }
 
-const LEAD_ROW1: &str = "mr refused to mint this card. Owner, Heir: the key record is not at \
+const LEAD_ROW1: &str = "mr refused to mint this Refugium. Owner, Heir: the key record is not at \
 the seat's path. Export each again from its seed's hardware wallet, at the path step 3 shows for \
 its seat, and paste it there.";
 const LEAD_ROW3_LINE: &str = "seats @0 and @1: equal master fingerprints need one letter, not B \
 and C";
-const LEAD_ROW3: &str = "mr refused to mint this card. The key records for Owner and Heir come \
+const LEAD_ROW3: &str = "mr refused to mint this Refugium. The key records for Owner and Heir come \
 from one seed (they have the same master fingerprint), but step 2 gives the two seats different \
 seeds, B and C. Paste each seat's key record from the hardware wallet that holds that seat's own \
 seed. If one seed is meant to fill both seats, choose it for both at step 2 (Advanced).";
 const LEAD_ROW5_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) inside \
 one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
 is weaker than it looks; pass `--same-seed` to accept";
-const LEAD_ROW5: &str = "mr refused to mint this card. One seed fills Owner and Heir, which sign \
+const LEAD_ROW5: &str = "mr refused to mint this Refugium. One seed fills Owner and Heir, which sign \
 together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, \
 or, in Advanced, tick `--same-seed` above to accept it.";
 
@@ -2316,7 +2306,7 @@ fn mint_refusal_lead() {
              key; see …"
         ]),
         at(
-            "mr refused to mint this card. Heir: the key record is not at the seat's path. \
+            "mr refused to mint this Refugium. Heir: the key record is not at the seat's path. \
              Export each again from its seed's hardware wallet, at the path step 3 shows for its \
              seat, and paste it there.",
             3
@@ -2330,7 +2320,7 @@ fn mint_refusal_lead() {
              of them with a free letter; an heir holding both could not tell them apart"
         ]),
         at(
-            "mr refused to mint this card. Owner and Heir both have seed B at step 2, but their \
+            "mr refused to mint this Refugium. Owner and Heir both have seed B at step 2, but their \
              key records come from two different seeds. Choose another seed for one of them at \
              step 2.",
             2
@@ -2344,14 +2334,14 @@ fn mint_refusal_lead() {
              the seats of this card use letters B, P: …"
         ]),
         at(
-            "mr refused to mint this card. Ben (heir1)'s kit lists seed O, but no seat uses seed \
+            "mr refused to mint this Refugium. Ben (heir1)'s kit lists seed O, but no seat uses seed \
              O. Choose seed O for a seat at step 2, or untick it.",
             2
         ),
         "row 5"
     );
     let none = Some((
-        "mr refused to mint this card.".to_owned(),
+        "mr refused to mint this Refugium.".to_owned(),
         None,
         "mr refused: correct what its text names, then try again.".to_owned(),
     ));
@@ -2391,13 +2381,13 @@ fn mint_refusal_lead_on_mint() {
     let l = create::refusal::lead_of(&m, m.mint_shown().expect("refused")).expect("a lead");
     assert!(
         l.text.starts_with(
-            "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path."
+            "mr refused to mint this Refugium. Owner, Heir: the key record is not at the seat's path."
         ),
         "{}",
         l.text
     );
     assert_eq!(l.step, Some(3));
-    let same = "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3, which \
+    let same = "mr refused to mint this Refugium. One seed fills Key 1 of 3 and Key 2 of 3, which \
                 sign together, so the quorum is weaker than it looks. Choose another seed for one \
                 of them at step 2, or, in Advanced, tick `--same-seed` above to accept it.";
     let mut m = same_seed_fixture("2of3-heir");
@@ -2744,7 +2734,7 @@ fn create_page_heads() {
             "Who can spend, and when?",
             "Who holds each seat?",
             "Bring each seat's public key",
-            "Check, then mint the card",
+            "Check, then mint the Refugium",
             "What each kit gets"
         ]
     );
@@ -2755,25 +2745,17 @@ fn create_page_heads() {
             "Pick a ready-made shape, or build your own from the people who will hold keys. \
              Refugium can make a setup only while you have no other Refugium card: another card \
              puts its keys on the same paths (\"Other Refugium cards\", at Seeds and keys).",
-            "Each seat of this shape is filled by a seed phrase. Each holder makes their seed \
-             phrase on their own hardware wallet, outside Refugium. Add the people who keep the \
-             seeds, then choose which seed fills each seat. Names stay on this computer and \
-             never go on a card or plate.",
-            "Each holder exports a key record from the hardware wallet that holds their seed, at \
-             the path shown for their seat, and gives it to you. A key record holds no secret \
-             and cannot spend: Refugium builds the wallet from it.",
-            "Mint reads the current block from your node, then makes the card (mr1) and every \
-             kit's notes on this computer from what you entered at steps 1 to 3. Nothing is \
-             engraved, and nothing is sent to anyone.",
-            "Each person gets a kit. These are the plates to engrave for each kit, and its \
-             notes. Refugium does not engrave in this version."
+            "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
+            "Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it.",
+            "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone.",
+            "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version."
         ]
     );
     let rail: Vec<&str> = m.rail().iter().take(5).map(|r| r.title).collect();
     assert_eq!(
         rail,
         [
-            "Setup",
+            "Start",
             "People and roles",
             "Seeds and keys",
             "Check and mint",
@@ -2846,13 +2828,13 @@ fn create_action_bar() {
     );
     assert_eq!(
         bar.reason.as_deref(),
-        Some("Pick a shape for this setup first.")
+        Some("Pick a shape for this Refugium first.")
     );
     let mut m = CreateModel::new();
     assert!(m.choose_preset("owner-heir"));
     assert!(m.open_step(2));
     let bar = m.action_bar(&node);
-    assert_eq!(bar.back, Some(btn("Back to Setup", Some(1), true)));
+    assert_eq!(bar.back, Some(btn("Back to step 1: Start", Some(1), true)));
     assert_eq!(
         bar.primary,
         Some(btn("Continue to Seeds and keys", Some(3), false))
@@ -2909,7 +2891,7 @@ fn step1_preset_cards() {
     assert_eq!(c.title, "Owner and heir");
     assert_eq!(
         c.blurb,
-        "One seed for you, one for your heir. Simple, and a good first setup."
+        "One seed for you, one for your heir. Simple, and a good first Refugium."
     );
     assert_eq!(
         c.lines,
@@ -2954,7 +2936,7 @@ fn step1_preset_cards() {
                 "You choose the people first, then each refuge and who can spend from it.",
                 false
             ),
-            line("Up to 8 refuges on one card.", false)
+            line("Up to 8 refuges in one Refugium.", false)
         ]
     );
     let c = preset_card("owner-heir", Dating::Live(CARD_TIP)).unwrap();
@@ -3003,7 +2985,7 @@ fn step1_preset_cards() {
     // card, nor of its spoken description.
     assert_eq!(
         preset_card("owner-heir", no).unwrap().spoken,
-        "One seed for you, one for your heir. Simple, and a good first setup.\nYou: any \
+        "One seed for you, one for your heir. Simple, and a good first Refugium.\nYou: any \
          time\nYour heir: from block 1,260,000"
     );
     assert_eq!(
@@ -3251,14 +3233,12 @@ fn create_step3_path_line_other_result() {
         (
             Fake::Usage("usage (constructed)"),
             CallState::Usage,
-            "Refugium built a request that mr refuses as a usage error. This is a bug in \
-             Refugium; nothing was saved.",
+            "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.",
         ),
         (
             Fake::Code0None,
             CallState::Usage,
-            "Refugium built a request that mr refuses as a usage error. This is a bug in \
-             Refugium; nothing was saved.",
+            "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.",
         ),
     ] {
         let mut m = owner_heir();
@@ -3687,8 +3667,8 @@ fn create_step4_minted() {
     assert_eq!(v.digest, "e453a45deb8c4ca4");
     assert_eq!(v.strings, [EXAMPLE_CARD]);
     assert_eq!(create::SET_ID_LABEL, "Set id");
-    assert_eq!(create::DIGEST_LABEL, "Card digest");
-    assert_eq!(create::CARD_LABEL, "Card");
+    assert_eq!(create::DIGEST_LABEL, "Refugium digest");
+    assert_eq!(create::CARD_LABEL, "Refugium plate");
     // Then the panel: what mr printed, verbatim.
     let texts: Vec<&str> = v.panel.lines().iter().map(|l| l.text.as_str()).collect();
     assert!(texts.contains(&"set id: 881b843e8775d317"));
@@ -3771,14 +3751,12 @@ fn create_step4_save_text_file() {
 
 // ---- the Minted section's model (walk-2 PR 3, D24-E27) ------------------------
 
-const TODO_SAVE_LINE: &str = "Save the card and its kit notes (Keep a copy, below): until you \
-do, they exist only on this screen.";
+const TODO_SAVE_LINE: &str = "Save the Refugium and its kit notes (Keep a copy, below): until you do, they exist only on this screen.";
 const TODO_ANN: &str = "Ann: check Owner (seed B) with your own seed, on your own offline \
 computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
 const TODO_BEN: &str = "Ben: check Heir (seed P) with your own seed, on your own offline \
 computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
-const TODO_ENGRAVE_LINE: &str = "Engrave the card and each kit's plates, and do every item of \
-the closing checklist: step 5 shows both.";
+const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both.";
 
 #[test]
 fn minted_set_line_and_tip() {
@@ -4072,8 +4050,7 @@ fn create_step4_code0_no_card_as_2() {
     assert_eq!(
         s.lead(),
         [
-            "Refugium built a request that mr refuses as a usage error. This is a bug in \
-          Refugium; nothing was saved."
+            "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved."
         ]
     );
     assert!(!m.step_open(5));
@@ -4282,7 +4259,7 @@ fn create_step4_guided_consent_text() {
     assert_eq!(s.lead(), [SAME_SEED_LINE]);
     assert_eq!(
         m.guided_consent_text(),
-        Some("Switch to Advanced to consent, or change the setup.")
+        Some("Switch to Advanced to consent, or change the Refugium.")
     );
     assert!(m.consent_offers(&node).is_empty(), "no tick in Guided");
     // A refusal naming no consent shows no such text.
@@ -4300,9 +4277,7 @@ fn create_step4_minted_seeds_legend() {
     let v = m.minted().unwrap();
     assert!(
         v.legend.contains(
-            &"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
-              seed on their own offline computer. Refugium does not run it and cannot (D13). It \
-              must pass before the first deposit."
+            &"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
         ),
         "{:?}",
         v.legend
@@ -4431,16 +4406,14 @@ fn create_remint_failure_keeps_card() {
         (
             "(f) code 2",
             Fake::Usage("usage (constructed)"),
-            "Refugium built a request that mr refuses as a usage error. This is a bug in \
-             Refugium; nothing was saved.",
+            "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.",
             Some("mr: usage (constructed)"),
             true,
         ),
         (
             "(g) code 0 None",
             Fake::Code0None,
-            "Refugium built a request that mr refuses as a usage error. This is a bug in \
-             Refugium; nothing was saved.",
+            "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.",
             None,
             true,
         ),
@@ -4644,14 +4617,14 @@ fn step5_bar_save_gate() {
         primary(&m, &node),
         (
             Some(("Save as text file…".to_owned(), None, false)),
-            Some("Tick the consent again to save this card.".to_owned())
+            Some("Tick the consent again to save this Refugium.".to_owned())
         )
     );
     m.set_level(Level::Guided);
     assert_eq!(m.current_step(), 5);
     assert_eq!(
         primary(&m, &node).1.as_deref(),
-        Some("Switch to Advanced and tick the consent again to save this card.")
+        Some("Switch to Advanced and tick the consent again to save this Refugium.")
     );
 }
 
@@ -5345,9 +5318,9 @@ fn stop_1_tick_waits_when_not_synced() {
 /// no Mint job (no Core call, no `api::create`).
 #[test]
 fn stop_2_untick_keeps_card_save_waits() {
-    const WAITS: &str = "Tick the consent again to save this card.";
+    const WAITS: &str = "Tick the consent again to save this Refugium.";
     // In Guided (ratification batch item 34, erratum D24-E12).
-    const WAITS_GUIDED: &str = "Switch to Advanced and tick the consent again to save this card.";
+    const WAITS_GUIDED: &str = "Switch to Advanced and tick the consent again to save this Refugium.";
     assert_eq!(create::SAVE_WAITS_CONSENT, WAITS);
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
@@ -5741,7 +5714,7 @@ fn pm_roles_checkboxes() {
 
 #[test]
 fn pm_cosigner_disabled_on_owner_heir() {
-    const PT1: &str = "This setup has no keys for co-signers.";
+    const PT1: &str = "This Refugium has no keys for co-signers.";
     for (preset, off) in [
         ("owner-heir", true),
         ("owner-heir-tr", true),

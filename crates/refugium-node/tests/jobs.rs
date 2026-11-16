@@ -20,25 +20,25 @@ use support::{BALANCE, FakeClock, bci, bci_with, job, synced};
 
 /// The jobs table's lines, verbatim.
 const LINES: [(JobKind, &str); 7] = [
-    (JobKind::Connect, "Refugium is connecting to Bitcoin Core."),
+    (JobKind::Connect, "Refugium Wallet is connecting to Bitcoin Core."),
     (
         JobKind::Check,
-        "mr is checking this setup. Restore's card, plates and seat checks can change when it ends.",
+        "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.",
     ),
     (
         JobKind::Run,
-        "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends.",
+        "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.",
     ),
-    (JobKind::Mint, "Refugium is minting the card."),
+    (JobKind::Mint, "Refugium Wallet is minting the Refugium."),
     (
         JobKind::BalanceRead,
-        "Refugium is reading this setup's amounts from Bitcoin Core.",
+        "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.",
     ),
     (
         JobKind::ReceiveRead,
-        "Refugium is finding an unused address.",
+        "Refugium Wallet is finding an unused address.",
     ),
-    (JobKind::Build, "Refugium is building the PSBT."),
+    (JobKind::Build, "Refugium Wallet is building the PSBT."),
 ];
 
 #[test]
