@@ -7691,7 +7691,7 @@ fn sl5_continue_other_card_refused() {
     for (label, edit) in &edits {
         let mut items = peek(&svc, &path);
         edit(&mut items[0]);
-        let edited = path.with_file_name("edited-kit.dat");
+        let edited = path.with_file_name(format!("edited-kit-{}.dat", label.replace(' ', "-")));
         file_of(&svc, &edited, items);
         let before = fs::read(&edited).unwrap();
         let (mut session, mut create, _restore) = open_asked(&svc, &edited);
@@ -7699,7 +7699,11 @@ fn sl5_continue_other_card_refused() {
         assert_eq!(session.reopen_message(), Some(texts::T31), "{label}");
         assert!(!session.item_open(), "{label}: no item is open");
         assert_eq!(create.to_draft(), fresh_draft(), "{label}: draft is fresh");
-        assert_eq!(fs::read(&edited).unwrap(), before, "{label}: file unchanged");
+        assert_eq!(
+            fs::read(&edited).unwrap(),
+            before,
+            "{label}: file unchanged"
+        );
     }
 
     // An API that refuses (code 2) gives T31 as well.

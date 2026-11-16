@@ -6489,3 +6489,75 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui reopen-unengraved build
 - Source: `design/agent-reports/review-wording-reopen-unengraved.md` (M4)
 - Owed: "minted" is the Create rail's own word ("Check and mint"); an heir who never used Create may not know it. The review requires no change (the default button leads back to that rail); recorded in case a later wording pass wants a plainer word.
+
+## reopen-s1-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M1)
+- Owed: Where `crates/refugium-view/src/saveload/items.rs:216-241` (`continuation`); `create/mod.rs:3755-3770` (`consent_offers`), `create/run.rs:186-196` (`Inputs::request`). `continuation` accepts consents bit 4 (`hot_cold_seed`) on a preset's setup: Plate plan opens with kit notes equal and a ticked `hot_cold_seed` that `consent_offers` never shows for a preset, so the holder cannot untick it, and `Inputs::request` sends it on every later Mint of the session. Hand-edit only. Fix: in `continuation`, return `None` when the byte ticks a consent the draft's entry and level cannot offer (bit 4 with `Entry::Preset`; bits 0 to 3 at `Level::Guided`).
+
+## reopen-s1-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M2)
+- Owed: Where `design/FIX_gui_reopen_unengraved.md` D3 "why". A hand-edited 0x0002 that changes only people's names (probe `name-Ben-to-Bob`) is accepted with card, digest and kit notes equal; Plate plan's kit titles (D15) then differ from the Mint's. Inherent: the kept draft is the only record of the names. Fix: say so in D3's "why" so no reader takes D3 as covering kit titles.
+
+## reopen-s1-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M3)
+- Owed: Where `crates/refugium-view/tests/save_file.rs` `sl5_damaged_setup_opens_plates`. It has no "two 0x0002 records" leg, though D1 says "exactly one of each"; probe `two-drafts` opens Restore on step 3 with no question (correct). Fix: add the leg so a mutant of `only_record` for kind 2 is caught.
+
+## reopen-s1-m4
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M4)
+- Owed: Where the consents-byte validity test in `crates/refugium-view/tests/save_file.rs`. It uses only 0x20 (bit 5); bits 6 and 7 share the mask but have no row. Fix: add a 0x80 leg.
+
+## reopen-s1-m5
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M5)
+- Owed: Where `crates/refugium-view/tests/save_file.rs` `sl5_reopen_asks_first`. It asserts only `reopen_question().is_some()`, yet the FIX coverage map credits it with "T30, the name"; the filled text is pinned only in the GUI row. Fix: add `assert_eq!(session.reopen_question().unwrap(), texts::fill(texts::T30, &[("name", <the setup's name record>)]))`.
+
+## reopen-s1-m6
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M6)
+- Owed: Where `sl5_continue_opens_plate_plan`'s dated leg. It sets the live clock before Continue, but `replayed` returns the model at the stored clock, and no assertion runs after a redraw's `set_now(live)` (`create_round.rs:1771`). Fix: after Continue, `create.set_now(*live_clock)` then the same asserts (minted, step, `begin_save_with` None, file unchanged).
+
+## reopen-s1-m7
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (M7)
+- Owed: Where FIX D4 and the dated leg. The dated leg lands on step 6 with the same card, but after the live clock is set again (NOW + 2 days) the rail reads steps 1 to 3 open and 4 to 10 closed while `current_step()` stays 6, and `open_step(4)` is false. A live session crossing the same date does the same (existing D3 precedent), but neither D4 nor the row says what the rail shows. Fix: add one sentence to D4 ("a setup whose dates have passed opens on its step with the rail as a live session past that date shows it") and an assert of the rail in the dated leg.
+
+## reopen-s1-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (N1)
+- Owed: Where `crates/refugium-view/src/saveload/items.rs` `continuation`. It does not check the tier of 0x000A or 0x0002 (D2 says home tier 2); a tier-1 record is accepted. Harmless (a tier is a home, not a meaning). Fix: note only.
+
+## reopen-s1-n2
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui reopen-unengraved follow-ups
+- Source: `agent-reports/whole-diff-reopen-unengraved-s1.md` in the coordinator repo (N2)
+- Owed: Where `crates/refugium-view/src/create/replay.rs:54-56` `u64_at`. It returns `Option` with `?` though the length check above makes every slice exist. Style only. Fix: plain slicing, no `Option`.

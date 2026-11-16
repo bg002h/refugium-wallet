@@ -1,4 +1,4 @@
-//! The Mint replay (design/FIX_gui_reopen_unengraved.md D2 and D3): what a finished setup
+//! The Mint replay (design/SPEC_gui_save_load_v0.md §SL-11 "Continuing a minted setup"): what a finished setup
 //! keeps of its Mint, and the call that makes the Minted card again from it. The record
 //! holds the tip the Mint's call used, the clock its request was built with and the
 //! consents the card was minted under; the call is `api::create` at them, with no Core
@@ -155,6 +155,7 @@ impl CreateModel {
         done: ReplayDone,
         card_text: &str,
         digest: &str,
+        kit_notes: &str,
     ) -> Option<CreateModel> {
         let mut m = self.clone();
         m.set_now(replay.now);
@@ -168,6 +169,9 @@ impl CreateModel {
             return None;
         }
         m.take_result(called, done.consents, done.creator_letters, replay.now);
+        if m.save_text().as_deref() != Some(kit_notes) {
+            return None;
+        }
         let step = m.after_mint_step();
         (m.minted.is_some() && m.open_step(step)).then_some(m)
     }

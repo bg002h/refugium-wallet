@@ -1369,6 +1369,7 @@ impl SaveSession {
                 done.0,
                 &q.cont.card_text,
                 &q.cont.digest,
+                &q.cont.kit_notes,
             )
             .and_then(|m| {
                 let key = setup_work(&m)?.1;

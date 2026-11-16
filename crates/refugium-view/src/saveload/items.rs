@@ -197,6 +197,8 @@ pub(super) struct Continuation {
     pub(super) card_text: String,
     /// The card digest record's text.
     pub(super) digest: String,
+    /// The kit notes record's text.
+    pub(super) kit_notes: String,
     /// The step Continue opens.
     pub(super) step: u8,
     /// That step's title.
@@ -228,6 +230,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
     }
     let card_text = String::from_utf8(only_record(item, KIND_CARD_TEXT)?.data.clone()).ok()?;
     let digest = String::from_utf8(only_record(item, KIND_CARD_DIGEST)?.data.clone()).ok()?;
+    let kit_notes = String::from_utf8(only_record(item, KIND_KIT_NOTES)?.data.clone()).ok()?;
     let step = model.after_mint_step();
     let title = model.rail().get(usize::from(step) - 1)?.title;
     Some(Continuation {
@@ -235,6 +238,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
         replay,
         card_text,
         digest,
+        kit_notes,
         step,
         title,
     })
