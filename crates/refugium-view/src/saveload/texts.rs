@@ -103,7 +103,7 @@ pub const T16_RESTORE: &str =
 
 /// T30: the question on opening a minted setup with no engraving recorded (SL-11); `<name>` is
 /// the item's name.
-pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue the Refugium, or open it in Restore to watch its wallet?";
+pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue at Plate plan, or open it in Restore to watch its wallet?";
 /// T31: the replay did not give the card the file holds (SL-11).
 pub const T31: &str = "This version of Refugium cannot make this Refugium plate again from its saved inputs. Open it in Restore to watch its wallet.";
 /// The list's kind word of a finished setup that can continue (SL-9).

@@ -2319,7 +2319,7 @@ fn sl5_gui_reopen_question() {
     assert_eq!(
         labels,
         [
-            Some("Continue the Refugium".to_owned()),
+            Some("Continue at Plate plan".to_owned()),
             Some("Open in Restore".to_owned()),
             Some("Go back".to_owned())
         ]

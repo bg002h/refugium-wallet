@@ -7154,7 +7154,7 @@ fn open_asked(svc: &SaveServices, path: &Path) -> (SaveSession, CreateModel, Res
     (session, create, restore)
 }
 
-/// Press "Continue the Refugium" and run its job on the mr stack with `api`.
+/// Press "Continue at Plate plan" and run its job on the mr stack with `api`.
 fn press_and_run(session: &mut SaveSession, create: &mut CreateModel, api: &dyn CreateApi) {
     let job = session.press_continue().expect("Continue starts");
     let done = big(|| job.run(api));

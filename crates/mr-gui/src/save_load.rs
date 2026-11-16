@@ -590,7 +590,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
     }
 }
 
-/// The question's "Continue the Refugium": the Mint's call made again on a worker thread
+/// The question's "Continue at Plate plan": the Mint's call made again on a worker thread
 /// with the codec's stack, with no node call (SL-11).
 fn reopen_continue(app: &AppWindow, c: &Shared) {
     let (job, api) = {

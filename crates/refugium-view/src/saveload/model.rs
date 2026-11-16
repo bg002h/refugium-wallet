@@ -717,7 +717,7 @@ struct Reopen {
 /// Which of the question's buttons are enabled (FIX D6, D7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReopenButtons {
-    /// "Continue the Refugium".
+    /// "Continue at Plate plan".
     pub continue_enabled: bool,
     /// "Open in Restore".
     pub restore_enabled: bool,
@@ -1320,7 +1320,7 @@ impl SaveSession {
         }
     }
 
-    /// "Continue the Refugium": the call that makes the card again, or `None` while no question
+    /// "Continue at Plate plan": the call that makes the card again, or `None` while no question
     /// shows, a call runs or Continue failed. The question's message line reads T12 until
     /// [`SaveSession::finish_continue`].
     pub fn press_continue(&mut self) -> Option<ContinueJob> {
