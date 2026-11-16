@@ -949,7 +949,7 @@ component GlanceCard inherits Rectangle {
     VerticalLayout {
         padding: 20px;
         spacing: 12px;
-        SectionTitle { text: "Your setup at a glance"; }
+        SectionTitle { text: "Your Refugium at a glance"; }
         Rectangle {
             min-height: table.preferred-height;
             table := VerticalLayout {
@@ -989,7 +989,7 @@ component GlanceCard inherits Rectangle {
             alignment: start;
             IceButton {
                 label: "Copy";
-                spoken: "Copy Your setup at a glance";
+                spoken: "Copy Your Refugium at a glance";
                 clicked => { CreateBridge.copy-glance(); }
             }
         }
@@ -1100,7 +1100,7 @@ component PersonCard inherits Rectangle {
         }
         if root.person.is-heir: VerticalLayout {
             spacing: 10px;
-            Muted { text: "How this heir's card is kept"; }
+            Muted { text: "How this heir's Refugium plate is kept"; }
             PillRow {
                 for m in root.person.modes: Pill {
                     label: m.label;
@@ -1195,7 +1195,7 @@ component MenuPersonCard inherits Rectangle {
         }
         if root.person.is-heir: VerticalLayout {
             spacing: 10px;
-            Muted { text: "How this heir's card is kept"; }
+            Muted { text: "How this heir's Refugium plate is kept"; }
             PillRow {
                 for m in root.person.modes: Pill {
                     label: m.label;
@@ -1923,7 +1923,7 @@ component MintedSection inherits VerticalLayout {
             alignment: center;
             Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
         }
-        SectionTitle { text: "Card minted"; }
+        SectionTitle { text: "Refugium minted"; }
     }
     create-set-line := SelectableText {
         text: CreateBridge.set-line;
@@ -1934,9 +1934,9 @@ component MintedSection inherits VerticalLayout {
         spacing: 10px;
         Muted { text: "Set id"; }
         create-set-id := SelectableText { text: CreateBridge.set-id; }
-        Muted { text: "Card digest"; }
+        Muted { text: "Refugium digest"; }
         create-digest := SelectableText { text: CreateBridge.digest; }
-        Muted { text: "Card"; }
+        Muted { text: "Refugium plate"; }
         // Every card string, one block (D24-E30).
         if CreateBridge.card-text != "": create-card := SelectableText {
             text: CreateBridge.card-text;

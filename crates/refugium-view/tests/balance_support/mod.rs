@@ -27,7 +27,8 @@ pub const CHECK_AGAIN: &str = "Refugium Wallet needs this Refugium checked and w
 pub const AMOUNTS_SHOW: &str = "Amounts show when it ends.";
 pub const OPEN_STEP6: &str = "Open step 6 to go on.";
 pub const PRESS_REFRESH: &str = "Press Refresh to read this Refugium's amounts.";
-pub const BALANCE_LINE: &str = "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.";
+pub const BALANCE_LINE: &str =
+    "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.";
 pub const RECEIVE_LINE: &str = "Refugium Wallet is finding an unused address.";
 pub const NO_UNUSED: &str = "Every address 0 to 999 of member (0, 0) has received a payment. \
 This version cannot hand out another.";

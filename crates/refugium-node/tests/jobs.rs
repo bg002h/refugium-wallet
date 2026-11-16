@@ -20,7 +20,10 @@ use support::{BALANCE, FakeClock, bci, bci_with, job, synced};
 
 /// The jobs table's lines, verbatim.
 const LINES: [(JobKind, &str); 7] = [
-    (JobKind::Connect, "Refugium Wallet is connecting to Bitcoin Core."),
+    (
+        JobKind::Connect,
+        "Refugium Wallet is connecting to Bitcoin Core.",
+    ),
     (
         JobKind::Check,
         "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.",

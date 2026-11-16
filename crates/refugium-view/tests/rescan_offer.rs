@@ -550,7 +550,11 @@ fn rescan_ruling_record_path() {
     );
     assert_eq!(
         record_path(ConfigOs::Windows, &env),
-        Some(PathBuf::from("C:\\A").join("Refugium Wallet").join("scan-records"))
+        Some(
+            PathBuf::from("C:\\A")
+                .join("Refugium Wallet")
+                .join("scan-records")
+        )
     );
     assert_eq!(record_path(ConfigOs::Unix, &ConfigEnv::default()), None);
 }

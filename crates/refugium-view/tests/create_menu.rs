@@ -263,7 +263,10 @@ fn s4_action_bar_texts() {
     assert!(m.open_step(2));
     let bar = m.action_bar(&node);
     let b = bar.back.unwrap();
-    assert_eq!((b.label.as_str(), b.opens), ("Back to step 1: Start", Some(1)));
+    assert_eq!(
+        (b.label.as_str(), b.opens),
+        ("Back to step 1: Start", Some(1))
+    );
     assert_eq!(bar.primary.unwrap().label, "Continue to Refuges");
     // The preset entry keeps its own texts.
     let p = CreateModel::new();

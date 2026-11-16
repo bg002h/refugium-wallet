@@ -318,7 +318,12 @@ fn create_screens_render_model() {
     assert!(b.get_minted());
     press(&app, "Show details");
     settle(&app);
-    for t in ["Set id", "Refugium digest", "Refugium plate", "What mr printed"] {
+    for t in [
+        "Set id",
+        "Refugium digest",
+        "Refugium plate",
+        "What mr printed",
+    ] {
         assert!(common::shows_line(&app, t), "{t}");
     }
     assert!(common::shows_line(&app, "881b843e8775d317"));
@@ -394,7 +399,10 @@ fn node_screen_gated_during_mint() {
     assert!(!nb.get_connecting());
     app.global::<ShellBridge>().invoke_navigate(Route::Node);
     assert_eq!(route(&app), Route::Node);
-    assert_eq!(nb.get_job_line(), "Refugium Wallet is minting the Refugium.");
+    assert_eq!(
+        nb.get_job_line(),
+        "Refugium Wallet is minting the Refugium."
+    );
     assert!(has_label(&app, "Refugium Wallet is minting the Refugium."));
     for field in ["Port", "Cookie file"] {
         let f = by_role(&app, AccessibleRole::TextInput, field).unwrap();
@@ -1553,7 +1561,11 @@ fn create_step2_glance_on_screen() {
     if items.iter().any(|t| t.input) {
         failures.push("a text input in the card".to_owned());
     }
-    let copy = by_role(&app, AccessibleRole::Button, "Copy Your Refugium at a glance");
+    let copy = by_role(
+        &app,
+        AccessibleRole::Button,
+        "Copy Your Refugium at a glance",
+    );
     match copy {
         Some(c) if within(rect(&c), area) => {
             c.invoke_accessible_default_action();

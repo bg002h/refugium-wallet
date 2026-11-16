@@ -414,7 +414,7 @@ fn platform_message(msg: &str, _window_ok: bool) {
             .collect::<Vec<u16>>()
     };
     let text = wide(msg);
-    let caption = wide("Refugium");
+    let caption = wide("Refugium Wallet");
     if test_hooks::on(test_hooks::MESSAGE_BOX_READBACK) {
         message_box_readback();
     }
@@ -538,10 +538,16 @@ pub const HELPERS: &[&str] = &["zenity", "kdialog", "xmessage", "notify-send"];
 /// The helper's argument list for a message.
 pub fn helper_args(helper: &str, msg: &str) -> Vec<String> {
     let v: Vec<&str> = match helper {
-        "zenity" => vec!["--error", "--no-markup", "--title=Refugium", "--text", msg],
-        "kdialog" => vec!["--title", "Refugium", "--error", msg],
+        "zenity" => vec![
+            "--error",
+            "--no-markup",
+            "--title=Refugium Wallet",
+            "--text",
+            msg,
+        ],
+        "kdialog" => vec!["--title", "Refugium Wallet", "--error", msg],
         "xmessage" => vec!["-center", msg],
-        "notify-send" => vec!["Refugium", msg],
+        "notify-send" => vec!["Refugium Wallet", msg],
         _ => vec![msg],
     };
     v.into_iter().map(str::to_owned).collect()

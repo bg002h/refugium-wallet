@@ -189,7 +189,10 @@ fn footer_shows_node_band_and_tagline() {
 fn crash_text_is_the_owners_copy() {
     // UI §10.3 (P-16): "Refugium Wallet stopped unexpectedly." with the version and the
     // source location, and nothing else but the documented hints.
-    assert_eq!(texts::CRASH_HEADLINE, "Refugium Wallet stopped unexpectedly.");
+    assert_eq!(
+        texts::CRASH_HEADLINE,
+        "Refugium Wallet stopped unexpectedly."
+    );
     assert_eq!(
         texts::START_FAILURE_HEADLINE,
         "Refugium Wallet could not start on this computer."
@@ -215,7 +218,9 @@ fn crash_text_is_the_owners_copy() {
 fn start_failure_never_carries_the_software_hint() {
     for linux in [false, true] {
         let m = texts::start_failure_message("0.1.0-dev", None, linux, &[]);
-        assert!(m.starts_with("Refugium Wallet could not start on this computer.\n\nVersion 0.1.0-dev"));
+        assert!(
+            m.starts_with("Refugium Wallet could not start on this computer.\n\nVersion 0.1.0-dev")
+        );
         assert!(!m.contains("--software-render"));
         assert_eq!(m.contains("mr-gui --diagnostic"), linux);
     }
@@ -287,7 +292,10 @@ fn continue_place_kept_when_node_reopens() {
         ),
         (
             Route::Restore,
-            (Route::Restore, "Continue to Open a Refugium from its plates"),
+            (
+                Route::Restore,
+                "Continue to Open a Refugium from its plates",
+            ),
         ),
         (Route::Start, (Route::Start, "Continue to the start screen")),
     ] {
@@ -310,7 +318,10 @@ fn continue_place_labels() {
         ),
         (
             Route::Restore,
-            (Route::Restore, "Continue to Open a Refugium from its plates"),
+            (
+                Route::Restore,
+                "Continue to Open a Refugium from its plates",
+            ),
         ),
         (Route::Balance, (Route::Balance, "Continue to Balance")),
         (

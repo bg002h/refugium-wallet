@@ -160,7 +160,10 @@ fn restore_screens_render_model() {
 
     // Step 2: the two fields, a card line refusal and the digest's.
     assert!(has_label(&app, "Refugium plate strings"));
-    assert!(has_label(&app, "Refugium digest (in your kit notes: 'card digest')"));
+    assert!(has_label(
+        &app,
+        "Refugium digest (in your kit notes: 'card digest')"
+    ));
     b.invoke_edit_card(SC0.into());
     assert!(has_label(
         &app,

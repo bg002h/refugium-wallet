@@ -409,7 +409,7 @@ fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env
     let n = tiles.len();
     let mut parts = Vec::new();
     if executor.is_none() {
-        parts.push("the card".to_owned());
+        parts.push("the Refugium plate".to_owned());
     }
     parts.extend(kind_part("seed plate", "seed plates", &seeds));
     parts.extend(kind_part("key plate for", "key plates for", &key_names));

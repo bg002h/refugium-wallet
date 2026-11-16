@@ -73,8 +73,7 @@ const FOREIGN1: &str = "mk1qpt3f2pqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygrqyqsqyqg
 /// Seat @0's key record (API spec §8.2's `REC0` without its `@0=` label).
 const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 
-const CHECK_LINE: &str =
-    "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+const CHECK_LINE: &str = "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
 const CHECKED: &str = "mr checked the Refugium plate, the key plates and every seat.";
 const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 const NOTHING: &str = "mr found nothing to watch for this Refugium and these keys.";
@@ -1284,7 +1283,10 @@ fn stop_3_check_disabled_while_refused() {
             " \n".to_owned(),
             vec![&p0, &p1],
             vec![SC0, SC1],
-            Some("Check waits for the Refugium plate: type or paste its strings at step 2.".to_owned()),
+            Some(
+                "Check waits for the Refugium plate: type or paste its strings at step 2."
+                    .to_owned(),
+            ),
         ),
     ];
     for (i, (card, plates, seat_checks, reason)) in cases.into_iter().enumerate() {

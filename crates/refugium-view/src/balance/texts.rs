@@ -16,19 +16,18 @@ pub const CONFIRMED_LABEL: &str = "Confirmed";
 pub const UNCONFIRMED_LABEL: &str = "Unconfirmed";
 
 /// Item 2: the check-again text.
-pub const CHECK_AGAIN_TEXT: &str = "Refugium needs this setup checked and watched again: press \
-Check (Restore, step 5), then 'Watch this setup'.";
+pub const CHECK_AGAIN_TEXT: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
 /// Item 4, after the run's line.
 pub const AMOUNTS_SHOW_TEXT: &str = "Amounts show when it ends.";
 /// Item 5, after the state's text.
 pub const OPEN_STEP6_TEXT: &str = "Open step 6 to go on.";
 /// Item 8.
-pub const PRESS_REFRESH_TEXT: &str = "Press Refresh to read this setup's amounts.";
+pub const PRESS_REFRESH_TEXT: &str = "Press Refresh to read this Refugium's amounts.";
 
 /// Item 6: `p` is `scanning.progress` times 100, rounded down.
 pub fn read_scanning_text(p: u32) -> String {
     format!(
-        "Bitcoin Core is scanning this setup's wallet: {p} %. Press Refresh when it has finished."
+        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Refresh when it has finished."
     )
 }
 
@@ -54,14 +53,12 @@ payment. This version cannot hand out another.";
 /// Item 4's state Addresses disagree.
 pub fn disagree_text(i: u32) -> String {
     format!(
-        "Refugium (mr) and Bitcoin Core derived different addresses for member (0, 0), index \
-         {i}. Do not deposit to either. This is a bug in Refugium."
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for member (0, 0), index {i}. Do not deposit to either. This is a bug in Refugium Wallet."
     )
 }
 
 /// PMD-7b: the state No member (0, 0).
-pub const NO_MEMBER_TEXT: &str = "mr listed no receive descriptor for member (0, 0). This \
-version cannot hand out an address for this setup.";
+pub const NO_MEMBER_TEXT: &str = "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this Refugium.";
 
 /// Address ready, in amber: mr's trailer line, verbatim
 /// (`crates/mr-codec/src/handout.rs:1285-1286`).

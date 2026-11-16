@@ -7,7 +7,7 @@ use super::scan_record::Unwritable;
 /// §12.1's step table: each step's screen, in the rail's order.
 pub const STEP_TITLES: [&str; 6] = [
     "Node",
-    "Card",
+    "Refugium plate",
     "Plates",
     "Seat checks",
     "Check",
@@ -15,9 +15,9 @@ pub const STEP_TITLES: [&str; 6] = [
 ];
 
 /// §12.1 step 2: the card's field.
-pub const CARD_LABEL: &str = "Card strings";
+pub const CARD_LABEL: &str = "Refugium plate strings";
 /// §12.1 step 2: the digest's field.
-pub const DIGEST_LABEL: &str = "Card digest (from your kit notes)";
+pub const DIGEST_LABEL: &str = "Refugium digest (in your kit notes: 'card digest')";
 /// §12.1 step 3: one plate entry.
 pub const PLATE_LABEL: &str = "Plate";
 /// §12.1 step 4: one seat-check entry.
@@ -28,12 +28,12 @@ pub const ADD_ANOTHER: &str = "Add another";
 /// §12.1 step 5: the job's button.
 pub const CHECK_LABEL: &str = "Check";
 /// §12.1 step 5's Continue (row E5).
-pub const WATCH_LABEL: &str = "Watch this setup";
+pub const WATCH_LABEL: &str = "Watch this Refugium";
 
 /// §12.1 step 5: "The screen also shows 'Set id' and 'Card digest'".
 pub const SET_ID_LABEL: &str = "Set id";
 /// §12.1 step 5.
-pub const CARD_DIGEST_LABEL: &str = "Card digest";
+pub const CARD_DIGEST_LABEL: &str = "Refugium digest";
 
 /// The verify stdout line that gives "Set id" (`crates/mr-cli/src/verify.rs:630`).
 pub const SET_ID_PREFIX: &str = "set id: ";
@@ -42,12 +42,11 @@ pub const CARD_DIGEST_PREFIX: &str = "card digest: ";
 
 /// §12.1 "What each field accepts": a card line that does not begin `mr1`.
 pub fn card_line_refusal(n: usize) -> String {
-    format!("Line {n} is not a card string: a card string begins with mr1.")
+    format!("Line {n} is not a Refugium plate string: a Refugium plate string begins with mr1.")
 }
 
 /// §12.1 "What each field accepts": a card digest that is not 16 hex digits.
-pub const DIGEST_REFUSAL: &str = "A card digest is 16 characters, 0 to 9 and a to f, as your \
-kit notes print it after 'card digest'.";
+pub const DIGEST_REFUSAL: &str = "A Refugium digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.";
 
 /// §12.1 "What each field accepts": a key record in a plate entry.
 pub fn record_refusal(n: usize) -> String {
@@ -64,16 +63,13 @@ pub fn plate_refusal(n: usize) -> String {
 }
 
 /// §12.1 "Step 5, Check": the state Checked.
-pub const CHECKED_TEXT: &str = "mr checked the card, the plates and every seat.";
+pub const CHECKED_TEXT: &str = "mr checked the Refugium plate, the key plates and every seat.";
 /// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber;
 /// erratum D24-E8, amended by ratification batch item 36: it warns before
 /// Watch that Receive can refuse).
-pub const NOT_TIED_TEXT: &str = "mr checked the card and the plates, but nothing ties every \
-seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, \
-but Receive can refuse to give an address until the seat checks are added. \
-Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 /// §12.1 "Step 5, Check": the state Nothing to watch.
-pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and these keys.";
+pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";
 
 /// §12.1 Journey decisions: "runs Check with the node not Synced".
 pub fn check_waits(state: &str) -> String {
@@ -82,7 +78,8 @@ pub fn check_waits(state: &str) -> String {
 
 /// §12.1 Journey decisions: "runs Check with no card string at step 2"
 /// (erratum D24-E11, ratification batch item 29).
-pub const CHECK_WAITS_CARD: &str = "Check waits for the card: type or paste its strings at step 2.";
+pub const CHECK_WAITS_CARD: &str =
+    "Check waits for the Refugium plate: type or paste its strings at step 2.";
 
 /// verify's last stdout line when every check passed (`crates/mr-cli/src/verify.rs:985`).
 pub const VERIFY_PASSED: &str = "verify: passed";
@@ -93,8 +90,7 @@ pub const VERIFY_PASSED_BUT: &str = "verify: passed, but ";
 // ---- step 6 (§12.1 "Step 6, Watch wallet", the elapsed-time display) ----------
 
 /// §12.1 item 3: the wallet-file screen, before the session's first creation.
-pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, \
-address, balance and transaction of this setup, unencrypted.";
+pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
 /// §12.1 item 3 (row E7).
 pub const CREATE_WALLET_LABEL: &str = "Create the wallet";
 /// §12.1 item 3 (row E8).
@@ -105,26 +101,20 @@ pub const BACK_LABEL: &str = "Back";
 /// §12.1 item 4: the state Wallet unusable.
 pub fn wallet_unusable_text(n: &str) -> String {
     format!(
-        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium \
-         will not use it; rename or unload it in Bitcoin Core."
+        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium Wallet will not use it; rename or unload it in Bitcoin Core."
     )
 }
 
 /// §12.1 item 5: the state Scanning, `p` the progress times 100, rounded down.
 pub fn scanning_text(p: u32) -> String {
     format!(
-        "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this \
-         run): {p} %. Press Check again when it has finished."
+        "Bitcoin Core is already scanning the chain for this Refugium's wallet (not started by this run): {p} %. Press Check again when it has finished."
     )
 }
 
 /// §12.1 item 5a: the rescan offer (amber; rescan ruling 2026-10-21,
 /// wording ratified, Brian 2026-10-21 ratification batch).
-pub const OFFER_TEXT: &str = "Refugium has no record that Bitcoin Core finished a scan of the \
-chain for this setup's wallet in this session or the last 24 hours. If a scan was cut short, \
-amounts and addresses can miss payments. A rescan scans the whole chain again: hours without \
-`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
-without one.";
+pub const OFFER_TEXT: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
 
 /// §12.1 item 5a, row E35: the offer's button.
 pub const RESCAN_LABEL: &str = "Rescan the chain";
@@ -132,14 +122,10 @@ pub const RESCAN_LABEL: &str = "Rescan the chain";
 /// §12.2 "The offer note": Balance, Receive and Send while the offer stands
 /// (amber; rescan ruling 2026-10-21, wording ratified, Brian 2026-10-21
 /// ratification batch).
-pub const OFFER_NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the \
-chain for this setup's wallet in this session or the last 24 hours, so these amounts and \
-addresses can miss payments. Restore, step 6, offers a rescan.";
+pub const OFFER_NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
 
 /// §12.1 item 5c: while the rescan the holder asked for runs (amber).
-pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this setup's wallet \
-again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
-ends.";
+pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
 
 /// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
 /// record's pending line could not be written or read back, so no scan
@@ -147,9 +133,7 @@ ends.";
 /// OS error's text or the read-back's.
 pub fn record_unwritable_text(path: &str, reason: &str) -> String {
     format!(
-        "Refugium could not write its scan record, {path}: {reason}. It did not start the scan: \
-         without that record, a scan cut short could later count as finished. Free space on that \
-         disk, or make that folder writable for your user account, then try again."
+        "Refugium Wallet could not write its scan record, {path}: {reason}. It did not start the scan: without that record, a scan cut short could later count as finished. Free space on that disk, or make that folder writable for your user account, then try again."
     )
 }
 
@@ -172,33 +156,28 @@ pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
             liveness,
         } => match liveness {
             Liveness::Running => format!(
-                "The lock is held by Refugium process {} on this computer ({}), which is still \
-                 running.",
+                "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
                 h.pid, h.host
             ),
             // Ratification batch item 15 (D24-E10 amended): the lock IS
             // held while the wait goes on; the process the file names is gone.
             Liveness::NotRunning => format!(
-                "The lock file names Refugium process {} on this computer ({}), which is no \
-                 longer running, so another process holds the lock now.",
+                "The lock file names Refugium Wallet process {} on this computer ({}), which is no longer running, so another process holds the lock now.",
                 h.pid, h.host
             ),
             Liveness::CannotTell => format!(
-                "The lock is held by Refugium process {} on this computer ({}); Refugium cannot \
-                 tell whether it is still running.",
+                "The lock is held by Refugium Wallet process {} on this computer ({}); Refugium Wallet cannot tell whether it is still running.",
                 h.pid, h.host
             ),
             Liveness::OtherHost => format!(
-                "The lock is held by Refugium process {} on another computer, {}; Refugium \
-                 cannot check from here whether it is still running.",
+                "The lock is held by Refugium Wallet process {} on another computer, {}; Refugium Wallet cannot check from here whether it is still running.",
                 h.pid, h.host
             ),
         },
     };
     vec![
         format!(
-            "Another Refugium is writing its scan record, so this one is waiting for its lock \
-             file, {}.",
+            "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
             w.lock_file.display()
         ),
         held,
@@ -226,9 +205,7 @@ pub fn lock_note_text(n: &LockNote) -> String {
 /// `path` the record file's.
 pub fn record_cancelled_text(path: &str) -> String {
     format!(
-        "Refugium did not write its scan record, {path}: you cancelled the wait for its lock \
-         file. It did not start the scan: without that record, a scan cut short could later \
-         count as finished. Try again when the other Refugium has let go of the lock."
+        "Refugium Wallet did not write its scan record, {path}: you cancelled the wait for its lock file. It did not start the scan: without that record, a scan cut short could later count as finished. Try again when the other Refugium Wallet has let go of the lock."
     )
 }
 
@@ -249,7 +226,7 @@ pub fn refusal_text(u: &Unwritable) -> String {
 
 /// §12.1 item 6: while an import call runs.
 pub const IMPORTING_TEXT: &str =
-    "Bitcoin Core is importing this setup's descriptors and scanning the chain for them.";
+    "Bitcoin Core is importing this Refugium's descriptors and scanning the chain for them.";
 
 /// §12.1 item 6: shown before the first import call, Import failed's lead.
 pub const IMPORT_FAILED_TEXT: &str = "Bitcoin Core could not import a descriptor:";
@@ -258,7 +235,7 @@ pub const IMPORT_FAILED_TEXT: &str = "Bitcoin Core could not import a descriptor
 pub const SCANNING_AGAIN_TEXT: &str = "Bitcoin Core is scanning again: it found transactions.";
 
 /// The elapsed-time display's first line (MD24-2).
-pub const ELAPSED_LEAD: &str = "Core is scanning; this can take hours; keep Refugium open.";
+pub const ELAPSED_LEAD: &str = "Core is scanning; this can take hours; keep Refugium Wallet open.";
 
 /// The elapsed-time display's second line: whole hours, then the minutes
 /// past them with two digits, both rounded down.
@@ -281,8 +258,7 @@ pub const WATCHING: &str = "Watching";
 /// first 8 characters.
 pub fn one_setup_text(first8: &str) -> String {
     format!(
-        "Refugium watches one setup per session, and this session watches setup {first8}. To \
-         open another setup, close Refugium and open it again."
+        "Refugium Wallet watches one Refugium per session, and this session watches Refugium {first8}. To open another Refugium, close Refugium Wallet and open it again."
     )
 }
 

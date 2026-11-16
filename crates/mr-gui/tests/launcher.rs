@@ -161,7 +161,10 @@ fn crash_of_the_software_child_has_no_hint() {
     );
     assert!(!o.status.success());
     let err = stderr(&o);
-    assert!(err.contains("Refugium Wallet stopped unexpectedly."), "{err}");
+    assert!(
+        err.contains("Refugium Wallet stopped unexpectedly."),
+        "{err}"
+    );
     assert!(!err.contains("--software-render"), "{err}");
     s.assert_nothing_written();
 }
@@ -176,7 +179,10 @@ fn software_switch_by_environment() {
     );
     assert_eq!(o.status.code(), Some(1));
     let err = stderr(&o);
-    assert!(err.contains("Refugium Wallet stopped unexpectedly."), "{err}");
+    assert!(
+        err.contains("Refugium Wallet stopped unexpectedly."),
+        "{err}"
+    );
     assert!(!err.contains("--software-render"), "{err}");
     s.assert_nothing_written();
 }
