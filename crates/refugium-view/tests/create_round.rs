@@ -2125,16 +2125,19 @@ fn mint_summary_example() {
             row("Heir", "P", "Ben", "5d388376", KeyKind::Fingerprint)
         ]
     );
-    assert_eq!(s.heirs, ["Ben's card: sealed in a bag in their kit"]);
+    assert_eq!(
+        s.heirs,
+        ["Ben's Refugium plate: sealed in a bag in their kit"]
+    );
     assert_eq!(
         s.kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 2 kits."
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: 2 kits."
     );
     assert_eq!(
         s.copy_text,
         "What Mint makes\nOwner and heir\nYou: any time\nYour heir: from block 1,260,000\nOwner: \
          seed B; held by Ann; key record 9a6a2580\nHeir: seed P; held by Ben; key record \
-         5d388376\nBen's card: sealed in a bag in their kit\nMint makes one card (mr1) and the \
+         5d388376\nBen's Refugium plate: sealed in a bag in their kit\nMint makes one Refugium (mr1) and the \
          kit notes of each person at step 2, one kit per role: 2 kits."
     );
     assert_eq!(
@@ -2163,7 +2166,10 @@ fn mint_summary_example() {
     let ben = m.participants()[1];
     m.set_name(ben, "Bo");
     let s = m.mint_summary(Dating::Unknown).expect("the card cleared");
-    assert_eq!(s.heirs, ["Bo's card: sealed in a bag in their kit"]);
+    assert_eq!(
+        s.heirs,
+        ["Bo's Refugium plate: sealed in a bag in their kit"]
+    );
     assert_eq!(api.calls().len(), calls, "mint_summary makes no call");
 }
 
@@ -2216,30 +2222,30 @@ fn mint_summary_heir_modes() {
     m.one_set_role(eve, Role::Helper);
     m.set_name(eve, "Eve");
     m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
-    assert_eq!(heirs(&m), ["Ben's card: kept by Eve"]);
+    assert_eq!(heirs(&m), ["Ben's Refugium plate: kept by Eve"]);
     assert_eq!(
         m.mint_summary(Dating::Unknown).unwrap().kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 3 kits."
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: 3 kits."
     );
     m.set_heir_card(ben, HeirCard::Open);
-    assert_eq!(heirs(&m), ["Ben's card: open in their kit"]);
+    assert_eq!(heirs(&m), ["Ben's Refugium plate: open in their kit"]);
     m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
     assert!(m.tick_row_role(eve, Role::Helper, false));
     assert_eq!(
         heirs(&m),
-        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        ["Ben's Refugium plate: no way of keeping it is chosen (step 2)"],
         "a mode naming a row no longer an Executor"
     );
     m.remove_participant(eve);
     assert_eq!(
         heirs(&m),
-        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        ["Ben's Refugium plate: no way of keeping it is chosen (step 2)"],
         "a mode naming a removed row"
     );
     m.set_heir_card(ben, HeirCard::Executor(None));
     assert_eq!(
         heirs(&m),
-        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        ["Ben's Refugium plate: no way of keeping it is chosen (step 2)"],
         "D24-E34 (6): a mode naming no row"
     );
     // One row: no heir line, "1 kit".
@@ -2255,7 +2261,7 @@ fn mint_summary_heir_modes() {
     assert!(s.heirs.is_empty(), "{:?}", s.heirs);
     assert_eq!(
         s.kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 1 kit."
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: 1 kit."
     );
 }
 
@@ -3001,7 +3007,7 @@ fn step1_preset_cards() {
 
 /// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's sentence, `<W>` filled.
 const HEIR1_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as \
-Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block \
+Refugium Wallet writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block \
 it is 409.6 days.";
 
 #[test]
@@ -4287,7 +4293,7 @@ fn create_step4_minted_seeds_legend() {
     assert!(
         !v.legend
             .iter()
-            .any(|l| l.starts_with("`--seeds`: Refugium never takes a seed"))
+            .any(|l| l.starts_with("`--seeds`: Refugium Wallet never takes a seed"))
     );
 }
 
@@ -4683,7 +4689,7 @@ fn step5_kit_cards_example() {
     assert_eq!(ann.no_card_line, None);
     assert_eq!(
         ann.count_line,
-        "3 plates: the card; seed plate B; key plate for Heir"
+        "3 plates: the Refugium plate; seed plate B; key plate for Heir"
     );
     assert!(!ann.plain);
     let mut want = kit_block(&out, "kit creator (creator):");
@@ -4702,7 +4708,7 @@ fn step5_kit_cards_example() {
     assert_eq!(ann.notes, want, "Ann's notes");
     assert_eq!(
         ann.spoken,
-        "Creator · creator in mr's text\n3 plates: the card; seed plate B; key plate for Heir"
+        "Creator · creator in mr's text\n3 plates: the Refugium plate; seed plate B; key plate for Heir"
     );
     let ben = &s.cards[1];
     assert_eq!(ben.title, "Ben's kit");
@@ -4719,7 +4725,7 @@ fn step5_kit_cards_example() {
     assert!(ben.sealed);
     assert_eq!(
         ben.count_line,
-        "3 plates: the card; seed plate P; key plate for Owner"
+        "3 plates: the Refugium plate; seed plate P; key plate for Owner"
     );
     assert!(
         ben.notes
@@ -4731,7 +4737,7 @@ fn step5_kit_cards_example() {
     );
     assert_eq!(
         ben.spoken,
-        "Heir · heir1 in mr's text\nSEALED\n3 plates: the card; seed plate P; key plate for Owner"
+        "Heir · heir1 in mr's text\nSEALED\n3 plates: the Refugium plate; seed plate P; key plate for Owner"
     );
     let other: Vec<&str> = s.other_lines.iter().map(String::as_str).collect();
     assert_eq!(other.len(), 8, "{other:?}");
@@ -4783,14 +4789,14 @@ fn step5_kit_cards_executor() {
     assert_eq!(ann.plates, "3 plates");
     assert_eq!(
         ann.count_line,
-        "3 plates: the card; seed plate B; key plate for Heir"
+        "3 plates: the Refugium plate; seed plate B; key plate for Heir"
     );
     assert_eq!(ben.plates, "1 plate");
     assert_eq!(ben.tiles, [tile(TileKind::Seed, "P")]);
     assert!(!ben.sealed);
     assert_eq!(
         ben.no_card_line.as_deref(),
-        Some("The card and this heir's key plates are in Eve's kit.")
+        Some("The Refugium plate and this heir's key plates are in Eve's kit.")
     );
     assert_eq!(ben.count_line, "1 plate: seed plate P");
     assert_eq!(eve.title, "Eve's kit");
@@ -4805,7 +4811,7 @@ fn step5_kit_cards_executor() {
     );
     assert_eq!(
         eve.count_line,
-        "3 plates: the card; key plates for Owner, Heir"
+        "3 plates: the Refugium plate; key plates for Owner, Heir"
     );
     let shared = |notes: &[String]| {
         notes.iter().any(|l| {
@@ -4817,7 +4823,7 @@ fn step5_kit_cards_executor() {
     assert!(shared(&eve.notes), "Eve's notes: {:?}", eve.notes);
     assert_eq!(
         ben.spoken,
-        "Heir · heir1 in mr's text\nThe card and this heir's key plates are in Eve's kit.\n1 \
+        "Heir · heir1 in mr's text\nThe Refugium plate and this heir's key plates are in Eve's kit.\n1 \
          plate: seed plate P"
     );
 }
@@ -5601,7 +5607,7 @@ fn stop_7_save_dialog_texts() {
     assert_eq!(
         m.save(&path, false),
         SaveResult::Failed(format!(
-            "Refugium could not write {}: {os}.",
+            "Refugium Wallet could not write {}: {os}.",
             path.display()
         ))
     );
@@ -6249,7 +6255,7 @@ fn pm_item4_role_count() {
     let (m, _, _, _) = pm_example();
     assert_eq!(
         m.mint_summary(Dating::Unknown).unwrap().kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per \
          role: 4 kits."
     );
     let mut one = CreateModel::new();
@@ -6259,7 +6265,7 @@ fn pm_item4_role_count() {
     one.toggle_kit_letter(a, Role::Creator, 'B');
     assert_eq!(
         one.mint_summary(Dating::Unknown).unwrap().kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per \
          role: 1 kit."
     );
 }
@@ -6352,7 +6358,7 @@ fn pm_kit_titles_and_notes() {
         .expect("Carol's kit");
     assert_eq!(
         carol.no_card_line.as_deref(),
-        Some("The card and this heir's key plates are in Bob's kit (Executor).")
+        Some("The Refugium plate and this heir's key plates are in Bob's kit (Executor).")
     );
     // With Heir unticked on Bob (Dan takes the first Heir seat) Bob has one kit.
     assert!(m.tick_row_role(ids[1], Role::Heir, false));
@@ -6371,7 +6377,7 @@ fn pm_kit_titles_and_notes() {
         .expect("Carol's kit");
     assert_eq!(
         carol.no_card_line.as_deref(),
-        Some("The card and this heir's key plates are in Bob's kit.")
+        Some("The Refugium plate and this heir's key plates are in Bob's kit.")
     );
 }
 

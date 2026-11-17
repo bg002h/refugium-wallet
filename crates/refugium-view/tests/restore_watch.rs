@@ -54,7 +54,7 @@ fn labels(s: &restore::Step6) -> Vec<&'static str> {
 fn watch_item1_name() {
     assert_eq!(restore::wallet_name(SET_ID), N);
     assert_eq!(restore::wallet_name(OTHER_ID), OTHER_N);
-    assert!(!N.contains("Refugium Wallet"));
+    assert!(!N.contains("Refugium"));
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check(&mut m, &mut node, &sc);
@@ -96,7 +96,7 @@ fn watch_item1_name() {
             Event::CookieCheck => {}
             Event::ReadCookie => panic!("a run reads no cookie for a Connect"),
         }
-        assert!(wallet_of(&e).is_none_or(|w| w.is_none_or(|w| !w.contains("Refugium Wallet"))));
+        assert!(wallet_of(&e).is_none_or(|w| w.is_none_or(|w| !w.contains("Refugium"))));
     }
 }
 

@@ -2680,7 +2680,7 @@ fn slp1_folder_creation() {
     let (d, ok) = first_save_expect_fail(&svc, &mut session, &path);
     assert!(!ok);
     let msg = d.message().unwrap().to_owned();
-    assert!(msg.starts_with("Refugium could not write "), "{msg}");
+    assert!(msg.starts_with("Refugium Wallet could not write "), "{msg}");
     assert!(msg.contains(&shown(&path)), "{msg}");
     assert!(!other.exists(), "no folder created");
     assert!(!session.is_open());
@@ -2842,7 +2842,7 @@ fn slp1_save_line_states() {
     let job = session.begin_save(vec![3; 3]).unwrap();
     session.finish_save(job.run());
     assert!(
-        matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium could not write "))
+        matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium Wallet could not write "))
     );
     ops.fail_at(None);
     let job = session.begin_save(vec![4; 3]).unwrap();

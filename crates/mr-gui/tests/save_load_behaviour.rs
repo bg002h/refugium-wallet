@@ -1300,7 +1300,10 @@ fn slp3_close_without_saving() {
     mock_elapsed_time(Duration::from_millis(2000));
     settle(&app);
     let b = app.global::<SaveLoadBridge>();
-    assert!(b.get_save_line().starts_with("Refugium could not write "));
+    assert!(
+        b.get_save_line()
+            .starts_with("Refugium Wallet could not write ")
+    );
     assert_eq!(button(&app), 0, "the button after a failed autosave");
     // Close: T17 stays in the save line, with the button; Create stays.
     press_id(&app, "StartFlowHeader::header-close");
@@ -1310,7 +1313,10 @@ fn slp3_close_without_saving() {
         Route::CreateSetup,
         "Close ended a failing save"
     );
-    assert!(b.get_save_line().starts_with("Refugium could not write "));
+    assert!(
+        b.get_save_line()
+            .starts_with("Refugium Wallet could not write ")
+    );
     assert_eq!(button(&app), 1, "no Close without saving");
     assert!(
         has_label(&app, "Close without saving"),
@@ -1480,7 +1486,10 @@ fn slp3_gui_failed_delete() {
     assert!(b.get_list_open());
     assert_eq!(list_rows(&app), 2, "the row stays");
     let shown = b.get_list_message().to_string();
-    assert!(shown.starts_with("Refugium could not write "), "{shown:?}");
+    assert!(
+        shown.starts_with("Refugium Wallet could not write "),
+        "{shown:?}"
+    );
     assert!(
         has_label(&app, &shown),
         "the failure is not shown above the list"

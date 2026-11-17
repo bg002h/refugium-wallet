@@ -2049,7 +2049,7 @@ const VAULT_TEMPLATE: &str = "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(61215))
 /// S5-4's reason a letter is disabled, verbatim, with `<L>` and the other seed's title put in.
 fn taken(l: char, title: &str) -> String {
     format!(
-        "{l} is already {title}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a card never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it."
+        "{l} is already {title}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a Refugium never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it."
     )
 }
 
@@ -3264,7 +3264,7 @@ fn gate_limit_legs() {
     assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
     let last = person(&mut m, "C15", &[Role::Cosigner]);
     add_path(&mut m, v, &[last], PathKind::Multisig);
-    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
+    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -3275,7 +3275,7 @@ fn gate_limit_legs() {
     set_wait(&mut m, em, "61215");
     let items = m.refuges_gate_items();
     assert!(
-        items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer."),
+        items.iter().any(|i| i.n == 10 && i.text == "This Refugium needs 18 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer."),
         "{items:?}"
     );
     // A12: the emergency key remedy only at 17 seeds, with the Creator's emergency key.
@@ -3295,7 +3295,7 @@ fn gate_limit_legs() {
     assert_eq!(m.build_seeds().len(), 17);
     let items = m.refuges_gate_items();
     assert!(
-        items.iter().any(|i| i.n == 10 && i.text == "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer, or remove every emergency key path."),
+        items.iter().any(|i| i.n == 10 && i.text == "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer, or remove every emergency key path."),
         "{items:?}"
     );
     // Item 13: row S4-M22's refuge (33 seats) and not row S4-M22b's (32), nor two
@@ -3335,7 +3335,7 @@ fn gate_limit_legs() {
     let it = item13(&m).expect("33 seats");
     assert_eq!(
         it.text,
-        "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
+        "This Refugium needs 33 seats, and one Refugium holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
     );
     assert!(it.refuge.is_none());
     placed(&m, 13);
@@ -3366,7 +3366,7 @@ fn gate_limit_legs() {
     assert_eq!(
         m.refuges_gate().reason,
         Some(format!(
-            "{name2} is the same as {name1}: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one."
+            "{name2} is the same as {name1}: a Refugium cannot hold two refuges with the same spending paths. Change one of them, or remove one."
         ))
     );
     m.set_level(Level::Advanced);
@@ -3947,11 +3947,11 @@ fn s4_what_mint_makes() {
         ]
     );
     // Item 3: the Heir rows.
-    assert_eq!(s.heirs, ["Bob's card: kept by Carol"]);
+    assert_eq!(s.heirs, ["Bob's Refugium plate: kept by Carol"]);
     // Item 4: one kit per role; mr makes four kits for these roles.
     assert_eq!(
         s.kits,
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per \
          role: 4 kits."
     );
     let words = [
@@ -3987,7 +3987,7 @@ fn s4_what_mint_makes() {
             "{seat}: seed {l}; held by {who}; key record not yet"
         ));
     }
-    copy.push("Bob's card: kept by Carol".to_owned());
+    copy.push("Bob's Refugium plate: kept by Carol".to_owned());
     copy.push(s.kits.clone());
     assert_eq!(s.copy_text, copy.join("\n"));
     // Only the Creator row and one path: "1 kit."
@@ -5078,12 +5078,12 @@ fn s2_executor_who_is_no_longer_a_helper_names_no_mode() {
     let (mut m, _a, b, c) = m15d();
     assert_eq!(
         m.mint_summary(NO).unwrap().heirs,
-        ["Bob's card: kept by Carol"]
+        ["Bob's Refugium plate: kept by Carol"]
     );
     m.tick_role(c, Role::Helper, false);
     assert_eq!(
         m.mint_summary(NO).unwrap().heirs,
-        ["Bob's card: no way of keeping it is chosen (step 2)"]
+        ["Bob's Refugium plate: no way of keeping it is chosen (step 2)"]
     );
     let _ = b;
 }
@@ -5589,7 +5589,7 @@ fn s5p_too_many_seeds() {
     let h2 = person(&mut m, "H2", &[Role::Heir]);
     add_path(&mut m, v, &[h2], PathKind::SecondaryHeir);
     assert_eq!(m.build_seeds().len(), 17);
-    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
+    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -5722,7 +5722,7 @@ fn s5_sorted_shape() {
 
 #[test]
 fn s5p_sorted_mint() {
-    // Row S5-M01's card: Alice (B), Bob (G), Carol (M) on one 2-of-3 Multisig.
+    // Row S5-M01's Refugium plate: Alice (B), Bob (G), Carol (M) on one 2-of-3 Multisig.
     let (mut m, a) = alice_only();
     let b = person(&mut m, "Bob", &[Role::Cosigner]);
     let c = person(&mut m, "Carol", &[Role::Cosigner]);
@@ -5830,7 +5830,7 @@ fn s5_order_explanation() {
         ex.m.step4_page().unwrap().explanation.refuges,
         [
             format!("{dn}: one key, so there is no key order."),
-            format!("{mn}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the card."),
+            format!("{mn}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate."),
             "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @2 Alice's emergency key, @3 Bob's seed, @4 Carol's seed".to_owned(),
         ]
     );
@@ -6367,7 +6367,7 @@ fn s6_two_kit_titles() {
     // The Executor has one kit: Bob's Heir no-card line is today's.
     assert_eq!(
         cards[2].no_card_line.as_deref(),
-        Some("The card and this heir's key plates are in Carol's kit.")
+        Some("The Refugium plate and this heir's key plates are in Carol's kit.")
     );
     // Bob only Heir (one kit): "Bob's kit".
     let ex = example();
@@ -6397,7 +6397,7 @@ fn s6_two_kit_titles() {
     );
     assert_eq!(
         cards[1].no_card_line.as_deref(),
-        Some("The card and this heir's key plates are in Carol's kit (Executor).")
+        Some("The Refugium plate and this heir's key plates are in Carol's kit (Executor).")
     );
     // A plain card stays "Kit" (its header's token is no row's), with its role set.
     let ctx = KitContext {
@@ -6493,7 +6493,7 @@ fn s6_executor_kit_plain() {
     assert!(!bob.plain, "Bob's card reads: {:?}", bob.notes);
     assert_eq!(
         bob.no_card_line.as_deref(),
-        Some("The card and this heir's key plates are in Carol's kit.")
+        Some("The Refugium plate and this heir's key plates are in Carol's kit.")
     );
     assert!(k.total.is_some());
     // No `(helper)` kit at all: Bob's card is plain.
@@ -6900,7 +6900,7 @@ fn s6_kit_save_writes_notes() {
     assert_eq!(
         m.save_kit(1, &bad, false),
         SaveResult::Failed(format!(
-            "Refugium could not write {}: {}.",
+            "Refugium Wallet could not write {}: {}.",
             bad.display(),
             std::fs::write(&bad, b"").unwrap_err()
         ))

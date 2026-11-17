@@ -235,7 +235,7 @@ fn start_flows_show_no_profile_chrome() {
         .invoke_navigate(Route::OpenFromPlates);
     assert_eq!(route(&app), Route::OpenFromPlates);
     assert_no_profile_chrome(&app, &["Old testnet"]);
-    assert!(has_label(&app, "Open a Refugium from its plates"));
+    assert!(has_label(&app, "Open a setup from its plates"));
     by_label(&app, "Back to start").invoke_accessible_default_action();
     app.invoke_open_profile(0);
     by_label(&app, "Switch profile").invoke_accessible_default_action();

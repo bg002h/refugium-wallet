@@ -1574,7 +1574,7 @@ fn stop_1_retry_beside_check_state_text() {
 // ---- D23-8 whole-diff r1 I-1 -------------------------------------------------
 
 /// Node not reachable's text with reason U2 at the default port (§4.2.1).
-const NOT_REACHABLE_U2: &str = "Refugium cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running.";
+const NOT_REACHABLE_U2: &str = "Refugium Wallet cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running.";
 /// A Connect's line (§4.2.1 "One Core job at a time").
 const CONNECT_LINE: &str = "Refugium Wallet is connecting to Bitcoin Core.";
 
@@ -1692,7 +1692,9 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
             "{case}: the name in {texts:?}"
         );
         assert!(
-            !texts.iter().any(|t| t.starts_with("Refugium cannot reach")),
+            !texts
+                .iter()
+                .any(|t| t.starts_with("Refugium Wallet cannot reach")),
             "{case}: Node not reachable's text in {texts:?}"
         );
         assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
@@ -4573,7 +4575,7 @@ fn round_no_call_on_mock_time() {
                 balance(a);
                 assert!(common::shows_line(
                     a,
-                    "Bitcoin Core is scanning this setup's wallet: 42 %. Press Refresh when it has finished."
+                    "Bitcoin Core is scanning this Refugium's wallet: 42 %. Press Refresh when it has finished."
                 ));
             },
         ),
@@ -6222,7 +6224,7 @@ fn walk1_n7_mint_reason_names_restores_card() {
         mint.accessible_description().unwrap_or_default().as_str(),
         RUN_LINE
     );
-    assert!(RUN_LINE.contains("Restore's card, plates and seat checks"));
+    assert!(RUN_LINE.contains("Restore's Refugium plate, key plates and seat checks"));
     drop(go);
 }
 
@@ -7296,7 +7298,7 @@ fn create_rail_on_screen() {
         &mut failures,
         &app,
         1,
-        "Step 1, Setup, reached, done",
+        "Step 1, Start, reached, done",
         check,
         C_ICE,
     );
@@ -7995,7 +7997,10 @@ fn create_step5_kits_on_screen() {
         }
         for (t, want) in [
             ("Creator · creator in mr's text", true),
-            ("3 plates: the card; seed plate B; key plate for Heir", true),
+            (
+                "3 plates: the Refugium plate; seed plate B; key plate for Heir",
+                true,
+            ),
         ] {
             match items.iter().find(|i| in_ann(i) && i.text == t) {
                 Some(i) if want && look_is(i, SANS, 400, 14.0, 0.0, Some(C_MUTED)) && !i.input => {}
@@ -8272,7 +8277,7 @@ fn create_step5_executor_on_screen() {
                     failures.push(format!("Ben's {t:?}"));
                 }
             }
-            let line = "The card and this heir's key plates are in Eve's kit.";
+            let line = "The Refugium plate and this heir's key plates are in Eve's kit.";
             match items.iter().find(|i| in_ben(i) && i.text == line) {
                 Some(i) if !i.input && look_is(i, SANS, 400, 14.0, 0.0, Some(C_MUTED)) => {}
                 other => failures.push(format!("the no-card line: {other:?}")),

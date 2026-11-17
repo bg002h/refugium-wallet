@@ -288,7 +288,7 @@ fn lock_diag_note_only_when_true() {
         "Note: the file system that folder is on could not provide a file lock, which is common \
          for network-mounted folders."
     );
-    let base = "Refugium could not write its scan record, /c/scan-records: its lock file \
+    let base = "Refugium Wallet could not write its scan record, /c/scan-records: its lock file \
                 scan-records.lock could not be locked: No locks available (os error 37). It did \
                 not start the scan: without that record, a scan cut short could later count as \
                 finished. Free space on that disk, or make that folder writable for your user \
@@ -324,9 +324,9 @@ fn lock_diag_note_only_when_true() {
     assert_eq!(refusal_text(&c), record_cancelled_text("/c/scan-records"));
     assert_eq!(
         record_cancelled_text("/c/scan-records"),
-        "Refugium did not write its scan record, /c/scan-records: you cancelled the wait for its \
+        "Refugium Wallet did not write its scan record, /c/scan-records: you cancelled the wait for its \
          lock file. It did not start the scan: without that record, a scan cut short could later \
-         count as finished. Try again when the other Refugium has let go of the lock."
+         count as finished. Try again when the other Refugium Wallet has let go of the lock."
     );
 }
 
@@ -450,7 +450,7 @@ fn lock_diag_holder_malformed() {
     assert_eq!(
         lock_wait_lines(&w),
         [
-            "Another Refugium is writing its scan record, so this one is waiting for its lock \
+            "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock \
              file, /c/scan-records.lock.",
             "The lock file does not say which process holds it (unknown holder).",
             "Cancel stops waiting and leaves the scan record as it is.",
@@ -566,16 +566,16 @@ fn lock_diag_liveness_other_host() {
     };
     assert_eq!(
         line(here.clone(), Liveness::Running),
-        "The lock is held by Refugium process 4242 on this computer (desk), which is still running."
+        "The lock is held by Refugium Wallet process 4242 on this computer (desk), which is still running."
     );
     assert_eq!(
         line(here.clone(), Liveness::NotRunning),
-        "The lock file names Refugium process 4242 on this computer (desk), which is no longer \
+        "The lock file names Refugium Wallet process 4242 on this computer (desk), which is no longer \
          running, so another process holds the lock now."
     );
     assert_eq!(
         line(here, Liveness::CannotTell),
-        "The lock is held by Refugium process 4242 on this computer (desk); Refugium cannot tell \
+        "The lock is held by Refugium Wallet process 4242 on this computer (desk); Refugium Wallet cannot tell \
          whether it is still running."
     );
     assert_eq!(
@@ -587,7 +587,7 @@ fn lock_diag_liveness_other_host() {
             },
             Liveness::OtherHost
         ),
-        "The lock is held by Refugium process 4242 on another computer, nas-client; Refugium \
+        "The lock is held by Refugium Wallet process 4242 on another computer, nas-client; Refugium Wallet \
          cannot check from here whether it is still running."
     );
 }

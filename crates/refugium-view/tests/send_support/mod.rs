@@ -55,7 +55,7 @@ pub fn amount_refused(sum: &str) -> String {
 pub fn not_signed(parts: &str) -> String {
     format!(
         "Not signed. This PSBT can be signed only by a path that spends at any time: {parts}. \
-         Refugium cannot sign or broadcast in this version."
+         Refugium Wallet cannot sign or broadcast in this version."
     )
 }
 

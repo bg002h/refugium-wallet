@@ -47,7 +47,7 @@ fn closed_port() -> u16 {
 /// U1's whole text (UI §4.2.1, D24-E15).
 fn u1_text(path: &std::path::Path) -> String {
     format!(
-        "Refugium cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
+        "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
          not running on signet, start it with `-signet` and `-server`, then press Retry. If it \
          is running on signet but was started without `-server` (the Bitcoin Core app needs \
          `-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), \
@@ -55,7 +55,7 @@ fn u1_text(path: &std::path::Path) -> String {
          keeps its files in another folder: on the Node screen, put in Cookie file the file \
          `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file \
          its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with \
-         `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only \
+         `-rpcpassword` writes no cookie file, and Refugium Wallet signs in with the cookie file only \
          in this version.",
         path.display()
     )
@@ -86,7 +86,7 @@ fn check_1_cookie_unreadable_u1a() {
     use std::path::PathBuf;
     let head = |p: &std::path::Path, e: &str| {
         format!(
-            "Refugium cannot reach Bitcoin Core: it cannot read the cookie file {} ({e}).",
+            "Refugium Wallet cannot reach Bitcoin Core: it cannot read the cookie file {} ({e}).",
             p.display()
         )
     };
@@ -235,7 +235,7 @@ fn check_4_node_too_old() {
     assert_eq!(n.state().name(), "Node too old");
     assert_eq!(
         n.state().text().unwrap(),
-        "Your node is Core 25.2. Refugium needs Core 26.0 or newer."
+        "Your node is Core 25.2. Refugium Wallet needs Core 26.0 or newer."
     );
     assert!(n.state().shows_retry());
     let (_, n, _) = connect_with_answers(
@@ -367,7 +367,7 @@ fn check_9_pruned() {
     assert_eq!(n.state().name(), "Pruned");
     assert_eq!(
         n.state().text().unwrap(),
-        format!("{MR_UNPRUNED}\nRefugium needs an unpruned node.")
+        format!("{MR_UNPRUNED}\nRefugium Wallet needs an unpruned node.")
     );
 }
 

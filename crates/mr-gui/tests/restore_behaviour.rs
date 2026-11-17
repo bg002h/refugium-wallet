@@ -167,12 +167,12 @@ fn restore_screens_render_model() {
     b.invoke_edit_card(SC0.into());
     assert!(has_label(
         &app,
-        "Line 1 is not a card string: a card string begins with mr1."
+        "Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."
     ));
     b.invoke_edit_card(CARD.into());
     assert!(!has_label(
         &app,
-        "Line 1 is not a card string: a card string begins with mr1."
+        "Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."
     ));
     b.invoke_edit_digest("688c".into());
     let digest_text = "A Refugium digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.";
@@ -749,9 +749,9 @@ fn lock_diag_wait_and_cancel_on_step6() {
     press(&app, "Cancel");
     settle(&app);
     let text = format!(
-        "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \
+        "Refugium Wallet did not write its scan record, {}: you cancelled the wait for its lock file. \
          It did not start the scan: without that record, a scan cut short could later count as \
-         finished. Try again when the other Refugium has let go of the lock.",
+         finished. Try again when the other Refugium Wallet has let go of the lock.",
         file.display()
     );
     assert!(common::shows_line(&app, &text), "row E39's cancelled text");
@@ -845,7 +845,7 @@ fn ratify_item_15_lock_holder_gone_text() {
         "who holds it, named process gone"
     );
     let old = format!(
-        "The lock is held by Refugium process {} on this computer ({}), which is no longer \
+        "The lock is held by Refugium Wallet process {} on this computer ({}), which is no longer \
          running.",
         me.pid,
         this_host()

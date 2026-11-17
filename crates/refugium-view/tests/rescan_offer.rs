@@ -550,11 +550,7 @@ fn rescan_ruling_record_path() {
     );
     assert_eq!(
         record_path(ConfigOs::Windows, &env),
-        Some(
-            PathBuf::from("C:\\A")
-                .join("Refugium Wallet")
-                .join("scan-records")
-        )
+        Some(PathBuf::from("C:\\A").join("Refugium").join("scan-records"))
     );
     assert_eq!(record_path(ConfigOs::Unix, &ConfigEnv::default()), None);
 }
@@ -949,7 +945,7 @@ fn rescan_ruling_debug_log_never_counts() {
 /// 2026-10-21 ratification batch).
 fn refusal(file: &Path, reason: &str) -> String {
     format!(
-        "Refugium could not write its scan record, {}: {reason}. It did not start the scan: \
+        "Refugium Wallet could not write its scan record, {}: {reason}. It did not start the scan: \
          without that record, a scan cut short could later count as finished. Free space on that \
          disk, or make that folder writable for your user account, then try again.",
         file.display()
@@ -1517,9 +1513,9 @@ fn wait_lines(file: &Path) -> Vec<String> {
 /// 2026-10-21 ratification batch).
 fn cancelled(file: &Path) -> String {
     format!(
-        "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \
+        "Refugium Wallet did not write its scan record, {}: you cancelled the wait for its lock file. \
          It did not start the scan: without that record, a scan cut short could later count as \
-         finished. Try again when the other Refugium has let go of the lock.",
+         finished. Try again when the other Refugium Wallet has let go of the lock.",
         file.display()
     )
 }
@@ -1827,7 +1823,7 @@ fn config_dir_is_the_scan_records_folder() {
             "Windows",
             ConfigOs::Windows,
             &env,
-            PathBuf::from("C:\\A").join("Refugium Wallet"),
+            PathBuf::from("C:\\A").join("Refugium"),
         ),
     ] {
         assert_eq!(config_dir(os, e), Some(want.clone()), "{case}");

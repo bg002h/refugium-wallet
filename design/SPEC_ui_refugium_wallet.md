@@ -4847,7 +4847,7 @@ kept with the draft for this session (§7's "recorded consents").
   out of view) [D24-E34 (9)]. The kit notes in
   the panel are the only record of the setup this round. In order:
   1. The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark)
-     and "Card minted" (section title role; a title, not a selectable block); under it the
+     and "Refugium minted" (section title role; a title, not a selectable block); under it the
      line "Set <set id>, minted at block <h>." (body role; a selectable block), <h> the
      `height` of the Mint request that gave the shown card (the latest Mint that mr answered
      with a card, whose panel step 4 shows), kept with the card (a later Mint that mr refuses

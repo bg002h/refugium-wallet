@@ -199,7 +199,7 @@ fn regtest_scanning_ends_run() {
         }
         assert_eq!(s6.lines.len(), 1);
         assert!(s6.lines[0].starts_with(
-            "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this run): "
+            "Bitcoin Core is already scanning the chain for this Refugium's wallet (not started by this run): "
         ));
         // After the scan ends, "Check again": Watching with no rescan by
         // itself; Refugium did not run that scan, so it is not on record,

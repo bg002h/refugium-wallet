@@ -356,7 +356,7 @@ fn restore_card_line_mr1() {
     let refusals = m.card_refusals();
     assert_eq!(
         refusals,
-        ["Line 2 is not a card string: a card string begins with mr1."]
+        ["Line 2 is not a Refugium plate string: a Refugium plate string begins with mr1."]
     );
     assert_eq!(refusals[0], restore::card_line_refusal(2));
     // Not echoed: the refusal quotes nothing of the line.
@@ -367,7 +367,7 @@ fn restore_card_line_mr1() {
     assert!(!m.edit_card(SC0));
     assert_eq!(
         m.card_refusals(),
-        ["Line 1 is not a card string: a card string begins with mr1."]
+        ["Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."]
     );
     assert!(m.card_values().is_empty());
     // Either case passes.
@@ -1208,7 +1208,7 @@ fn stop_2_numbers_count_empty_values() {
     let m = model(&format!("\n{CARD}\n\nmk1qq"), &["", "   ", "xyz"], &[]);
     assert_eq!(
         m.card_refusals(),
-        ["Line 4 is not a card string: a card string begins with mr1."]
+        ["Line 4 is not a Refugium plate string: a Refugium plate string begins with mr1."]
     );
     assert_eq!(m.plate_refusal(0), None);
     assert_eq!(m.plate_refusal(1), None);
