@@ -32,9 +32,7 @@ The field was cleared; nothing of it was kept.";
 const BLOCK_TEXT: &str = "This is longer than this field takes: at most 16,384 characters. \
 The field was cleared; nothing of it was kept.";
 /// §4.6.1's seed-rule text, verbatim.
-const SEED_RULE: &str = "This looks like seed words. Refugium never takes cold seeds here. \
-If these are the words of one of your cold seeds, treat that seed as exposed: before any \
-deposit, make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+const SEED_RULE: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
 struct PlatformClipboard;
 
@@ -274,13 +272,13 @@ fn length_rule_restore_card_takes_a_whole_card_and_refuses_past_16384() {
     assert_eq!(string.chars().count(), 119);
     let card = vec![string; 64].join("\n");
     assert_eq!(card.chars().count(), 7_679);
-    assert_eq!(edit(&app, "Card strings", 0, &card), card);
+    assert_eq!(edit(&app, "Refugium plate strings", 0, &card), card);
     assert!(!has_label(&app, BLOCK_TEXT));
-    takes_at_most(&app, "Card strings", 0, 16_384, "q", BLOCK_TEXT);
+    takes_at_most(&app, "Refugium plate strings", 0, 16_384, "q", BLOCK_TEXT);
     // A one-line field of the same step is a Line.
     takes_at_most(
         &app,
-        "Card digest (from your kit notes)",
+        "Refugium digest (in your kit notes: 'card digest')",
         0,
         4_096,
         "0",

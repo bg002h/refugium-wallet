@@ -256,7 +256,7 @@ fn open_create(sc: &ScriptedCore, svc: SaveServices) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app
 }
@@ -343,8 +343,8 @@ fn sl1_open_button() {
     assert_eq!(
         buttons,
         [
-            "Create a setup",
-            "Open a setup from its plates",
+            "Create a Refugium",
+            "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node"
         ]
@@ -1107,7 +1107,7 @@ fn sl3_close_new_item() {
     assert_eq!(items_in(&dir, &path).len(), 1);
     press_id(&app, "StartFlowHeader::header-close");
     assert_eq!(route(&app), Route::Start);
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     app.global::<CreateBridge>()
         .invoke_choose_preset("2of3-heir".into());
     mock_elapsed_time(Duration::from_millis(2000));
@@ -1291,7 +1291,10 @@ fn slp3_gui_failed_delete() {
     assert!(b.get_list_open());
     assert_eq!(list_rows(&app), 2, "the row stays");
     let shown = b.get_list_message().to_string();
-    assert!(shown.starts_with("Refugium could not write "), "{shown:?}");
+    assert!(
+        shown.starts_with("Refugium Wallet could not write "),
+        "{shown:?}"
+    );
     assert!(
         has_label(&app, &shown),
         "the failure is not shown above the list"
@@ -1353,13 +1356,13 @@ fn slp3_gui_list_row_lines() {
 // ---- P4 rows: the Restore draft (SL-10) ------------------------------------------------
 
 const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
-const T15_RESTORE_TEXT: &str = "Close Refugium? Your work in Restore is not saved.";
+const T15_RESTORE_TEXT: &str = "Close Refugium Wallet? Your work in Restore is not saved.";
 const CARD_TEXT: &str = "mr1qrestorecardtext";
 
 /// Restore, opened from the start screen of a window over `dir`'s services.
 fn open_restore(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
     let app = start_window(dir, knobs);
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     assert_eq!(route(&app), Route::Restore);
     app
 }
@@ -1430,7 +1433,7 @@ fn sl4_one_open_item() {
     // A Create draft is the open item: Save on Restore shows T8b and saves nothing.
     let (app, dir, path, _knobs) = saved_window("p4_one_item_create", true);
     press(&app, "Back to start");
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     assert_eq!(route(&app), Route::Restore);
     let rb = app.global::<RestoreBridge>();
     assert!(!has_label(&app, T8B_TEXT), "T8b without Restore input");
@@ -1466,7 +1469,7 @@ fn sl4_one_open_item() {
 fn sl4_other_screen_unsaved() {
     let (app, dir, path, _knobs) = saved_window("p4_other_screen", true);
     press(&app, "Back to start");
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     app.global::<RestoreBridge>()
         .invoke_edit_card(CARD_TEXT.into());
     assert!(has_label(&app, T8B_TEXT), "Restore's save line");
@@ -1506,7 +1509,7 @@ fn sl4_open_refused_restore_input() {
     assert!(has_field(&app, "Open from"), "no Open dialog");
     press(&app, "Go back");
     // Restore input: T33 in its Restore form, no dialog.
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     app.global::<RestoreBridge>()
         .invoke_edit_card(CARD_TEXT.into());
     press(&app, "Back to start");
@@ -1563,7 +1566,7 @@ fn assert_finished_setup(item: &Item) {
     for kind in [4u16, 5, 9] {
         assert!(!text_of(item, kind).is_empty(), "kind {kind} is empty");
     }
-    assert!(text_of(item, KIND_NAME).starts_with("Setup "));
+    assert!(text_of(item, KIND_NAME).starts_with("Refugium "));
 }
 
 #[test]
@@ -1667,7 +1670,7 @@ fn slp5_gui_mint_with_restore_open() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     press(&app, "Back to start");
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     assert_eq!(route(&app), Route::CreateSetup);
     fill_steps_1_and_2(&app);
     reach_mint(&app);
@@ -1719,7 +1722,7 @@ fn slp5_gui_t24_save_on_any_screen() {
     reach_mint(&app);
     press(&app, "Mint");
     press(&app, "Back to start");
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     settle(&app);
     assert_eq!(route(&app), Route::Restore);
     assert!(has_label(&app, texts::T24), "no T24 after the Mint");
@@ -1836,7 +1839,7 @@ fn slp4_gui_restore_finish() {
     let app = app_with(&sc, Some(services(&dir, &knobs, true)));
     shell::start_up_connect(&app);
     settle(&app);
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     let rb = app.global::<RestoreBridge>();
     rb.invoke_edit_card(RCARD.into());
     let i = rb.invoke_add_plate();
@@ -1850,7 +1853,7 @@ fn slp4_gui_restore_finish() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     assert_eq!(items_in(&dir, &path)[0].kind, 2, "a Restore draft first");
-    // Check, then Watch this setup: step 6 at Watching.
+    // Check, then Watch this Refugium: step 6 at Watching.
     assert!(rb.invoke_open_step(5));
     sc.reply(Method::ListWallets, json!([RN]));
     sc.reply(Method::GetWalletInfo, r_usable());
@@ -1861,7 +1864,7 @@ fn slp4_gui_restore_finish() {
     );
     press(&app, "Check");
     settle(&app);
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     settle(&app);
     assert_eq!(rb.get_step(), 6);
     assert!(has_label(&app, "Watching"), "the state Watching");
@@ -1877,13 +1880,13 @@ fn mut_p4_gui_route_change_refreshes_the_save_line() {
     // again shows T8b at once, without an edit.
     let (app, _dir, _path, _knobs) = saved_window("p4_route_line", true);
     press(&app, "Back to start");
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     app.global::<RestoreBridge>()
         .invoke_edit_card(CARD_TEXT.into());
     assert!(has_label(&app, T8B_TEXT), "no T8b on Restore");
     press(&app, "Back to start");
     assert!(!has_label(&app, T8B_TEXT), "T8b left on the start screen");
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     assert!(has_label(&app, T8B_TEXT), "no T8b on re-entering Restore");
 }
 
@@ -1894,7 +1897,7 @@ fn slp4_gui_failed_close_other_screen_save_again() {
     let (app, _dir, path, _knobs) = saved_window("other_save_again", true);
     rename(&app, "Ann1");
     press(&app, "Back to start");
-    press(&app, "Open a setup from its plates");
+    press(&app, "Open a Refugium from its plates");
     app.global::<RestoreBridge>()
         .invoke_edit_card(CARD_TEXT.into());
     let tmp = std::path::PathBuf::from(format!("{}.tmp", path.display()));

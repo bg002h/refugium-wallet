@@ -9,26 +9,22 @@ use refugium_view::field_guard::{self, GuardedText};
 use refugium_view::mr_panel::{CallScreen, CallState, LegendContext, Mark, Panel, Shown};
 
 /// §4.6.1's text, verbatim.
-const SEED_RULE: &str = "This looks like seed words. Refugium never takes cold seeds here. \
-If these are the words of one of your cold seeds, treat that seed as exposed: before any \
-deposit, make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+const SEED_RULE: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 /// §4.1.1 code 1's reason, verbatim.
 const REFUSED: &str = "mr refused: correct what its text names, then try again.";
 /// §4.1.1 code 2's text, verbatim.
-const USAGE: &str = "Refugium built a request that mr refuses as a usage error. This is a bug \
-in Refugium; nothing was saved.";
+const USAGE: &str = "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.";
 
 /// §4.1.1's six legend lines, in the fixed list's order, with the flag each
 /// one is for.
 const LEGEND: [(&str, &str); 6] = [
     ("--keys", "`--keys` is the field Plates and key records."),
     ("--seat-check", "`--seat-check` is the field Seat checks."),
-    ("--digest", "`--digest` is the field Card digest."),
+    ("--digest", "`--digest` is the field Refugium digest."),
     ("--set-id", "`--set-id`: this version does not ask for it."),
     (
         "--seeds",
-        "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
-         plate or key record instead.",
+        "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate or key record instead.",
     ),
     (
         "mr repair",
@@ -262,9 +258,7 @@ fn legend_lines_only_for_flags_present() {
 
 #[test]
 fn legend_minted_seeds_variant() {
-    let minted = "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
-seed on their own offline computer. Refugium does not run it and cannot (D13). It must pass \
-before the first deposit.";
+    let minted = "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit.";
     let keys = "`--keys` (in the kit notes): the mk1 plates or key records each holder gives \
 `mr` at their own kit.";
     let p = Panel::new("mr verify MR1 --seeds 0=... --keys @1=mk1...\n", "", "");
@@ -289,8 +283,7 @@ fn legend_create_lines() {
             "`--seat-check`: Create does not ask for it.",
             "`--digest`: Create does not ask for it.",
             "`--set-id`: this version does not ask for it.",
-            "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
-             plate or key record instead.",
+            "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate or key record instead.",
             "`mr repair`: not part of this version: re-read the string from the steel and type \
              it again.",
         ],
@@ -318,11 +311,9 @@ fn legend_minted_lines() {
              at their own kit.",
             "`--seat-check` (in the kit notes): the seat-check values each holder's kit notes \
              give.",
-            "`--digest` (in the kit notes): this card's digest, shown above as Card digest.",
-            "`--set-id` (in the kit notes): this card's set id, shown above as Set id.",
-            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed \
-             on their own offline computer. Refugium does not run it and cannot (D13). It must \
-             pass before the first deposit.",
+            "`--digest` (in the kit notes): this Refugium's digest, shown above as Refugium digest.",
+            "`--set-id` (in the kit notes): this Refugium's set id, shown above as Set id.",
+            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit.",
             "`mr repair`: not part of this version: re-read the string from the steel and type \
              it again.",
         ],
@@ -335,8 +326,7 @@ fn legend_minted_lines() {
             LEGEND[1].1,
             LEGEND[2].1,
             LEGEND[3].1,
-            "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
-             plate instead.",
+            "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.",
             LEGEND[5].1,
         ],
         "Restore's lines unchanged"
@@ -346,8 +336,7 @@ fn legend_minted_lines() {
 #[test]
 fn legend_restore_variants() {
     let keys = "`--keys` is the field Plates.";
-    let seeds = "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's \
-mk1 plate instead.";
+    let seeds = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";
     let p = Panel::new(
         "",
         "",

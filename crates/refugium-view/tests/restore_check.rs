@@ -73,17 +73,12 @@ const FOREIGN1: &str = "mk1qpt3f2pqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygrqyqsqyqg
 /// Seat @0's key record (API spec §8.2's `REC0` without its `@0=` label).
 const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 
-const CHECK_LINE: &str =
-    "mr is checking this setup. Restore's card, plates and seat checks can change when it ends.";
-const CHECKED: &str = "mr checked the card, the plates and every seat.";
-const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's key \
-to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive \
-can refuse to give an address until the seat checks are added. Before anyone \
-deposits, add the seat checks from your kit notes (step 4) and check again.";
-const NOTHING: &str = "mr found nothing to watch for this card and these keys.";
+const CHECK_LINE: &str = "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+const CHECKED: &str = "mr checked the Refugium plate, the key plates and every seat.";
+const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+const NOTHING: &str = "mr found nothing to watch for this Refugium and these keys.";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Plates.";
-const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 plate \
-     instead.";
+const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";
 
 fn waits(state: &str) -> String {
     format!("Check waits for a synced node (Node: {state}).")
@@ -355,13 +350,13 @@ fn panel_text(p: &restore::CallPanel) -> String {
 
 #[test]
 fn restore_card_line_mr1() {
-    // A card line followed by an mk1 plate's string pasted into Card strings.
+    // A card line followed by an mk1 plate's string pasted into Refugium plate strings.
     let mut m = RestoreModel::new();
     assert!(!m.edit_card(&format!("{CARD}\n{}", PLATE0.split(' ').next().unwrap())));
     let refusals = m.card_refusals();
     assert_eq!(
         refusals,
-        ["Line 2 is not a card string: a card string begins with mr1."]
+        ["Line 2 is not a Refugium plate string: a Refugium plate string begins with mr1."]
     );
     assert_eq!(refusals[0], restore::card_line_refusal(2));
     // Not echoed: the refusal quotes nothing of the line.
@@ -372,7 +367,7 @@ fn restore_card_line_mr1() {
     assert!(!m.edit_card(SC0));
     assert_eq!(
         m.card_refusals(),
-        ["Line 1 is not a card string: a card string begins with mr1."]
+        ["Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."]
     );
     assert!(m.card_values().is_empty());
     // Either case passes.
@@ -453,8 +448,7 @@ fn restore_blank_lines() {
 
 #[test]
 fn restore_digest_field() {
-    const TEXT: &str = "A card digest is 16 characters, 0 to 9 and a to f, as your kit notes \
-                        print it after 'card digest'.";
+    const TEXT: &str = "A Refugium digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.";
     assert_eq!(restore::DIGEST_REFUSAL, TEXT);
     let mut m = RestoreModel::new();
     for ok in [
@@ -742,7 +736,7 @@ fn check_s5_1_checked() {
     assert_eq!(verify_last_line(&m, &node), "verify: passed");
     let w = m.watch_gate(&node);
     assert!(w.enabled, "{:?}", w.reason);
-    assert_eq!(restore::WATCH_LABEL, "Watch this setup");
+    assert_eq!(restore::WATCH_LABEL, "Watch this Refugium");
 }
 
 #[test]
@@ -885,7 +879,7 @@ fn check_set_id_and_digest_lines() {
     let s = m.step5(&node);
     assert_eq!(s.state, Step5State::Checked);
     assert_eq!(restore::SET_ID_LABEL, "Set id");
-    assert_eq!(restore::CARD_DIGEST_LABEL, "Card digest");
+    assert_eq!(restore::CARD_DIGEST_LABEL, "Refugium digest");
     assert_eq!(s.set_id.as_deref(), Some(SET_ID));
     assert_eq!(
         s.card_digest.as_deref(),
@@ -1214,7 +1208,7 @@ fn stop_2_numbers_count_empty_values() {
     let m = model(&format!("\n{CARD}\n\nmk1qq"), &["", "   ", "xyz"], &[]);
     assert_eq!(
         m.card_refusals(),
-        ["Line 4 is not a card string: a card string begins with mr1."]
+        ["Line 4 is not a Refugium plate string: a Refugium plate string begins with mr1."]
     );
     assert_eq!(m.plate_refusal(0), None);
     assert_eq!(m.plate_refusal(1), None);
@@ -1249,7 +1243,7 @@ fn stop_3_refused_line_stays_typed() {
 /// STOP 3(ii) (A, ratified; the missing card's text is ratification batch
 /// item 29, erratum D24-E11): Check is disabled while a value of steps 2 to
 /// 4 is refused, with the first refusal's text in the steps' order, and
-/// with "Check waits for the card: type or paste its strings at step 2."
+/// with "Check waits for the Refugium plate: type or paste its strings at step 2."
 /// while no card line is given; nothing is sent.
 #[test]
 fn stop_3_check_disabled_while_refused() {
@@ -1289,7 +1283,10 @@ fn stop_3_check_disabled_while_refused() {
             " \n".to_owned(),
             vec![&p0, &p1],
             vec![SC0, SC1],
-            Some("Check waits for the card: type or paste its strings at step 2.".to_owned()),
+            Some(
+                "Check waits for the Refugium plate: type or paste its strings at step 2."
+                    .to_owned(),
+            ),
         ),
     ];
     for (i, (card, plates, seat_checks, reason)) in cases.into_iter().enumerate() {

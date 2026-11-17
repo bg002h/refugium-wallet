@@ -126,7 +126,7 @@ fn open_restore(sc: &ScriptedCore) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::Restore);
     app
 }
@@ -142,7 +142,7 @@ fn restore_screens_render_model() {
     let labels: Vec<String> = common::dump(&app).into_iter().map(|n| n.label).collect();
     for (n, t) in [
         "Node",
-        "Card",
+        "Refugium plate",
         "Plates",
         "Seat checks",
         "Check",
@@ -159,21 +159,23 @@ fn restore_screens_render_model() {
     }
 
     // Step 2: the two fields, a card line refusal and the digest's.
-    assert!(has_label(&app, "Card strings"));
-    assert!(has_label(&app, "Card digest (from your kit notes)"));
+    assert!(has_label(&app, "Refugium plate strings"));
+    assert!(has_label(
+        &app,
+        "Refugium digest (in your kit notes: 'card digest')"
+    ));
     b.invoke_edit_card(SC0.into());
     assert!(has_label(
         &app,
-        "Line 1 is not a card string: a card string begins with mr1."
+        "Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."
     ));
     b.invoke_edit_card(CARD.into());
     assert!(!has_label(
         &app,
-        "Line 1 is not a card string: a card string begins with mr1."
+        "Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."
     ));
     b.invoke_edit_digest("688c".into());
-    let digest_text = "A card digest is 16 characters, 0 to 9 and a to f, as your kit notes \
-                       print it after 'card digest'.";
+    let digest_text = "A Refugium digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.";
     assert!(has_label(&app, digest_text));
     b.invoke_edit_digest(DIGEST.into());
     assert!(!has_label(&app, digest_text));
@@ -211,16 +213,16 @@ fn restore_screens_render_model() {
     assert!(b.get_step4_continue());
 
     // Step 5: Check, then Checked with its text, the two lines and panels,
-    // and "Watch this setup" enabled.
+    // and "Watch this Refugium" enabled.
     assert!(b.invoke_open_step(5));
     assert!(b.get_check_enabled(), "{}", b.get_check_reason());
     press(&app, "Check");
     settle(&app);
     for t in [
-        "mr checked the card, the plates and every seat.",
+        "mr checked the Refugium plate, the key plates and every seat.",
         "Set id",
         SET_ID,
-        "Card digest",
+        "Refugium digest",
         DIGEST,
         "What mr printed",
         "card digest: matches",
@@ -233,7 +235,7 @@ fn restore_screens_render_model() {
         2,
         "verify's, export's"
     );
-    let watch = by_role(&app, AccessibleRole::Button, "Watch this setup").unwrap();
+    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium").unwrap();
     assert!(watch.accessible_enabled().unwrap_or(false));
     assert!(b.get_watch_enabled());
 
@@ -246,8 +248,7 @@ fn restore_screens_render_model() {
 // ---- D23-5: step 6 --------------------------------------------------------------
 
 const N: &str = "watch-2137a84b";
-const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, \
-balance and transaction of this setup, unencrypted.";
+const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
 
 /// The restore set typed into steps 2 to 4.
 fn fill_restore_set(b: &RestoreBridge) {
@@ -300,7 +301,7 @@ fn restore_rail_six_steps() {
     assert_eq!(b.get_step(), 2, "step 1 skipped while Synced");
     let titles = [
         "Node",
-        "Card",
+        "Refugium plate",
         "Plates",
         "Seat checks",
         "Check",
@@ -321,20 +322,20 @@ fn restore_rail_six_steps() {
             assert!(b.invoke_open_step(2));
         }
     }
-    // Step 6 before any Check: "Watch this setup", disabled.
+    // Step 6 before any Check: "Watch this Refugium", disabled.
     assert!(b.invoke_open_step(6));
-    let w = by_role(&app, AccessibleRole::Button, "Watch this setup").unwrap();
+    let w = by_role(&app, AccessibleRole::Button, "Watch this Refugium").unwrap();
     assert!(!w.accessible_enabled().unwrap_or(true));
 
-    // Check, then "Watch this setup": step 6 renders the model's texts.
+    // Check, then "Watch this Refugium": step 6 renders the model's texts.
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
     press(&app, "Check");
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
-    assert_eq!(b.get_step(), 6, "Watch this setup opens step 6");
+    assert_eq!(b.get_step(), 6, "Watch this Refugium opens step 6");
     assert!(has_label(&app, WALLET_FILE), "the wallet-file screen");
     assert!(by_role(&app, AccessibleRole::Button, "Create the wallet").is_some());
     assert!(by_role(&app, AccessibleRole::Button, "Back").is_some());
@@ -474,7 +475,7 @@ fn elapsed_display_redraw_no_call() {
         app.show().unwrap();
         shell::start_up_connect(&app);
         pump_until(&app, "the start-up Connect", idle);
-        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
         let b = app.global::<RestoreBridge>();
         fill_restore_set(&b);
         assert!(b.invoke_open_step(5));
@@ -482,7 +483,7 @@ fn elapsed_display_redraw_no_call() {
         pump_until(&app, "the Check", |a| {
             idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
         });
-        press(&app, "Watch this setup");
+        press(&app, "Watch this Refugium");
         assert!(b.invoke_open_step(6));
         if case.contains("5c") {
             pump_until(&app, &format!("{case}: the offer"), |a| {
@@ -497,7 +498,7 @@ fn elapsed_display_redraw_no_call() {
         assert!(
             has_label(
                 &app,
-                "Core is scanning; this can take hours; keep Refugium open."
+                "Core is scanning; this can take hours; keep Refugium Wallet open."
             ),
             "{case}"
         );
@@ -569,16 +570,10 @@ fn restore_set_descriptors() -> Vec<serde_json::Value> {
 
 /// UI §12.1 item 5a: the rescan offer (wording ratified, Brian 2026-10-21
 /// ratification batch).
-const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
-this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts and \
-addresses can miss payments. A rescan scans the whole chain again: hours without \
-`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
-without one.";
+const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
 /// UI §12.2 "The offer note" (wording ratified, Brian 2026-10-21
 /// ratification batch).
-const NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
-this setup's wallet in this session or the last 24 hours, so these amounts and addresses can \
-miss payments. Restore, step 6, offers a rescan.";
+const NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
 
 /// Items 2 to 5 on a loaded N holding every exported descriptor.
 fn script_all_present(sc: &ScriptedCore) {
@@ -608,7 +603,7 @@ fn offered_window(sc: &ScriptedCore) -> AppWindow {
     press(&app, "Check");
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     settle(&app);
     assert_eq!(b.get_step(), 6);
     assert!(has_label(&app, "Watching"), "the state Watching");
@@ -667,7 +662,7 @@ fn rescan_ruling_offer_on_step6() {
 // ---- PR D, lock diagnostics (UI erratum D24-E10, ratified, Brian 2026-10-21
 // ratification batch) ------------------------------------------------------------
 
-/// Erratum D24-E10 on the window: "Watch this setup" while another Refugium
+/// Erratum D24-E10 on the window: "Watch this Refugium" while another Refugium
 /// holds the scan record's lock shows, after the wait, who holds it and a
 /// Cancel button; Cancel refuses the import (row E39) with the cancelled
 /// text and Retry, and nothing is imported.
@@ -716,26 +711,25 @@ fn lock_diag_wait_and_cancel_on_step6() {
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
     press(&app, "Check");
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     settle_until(&app, |a| {
         by_role(a, AccessibleRole::Button, "Cancel").is_some()
     });
     let me = Holder::this_process();
     let lead = format!(
-        "Another Refugium is writing its scan record, so this one is waiting for its lock file, \
-         {}.",
+        "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
         lock.display()
     );
     assert!(common::shows_line(&app, &lead), "the wait's lead");
     let holder = format!(
-        "The lock is held by Refugium process {} on this computer ({}), which is still running.",
+        "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
         me.pid,
         this_host()
     );
@@ -755,9 +749,9 @@ fn lock_diag_wait_and_cancel_on_step6() {
     press(&app, "Cancel");
     settle(&app);
     let text = format!(
-        "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \
+        "Refugium Wallet did not write its scan record, {}: you cancelled the wait for its lock file. \
          It did not start the scan: without that record, a scan cut short could later count as \
-         finished. Try again when the other Refugium has let go of the lock.",
+         finished. Try again when the other Refugium Wallet has let go of the lock.",
         file.display()
     );
     assert!(common::shows_line(&app, &text), "row E39's cancelled text");
@@ -830,20 +824,19 @@ fn ratify_item_15_lock_holder_gone_text() {
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
     press(&app, "Check");
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     settle_until(&app, |a| {
         by_role(a, AccessibleRole::Button, "Cancel").is_some()
     });
     let holder = format!(
-        "The lock file names Refugium process {} on this computer ({}), which is no longer \
-         running, so another process holds the lock now.",
+        "The lock file names Refugium Wallet process {} on this computer ({}), which is no longer running, so another process holds the lock now.",
         me.pid,
         this_host()
     );
@@ -852,7 +845,7 @@ fn ratify_item_15_lock_holder_gone_text() {
         "who holds it, named process gone"
     );
     let old = format!(
-        "The lock is held by Refugium process {} on this computer ({}), which is no longer \
+        "The lock is held by Refugium Wallet process {} on this computer ({}), which is no longer \
          running.",
         me.pid,
         this_host()
@@ -867,7 +860,7 @@ fn ratify_item_15_lock_holder_gone_text() {
 /// step 5's Check is disabled and says why, beside and under it.
 #[test]
 fn ratify_item_29_check_waits_for_card() {
-    const WAITS: &str = "Check waits for the card: type or paste its strings at step 2.";
+    const WAITS: &str = "Check waits for the Refugium plate: type or paste its strings at step 2.";
     let sc = script();
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
@@ -888,10 +881,7 @@ fn ratify_item_29_check_waits_for_card() {
 /// an address until the seat checks are added.
 #[test]
 fn ratify_item_36_not_tied_warns_receive() {
-    const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's \
-key to this wallet: the last line of the first panel below says which and why. You can watch \
-this setup, but Receive can refuse to give an address until the seat checks are added. Before \
-anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
     let sc = script();
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();

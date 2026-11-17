@@ -107,7 +107,7 @@ fn open_create(sc: &ScriptedCore) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app
 }
@@ -318,7 +318,12 @@ fn create_screens_render_model() {
     assert!(b.get_minted());
     press(&app, "Show details");
     settle(&app);
-    for t in ["Set id", "Card digest", "Card", "What mr printed"] {
+    for t in [
+        "Set id",
+        "Refugium digest",
+        "Refugium plate",
+        "What mr printed",
+    ] {
         assert!(common::shows_line(&app, t), "{t}");
     }
     assert!(common::shows_line(&app, "881b843e8775d317"));
@@ -394,8 +399,11 @@ fn node_screen_gated_during_mint() {
     assert!(!nb.get_connecting());
     app.global::<ShellBridge>().invoke_navigate(Route::Node);
     assert_eq!(route(&app), Route::Node);
-    assert_eq!(nb.get_job_line(), "Refugium is minting the card.");
-    assert!(has_label(&app, "Refugium is minting the card."));
+    assert_eq!(
+        nb.get_job_line(),
+        "Refugium Wallet is minting the Refugium."
+    );
+    assert!(has_label(&app, "Refugium Wallet is minting the Refugium."));
     for field in ["Port", "Cookie file"] {
         let f = by_role(&app, AccessibleRole::TextInput, field).unwrap();
         assert_eq!(f.accessible_enabled(), Some(false), "{field}");
@@ -406,7 +414,7 @@ fn node_screen_gated_during_mint() {
     go.send(()).unwrap();
     settle(&app);
     assert!(!nb.get_job_running());
-    assert!(!has_label(&app, "Refugium is minting the card."));
+    assert!(!has_label(&app, "Refugium Wallet is minting the Refugium."));
     let f = by_role(&app, AccessibleRole::TextInput, "Port").unwrap();
     assert_eq!(f.accessible_enabled(), Some(true));
     assert!(b.get_minted());
@@ -418,7 +426,7 @@ fn node_screen_gated_during_mint() {
 /// card is shown when it ends.
 #[test]
 fn stop_8_inputs_disabled_during_mint() {
-    const MINT_LINE: &str = "Refugium is minting the card.";
+    const MINT_LINE: &str = "Refugium Wallet is minting the Refugium.";
     let sc = ScriptedCore::new().synced(now());
     let go = sc.hold();
     sc.reply(
@@ -543,7 +551,7 @@ fn fold_r1_i3_path_line_once_synced() {
         let app = app_with(&sc);
         let nb = app.global::<NodeBridge>();
         assert_eq!(nb.get_state_name(), "Not connected", "{case}");
-        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
         assert_eq!(route(&app), Route::CreateSetup, "{case}");
         fill_steps_1_and_2(&app);
         let b = app.global::<CreateBridge>();
@@ -595,11 +603,11 @@ const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD
 
 /// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
 /// a card minted under it keeps the card, and "Save as text file…" is
-/// disabled with "Tick the consent again to save this card." beside and
+/// disabled with "Tick the consent again to save this Refugium." beside and
 /// under it; the re-tick enables it again with no Core call.
 #[test]
 fn stop_2_save_waits_on_screen() {
-    const WAITS: &str = "Tick the consent again to save this card.";
+    const WAITS: &str = "Tick the consent again to save this Refugium.";
     let sc = script();
     // The tick's Mint job reads the tip too.
     sc.reply(
@@ -688,11 +696,11 @@ fn stop_2_save_waits_on_screen() {
 /// drops the consent a Minted card was minted under, Guided (which shows no
 /// consent tick) disables "Save as text file…" with "Switch to Advanced and
 /// tick the consent again to save this card."; back in Advanced, with the
-/// tick shown, the text is "Tick the consent again to save this card.".
+/// tick shown, the text is "Tick the consent again to save this Refugium.".
 #[test]
 fn ratify_item_34_guided_consent_text() {
-    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this card.";
-    const ADVANCED: &str = "Tick the consent again to save this card.";
+    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this Refugium.";
+    const ADVANCED: &str = "Tick the consent again to save this Refugium.";
     let sc = script();
     // The tick's Mint job reads the tip too.
     sc.reply(
@@ -777,12 +785,12 @@ fn ratify_item_34_guided_consent_text() {
 /// Ratification batch item 34, STOP 2 ruling (Brian 2026-10-21): the save
 /// dialog's own wait text (`SaveResult::Waits`), when "Save" is pressed in
 /// the dialog after the consent dropped, is the Guided text in Guided and
-/// "Tick the consent again to save this card." in Advanced; nothing is
+/// "Tick the consent again to save this Refugium." in Advanced; nothing is
 /// written.
 #[test]
 fn ratify_item_34_save_dialog_waits_guided_text() {
-    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this card.";
-    const ADVANCED: &str = "Tick the consent again to save this card.";
+    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this Refugium.";
+    const ADVANCED: &str = "Tick the consent again to save this Refugium.";
     let sc = script();
     // The tick's Mint job reads the tip too.
     sc.reply(
@@ -1416,7 +1424,7 @@ fn create_step2_page_order() {
         ("title", first("PageTitle")),
         ("intro", first("PageIntro")),
         ("the notice", top_of_text(&app, notice)),
-        ("the glance", top_of_text(&app, "Your setup at a glance")),
+        ("the glance", top_of_text(&app, "Your Refugium at a glance")),
         ("the people", top_of_text(&app, create::PEOPLE_INSTRUCTION)),
         ("the letter help", top_of_text(&app, create::LETTER_HELP)),
         ("Show the letter table", show),
@@ -1505,7 +1513,7 @@ fn create_step2_glance_on_screen() {
         .into_iter()
         .filter(|t| within(t.rect, area))
         .collect();
-    match items.iter().find(|t| t.text == "Your setup at a glance") {
+    match items.iter().find(|t| t.text == "Your Refugium at a glance") {
         Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
         other => failures.push(format!("the title: {other:?}")),
     }
@@ -1553,7 +1561,11 @@ fn create_step2_glance_on_screen() {
     if items.iter().any(|t| t.input) {
         failures.push("a text input in the card".to_owned());
     }
-    let copy = by_role(&app, AccessibleRole::Button, "Copy Your setup at a glance");
+    let copy = by_role(
+        &app,
+        AccessibleRole::Button,
+        "Copy Your Refugium at a glance",
+    );
     match copy {
         Some(c) if within(rect(&c), area) => {
             c.invoke_accessible_default_action();
@@ -1686,7 +1698,7 @@ fn create_step2_rows_on_screen() {
     };
     let exec_line =
         refugium_view::wizard::texts::fill(create::EXECUTOR_LINE, &[("<that row's title>", "Eve")]);
-    if !shows(&app, "How this heir's card is kept") {
+    if !shows(&app, "How this heir's Refugium plate is kept") {
         failures.push("no mode label on Ben's card".to_owned());
     }
     if modes(&app)
@@ -1765,7 +1777,7 @@ fn create_step2_letter_table_disclosure() {
             .all(|t| t.family.as_deref() == Some("IBM Plex Mono"))
     );
     press(&app, "Back to start");
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert!(b.invoke_open_step(2));
     settle(&app);
     assert!(
@@ -2364,7 +2376,7 @@ fn create_step1_details_on_screen() {
     };
     let ys = shown(&app, &guided, &mut failures);
     if guided[3]
-        != "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as Refugium writes it, \
+        != "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as Refugium Wallet writes it, \
             rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block it is \
             409.6 days."
     {
@@ -2653,8 +2665,8 @@ fn create_step4_summary_on_screen() {
         }
     }
     for t in [
-        "Ben's card: sealed in a bag in their kit",
-        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: 2 kits.",
+        "Ben's Refugium plate: sealed in a bag in their kit",
+        "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: 2 kits.",
     ] {
         if find(t).is_none() {
             failures.push(format!("{t:?} not in the card"));
@@ -2725,7 +2737,7 @@ fn create_step4_order_on_screen() {
     settle(&app);
     assert!(b.get_has_shown(), "no refusal");
     let mut failures = Vec::new();
-    let lead = "mr refused to mint this card. Owner, Heir: the key record is not at the seat's \
+    let lead = "mr refused to mint this Refugium. Owner, Heir: the key record is not at the seat's \
                 path. Export each again from its seed's hardware wallet, at the path step 3 shows \
                 for its seat, and paste it there.";
     let reason = "Correct it at step 3, then press Mint again.";
@@ -2854,7 +2866,7 @@ fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWin
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset(menu::BMO_CARD.into());
     let mut m = create::CreateModel::new();
@@ -2981,7 +2993,7 @@ fn app_with_handle(sc: &ScriptedCore) -> (AppWindow, mr_gui::create_round::Creat
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     (app, create)
 }
 
@@ -3124,7 +3136,7 @@ fn pm_step2_multi_role_on_screen() {
     assert!(b.invoke_open_step(2));
     settle(&app);
     let card = rect(&of_type(&app, "PersonCard")[0]);
-    let pt1 = "This setup has no keys for co-signers.";
+    let pt1 = "This Refugium has no keys for co-signers.";
     let cosigner = roles_in(&app, AccessibleRole::Checkbox, card)
         .into_iter()
         .find(|t| t.accessible_label().as_deref() == Some("Co-signer"))

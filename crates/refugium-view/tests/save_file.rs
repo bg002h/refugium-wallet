@@ -510,7 +510,7 @@ fn sl1_lock_second_window() {
     assert_eq!(seam::kdf_calls(), 0, "T11 comes before any key derivation");
     assert_eq!(
         texts::T11,
-        "This file is already open in another mr-gui window. Close it there first."
+        "This file is already open in another Refugium Wallet window. Close it there first."
     );
     first.close();
     assert!(OpenFile::open(&svc, &path, pw("pw")).is_ok());
@@ -602,7 +602,7 @@ fn sl1_wrong_password() {
     }
     assert_eq!(
         texts::T13,
-        "Wrong password, or this is not a readable mr-gui save file."
+        "Wrong password, or this is not a readable Refugium Wallet save file."
     );
     // A truncated file and a random file give the same failure.
     let bytes = fs::read(&path).unwrap();
@@ -2680,7 +2680,7 @@ fn slp1_folder_creation() {
     let (d, ok) = first_save_expect_fail(&svc, &mut session, &path);
     assert!(!ok);
     let msg = d.message().unwrap().to_owned();
-    assert!(msg.starts_with("Refugium could not write "), "{msg}");
+    assert!(msg.starts_with("Refugium Wallet could not write "), "{msg}");
     assert!(msg.contains(&shown(&path)), "{msg}");
     assert!(!other.exists(), "no folder created");
     assert!(!session.is_open());
@@ -2847,7 +2847,7 @@ fn slp1_save_line_states() {
     let job = session.begin_save(vec![3; 3]).unwrap();
     session.finish_save(job.run());
     assert!(
-        matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium could not write "))
+        matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium Wallet could not write "))
     );
     ops.fail_at(None);
     let job = session.begin_save(vec![4; 3]).unwrap();
@@ -4980,7 +4980,7 @@ fn slp3_item_names() {
     );
     assert_eq!(
         items::setup_name("0123456789abcdef"),
-        "Setup 01234567",
+        "Refugium 01234567",
         "the first 8 characters of the set id"
     );
     let dir = scratch("p3-names");
@@ -5511,7 +5511,7 @@ fn save_due(session: &mut SaveSession, create: &CreateModel, restore: &RestoreMo
 }
 
 const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
-const T15_RESTORE_TEXT: &str = "Close Refugium? Your work in Restore is not saved.";
+const T15_RESTORE_TEXT: &str = "Close Refugium Wallet? Your work in Restore is not saved.";
 
 /// A file at `path` whose one item is `m`'s Restore draft turned into a finished setup at
 /// Watching; returns the model that was watched.
@@ -5728,7 +5728,7 @@ fn sl4_finished_setup_name() {
     let path = dir.join("n.dat");
     let _m = finished_by_restore(&svc, &path);
     let items = peek(&svc, &path);
-    assert_eq!(item_name(&items[0]), "Setup 2137a84b");
+    assert_eq!(item_name(&items[0]), "Refugium 2137a84b");
     assert_eq!(&watch_support::SET_ID[..8], "2137a84b");
 }
 
@@ -5914,7 +5914,7 @@ fn sl4_no_delete_finished() {
                 Some("Owner and heir, started 2026-11-07"),
             ),
             r_item(2, 1_700_000_000, &r, Some("Restore, started 2026-10-01")),
-            setup_item(3, 1_700_000_000, &r, Some("Setup 2137a84b")),
+            setup_item(3, 1_700_000_000, &r, Some("Refugium 2137a84b")),
         ],
     );
     let (mut session, mut create, mut restore) =
@@ -5940,8 +5940,8 @@ fn sl4_no_delete_finished() {
         },
         ItemRow {
             id: [3; 16],
-            name: "Setup 2137a84b".to_owned(),
-            kind: "Finished setup",
+            name: "Refugium 2137a84b".to_owned(),
+            kind: "Finished Refugium",
             step: None,
             last_saved: "Last saved 2023-11-14 22:13".to_owned(),
             deletable: false,
@@ -6324,7 +6324,7 @@ fn sl5_create_finished_setup_name() {
         let set_id = m.minted().unwrap().set_id.clone();
         assert_eq!(
             item_name(&items[0]),
-            format!("Setup {}", &set_id[..8]),
+            format!("Refugium {}", &set_id[..8]),
             "{label}"
         );
         assert_eq!(recs_of(&items[0], 3).len(), 1, "one name record, {label}");
@@ -6618,7 +6618,7 @@ fn mut_p5_close_question_restore_work_and_card() {
     // open file holds Create's work.
     assert_eq!(
         texts::T16_RESTORE,
-        "Close Refugium? Your work in Restore is not saved, and the card is not saved anywhere."
+        "Close Refugium Wallet? Your work in Restore is not saved, and the Refugium is not saved anywhere."
     );
     let dir = scratch("mut-p5-t16-restore");
     let svc = std_p1b(&dir);
@@ -6660,7 +6660,7 @@ fn mut_p5_press_save_create_picks_the_work() {
     let items = peek(&svc, &dir.join("b.dat"));
     assert_eq!((items.len(), items[0].kind), (1, 3));
     let set_id = m.minted().unwrap().set_id.clone();
-    assert_eq!(item_name(&items[0]), format!("Setup {}", &set_id[..8]));
+    assert_eq!(item_name(&items[0]), format!("Refugium {}", &set_id[..8]));
     assert_eq!(one_text(&items[0], 9), m.save_text().unwrap());
 }
 

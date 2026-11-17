@@ -196,8 +196,7 @@ screen:
 1. The field "Save to" (the path, §SL-3), then the fields "Password" and "Password again",
    masked, each exposed to assistive technology as its label and ", hidden" without its
    value (SPEC_ui §10.1).
-2. Under the password fields, T3 "Forgetting this password loses the work saved in this
-   file, never funds: your plates restore every setup." (SPEC_ui §10.3's
+2. Under the password fields, T3 "Forgetting this password loses the work saved in this file, never funds: your plates restore every Refugium." (SPEC_ui §10.3's
    passphrase text without its spending-wallet sentence; this round has no spending
    wallet).
 3. Buttons "Save" (primary) and "Go back". "Save" is disabled while "Save to" names no file
@@ -210,8 +209,7 @@ Pressing the dialog's "Save" checks, in this order, and stops at the first that 
    both fields." in the dialog's message line; both password fields are cleared (walk step
    2 (b)); the path stays.
 2. The name ends with `.tmp` or `.lock`, or the path is in the app-data folder and its name
-   is `last-save-path` or `cookie-paths` or `scan-records` or begins `scan-records.` (names compared without case; the path's folder and the app-data folder compared after resolving `.`, `..` and symbolic links where they exist; on Windows a name's trailing dots and spaces are dropped first): T6b "Refugium uses that
-   name for its own files. Choose another name." Nothing is written.
+   is `last-save-path` or `cookie-paths` or `scan-records` or begins `scan-records.` (names compared without case; the path's folder and the app-data folder compared after resolving `.`, `..` and symbolic links where they exist; on Windows a name's trailing dots and spaces are dropped first): T6b "Refugium Wallet uses that name for its own files. Choose another name." Nothing is written.
 3. A file exists at the path: T6 "That file exists: open it, or choose another name" (walk
    step 2, at coordinator/journeys/walk-save-load-2026-11-07.md:L30 "That file exists: open it, or choose another name"); nothing is written, and both
    password fields keep their text.
@@ -261,12 +259,10 @@ entry (at coordinator/journeys/walk-save-load-2026-11-07.md:L38 "one password en
 
 Pressing "Open" checks, in this order:
 1. No file at the path: T10 "There is no file at <path>." Nothing else changes.
-2. The lock is held by another window: T11 "This file is already open in another mr-gui
-   window. Close it there first." (walk step 7, at coordinator/journeys/walk-save-load-2026-11-07.md:L71-L72 "This file is already open in another mr-gui window. Close it there").
+2. The lock is held by another window: T11 "This file is already open in another Refugium Wallet window. Close it there first." (walk step 7, at coordinator/journeys/walk-save-load-2026-11-07.md:L71-L72 "This file is already open in another mr-gui window. Close it there").
    The lock is checked before the key derivation, so this costs no wait.
 3. Otherwise the dialog shows T12 "Opening…" with its buttons disabled and opens the file
-   (§SL-2). On the one failure of §SL-2 "Opening": T13 "Wrong password, or this is not a
-   readable mr-gui save file." (walk step 3 (b), at coordinator/journeys/walk-save-load-2026-11-07.md:L47 "Wrong password, or this is not a readable mr-gui save file."),
+   (§SL-2). On the one failure of §SL-2 "Opening": T13 "Wrong password, or this is not a readable Refugium Wallet save file." (walk step 3 (b), at coordinator/journeys/walk-save-load-2026-11-07.md:L47 "Wrong password, or this is not a readable mr-gui save file."),
    the password field is cleared, the lock is released, and the holder may try again
    without limit (at coordinator/journeys/walk-save-load-2026-11-07.md:L43-L44 "field cleared; unlimited").
    A read error that is not that failure (permission denied, say) shows §SL-7's read text.
@@ -287,13 +283,11 @@ save line reads T2.
 Create draft. "Create a setup" while a file is open returns to that Create, as today.
 
 **The close question.** Closing Refugium asks the close question when work would be lost:
-- Create has input and no file is open, or the open file's last save failed: T15 "Close
-  Refugium? Your work in Create is not saved." (walk step 1 (i), at
+- Create has input and no file is open, or the open file's last save failed: T15 "Close Refugium Wallet? Your work in Create is not saved." (walk step 1 (i), at
   coordinator/journeys/walk-save-load-2026-11-07.md:L12-L13 "please help me to not").
 - A Minted card is not saved as a text file (SPEC_ui §8.3's existing case): today's text,
   "Close Refugium? The card is not saved anywhere." (at crates/refugium-view/src/create/texts.rs:L222 "Close Refugium? The card is not saved anywhere.").
-- Both: T16 "Close Refugium? Your work in Create is not saved, and the card is not saved
-  anywhere."
+- Both: T16 "Close Refugium Wallet? Your work in Create is not saved, and the Refugium is not saved anywhere."
 
 The buttons are "Save" (primary and *default*: it has the focus when the question shows), "Close without saving" (amber, the old "Close") and "Go back", in that order (SL-E36). "Save" runs the Save flow of §SL-5's question (with no file open the Save dialog; with a file open the due save and the other screen's input as a new item), then the window closes; when the Save dialog is cancelled or a save fails, the question stays, a failure's text in its message line. "Close without saving" closes the window and writes nothing. The question's message texts are as they were. Every modal holds the keyboard (SL-E36): its default button has the focus when it shows, Tab and Shift+Tab stay inside it, Esc is its "Go back" (or "Not now"), and Return presses the focused button. With an open file whose saves
 succeed, closing writes any due save and asks nothing about the draft; from phase 4, input on
@@ -308,13 +302,13 @@ the screen that is not the open item still asks (§SL-10).
 Each text is shown where the action was taken: in the dialog's message line while a
 dialog is open, else as the save line (hint role, amber).
 - **Write failed** (no space, permission, a folder that does not exist): today's text, T17
-  "Refugium could not write <path>: <error>." (at crates/refugium-view/src/create/texts.rs:L254 "Refugium could not write {path}: {error}.").
+  "Refugium Wallet could not write <path>: <error>." (at crates/refugium-view/src/create/texts.rs:L254 "Refugium could not write {path}: {error}.").
   With an open file, autosave tries again at the next change and at the next Save; the
   close question counts the work as not saved until a save succeeds.
 - **In the way.** An entry is already at the save's `.tmp` name (§SL-2 "Writing"): T17b "Not saved: something is in the way at <path>. Move or rename it, then save again." whose `<path>` is the `.tmp`. Nothing is written or removed; with an open file, autosave tries again as after a write failure.
-- **Read failed** (Open, or a save's read): T18 "Refugium could not read <path>: <error>."
+- **Read failed** (Open, or a save's read): T18 "Refugium Wallet could not read <path>: <error>."
 - **Lock failed** for a reason other than another window (a folder that refuses locks):
-  T19 "Refugium could not lock <path>: <error>." Nothing is opened or created.
+  T19 "Refugium Wallet could not lock <path>: <error>." Nothing is opened or created.
 - **Changed.** A save finds the open file missing, of another size, with another salt, or with a slot 0 body nonce other than the one this window last read or wrote
   (architect §5, at coordinator/agent-reports/architect-gui-save-load-v0.md:L69-L70 "file changed since it was opened"):
   T20 "Not saved: <file name> changed or moved since it was opened. Save again to save your
@@ -368,8 +362,7 @@ a fresh start) and returns to the start screen; the file stays open and its key 
 If that save fails, "Close" ends nothing: the screen stays, with the failure's text in the
 save line (§SL-7), and the close question (§SL-6) asks, with the failure's text in its message line (SL-E36); there is no button beside the save line. Its "Save" tries the save again, and its "Go back" ends nothing.
 In phases 3 and 4, when Close would end Create while Create shows a Minted card that is not saved as a text
-file and whose kit notes the open file does not hold (§SL-11), Close first asks T28 "Close
-this work? The card is not saved anywhere." with "Close" and "Go back" (*default*), as the
+file and whose kit notes the open file does not hold (§SL-11), Close first asks T28 "Close this work? The Refugium is not saved anywhere." with "Close" and "Go back" (*default*), as the
 window's close question does (walk step 1 (i), at
 coordinator/journeys/walk-save-load-2026-11-07.md:L12-L13 "please help me to not"); its
 "Close" goes on as Close does, and "Go back" ends nothing. From phase 5 the open file holds a Minted card's kit notes (§SL-11), so Close never asks T28.
@@ -420,11 +413,9 @@ that Check (Restore) or the Minted card (Create) shows. A finished setup that ca
 ## SL-11 Phase 5: Mint replaces the draft
 
 **Before Mint, no open file.** On Check and mint, while no file is open, a warning (amber,
-not a refusal) above Mint: T23 "Not saved yet: after Mint, Refugium offers to save this
-setup." (walk step 5, at coordinator/journeys/walk-save-load-2026-11-07.md:L61 "Mint with no file (never saved): WARNING, not refusal").
+not a refusal) above Mint: T23 "Not saved yet: after Mint, Refugium Wallet offers to save this Refugium." (walk step 5, at coordinator/journeys/walk-save-load-2026-11-07.md:L61 "Mint with no file (never saved): WARNING, not refusal").
 
-**After a Mint, no open file.** The question T24 "Save this setup? It records your cards and
-plates. Losing it never loses funds." with [Save] and [Not now] (at
+**After a Mint, no open file.** The question T24 "Save this Refugium? It records your plates. Losing it never loses funds." with [Save] and [Not now] (at
 coordinator/journeys/walk-save-load-2026-11-07.md:L62 "Save this setup? It records your cards and plates. Losing it never loses funds.").
 "Save" is the first-save flow (§SL-4), saving a finished setup that holds what the next
 paragraph lists. "Not now" closes the
@@ -502,7 +493,7 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl1_file_changed | Nothing is written; the file stops being the open file | A swapped salt gives T20, and the save line then keeps T20, not T1, until a save succeeds; the next Save opens the Save dialog | 1 |
 | sl1_write_failed | With an open file, autosave tries again at the next change and at the next Save | T17 in the save line; close question armed; a later save succeeds and clears it | 1 |
 | sl1_close_due_save | Closing with an open file first finishes any running save and writes any due save | A change made 0.5 s before close is in the file after close; with the write made to fail, closing asks T15 and the window stays open until Close; after a failed autosave and no further change, with the write fixed, closing writes the change and asks nothing | 1 |
-| sl1_reserved_name_refused | Refugium uses that name for its own files. | x.tmp, x.lock, and last-save-path, cookie-paths and scan-records in the app-data folder each show T6b and write nothing | 1 |
+| sl1_reserved_name_refused | Refugium Wallet uses that name for its own files. | x.tmp, x.lock, and last-save-path, cookie-paths and scan-records in the app-data folder each show T6b and write nothing | 1 |
 | sl1_password_nfkd | the password's UTF-8 bytes after Unicode NFKD normalization | A file saved with the password café typed as U+00E9 opens with e and U+0301, and the reverse; cafe without the accent gives T13 | 1 |
 | sl2_last_file | starts with the path of the last save file this computer opened or created, when that file still exists | Open's field holds the last path; with it deleted, the folder | 2 |
 | sl3_list | the dialog gives way to the list, one row per item in file order | Two items give two rows with name, kind, step and last saved | 3 |
@@ -588,6 +579,7 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 
 - **SL-E35 (Brian 2026-11-16, walk item 14; architect-close-and-open).** §SL-5 (at design/SPEC_gui_save_load_v0.md@origin/main:L249 "Refused while work is open.") and §SL-9's T8c sentence (at design/SPEC_gui_save_load_v0.md@origin/main:L370 "the password. From phase 3, while a file is open and an item is open, T8 reads T8c") become the close-and-open question, T32 to T35, and T8, T8c and T8c's Restore form are removed. Why: Brian ruled the dead end ("close first, in a new window") out: ask, and when the work is saved ask anyway. The architect called it SL-E34; SL-E34 was taken by the reopen fix, so it is SL-E35.
 - **SL-E36 (Brian 2026-11-16, walk items 15 to 17; architect-word-gap-audit G1, G2, G3, G8).** §SL-6 (at design/SPEC_gui_save_load_v0.md@origin/main:L297 "With an open file whose saves") becomes the buttons "Save" (primary, default), "Close without saving" (amber) and "Go back"; every modal takes the focus on its default button, keeps Tab inside, and Esc is its Go back; §SL-9's failed Close (at design/SPEC_gui_save_load_v0.md@origin/main:L358 "ends nothing: the screen stays, with the failure's text in the") asks the close question instead of showing a button beside the save line, which supersedes SL-E24's button. Why: Brian's rulings after the Word comparison: one close question for every close, with Save, and keyboard focus that stays in a question.
+- **SL-E37 (Brian 2026-11-16, GUI holder words).** The T-texts of §SL-2 to §SL-12 (at design/SPEC_gui_save_load_v0.md@origin/main:L199 "Under the password fields, T3") follow Brian 2026-11-16 items 11-13: the text blocks that `slp1_texts_match_spec` and `mut_p5_texts_match_spec` read now say Refugium, Refugium Wallet and plate where they said setup, card and Refugium (the app) or mr-gui; prose quoting the old words (a walk's quoted text, the T-text names in tables) is updated in the docs pass. Why: GUI holder texts follow Brian's vocabulary ruling and the spec stays the authority, with no silent disagreement between a text and its spec block.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -690,7 +682,7 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 ## SL-18 Build impact (each a FOLLOWUPS entry, `owed-to-build` unless marked deferred)
 
 1. `saveload-spec-ui-pointer`: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
-2. `saveload-errata-fold`: the errata SL-E1 to SL-E36 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24, SL-E24a and SL-E28 with phase 3, SL-E14 and SL-E32 with phase 4, SL-E19 and SL-E31 with phase 5, SL-E25, SL-E27 and SL-E29 with phase 6, SL-E26 and SL-E30 with phase 7; SL-E17 to SL-E32 edit only this spec). SL-E25, SL-E27 and SL-E29 are folded with phase 6 and SL-E26 and SL-E30 with phase 7; all five edit only this spec. SL-E28, SL-E29 and SL-E30 land with the fold on the P4+P5 branch, after phases 3, 6 and 7 landed. SL-E31 and SL-E32 land with the whole-diff fold on the P4+P5 branch, with phases 5 and 4. SL-E33 and SL-E34 land with FIX_gui_reopen_unengraved (phase 5) and edit only this spec. SL-E35 and SL-E36 land with the close-and-open fix (phase 3), which edits this spec and the GUI.
+2. `saveload-errata-fold`: the errata SL-E1 to SL-E37 are folded into the plan and SPEC_ui in the phase that makes each true (SL-E1 to SL-E13, SL-E15, SL-E16, SL-E18, SL-E20, SL-E22 and SL-E23 with phase 1, SL-E21 with phase 2, SL-E17, SL-E24, SL-E24a and SL-E28 with phase 3, SL-E14 and SL-E32 with phase 4, SL-E19 and SL-E31 with phase 5, SL-E25, SL-E27 and SL-E29 with phase 6, SL-E26 and SL-E30 with phase 7; SL-E17 to SL-E32 edit only this spec). SL-E25, SL-E27 and SL-E29 are folded with phase 6 and SL-E26 and SL-E30 with phase 7; all five edit only this spec. SL-E28, SL-E29 and SL-E30 land with the fold on the P4+P5 branch, after phases 3, 6 and 7 landed. SL-E31 and SL-E32 land with the whole-diff fold on the P4+P5 branch, with phases 5 and 4. SL-E33 and SL-E34 land with FIX_gui_reopen_unengraved (phase 5) and edit only this spec. SL-E35 and SL-E36 land with the close-and-open fix (phase 3), which edits this spec and the GUI.
 3. `saveload-crates`: phase 1 adds `argon2`, `chacha20poly1305` (XChaCha20-Poly1305), a CSPRNG source and `unicode-normalization` (already in Cargo.lock through `bip39` and `mr-codec`) to the workspace, each passing `cargo deny`; phase 7 adds `zxcvbn`.
 4. `saveload-kdf-benchmark`: phase 1 measures one unlock of the release build on the reference machine (§SL-2), raises the passes until it takes at least 1 s there, and freezes v0's values.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).

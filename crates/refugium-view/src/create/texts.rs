@@ -5,9 +5,7 @@
 /// The note under the last tip warning line at each place that shows mr's
 /// tip warnings outside a disclosure (UI §4.1.1 "The note under a tip
 /// warning" [D24-E35 (c)], P-28, Brian's text).
-pub const TIP_NOTE: &str = "In Refugium the tip comes from your Bitcoin Core node, not from \
-`--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that \
-it is on the right network, then press Connect again.";
+pub const TIP_NOTE: &str = "In Refugium Wallet the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again.";
 
 /// §8.3 step 1 (MD23-18): why Manual is disabled.
 pub const MANUAL_REASON: &str = "Manual (your own template) is not part of this version.";
@@ -21,7 +19,7 @@ first address are not part of this version.";
 // Templates keep the spec's placeholders, filled with `wizard::texts::fill`.
 
 /// "Your setup at a glance": the card's title.
-pub const GLANCE_TITLE: &str = "Your setup at a glance";
+pub const GLANCE_TITLE: &str = "Your Refugium at a glance";
 /// The glance card's column headers (shown in capitals).
 pub const GLANCE_HEADERS: [&str; 4] = ["Seat", "Spends", "Seed", "Held by"];
 /// A seat with no seed, in the glance card.
@@ -37,11 +35,11 @@ pub const GLANCE_ADVANCED: &str =
 /// The glance card's Copy button.
 pub const COPY_LABEL: &str = "Copy";
 /// The glance card's Copy button, spoken.
-pub const COPY_SPOKEN: &str = "Copy Your setup at a glance";
+pub const COPY_SPOKEN: &str = "Copy Your Refugium at a glance";
 /// Step 2's people instruction.
 pub const PEOPLE_INSTRUCTION: &str = "Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.";
 /// Preset step 2: the disabled Co-signer checkbox's reason (PT-1).
-pub const ROW_COSIGNER_DISABLED: &str = "This setup has no keys for co-signers.";
+pub const ROW_COSIGNER_DISABLED: &str = "This Refugium has no keys for co-signers.";
 /// Preset step 2: a letter ticked in another set of the row (PT-2).
 pub const LETTER_IN_OTHER_SET: &str =
     "Seed <L> is already in <row title>'s kit (<Role>): each role keeps its own seed.";
@@ -53,13 +51,7 @@ pub const SEEDS_ITEM_ROLE: &str = "Tick the seeds <row title> keeps as <Role>, o
 pub const LETTER_ITEM_ROLE: &str =
     "Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a seat, or untick it.";
 /// Step 2's letter help (hint role).
-pub const LETTER_HELP: &str = "Tick the letter of each seed phrase this person keeps in their \
-kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose \
-first word is between avoid and cable. Refugium cannot see your seed, so it cannot check the \
-letter. Not made the seed yet? Make it on the hardware wallet first, then come back: what you \
-entered here is kept. A wrong letter mints a card that names the wrong seed: the check each \
-holder runs with their own seed before the first deposit refuses it, and the card must be \
-minted again.";
+pub const LETTER_HELP: &str = "Tick the letter of each seed phrase this person keeps in their kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose first word is between avoid and cable. Refugium Wallet cannot see your seed, so it cannot check the letter. Not made the seed yet? Make it on the hardware wallet first, then come back: what you entered here is kept. A wrong letter mints a Refugium that names the wrong seed: the check each holder runs with their own seed before the first deposit refuses it, and the Refugium must be minted again.";
 /// The letter table's disclosure, closed.
 pub const SHOW_LETTER_TABLE: &str = "Show the letter table";
 /// The letter table's disclosure, open.
@@ -71,18 +63,13 @@ pub const NAME_LABEL: &str = "Name";
 /// A row's ticks' label.
 pub const SEEDS_LABEL: &str = "Seeds this person keeps";
 /// An heir row's mode pills' label.
-pub const HEIR_MODE_LABEL: &str = "How this heir's card is kept";
+pub const HEIR_MODE_LABEL: &str = "How this heir's Refugium plate is kept";
 /// The Sealed mode's line (P-9).
-pub const SEALED_LINE: &str = "The heir's kit keeps the card and its key plates in a sealed, \
-tamper-evident bag until they are needed. The heir checks their own seed without opening the \
-bag, and a broken seal shows that someone looked.";
+pub const SEALED_LINE: &str = "The heir's kit keeps the Refugium plate and its key plates in a sealed, tamper-evident bag until they are needed. The heir checks their own seed without opening the bag, and a broken seal shows that someone looked.";
 /// The Open mode's line (P-9).
-pub const OPEN_LINE: &str = "The heir's kit holds the card unsealed. The heir can check it at \
-any time, and can see every address and balance of this setup.";
+pub const OPEN_LINE: &str = "The heir's kit holds the Refugium plate unsealed. The heir can check it at any time, and can see every address and balance of this Refugium.";
 /// The Executor mode's line (P-9).
-pub const EXECUTOR_LINE: &str = "<that row's title> keeps the heir's card in their kit and gives \
-it to the heir when it is needed. Until then the heir's kit holds their seed's plates and a note \
-naming <that row's title>, and the heir cannot see this setup's balances.";
+pub const EXECUTOR_LINE: &str = "<that row's title> keeps the heir's Refugium plate in their kit and gives it to the heir when it is needed. Until then the heir's kit holds their seed's plates and a note naming <that row's title>, and the heir cannot see this Refugium's balances.";
 /// A row's Remove button, spoken.
 pub const REMOVE_SPOKEN: &str = "Remove <row title>";
 /// Under the rows: adds a row with no role.
@@ -106,7 +93,7 @@ pub const ADD_PARTICIPANT_FIRST: &str = "Add a participant first.";
 pub const PICK_ROLE: &str = "Pick a role for <row title>.";
 /// Step 2's gate: no Creator.
 pub const MAKE_CREATOR: &str =
-    "Make one person the Creator: the one making this setup, who keeps a seed of it.";
+    "Make one person the Creator: the one making this Refugium, who keeps a seed of it.";
 /// Step 2's gate: a second Creator.
 pub const ONLY_ONE_CREATOR: &str =
     "Only one person can be the Creator: untick Creator for <row title>.";
@@ -146,11 +133,7 @@ take a list of your other cards, so it can mint this card only when you have non
 pub const MINT_WAITS_OTHER_CARDS: &str = "Mint waits for your answer about other cards (step 3).";
 
 /// §8.3 "The path for each seat" [D24-E24]: the key-record text (P-12).
-pub const KEY_RECORD_TEXT: &str = "A key record looks like \
-`[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` \
-marks each hardened step), then the extended public key (tpub on signet). Export it from the \
-hardware wallet that holds the seat's seed, at the seat's path. Refugium cannot talk to a \
-hardware wallet in this version.";
+pub const KEY_RECORD_TEXT: &str = "A key record looks like `[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` marks each hardened step), then the extended public key (tpub on signet). Export it from the hardware wallet that holds the seat's seed, at the seat's path. Refugium Wallet cannot talk to a hardware wallet in this version.";
 /// A seat's key field's label at step 3.
 pub const KEY_RECORD_LABEL: &str = "Key record";
 /// A seat's key field, spoken.
@@ -162,9 +145,7 @@ pub const SEAT_BLOCK_LINE: &str =
     "<seat name> · seed <L> · <the row titles of the kits that hold L, joined by ', '>";
 
 /// §8.3 "First-word checks" [D24-E25]: the text above the ticks (P-13).
-pub const FIRST_WORD_TEXT: &str = "Refugium cannot see your seeds, so it cannot check their \
-letters. Tick each line once that seed's holder has checked that its first word falls between \
-the two words shown:";
+pub const FIRST_WORD_TEXT: &str = "Refugium Wallet cannot see your seeds, so it cannot check their letters. Tick each line once that seed's holder has checked that its first word falls between the two words shown:";
 /// §8.3 "First-word checks": one tick's label (P-13).
 pub const FIRST_WORD_LABEL: &str = "Seed <L> (<the row titles of the kits that hold L, joined by \
 ', '>): its first word is between <first> and <last>";
@@ -196,8 +177,7 @@ pub fn label_refusal(k: &str) -> String {
 }
 
 /// §8.3 "Key fields after a change".
-pub const CLEARED: &str = "Cleared: the setup changed. Paste this seat's key record again, \
-exported at the path shown.";
+pub const CLEARED: &str = "Cleared: the Refugium changed. Paste this seat's key record again, exported at the path shown.";
 
 /// §8.3 "Gating this round".
 pub fn mint_waits(state: &str) -> String {
@@ -205,14 +185,14 @@ pub fn mint_waits(state: &str) -> String {
 }
 
 /// §8.3 "Consents at step 4", in Guided.
-pub const GUIDED_CONSENT: &str = "Switch to Advanced to consent, or change the setup.";
+pub const GUIDED_CONSENT: &str = "Switch to Advanced to consent, or change the Refugium.";
 
 /// §8.3 Minted: the labels.
 pub const SET_ID_LABEL: &str = "Set id";
 /// §8.3 Minted.
-pub const DIGEST_LABEL: &str = "Card digest";
+pub const DIGEST_LABEL: &str = "Refugium digest";
 /// §8.3 Minted.
-pub const CARD_LABEL: &str = "Card";
+pub const CARD_LABEL: &str = "Refugium plate";
 
 /// §8.3 Minted: the two buttons.
 pub const SAVE_LABEL: &str = "Save as text file…";
@@ -224,14 +204,14 @@ pub const PRINT_REASON: &str =
 
 /// STOP 2 (Brian 2026-10-20, A′; spec [D24-E3]): Save's gate text while a
 /// consent the kept card was minted under is unticked.
-pub const SAVE_WAITS_CONSENT: &str = "Tick the consent again to save this card.";
+pub const SAVE_WAITS_CONSENT: &str = "Tick the consent again to save this Refugium.";
 /// Ratification batch item 34 (erratum D24-E12): the same gate's text in
 /// Guided, which shows no consent tick.
 pub const SAVE_WAITS_CONSENT_GUIDED: &str =
-    "Switch to Advanced and tick the consent again to save this card.";
+    "Switch to Advanced and tick the consent again to save this Refugium.";
 
 /// §8.3 Minted: the close question and its buttons.
-pub const CLOSE_QUESTION: &str = "Close Refugium? The card is not saved anywhere.";
+pub const CLOSE_QUESTION: &str = "Close Refugium Wallet? The Refugium is not saved anywhere.";
 /// §8.3 Minted.
 pub const CLOSE_LABEL: &str = "Close";
 /// §8.3 Minted (and the save dialog's way back, STOP 7).
@@ -263,7 +243,7 @@ pub fn replace_question(path: &str) -> String {
 
 /// STOP 7, provisional: a write that failed.
 pub fn save_failed(path: &str, error: &str) -> String {
-    format!("Refugium could not write {path}: {error}.")
+    format!("Refugium Wallet could not write {path}: {error}.")
 }
 
 // ---- walk-2 PR 2: numerals, page heads, rail, bar, step 1's cards (§8.3
@@ -274,7 +254,7 @@ pub const PAGE_TITLES: [&str; 5] = [
     "Who can spend, and when?",
     "Who holds each seat?",
     "Bring each seat's public key",
-    "Check, then mint the card",
+    "Check, then mint the Refugium",
     "What each kit gets",
 ];
 /// Each step's page intro, steps 1 to 5 (P-6).
@@ -282,33 +262,25 @@ pub const PAGE_INTROS: [&str; 5] = [
     "Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can \
      make a setup only while you have no other Refugium card: another card puts its keys on the \
      same paths (\"Other Refugium cards\", at Seeds and keys).",
-    "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on \
-     their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose \
-     which seed fills each seat. Names stay on this computer and never go on a card or plate.",
-    "Each holder exports a key record from the hardware wallet that holds their seed, at the \
-     path shown for their seat, and gives it to you. A key record holds no secret and cannot \
-     spend: Refugium builds the wallet from it.",
-    "Mint reads the current block from your node, then makes the card (mr1) and every kit's \
-     notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and \
-     nothing is sent to anyone.",
-    "Each person gets a kit. These are the plates to engrave for each kit, and its notes. \
-     Refugium does not engrave in this version.",
+    "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
+    "Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it.",
+    "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone.",
+    "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version.",
 ];
 /// The step kicker (§8.3 "Numerals" [D24-E18]).
 pub const KICKER: &str = "STEP <n in Roman> OF IX";
 /// The step kicker, spoken.
 pub const KICKER_SPOKEN: &str = "Step <n> of 9";
 /// The rail's note (P-19).
-pub const RAIL_NOTE: &str = "Go back to any step you have reached: what you entered is kept, \
-also through Back to start, until you close Refugium.";
+pub const RAIL_NOTE: &str = "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium Wallet.";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
-pub const PICK_SHAPE_FIRST: &str = "Pick a shape for this setup first.";
+pub const PICK_SHAPE_FIRST: &str = "Pick a shape for this Refugium first.";
 /// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
 /// `3of5-2heirs`; P-7).
 pub const CARD_TITLES: [&str; 3] = ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"];
 /// The cards' blurbs, by `wsh` preset (P-7).
 pub const CARD_BLURBS: [&str; 3] = [
-    "One seed for you, one for your heir. Simple, and a good first setup.",
+    "One seed for you, one for your heir. Simple, and a good first Refugium.",
     "Any two of three keys spend. An heir steps in if the keys are lost.",
     "Five key holders, and two heirs with different waits.",
 ];
@@ -436,9 +408,22 @@ pub fn kicker_spoken(n: u8) -> String {
     crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
 }
 
+/// The Back button that goes to step 1 (Brian 2026-11-16): "Back to step 1: Start",
+/// so it differs from the start screen's "Back to start".
+pub const BACK_TO_STEP_ONE: &str = "Back to step 1: Start";
+
+/// The Back button's text for the step `to` whose rail title is `title`.
+pub fn back_to(to: u8, title: &str) -> String {
+    if to == 1 {
+        BACK_TO_STEP_ONE.to_owned()
+    } else {
+        format!("Back to {title}")
+    }
+}
+
 /// §8 step titles, in the rail's order.
 pub const STEP_TITLES: [&str; 9] = [
-    "Setup",
+    "Start",
     "People and roles",
     "Seeds and keys",
     "Check and mint",
@@ -456,9 +441,7 @@ pub const STEP_TITLES: [&str; 9] = [
 
 /// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's wait, shown as written
 /// between its outer quotes (P-7b).
-pub const HEIR1_WAIT_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"<W>\" \
-as Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per \
-block it is 409.6 days.";
+pub const HEIR1_WAIT_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"<W>\" as Refugium Wallet writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block it is 409.6 days.";
 
 /// §8.3 "What Mint makes": the card's title (P-22).
 pub const SUMMARY_TITLE: &str = "What Mint makes";
@@ -471,18 +454,19 @@ pub const KEY_MK1: &str = "mk1 plate";
 /// Any other record (hint role).
 pub const KEY_ENTERED: &str = "entered (mr reads it at Mint)";
 /// An Heir row's line, Sealed.
-pub const HEIR_SEALED: &str = "<row title>'s card: sealed in a bag in their kit";
+pub const HEIR_SEALED: &str = "<row title>'s Refugium plate: sealed in a bag in their kit";
 /// An Heir row's line, Open.
-pub const HEIR_OPEN: &str = "<row title>'s card: open in their kit";
+pub const HEIR_OPEN: &str = "<row title>'s Refugium plate: open in their kit";
 /// An Heir row's line, Executor.
-pub const HEIR_EXECUTOR: &str = "<row title>'s card: kept by <that Executor row's title>";
+pub const HEIR_EXECUTOR: &str = "<row title>'s Refugium plate: kept by <that Executor row's title>";
 /// An Heir row's line while its mode names no Executor row (D24-E34 (6)).
-pub const HEIR_NO_MODE: &str = "<row title>'s card: no way of keeping it is chosen (step 2)";
+pub const HEIR_NO_MODE: &str =
+    "<row title>'s Refugium plate: no way of keeping it is chosen (step 2)";
 /// "Copy", spoken (P-18d).
 pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
 
 /// §8.3 code 1 [D24-E26]: a refused Mint's lead (P-14).
-pub const MINT_REFUSED: &str = "mr refused to mint this card.";
+pub const MINT_REFUSED: &str = "mr refused to mint this Refugium.";
 /// Row 1's lead: a record at another seat's path.
 pub const LEAD_WRONG_PATH: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \
 order, joined by ', '>: the key record is not at the seat's path. Export each again from its \
@@ -508,7 +492,7 @@ uses seed <L>. Choose seed <L> for a seat at step 2, or untick it.";
 pub const CORRECT_AT_STEP: &str = "Correct it at step <n>, then press Mint again.";
 
 /// §8.3 Minted [D24-E27]: the headline (P-15).
-pub const MINTED_HEADLINE: &str = "Card minted";
+pub const MINTED_HEADLINE: &str = "Refugium minted";
 /// The set line.
 pub const SET_LINE: &str = "Set <set id>, minted at block <h>.";
 /// "Who can spend, and when": its title.
@@ -516,24 +500,19 @@ pub const WHO_CAN_SPEND: &str = "Who can spend, and when";
 /// The to-do list's title.
 pub const TODO_TITLE: &str = "To do before the first deposit";
 /// The save to-do, while the kept card is not saved.
-pub const TODO_SAVE: &str = "Save the card and its kit notes (Keep a copy, below): until you do, \
-they exist only on this screen.";
+pub const TODO_SAVE: &str = "Save the Refugium and its kit notes (Keep a copy, below): until you do, they exist only on this screen.";
 /// A seat's check to-do.
 pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined by ', '>: check \
 <seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
 mr's text (Show details, below) and in step 5's closing checklist.";
 /// The last to-do.
-pub const TODO_ENGRAVE: &str = "Engrave the card and each kit's plates, and do every item of the \
-closing checklist: step 5 shows both.";
+pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both.";
 /// A to-do, spoken before its text.
 pub const TODO_SPOKEN: &str = "To do: ";
 /// "Keep a copy": its title (P-16).
 pub const KEEP_COPY_TITLE: &str = "Keep a copy";
 /// "Keep a copy": its text.
-pub const KEEP_COPY_TEXT: &str = "The file holds the card, every kit's notes and the public keys: \
-no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can \
-see every address and balance of this setup, so keep it as carefully as the kits. Each holder \
-needs their own kit's part (step 5 shows which).";
+pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which).";
 /// After a save that wrote its file.
 pub const SAVED_TO: &str = "Saved to <path>.";
 /// The placeholder legend's first line (P-15).
@@ -543,12 +522,11 @@ value in its place before running the command.";
 pub const PLACEHOLDER_LINES: [(&[&str], &str); 12] = [
     (
         &["MR1_CARD"],
-        "MR1_CARD: this card's strings, as Card shows them (a card of several strings in one \
-         pair of quotes).",
+        "MR1_CARD: this Refugium plate's strings, as Refugium plate shows them (a plate of several strings in one pair of quotes).",
     ),
     (
         &["NEW_CARD"],
-        "NEW_CARD: a newer card of this set, once one reaches a holder.",
+        "NEW_CARD: a newer Refugium plate of this Refugium, once one reaches a holder.",
     ),
     (
         &[
@@ -632,11 +610,10 @@ pub const KIT_ROLE_LINE: &str = "<role> · <token> in mr's text";
 pub const SEALED_TAG: &str = "SEALED";
 /// A kit that holds no card.
 pub const NO_CARD_LINE: &str =
-    "The card and this heir's key plates are in <the Executor row's title>'s kit.";
+    "The Refugium plate and this heir's key plates are in <the Executor row's title>'s kit.";
 /// A kit that holds no card, when the Executor row's person has more than one kit
 /// (S6-3, Build my own only).
-pub const NO_CARD_LINE_EXECUTOR_KIT: &str =
-    "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor).";
+pub const NO_CARD_LINE_EXECUTOR_KIT: &str = "The Refugium plate and this heir's key plates are in <the Executor row's title>'s kit (Executor).";
 /// A kit's notes, closed.
 pub const SHOW_KIT_NOTES: &str = "Show this kit's notes";
 /// A kit's notes, open.

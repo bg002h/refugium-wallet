@@ -174,7 +174,7 @@ impl NodeState {
             NodeState::NotConnected | NodeState::Synced => None,
             NodeState::NotReachable(r) => Some(r.text()),
             NodeState::TooOld { version } => Some(format!(
-                "Your node is Core {}.{}. Refugium needs Core 26.0 or newer.",
+                "Your node is Core {}.{}. Refugium Wallet needs Core 26.0 or newer.",
                 version / 10_000,
                 (version / 100) % 100
             )),
@@ -259,8 +259,7 @@ impl Ticket {
 }
 
 /// The first-run line (UI §4.2.1 "The first-run line", PROVISIONAL P-5).
-pub const FIRST_RUN_LINE: &str = "Refugium needs your Bitcoin Core node, running on signet on \
-this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
+pub const FIRST_RUN_LINE: &str = "Refugium Wallet needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
 
 /// What the shell does after a Connect ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

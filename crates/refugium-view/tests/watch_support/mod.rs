@@ -52,47 +52,36 @@ pub const TIP_TIME: u64 = 1_790_985_704;
 
 // ---- texts, verbatim from UI spec §12.1 and §4.2.1 ------------------------------
 
-pub const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and \
-seat checks can change when it ends.";
-pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, \
-balance and transaction of this setup, unencrypted.";
+pub const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
 /// §12.1 item 5c: the rescan text (rescan ruling 2026-10-21).
-pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this setup's wallet \
-again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
-ends.";
+pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
 /// §12.1 item 5a: the rescan offer (rescan ruling 2026-10-21).
-pub const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain \
-for this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts \
-and addresses can miss payments. A rescan scans the whole chain again: hours without \
-`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
-without one.";
+pub const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
 pub const IMPORTING: &str =
-    "Bitcoin Core is importing this setup's descriptors and scanning the chain for them.";
+    "Bitcoin Core is importing this Refugium's descriptors and scanning the chain for them.";
 pub const BLOCKFILTER: &str = "a node with `-blockfilterindex=1` (Core v25 or later) makes the \
 repeated passes cheap; building that index on an existing node itself takes hours, and each \
 rescan takes hours without it";
 pub const AGAIN: &str = "Bitcoin Core is scanning again: it found transactions.";
-pub const KEEP_OPEN: &str = "Core is scanning; this can take hours; keep Refugium open.";
+pub const KEEP_OPEN: &str = "Core is scanning; this can take hours; keep Refugium Wallet open.";
 pub const IMPORT_FAILED: &str = "Bitcoin Core could not import a descriptor:";
 
 pub fn unusable(n: &str) -> String {
     format!(
-        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium \
-         will not use it; rename or unload it in Bitcoin Core."
+        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium Wallet will not use it; rename or unload it in Bitcoin Core."
     )
 }
 
 pub fn scanning(p: u32) -> String {
     format!(
-        "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this \
-         run): {p} %. Press Check again when it has finished."
+        "Bitcoin Core is already scanning the chain for this Refugium's wallet (not started by this run): {p} %. Press Check again when it has finished."
     )
 }
 
 pub fn one_setup(first8: &str) -> String {
     format!(
-        "Refugium watches one setup per session, and this session watches setup {first8}. To \
-         open another setup, close Refugium and open it again."
+        "Refugium Wallet watches one Refugium per session, and this session watches Refugium {first8}. To open another Refugium, close Refugium Wallet and open it again."
     )
 }
 
@@ -490,7 +479,7 @@ pub fn rescan_now(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     m.rescan(node, &mut core, &CLOCK, Duration::ZERO).unwrap();
 }
 
-/// "Watch this setup" (row E5), run on this thread.
+/// "Watch this Refugium" (row E5), run on this thread.
 pub fn watch(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     let mut core = sc.clone();
     m.watch(node, &mut core, &CLOCK, Duration::ZERO).unwrap();

@@ -246,7 +246,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
 
 /// A finished setup's name as the list shows it.
 pub(super) fn setup_display_name(item: &Item) -> String {
-    name_record(item).unwrap_or_else(|| "Finished setup".to_owned())
+    name_record(item).unwrap_or_else(|| "Finished Refugium".to_owned())
 }
 
 /// A finished setup's row, when it loads: Open only; a setup that can continue shows
@@ -266,7 +266,7 @@ fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
             clock,
         ));
     }
-    Some(row_of(item, name, "Finished setup", None, clock))
+    Some(row_of(item, name, "Finished Refugium", None, clock))
 }
 
 /// The rows of `body`'s items this build opens, in file order.
@@ -294,7 +294,7 @@ pub fn restore_name(started: &str) -> String {
 
 /// A finished setup's name: the first 8 characters of its set id.
 pub fn setup_name(set_id: &str) -> String {
-    format!("Setup {}", set_id.chars().take(8).collect::<String>())
+    format!("Refugium {}", set_id.chars().take(8).collect::<String>())
 }
 
 /// The records a Minted card makes of Create's work (SL-11), without the name:

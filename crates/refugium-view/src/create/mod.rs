@@ -1112,7 +1112,7 @@ impl CreateModel {
             Entry::Preset => (
                 (2..=5)
                     .contains(&n)
-                    .then(|| format!("Back to {}", STEP_TITLES[usize::from(n) - 2])),
+                    .then(|| back_to(n - 1, STEP_TITLES[usize::from(n) - 2])),
                 (1..=3)
                     .contains(&n)
                     .then(|| format!("Continue to {}", STEP_TITLES[usize::from(n)])),
@@ -1874,7 +1874,7 @@ impl CreateModel {
     pub fn seed_letter_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
         let other = self.letters.other_with(s, l)?;
         Some(format!(
-            "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a card never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
+            "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a Refugium never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
             menu::seeds::title(&self.people, &self.plane, other)
         ))
     }
@@ -3129,7 +3129,7 @@ impl CreateModel {
         let back = (2..=if bmo { 6 } else { 5 })
             .contains(&n)
             .then(|| BarButton {
-                label: format!("Back to {}", title(n - 1)),
+                label: back_to(n - 1, title(n - 1)),
                 opens: Some(n - 1),
                 enabled: self.step_open(n - 1),
             });

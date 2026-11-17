@@ -31,12 +31,12 @@ pub const BMO_CARD_TITLE: &str = "Build my own";
 /// The Build my own card's lines (S4-1), one per line.
 pub const BMO_CARD_LINES: [&str; 2] = [
     "You choose the people first, then each refuge and who can spend from it.",
-    "Up to 8 refuges on one card.",
+    "Up to 8 refuges in one Refugium.",
 ];
 
 /// Build my own's rail titles, steps 1 to 10 (S4-2).
 pub const BMO_STEP_TITLES: [&str; 10] = [
-    "Setup",
+    "Start",
     "People and roles",
     "Refuges",
     "Seeds and keys",
@@ -54,7 +54,7 @@ pub const BMO_PAGE_TITLES: [&str; 6] = [
     "Who is in this Refugium?",
     "What goes in each refuge?",
     "Bring each seat's public key",
-    "Check, then mint the card",
+    "Check, then mint the Refugium",
     "Backup kits",
 ];
 
@@ -65,13 +65,13 @@ pub const ROLES_LABEL: &str = "Roles";
 /// Step 2's "Add a person" button (S4-3).
 pub const ADD_PERSON: &str = "Add a person";
 /// Step 2's intro (S4-2).
-pub const BMO_INTRO_2: &str = "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
+pub const BMO_INTRO_2: &str = "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a plate.";
 
 /// Step 3's intro (S4-2).
 pub const BMO_INTRO_3: &str = "A refuge is one wallet with its own coins. Put each refuge where it fits: small and cheap to spend at the top, large and costlier to spend at the bottom. Then say who can spend from it, and when.";
 
 /// Step 5's intro (S4-2): today's step 4 intro with "steps 1 to 4".
-pub const BMO_INTRO_5: &str = "Mint reads the current block from your node, then makes the card (mr1) and every kit's notes on this computer from what you entered at steps 1 to 4. Nothing is engraved, and nothing is sent to anyone.";
+pub const BMO_INTRO_5: &str = "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 4. Nothing is engraved, and nothing is sent to anyone.";
 
 /// The cleared-keys notice after a step 1 change (S4-7 "Inherited texts").
 pub const BMO_CLEARED_STEP1: &str =
@@ -94,7 +94,7 @@ pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
 /// Step 6's closing line (S6-T8, walk K6), under the end note.
 pub const KITS_CLOSING_LINE: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
 /// Step 6's intro (S6-T2, walk K1).
-pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
+pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium Wallet does not engrave in this version.";
 
 /// The kicker (S4-2): "STEP <n in Roman> OF X".
 pub const BMO_KICKER: &str = "STEP <n in Roman> OF X";
@@ -109,7 +109,7 @@ pub fn continue_label(to: u8) -> String {
 
 /// Build my own's Back texts for steps 2 to 5 (S4-2).
 pub fn back_label(to: u8) -> String {
-    format!("Back to {}", BMO_STEP_TITLES[usize::from(to - 1)])
+    super::texts::back_to(to, BMO_STEP_TITLES[usize::from(to - 1)])
 }
 
 /// One pill of "How this heir's card is kept" (S4-3).
@@ -203,7 +203,7 @@ pub const AXIS_BELOW: &str = "Larger pool, costlier to spend";
 pub const W22_WARNING: &str =
     "Dates are estimates: a block height can be reached earlier or later than the date shown.";
 /// The reason the offers and "Add a refuge here" are disabled at 8 refuges (S4-4).
-pub const CAP_REASON: &str = "A card holds at most 8 refuges.";
+pub const CAP_REASON: &str = "A Refugium holds at most 8 refuges.";
 /// S4-8 (§PM-13 A2): why a refuge's classic Slot table pill is disabled.
 pub const CLASSIC_NEEDS_LOCK: &str =
     "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
