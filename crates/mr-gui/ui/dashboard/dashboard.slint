@@ -200,6 +200,7 @@ export component DashButton inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.clicked(); }
         mouse-cursor: pointer;
     }
@@ -329,6 +330,7 @@ component EpochColumn inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.picked(); }
         mouse-cursor: pointer;
     }
@@ -463,6 +465,7 @@ export component SetupTab inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.picked(); }
         mouse-cursor: pointer;
     }

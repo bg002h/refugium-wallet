@@ -68,8 +68,9 @@ export component ActionNotice inherits Rectangle {
     min-height: max(16px, label.preferred-height);
     preferred-height: max(16px, label.preferred-height);
     min-width: 20px + label.min-width;
-    // M4: arrives over 220 ms, strong ease-out; gone at once. Still fallback: shown whole.
-    property <float> shown: Motion.enabled ? 0 : 1;
+    // M4: arrives over 220 ms, strong ease-out; gone at once. Still fallback, and after a
+    // key: shown whole.
+    property <float> shown: Motion.enabled && Motion.pointer-input ? 0 : 1;
     opacity: root.shown;
     animate shown { duration: Motion.enter; easing: Motion.strong; enabled: Motion.enabled; }
     init => { if (root.shown < 1) { root.shown = 1; } }
@@ -121,9 +122,9 @@ export component PulseDot inherits Dot {
 }
 
 // A line of text that arrives (M4): opacity 0 to 1 over 220 ms, strong ease-out,
-// gone at once. Same words, same place. Still fallback: shown whole.
+// gone at once. Same words, same place. Still fallback, and after a key: shown whole.
 export component FadeInText inherits Text {
-    property <float> shown: Motion.enabled ? 0 : 1;
+    property <float> shown: Motion.enabled && Motion.pointer-input ? 0 : 1;
     opacity: root.shown;
     animate shown { duration: Motion.enter; easing: Motion.strong; enabled: Motion.enabled; }
     init => { if (root.shown < 1) { root.shown = 1; } }
@@ -192,8 +193,6 @@ export component IceButton inherits Rectangle {
         // geometry into view, so the ring (4 px outside) comes with it.
         x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
-            // M16: a key press means the next dialog is a keyboard's (shows at once).
-            Motion.pointer-input = false;
             if (e.text == " " || e.text == Key.Return) {
                 if (root.enabled) { root.clicked(); }
                 return accept;
@@ -202,9 +201,8 @@ export component IceButton inherits Rectangle {
         }
     }
     touch := TouchArea {
-        enabled: root.enabled;
-        // M16: a pointer press means the next dialog fades in.
         pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
+        enabled: root.enabled;
         clicked => { focus.focus(); root.clicked(); }
         mouse-cursor: root.enabled ? pointer : default;
     }
@@ -268,6 +266,7 @@ export component NavItem inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.activated(); }
         mouse-cursor: pointer;
     }
@@ -330,6 +329,22 @@ export component Panel inherits Rectangle {
     border-color: Theme.line;
 }
 
+// The window-wide half of M16: any key press anywhere in the window, whichever
+// control holds the focus, marks the last input as the keyboard's, so what it
+// causes is at once. It sees the key first (`capture-key-pressed`) and rejects it, so
+// no control loses a key. The pointer half is each control's own `pointer-event`
+// (a TouchArea above them would swallow their presses; Slint has no window-wide
+// pointer hook that does not).
+export component InputOrigin inherits FocusScope {
+    // Never a tab stop and never takes a click's focus: it only watches keys.
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    capture-key-pressed(e) => {
+        Motion.pointer-input = false;
+        reject
+    }
+}
+
 // The background used by every screen: deep night blue with an icy glow.
 export component IceGround inherits Rectangle {
     in property <length> glow-x: 0.7 * self.width;
@@ -342,7 +357,9 @@ export component IceGround inherits Rectangle {
         height: 1000px;
         background: @radial-gradient(circle, Theme.glow 0%, Theme.glow-mid 30%, Theme.ground 70%);
     }
-    @children
+    InputOrigin {
+        @children
+    }
 }
 
 // The shield cropped from the logo concept, as in the mockup.

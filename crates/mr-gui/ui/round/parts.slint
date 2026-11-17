@@ -303,6 +303,7 @@ export component Pill inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }

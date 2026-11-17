@@ -138,6 +138,7 @@ export component WizButton inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -199,6 +200,7 @@ export component ModeTab inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -330,6 +332,7 @@ export component RailStep inherits Rectangle {
         RailBody { item: root.item; }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         enabled: root.item.visitable;
         clicked => { root.picked(); }
         mouse-cursor: root.item.visitable ? pointer : default;
@@ -461,6 +464,7 @@ export component PresetCard inherits Rectangle {
         }
     }
     TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.picked(); }
         mouse-cursor: pointer;
     }

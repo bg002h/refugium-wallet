@@ -101,14 +101,18 @@ export global Motion {
     out property <duration> hover: 120ms;
     out property <duration> state-change: 180ms;
     out property <duration> enter: 220ms;
+    // M4b: a dialog's scrim and box arrive over 440 ms (Brian 2026-11-17); `enter`
+    // stays 220 ms for the other fades.
+    out property <duration> modal-enter: 440ms;
     out property <duration> pulse: 900ms;
     // Strong ease-out for enters, presses and state changes; ease-out for hover;
     // ease-in-out-sine for the working pulse only. Never linear.
     out property <easing> strong: cubic-bezier(0.23, 1, 0.32, 1);
     out property <easing> soft: ease-out;
     out property <easing> sine: ease-in-out-sine;
-    // M16: the last press on a button was a pointer's (a keyboard press clears it),
-    // so a dialog it opens fades in; one opened from the keyboard shows at once (E6).
+    // M16: the last input was a pointer's (a key press anywhere in the window clears
+    // it, `InputOrigin`; a pointer press on a control sets it), so a change it causes
+    // animates; every change a key causes is at once (Brian 2026-11-17).
     in-out property <bool> pointer-input: false;
     // M6: the start screen has been shown once since launch; later shows are still.
     in-out property <bool> start-shown: false;

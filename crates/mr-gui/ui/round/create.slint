@@ -605,6 +605,7 @@ export component TickBox inherits Rectangle {
         }
     }
     TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.toggled(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -673,11 +674,11 @@ export component ShapeCard inherits Rectangle {
     drop-shadow-blur: root.card.selected ? 28px : 0px;
     drop-shadow-color: root.card.selected ? #7CC4FF38 : #7CC4FF00;
     // M10: a pick moves ground, border and glow over 180 ms, strong ease-out.
-    // Still fallback: instant.
+    // Still fallback, and a pick by a key: instant.
     animate background, border-color, drop-shadow-blur, drop-shadow-color {
         duration: Motion.state-change;
         easing: Motion.strong;
-        enabled: Motion.enabled;
+        enabled: Motion.enabled && Motion.pointer-input;
     }
     drop-shadow-offset-x: 0px;
     drop-shadow-offset-y: 0px;
@@ -701,6 +702,7 @@ export component ShapeCard inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -933,6 +935,7 @@ export component QuietButton inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }

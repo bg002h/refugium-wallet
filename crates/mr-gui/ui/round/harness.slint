@@ -75,44 +75,49 @@ export component MotionHarness inherits Window {
     background: Theme.ground;
     preferred-width: 700px;
     preferred-height: 1500px;
-    VerticalLayout {
-        padding: 20px;
-        spacing: 8px;
-        alignment: start;
-        HorizontalLayout { alignment: start; IceButton { label: "Ice plain"; } }
-        HorizontalLayout { alignment: start; IceButton { label: "Ice frost"; primary: true; } }
-        HorizontalLayout { alignment: start; IceButton { label: "Ice amber"; amber: true; } }
-        HorizontalLayout { alignment: start; IceButton { label: "Ice off"; enabled: false; } }
-        HorizontalLayout { alignment: start; WizButton { label: "Wiz plain"; } }
-        HorizontalLayout { alignment: start; WizButton { label: "Wiz frost"; primary: true; } }
-        HorizontalLayout { alignment: start; WizButton { label: "Wiz amber"; amber: true; } }
-        HorizontalLayout { alignment: start; DashButton { label: "Dash plain"; } }
-        HorizontalLayout { alignment: start; DashButton { label: "Dash frost"; primary: true; } }
-        HorizontalLayout { alignment: start; DashButton { label: "Dash amber"; amber: true; } }
-        HorizontalLayout { alignment: start; QuietButton { label: "Quiet"; } }
-        HorizontalLayout { alignment: start; NavItem { label: "Nav"; } }
-        HorizontalLayout { alignment: start; ModeTab { label: "Mode"; } }
-        HorizontalLayout { alignment: start; Pill { label: "Pill"; } }
-        HorizontalLayout { alignment: start; SetupTab { label: "Setup"; } }
-        HorizontalLayout {
+    IceGround {
+        VerticalLayout {
+            padding: 20px;
+            spacing: 8px;
             alignment: start;
-            RailStep {
-                width: 200px;
-                item: { numeral: "1", title: "Rail", state: WizStepState.open, visitable: true, refusal: "", status: WizRailStatus.none };
-                number: 1;
+            HorizontalLayout { alignment: start; IceButton { label: "Ice plain"; } }
+            HorizontalLayout { alignment: start; IceButton { label: "Ice frost"; primary: true; } }
+            HorizontalLayout { alignment: start; IceButton { label: "Ice amber"; amber: true; } }
+            HorizontalLayout { alignment: start; IceButton { label: "Ice off"; enabled: false; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz plain"; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz frost"; primary: true; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz amber"; amber: true; } }
+            HorizontalLayout { alignment: start; DashButton { label: "Dash plain"; } }
+            HorizontalLayout { alignment: start; DashButton { label: "Dash frost"; primary: true; } }
+            HorizontalLayout { alignment: start; DashButton { label: "Dash amber"; amber: true; } }
+            HorizontalLayout { alignment: start; QuietButton { label: "Quiet"; } }
+            HorizontalLayout { alignment: start; NavItem { label: "Nav"; } }
+            HorizontalLayout { alignment: start; ModeTab { label: "Mode"; } }
+            HorizontalLayout { alignment: start; Pill { label: "Pill"; } }
+            HorizontalLayout { alignment: start; SetupTab { label: "Setup"; } }
+            HorizontalLayout {
+                alignment: start;
+                RailStep {
+                    width: 200px;
+                    item: { numeral: "1", title: "Rail", state: WizStepState.open, visitable: true, refusal: "", status: WizRailStatus.none };
+                    number: 1;
+                }
             }
+            ShapeCard { card: root.card; }
+            // A place a key can land that is no button (M16, keyboard = instant).
+            Rectangle {
+                height: 30px;
+                TextInput {
+                    width: parent.width;
+                    height: parent.height;
+                    color: Theme.text;
+                    accessible-label: "Motion field";
+                }
+            }
+            if root.notice != "": ActionNotice { text: root.notice; }
         }
-        ShapeCard { card: root.card; }
-        // A place a key can land that is no button (M16, keyboard = instant).
-        Rectangle {
-            height: 30px;
-            accessible-role: text-input;
-            accessible-label: "Motion field";
-            TextInput { text: ""; }
+        if root.modal-open: Modal {
+            Text { text: "Dialog body"; color: Theme.text; }
         }
-        if root.notice != "": ActionNotice { text: root.notice; }
-    }
-    if root.modal-open: Modal {
-        Text { text: "Dialog body"; color: Theme.text; }
     }
 }
