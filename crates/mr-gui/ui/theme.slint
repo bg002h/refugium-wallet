@@ -108,6 +108,7 @@ export global Motion {
     in-out property <bool> pointer-input: false;
     // M6: the start screen has been shown once since launch; later shows are still.
     in-out property <bool> start-shown: false;
-    // M6: the gap between the five entrance steps' starts.
-    out property <duration> stagger: 20ms;
+    // M6: the gap between the five entrance steps' starts, and each step's length.
+    out property <duration> stagger: 100ms;
+    out property <duration> entrance: 500ms;
 }
