@@ -113,3 +113,13 @@ pub const T34: &str = "Close your work and open another file? Your work in Creat
 pub const T34_RESTORE: &str = "Close your work and open another file? Your work in Restore is not saved, and the Refugium you minted in Create is not saved anywhere: Close without saving loses both.";
 /// T35: only a minted Refugium is not saved (SL-5, SL-E35).
 pub const T35: &str = "Close your work and open another file? The Refugium you minted is not saved anywhere: Close without saving loses it.";
+/// T36: T15 asked by a failed header Close, which ends the work, never the window (SL-9).
+pub const T36: &str = "Close this work? Your work in Create is not saved.";
+/// T36's Restore form.
+pub const T36_RESTORE: &str = "Close this work? Your work in Restore is not saved.";
+/// T37: T16 asked by a failed header Close (SL-9).
+pub const T37: &str =
+    "Close this work? Your work in Create is not saved, and the Refugium is not saved anywhere.";
+/// T37's Restore form.
+pub const T37_RESTORE: &str =
+    "Close this work? Your work in Restore is not saved, and the Refugium is not saved anywhere.";

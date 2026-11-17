@@ -16,8 +16,8 @@ use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
-    T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T30, T31,
-    T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, fill,
+    T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T28, T30, T31,
+    T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -1857,6 +1857,22 @@ fn open_form_of(close_text: &str) -> &'static str {
         t if t == T16_RESTORE => T34_RESTORE,
         _ => T35,
     }
+}
+
+/// The close question a failed header Close asks (SL-9): [`close_question_with`]'s case in the
+/// form that ends the work, never the window (T36, T37, their Restore forms, T28).
+pub fn header_close_question_with(
+    create: &CreateModel,
+    restore: &RestoreModel,
+    session: &SaveSession,
+) -> Option<&'static str> {
+    close_question_with(create, restore, session).map(|text| match text {
+        t if t == T15 => T36,
+        t if t == T15_RESTORE => T36_RESTORE,
+        t if t == T16 => T37,
+        t if t == T16_RESTORE => T37_RESTORE,
+        _ => T28,
+    })
 }
 
 /// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The

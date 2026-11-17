@@ -20,7 +20,7 @@ use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, Save
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
     Closing, ContinueDone, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession,
-    close_question_with,
+    close_question_with, header_close_question_with,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
@@ -1128,7 +1128,7 @@ fn ask_after_failed_close(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let text = with_restore(&ctl.save.restore, |r| {
-            close_question_with(&ctl.model, r, &ctl.save.session)
+            header_close_question_with(&ctl.model, r, &ctl.save.session)
         });
         if text.is_some() {
             ctl.close_asking = true;

@@ -1905,7 +1905,7 @@ fn slp4_gui_failed_close_other_screen_save_again() {
     press_id(&app, "StartFlowHeader::header-close");
     settle(&app);
     // SL-E36: the failed Close asks the close question; Go back leaves the failure in the save line.
-    assert!(has_label(&app, texts::T15));
+    assert!(has_label(&app, texts::T36));
     press_id(&app, CQ_BACK);
     let b = app.global::<SaveLoadBridge>();
     assert!(
@@ -2545,7 +2545,7 @@ fn g8_close_failure_asks_the_close_question() {
     settle(&app);
     // The question asks, its message line holds the failure; no inline button beside the save line.
     assert!(
-        has_label(&app, texts::T15),
+        has_label(&app, texts::T36),
         "no close question after a failed Close"
     );
     assert!(
@@ -2560,7 +2560,7 @@ fn g8_close_failure_asks_the_close_question() {
     assert!(app.window().is_visible());
     // Go back ends nothing: Create stays with the failure in the save line.
     press_id(&app, CQ_BACK);
-    assert!(!has_label(&app, texts::T15));
+    assert!(!has_label(&app, texts::T36));
     assert_eq!(route(&app), Route::CreateSetup);
     assert!(
         app.global::<SaveLoadBridge>()
@@ -2584,7 +2584,7 @@ fn failed_header_close(name: &str) -> (AppWindow, PathBuf, PathBuf, Arc<Knobs>) 
     rename(&app, "Ann1");
     press_id(&app, "StartFlowHeader::header-close");
     settle(&app);
-    assert!(has_label(&app, texts::T15), "no close question");
+    assert!(has_label(&app, texts::T36), "no close question");
     (app, dir, path, knobs)
 }
 
@@ -2596,7 +2596,7 @@ fn g8_header_close_without_saving_ends_the_item() {
     press_id(&app, CQ_NOW);
     settle(&app);
     assert!(app.window().is_visible(), "the window closed");
-    assert!(!has_label(&app, texts::T15), "the question stayed");
+    assert!(!has_label(&app, texts::T36), "the question stayed");
     assert_eq!(route(&app), Route::Start, "the item did not end");
     assert!(app.global::<SaveLoadBridge>().get_file_open());
     assert!(lock_held(&dir, &path), "the file closed");
@@ -2608,7 +2608,7 @@ fn g8_header_close_save_retries_and_ends_the_item() {
     // Save fails again: the question stays, the item stays.
     press_id(&app, CQ_SAVE);
     settle(&app);
-    assert!(has_label(&app, texts::T15), "the question went");
+    assert!(has_label(&app, texts::T36), "the question went");
     assert_eq!(route(&app), Route::CreateSetup);
     assert!(app.window().is_visible());
     // Save with the folder writable: written, the item ends, the window stays.
@@ -2616,7 +2616,7 @@ fn g8_header_close_save_retries_and_ends_the_item() {
     press_id(&app, CQ_SAVE);
     settle(&app);
     assert!(app.window().is_visible(), "the window closed");
-    assert!(!has_label(&app, texts::T15));
+    assert!(!has_label(&app, texts::T36));
     assert_eq!(route(&app), Route::Start, "the item did not end");
     assert!(lock_held(&dir, &path), "the file closed");
 }
@@ -2626,7 +2626,7 @@ fn g8_header_close_without_saving_after_a_failed_retry() {
     let (app, dir, path, _knobs) = failed_header_close("g8c_retry");
     press_id(&app, CQ_SAVE);
     settle(&app);
-    assert!(has_label(&app, texts::T15));
+    assert!(has_label(&app, texts::T36));
     press_id(&app, CQ_NOW);
     settle(&app);
     assert!(app.window().is_visible(), "the window closed");
@@ -2894,3 +2894,23 @@ fn fold_d_list_default_and_tab_order() {
     common::press(app.window(), slint::platform::Key::Return);
     assert!(!app.global::<SaveLoadBridge>().get_list_open());
 }
+
+#[test]
+fn s1_header_close_question_names_the_work() {
+    // SL-9 (G8): after a failed header Close the question ends the item, never the window, so it
+    // must not ask "Close Refugium Wallet?".
+    let (app, _dir, _path, knobs) = saved_window("s1_hc_words", true);
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    let q = app.global::<CreateBridge>().get_close_question().to_string();
+    assert_eq!(q, "Close this work? Your work in Create is not saved.", "header Close question");
+    // The window's own close still asks the window form.
+    press_id(&app, CQ_BACK);
+    request_close(&app);
+    settle(&app);
+    let q = app.global::<CreateBridge>().get_close_question().to_string();
+    assert_eq!(q, texts::T15, "window close question");
+}
+
