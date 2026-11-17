@@ -6708,8 +6708,8 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## restore-26-27-m1-two-values-no-backticks
 
-- Tier: Restore step 4 seat-check entry, Minor, unfixed
-- Status: deferred-minor
+- Tier: Restore step 4 seat-check entry, Minor, closed
+- Status: closed by the whole-diff s1 I-1 fold (SEAT_CHECK_MANY also counts "=sc:", so a `--seat-check A --seat-check B` tail gets it)
 - Owning phase: restore-26-27-followups
 - Source: design/agent-reports/fix-review-restore-26-27-r1.md (M-1)
 - Owed: two `--seat-check` values with no backticks in one entry (a printed `mr verify ... --seat-check A --seat-check B` tail) get the FORM refusal, not SEAT_CHECK_MANY. Fails closed. The review's design line: count "--seat-check " (no backtick) occurrences for SEAT_CHECK_MANY.
@@ -6729,3 +6729,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: restore-26-27-followups
 - Source: design/agent-reports/fix-review-restore-26-27-r1.md (N-1)
 - Owed: SEAT_CHECK_INTRO's example has an 8-hex set id (`2137a84b:@0=...`) while the kit-note line prints 16. It parses, and the text is ratified.
+
+## restore-26-27-wd-n1-cut-then-strip-wording
+
+- Tier: Restore step 4 seat-check entry, Nit, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s1.md` (N-1)
+- Owed: the mod.rs `seat_check_check` doc and the spec bullet say the cut value is "then" stripped of backticks and a leading `--seat-check `; the cut path goes straight to parse. Only `` `--seat-check --seat-check SC0` `` differs (spec reading accepts; code gives FORM). Fails closed.
+
+## restore-26-27-wd-n2-dead-unwrap-or
+
+- Tier: Restore step 4 seat-check entry, Nit, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s1.md` (N-2)
+- Owed: mod.rs `seat_check_check` `.unwrap_or(after)` is dead (`split` always yields a first item).
+
+## restore-26-27-wd-m1-unquoted-mark-leg
+
+- Tier: Restore step 4 seat-check entry, Minor, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s2.md` (M-1)
+- Owed: no test pins the backtick in MARK (`` "`--seat-check " ``): planted as "--seat-check " it passes 29/29, and an unquoted mid-text entry such as `see --seat-check <SC0>` would then be accepted. Missing leg in `restore_seat_check_entries`' refused list: `format!("see --seat-check {SC0}")`.

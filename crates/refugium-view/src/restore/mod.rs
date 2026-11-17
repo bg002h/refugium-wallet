@@ -227,7 +227,8 @@ enum SeatCheckCheck {
 /// §12.1 "What each field accepts" on a seat-check entry: an entry holding
 /// "`--seat-check " once (a kit-note line pasted whole) is cut to the text
 /// after it, up to the next backtick or to the end of the entry; more than
-/// once is refused; then surrounding backticks and a leading `--seat-check `
+/// once, or "=sc:" (either case) more than once, is refused; then surrounding
+/// backticks and a leading `--seat-check `
 /// stripped, then `seatcheck::parse`.
 fn seat_check_check(raw: &str) -> SeatCheckCheck {
     const MARK: &str = "`--seat-check ";
@@ -235,7 +236,7 @@ fn seat_check_check(raw: &str) -> SeatCheckCheck {
     if v.is_empty() {
         return SeatCheckCheck::Empty;
     }
-    if v.matches(MARK).count() > 1 {
+    if v.matches(MARK).count() > 1 || v.to_ascii_lowercase().matches("=sc:").count() > 1 {
         return SeatCheckCheck::Refused(SEAT_CHECK_MANY);
     }
     if let Some((_, after)) = v.split_once(MARK) {

@@ -645,6 +645,21 @@ fn restore_seat_check_many() {
         )
     );
     assert!(!m.continue_enabled(4));
+    for mixed in [
+        format!("{SC1} {}", line(0)),
+        format!("{} --seat-check {SC1}", line(0)),
+        format!("--seat-check {SC0} --seat-check {SC1}"),
+    ] {
+        let m = model("", &[], &[&mixed]);
+        assert_eq!(
+            m.seat_check_refusal(0).as_deref(),
+            Some(
+                "This entry holds more than one seat check: give one per entry, with Add another."
+            ),
+            "{mixed:?}"
+        );
+        assert!(!m.continue_enabled(4), "{mixed:?}");
+    }
 }
 
 #[test]

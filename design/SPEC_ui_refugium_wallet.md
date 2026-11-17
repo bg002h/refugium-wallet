@@ -5600,7 +5600,8 @@ Then:
   contains "`--seat-check " once (a kit-note line pasted whole,
   `crates/mr-codec/src/kits.rs:3874`) is first cut to the text after it, up to the next
   backtick or, when none follows, to the end of the entry; one that contains it more than
-  once is refused with "This entry holds more than one seat check: give one per entry,
+  once, or that contains "=sc:" (either case) more than once, is refused with "This entry
+  holds more than one seat check: give one per entry,
   with Add another." Then a seat check is stripped of surrounding backticks and of a
   leading `--seat-check ` (the kit notes print it as "`--seat-check <value>`",
   `crates/mr-codec/src/kits.rs:3874`), then given to `mr_codec::seatcheck::parse`
