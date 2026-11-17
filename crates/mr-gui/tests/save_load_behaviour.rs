@@ -2222,15 +2222,23 @@ fn labels_of(app: &AppWindow, ids: &[&str]) -> Vec<String> {
 
 /// The label of the interactive element the one visible focus ring surrounds.
 fn focus_label(app: &AppWindow) -> Option<String> {
+    // The dump first: it brings the layout up to date (a modal just shown takes the focus then).
+    let nodes = common::dump(app);
     let rings = common::focus_rings(app);
     let &(x, y, w, h) = rings.first()?;
-    common::dump(app)
+    nodes
         .into_iter()
         .filter(|n| common::INTERACTIVE.contains(&n.role))
         .filter(|n| {
             n.x >= x - 1.0 && n.y >= y - 1.0 && n.x + n.w <= x + w + 1.0 && n.y + n.h <= y + h + 1.0
         })
-        .max_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)))
+        // The control the ring hugs: another control under a modal may fit inside it too.
+        .min_by(|a, b| {
+            let gap = |n: &common::Node| {
+                (n.x - x).abs() + (n.y - y).abs() + (n.w - w).abs() + (n.h - h).abs()
+            };
+            gap(a).total_cmp(&gap(b))
+        })
         .map(|n| n.label)
 }
 
@@ -2734,6 +2742,7 @@ fn g2_modal_keyboard_list_and_delete() {
     assert_trapped(&app, &["Open", "Delete", "Open another file", "Go back"]);
     // T22: Go back is the default; Esc is Go back.
     handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
+    settle(&app);
     assert_eq!(focus_label(&app).as_deref(), Some("Go back"));
     assert_trapped(&app, &["Delete", "Go back"]);
     common::press(app.window(), slint::platform::Key::Escape);
