@@ -274,7 +274,8 @@ export component SlOpenDialog inherits Modal {
 
 // The list (SL-9), over the start screen.
 export component SlItemList inherits Modal {
-    init => { SaveLoadBridge.list-focus-tick += 1; }
+    // The first row's Open takes the focus when the list shows (its `init`, once per show).
+    property <bool> focused-once: false;
     focus-first => { SaveLoadBridge.list-focus-tick += 1; }
     focus-last => { list-go-back.focus(); }
     cancel => { SaveLoadBridge.list-go-back(); }
@@ -297,6 +298,7 @@ export component SlItemList inherits Modal {
                     label: "Open";
                     property <int> tick: SaveLoadBridge.list-focus-tick;
                     changed tick => { if (i == 0) { self.focus(); } }
+                    init => { if (i == 0 && !root.focused-once) { root.focused-once = true; self.focus(); } }
                     clicked => { SaveLoadBridge.list-open-item(i); }
                 }
                 if row.deletable: item-delete := IceButton { label: "Delete"; clicked => { SaveLoadBridge.list-delete(i); } }

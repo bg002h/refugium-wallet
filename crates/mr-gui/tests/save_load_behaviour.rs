@@ -2731,7 +2731,7 @@ fn g2_modal_keyboard_list_and_delete() {
     settle(&app);
     assert!(app.global::<SaveLoadBridge>().get_list_open());
     assert!(focus_label(&app).is_some(), "no focus in the list");
-    assert_trapped(&app, &["Open", "Delete", "Go back"]);
+    assert_trapped(&app, &["Open", "Delete", "Open another file", "Go back"]);
     // T22: Go back is the default; Esc is Go back.
     handles(&app, "SlItemList::item-delete")[0].invoke_accessible_default_action();
     assert_eq!(focus_label(&app).as_deref(), Some("Go back"));
