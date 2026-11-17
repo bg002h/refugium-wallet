@@ -466,7 +466,7 @@ const START: [&str; 4] = [
 const MINT_PAGE: [&str; 5] = [
     "Save",
     "Back to start",
-    "Step 1, Setup, reached, done",
+    "Step 1, Start, reached, done",
     "Step 2, People and roles, reached, done",
     "Step 3, Seeds and keys, reached, done",
 ];
