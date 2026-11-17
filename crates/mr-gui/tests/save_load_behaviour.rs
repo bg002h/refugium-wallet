@@ -2910,13 +2910,22 @@ fn s1_header_close_question_names_the_work() {
     rename(&app, "Ann1");
     press_id(&app, "StartFlowHeader::header-close");
     settle(&app);
-    let q = app.global::<CreateBridge>().get_close_question().to_string();
-    assert_eq!(q, "Close this work? Your work in Create is not saved.", "header Close question");
+    let q = app
+        .global::<CreateBridge>()
+        .get_close_question()
+        .to_string();
+    assert_eq!(
+        q, "Close this work? Your work in Create is not saved.",
+        "header Close question"
+    );
     // The window's own close still asks the window form.
     press_id(&app, CQ_BACK);
     request_close(&app);
     settle(&app);
-    let q = app.global::<CreateBridge>().get_close_question().to_string();
+    let q = app
+        .global::<CreateBridge>()
+        .get_close_question()
+        .to_string();
     assert_eq!(q, texts::T15, "window close question");
 }
 
@@ -2931,7 +2940,11 @@ fn s1_t20_in_the_window_close_question() {
     settle(&app);
     assert!(has_label(&app, texts::T15), "no T15");
     let t20 = texts::fill(texts::T20, &[("file name", "work.dat")]);
-    assert_eq!(app.global::<CreateBridge>().get_close_message().as_str(), t20, "no T20 in the question");
+    assert_eq!(
+        app.global::<CreateBridge>().get_close_message().as_str(),
+        t20,
+        "no T20 in the question"
+    );
 }
 
 #[test]
@@ -2946,7 +2959,13 @@ fn s1_t20_in_the_open_question() {
     settle(&app);
     assert!(has_label(&app, T33_TEXT), "no T33");
     let t20 = texts::fill(texts::T20, &[("file name", "work.dat")]);
-    assert_eq!(app.global::<SaveLoadBridge>().get_open_question_message().as_str(), t20, "no T20 in the question");
+    assert_eq!(
+        app.global::<SaveLoadBridge>()
+            .get_open_question_message()
+            .as_str(),
+        t20,
+        "no T20 in the question"
+    );
 }
 
 #[test]
@@ -2958,7 +2977,10 @@ fn s1_t20_header_close_asks_nothing() {
     corrupt(&path);
     press_id(&app, "StartFlowHeader::header-close");
     settle(&app);
-    assert!(!app.global::<CreateBridge>().get_close_asking(), "a question asked");
+    assert!(
+        !app.global::<CreateBridge>().get_close_asking(),
+        "a question asked"
+    );
     assert_eq!(route(&app), Route::CreateSetup, "the work went");
     let t20 = texts::fill(texts::T20, &[("file name", "work.dat")]);
     assert_eq!(app.global::<SaveLoadBridge>().get_save_line().as_str(), t20);
