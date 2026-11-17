@@ -6705,3 +6705,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui combined GUI PR #123 follow-ups
 - Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
 - Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.
+
+## w2-m-c9-duration
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: Build my own wording review
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-16 (RS C9, coordinator agent-reports/recon-setup-workflow-secret-entry.md C9)
+- Owed: older(65535)'s duration reads "about 409 days" (S4), "about 13 months" (DN) and "about 15 months" (IDEA); one block-time convention for every text. No W2 text shows it.
