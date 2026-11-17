@@ -106,4 +106,9 @@ export global Motion {
     // M16: the last press on a button was a pointer's (a keyboard press clears it),
     // so a dialog it opens fades in; one opened from the keyboard shows at once (E6).
     in-out property <bool> pointer-input: false;
+    // M6: the start screen has been shown once since launch; later shows are still.
+    in-out property <bool> start-shown: false;
+    // M6: the gap between the five entrance steps' starts, and each step's length.
+    out property <duration> stagger: 100ms;
+    out property <duration> entrance: 500ms;
 }
