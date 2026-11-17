@@ -295,7 +295,7 @@ fn length_rule_restore_plate_is_a_block() {
     if slint::Model::row_count(&r.get_plates()) == 0 {
         r.invoke_add_plate();
     }
-    takes_at_most(&app, "Plate", 0, 16_384, "q", BLOCK_TEXT);
+    takes_at_most(&app, "Key plate", 0, 16_384, "q", BLOCK_TEXT);
 }
 
 #[test]

@@ -143,7 +143,7 @@ fn restore_screens_render_model() {
     for (n, t) in [
         "Node",
         "Refugium plate",
-        "Plates",
+        "Key plates",
         "Seat checks",
         "Check",
         "Watch wallet",
@@ -185,7 +185,7 @@ fn restore_screens_render_model() {
     assert!(has_label(&app, "Add another"));
     let i = b.invoke_add_plate();
     assert_eq!(slint::Model::row_count(&b.get_plates()), 1);
-    assert!(has_label(&app, "Plate"));
+    assert!(has_label(&app, "Key plate"));
     b.invoke_edit_plate(i, RECORD0.into());
     assert!(has_label(
         &app,
@@ -302,7 +302,7 @@ fn restore_rail_six_steps() {
     let titles = [
         "Node",
         "Refugium plate",
-        "Plates",
+        "Key plates",
         "Seat checks",
         "Check",
         "Watch wallet",

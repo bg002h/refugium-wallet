@@ -5043,7 +5043,7 @@ fn round_fields_take_seed_rule() {
         "Create step 2: Name",
         "Create, the save dialog: ",
         "Restore step 2: Refugium plate strings",
-        "Restore step 3: Plate",
+        "Restore step 3: Key plate",
         "Restore step 4: Seat check",
         "Send: ",
         "Send, the save dialog: ",
@@ -5766,7 +5766,7 @@ fn walk1_n1_steps_open_at_top() {
         let r = (|| {
             tab_to(&app, "Back")?;
             assert!(rb.invoke_open_step(3));
-            opens_at_top(&app, "Plates").map_err(|e| format!("rail to step 3: {e}"))?;
+            opens_at_top(&app, "Key plates").map_err(|e| format!("rail to step 3: {e}"))?;
             assert!(rb.invoke_open_step(4));
             tab_to(&app, "Continue")?;
             common::press(app.window(), " ");

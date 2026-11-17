@@ -5545,7 +5545,7 @@ makes no wallet), so it cannot bring back the per-wallet facts S3 removes.
 The flow has a step rail of six steps, each a screen; every step can be revisited.
 The rail discs show I to VI, and each step page starts with the kicker "STEP <n in Roman>
 OF VI", spoken "Step <n> of 6", then its title in the page title role: the step's rail
-title ("Card", "Plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
+title ("Card", "Key plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
 form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. With
 no intro, 26 px stand under the title [D24-E33 (6)]. Restore
 gets no intro and no action bar (they are Create's, §8.3). What each event does to step 6's run, to steps 5 and 6's results and to the session
@@ -5557,7 +5557,7 @@ other text of §12.1, §12.2 or §12.3 decides it.
 |---|---|---|---|
 | 1 | Node | §4.2.1 (skipped when the node is Synced) | none |
 | 2 | Card | "Card strings": one line per string (one line for a one-string card, one per chunk for a chunked card). "Card digest (from your kit notes)", optional | `card` = one value per line; `digest` = the digest, if given (`api::verify` only) |
-| 3 | Plates | "Plate": one entry per mk1 plate, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
+| 3 | Key plates | "Key plate": one entry per mk1 plate, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
 | 4 | Seat checks | "Seat check": one entry per value the kit notes give, "Add another"; none is allowed | `seat_checks.seat_check` = one parsed value per entry |
 | 5 | Check | nothing: Refugium runs `api::verify`, then `api::export` | `height`, `time` (`api::export` only, from the node, §4.2.1) |
 | 6 | Watch wallet | nothing: Refugium sets up the wallet in Core | none |

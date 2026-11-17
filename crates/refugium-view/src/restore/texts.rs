@@ -8,7 +8,7 @@ use super::scan_record::Unwritable;
 pub const STEP_TITLES: [&str; 6] = [
     "Node",
     "Refugium plate",
-    "Plates",
+    "Key plates",
     "Seat checks",
     "Check",
     "Watch wallet",
@@ -19,7 +19,7 @@ pub const CARD_LABEL: &str = "Refugium plate strings";
 /// §12.1 step 2: the digest's field.
 pub const DIGEST_LABEL: &str = "Refugium digest (in your kit notes: 'card digest')";
 /// §12.1 step 3: one plate entry.
-pub const PLATE_LABEL: &str = "Plate";
+pub const PLATE_LABEL: &str = "Key plate";
 /// §12.1 step 4: one seat-check entry.
 pub const SEAT_CHECK_LABEL: &str = "Seat check";
 /// §12.1 steps 3 and 4: another entry.
