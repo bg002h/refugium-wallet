@@ -6585,3 +6585,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui reopen-unengraved follow-ups
 - Source: `agent-reports/whole-diff-reopen-unengraved-s2.md` in the coordinator repo (N1)
 - Owed: Where the plant-proof rows in `crates/refugium-view/tests/save_file.rs`. They would be cheaper as unit tests of `MintReplay::{to_bytes,from_bytes}` inside replay.rs (cfg(test)) than as file edits. Style only.
+
+## gui-combined-s1-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (M-1)
+- Owed: (close-and-open) save_load.rs:1084-1110 with create_round.rs:2196: window X while the close-and-open question's Save dialog shows asks T15 but hides it (`question_hidden`), so X seems to do nothing; after the dialog's save the stale "Close Refugium Wallet? Your work in Create is not saved." shows over saved work (save line "Autosave is on") and the Open dialog never comes (probe_x_during_open_question_save_dialog). Fails closed; needs the question's Save dialog open plus a window X. Fix: `finish_close` drops a pending question Save first (`after = None`, close the Save dialog as `on_save_cancel` does) so the close question shows at once.
+
+## gui-combined-s1-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (M-2)
+- Owed: (close-and-open) save_load.rs:840-880: an "Open saved work" that waits for a running save goes on after the holder has left the start screen; T32 then shows over Create (probe_open_waits_then_create: route CreateSetup with T32), where §SL-5 says "a modal over the start screen". Fails closed; needs a slow save plus leaving Start inside it. Fix: `on_left_start` clears `ctl.save.opening`.
+
+## gui-combined-s1-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (M-3)
+- Owed: (rename, afadd2a) refugium-view/src/create/texts.rs:275: RAIL_NOTE "what you entered is kept, also through Back to start, until you close Refugium Wallet." is false: the header Close and now the close-and-open question's "Close and open" / "Close without saving" end Create's work with the app still open (each asks first, so nothing is lost unasked).
+
+## gui-combined-s1-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (N-1)
+- Owed: (rename, afadd2a) refugium-view/src/balance/texts.rs:56: "Refugium Wallet (mr) and Bitcoin Core derived different addresses ... a bug in Refugium Wallet": the parenthesis reads as if mr were the app; "Refugium Wallet's mr" or "mr, in Refugium Wallet," says it.
