@@ -98,6 +98,7 @@ export global SaveLoadBridge {
     callback list-open-item(int);
     callback list-delete(int);
     callback list-go-back();
+    callback list-open-another();
     // T22 for the row whose Delete was pressed; empty: not asked.
     in property <string> delete-question;
     callback delete-confirm();
@@ -301,7 +302,12 @@ export component SlItemList inherits Modal {
                 if row.deletable: item-delete := IceButton { label: "Delete"; clicked => { SaveLoadBridge.list-delete(i); } }
             }
         }
-        list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            list-open-another := IceButton { label: "Open another file"; clicked => { SaveLoadBridge.list-open-another(); } }
+            list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
+        }
     }
 }
 

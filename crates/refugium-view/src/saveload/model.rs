@@ -1490,6 +1490,17 @@ impl SaveSession {
         self.close();
     }
 
+    /// The list's Open another file: as [`SaveSession::list_go_back`], the file
+    /// closes (lock released, K1 zeroized; no item is open, so nothing is lost),
+    /// and the Open dialog is returned. `None` while a save runs.
+    pub fn list_open_another(&mut self, svc: &SaveServices) -> Option<OpenDialog> {
+        if self.running {
+            return None;
+        }
+        self.close();
+        Some(OpenDialog::new(svc))
+    }
+
     /// The header Close: nothing due, the item ends and its screen is a fresh
     /// start; else the save to run first (the caller first ends a running
     /// save, as for [`SaveSession::close`]).

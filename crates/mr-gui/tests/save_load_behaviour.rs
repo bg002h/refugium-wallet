@@ -2745,3 +2745,27 @@ fn g2_modal_keyboard_t30() {
         "Esc did not go back"
     );
 }
+
+#[test]
+fn fold_a_open_another_file_from_list() {
+    // SL-9 (Brian walk item 19): the list's "Open another file" closes the file (lock released)
+    // and shows the Open dialog; it asks nothing, as no item is open.
+    let dir = root("fold_a_list");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    assert!(lock_held(&dir, &path));
+    press(&app, "Open another file");
+    let b = app.global::<SaveLoadBridge>();
+    assert!(!b.get_list_open(), "the list stayed");
+    assert!(!b.get_file_open(), "the file stayed open");
+    assert!(!lock_held(&dir, &path), "the lock was not released");
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    assert_eq!(b.get_open_question(), "", "a question was asked");
+    // Its Go back leaves the start screen with nothing open.
+    press(&app, "Go back");
+    assert!(!has_field(&app, "Open from"));
+    assert!(!app.global::<SaveLoadBridge>().get_file_open());
+}

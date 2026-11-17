@@ -368,6 +368,21 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         if let Ok(mut ctl) = c.try_borrow_mut() {
             ctl.save.session.leave_start();
         }
+    b.on_list_open_another(move || {
+        if let Some(app) = w.upgrade() {
+            {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                ctl.save.delete_row = None;
+                let svc = ctl.save.svc.borrow().clone();
+                if let Some(dialog) = ctl.save.session.list_open_another(&svc) {
+                    install_open_dialog(&app, ctl, dialog);
+                }
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
         if let Some(app) = w.upgrade() {
             app.global::<SaveLoadBridge>().set_open_refusal("".into());
         }
@@ -863,13 +878,7 @@ fn show_open(app: &AppWindow, c: &Shared) {
             ctl.save.session.press_open_with(&svc, &ctl.model, r)
         });
         if let Some(dialog) = dialog {
-            let b = app.global::<SaveLoadBridge>();
-            b.set_open_from(dialog.path().into());
-            b.set_open_message("".into());
-            b.set_open_busy(false);
-            clear_open_fields(app);
-            b.set_open_open(true);
-            ctl.save.open_dialog = Some(dialog);
+            install_open_dialog(app, ctl, dialog);
         }
     }
     refresh(app, c);
@@ -881,6 +890,17 @@ fn open_press(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let svc = ctl.save.svc.borrow().clone();
+/// Show the Open dialog `dialog`.
+fn install_open_dialog(app: &AppWindow, ctl: &mut Ctl, dialog: OpenDialog) {
+    let b = app.global::<SaveLoadBridge>();
+    b.set_open_from(dialog.path().into());
+    b.set_open_message("".into());
+    b.set_open_busy(false);
+    clear_open_fields(app);
+    b.set_open_open(true);
+    ctl.save.open_dialog = Some(dialog);
+}
+
         let Some(d) = ctl.save.open_dialog.as_mut() else {
             return;
         };
