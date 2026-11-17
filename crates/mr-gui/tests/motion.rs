@@ -1,5 +1,5 @@
 //! mr-gui motion, first batch (design rules section E and F, moments M1-M5,
-//! M10 and M16; M6 is held, see the build report). Every row reads the value
+//! M6, M10 and M16). Every row reads the value
 //! a holder sees, at the window's mock time: mid-flight it lies strictly
 //! between the two ends, at the duration it is the target. The controls are
 //! the real components, on the test-only `MotionHarness` window (the app's
@@ -13,7 +13,8 @@ use std::time::Duration;
 use common::{BoxItem, boxes, opacities, shadows};
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use mr_gui::ui::{
-    AppWindow, CrPreset, MotionHarness, NodeBridge, RoundBridge, RoundPartsWindow, SaveLoadBridge,
+    AppWindow, CrPreset, MotionHarness, NodeBridge, RoundBridge, RoundPartsWindow, Route,
+    SaveLoadBridge, ShellBridge,
 };
 use slint::ComponentHandle;
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -557,4 +558,72 @@ fn m16_dialog_opened_by_the_keyboard_shows_at_once() {
         a == 224 && (o - 1.0).abs() < 0.01,
         "at 0 ms: scrim alpha {a}, box {o}"
     );
+}
+
+/// The five start-screen entrance steps' opacities, in tree order.
+fn start_steps(win: &slint::Window) -> Vec<f32> {
+    opacities(win)
+        .into_iter()
+        .filter(|o| o.within("EntranceStep"))
+        .map(|o| o.opacity)
+        .collect()
+}
+
+fn start_app() -> AppWindow {
+    i_slint_backend_testing::init_no_event_loop();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    app
+}
+
+/// M6: once after launch, Brand with "START" (step 1) then the four buttons
+/// (steps 2-5), 20 ms apart, 220 ms each, 300 ms in all; opacity only.
+fn assert_start_entrance(app: &AppWindow) {
+    let at0 = start_steps(app.window());
+    assert_eq!(at0.len(), 5, "five entrance steps: {at0:?}");
+    assert!(at0.iter().all(|o| *o < 0.1), "at 0 ms {at0:?}");
+    // Each step, 10 ms after its own stagger offset (20 ms x its index).
+    for k in 0..5 {
+        ms(if k == 0 { 10 } else { 20 });
+        let now = start_steps(app.window());
+        assert!(
+            now[k] > 0.0 && now[k] < 1.0,
+            "step {} at {} ms: {now:?}",
+            k + 1,
+            20 * k + 10
+        );
+        assert!(
+            now[..k].iter().all(|o| *o > 0.0),
+            "earlier steps have begun: {now:?}"
+        );
+    }
+    ms(300 - 90);
+    let end = start_steps(app.window());
+    assert!(end.iter().all(|o| (o - 1.0).abs() < 0.01), "at 300 ms {end:?}");
+}
+
+#[test]
+fn m6_start_screen_steps_fade_in_20ms_apart_and_are_whole_by_300ms() {
+    let app = start_app();
+    assert_start_entrance(&app);
+}
+
+#[test]
+fn m6_start_screen_shown_again_is_whole_at_once() {
+    let app = start_app();
+    assert_start_entrance(&app);
+    let shell = app.global::<ShellBridge>();
+    shell.invoke_navigate(Route::Node);
+    ms(50);
+    shell.invoke_navigate(Route::Start);
+    let again = start_steps(app.window());
+    assert!(
+        again.iter().all(|o| (o - 1.0).abs() < 0.01),
+        "second show {again:?}"
+    );
+    ms(10);
+    let later = start_steps(app.window());
+    assert!(later.iter().all(|o| (o - 1.0).abs() < 0.01), "{later:?}");
 }
