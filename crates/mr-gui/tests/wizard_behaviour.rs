@@ -70,12 +70,10 @@ fn clean_preset_walks_steps_1_to_9() {
     for (n, action, heading) in want {
         assert_eq!(step(&app), n);
         assert!(has_label(&app, heading), "step {n}: {heading}");
-        // The kicker shows the mockup's numeral, and is spoken in Arabic as the
-        // rail says it (review GUI-M1-R2-B N3).
-        let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n as usize - 1];
+        // The kicker shows the Arabic numeral, spoken as the rail says it.
         assert_eq!(
             app.global::<WizardBridge>().get_step_kicker(),
-            format!("STEP {roman} OF IX")
+            format!("STEP {n} OF 9")
         );
         assert!(has_label(&app, &format!("Step {n} of 9")));
         let b = primary(&app, action);

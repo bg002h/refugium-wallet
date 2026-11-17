@@ -25,11 +25,11 @@ use crate::watch_support::*;
 
 // ---- texts, verbatim from UI spec §12.3 ---------------------------------------------
 
-pub const NO_FUNDS: &str = "No member has confirmed funds yet.";
-pub const TAPROOT: &str = "This version cannot build a PSBT for a taproot member: Bitcoin Core \
+pub const NO_FUNDS: &str = "No refuge has confirmed funds yet.";
+pub const TAPROOT: &str = "This version cannot build a PSBT for a taproot refuge: Bitcoin Core \
 would under-count its size and fee, and mr's library gives no input weight to correct it.";
 pub const NO_ANYTIME: &str =
-    "No path of this member spends at any time; this version builds PSBTs for that path only.";
+    "No spending path of these coins spends at any time; this version builds PSBTs for that path only.";
 pub const PAY_TO_REFUSED: &str = "Bitcoin Core does not accept this as a signet address.";
 pub const FEE_REFUSED: &str =
     "Fee rate: from 1 to 1000 sat/vB, digits with \".\" as the decimal point, at most 3 decimals.";

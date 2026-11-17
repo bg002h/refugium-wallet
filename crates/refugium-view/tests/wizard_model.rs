@@ -38,7 +38,7 @@ fn steps_are_the_specs_nine_in_order() {
     assert_eq!(Step::from_number(10), None);
     assert_eq!(Step::FirstAddress.next(), None);
     assert_eq!(Step::Setup.prev(), None);
-    assert_eq!(Step::RegisterSigners.numeral(), "VIII");
+    assert_eq!(Step::RegisterSigners.numeral(), "8");
 }
 
 #[test]

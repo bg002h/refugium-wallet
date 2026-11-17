@@ -1217,3 +1217,69 @@ fn elapsed_display_text() {
     go.send(()).unwrap();
     live.finish(&mut m, &mut node, secs(1100));
 }
+
+// ---- the title line's refuge names (architect-title-line-texts.md §1, W2, W7) --------
+
+/// A finished setup's records for the restore set: card, digest, plates, seat
+/// checks, and the optional kit notes and Create draft.
+fn setup_records(kit_notes: Option<&str>, draft: Option<Vec<u8>>) -> Vec<refugium_view::saveload::format::Record> {
+    use refugium_view::saveload::format::{
+        KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
+        KIND_SEAT_CHECK, Record,
+    };
+    let rec = |kind: u16, tier: u8, text: &str| Record {
+        kind,
+        tier,
+        data: text.as_bytes().to_vec(),
+    };
+    let mut v = vec![rec(KIND_CARD_TEXT, 2, CARD), rec(KIND_CARD_DIGEST, 2, "")];
+    v.push(rec(KIND_PLATE, 1, &format!("@0={PLATE0}")));
+    v.push(rec(KIND_PLATE, 1, &format!("@1={PLATE1}")));
+    v.push(rec(KIND_SEAT_CHECK, 1, SC0));
+    v.push(rec(KIND_SEAT_CHECK, 1, SC1));
+    if let Some(n) = kit_notes {
+        v.push(rec(KIND_KIT_NOTES, 2, n));
+    }
+    if let Some(d) = draft {
+        v.push(Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: d,
+        });
+    }
+    v
+}
+
+/// The kept results' refuge titles after Watch, on a fresh node.
+fn kept_refuges(m: RestoreModel) -> (RestoreModel, Vec<String>) {
+    let (m, node, _sc) = watching_model(m, check_fast);
+    let refuges = m.kept(&node).unwrap().refuges;
+    (m, refuges)
+}
+
+#[test]
+fn setup_names_reach_kept() {
+    use refugium_view::create::CreateModel;
+    // A finished setup whose kit notes name refuge 0: its name.
+    let notes = "  refuge 0 \"Savings\" (shape 0, id 3f2a9c01): 1 spending path";
+    let mut m = RestoreModel::new();
+    assert!(m.from_setup(&setup_records(Some(notes), None)));
+    let (mut m, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Savings"]);
+    // A card edit drops the name; roles are not known: the words, W-a.
+    assert!(!m.edit_card(""));
+    assert!(!m.edit_card(CARD));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+    // W7: a preset-made finished setup with no names: its shape in words,
+    // the heirs' own (S-W2 (a)).
+    let mut m = RestoreModel::new();
+    let draft = CreateModel::new().to_draft();
+    assert!(m.from_setup(&setup_records(None, Some(draft))));
+    let (mut m, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir"]);
+    assert!(!m.edit_card(""));
+    assert!(!m.edit_card(CARD));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+}

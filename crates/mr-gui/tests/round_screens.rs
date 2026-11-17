@@ -6321,7 +6321,7 @@ const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
 const SANS: &str = "IBM Plex Sans";
 const MONO: &str = "IBM Plex Mono";
 const CINZEL: &str = "Cinzel";
-const ROMAN: [&str; 9] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const ROMAN: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// The flow and step of a tour window named "Create step N…" or "Restore
 /// step N…".
