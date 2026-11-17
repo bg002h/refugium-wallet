@@ -914,7 +914,7 @@ export component QuietButton inherits Rectangle {
     property <float> pressed: touch.pressed && root.enabled ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
     animate pressed { duration: touch.pressed && root.enabled ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
-    background: Theme.nav-active.mix(Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered), root.pressed);
+    background: Theme.button-pressed.mix(Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered), root.pressed);
     accessible-role: button;
     accessible-label: root.spoken != "" ? root.spoken : root.label;
     accessible-enabled: root.enabled;

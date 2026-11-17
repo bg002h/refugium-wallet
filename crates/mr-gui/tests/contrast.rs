@@ -121,6 +121,35 @@ fn every_token_pair_meets_its_minimum() {
         check("focus ring", ("ice", t.get_ice()), bg, 3.0);
         check("icon", ("text-muted", t.get_text_muted()), bg, 3.0);
     }
+    // Button shades, set C (walk M1a): the button's own text on each end.
+    for (fg, bg) in [
+        (
+            ("text", t.get_text()),
+            ("button-hover", t.get_button_hover()),
+        ),
+        (
+            ("text", t.get_text()),
+            ("button-pressed", t.get_button_pressed()),
+        ),
+        (
+            ("on-frost", t.get_on_frost()),
+            ("frost-hover", t.get_frost_hover()),
+        ),
+        (
+            ("on-frost", t.get_on_frost()),
+            ("frost-pressed", t.get_frost_pressed()),
+        ),
+        (
+            ("on-amber", t.get_on_amber()),
+            ("amber-hover", t.get_amber_hover()),
+        ),
+        (
+            ("on-amber", t.get_on_amber()),
+            ("amber-pressed", t.get_amber_pressed()),
+        ),
+    ] {
+        check("text", fg, bg, 4.5);
+    }
     // The focus ring on a frost button: a ground ring inside the ice ring.
     check(
         "focus ring",

@@ -173,10 +173,10 @@ export component IceButton inherits Rectangle {
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
     animate pressed { duration: touch.pressed ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
     // `a.mix(b, f)` weighs `a` by f: each pair below reads "toward the first".
-    property <color> fill: root.amber ? Theme.amber
+    property <color> fill: root.amber ? Theme.amber-hover.mix(Theme.amber, root.hovered)
         : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
         : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
-    background: (root.amber ? Theme.amber-pale : root.primary ? Theme.ice-light : Theme.nav-active).mix(root.fill, root.pressed);
+    background: (root.amber ? Theme.amber-pressed : root.primary ? Theme.frost-pressed : Theme.button-pressed).mix(root.fill, root.pressed);
     border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
     opacity: root.enabled ? 1 : 0.5;
