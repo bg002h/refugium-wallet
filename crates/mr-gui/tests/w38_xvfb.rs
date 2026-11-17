@@ -169,7 +169,7 @@ fn w38_real_x11_shift_tab_on_minted() {
     if app.global::<ShellBridge>().get_route() != Route::Start {
         common::by_label(&app, "Back to start").invoke_accessible_default_action();
     }
-    common::by_label(&app, "Create a setup").invoke_accessible_default_action();
+    common::by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
     let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
@@ -283,7 +283,7 @@ fn w38_real_x11_shift_tab_on_minted() {
 /// The walk to Create step 4 Minted, as `w38_real_x11_shift_tab_on_minted`.
 fn walk_to_minted(app: &AppWindow, sc: &ScriptedCore) {
     let b = app.global::<CreateBridge>();
-    common::by_label(app, "Create a setup").invoke_accessible_default_action();
+    common::by_label(app, "Create a Refugium").invoke_accessible_default_action();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
     let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
@@ -313,6 +313,11 @@ fn walk_to_minted(app: &AppWindow, sc: &ScriptedCore) {
         .invoke_accessible_default_action();
     pump_until(app, "the Mint", idle);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // T24 holds the keyboard (SL-E36): the page's stops are reached after "Not now".
+    ElementHandle::find_by_accessible_label(app, "Not now")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .expect("T24's Not now")
+        .invoke_accessible_default_action();
 }
 
 /// One wired row (D24-E31 item 6, REQUIRED (a) to (c)): `renderer`, the
@@ -458,15 +463,15 @@ fn wired(renderer: &str, screen: &str, want: &[&str]) {
 }
 
 const START: [&str; 4] = [
-    "Create a setup",
-    "Open a setup from its plates",
+    "Create a Refugium",
+    "Open a Refugium from its plates",
     "Open saved work",
     "Connect to your node",
 ];
 const MINT_PAGE: [&str; 5] = [
     "Save",
     "Back to start",
-    "Step 1, Setup, reached, done",
+    "Step 1, Start, reached, done",
     "Step 2, People and roles, reached, done",
     "Step 3, Seeds and keys, reached, done",
 ];

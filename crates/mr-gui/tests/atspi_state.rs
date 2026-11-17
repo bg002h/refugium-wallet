@@ -42,7 +42,7 @@ impl ActionHandler for NoAction {
 /// reports them for these AccessKit nodes.
 fn states(children: Vec<Node>) -> Vec<StateSet> {
     let mut window = Node::new(Role::Window);
-    window.set_label("Refugium");
+    window.set_label("Refugium Wallet");
     let ids: Vec<NodeId> = (0..children.len() as u64).map(|i| NodeId(i + 2)).collect();
     window.set_children(ids.clone());
     let mut nodes = vec![(NodeId(1), window)];
@@ -83,12 +83,12 @@ fn control(role: Role, label: &str, disabled: bool) -> Node {
 #[test]
 fn walk1_m3_atspi_disabled_button_state() {
     // The walk's three buttons ("Mint" while a Restore run waits, "Print…",
-    // "Watch this setup" before a Check), a disabled page tab (Create step
+    // "Watch this Refugium" before a Check), a disabled page tab (Create step
     // 1's Guided while a Mint runs), and each enabled.
     let cases = [
         (Role::Button, "Mint"),
         (Role::Button, "Print…"),
-        (Role::Button, "Watch this setup"),
+        (Role::Button, "Watch this Refugium"),
         (Role::Tab, "Guided"),
     ];
     let mut nodes = Vec::new();

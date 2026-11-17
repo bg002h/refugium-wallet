@@ -6,7 +6,7 @@ use super::people::People;
 use super::plane::Plane;
 
 /// The text under step 4's title (S5-1).
-pub const INTRO: &str = "Here you make every seed this card needs, on this computer, and bring each seat's public key back to this page. Refugium shows the commands; it never sees a seed's words.";
+pub const INTRO: &str = "Here you make every seed this Refugium needs, on this computer, and bring each seat's public key back to this page. Refugium Wallet shows the commands; it never sees a seed's words.";
 
 /// The four section headings, in order (S5-1).
 pub const HEADINGS: [&str; 4] = [
@@ -19,7 +19,7 @@ pub const HEADINGS: [&str; 4] = [
 /// The explanation's three paragraphs (S5-2).
 pub const PARAGRAPHS: [&str; 3] = [
     "Each seed has a letter, A to P. The letter is the block of 128 words in the English word list that the seed's first word falls in: B is the block from avoid to cable. You make each seed below so that its first word falls in its letter's block. The letter is engraved next to the seed's plate, so people can tell the plates apart.",
-    "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The card records which seed fills each place (its seat map), so no one has to remember the order. Keep the card: rebuilding a refuge needs the card as well as the seeds.",
+    "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The Refugium plate records which seed fills each place (its seat map), so no one has to remember the order. Keep the Refugium plate: rebuilding a refuge needs the Refugium plate as well as the seeds.",
     "Whether the order changes a refuge's addresses depends on the refuge:",
 ];
 
@@ -64,7 +64,7 @@ pub fn refuge_lines(people: &People, plane: &Plane, st: &Seats, now: u64) -> Vec
             out.push(if used.len() == 1 {
                 format!("{name}: one key, so there is no key order.")
             } else if sorted {
-                format!("{name}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the card.")
+                format!("{name}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate.")
             } else {
                 let list: Vec<String> = used
                     .iter()
@@ -131,7 +131,7 @@ pub struct SeedWords {
 }
 
 /// S5 text `LEAD`.
-pub const LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this card's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
+pub const LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this Refugium's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
 
 /// S5 text `PROGRAM`.
 pub const PROGRAM: &str = "These commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this prints `mnemonic` and its version:";

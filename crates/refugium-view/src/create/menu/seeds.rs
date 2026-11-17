@@ -80,7 +80,7 @@ pub const LETTERS: [char; 16] = [
 ];
 
 /// The help under each seed block's letter pills (S5-4).
-pub const LETTER_HELP: &str = "This seed's letter. Make the seed so that its first word falls in this letter's block (below). Refugium cannot see your seed, so it cannot check the letter: a seed whose first word falls in another block names the wrong seed on the card, and the check each holder runs with their own seed before the first deposit refuses it. Each seed on this card has its own letter. Use a letter that no other seed of this person's, on any other card, already has.";
+pub const LETTER_HELP: &str = "This seed's letter. Make the seed so that its first word falls in this letter's block (below). Refugium Wallet cannot see your seed, so it cannot check the letter: a seed whose first word falls in another block names the wrong seed in the Refugium, and the check each holder runs with their own seed before the first deposit refuses it. Each seed in this Refugium has its own letter. Use a letter that no other seed of this person's, on any other Refugium, already has.";
 
 /// The seeds in order (S5-3): for each person in row order the Creator's or
 /// Co-signer seed, then the Heir seed; then each emergency key, in row order.

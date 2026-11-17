@@ -555,8 +555,14 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_back(move || {
-        c.borrow_mut().close_asking = false;
+        save_load::close_back(&c);
         redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_save(move || {
+        if let Some(app) = w.upgrade() {
+            save_load::close_save(&app, &c);
+        }
     });
 
     // A change of the node (a Connect or another job) redraws the gates,
@@ -2186,5 +2192,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             .into(),
     );
     b.set_save_message(ctl.save_message.as_str().into());
-    b.set_close_asking(ctl.close_asking);
+    // The question is out of the way while its Save runs (its dialog, its jobs).
+    b.set_close_asking(ctl.close_asking && !ctl.save.question_hidden());
+    b.set_close_message(ctl.save.question_message().into());
 }

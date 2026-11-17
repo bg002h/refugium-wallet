@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E35 are its only changes, each marked in the text
+> Draft 24 stays frozen; D24-E1 to D24-E36 are its only changes, each marked in the text
 > with its id (D24-E31, reserved for the last signet walk 2 fix PR, is that PR's: W-38):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
@@ -306,7 +306,7 @@
 > `gui-d23-3-provisional-stops`; §8.3 "Gating this round" and "Consents at step 4"):
 > unticking a ticked consent on a Minted card, or Advanced to Guided dropping one, is
 > not a change after Minted: the card, step 5 and the key fields stay, and "Save as
-> text file…" is disabled with "Tick the consent again to save this card." while any
+> text file…" is disabled with "Tick the consent again to save this Refugium." while any
 > consent the card was minted under is unticked; ticking it again enables Save and
 > runs no Mint job. Why: Brian 2026-10-20 (A′): minimise the holder's effort, since
 > stray clicks happen; Save's gate keeps the saved kit notes matching the inputs.
@@ -916,7 +916,7 @@
 > and the app draws every glance cell so (`GlanceCard`); only the fingerprint (a value) and
 > "entered (mr reads it at Mint)" (a hint) have a role of their own.
 > (6) (OP-6): an heir whose mode is Executor naming no row at all (`HeirCard::Executor(None)`)
-> shows "<row title>'s card: no way of keeping it is chosen (step 2)", as a mode naming a
+> shows "<row title>'s Refugium plate: no way of keeping it is chosen (step 2)", as a mode naming a
 > row that is no longer an Executor. Why: both send `executor:` naming no helper, which mr
 > refuses at step 3 [D24-E33 (8)], so no way of keeping the card is chosen; any other
 > line would name a mode mr will not mint.
@@ -946,7 +946,7 @@
 >    no path for; step 3's other results without step 4's lead.
 > 4. D24-E25: step 4's "What Mint makes" with its Copy, before Mint and not while a card is
 >    Minted; the first-word checks under it (after the Minted section once a card is Minted).
-> 5. D24-E26: a refused Mint's lead, "mr refused to mint this card." and the five rows'
+> 5. D24-E26: a refused Mint's lead, "mr refused to mint this Refugium." and the five rows'
 >    texts, and "Correct it at step <n>, then press Mint again.", on a first Mint and on a
 >    re-Mint.
 > 6. D24-E27: the Minted section in its order (headline, set line, values, "Who can spend,
@@ -970,6 +970,15 @@
 > 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
 >     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
 >     and that plate count not selectable blocks.
+> **GUI holder words: erratum D24-E36** (Brian 2026-11-16, items 11 to 13; the GUI
+> rename, `design/agent-reports/build-fix-gui-rename.md`). D24-E36: GUI holder texts follow
+> Brian 2026-11-16 items 11-13: the text blocks that `create_texts_are_the_specs`,
+> `create_pr3_texts_are_the_specs` and `pmp_texts_in_spec_ui` read now say Refugium,
+> Refugium Wallet and plate where they said setup, card and Refugium (the app); prose quoting
+> the old words (e.g. L1310 window title, L4867-4873, L5577-5646) is updated in the docs pass.
+> Why: the spec stays the authority, with no silent disagreement between a GUI text and
+> its spec block.
+
 > **Warnings above the "Show details" fold: erratum D24-E35** (Brian 2026-10-25, ruling on
 > the walk-2 PR 3 whole-diff review's design concern, `design/agent-reports/whole-diff-walk2-pr3.md`
 > § Design concern, FOLLOWUPS `whole-diff-walk2-pr3-deferred-minors`; and Brian 2026-10-23,
@@ -1019,7 +1028,7 @@
 > 2026-10-25: "One note under last tip warning in each block"): on Create, at each place
 > that shows mr's tip warning lines outside a disclosure (places 1 to 5 above, and the
 > Minted section's item 5), Refugium shows one fixed note, once, directly under the last
-> tip warning line at that place: "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." mr's line stays
+> tip warning line at that place: "In Refugium Wallet the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." mr's line stays
 > verbatim (P-26). Why: mr's tip warning tells the holder to check `--height` and `--time`
 > or to give `--accept-tip` (mr-codec 922027fe `tip.rs` L259-271), flags Create does not
 > have and §4.1.1's legend list does not name; above the fold no legend stands beside the
@@ -1468,7 +1477,7 @@ L4218-4222; `create` prints them with `Report::warn`, `app/create.rs` L1928-1929
 at each place that shows tip warning lines outside a disclosure (the warning lines of step 3
 and step 4 above, and the Minted section's item 5, §8.3), Refugium shows this fixed note
 once, directly under the last tip warning line at that place:
-"In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." One note stands at each place however many tip warning lines it shows
+"In Refugium Wallet the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." One note stands at each place however many tip warning lines it shows
 (Brian 2026-10-25): with two tip warning lines, the note stands directly under the second and
 none under the first; no note stands under any other line, in the panel or anywhere else, and the
 panel and its "Copy all" do not hold it. mr's line above it stays verbatim (P-26). The note
@@ -3861,7 +3870,7 @@ sizes (13 px labels and path lines, an 11 px chip) the minimum is used.
 | Step kicker (§8.3, §12.1 [D24-E18]) | IBM Plex Sans | 12 px | 400 | 2.16 px (0.18 em) | `#8FA8C8` |
 | Page title | Cinzel | 34 px | 600 | 1.36 px (0.04 em) | `text` |
 | Page intro | IBM Plex Sans | 15 px, line height ×1.55, at most 680 px wide | 400 | 0 | `text-muted` |
-| Section and card title (a heading inside a page: a preset card, "Your setup at a glance", "Other Refugium cards", "What mr printed", "What Mint makes", "Card minted", "Keep a copy", a kit card's title [D24-E25, D24-E27, D24-E28]) | Cinzel | 19 px | 600 | 0.57 px (0.03 em) | `text` |
+| Section and card title (a heading inside a page: a preset card, "Your Refugium at a glance", "Other Refugium cards", "What mr printed", "What Mint makes", "Card minted", "Keep a copy", a kit card's title [D24-E25, D24-E27, D24-E28]) | Cinzel | 19 px | 600 | 0.57 px (0.03 em) | `text` |
 | Body, notices, row titles | IBM Plex Sans | 15 px | 400 (row titles 600) | 0 | `text` |
 | Field label, hint, note | IBM Plex Sans | 14 px | 400 | 0 | `text-muted` |
 | Button, choice pill | IBM Plex Sans | 15 px (pill 14 px) | 600 primary, 500 other | 0 | per button |
@@ -4357,10 +4366,10 @@ title is the step's question.
 | Step | Page title | Intro |
 |---|---|---|
 | 1 | Who can spend, and when? | Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys). |
-| 2 | Who holds each seat? | Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a card or plate. |
-| 3 | Bring each seat's public key | Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium builds the wallet from it. |
-| 4 | Check, then mint the card | Mint reads the current block from your node, then makes the card (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone. |
-| 5 | What each kit gets | Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium does not engrave in this version. |
+| 2 | Who holds each seat? | Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate. |
+| 3 | Bring each seat's public key | Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it. |
+| 4 | Check, then mint the Refugium | Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone. |
+| 5 | What each kit gets | Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version. |
 
 Titles and intros are not selectable blocks (§5.5).
 
@@ -4379,7 +4388,7 @@ can be pressed again, [D24-E2]); on step 5, "Save as text file…", the same sav
 Mint is disabled, its reason is shown in the bar to its left, in the hint role (§5.2), wrapping in
 the room between the two buttons; when that room is narrower than 160 px, the reason
 takes its own line across the bar above the buttons, and the bar grows to hold it. The
-reasons: step 1, "Pick a shape for this setup first." while no preset is chosen; step 2,
+reasons: step 1, "Pick a shape for this Refugium first." while no preset is chosen; step 2,
 step 2's gate ("Step 2's gate", below); step 3, none (step 4 opens with step 3); step 4,
 Mint's gate ("Gating this round", below); step 5, Save's ("Gating this round") [D24-E28].
 The bar's reason is not a selectable block
@@ -4389,8 +4398,7 @@ buttons from left to right. The in-page "Continue" buttons and step 4's in-page 
 gone. "Back to start" stays in the header and keeps every entry (below).
 
 **The rail** [D24-E21] (W-23, W-28; PROVISIONAL owed-to-brian, P-19). Under the rail's
-steps and their reason line, the note (hint role): "Go back to any step you have reached:
-what you entered is kept, also through Back to start, until you close Refugium." (True of
+steps and their reason line, the note (hint role): "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium Wallet." (True of
 this round: Create's entries live in memory from Refugium's start to its close, and Back
 to start only changes the screen.) It is not a selectable block. Each reached step's row
 (steps 1 to 5 that can be opened) shows its status after its title, also while it is the
@@ -4433,7 +4441,7 @@ Titles, blurbs and lines (PROVISIONAL owed-to-brian, P-7):
 
 | mr preset | Title | Blurb | Lines |
 |---|---|---|---|
-| `owner-heir` | Owner and heir | One seed for you, one for your heir. Simple, and a good first setup. | "You: any time" (`ice`); "Your heir: from <D>" (`heir`) |
+| `owner-heir` | Owner and heir | One seed for you, one for your heir. Simple, and a good first Refugium. | "You: any time" (`ice`); "Your heir: from <D>" (`heir`) |
 | `2of3-heir` | 2-of-3 and heir | Any two of three keys spend. An heir steps in if the keys are lost. | "Any 2 of 3 keys: any time" (`ice`); "Your heir: from <D>" (`heir`) |
 | `3of5-2heirs` | 3-of-5 and two heirs | Five key holders, and two heirs with different waits. | "Any 3 of 5 keys: any time" (`ice`); "Heir 1 alone: <W> after each deposit" (`heir`); "Heir 2 alone: from <D>" (`heir`) |
 
@@ -4454,9 +4462,7 @@ texts are a control's label and description, the rest titles, notes and hints).
 on step 1, under the cards (and, in Advanced, the slot table's pills), "Show details"
 (§4.1.1). Open, it shows, per offered preset in the cards' order, the line "<mr's name>:
 <mr's description>" (the first and third fields of `TEMPLATE_PRESETS`, verbatim), and, while
-a `3of5-2heirs` card is offered, under them the line "Heir 1's wait is 65,535 blocks
-(`older(65535)`): "<W>" as Refugium writes it, rounded down, and "about 410 days" as mr
-writes it; at 9 minutes per block it is 409.6 days." (hint role, all of them; `<W>` as
+a `3of5-2heirs` card is offered, under them the line "Heir 1's wait is 65,535 blocks (`older(65535)`): "<W>" as Refugium Wallet writes it, rounded down, and "about 410 days" as mr writes it; at 9 minutes per block it is 409.6 days." (hint role, all of them; `<W>` as
 above, rounded down as §5.4 says). That line is shown as written between its outer quotes,
 its inner double quotes and its backticks included [D24-E34 (1)]. That settles the two numbers a `3of5-2heirs` card and mr's description used to show
 side by side (walk-2 PR 2 review r1 M-2). mr's preset privacy note and its `3of5-2heirs`
@@ -4480,7 +4486,7 @@ knows these prefixes only for a bare key (`crates/mr-codec/src/plates.rs:529-530
 **Step 2's page** [D24-E23] (signet walk 2, W-7 to W-11, W-13, W-15 to W-18), after the
 kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 to P-10):
 
-1. **Your setup at a glance**, a card (`panel` ground, 1 px `line` border, radius 16 px,
+1. **Your Refugium at a glance**, a card (`panel` ground, 1 px `line` border, radius 16 px,
    padding 20 px) with that title (card title role). One row per seat, in seat order, in
    four columns headed "Seat", "Spends", "Seed" and "Held by" (12 px, letter spacing
    1.44 px, `#8FA8C8`, capitals, as the concept's seat table): the seat's name ("Seat
@@ -4493,7 +4499,7 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    seats. In Guided each seat needs its own seed phrase." (Advanced: "This shape has <n>
    seats. One seed may fill several seats, with mr's consent at step 4."). The card
    updates at every change of step 2. Last in the card, a secondary button "Copy"
-   (spoken "Copy Your setup at a glance") that puts the card's plain text on the
+   (spoken "Copy Your Refugium at a glance") that puts the card's plain text on the
    clipboard: the title, then one line per seat, "<seat name>: spends <its Spends text>;
    seed <letter, or not chosen>; held by <holders, or nobody yet>", then the sentence
    under the rows, joined by line breaks (PROVISIONAL owed-to-brian, P-18c). The card's
@@ -4501,13 +4507,7 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    button (§5.5).
 2. **People.** The instruction "Add each person who keeps a seed, starting with yourself.
    Pick their role and type their name." Then, once for all rows, the letter help (hint
-   role): "Tick the letter of each seed phrase this person keeps in their kit. A seed's
-   letter is the block of the word list its first word falls in: B for a seed whose
-   first word is between avoid and cable. Refugium cannot see your seed, so it cannot
-   check the letter. Not made the seed yet? Make it on the hardware wallet first, then
-   come back: what you entered here is kept. A wrong letter mints a card that names the
-   wrong seed: the check each holder runs with their own seed before the first deposit
-   refuses it, and the card must be minted again." (Run at mr 922027fe with the example's
+   role): "Tick the letter of each seed phrase this person keeps in their kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose first word is between avoid and cable. Refugium Wallet cannot see your seed, so it cannot check the letter. Not made the seed yet? Make it on the hardware wallet first, then come back: what you entered here is kept. A wrong letter mints a Refugium that names the wrong seed: the check each holder runs with their own seed before the first deposit refuses it, and the Refugium must be minted again." (Run at mr 922027fe with the example's
    records: seat map `C,P` mints; then `mr verify` with bacon's words, seat @1's record
    and that kit's `--seat-check` exits 1 with "mr: card letter C for seat 0 is wrong:
    seed 1, letter B, has its fingerprint; re-engrave the card before any deposit"; and
@@ -4542,17 +4542,10 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    (W-11). Pills that do not fit one line wrap onto further lines, left-aligned, 8 px
    apart along a line and between lines, as the letter ticks wrap [D24-E33 (14)]. A row
    that takes the Executor role loses its ticks: each is unticked, with an
-   untick's effects (below). An heir's row adds, after its ticks, "How this heir's card
-   is kept" (field label role) and the pills Sealed, Open and one "Executor: <that row's
+   untick's effects (below). An heir's row adds, after its ticks, "How this heir's Refugium plate is kept" (field label role) and the pills Sealed, Open and one "Executor: <that row's
    title>" per Executor row, then, under them, the chosen pill's line (body role;
-   PROVISIONAL owed-to-brian, P-9): Sealed, "The heir's kit keeps the card and its key
-   plates in a sealed, tamper-evident bag until they are needed. The heir checks their
-   own seed without opening the bag, and a broken seal shows that someone looked.";
-   Open, "The heir's kit holds the card unsealed. The heir can check it at any time, and
-   can see every address and balance of this setup."; Executor, "<that row's title>
-   keeps the heir's card in their kit and gives it to the heir when it is needed. Until
-   then the heir's kit holds their seed's plates and a note naming <that row's title>,
-   and the heir cannot see this setup's balances." (mr1 §5c *Heir card modes*: a sealed
+   PROVISIONAL owed-to-brian, P-9): Sealed, "The heir's kit keeps the Refugium plate and its key plates in a sealed, tamper-evident bag until they are needed. The heir checks their own seed without opening the bag, and a broken seal shows that someone looked.";
+   Open, "The heir's kit holds the Refugium plate unsealed. The heir can check it at any time, and can see every address and balance of this Refugium."; Executor, "<that row's title> keeps the heir's Refugium plate in their kit and gives it to the heir when it is needed. Until then the heir's kit holds their seed's plates and a note naming <that row's title>, and the heir cannot see this Refugium's balances." (mr1 §5c *Heir card modes*: a sealed
    kit keeps the card and its mk1 plates in a tamper-evident bag, checked with `mr verify
    --seat-lines` without opening it; an executor-mode kit holds the heir's ms1 plates and
    a note naming the helper whose kit holds the card; `open` is the plain kit.) The mode
@@ -4608,8 +4601,7 @@ role, exactly one row is the Creator, every row but an Executor's has at least o
 letter, every seat has a seed, every letter ticked in a kit fills a seat, and no Heir
 row keeps seeds that spend at any time ("An heir's seeds", below). Otherwise the button
 is disabled with the first of: "Add a participant first." (no row); "Pick a role for
-<row title>." (the first row in order with no role); "Make one person the Creator: the
-one making this setup, who keeps a seed of it." (no row is the Creator; mr refuses a
+<row title>." (the first row in order with no role); "Make one person the Creator: the one making this Refugium, who keeps a seed of it." (no row is the Creator; mr refuses a
 setup with none, "mr: no role is the creator: add `--role NAME=creator:LETTERS`", run at
 922027fe); "Only one person can be the Creator: pick another role for <row title>." (the
 second row in order whose role is Creator; mr refuses two, "mr: two `--role` values for
@@ -4690,11 +4682,7 @@ every seat so for each preset, `-tr` forms included: "typed @0 at m/270028'/1'/0
 block has no Path line; while mr's line is shown but does not hold "typed @<j> at ", the
 block shows "Path: see Show details" (hint role, not a selectable block) [D24-E20]. The
 key-record text
-(hint role; PROVISIONAL owed-to-brian, P-12): "A key record looks like
-`[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or
-`'` marks each hardened step), then the extended public key (tpub on signet). Export it
-from the hardware wallet that holds the seat's seed, at the seat's path. Refugium cannot
-talk to a hardware wallet in this version." (Its example is the example's seat @0
+(hint role; PROVISIONAL owed-to-brian, P-12): "A key record looks like `[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` marks each hardened step), then the extended public key (tpub on signet). Export it from the hardware wallet that holds the seat's seed, at the seat's path. Refugium Wallet cannot talk to a hardware wallet in this version." (Its example is the example's seat @0
 record, `REC0`; mr reads the record with `'` in place of `h` to the same card, set id
 `c28a084c0fcb06a1`, run at 922027fe.) Under the seat blocks, "Show details" (§4.1.1)
 [D24-E20] (signet walk 2, W-21; PROVISIONAL owed-to-brian, P-23), shown while the path call
@@ -4777,10 +4765,8 @@ padding 20 px; its title in the card title role). In order:
    inside, less 16 px between each two columns, as 2 : 2 : 1.4; each cell wraps in its
    column. The Seat, Seed and Held by cells and the Key record cells "not yet" and "mk1
    plate" have the glance card's cell look (Plex Sans 14 px, 400, `text`) [D24-E34 (5)].
-3. One line per Heir row, in row order (body role): "<row title>'s card: sealed in a bag in
-   their kit", "<row title>'s card: open in their kit", "<row title>'s card: kept by <that
-   Executor row's title>", or, while the mode names a row that is no longer an Executor
-   ([D24-E33 (8)]), "<row title>'s card: no way of keeping it is chosen (step 2)". A mode
+3. One line per Heir row, in row order (body role): "<row title>'s Refugium plate: sealed in a bag in their kit", "<row title>'s Refugium plate: open in their kit", "<row title>'s Refugium plate: kept by <that Executor row's title>", or, while the mode names a row that is no longer an Executor
+   ([D24-E33 (8)]), "<row title>'s Refugium plate: no way of keeping it is chosen (step 2)". A mode
    naming no row at all (`HeirCard::Executor(None)`) shows that same line [D24-E34 (6)].
 4. "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits." (<k>
    the number of step 2's rows; "1 kit" when it is one; body role).
@@ -4791,7 +4777,7 @@ padding 20 px; its title in the card title role). In order:
    (PROVISIONAL owed-to-brian, P-18d).
 
 The card's texts are not selectable blocks: it is a summary laid out in rows, copied by its
-button (§5.5), as "Your setup at a glance" is. It updates at every change to steps 1 to 3 and
+button (§5.5), as "Your Refugium at a glance" is. It updates at every change to steps 1 to 3 and
 needs no call, no Mint and no node (with no session tip, `<D>` is "block 1,260,000"). Once a
 card is Minted, step 4 shows Minted's own summary in its place ("What step 4 shows from the
 `Outcome`", below).
@@ -4803,10 +4789,7 @@ consent text, then a Mint's code 1 or 2 result (its lead, failure lines, reason 
 
 **First-word checks** [D24-E25] (signet walk 2, W-27; PROVISIONAL owed-to-brian, P-13, a
 new gate). Step 4 shows, after "What Mint makes" (while a card is Minted, after the Minted
-section, "What step 4 shows from the `Outcome`") [D24-E25], the text (hint role) "Refugium
-cannot see your
-seeds, so it cannot check their letters. Tick each line once that seed's holder has
-checked that its first word falls between the two words shown:" and one tick per distinct
+section, "What step 4 shows from the `Outcome`") [D24-E25], the text (hint role) "Refugium Wallet cannot see your seeds, so it cannot check their letters. Tick each line once that seed's holder has checked that its first word falls between the two words shown:" and one tick per distinct
 seat letter, in the order the seats first use them: "Seed <L> (<the row titles of the
 kits that hold L, joined by ', '>): its first word is between <first> and <last>", with
 `<first>` and `<last>` the two words of `mr_codec::seeds::block_table()`'s line for L
@@ -4851,7 +4834,7 @@ Minted card, re-ticking a consent the card was minted under runs no job (Gating
 below) [D24-E3]. This round offers exactly four (Build my own five, with `hot_cold_seed`): `same_seed` (one
 seed on two seats, §4.6.3 item 3), `reorder_slot`, `lockup_slot` and
 `lockup_no_window` (§8 step 4). A refusal names a consent when its `mr: ` line or its `override: ` line holds the consent's flag (mr prints a guardrail's flag, such as `--reorder-slot`, only on `override: `). In Guided, a refusal naming one of them shows mr's
-text and "Switch to Advanced to consent, or change the setup." Ticked consents are
+text and "Switch to Advanced to consent, or change the Refugium." Ticked consents are
 kept with the draft for this session (§7's "recorded consents").
 
 **What step 4 shows from the `Outcome`.**
@@ -4864,7 +4847,7 @@ kept with the draft for this session (§7's "recorded consents").
   out of view) [D24-E34 (9)]. The kit notes in
   the panel are the only record of the setup this round. In order:
   1. The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark)
-     and "Card minted" (section title role; a title, not a selectable block); under it the
+     and "Refugium minted" (section title role; a title, not a selectable block); under it the
      line "Set <set id>, minted at block <h>." (body role; a selectable block), <h> the
      `height` of the Mint request that gave the shown card (the latest Mint that mr answered
      with a card, whose panel step 4 shows), kept with the card (a later Mint that mr refuses
@@ -4885,16 +4868,14 @@ kept with the draft for this session (§7's "recorded consents").
      its own selectable block with the outstanding mark (`M12 5a7 7 0 1 1 0 14a7 7 0 1 1
      0-14z`, 14 px, stroke `control-edge`, placed as an amber notice's icon) and its text in
      the body role, `text`, never amber, spoken with "To do: " before it. In order:
-     - while the kept card is not saved: "Save the card and its kit notes (Keep a copy,
-       below): until you do, they exist only on this screen.";
+     - while the kept card is not saved: "Save the Refugium and its kit notes (Keep a copy, below): until you do, they exist only on this screen.";
      - for each of "Minted's seat lines", in mr's order: when it begins `seat <j>: letter
        <L> typed, not checked against a seed`, "<the row titles of the kits that hold <L>,
        joined by ', '>: check <seat j's name> (seed <L>) with your own seed, on your own
        offline computer. The command is in mr's text (Show details, below) and in step 5's
        closing checklist." (but the line itself, verbatim, when this setup has no seat
        <j> or no kit of step 2 holds <L> [D24-E34 (7)]); otherwise the line itself, verbatim;
-     - "Engrave the card and each kit's plates, and do every item of the closing checklist:
-       step 5 shows both."
+     - "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both."
      These replace the amber repeat of mr's seat lines and the text "This card and its kit
      notes exist only on this screen. Save them, print them or write them down before you
      close Refugium." (both draft 24's).
@@ -4908,10 +4889,7 @@ kept with the draft for this session (§7's "recorded consents").
      the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
      under a tip warning" [D24-E35 (c)] (P-28).
   6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
-     block): "The file holds the card, every kit's notes and the public keys: no seed, no
-     passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see
-     every address and balance of this setup, so keep it as carefully as the kits. Each
-     holder needs their own kit's part (step 5 shows which)." Then two buttons: "Save as
+     block): "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which)." Then two buttons: "Save as
      text file…" (writes the panel's lines, in the panel's order, as UTF-8, to a path the
      holder picks; the save dialog starts at `kit-notes-<set id>.txt` in the home
      directory, for example `kit-notes-c28a084c0fcb06a1.txt`, and asks before replacing a
@@ -4930,7 +4908,7 @@ kept with the draft for this session (§7's "recorded consents").
   was refused" (below) [D24-E27] (walk-2 PR 3 review r1 I-3; PROVISIONAL owed-to-brian,
   P-24: the review fixed only the order before Minted; this keeps the same order under the
   Minted section). The close question counts a save, or a Minted card whose kit notes the open save file holds ([SL-E11], design/SPEC_gui_save_load_v0.md §SL-11), and also asks for unsaved Create work (T15, T16 of design/SPEC_gui_save_load_v0.md): closing Refugium with a Minted
-  card not saved asks "Close Refugium? The card is not saved anywhere." with "Close" and
+  card not saved asks "Close Refugium Wallet? The Refugium is not saved anywhere." with "Close" and
   "Go back" (*default*).
 
   **Placeholder legend** [D24-E27] (W-30; PROVISIONAL owed-to-brian, P-15). Lines in the
@@ -4939,9 +4917,8 @@ kept with the draft for this session (§7's "recorded consents").
   first "A word in capitals in mr's commands is a placeholder: put its value in its place
   before running the command." and then, in this order, each line one of whose words it
   holds:
-  - "MR1_CARD: this card's strings, as Card shows them (a card of several strings in one
-    pair of quotes)."
-  - "NEW_CARD: a newer card of this set, once one reaches a holder."
+  - "MR1_CARD: this Refugium plate's strings, as Refugium plate shows them (a plate of several strings in one pair of quotes)."
+  - "NEW_CARD: a newer Refugium plate of this Refugium, once one reaches a holder."
   - "SEEDS, SEEDS_YOU_HOLD, THEIR_SEED, THEIR_OWN_SEED, THEIR_SEEDS: the seed words (or ms1
     plates) of whoever runs the command, typed only on their own offline computer, never on
     this one."
@@ -4970,7 +4947,7 @@ kept with the draft for this session (§7's "recorded consents").
 - Code 1: the refusal state of §4.1.1, led by a plain lead [D24-E26] (signet walk 2, W-25;
   PROVISIONAL owed-to-brian, P-14). The holder edits any step and mints again. Step 4
   shows, in order: one amber notice (warning icon, 14 px, a selectable block, [D24-E32
-  (7)]) holding "mr refused to mint this card." and, when one of mr's failure lines (§4.1.1,
+  (7)]) holding "mr refused to mint this Refugium." and, when one of mr's failure lines (§4.1.1,
   `mr: `) matches a row below (the first such line in the panel's order; each row reads the
   line after its `mr: `), a space and that row's lead; then the failure lines, verbatim, in
   amber (§4.1.1); then the code-1 reason line (hint role, under the failure lines, as
@@ -4987,7 +4964,7 @@ kept with the draft for this session (§7's "recorded consents").
   with the example's records swapped): "mr: seat @0: record 1 is at m/270028'/1'/1', not at
   this seat's path m/270028'/1'/0'; seat @1: record 2 is at m/270028'/1'/0', not at this
   seat's path m/270028'/1'/1'; see "If a seat's key is in doubt" in `mr --help`" gives the
-  lead "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path.
+  lead "mr refused to mint this Refugium. Owner, Heir: the key record is not at the seat's path.
   Export each again from its seed's hardware wallet, at the path step 3 shows for its seat,
   and paste it there." and "Correct it at step 3, then press Mint again."; at a tip of
   height 100 and time 1,790,985,704 the same Mint also prints mr's two tip warnings (step
@@ -5080,12 +5057,10 @@ the indented lines after it. After its intro, in order:
      outline is drawn solid and the tag carries the meaning (§5.1). The bag stands first in
      the row of tiles and the kit's seed tiles after it, in mr's order, their tops level
      with the tops of the tiles in the bag [D24-E34 (3)];
-   - in a kit that holds no card, the line (hint role) "The card and this heir's key
-     plates are in <the Executor row's title>'s kit." (the row whose token mr's `card:
+   - in a kit that holds no card, the line (hint role) "The Refugium plate and this heir's key plates are in <the Executor row's title>'s kit." (the row whose token mr's `card:
      none` line names);
    - in a kit that holds no card, on Build my own, when the row whose token mr's `card: none`
-     line names has more than one kit, the line (hint role) "The card and this heir's key
-     plates are in <the Executor row's title>'s kit (Executor)." in its place;
+     line names has more than one kit, the line (hint role) "The Refugium plate and this heir's key plates are in <the Executor row's title>'s kit (Executor)." in its place;
    - the count line (hint role): "<n> plates: " ("1 plate: " when <n> is 1) and then,
      joined by "; ", "the card" (when the kit holds it), "seed plate <L>" or "seed plates
      <L>, <L>…", and "key plate for <seat name>" or "key plates for <seat name>, <seat
@@ -5145,10 +5120,7 @@ there are none) (*pending* MD23-3). Any change after Minted returns the wizard t
 4 and clears the card from the screen (Refugium engraved no plate, so
 `plates_to_destroy` has nothing to list). Unticking a consent, or Advanced to Guided
 dropping a ticked one, is not such a change: the card, step 5 and the key fields
-stay, and "Save as text file…" (step 4's and step 5's [D24-E28]) is disabled with "Tick
-the consent again to save this
-card." (in Guided, which shows no consent tick: "Switch to Advanced and tick the
-consent again to save this card." [D24-E12]) while any consent the card was minted
+stay, and "Save as text file…" (step 4's and step 5's [D24-E28]) is disabled with "Tick the consent again to save this Refugium." (in Guided, which shows no consent tick: "Switch to Advanced and tick the consent again to save this Refugium." [D24-E12]) while any consent the card was minted
 under is unticked; ticking it again enables Save and runs no Mint job [D24-E3]. The
 other-cards tick and the first-word checks are not such a change either, and leave Save
 as it is [D24-E24, D24-E25]. A Minted card stays on screen through every
@@ -5161,8 +5133,7 @@ seat's key field: choosing another seed for it, or unticking its letter in the l
 that held it, an Executor role's untick included (it then has none) [D24-E23]. A change
 to step 2 that adds or removes a participant clears every key field. Any other step 2
 change (a name, a role, an heir's card mode, a tick that changes no seat's letter) keeps
-them; so does the other-cards answer, now at step 3 [D24-E24]. Each cleared field shows "Cleared: the setup changed. Paste this seat's
-key record again, exported at the path shown." Mint then waits, as for any seat
+them; so does the other-cards answer, now at step 3 [D24-E24]. Each cleared field shows "Cleared: the Refugium changed. Paste this seat's key record again, exported at the path shown." Mint then waits, as for any seat
 without a record. (Every seat's path is `m/270028'/1'/<j>'` by seat index, whatever
 the preset or seat map, so mr cannot tell a record left from another setup: run in
 review r4, a `2of3-heir` record at @1 kept after a switch to `owner-heir` minted an
@@ -5189,7 +5160,7 @@ happens):
 | 2 | adds a person and ticks no seed for them | refusal | step 2's gate: "Tick the seeds <row title> keeps, or remove them." (mr would refuse the role at step 3) [D24-E23] |
 | 2 | unticks a letter that seats use, after pasting their records | default | those seats have no seed, their key fields clear, and step 2 shows the cleared-keys notice; step 3 cannot be opened until step 2's gate passes again, and then the rail shows it as needing attention while those fields show the Cleared text [D24-E23, D24-E21] |
 | 2 | removes the first row (Creator) and adds no other | refusal | step 2's gate: "Add a participant first." [D24-E23] |
-| 2 | removes the Creator row and adds others, or gives a second row the Creator role | refusal | step 2's gate: "Make one person the Creator: the one making this setup, who keeps a seed of it." or "Only one person can be the Creator: pick another role for <row title>." (mr would refuse either at Mint, after every key is collected) [D24-E23] |
+| 2 | removes the Creator row and adds others, or gives a second row the Creator role | refusal | step 2's gate: "Make one person the Creator: the one making this Refugium, who keeps a seed of it." or "Only one person can be the Creator: pick another role for <row title>." (mr would refuse either at Mint, after every key is collected) [D24-E23] |
 | 2 | removes a person whose kit alone held a seat's seed | default | that seat has no seed again and every key field clears (a removal); step 2's gate: "Choose the seed for <seat name>." [D24-E23] |
 | 2 | ticks, for an heir, the owner's seed beside their own, or enough key holders' seeds to spend together | refusal | step 2's gate: "An heir cannot keep seeds that spend at any time: …" (mr would refuse it at Mint, after every key is collected) [D24-E23] |
 | 2 to 5 | presses "Back to …" or a rail step | default | that step opens; every entry is kept, as the rail's note says [D24-E21] |
@@ -5230,7 +5201,7 @@ so that every Create text is read from this spec.
   "a row's number is fixed when it takes its role").
 
 ```text PT-1
-This setup has no keys for co-signers.
+This Refugium has no keys for co-signers.
 ```
 
 ```text PT-2
@@ -5254,7 +5225,7 @@ Add each person who keeps a seed, starting with yourself. Tick their roles and t
 ```
 
 ```text AT-ITEM4
-Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.
+Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.
 ```
 
 ```text PM13-A16
@@ -5574,7 +5545,7 @@ makes no wallet), so it cannot bring back the per-wallet facts S3 removes.
 The flow has a step rail of six steps, each a screen; every step can be revisited.
 The rail discs show I to VI, and each step page starts with the kicker "STEP <n in Roman>
 OF VI", spoken "Step <n> of 6", then its title in the page title role: the step's rail
-title ("Card", "Plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
+title ("Card", "Key plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
 form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. With
 no intro, 26 px stand under the title [D24-E33 (6)]. Restore
 gets no intro and no action bar (they are Create's, §8.3). What each event does to step 6's run, to steps 5 and 6's results and to the session
@@ -5586,7 +5557,7 @@ other text of §12.1, §12.2 or §12.3 decides it.
 |---|---|---|---|
 | 1 | Node | §4.2.1 (skipped when the node is Synced) | none |
 | 2 | Card | "Card strings": one line per string (one line for a one-string card, one per chunk for a chunked card). "Card digest (from your kit notes)", optional | `card` = one value per line; `digest` = the digest, if given (`api::verify` only) |
-| 3 | Plates | "Plate": one entry per mk1 plate, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
+| 3 | Key plates | "Key plate": one entry per mk1 plate, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
 | 4 | Seat checks | "Seat check": one entry per value the kit notes give, "Add another"; none is allowed | `seat_checks.seat_check` = one parsed value per entry |
 | 5 | Check | nothing: Refugium runs `api::verify`, then `api::export` | `height`, `time` (`api::export` only, from the node, §4.2.1) |
 | 6 | Watch wallet | nothing: Refugium sets up the wallet in Core | none |
@@ -5622,7 +5593,7 @@ Then:
   plate (it begins mk1)." A plate is passed as typed; mr seats unbound plates itself
   and prints which plate fills which seat ("plate 1 → seat @0").
 - On Restore's screens, §4.1.1's legend lines for `--keys` and `--seeds` read
-  instead: "`--keys` is the field Plates." and "`--seeds`: Refugium never takes a
+  instead: "`--keys` is the field Key plate." and "`--seeds`: Refugium never takes a
   seed on this computer (D13); give the seat's mk1 plate instead."
 - A seat check is first stripped of surrounding backticks and of a leading
   `--seat-check ` (the kit notes print it as "`--seat-check <value>`",

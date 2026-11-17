@@ -15,10 +15,10 @@
 pub const FOOTER_TAGLINE: &str = "Cold keys stay on your signers and plates";
 
 /// UI §10.3: a crash's first sentence, verbatim.
-pub const CRASH_HEADLINE: &str = "Refugium stopped unexpectedly.";
+pub const CRASH_HEADLINE: &str = "Refugium Wallet stopped unexpectedly.";
 
 /// UI §10.3: a start failure's first sentence, verbatim.
-pub const START_FAILURE_HEADLINE: &str = "Refugium could not start on this computer.";
+pub const START_FAILURE_HEADLINE: &str = "Refugium Wallet could not start on this computer.";
 
 /// UI §10.3: the hint added to a crash within a few seconds of the first frame
 /// when hardware graphics were in use, on Linux and Windows. Never added to a
@@ -109,9 +109,9 @@ pub fn packages_for(soname: &str) -> Option<(&'static str, &'static str)> {
 /// PROVISIONAL P-2): the place the start screen.
 pub const CONTINUE_START: &str = "Continue to the start screen";
 /// The place Create (UI §8.3).
-pub const CONTINUE_CREATE: &str = "Continue to Create a setup";
+pub const CONTINUE_CREATE: &str = "Continue to Create a Refugium";
 /// The place Restore (UI §12.1).
-pub const CONTINUE_RESTORE: &str = "Continue to Open a setup from its plates";
+pub const CONTINUE_RESTORE: &str = "Continue to Open a Refugium from its plates";
 /// The place Balance.
 pub const CONTINUE_BALANCE: &str = "Continue to Balance";
 /// The place Receive.

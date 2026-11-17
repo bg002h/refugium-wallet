@@ -20,8 +20,7 @@ pub const WORKING: &str = "mr is working. This can take a minute.";
 pub const REFUSED_REASON: &str = "mr refused: correct what its text names, then try again.";
 
 /// §4.1.1 code 2 (and any code but 0 and 1): shown before the panel.
-pub const USAGE_TEXT: &str = "Refugium built a request that mr refuses as a usage error. \
-This is a bug in Refugium; nothing was saved.";
+pub const USAGE_TEXT: &str = "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.";
 
 /// §4.1.1 "Copy all": the panel's button.
 pub const COPY_ALL: &str = "Copy all";
@@ -174,7 +173,7 @@ pub const LEGEND_FLAGS: [&str; 6] = [
 /// §4.1.1 (and §12.1 for Restore) legend line for `flag` on `context`.
 fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
     Some(match (flag, context) {
-        ("--keys", LegendContext::Restore) => "`--keys` is the field Plates.",
+        ("--keys", LegendContext::Restore) => "`--keys` is the field Key plate.",
         ("--keys", LegendContext::Create) => {
             "`--keys` is the Key record field of each seat at step 3."
         }
@@ -191,25 +190,21 @@ fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
         ("--seat-check", _) => "`--seat-check` is the field Seat checks.",
         ("--digest", LegendContext::Create) => "`--digest`: Create does not ask for it.",
         ("--digest", LegendContext::Minted) => {
-            "`--digest` (in the kit notes): this card's digest, shown above as Card digest."
+            "`--digest` (in the kit notes): this Refugium's digest, shown above as Refugium digest."
         }
-        ("--digest", _) => "`--digest` is the field Card digest.",
+        ("--digest", _) => "`--digest` is the field Refugium digest.",
         ("--set-id", LegendContext::Minted) => {
-            "`--set-id` (in the kit notes): this card's set id, shown above as Set id."
+            "`--set-id` (in the kit notes): this Refugium's set id, shown above as Set id."
         }
         ("--set-id", _) => "`--set-id`: this version does not ask for it.",
         ("--seeds", LegendContext::Minted) => {
-            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
-             seed on their own offline computer. Refugium does not run it and cannot (D13). It \
-             must pass before the first deposit."
+            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
         }
         ("--seeds", LegendContext::Restore) => {
-            "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
-             plate instead."
+            "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead."
         }
         ("--seeds", LegendContext::Default | LegendContext::Create) => {
-            "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
-             plate or key record instead."
+            "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate or key record instead."
         }
         ("mr repair", _) => {
             "`mr repair`: not part of this version: re-read the string from the steel and type \
