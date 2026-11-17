@@ -1333,14 +1333,16 @@ mod watch_support;
 
 use std::collections::BTreeSet;
 
-use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
+use mr_codec::api::{
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
+};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, Network as NodeNetwork, Node, NodeState};
 use refugium_view::create::menu::path::{Field, NbMode, PathKind, Unit};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{
-    CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
+    CLOSE_QUESTION, Consent, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
 };
 use refugium_view::restore::RestoreModel;
 use refugium_view::restore::scan_record::{ConfigOs, config_dir};
@@ -2386,6 +2388,10 @@ fn slp1_t14_no_create_draft() {
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(!ok, "the dialog stays open");
     assert_eq!(d.message(), Some(texts::T14));
+    assert_eq!(
+        texts::T14,
+        "This file holds nothing this version of Refugium Wallet can open."
+    );
     assert!(!d.busy());
     assert!(lock_is_free(&path), "the lock is released");
     assert!(!session.is_open());
@@ -6162,7 +6168,6 @@ fn sl5_draft_replaced() {
     let items = peek(&svc, &path);
     assert_eq!(items.len(), 1, "the draft item became the setup");
     assert_eq!(items[0].kind, 3, "a finished setup");
-    assert!(recs_of(&items[0], 2).is_empty(), "no Create draft record");
     assert_eq!(one_text(&items[0], 4), card_lines(&m));
     assert_eq!(one_text(&items[0], 5), m.minted().unwrap().digest);
     assert_eq!(one_text(&items[0], 9), m.save_text().unwrap());
@@ -6286,6 +6291,7 @@ fn sl5_create_made_opens_plates() {
         (SaveSession::new(), CreateModel::new(), RestoreModel::new());
     let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
     assert!(ok, "{:?}", d.message());
+    assert!(session.open_in_restore(&mut restore), "Open in Restore");
     assert_eq!(restore.current_step(), 3, "opens on Plates");
     assert_eq!(restore.card_field().text(), card_lines(&m));
     assert_eq!(restore.digest_field().text(), m.minted().unwrap().digest);
@@ -6366,7 +6372,12 @@ fn mut_p5_texts_match_spec() {
     ))
     .unwrap();
     let spec = spec.split_whitespace().collect::<Vec<_>>().join(" ");
-    for (id, code) in [("T23", texts::T23), ("T24", texts::T24)] {
+    for (id, code) in [
+        ("T23", texts::T23),
+        ("T24", texts::T24),
+        ("T30", texts::T30),
+        ("T31", texts::T31),
+    ] {
         let key = format!("{id} \"");
         let at = spec
             .find(&key)
@@ -6857,6 +6868,7 @@ fn mut_p5_two_string_card_opens_in_restore() {
     let want = m.minted().unwrap().strings.clone();
     let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
     assert!(ok, "{:?}", d.message());
+    assert!(session.open_in_restore(&mut restore), "Open in Restore");
     assert_eq!(restore.card_values(), want);
     assert!(restore.card_refusals().is_empty());
 }
@@ -7041,4 +7053,829 @@ fn slp1_derive_known_answer() {
     assert_eq!(d.p.as_slice(), &want[..32], "P");
     let index = u64::from_le_bytes(want[32..].try_into().unwrap());
     assert_eq!(u64::from(d.slot), 1 + index % 48, "the derived slot");
+}
+
+// ---- FIX_gui_reopen_unengraved rows ---------------------------------------------------
+
+const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
+const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
+const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
+
+/// The 25-byte Mint replay record of a Mint at the support tip with the clock `now` and the
+/// consents byte `consents`.
+fn replay_bytes(now: u64, consents: u8) -> Vec<u8> {
+    let mut v = u64::from(support::TIP_HEIGHT).to_le_bytes().to_vec();
+    v.extend_from_slice(&u64::from(support::TIP_TIME).to_le_bytes());
+    v.extend_from_slice(&now.to_le_bytes());
+    v.push(consents);
+    v
+}
+
+/// The `--same-seed` fixture of create_round.rs: `2of3-heir`, Advanced, a creator (B), a
+/// co-signer (F) and an heir (P), seat map `B,B,F,P`, bacon at @0 and @1, flag at @2, zebra at @3.
+fn same_seed_fixture(preset: &str) -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_preset(preset));
+    assert!(m.choose_slot_table(SlotTable::None));
+    let creator = m.participants()[0];
+    m.toggle_kit_letter(creator, Role::Creator, 'B');
+    for (role, letter) in [(Role::Cosigner, 'F'), (Role::Heir, 'P')] {
+        let r = m.add_participant();
+        assert!(m.tick_row_role(r, role, true));
+        m.toggle_kit_letter(r, role, letter);
+    }
+    for (seat, l) in ['B', 'B', 'F', 'P'].into_iter().enumerate() {
+        assert!(m.choose_seat_seed(seat, l));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    for (seat, k) in [support::REC0, SS1, SS2, SS3].iter().enumerate() {
+        m.edit_key(seat, k);
+    }
+    m
+}
+
+/// A Build my own model that mints, with one Multisig path whose Not before is the date
+/// `not_before` (Date mode).
+fn bmo_dated(not_before: &str) -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Cosigner, true);
+    for (i, (band, who)) in [(Band::Everyday, alice), (Band::Vault, bob)]
+        .into_iter()
+        .enumerate()
+    {
+        let r = m.add_refuge(band).unwrap();
+        m.open_picker(r);
+        m.picker_tick(who, true);
+        m.picker_choose(PathKind::Multisig);
+        let p = m.picker_add().expect("the path is added");
+        if i == 0 {
+            m.set_nb_on(p, true);
+            m.set_nb_mode(p, NbMode::Date);
+            m.set_field(p, Field::NotBefore, not_before);
+        }
+    }
+    let seeds = m.build_seeds();
+    m.set_seed_letter(seeds[0], 'H');
+    m.set_seed_letter(seeds[1], 'I');
+    assert!(m.set_seed_letter(seeds[0], 'B'));
+    assert!(m.set_seed_letter(seeds[1], 'G'));
+    for (s, word) in ["bacon", "gas"].iter().enumerate() {
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    m.set_sibling_tick(true);
+    m
+}
+
+/// A file `<name>/w.dat` holding `m` Minted and saved as a finished setup, closed.
+fn minted_file(name: &str, m: &mut CreateModel) -> (SaveServices, PathBuf) {
+    let dir = scratch(name);
+    let svc = std_p1b(&dir);
+    let path = dir.join("w.dat");
+    let mut session = minted_in_file(&svc, &path, m);
+    session.close();
+    (svc, path)
+}
+
+/// Open `path` directly (one item) into fresh models: the question shows.
+fn open_asked(svc: &SaveServices, path: &Path) -> (SaveSession, CreateModel, RestoreModel) {
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(svc, &mut session, &mut create, &mut restore, path, "pw");
+    assert!(ok, "{:?}", d.message());
+    (session, create, restore)
+}
+
+/// Press "Continue at Plate plan" and run its job on the mr stack with `api`.
+fn press_and_run(session: &mut SaveSession, create: &mut CreateModel, api: &dyn CreateApi) {
+    let job = session.press_continue().expect("Continue starts");
+    let done = big(|| job.run(api));
+    session.finish_continue(done, create);
+}
+
+/// The real mr, but the call is refused (code 2).
+struct RefusingApi;
+
+impl CreateApi for RefusingApi {
+    fn create(
+        &self,
+        _req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        Outcome {
+            report: Report::default(),
+            result: Err(MrFailure::usage("a constructed refusal")),
+        }
+    }
+}
+
+#[test]
+fn sl5_mint_keeps_inputs() {
+    for (label, bmo) in [("owner-heir", false), ("bmo", true)] {
+        let dir = scratch(&format!("fix-reopen-keeps-{label}"));
+        let svc = std_p1b(&dir);
+        let path = dir.join("k.dat");
+        let mut m = if bmo { bmo_mintable() } else { example() };
+        m.set_now(NOW);
+        let mut session = minted_in_file(&svc, &path, &mut m);
+        let draft = m.to_draft();
+        session.close();
+        let items = peek(&svc, &path);
+        assert_eq!(items.len(), 1, "{label}");
+        assert_eq!(items[0].kind, 3, "a finished setup, {label}");
+        let d = recs_of(&items[0], 2);
+        assert_eq!(d.len(), 1, "one Create draft record kept, {label}");
+        assert_eq!(
+            (d[0].tier, &d[0].data),
+            (2, &draft),
+            "the draft at Mint, {label}"
+        );
+        let r = recs_of(&items[0], 0x000A);
+        assert_eq!(r.len(), 1, "one Mint replay record, {label}");
+        assert_eq!(
+            (r[0].tier, &r[0].data),
+            (2, &replay_bytes(NOW, 0)),
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn sl5_t24_save_keeps_inputs() {
+    let dir = scratch("fix-reopen-t24");
+    let svc = std_p1b(&dir);
+    let path = dir.join("t.dat");
+    let mut m = example();
+    m.set_now(NOW);
+    let (mut node, sc) = connected();
+    mint(&mut m, &mut node, &sc);
+    let mut session = SaveSession::new();
+    assert!(first_save_create(&svc, &mut session, &m, &path));
+    let first_draft = m.to_draft();
+    let made = peek(&svc, &path);
+    assert_eq!(made[0].kind, 3, "a finished setup");
+    let d = recs_of(&made[0], 2);
+    assert_eq!(d.len(), 1, "one Create draft record kept");
+    assert_eq!((d[0].tier, &d[0].data), (2, &first_draft));
+    let r = recs_of(&made[0], 0x000A);
+    assert_eq!(r.len(), 1, "one Mint replay record");
+    assert_eq!((r[0].tier, &r[0].data), (2, &replay_bytes(NOW, 0)));
+
+    // Clear the card (a step-2 name change) and Mint again: a second finished setup holds its own
+    // pair, and the first keeps its own.
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    assert!(m.minted().is_none(), "a step-2 change clears the card");
+    mint_again(&mut m);
+    assert!(mint_save(&mut session, &m), "the second Mint saves");
+    let second_draft = m.to_draft();
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0], made[0], "the first keeps its own pair");
+    assert_eq!(items[1].kind, 3);
+    let d = recs_of(&items[1], 2);
+    assert_eq!(d.len(), 1, "the second's draft");
+    assert_eq!(d[0].data, second_draft);
+    assert_ne!(d[0].data, first_draft);
+    let r = recs_of(&items[1], 0x000A);
+    assert_eq!(r.len(), 1, "the second's replay record");
+    assert_eq!(r[0].data, replay_bytes(NOW, 0));
+}
+
+#[test]
+fn sl5_reopen_asks_first() {
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-asks", &mut m);
+    let (session, create, restore) = open_asked(&svc, &path);
+    assert!(session.is_open(), "the file is open");
+    assert!(!session.item_open(), "no item is open before the answer");
+    assert!(session.reopen_question().is_some(), "the question shows");
+    assert_eq!(
+        restore.to_draft(),
+        RestoreModel::new().to_draft(),
+        "Restore untouched"
+    );
+    assert_eq!(create.to_draft(), fresh_draft(), "Create untouched");
+}
+
+#[test]
+fn sl5_reopen_list_row() {
+    for (label, bmo) in [("owner-heir", false), ("bmo", true)] {
+        let dir = scratch(&format!("fix-reopen-list-{label}"));
+        let svc = std_p1b(&dir);
+        let path = dir.join("l.dat");
+        let mut m = if bmo { bmo_mintable() } else { example() };
+        let mut session = minted_in_file(&svc, &path, &mut m);
+        let none = RestoreModel::new();
+        if bmo {
+            assert!(!m.edit_key(1, "x") || m.minted().is_none());
+        } else {
+            let ann = m.participants()[0];
+            m.set_name(ann, "Bo");
+        }
+        assert!(m.minted().is_none(), "the change clears the card");
+        save_due(&mut session, &m, &none);
+        session.close();
+        let rows = list_of(&svc, &path);
+        let step = if bmo {
+            "Step 6: Backup kits"
+        } else {
+            "Step 5: Plate plan"
+        };
+        assert_eq!(
+            (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
+            ("Minted Refugium, engraving not recorded", Some(step), false),
+            "{label}"
+        );
+        assert_eq!(rows[1].kind, "Create draft", "{label}");
+
+        // The list's Open on it asks: no item is open and Restore's draft is fresh.
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+        assert!(ok, "{:?}", d.message());
+        assert!(
+            !session.open_item_with(0, &mut create, &mut restore),
+            "{label}"
+        );
+        assert!(!session.item_open(), "{label}");
+        assert!(session.reopen_question().is_some(), "{label}");
+        // T30 and the button name the step Continue opens: the rail's own title for the entry.
+        let at = if bmo { "Backup kits" } else { "Plate plan" };
+        assert_eq!(
+            session.reopen_question(),
+            Some(format!(
+                "{} is minted, and no engraving is recorded. Continue at {at}, or open it in Restore to watch its wallet?",
+                rows[0].name
+            )),
+            "{label}"
+        );
+        assert_eq!(
+            session.reopen_continue_label(),
+            Some(format!("Continue at {at}")),
+            "{label}"
+        );
+        assert_eq!(
+            restore.to_draft(),
+            RestoreModel::new().to_draft(),
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn sl5_damaged_setup_opens_plates() {
+    // A finished setup whose 0x0002 or 0x000A record is missing or invalid cannot continue:
+    // it opens as today, in Restore on step 3, with no question. Each leg strips the setup's
+    // own pair and writes what it names.
+    let rec = |kind: u16, data: Vec<u8>| Record {
+        kind,
+        tier: 2,
+        data,
+    };
+    let valid = replay_bytes(NOW, 0);
+    let short = valid[..24].to_vec();
+    let mut bit5 = valid.clone();
+    *bit5.last_mut().unwrap() = 0x20;
+    let bit = |b: u8| {
+        let mut v = valid.clone();
+        *v.last_mut().unwrap() = b;
+        v
+    };
+    let mut long = valid.clone();
+    long.push(0);
+    let bad_draft = br#"{"schema":999}"#.to_vec();
+    // (leg, the Create draft records to write (None: the setup's own draft), the replay records)
+    type Leg = (&'static str, Vec<Option<Vec<u8>>>, Vec<Vec<u8>>);
+    let legs: Vec<Leg> = vec![
+        ("both records removed", vec![], vec![]),
+        ("24-byte replay record", vec![None], vec![short]),
+        ("bit 5 of the consents byte", vec![None], vec![bit5]),
+        ("bit 6 of the consents byte", vec![None], vec![bit(0x40)]),
+        ("bit 7 of the consents byte", vec![None], vec![bit(0x80)]),
+        ("26-byte replay record", vec![None], vec![long]),
+        (
+            "two replay records",
+            vec![None],
+            vec![valid.clone(), valid.clone()],
+        ),
+        ("draft with no replay record", vec![None], vec![]),
+        ("replay record with no draft", vec![], vec![valid.clone()]),
+        (
+            "a draft that does not load",
+            vec![Some(bad_draft)],
+            vec![valid.clone()],
+        ),
+    ];
+    for (n, (label, drafts, replays)) in legs.into_iter().enumerate() {
+        let mut m = example();
+        m.set_now(NOW);
+        let (svc, path) = minted_file(&format!("fix-reopen-damaged-{n}"), &mut m);
+        let mut items = peek(&svc, &path);
+        let own = m.to_draft();
+        items[0].records.retain(|r| r.kind != 2 && r.kind != 0x000A);
+        for d in drafts {
+            items[0]
+                .records
+                .push(rec(2, d.unwrap_or_else(|| own.clone())));
+        }
+        for r in replays {
+            items[0].records.push(rec(0x000A, r));
+        }
+        let damaged = path.with_file_name("damaged.dat");
+        file_of(&svc, &damaged, items);
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(
+            &svc,
+            &mut session,
+            &mut create,
+            &mut restore,
+            &damaged,
+            "pw",
+        );
+        assert!(ok, "{label}: {:?}", d.message());
+        assert!(session.reopen_question().is_none(), "{label}: no question");
+        assert!(session.item_open() && session.item_on_restore(), "{label}");
+        assert_eq!(restore.current_step(), 3, "{label}: opens on Plates");
+        assert_eq!(restore.card_field().text(), card_lines(&m), "{label}");
+        assert_eq!(
+            restore.digest_field().text(),
+            m.minted().unwrap().digest,
+            "{label}"
+        );
+        assert!(restore.plates().is_empty(), "{label}: no plate");
+        assert_eq!(
+            create.to_draft(),
+            fresh_draft(),
+            "{label}: Create untouched"
+        );
+    }
+}
+
+#[test]
+fn sl5_continue_opens_plate_plan() {
+    let mut cases: Vec<(&str, CreateModel, u8, u64)> = vec![
+        ("owner-heir", example(), 5, NOW),
+        ("bmo", bmo_mintable(), 6, NOW),
+        // Not before is the day after NOW; the session's clock reads two days later.
+        ("bmo-dated", bmo_dated("2026-10-04"), 6, NOW + 2 * 86_400),
+    ];
+    for (label, m, step, live_clock) in &mut cases {
+        m.set_now(NOW);
+        let (svc, path) = minted_file(&format!("fix-reopen-continue-{label}"), m);
+        let items = peek(&svc, &path);
+        let before = fs::read(&path).unwrap();
+        let (mut session, mut create, restore) = open_asked(&svc, &path);
+        create.set_now(*live_clock);
+        press_and_run(&mut session, &mut create, &CardApi);
+        assert_eq!(create.current_step(), *step, "{label}");
+        let card = create.minted().expect("the card is Minted");
+        assert_eq!(card.strings.join("\n"), one_text(&items[0], 4), "{label}");
+        assert_eq!(card.digest, one_text(&items[0], 5), "{label}");
+        assert!(session.item_open() && !session.item_on_restore(), "{label}");
+        assert!(
+            session.reopen_question().is_none(),
+            "{label}: the question closed"
+        );
+        assert!(
+            session.begin_save_with(&create, &restore).is_none(),
+            "{label}: nothing due"
+        );
+        assert_eq!(
+            close_question_with(&create, &restore, &session),
+            None,
+            "{label}"
+        );
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            before,
+            "{label}: the file is unchanged"
+        );
+        assert_eq!(
+            create.save_text().unwrap(),
+            one_text(&items[0], 9),
+            "{label}"
+        );
+        assert_eq!(
+            session.save_line_for(false, true),
+            SaveLine::On(texts::fill(texts::T2, &[("file name", "w.dat")])),
+            "{label}: T2"
+        );
+    }
+}
+
+#[test]
+fn sl5_continue_consented() {
+    let dir = scratch("fix-reopen-consented");
+    let svc = std_p1b(&dir);
+    let path = dir.join("c.dat");
+    let mut m = same_seed_fixture("2of3-heir");
+    m.set_now(NOW);
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let (mut node, sc) = connected();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
+    assert!(
+        m.minted().is_none(),
+        "the Mint is refused without the consent"
+    );
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::SameSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &CardApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some(), "Minted under same_seed");
+    assert!(mint_save(&mut session, &m), "the Mint saves at once");
+    m.untick_consent(Consent::SameSeed);
+    let mut none = RestoreModel::new();
+    let Closing::Ended = session.press_close_with(&mut m, &mut none) else {
+        panic!("nothing is due")
+    };
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(recs_of(&items[0], 0x000A)[0].data, replay_bytes(NOW, 0x01));
+
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert_eq!(create.current_step(), 5);
+    let card = create.minted().expect("Minted");
+    assert_eq!(card.strings.join("\n"), one_text(&items[0], 4));
+    assert_eq!(card.digest, one_text(&items[0], 5));
+    assert!(create.consent_ticked(Consent::SameSeed), "ticked in Create");
+    assert!(create.save_gate().enabled, "Save is not waiting");
+
+    // No file: Mint, tick, answer T24's Not now, untick, then the first save.
+    let dir = scratch("fix-reopen-consented-nofile");
+    let svc = std_p1b(&dir);
+    let path = dir.join("n.dat");
+    let mut m = same_seed_fixture("2of3-heir");
+    m.set_now(NOW);
+    let (mut node, sc) = connected();
+    let mut session = SaveSession::new();
+    for _ in 0..2 {
+        sc.reply(
+            Method::GetBlockchainInfo,
+            json!({
+                "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+                "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+                "pruned": false, "signet_challenge": "512103ad",
+            }),
+        );
+    }
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::SameSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &CardApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some());
+    session.note_create(&m);
+    session.mint_not_now();
+    m.untick_consent(Consent::SameSeed);
+    assert!(first_save_create(&svc, &mut session, &m, &path));
+    session.close();
+    let items = peek(&svc, &path);
+    assert_eq!(recs_of(&items[0], 0x000A)[0].data, replay_bytes(NOW, 0x01));
+}
+
+#[test]
+fn sl5_continue_busy() {
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-busy", &mut m);
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    let on = session.reopen_buttons();
+    assert!((on.continue_enabled, on.restore_enabled, on.back_enabled) == (true, true, true));
+    let job = session.press_continue().expect("Continue starts");
+    assert_eq!(session.reopen_message(), Some(texts::T12));
+    let off = session.reopen_buttons();
+    assert!(
+        (off.continue_enabled, off.restore_enabled, off.back_enabled) == (false, false, false),
+        "all three are disabled while it runs"
+    );
+    assert!(
+        session.press_continue().is_none(),
+        "a second press starts no job"
+    );
+    let done = big(|| job.run(&CardApi));
+    session.finish_continue(done, &mut create);
+    assert!(session.item_open());
+}
+
+#[test]
+fn sl5_continue_other_card_refused() {
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-other-card", &mut m);
+    let mut items = peek(&svc, &path);
+    for r in items[0].records.iter_mut().filter(|r| r.kind == 5) {
+        let last = r.data.pop().unwrap();
+        r.data.push(if last == b'0' { b'1' } else { b'0' });
+    }
+    let other = path.with_file_name("other.dat");
+    file_of(&svc, &other, items);
+    let (mut session, mut create, mut restore) = open_asked(&svc, &other);
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert_eq!(session.reopen_message(), Some(texts::T31));
+    assert_eq!(
+        texts::T31,
+        "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet."
+    );
+    let b = session.reopen_buttons();
+    assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (false, true, true));
+    assert!(
+        session.press_continue().is_none(),
+        "Continue stays disabled"
+    );
+    assert!(!session.item_open(), "no item is open");
+    assert_eq!(create.to_draft(), fresh_draft(), "Create's draft is fresh");
+    assert!(session.open_in_restore(&mut restore));
+    assert_eq!(restore.current_step(), 3);
+
+    // A file whose kit notes (0x0009) the replay does not reproduce gives T31
+    // as well (s1 I1): a changed 0x000A tip or consents byte, or edited notes.
+    type Edit = Box<dyn Fn(&mut Item)>;
+    let edits: Vec<(&str, Edit)> = vec![
+        (
+            "tip blocks + 1000",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    let b = u64::from_le_bytes(r.data[0..8].try_into().unwrap()) + 1000;
+                    r.data[0..8].copy_from_slice(&b.to_le_bytes());
+                }
+            }),
+        ),
+        (
+            "tip time + 86400",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    let b = u64::from_le_bytes(r.data[8..16].try_into().unwrap()) + 86_400;
+                    r.data[8..16].copy_from_slice(&b.to_le_bytes());
+                }
+            }),
+        ),
+        (
+            "consents byte 0x01",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() = 0x01;
+                }
+            }),
+        ),
+        (
+            "consents bit 1",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() |= 0x02;
+                }
+            }),
+        ),
+        (
+            "consents bit 2",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() |= 0x04;
+                }
+            }),
+        ),
+        (
+            "consents bit 3",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 0x000A) {
+                    *r.data.last_mut().unwrap() |= 0x08;
+                }
+            }),
+        ),
+        (
+            "card text edited",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 4) {
+                    r.data.extend_from_slice(b" ");
+                }
+            }),
+        ),
+        (
+            "kit notes edited",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 9) {
+                    r.data.extend_from_slice(b"X");
+                }
+            }),
+        ),
+    ];
+    for (label, edit) in &edits {
+        let mut items = peek(&svc, &path);
+        edit(&mut items[0]);
+        let edited = path.with_file_name(format!("edited-kit-{}.dat", label.replace(' ', "-")));
+        file_of(&svc, &edited, items);
+        let before = fs::read(&edited).unwrap();
+        let (mut session, mut create, _restore) = open_asked(&svc, &edited);
+        press_and_run(&mut session, &mut create, &CardApi);
+        assert_eq!(session.reopen_message(), Some(texts::T31), "{label}");
+        assert!(!session.item_open(), "{label}: no item is open");
+        assert_eq!(create.to_draft(), fresh_draft(), "{label}: draft is fresh");
+        assert_eq!(
+            fs::read(&edited).unwrap(),
+            before,
+            "{label}: file unchanged"
+        );
+    }
+
+    // An API that refuses (code 2) gives T31 as well.
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    press_and_run(&mut session, &mut create, &RefusingApi);
+    assert_eq!(session.reopen_message(), Some(texts::T31));
+    assert!(!session.item_open());
+    assert_eq!(create.to_draft(), fresh_draft());
+}
+
+#[test]
+fn sl5_question_open_in_restore() {
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-in-restore", &mut m);
+    let (mut session, create, mut restore) = open_asked(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    assert_eq!(restore.current_step(), 3);
+    assert_eq!(restore.card_field().text(), card_lines(&m));
+    assert_eq!(restore.digest_field().text(), m.minted().unwrap().digest);
+    assert!(restore.plates().is_empty(), "no plate");
+    assert!(session.item_on_restore());
+    assert!(session.reopen_question().is_none(), "the question closed");
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is fresh");
+    assert!(
+        session.begin_save_with(&create, &restore).is_none(),
+        "nothing due"
+    );
+}
+
+#[test]
+fn sl5_question_go_back() {
+    // One item: Go back closes the file and frees the lock.
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-go-back", &mut m);
+    let (mut session, _create, _restore) = open_asked(&svc, &path);
+    session.reopen_go_back();
+    assert!(!session.is_open(), "the file is closed");
+    assert!(lock_is_free(&path), "the lock is free");
+    let (session, _create, _restore) = open_asked(&svc, &path);
+    assert!(
+        session.reopen_question().is_some(),
+        "a second open succeeds"
+    );
+
+    // Two items, from the list: the list shows again with the same rows.
+    let dir = scratch("fix-reopen-go-back-list");
+    let svc = std_p1b(&dir);
+    let path = dir.join("g.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    save_due(&mut session, &m, &RestoreModel::new());
+    session.close();
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let rows = session.list().expect("the list shows").to_vec();
+    assert!(!session.open_item_with(0, &mut create, &mut restore));
+    assert!(
+        session.list().is_none(),
+        "the list is hidden under the question"
+    );
+    session.reopen_go_back();
+    assert!(session.is_open() && !session.item_open());
+    assert_eq!(session.list().expect("the list shows again"), &rows[..]);
+    assert!(session.reopen_question().is_none());
+}
+
+#[test]
+fn sl5_question_every_open() {
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-every", &mut m);
+    let before = fs::read(&path).unwrap();
+    let (mut session, mut create, mut restore) = open_asked(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    let Closing::Ended = session.press_close_with(&mut create, &mut restore) else {
+        panic!("nothing is due")
+    };
+    // Open saved work: the one-row list; Open asks again.
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert_eq!(session.list().expect("the list shows").len(), 1);
+    assert!(!session.open_item_with(0, &mut create, &mut restore));
+    assert!(session.reopen_question().is_some(), "asked again");
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert!(session.item_open() && !session.item_on_restore());
+    let Closing::Ended = session.press_close_with(&mut create, &mut restore) else {
+        panic!("nothing is due after Continue")
+    };
+    assert!(session.press_open_with(&svc, &create, &restore).is_none());
+    assert!(!session.open_item_with(0, &mut create, &mut restore));
+    assert!(
+        session.reopen_question().is_some(),
+        "asked again after Continue"
+    );
+    session.close();
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        before,
+        "no answer and no Close wrote"
+    );
+}
+
+#[test]
+fn sl5_question_close_window() {
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-close-window", &mut m);
+    let before = fs::read(&path).unwrap();
+    let (mut session, create, restore) = open_asked(&svc, &path);
+    assert_eq!(close_question_with(&create, &restore, &session), None);
+    assert!(!session.is_due_with(&create, &restore));
+    assert_eq!(fs::read(&path).unwrap(), before);
+    // While Continue runs, too.
+    let job = session.press_continue().expect("Continue starts");
+    assert_eq!(close_question_with(&create, &restore, &session), None);
+    assert!(!session.is_due_with(&create, &restore));
+    drop(job);
+    session.close();
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn sl5_replay_bytes_each_consent() {
+    use refugium_view::create::MintReplay;
+    for i in 0..5 {
+        let mut consents = [false; 5];
+        consents[i] = true;
+        let r = MintReplay {
+            tip: refugium_node::node::Tip {
+                blocks: 7,
+                mediantime: 9,
+            },
+            now: 11,
+            consents,
+        };
+        let b = r.to_bytes();
+        assert_eq!(b[24], 1u8 << i, "consent {i}");
+        assert_eq!(MintReplay::from_bytes(&b), Some(r));
+    }
+}
+
+#[test]
+fn sl5_abandon_continue_restores_buttons() {
+    let mut m = example();
+    let (svc, path) = minted_file("s2-abandon", &mut m);
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    let job = session.press_continue().expect("Continue starts");
+    drop(job);
+    session.abandon_continue();
+    let b = session.reopen_buttons();
+    assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (true, true, true));
+    assert_eq!(session.reopen_message(), None);
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert!(session.item_open());
 }

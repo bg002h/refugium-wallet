@@ -30,6 +30,7 @@ pub mod kits;
 pub mod menu;
 pub mod minted;
 pub mod refusal;
+pub mod replay;
 pub mod run;
 pub mod seats;
 pub mod summary;
@@ -49,6 +50,7 @@ use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
 pub use menu::Entry;
+pub use replay::{MintReplay, ReplayCall, ReplayDone, run_replay};
 pub use run::{
     CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
 };
@@ -580,6 +582,8 @@ struct Minted {
     /// The Creator's seed letter M and emergency key letter E as the Mint's request had
     /// them (S6-4); never re-read from the live model.
     creator_letters: Option<(Option<char>, Option<char>)>,
+    /// The clock (Unix seconds) the Mint's request was built with (the replay record's).
+    now: u64,
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -3477,6 +3481,7 @@ impl CreateModel {
             ticket,
             inputs: self.inputs(),
             generation: self.generation,
+            now: self.now,
         })
     }
 
@@ -3505,7 +3510,7 @@ impl CreateModel {
             }
             (None, Some(result)) => {
                 self.job_text = None;
-                self.take_result(result, done.consents, done.creator_letters);
+                self.take_result(result, done.consents, done.creator_letters, done.now);
             }
             (None, None) => self.job_text = None,
         }
@@ -3586,6 +3591,7 @@ impl CreateModel {
         r: run::Called,
         consents: [bool; 5],
         creator_letters: Option<(Option<char>, Option<char>)>,
+        now: u64,
     ) {
         match (r.code, r.card) {
             (0, Some(card)) => {
@@ -3645,6 +3651,7 @@ impl CreateModel {
                     kit_saved,
                     consents,
                     creator_letters,
+                    now,
                 });
                 self.shown = None;
                 self.refused = None;

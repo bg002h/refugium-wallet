@@ -19,7 +19,7 @@ use refugium_view::restore::RestoreModel;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
-    Closing, OpenDialog, SaveDialog, SaveDone, SaveSession, close_question_with,
+    Closing, ContinueDone, OpenDialog, SaveDialog, SaveDone, SaveSession, close_question_with,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
@@ -37,6 +37,8 @@ pub(crate) enum JobDone {
     Save(SaveDone),
     /// The save a Close does first (SL-9).
     Close(SaveDone),
+    /// The question's Continue: the Mint's call made again (SL-11).
+    Continue(ContinueDone),
 }
 
 /// Create's save state: the services, the session (the open file), the two
@@ -233,6 +235,25 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_reopen_continue(move || {
+        if let Some(app) = w.upgrade() {
+            reopen_continue(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_reopen_restore(move || {
+        if let Some(app) = w.upgrade() {
+            reopen_restore(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_reopen_back(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.session.reopen_go_back();
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_without_saving(move || {
         if let Some(app) = w.upgrade() {
             close_without_saving(&app, &c);
@@ -378,6 +399,13 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     );
     b.set_mint_warning(session.mint_warning().unwrap_or_default().into());
     b.set_mint_question(session.mint_question(&ctl.model).unwrap_or_default().into());
+    b.set_reopen_question(session.reopen_question().unwrap_or_default().into());
+    b.set_reopen_continue_label(session.reopen_continue_label().unwrap_or_default().into());
+    b.set_reopen_message(session.reopen_message().unwrap_or_default().into());
+    let buttons = session.reopen_buttons();
+    b.set_reopen_continue_enabled(buttons.continue_enabled);
+    b.set_reopen_restore_enabled(buttons.restore_enabled);
+    b.set_reopen_back_enabled(buttons.back_enabled);
     let asked = ctl.save.delete_row.and_then(|r| session.delete_question(r));
     if asked.is_none() {
         ctl.save.delete_row = None;
@@ -563,6 +591,37 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
     }
 }
 
+/// The question's "Continue at <step>": the Mint's call made again on a worker thread
+/// with the codec's stack, with no node call (SL-11).
+fn reopen_continue(app: &AppWindow, c: &Shared) {
+    let (job, api) = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        (ctl.save.session.press_continue(), ctl.api.clone())
+    };
+    if let Some(job) = job
+        && !spawn_mr(app, c, move || JobDone::Continue(job.run(api.as_ref())))
+    {
+        // The thread did not start: the buttons come back, a press tries again.
+        c.borrow_mut().save.session.abandon_continue();
+    }
+    refresh(app, c);
+}
+
+/// The question's "Open in Restore": the item opens as a finished setup does there (SL-10).
+fn reopen_restore(app: &AppWindow, c: &Shared) {
+    let opened = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let restore = ctl.save.restore.clone();
+        with_restore(&restore, |r| ctl.save.session.open_in_restore(r))
+    };
+    if opened {
+        show_opened_item(app, c);
+    }
+    refresh(app, c);
+}
+
 /// T22's "Delete": the job that removes the row's item.
 fn delete_confirm(app: &AppWindow, c: &Shared) {
     let job = {
@@ -604,6 +663,26 @@ fn spawn(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send + 's
         }
         Err(e) => {
             diag!("save job not started: {e:?}");
+            false
+        }
+    }
+}
+
+/// As [`spawn`], for an mr `api` call: the thread has the codec's stack (UI §4.1.1).
+fn spawn_mr(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send + 'static) -> bool {
+    let tx = c.borrow().save.tx.clone();
+    let started = worker::mr_call(app, work, move |app: &AppWindow, done| {
+        let _ = tx.send(done);
+        app.global::<SaveLoadBridge>().invoke_job_ended();
+    });
+    match started {
+        Ok(()) => {
+            c.borrow_mut().save.jobs += 1;
+            app.global::<SaveLoadBridge>().set_running(true);
+            true
+        }
+        Err(e) => {
+            diag!("continue job not started: {e:?}");
             false
         }
     }
@@ -768,6 +847,11 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
             JobDone::Save(done) => {
                 ctl.save.session.finish_save(done);
                 ctl.save.saving = false;
+            }
+            JobDone::Continue(done) => {
+                ctl.save.session.finish_continue(done, &mut ctl.model);
+                // The finished setup is the open item, in Create (SL-11).
+                opened = ctl.save.session.item_open();
             }
             JobDone::Close(done) => {
                 let restore = ctl.save.restore.clone();

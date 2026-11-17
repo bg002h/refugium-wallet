@@ -1736,10 +1736,14 @@ fn text_of(item: &Item, kind: u16) -> String {
 /// The finished setup `item` is: kind 3, the card, digest and kit notes, no Create draft.
 fn assert_finished_setup(item: &Item) {
     assert_eq!(item.kind, 3, "a finished setup");
-    assert!(
-        item.records.iter().all(|r| r.kind != 2),
-        "a Create draft record is left"
+    assert_eq!(
+        item.records.iter().filter(|r| r.kind == 2).count(),
+        1,
+        "exactly one Create draft record"
     );
+    let replay: Vec<_> = item.records.iter().filter(|r| r.kind == 0x000A).collect();
+    assert_eq!(replay.len(), 1, "exactly one Mint replay record");
+    assert_eq!(replay[0].data.len(), 25, "a replay record of 25 bytes");
     for kind in [4u16, 5, 9] {
         assert!(!text_of(item, kind).is_empty(), "kind {kind} is empty");
     }
@@ -2249,4 +2253,122 @@ fn password_length_open_dialog_field_takes_100() {
     press(&app, "Open saved work");
     let b = app.global::<SaveLoadBridge>();
     password_takes_100(&app, "Password, hidden", || b.get_open_password().into());
+}
+
+// ---- FIX_gui_reopen_unengraved: the question on open ------------------------------------
+
+/// Whether the one visible focus ring surrounds the element with this id.
+fn ring_on_id(app: &AppWindow, id: &str) -> bool {
+    let rings = common::focus_rings(app);
+    let e = &handles(app, id)[0];
+    let (p, s) = (e.absolute_position(), e.size());
+    rings.len() == 1
+        && rings[0].0 >= p.x - 8.0
+        && rings[0].1 >= p.y - 8.0
+        && rings[0].0 + rings[0].2 <= p.x + s.width + 8.0
+        && rings[0].1 + rings[0].3 <= p.y + s.height + 8.0
+}
+
+#[test]
+fn sl5_gui_reopen_question() {
+    // A Mint, T24's Save, the window closed: then the file is opened in a new window.
+    let dir = root("p5_reopen_question");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(app);
+    let items = items_in(&dir, &path);
+    let name = text_of(&items[0], KIND_NAME);
+    let t30 = texts::fill(texts::T30, &[("name", &name), ("step", "Plate plan")]);
+
+    let fresh = || {
+        let app = start_window(&dir, &knobs);
+        open_saved_work(&app, &path);
+        app
+    };
+    // T30 shows over the start screen, with the three buttons in order, the focus on Continue.
+    let app = fresh();
+    assert!(
+        has_label(&app, &t30),
+        "no question T30; route {:?}",
+        route(&app)
+    );
+    assert_eq!(route(&app), Route::Start, "the route stays Start");
+    let ids = [
+        "SlReopenQuestion::reopen-continue",
+        "SlReopenQuestion::reopen-restore",
+        "SlReopenQuestion::reopen-back",
+    ];
+    let labels: Vec<_> = ids
+        .iter()
+        .map(|id| {
+            handles(&app, id)[0]
+                .accessible_label()
+                .map(|l| l.to_string())
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            Some("Continue at Plate plan".to_owned()),
+            Some("Open in Restore".to_owned()),
+            Some("Go back".to_owned())
+        ]
+    );
+    assert!(ring_on_id(&app, ids[0]), "the focus is on Continue");
+    common::tab(app.window());
+    assert!(ring_on_id(&app, ids[1]), "Tab reaches Open in Restore");
+    common::tab(app.window());
+    assert!(ring_on_id(&app, ids[2]), "Tab reaches Go back");
+    // Closing the window while the question shows asks no close question.
+    request_close(&app);
+    assert!(
+        !app.window().is_visible(),
+        "the window closes with no question"
+    );
+    assert!(!lock_held(&dir, &path), "the lock is released");
+    drop(app);
+
+    // Continue: Create on step 5, step 6 disabled.
+    let app = fresh();
+    press_id(&app, ids[0]);
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 5);
+    let step6 = slint::Model::row_data(&b.get_rail(), 5).unwrap();
+    assert!(!step6.open, "step 6's rail item is disabled");
+    drop(b);
+    request_close(&app);
+    assert!(
+        !app.window().is_visible(),
+        "the card counts as saved: no close question"
+    );
+    drop(app);
+
+    // Open in Restore: Restore on step 3.
+    let app = fresh();
+    press_id(&app, ids[1]);
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    assert_eq!(app.global::<RestoreBridge>().get_step(), 3);
+    request_close(&app);
+    assert!(!app.window().is_visible());
+    drop(app);
+
+    // Go back: the start screen, the lock released.
+    let app = fresh();
+    press_id(&app, ids[2]);
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(!lock_held(&dir, &path), "the lock is released");
 }

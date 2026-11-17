@@ -72,6 +72,17 @@ export global SaveLoadBridge {
     in property <string> mint-question;
     callback mint-save();
     callback mint-not-now();
+    // T30 on opening a minted setup with no engraving recorded; empty: not asked (SL-11).
+    in property <string> reopen-question;
+    // Its message line: T12 while Continue runs, T31 after it failed; empty: none.
+    in property <string> reopen-continue-label;
+    in property <string> reopen-message;
+    in property <bool> reopen-continue-enabled;
+    in property <bool> reopen-restore-enabled;
+    in property <bool> reopen-back-enabled;
+    callback reopen-continue();
+    callback reopen-restore();
+    callback reopen-back();
     // The list (SL-9) and its rows.
     in property <bool> list-open;
     in property <[SlItemRow]> list-rows;
@@ -291,6 +302,36 @@ export component SlMintQuestion inherits Modal {
             alignment: start;
             mint-save := IceButton { label: "Save"; primary: true; clicked => { SaveLoadBridge.mint-save(); } }
             mint-not-now := IceButton { label: "Not now"; clicked => { SaveLoadBridge.mint-not-now(); } }
+        }
+    }
+}
+
+// T30 (SL-11 "Continuing a minted setup"): on opening a minted setup with no engraving recorded.
+export component SlReopenQuestion inherits Modal {
+    init => { reopen-continue.focus(); }
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.reopen-question; color: Theme.text; wrap: word-wrap; }
+        if SaveLoadBridge.reopen-message != "": SelectableNotice { text: SaveLoadBridge.reopen-message; in-page: false; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            reopen-continue := IceButton {
+                label: SaveLoadBridge.reopen-continue-label;
+                primary: true;
+                enabled: SaveLoadBridge.reopen-continue-enabled;
+                clicked => { SaveLoadBridge.reopen-continue(); }
+            }
+            reopen-restore := IceButton {
+                label: "Open in Restore";
+                enabled: SaveLoadBridge.reopen-restore-enabled;
+                clicked => { SaveLoadBridge.reopen-restore(); }
+            }
+            reopen-back := IceButton {
+                label: "Go back";
+                enabled: SaveLoadBridge.reopen-back-enabled;
+                clicked => { SaveLoadBridge.reopen-back(); }
+            }
         }
     }
 }

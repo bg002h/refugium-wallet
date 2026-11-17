@@ -8,16 +8,18 @@ use std::path::{Component, Path, PathBuf};
 use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
-use super::format::{KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NAME, KIND_STEP, Password, Record};
-use super::items::{self, ItemRow};
+use super::format::{
+    KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_MINT_REPLAY, KIND_NAME, KIND_STEP, Password, Record,
+};
+use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8, T8B, T8C, T8C_RESTORE, T9, T10, T11, T12, T13, T14, T15,
     T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25,
-    T26, T27, fill,
+    T26, T27, T30, T31, fill,
 };
-use crate::create::{CLOSE_QUESTION, CreateModel};
+use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
 use crate::restore::scan_record::{ConfigOs, config_dir};
 
@@ -619,8 +621,16 @@ impl OpenDialog {
                     [] => T14.to_owned(),
                     // One item opens directly (SL-9).
                     [row] => match load_item(&file, row.id, create, restore) {
-                        Some((shape, bytes)) => {
+                        Some(Loaded::Item(shape, bytes)) => {
                             session.install(file, Some(row.id), bytes, shape);
+                            self.message = None;
+                            return true;
+                        }
+                        // A minted setup with no engraving recorded asks first (SL-11): no item
+                        // opens and Create is untouched.
+                        Some(Loaded::Ask(question)) => {
+                            session.install(file, None, create.to_draft(), Shape::Create);
+                            session.question = Some(*question);
                             self.message = None;
                             return true;
                         }
@@ -687,6 +697,49 @@ enum Shape {
     SetupCreate,
 }
 
+/// The question a minted setup with no engraving recorded asks on open (SL-11 "Continuing a
+/// minted setup"): T30, and what Continue needs.
+struct Reopen {
+    /// The item asked about.
+    id: [u8; 16],
+    /// Its name, for T30.
+    name: String,
+    /// What Continue replays.
+    cont: Continuation,
+    /// The question came from the list (Go back shows it again), not from a direct open.
+    from_list: bool,
+    /// Continue's call runs.
+    busy: bool,
+    /// Continue gave T31.
+    failed: bool,
+}
+
+/// Which of the question's buttons are enabled (FIX D6, D7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReopenButtons {
+    /// "Continue at <step>".
+    pub continue_enabled: bool,
+    /// "Open in Restore".
+    pub restore_enabled: bool,
+    /// "Go back".
+    pub back_enabled: bool,
+}
+
+/// Continue's call, for a worker thread with the codec's stack. It makes no Core call.
+pub struct ContinueJob {
+    call: crate::create::ReplayCall,
+}
+
+impl ContinueJob {
+    /// Run it with `api` (the real `api::create` in the app).
+    pub fn run(self, api: &dyn CreateApi) -> ContinueDone {
+        ContinueDone(run_replay(self.call, api))
+    }
+}
+
+/// Continue's call, ended: for [`SaveSession::finish_continue`].
+pub struct ContinueDone(ReplayDone);
+
 /// The window's open file, its autosave state and the start screen's T8.
 pub struct SaveSession {
     /// The open file; `None` while a save job holds it.
@@ -717,6 +770,8 @@ pub struct SaveSession {
     seen: u64,
     /// T24 is offered: a Mint happened with no file open and was not answered.
     mint_offer: bool,
+    /// The question T30 while it shows: the file is open and no item is.
+    question: Option<Reopen>,
 }
 
 impl Default for SaveSession {
@@ -744,6 +799,7 @@ impl SaveSession {
             tried: None,
             seen: 0,
             mint_offer: false,
+            question: None,
         }
     }
 
@@ -765,6 +821,7 @@ impl SaveSession {
         self.close_failed = false;
         self.tried = None;
         self.mint_offer = false;
+        self.question = None;
     }
 
     /// Whether a file is open (true while a save runs).
@@ -1108,6 +1165,7 @@ impl SaveSession {
         self.list = None;
         self.list_message = None;
         self.close_failed = false;
+        self.question = None;
     }
 
     /// Press "Open saved work": the dialog (no file open), or `None` with T8
@@ -1127,6 +1185,9 @@ impl SaveSession {
         create: &CreateModel,
         restore: &RestoreModel,
     ) -> Option<OpenDialog> {
+        if self.question.is_some() {
+            return None;
+        }
         if !self.is_open() {
             if create.has_input() || restore.has_input() {
                 self.refusal = Some(T8);
@@ -1202,8 +1263,19 @@ impl SaveSession {
         let Some(file) = self.file.as_ref() else {
             return false;
         };
-        let Some((shape, bytes)) = load_item(file, id, create, restore) else {
-            return false;
+        let (shape, bytes) = match load_item(file, id, create, restore) {
+            Some(Loaded::Item(shape, bytes)) => (shape, bytes),
+            Some(Loaded::Ask(question)) => {
+                // A minted setup with no engraving recorded asks first (SL-11).
+                self.question = Some(Reopen {
+                    from_list: true,
+                    ..*question
+                });
+                self.list = None;
+                self.list_message = None;
+                return false;
+            }
+            None => return false,
         };
         self.item = Some(id);
         self.shape = shape;
@@ -1212,6 +1284,149 @@ impl SaveSession {
         self.list = None;
         self.list_message = None;
         true
+    }
+
+    // ---- the question on opening a minted setup (SL-11 "Continuing a minted setup") ----------
+
+    /// T30 filled with the item's name, while the question shows.
+    pub fn reopen_question(&self) -> Option<String> {
+        let q = self.question.as_ref()?;
+        Some(fill(T30, &[("name", &q.name), ("step", q.cont.title)]))
+    }
+
+    /// The question's first button: "Continue at <step>", the step Continue opens ("Plate plan"
+    /// for a preset, "Backup kits" for Build my own), while the question shows.
+    pub fn reopen_continue_label(&self) -> Option<String> {
+        let q = self.question.as_ref()?;
+        Some(format!("Continue at {}", q.cont.title))
+    }
+
+    /// The question's message line: T12 while Continue runs, T31 after it failed.
+    pub fn reopen_message(&self) -> Option<&'static str> {
+        let q = self.question.as_ref()?;
+        if q.busy {
+            Some(T12)
+        } else if q.failed {
+            Some(T31)
+        } else {
+            None
+        }
+    }
+
+    /// Which buttons of the question are enabled: all three, none while Continue runs, and
+    /// not Continue after it failed.
+    pub fn reopen_buttons(&self) -> ReopenButtons {
+        let (busy, failed) = self
+            .question
+            .as_ref()
+            .map_or((true, false), |q| (q.busy, q.failed));
+        ReopenButtons {
+            continue_enabled: !busy && !failed,
+            restore_enabled: !busy,
+            back_enabled: !busy,
+        }
+    }
+
+    /// "Continue at <step>": the call that makes the card again, or `None` while no question
+    /// shows, a call runs or Continue failed. The question's message line reads T12 until
+    /// [`SaveSession::finish_continue`].
+    pub fn press_continue(&mut self) -> Option<ContinueJob> {
+        let q = self.question.as_mut()?;
+        if q.busy || q.failed {
+            return None;
+        }
+        match CreateModel::replay_call(&q.cont.draft, &q.cont.replay) {
+            Some(call) => {
+                q.busy = true;
+                Some(ContinueJob { call })
+            }
+            None => {
+                q.failed = true;
+                None
+            }
+        }
+    }
+
+    /// Continue's thread could not start: its buttons come back, a press tries again.
+    pub fn abandon_continue(&mut self) {
+        if let Some(q) = self.question.as_mut() {
+            q.busy = false;
+        }
+    }
+
+    /// Continue's call ended: Create shows the card on the step after Check and mint and the
+    /// finished setup is the open item, with nothing to write; or the call gave another card
+    /// and T31 shows, with Create as it was.
+    pub fn finish_continue(&mut self, done: ContinueDone, create: &mut CreateModel) {
+        let Some(q) = self.question.as_mut() else {
+            return;
+        };
+        q.busy = false;
+        let made = create
+            .replayed(
+                &q.cont.draft,
+                &q.cont.replay,
+                done.0,
+                &q.cont.card_text,
+                &q.cont.digest,
+                &q.cont.kit_notes,
+            )
+            .and_then(|m| {
+                let key = setup_work(&m)?.1;
+                Some((m, key))
+            });
+        let Some((model, key)) = made else {
+            q.failed = true;
+            return;
+        };
+        let id = q.id;
+        *create = model;
+        self.question = None;
+        self.item = Some(id);
+        self.shape = Shape::SetupCreate;
+        self.last_written = Some(key);
+        self.last_error = None;
+    }
+
+    /// "Open in Restore": the item opens as a finished setup does in Restore (SL-10); `false`
+    /// while no question shows or Continue runs.
+    pub fn open_in_restore(&mut self, restore: &mut RestoreModel) -> bool {
+        let Some(q) = self.question.as_ref().filter(|q| !q.busy) else {
+            return false;
+        };
+        let id = q.id;
+        let Some(file) = self.file.as_ref() else {
+            return false;
+        };
+        let Some(item) = file.body().items.iter().find(|i| i.id == id) else {
+            return false;
+        };
+        if !restore.from_setup(&item.records) {
+            return false;
+        }
+        self.question = None;
+        self.item = Some(id);
+        self.shape = Shape::SetupRestore;
+        self.last_written = Some(records_bytes(&restore.to_draft(), false));
+        self.last_error = None;
+        true
+    }
+
+    /// "Go back": from the list, the list shows again and the file stays open; from a direct
+    /// open, the file closes. Nothing while Continue runs.
+    pub fn reopen_go_back(&mut self) {
+        let Some(q) = self.question.as_ref().filter(|q| !q.busy) else {
+            return;
+        };
+        if !q.from_list {
+            self.close();
+            return;
+        }
+        self.question = None;
+        if let Some(file) = &self.file {
+            self.list = Some(items::rows(file.body(), file.clock()));
+            self.list_message = None;
+        }
     }
 
     /// T22 filled with row `index`'s name; `None` for a row without Delete.
@@ -1350,7 +1565,8 @@ pub enum Closing {
 
 /// Create's Minted card as a finished setup's work: the set id, the key that
 /// stands for it in the written state and the records without the name. The key
-/// is the bytes of the records other than the kit notes and the count of Mints
+/// is the bytes of the records other than the kit notes, the kept draft and the Mint replay
+/// (which move with a step or a later tip, SL-E31) and the count of Mints
 /// that gave a new card, so a later Mint after a change that cleared the card is
 /// new work (SL-11: a second finished setup), and a Mint again that gives the
 /// same card is not, though its kit notes name a later tip (SL-E31: the setup
@@ -1360,7 +1576,7 @@ fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
     // The kit notes carry the tip of the Mint that printed them: not part of the key (SL-E31).
     let card: Vec<Record> = records
         .iter()
-        .filter(|r| r.kind != KIND_KIT_NOTES)
+        .filter(|r| ![KIND_KIT_NOTES, KIND_CREATE_DRAFT, KIND_MINT_REPLAY].contains(&r.kind))
         .cloned()
         .collect();
     let mut key = records_bytes(&card, false);
@@ -1396,31 +1612,50 @@ fn draft_records(draft: Vec<u8>, name: Vec<u8>) -> Vec<Record> {
     ]
 }
 
+/// What opening an item gives.
+enum Loaded {
+    /// The item is loaded: the shape it opens as and the bytes its screen compares against.
+    Item(Shape, Vec<u8>),
+    /// A minted setup with no engraving recorded: T30 asks first; nothing is loaded.
+    Ask(Box<Reopen>),
+}
+
 /// Load item `id` of `file` into the screen that owns its kind (a Restore kind
-/// needs `restore`): the shape it opens as and the bytes that screen compares
-/// against later; `None` (T14) when it does not load.
+/// needs `restore`): what it gives; `None` (T14) when it does not load.
 fn load_item(
     file: &OpenFile,
     id: [u8; 16],
     create: &mut CreateModel,
     restore: Option<&mut RestoreModel>,
-) -> Option<(Shape, Vec<u8>)> {
+) -> Option<Loaded> {
     let item = file.body().items.iter().find(|i| i.id == id)?;
     match item.kind {
         ITEM_KIND_CREATE => {
             let data = item_draft(file, id)?;
-            create.from_draft(&data).then_some((Shape::Create, data))
+            create
+                .from_draft(&data)
+                .then_some(Loaded::Item(Shape::Create, data))
         }
         ITEM_KIND_RESTORE => {
             let restore = restore?;
             restore
                 .from_draft(&item.records)
-                .then(|| (Shape::Restore, records_bytes(&restore.to_draft(), true)))
+                .then(|| Loaded::Item(Shape::Restore, records_bytes(&restore.to_draft(), true)))
         }
         ITEM_KIND_SETUP => {
             let restore = restore?;
+            if let Some(cont) = items::continuation(item) {
+                return Some(Loaded::Ask(Box::new(Reopen {
+                    id,
+                    name: items::setup_display_name(item),
+                    cont,
+                    from_list: false,
+                    busy: false,
+                    failed: false,
+                })));
+            }
             restore.from_setup(&item.records).then(|| {
-                (
+                Loaded::Item(
                     Shape::SetupRestore,
                     records_bytes(&restore.to_draft(), false),
                 )

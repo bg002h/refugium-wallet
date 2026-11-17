@@ -208,7 +208,7 @@ pub(crate) struct Called {
 
 /// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
 /// `Io`").
-fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
+pub(crate) fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
     let mut io = ScriptedIo::new("");
     let shapes = req.shapes.clone();
     let o = api.create(req, NETWORK, &mut io);
@@ -263,6 +263,8 @@ pub struct MintCall {
     pub(crate) ticket: Ticket,
     pub(crate) inputs: Inputs,
     pub(crate) generation: u64,
+    /// The model's clock when the job started (the replay record's).
+    pub(crate) now: u64,
 }
 
 impl MintCall {
@@ -293,6 +295,8 @@ pub struct MintDone {
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: the refusal made before the call, which was not made.
     pub(crate) refusal: Option<String>,
+    /// The clock the call's request was built with.
+    pub(crate) now: u64,
 }
 
 /// Run a Mint job (on a `STACK_BYTES` thread): `getblockchaininfo` first,
@@ -309,6 +313,7 @@ pub fn run_mint(
         ticket,
         inputs,
         generation,
+        now,
     } = c;
     let consents = inputs.consents;
     let creator_letters = inputs.creator_letters;
@@ -343,6 +348,7 @@ pub fn run_mint(
         consents,
         creator_letters,
         refusal,
+        now,
     }
 }
 

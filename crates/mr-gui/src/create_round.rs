@@ -57,7 +57,7 @@ enum SaveTarget {
 pub(crate) struct Ctl {
     pub(crate) model: CreateModel,
     node: NodeHandle,
-    api: Arc<dyn CreateApi>,
+    pub(crate) api: Arc<dyn CreateApi>,
     clock: Arc<dyn Clock>,
     home: PathBuf,
     save_open: bool,
