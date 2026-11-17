@@ -224,13 +224,26 @@ enum SeatCheckCheck {
     Refused(&'static str),
 }
 
-/// §12.1 "What each field accepts" on a seat-check entry: surrounding
-/// backticks and a leading `--seat-check ` stripped, then
-/// `seatcheck::parse`.
+/// §12.1 "What each field accepts" on a seat-check entry: an entry holding
+/// "`--seat-check " once (a kit-note line pasted whole) is cut to the text
+/// after it, up to the next backtick or to the end of the entry; more than
+/// once is refused; then surrounding backticks and a leading `--seat-check `
+/// stripped, then `seatcheck::parse`.
 fn seat_check_check(raw: &str) -> SeatCheckCheck {
+    const MARK: &str = "`--seat-check ";
     let v = field_guard::value(raw);
     if v.is_empty() {
         return SeatCheckCheck::Empty;
+    }
+    if v.matches(MARK).count() > 1 {
+        return SeatCheckCheck::Refused(SEAT_CHECK_MANY);
+    }
+    if let Some((_, after)) = v.split_once(MARK) {
+        let value = after.split('`').next().unwrap_or(after);
+        return match seatcheck::parse(value) {
+            Ok(a) => SeatCheckCheck::Value(a),
+            Err(t) => SeatCheckCheck::Refused(t),
+        };
     }
     let unquoted = v.trim_matches('`');
     let bare = unquoted.strip_prefix("--seat-check ").unwrap_or(unquoted);

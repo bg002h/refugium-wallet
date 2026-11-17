@@ -6535,7 +6535,6 @@ fn create_page_heads_on_screen() {
             let Some((flow, n)) = step_of(name) else {
                 return Ok(());
             };
-            const INTRO: &str = "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. Paste that line, or only its value, into its own entry; use Add another for the next one.";
             seen += 1;
             let kicker = one(app, "StepKicker")?;
             let title = one(app, "PageTitle")?;
@@ -6585,7 +6584,9 @@ fn create_page_heads_on_screen() {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
                 if n == 4 {
-                    if text("PageIntro").as_deref() != Some(INTRO) {
+                    if text("PageIntro").as_deref()
+                        != Some(refugium_view::restore::SEAT_CHECK_INTRO)
+                    {
                         return Err(format!("the intro {:?}", text("PageIntro")));
                     }
                     let intro = one(app, "PageIntro")?;
@@ -6594,8 +6595,7 @@ fn create_page_heads_on_screen() {
                         8.0,
                         "title to intro",
                     )?;
-                    let next =
-                        next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                    let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
                     near(next - bottom(&intro), 26.0, "under the intro")?;
                 } else {
                     if ElementHandle::find_by_element_type_name(app, "PageIntro")

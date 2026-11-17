@@ -508,6 +508,7 @@ fn set_texts(b: &RestoreBridge) {
     b.set_digest_label(restore::DIGEST_LABEL.into());
     b.set_plate_label(restore::PLATE_LABEL.into());
     b.set_seat_check_label(restore::SEAT_CHECK_LABEL.into());
+    b.set_seat_check_intro(restore::SEAT_CHECK_INTRO.into());
     b.set_add_another(restore::ADD_ANOTHER.into());
     b.set_check_label(restore::CHECK_LABEL.into());
     b.set_watch_label(restore::WATCH_LABEL.into());
