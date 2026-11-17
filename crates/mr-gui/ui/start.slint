@@ -2,8 +2,8 @@
 // Signet profile, so no profile picker and no lost-computer report; "Open a
 // setup from its plates" and "Connect to your node", after "Create a setup"
 // (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
-import { Theme } from "theme.slint";
-import { Brand, FadeInText, Kicker, IceButton } from "widgets.slint";
+import { Motion, Theme } from "theme.slint";
+import { Brand, EntranceStep, FadeInText, Kicker, IceButton } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
     callback create-setup();
@@ -12,6 +12,11 @@ export component StartScreen inherits Rectangle {
     // T8, under the button, while the start screen shows it (SL-5).
     in property <string> open-refusal;
     callback connect-node();
+
+    // M6: the entrance plays on the first show since launch only. A parent's init
+    // runs before its children's, so the steps see `fresh` already decided.
+    property <bool> fresh: true;
+    init => { root.fresh = !Motion.start-shown; Motion.start-shown = true; }
 
     Flickable {
         content-height: col.preferred-height;
@@ -27,22 +32,39 @@ export component StartScreen inherits Rectangle {
                 VerticalLayout {
                     max-width: 720px;
                     spacing: 28px;
-                    Brand { }
-                    Kicker { text: "START"; }
+                    EntranceStep {
+                        step: 0;
+                        play: root.fresh;
+                        spacing: 28px;
+                        Brand { }
+                        Kicker { text: "START"; }
+                    }
                     VerticalLayout {
                         spacing: 10px;
                         alignment: start;
-                        HorizontalLayout {
-                            alignment: start;
-                            IceButton { label: "Create a Refugium"; clicked => { root.create-setup(); } }
+                        EntranceStep {
+                            step: 1;
+                            play: root.fresh;
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton { label: "Create a Refugium"; clicked => { root.create-setup(); } }
+                            }
                         }
-                        HorizontalLayout {
-                            alignment: start;
-                            IceButton { label: "Open a Refugium from its plates"; clicked => { root.open-from-plates(); } }
+                        EntranceStep {
+                            step: 2;
+                            play: root.fresh;
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton { label: "Open a Refugium from its plates"; clicked => { root.open-from-plates(); } }
+                            }
                         }
-                        HorizontalLayout {
-                            alignment: start;
-                            IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
+                        EntranceStep {
+                            step: 3;
+                            play: root.fresh;
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
+                            }
                         }
                         // M4: the refusal arrives over 220 ms.
                         if root.open-refusal != "": FadeInText {
@@ -52,9 +74,13 @@ export component StartScreen inherits Rectangle {
                             color: Theme.text-muted;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
-                            alignment: start;
-                            IceButton { label: "Connect to your node"; clicked => { root.connect-node(); } }
+                        EntranceStep {
+                            step: 4;
+                            play: root.fresh;
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton { label: "Connect to your node"; clicked => { root.connect-node(); } }
+                            }
                         }
                     }
                 }

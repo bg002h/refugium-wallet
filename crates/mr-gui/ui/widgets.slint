@@ -129,6 +129,22 @@ export component FadeInText inherits Text {
     init => { if (root.shown < 1) { root.shown = 1; } }
 }
 
+// One step of the start screen's entrance (M6): opacity 0 to 1 over 220 ms, strong
+// ease-out, starting `step` x 20 ms after the first. `play` is false only on the
+// first show since launch (the StartScreen decides it in its own init, which runs
+// before its children's). A step reads its start, then goes.
+// Opacity only, no transform. Still fallback: shown whole.
+export component EntranceStep inherits VerticalLayout {
+    in property <int> step;
+    in property <bool> play: true;
+    property <bool> go: false;
+    property <float> shown: (root.play && Motion.enabled && !root.go) ? 0 : 1;
+    opacity: root.shown;
+    animate shown { duration: Motion.enter; delay: root.step * Motion.stagger; easing: Motion.strong; enabled: Motion.enabled; }
+    // Slint animates from the value last read: decide, read the start, then go.
+    init => { let _start = root.opacity; root.go = true; }
+}
+
 // A real button: role, label, default action, keyboard focus and focus ring.
 // `icon-only` buttons draw only their icon; `label` is still their accessible name.
 export component IceButton inherits Rectangle {

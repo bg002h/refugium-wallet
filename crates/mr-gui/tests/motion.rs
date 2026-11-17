@@ -497,6 +497,9 @@ fn m4_start_refusal_arrives_in_220ms() {
     app.window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
     app.show().unwrap();
+    // The start screen's own entrance (M6) is over before the refusal arrives.
+    let _ = rects(app.window());
+    ms(300);
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
         .set_open_refusal("Nothing to open here.".into());
@@ -560,11 +563,13 @@ fn m16_dialog_opened_by_the_keyboard_shows_at_once() {
     );
 }
 
-/// The five start-screen entrance steps' opacities, in tree order.
+/// The five start-screen entrance steps' opacities, in tree order: the
+/// `Opacity` items of the start screen that are not inside a step (a step's
+/// buttons carry their own, constant, one).
 fn start_steps(win: &slint::Window) -> Vec<f32> {
     opacities(win)
         .into_iter()
-        .filter(|o| o.within("EntranceStep"))
+        .filter(|o| o.within("StartScreen") && !o.within("EntranceStep"))
         .map(|o| o.opacity)
         .collect()
 }
