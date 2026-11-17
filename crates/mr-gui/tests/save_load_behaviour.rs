@@ -2895,6 +2895,12 @@ fn fold_d_list_default_and_tab_order() {
     assert!(!app.global::<SaveLoadBridge>().get_list_open());
 }
 
+fn corrupt(path: &Path) {
+    let mut bytes = std::fs::read(path).unwrap();
+    bytes[0] ^= 0xff;
+    std::fs::write(path, &bytes).unwrap();
+}
+
 #[test]
 fn s1_header_close_question_names_the_work() {
     // SL-9 (G8): after a failed header Close the question ends the item, never the window, so it
@@ -2914,3 +2920,18 @@ fn s1_header_close_question_names_the_work() {
     assert_eq!(q, texts::T15, "window close question");
 }
 
+#[test]
+fn s1_t20_header_close_asks_nothing() {
+    // SL-9 (T20): the Close's save found the file changed; the file is no longer open, Close
+    // ends nothing and asks nothing; the save line's T20 says what to do.
+    let (app, dir, path, _k) = saved_window("s1_t20_hc", true);
+    rename(&app, "Ann1");
+    corrupt(&path);
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert!(!app.global::<CreateBridge>().get_close_asking(), "a question asked");
+    assert_eq!(route(&app), Route::CreateSetup, "the work went");
+    let t20 = texts::fill(texts::T20, &[("file name", "work.dat")]);
+    assert_eq!(app.global::<SaveLoadBridge>().get_save_line().as_str(), t20);
+    assert!(!lock_held(&dir, &path), "the lock is held");
+}
