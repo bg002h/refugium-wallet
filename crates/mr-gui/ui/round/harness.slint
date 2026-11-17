@@ -103,6 +103,13 @@ export component MotionHarness inherits Window {
             }
         }
         ShapeCard { card: root.card; }
+        // A place a key can land that is no button (M16, keyboard = instant).
+        Rectangle {
+            height: 30px;
+            accessible-role: text-input;
+            accessible-label: "Motion field";
+            TextInput { text: ""; }
+        }
         if root.notice != "": ActionNotice { text: root.notice; }
     }
     if root.modal-open: Modal {

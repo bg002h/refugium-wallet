@@ -126,6 +126,23 @@ fn up(h: &impl ComponentHandle, at: slint::LogicalPosition) {
     );
 }
 
+/// A pointer press on the control labelled `label`, released away from it (so
+/// nothing is clicked): the last input was a pointer's (M16).
+fn pointer_origin(h: &impl ComponentHandle, label: &str) {
+    let at = centre(&el(h, label));
+    down(h, at);
+    let off = slint::LogicalPosition::new(2.0, 2.0);
+    pointer(h, WindowEvent::PointerMoved { position: off });
+    up(h, off);
+}
+
+/// Two Tab presses: the second reaches a focused control, so the last input
+/// was a keyboard's.
+fn key_origin(h: &impl ComponentHandle) {
+    common::tab(h.window());
+    common::tab(h.window());
+}
+
 /// The ground of the element labelled `label`: the first drawn box of its
 /// own rectangle, in tree order (the control's own root).
 fn ground(h: &impl ComponentHandle, label: &str) -> Rgba {
@@ -302,6 +319,7 @@ fn card(selected: bool) -> CrPreset {
 #[test]
 fn m10_shape_card_pick_blends_ground_border_and_glow_in_180ms() {
     let h = harness();
+    pointer_origin(&h, "Ice plain");
     h.set_card(card(false));
     ms(500);
     let shape = |h: &MotionHarness| {
@@ -474,6 +492,7 @@ fn assert_arrives(win: &slint::Window, before: &[Rect], what: &str) {
 #[test]
 fn m4_action_notice_arrives_in_220ms() {
     let h = harness();
+    pointer_origin(&h, "Ice plain");
     let before = rects(h.window());
     h.set_notice("Check this first".into());
     assert_arrives(h.window(), &before, "ActionNotice");
@@ -490,6 +509,7 @@ fn m4_job_line_arrives_in_220ms() {
     n.set_show_retry(true);
     n.set_state_text("The node is not reachable.".into());
     n.set_job_line("Connecting to your node".into());
+    pointer_origin(&app, "Create a Refugium");
     let before = rects(app.window());
     n.set_job_running(true);
     assert_arrives(app.window(), &before, "job line");
@@ -505,6 +525,7 @@ fn m4_start_refusal_arrives_in_220ms() {
     // The start screen's own entrance (M6) is over before the refusal arrives.
     let _ = rects(app.window());
     ms(900);
+    pointer_origin(&app, "Create a Refugium");
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
         .set_open_refusal("Nothing to open here.".into());
@@ -530,7 +551,7 @@ fn modal_state(win: &slint::Window) -> (u8, f32) {
 }
 
 #[test]
-fn m16_dialog_opened_by_a_pointer_press_fades_in_220ms() {
+fn m4b_modal_enter_by_a_pointer_press_is_mid_fade_at_220ms_and_whole_by_440ms() {
     let h = harness();
     let e = el(&h, "Ice plain");
     let at = centre(&e);
@@ -547,11 +568,17 @@ fn m16_dialog_opened_by_a_pointer_press_fades_in_220ms() {
         a > 20 && a < 224 && o > 0.1 && o < 0.99,
         "at 110 ms: scrim alpha {a}, box {o}"
     );
-    ms(120);
+    ms(110);
+    let (a, o) = modal_state(h.window());
+    assert!(
+        a > 20 && a < 224 && o > 0.1 && o < 0.99,
+        "at 220 ms: scrim alpha {a}, box {o}"
+    );
+    ms(230);
     let (a, o) = modal_state(h.window());
     assert!(
         a == 224 && (o - 1.0).abs() < 0.01,
-        "at 230 ms: scrim alpha {a}, box {o}"
+        "at 450 ms: scrim alpha {a}, box {o}"
     );
 }
 
@@ -565,6 +592,96 @@ fn m16_dialog_opened_by_the_keyboard_shows_at_once() {
     assert!(
         a == 224 && (o - 1.0).abs() < 0.01,
         "at 0 ms: scrim alpha {a}, box {o}"
+    );
+}
+
+#[test]
+fn m16_dialog_opened_after_a_key_in_a_text_field_shows_at_once() {
+    let h = harness();
+    pointer_origin(&h, "Ice plain");
+    // A click in the field is no button's; a typed letter is a key press
+    // away from every button's own key handler.
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    h.set_modal_open(true);
+    let (a, o) = modal_state(h.window());
+    assert!(
+        a == 224 && (o - 1.0).abs() < 0.01,
+        "at 0 ms: scrim alpha {a}, box {o}"
+    );
+}
+
+#[test]
+fn m4_action_notice_after_a_key_arrives_at_once() {
+    let h = harness();
+    pointer_origin(&h, "Ice plain");
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    let before = rects(h.window());
+    h.set_notice("Check this first".into());
+    let (_, o) = fade(h.window(), &before);
+    assert!((o - 1.0).abs() < 0.01, "opacity at 0 ms {o}");
+}
+
+#[test]
+fn m4_job_line_after_a_key_arrives_at_once() {
+    let app = start_app();
+    ms(900);
+    let n = app.global::<NodeBridge>();
+    n.set_show_retry(true);
+    n.set_state_text("The node is not reachable.".into());
+    n.set_job_line("Connecting to your node".into());
+    pointer_origin(&app, "Create a Refugium");
+    key_origin(&app);
+    let before = rects(app.window());
+    n.set_job_running(true);
+    let (_, o) = fade(app.window(), &before);
+    assert!((o - 1.0).abs() < 0.01, "opacity at 0 ms {o}");
+}
+
+#[test]
+fn m4_start_refusal_after_a_key_arrives_at_once() {
+    let app = start_app();
+    ms(900);
+    pointer_origin(&app, "Create a Refugium");
+    key_origin(&app);
+    let before = rects(app.window());
+    app.global::<SaveLoadBridge>()
+        .set_open_refusal("Nothing to open here.".into());
+    let (_, o) = fade(app.window(), &before);
+    assert!((o - 1.0).abs() < 0.01, "opacity at 0 ms {o}");
+}
+
+#[test]
+fn m10_shape_card_pick_after_a_key_is_at_once() {
+    let h = harness();
+    pointer_origin(&h, "Ice plain");
+    h.set_card(card(false));
+    ms(500);
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    // Read the start ground first: Slint animates from the value last read.
+    let _ = boxes(h.window());
+    h.set_card(card(true));
+    let b = boxes(h.window())
+        .into_iter()
+        .find(|b| b.types.iter().any(|t| t == "ShapeCard"))
+        .expect("the ShapeCard's box");
+    assert!(
+        near(rgba(b.background), PANEL_RAISED),
+        "ground at 0 ms {:?}",
+        rgba(b.background)
+    );
+    assert!(
+        near(rgba(b.border_color), ICE),
+        "border at 0 ms {:?}",
+        rgba(b.border_color)
     );
 }
 
