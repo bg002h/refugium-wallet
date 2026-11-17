@@ -6657,3 +6657,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui combined GUI PR #123 follow-ups
 - Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (N-2)
 - Owed: scripts/spec-saveload-gate.sh run bare prints 47-57 failures (it needs FOLLOWUPS_FILE and the spec-gates.sh wrapper); `FOLLOWUPS_FILE=design/FOLLOWUPS.md bash scripts/spec-gates.sh` prints "cites 92, trace rows 68, errata 38, tests-that-change 23, stops left 0, build-impact slugs 9: 0 failures".
+
+## g8-close-other-screen-autosave
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
+- Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.
