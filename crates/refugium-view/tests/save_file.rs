@@ -1349,6 +1349,7 @@ use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
     Closing, OpenDialog, SaveDialog, SaveLine, SaveSession, close_question, close_question_with,
+    header_close_question_with,
 };
 use serde_json::{Value, json};
 
@@ -8013,4 +8014,78 @@ fn sl5_abandon_continue_restores_buttons() {
     assert_eq!(session.reopen_message(), None);
     press_and_run(&mut session, &mut create, &CardApi);
     assert!(session.item_open());
+}
+
+#[test]
+fn s2_header_close_question_all_arms() {
+    // SL-9 (G8): the failed header Close's question is close_question_with's case in the form
+    // that ends the work: T15 to T36, T16 to T37, their Restore forms, the card alone to T28.
+    let create_only =
+        |m: &CreateModel, s: &SaveSession| header_close_question_with(m, &RestoreModel::new(), s);
+    // Nothing to lose: no question.
+    assert_eq!(create_only(&CreateModel::new(), &SaveSession::new()), None);
+    // T15 -> T36.
+    let m = example();
+    let mut session = SaveSession::new();
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    assert_eq!(create_only(&m, &session), Some(texts::T36));
+    // T16 -> T37: Create's work and the card, no file.
+    let (mut node, sc) = connected();
+    let mut card = example();
+    mint(&mut card, &mut node, &sc);
+    assert_eq!(close_question(&card, &session), Some(texts::T16));
+    assert_eq!(create_only(&card, &session), Some(texts::T37));
+    // T28: only the card is left (a file holds the work).
+    let dir = scratch("s2-hc-arms");
+    let svc = p1b_services(&dir, TestOps::new());
+    let (d, ok) = first_save(
+        &svc,
+        &mut session,
+        card.to_draft(),
+        &dir.join("q.dat"),
+        "pw",
+    );
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(close_question(&card, &session), Some(CLOSE_QUESTION));
+    assert_eq!(create_only(&card, &session), Some(texts::T28));
+    // T15_RESTORE -> T36_RESTORE: only Restore's work is unsaved.
+    let dir = scratch("s2-hc-restore");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let (mut session, create, mut restore) =
+        (SaveSession::new(), owner_heir(), RestoreModel::new());
+    let (d, ok) = first_save(
+        &svc,
+        &mut session,
+        create.to_draft(),
+        &dir.join("o.dat"),
+        "pw",
+    );
+    assert!(ok, "{:?}", d.message());
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert_eq!(
+        close_question_with(&create, &restore, &session),
+        Some(texts::T15_RESTORE)
+    );
+    assert_eq!(
+        header_close_question_with(&create, &restore, &session),
+        Some(texts::T36_RESTORE)
+    );
+    // T16_RESTORE -> T37_RESTORE: Restore's work and an unsaved card.
+    let dir = scratch("s2-hc-t16r");
+    let svc = std_p1b(&dir);
+    let mut m = example();
+    let session = minted_in_file(&svc, &dir.join("a.dat"), &mut m);
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    mint_again(&mut m);
+    let mut restore = RestoreModel::new();
+    assert!(!restore.edit_card(watch_support::CARD));
+    assert_eq!(
+        close_question_with(&m, &restore, &session),
+        Some(texts::T16_RESTORE)
+    );
+    assert_eq!(
+        header_close_question_with(&m, &restore, &session),
+        Some(texts::T37_RESTORE)
+    );
 }
