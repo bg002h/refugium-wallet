@@ -77,3 +77,33 @@ export global Theme {
     // Addendum §3: the narrow layout stacks the sidebar above the content (UI §6).
     out property <length> narrow-below: 960px;
 }
+
+// Motion tokens: design rules for mr-gui (`design/DESIGN_RULES_mr_gui.md` on the
+// rw branch `docs/mr-gui-design-rules`), section E2 (durations) and E3 (curves).
+// Slint 1.18.1 animates only colour, brush, opacity, lengths, numbers and angles,
+// never `bool` or `string`; no `transform-*` (the software renderer drops them);
+// a global may hold the tokens but may not hold an `animate` block.
+//
+// Reduced motion (G7): no switch, by Brian's ruling 2026-11-17. `enabled` is the
+// one place a switch would go; every `animate` below reads it. Its written still
+// fallback, were it false: every `animate` jumps to its end state, the working
+// pulse stops at full opacity, press and hover colours stay (they carry meaning).
+export global Motion {
+    out property <bool> enabled: true;
+    // Press 90 ms, release 150 ms (E4), hover and colour 120 ms, state change
+    // 180 ms, enter 220 ms, working pulse 900 ms each way.
+    out property <duration> press: 90ms;
+    out property <duration> release: 150ms;
+    out property <duration> hover: 120ms;
+    out property <duration> state-change: 180ms;
+    out property <duration> enter: 220ms;
+    out property <duration> pulse: 900ms;
+    // Strong ease-out for enters, presses and state changes; ease-out for hover;
+    // ease-in-out-sine for the working pulse only. Never linear.
+    out property <easing> strong: cubic-bezier(0.23, 1, 0.32, 1);
+    out property <easing> soft: ease-out;
+    out property <easing> sine: ease-in-out-sine;
+    // M16: the last press on a button was a pointer's (a keyboard press clears it),
+    // so a dialog it opens fades in; one opened from the keyboard shows at once (E6).
+    in-out property <bool> pointer-input: false;
+}

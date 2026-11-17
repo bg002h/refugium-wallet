@@ -3,7 +3,7 @@
 // setup from its plates" and "Connect to your node", after "Create a setup"
 // (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
 import { Theme } from "theme.slint";
-import { Brand, Kicker, IceButton } from "widgets.slint";
+import { Brand, FadeInText, Kicker, IceButton } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
     callback create-setup();
@@ -44,7 +44,8 @@ export component StartScreen inherits Rectangle {
                             alignment: start;
                             IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
                         }
-                        if root.open-refusal != "": Text {
+                        // M4: the refusal arrives over 220 ms.
+                        if root.open-refusal != "": FadeInText {
                             text: root.open-refusal;
                             font-family: Theme.body;
                             font-size: Theme.body-min;

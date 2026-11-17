@@ -63,7 +63,7 @@ fn between(c: Rgba, a: Rgba, b: Rgba) -> bool {
     let b_ = if b[3] == 0 { [a[0], a[1], a[2], 0] } else { b };
     !near(c, a) && !near(c, b) && (0..4).all(|i| {
         let (lo, hi) = (a_[i].min(b_[i]), a_[i].max(b_[i]));
-        c[i] + 1 >= lo && c[i] <= hi.saturating_add(1)
+        u16::from(c[i]) + 1 >= u16::from(lo) && u16::from(c[i]) <= u16::from(hi) + 1
     })
 }
 
@@ -146,12 +146,14 @@ fn m2_hover_blends_ground_in_120ms() {
         let e = el(&h, label);
         assert!(near(ground(&h, label), rest), "{label}: rest {:?}", ground(&h, label));
         pointer(&h, WindowEvent::PointerMoved { position: centre(&e) });
+        let _ = ground(&h, label); // the first read starts the clock, as a frame would
         ms(30);
         let mid = ground(&h, label);
         assert!(between(mid, rest, hover), "{label}: at 30 ms {mid:?}");
         ms(100);
         assert!(near(ground(&h, label), hover), "{label}: at 130 ms {:?}", ground(&h, label));
         away(&h);
+        let _ = ground(&h, label);
         ms(30);
         let mid = ground(&h, label);
         assert!(between(mid, rest, hover), "{label}: leaving, at 30 ms {mid:?}");
@@ -181,19 +183,23 @@ fn m1_press_goes_to_the_pressed_shade_in_90ms_and_back_in_150ms() {
         let e = el(&h, label);
         let at = centre(&e);
         pointer(&h, WindowEvent::PointerMoved { position: at });
+        let _ = ground(&h, label);
         ms(200);
         assert!(near(ground(&h, label), held), "{label}: hovered {:?}", ground(&h, label));
         down(&h, at);
-        ms(45);
+        let _ = ground(&h, label);
+        // Strong ease-out is nearly done at half its time: sample early.
+        ms(10);
         let mid = ground(&h, label);
-        assert!(between(mid, held, shade), "{label}: pressing, at 45 ms {mid:?}");
-        ms(50);
+        assert!(between(mid, held, shade), "{label}: pressing, at 10 ms {mid:?}");
+        ms(85);
         assert!(near(ground(&h, label), shade), "{label}: pressed, at 95 ms {:?}", ground(&h, label));
         up(&h, at);
-        ms(40);
+        let _ = ground(&h, label);
+        ms(15);
         let mid = ground(&h, label);
-        assert!(between(mid, shade, held), "{label}: releasing, at 40 ms {mid:?}");
-        ms(115);
+        assert!(between(mid, shade, held), "{label}: releasing, at 15 ms {mid:?}");
+        ms(140);
         assert!(near(ground(&h, label), held), "{label}: released, at 155 ms {:?}", ground(&h, label));
         away(&h);
         ms(200);
@@ -238,18 +244,19 @@ fn m10_shape_card_pick_blends_ground_border_and_glow_in_180ms() {
             .expect("the ShapeCard's box");
         let blur = shadows(h.window())
             .into_iter()
-            .find(|s| s.types.iter().any(|t| t == "ShapeCard"))
+            .find(|s| (s.rect.0 - b.rect.0).abs() < 0.6 && (s.rect.1 - b.rect.1).abs() < 0.6 && (s.rect.2 - b.rect.2).abs() < 0.6)
             .map(|s| (s.blur, rgba(s.color)));
         (rgba(b.background), rgba(b.border_color), blur)
     };
     let (g0, b0, s0) = shape(&h);
     assert!(near(g0, PANEL), "{g0:?}");
     h.set_card(card(true));
+    let _ = shape(&h);
     ms(60);
     let (g, b, s) = shape(&h);
     assert!(between(g, PANEL, PANEL_RAISED), "ground at 60 ms {g:?}");
     assert!(!near(b, b0) && !near(b, ICE), "border at 60 ms {b:?}");
-    let blur = s.map(|s| s.0).unwrap_or(28.0);
+    let blur = s.expect("the card's glow at 60 ms").0;
     assert!(blur > 0.0 && blur < 28.0, "glow blur at 60 ms {blur} (was {s0:?})");
     ms(130);
     let (g, b, s) = shape(&h);
@@ -345,32 +352,46 @@ fn m5_mr_working_dot_pulses_beside_the_unmoving_text() {
     );
 }
 
-/// The opacity of the one element of type `t` that fades (an `Opacity` item
-/// within `t`), or 1 when it has none (a constant 1).
-fn fade(win: &slint::Window, t: &str) -> f32 {
-    let all: Vec<_> = opacities(win).into_iter().filter(|o| o.within(t)).collect();
+type Rect = (f32, f32, f32, f32);
+
+fn rects(win: &slint::Window) -> Vec<Rect> {
+    opacities(win).into_iter().map(|o| o.rect).collect()
+}
+
+/// The opacity of the one `Opacity` item that was not there in `before`
+/// (the element that just arrived), or 1 when none is (a constant 1).
+fn fade(win: &slint::Window, before: &[Rect]) -> (Rect, f32) {
+    let all: Vec<_> = opacities(win)
+        .into_iter()
+        .filter(|o| !before.contains(&o.rect) && o.opacity < 0.5)
+        .collect();
     assert!(all.len() <= 1, "{all:?}");
-    all.first().map_or(1.0, |o| o.opacity)
+    all.first().map_or(((0.0, 0.0, 0.0, 0.0), 1.0), |o| (o.rect, o.opacity))
+}
+
+fn opacity_at(win: &slint::Window, rect: Rect) -> f32 {
+    opacities(win).into_iter().find(|o| o.rect == rect).map_or(1.0, |o| o.opacity)
 }
 
 /// M4: a line that appears starts clear, is between at half the 220 ms and
 /// is whole after it; nothing about its text changes.
-fn assert_arrives(win: &slint::Window, t: &str, what: &str) {
-    let o = fade(win, t);
+fn assert_arrives(win: &slint::Window, before: &[Rect], what: &str) {
+    let (rect, o) = fade(win, before);
     assert!(o < 0.1, "{what}: at 0 ms {o}");
     ms(110);
-    let o = fade(win, t);
+    let o = opacity_at(win, rect);
     assert!(o > 0.1 && o < 0.99, "{what}: at 110 ms {o}");
     ms(120);
-    let o = fade(win, t);
+    let o = opacity_at(win, rect);
     assert!((o - 1.0).abs() < 0.01, "{what}: at 230 ms {o}");
 }
 
 #[test]
 fn m4_action_notice_arrives_in_220ms() {
     let h = harness();
+    let before = rects(h.window());
     h.set_notice("Check this first".into());
-    assert_arrives(h.window(), "ActionNotice", "ActionNotice");
+    assert_arrives(h.window(), &before, "ActionNotice");
 }
 
 #[test]
@@ -383,8 +404,9 @@ fn m4_job_line_arrives_in_220ms() {
     n.set_show_retry(true);
     n.set_state_text("The node is not reachable.".into());
     n.set_job_line("Connecting to your node".into());
+    let before = rects(app.window());
     n.set_job_running(true);
-    assert_arrives(app.window(), "FadeInText", "job line");
+    assert_arrives(app.window(), &before, "job line");
 }
 
 #[test]
@@ -393,8 +415,9 @@ fn m4_start_refusal_arrives_in_220ms() {
     let app = AppWindow::new().unwrap();
     app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
     app.show().unwrap();
+    let before = rects(app.window());
     app.global::<SaveLoadBridge>().set_open_refusal("Nothing to open here.".into());
-    assert_arrives(app.window(), "FadeInText", "start refusal");
+    assert_arrives(app.window(), &before, "start refusal");
 }
 
 /// The scrim's alpha and the dialog box's opacity (the one `Opacity` item

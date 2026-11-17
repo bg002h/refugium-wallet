@@ -9,7 +9,7 @@
 //
 // Stand-in data (plan U2 decided scope): until plan A2 and A4 exist the model is
 // fed from fixtures, and no address is handed out, nothing is signed or sent.
-import { Theme } from "../theme.slint";
+import { Motion, Theme } from "../theme.slint";
 import { Heading, Kicker, Icon, Dot, Panel, FocusRing } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 
@@ -160,9 +160,17 @@ export component DashButton inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 10px;
-    background: root.amber ? Theme.amber
-        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
-        : (touch.has-hover ? Theme.button-hover : transparent);
+    // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
+    // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    property <float> pressed: touch.pressed ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    animate pressed { duration: touch.pressed ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
+    // `a.mix(b, f)` weighs `a` by f: each pair below reads "toward the first".
+    property <color> fill: root.amber ? Theme.amber
+        : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
+        : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
+    background: (root.amber ? Theme.amber-pale : root.primary ? Theme.ice-light : Theme.nav-active).mix(root.fill, root.pressed);
     border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
     accessible-role: button;
@@ -420,7 +428,10 @@ export component SetupTab inherits Rectangle {
     min-width: Theme.min-target;
     horizontal-stretch: 0;
     border-radius: 10px;
-    background: root.selected ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
+    // M2: hover 120 ms ease-out. Still fallback: instant.
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    background: root.selected ? Theme.nav-active : Theme.nav-hover.mix(Theme.nav-hover.transparentize(1), root.hovered);
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.control-edge;
     accessible-role: list-item;

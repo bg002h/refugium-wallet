@@ -1,7 +1,7 @@
 // Shared widgets of the shell. Every interactive element is a FocusScope with an
 // accessible role, a label, a default action and a visible focus ring
 // (UI §5.5; addendum §3 row "§5.5 keyboard operation").
-import { Theme } from "theme.slint";
+import { Motion, Theme } from "theme.slint";
 
 // The visible focus ring: a 2 px `ice` ring outside the control; on a `frost`
 // button a 2 px `ground` ring inside it (UI §5.1). Only present while the
@@ -68,6 +68,11 @@ export component ActionNotice inherits Rectangle {
     min-height: max(16px, label.preferred-height);
     preferred-height: max(16px, label.preferred-height);
     min-width: 20px + label.min-width;
+    // M4: arrives over 220 ms, strong ease-out; gone at once. Still fallback: shown whole.
+    property <float> shown: Motion.enabled ? 0 : 1;
+    opacity: root.shown;
+    animate shown { duration: Motion.enter; easing: Motion.strong; enabled: Motion.enabled; }
+    init => { if (root.shown < 1) { root.shown = 1; } }
     Icon {
         d: "M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2";
         stroke: Theme.amber;
@@ -95,6 +100,35 @@ export component Dot inherits Rectangle {
     background: tone;
 }
 
+// A Dot that pulses while work runs (M3, M5): opacity 1 to 0.45 and back, 900 ms
+// each way, ease-in-out-sine, and only while `running`; at rest nothing loops. The
+// loop sits on this small picture, never on text a holder reads (E8). Still
+// fallback: full opacity, no loop.
+export component PulseDot inherits Dot {
+    in property <bool> running: false;
+    property <bool> armed: false;
+    property <bool> low: root.running && root.armed && Motion.enabled;
+    opacity: root.low ? 0.45 : 1;
+    animate opacity {
+        duration: Motion.pulse;
+        easing: Motion.sine;
+        iteration-count: root.low ? -1 : 1;
+        direction: alternate;
+        enabled: root.low;
+    }
+    // Slint animates from the value last read: read the opacity first, then arm.
+    init => { let _start = self.opacity; if (!root.armed) { root.armed = true; } }
+}
+
+// A line of text that arrives (M4): opacity 0 to 1 over 220 ms, strong ease-out,
+// gone at once. Same words, same place. Still fallback: shown whole.
+export component FadeInText inherits Text {
+    property <float> shown: Motion.enabled ? 0 : 1;
+    opacity: root.shown;
+    animate shown { duration: Motion.enter; easing: Motion.strong; enabled: Motion.enabled; }
+    init => { if (root.shown < 1) { root.shown = 1; } }
+}
+
 // A real button: role, label, default action, keyboard focus and focus ring.
 // `icon-only` buttons draw only their icon; `label` is still their accessible name.
 export component IceButton inherits Rectangle {
@@ -116,9 +150,17 @@ export component IceButton inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 10px;
-    background: root.amber ? Theme.amber
-        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
-        : (touch.has-hover ? Theme.button-hover : transparent);
+    // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
+    // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    property <float> pressed: touch.pressed ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    animate pressed { duration: touch.pressed ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
+    // `a.mix(b, f)` weighs `a` by f: each pair below reads "toward the first".
+    property <color> fill: root.amber ? Theme.amber
+        : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
+        : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
+    background: (root.amber ? Theme.amber-pale : root.primary ? Theme.ice-light : Theme.nav-active).mix(root.fill, root.pressed);
     border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
     opacity: root.enabled ? 1 : 0.5;
@@ -134,6 +176,8 @@ export component IceButton inherits Rectangle {
         // geometry into view, so the ring (4 px outside) comes with it.
         x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
+            // M16: a key press means the next dialog is a keyboard's (shows at once).
+            Motion.pointer-input = false;
             if (e.text == " " || e.text == Key.Return) {
                 if (root.enabled) { root.clicked(); }
                 return accept;
@@ -143,6 +187,8 @@ export component IceButton inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
+        // M16: a pointer press means the next dialog fades in.
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.clicked(); }
         mouse-cursor: root.enabled ? pointer : default;
     }
@@ -183,7 +229,10 @@ export component NavItem inherits Rectangle {
     min-height: Theme.min-target;
     min-width: Theme.min-target;
     border-radius: 10px;
-    background: root.active ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
+    // M2: hover 120 ms ease-out. Still fallback: instant.
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    background: root.active ? Theme.nav-active : Theme.nav-hover.mix(Theme.nav-hover.transparentize(1), root.hovered);
     accessible-role: tab;
     accessible-label: root.label;
     accessible-item-selectable: true;
