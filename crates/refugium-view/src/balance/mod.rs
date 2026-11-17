@@ -426,7 +426,7 @@ impl BalanceModel {
                     return;
                 }
             },
-            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(&c, at), Box::new(c)),
+            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(&c, at), c),
             (read::Outcome::Scanning(p), None) => Read::Scanning(p),
             (read::Outcome::Unreadable(m), None) => Read::Failed(read::unreadable_text(m)),
             (read::Outcome::Ended, None) => return,

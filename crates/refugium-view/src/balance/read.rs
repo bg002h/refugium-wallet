@@ -92,7 +92,7 @@ pub(crate) struct Counted {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// `scanning` false: the sums.
-    Counted(Counted),
+    Counted(Box<Counted>),
     /// `scanning` not false: its progress times 100, rounded down.
     Scanning(u32),
     /// A reply ended it: the reply is in the job's end.
@@ -272,14 +272,14 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
         .sum();
     let difference = i128::from(core) - i128::try_from(total).unwrap_or(i128::MAX);
-    Ok(Outcome::Counted(Counted {
+    Ok(Outcome::Counted(Box::new(Counted {
         blocks,
         members,
         refuges: call.refuges.clone(),
         confirmed_outputs,
         confirmed_outpoints,
         difference,
-    }))
+    })))
 }
 
 /// Run a Balance read (on a worker thread): each call through "Replies
