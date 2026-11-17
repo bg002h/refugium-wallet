@@ -539,6 +539,8 @@ export global CreateBridge {
     in property <string> save-message;
     in property <bool> close-asking;
     in property <string> close-question;
+    // The failure of a Save the question started (or of the Close that asked it), empty for none.
+    in property <string> close-message;
 
     callback set-advanced(bool);
     callback choose-preset(string);
@@ -566,6 +568,7 @@ export global CreateBridge {
     callback save();
     callback replace();
     callback cancel-save();
+    callback close-save();
     callback close-now();
     callback close-back();
     // Rust-only: a Mint job's or a path line call's result arriving.
@@ -949,7 +952,7 @@ component GlanceCard inherits Rectangle {
     VerticalLayout {
         padding: 20px;
         spacing: 12px;
-        SectionTitle { text: "Your setup at a glance"; }
+        SectionTitle { text: "Your Refugium at a glance"; }
         Rectangle {
             min-height: table.preferred-height;
             table := VerticalLayout {
@@ -989,7 +992,7 @@ component GlanceCard inherits Rectangle {
             alignment: start;
             IceButton {
                 label: "Copy";
-                spoken: "Copy Your setup at a glance";
+                spoken: "Copy Your Refugium at a glance";
                 clicked => { CreateBridge.copy-glance(); }
             }
         }
@@ -1100,7 +1103,7 @@ component PersonCard inherits Rectangle {
         }
         if root.person.is-heir: VerticalLayout {
             spacing: 10px;
-            Muted { text: "How this heir's card is kept"; }
+            Muted { text: "How this heir's Refugium plate is kept"; }
             PillRow {
                 for m in root.person.modes: Pill {
                     label: m.label;
@@ -1195,7 +1198,7 @@ component MenuPersonCard inherits Rectangle {
         }
         if root.person.is-heir: VerticalLayout {
             spacing: 10px;
-            Muted { text: "How this heir's card is kept"; }
+            Muted { text: "How this heir's Refugium plate is kept"; }
             PillRow {
                 for m in root.person.modes: Pill {
                     label: m.label;
@@ -1930,7 +1933,7 @@ component MintedSection inherits VerticalLayout {
             alignment: center;
             Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
         }
-        SectionTitle { text: "Card minted"; }
+        SectionTitle { text: "Refugium minted"; }
     }
     create-set-line := SelectableText {
         text: CreateBridge.set-line;
@@ -1941,9 +1944,9 @@ component MintedSection inherits VerticalLayout {
         spacing: 10px;
         Muted { text: "Set id"; }
         create-set-id := SelectableText { text: CreateBridge.set-id; }
-        Muted { text: "Card digest"; }
+        Muted { text: "Refugium digest"; }
         create-digest := SelectableText { text: CreateBridge.digest; }
-        Muted { text: "Card"; }
+        Muted { text: "Refugium plate"; }
         // Every card string, one block (D24-E30).
         if CreateBridge.card-text != "": create-card := SelectableText {
             text: CreateBridge.card-text;
@@ -2562,7 +2565,10 @@ export component CreateScreen inherits Rectangle {
         if root.narrow: ActionBar { }
     }
     if CreateBridge.save-open: Modal {
-        GuardedField {
+        focus-first => { export-path.focus(); }
+        focus-last => { export-go-back.focus(); }
+        cancel => { CreateBridge.cancel-save(); }
+        export-path := GuardedField {
             label: CreateBridge.save-field-label;
             in-page: false;
             text <=> CreateBridge.save-path;
@@ -2576,9 +2582,9 @@ export component CreateScreen inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            if !CreateBridge.save-ask-replace: kit-notes-save := IceButton { label: "Save"; primary: true; clicked => { CreateBridge.save(); } }
+            if !CreateBridge.save-ask-replace: kit-notes-save := IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { CreateBridge.save(); } }
             if CreateBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { CreateBridge.replace(); } }
-            IceButton { label: "Go back"; clicked => { CreateBridge.cancel-save(); } }
+            export-go-back := IceButton { label: "Go back"; clicked => { CreateBridge.cancel-save(); } }
         }
     }
 }
@@ -2588,17 +2594,23 @@ export component CreateScreen inherits Rectangle {
 // window is closed, not only over Create (whole-diff r1 I-2).
 export component CloseQuestion inherits Rectangle {
     Modal {
+        init => { close-save.focus(); }
+        focus-first => { close-save.focus(); }
+        focus-last => { close-back.focus(); }
+        cancel => { CreateBridge.close-back(); }
         Text {
             text: CreateBridge.close-question;
             color: Theme.text;
             font-size: Theme.body-size;
             wrap: word-wrap;
         }
+        if CreateBridge.close-message != "": SelectableNotice { text: CreateBridge.close-message; in-page: false; }
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            close-now := IceButton { label: "Close"; amber: true; clicked => { CreateBridge.close-now(); } }
-            IceButton { label: "Go back"; primary: true; clicked => { CreateBridge.close-back(); } }
+            close-save := IceButton { label: "Save"; primary: true; clicked => { CreateBridge.close-save(); } }
+            close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }
+            close-back := IceButton { label: "Go back"; clicked => { CreateBridge.close-back(); } }
         }
     }
 }

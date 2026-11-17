@@ -87,5 +87,4 @@ key records come from two different seeds. Paste each seat's key record from the
 that holds seed <L>.";
 
 /// Item 4 of "What Mint makes" (S4-9).
-pub const SUMMARY_KITS: &str = "Mint makes one card (mr1) and the kit notes of each person at \
-step 2, one kit per role: <k> kits.";
+pub const SUMMARY_KITS: &str = "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.";

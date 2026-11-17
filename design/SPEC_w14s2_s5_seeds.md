@@ -292,7 +292,7 @@ prints `24` after the last word is added. A file of 22 words makes `final-word` 
 first seat block, one line (hint role), shown once on the page: "Use a signer that can
 load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later
 on a Mk4 or Mk5, 6.6.1QX or later on a Q)." Once, because Coldcard is the only v1 signer
-(at design/SPEC_ui_refugium_wallet.md:1958 "Coldcard is the only signer in v1"), so the
+(at design/SPEC_ui_refugium_wallet.md:1967 "Coldcard is the only signer in v1"), so the
 line holds for every seat; the GUI asks no signer. Refugium cannot read the firmware.
 
 Today's seat blocks (S4-7 part 2 and 3: first line, Spends line, key field, path line,

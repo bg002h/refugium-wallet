@@ -199,7 +199,7 @@ fn regtest_scanning_ends_run() {
         }
         assert_eq!(s6.lines.len(), 1);
         assert!(s6.lines[0].starts_with(
-            "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this run): "
+            "Bitcoin Core is already scanning the chain for this Refugium's wallet (not started by this run): "
         ));
         // After the scan ends, "Check again": Watching with no rescan by
         // itself; Refugium did not run that scan, so it is not on record,
@@ -286,7 +286,7 @@ fn regtest_restart_during_import() {
         "{seen}: cleared"
     );
     assert!(s.m.kept(&s.node).is_none(), "{seen}: cleared");
-    // Restarted, Retry, Check and "Watch this setup": the cut import never
+    // Restarted, Retry, Check and "Watch this Refugium": the cut import never
     // set "scanned", so Watching with the offer and no rescan by itself
     // (item 5a; rescan ruling 2026-10-21).
     r.launch();
@@ -347,7 +347,7 @@ fn regtest_rescan_ruling_reconnect_no_rescan() {
     // This session's import ended (row E13).
     let mut s = first_session(&r);
     assert!(s.m.scanned(&s.node));
-    // A Connect on the same node, then Check and "Watch this setup".
+    // A Connect on the same node, then Check and "Watch this Refugium".
     s.connect();
     s.check();
     s.log.lock().unwrap().clear();
@@ -360,7 +360,7 @@ fn regtest_rescan_ruling_reconnect_no_rescan() {
     assert!(!methods.contains(&Method::ImportDescriptors), "{methods:?}");
     assert_watching_no_offer("a Connect", &s);
     // Bitcoin Core restarted (its cookie changes; N is unloaded), then
-    // Connect, Check and "Watch this setup": loadwallet, no rescan.
+    // Connect, Check and "Watch this Refugium": loadwallet, no rescan.
     r.stop();
     r.launch();
     s.connect();

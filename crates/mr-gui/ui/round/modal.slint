@@ -1,29 +1,62 @@
 import { Theme } from "../theme.slint";
 
-// A modal over the screen: nothing below it takes a press.
+// A modal over the screen: nothing below it takes a press or a key (SL-E36). Its user gives the
+// default button the focus when it shows (`init`), the end of Tab's way round (`focus-first`,
+// `focus-last`) and what Esc does (`cancel`: the user's "Go back"). Tab past the last control
+// and Shift+Tab before the first land on the two sentinels, which hand the focus to the other
+// end, so the keyboard never reaches the screen under the modal.
 export component Modal inherits Rectangle {
     background: #050B17E0;
+    // Esc.
+    callback cancel();
+    // Tab left the last control: the first control takes the focus.
+    callback focus-first();
+    // Shift+Tab left the first control: the last control takes the focus.
+    callback focus-last();
     TouchArea { }
-    // The dialog is 720 px wide, or the window less 16 px each side, so its
-    // fields fill it (walk1 N-4: the path field was 150 px wide).
-    HorizontalLayout {
-        alignment: center;
-        padding-left: 16px;
-        padding-right: 16px;
-        VerticalLayout {
+    start-trap := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            reject
+        }
+        changed has-focus => {
+            if (self.has-focus) {
+                root.focus-last();
+            }
+        }
+        // The dialog is 720 px wide, or the window less 16 px each side, so its
+        // fields fill it (walk1 N-4: the path field was 150 px wide).
+        HorizontalLayout {
             alignment: center;
-            Rectangle {
-                preferred-width: 720px;
-                max-width: 720px;
-                border-radius: 14px;
-                background: Theme.panel;
-                border-width: 1px;
-                border-color: Theme.control-edge;
-                VerticalLayout {
-                    padding: 24px;
-                    spacing: 14px;
-                    @children
+            padding-left: 16px;
+            padding-right: 16px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    preferred-width: 720px;
+                    max-width: 720px;
+                    border-radius: 14px;
+                    background: Theme.panel;
+                    border-width: 1px;
+                    border-color: Theme.control-edge;
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 14px;
+                        @children
+                    }
                 }
+            }
+        }
+    }
+    end-trap := FocusScope {
+        width: 0px;
+        height: 0px;
+        changed has-focus => {
+            if (self.has-focus) {
+                root.focus-first();
             }
         }
     }

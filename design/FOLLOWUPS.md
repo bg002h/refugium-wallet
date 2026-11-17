@@ -6625,3 +6625,83 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: BMO step 4 scroll follow-ups (fix/bmo-step4-scroll)
 - Source: `agent-reports/whole-diff-bmo-tick-scroll.md` in the coordinator repo (N-2)
 - Owed: create.slint comment on `steps-end` ("Where the step ends as laid out.") could say it is read by `content-height`.
+
+## gui-combined-s1-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (M-1)
+- Owed: (close-and-open) save_load.rs:1084-1110 with create_round.rs:2196: window X while the close-and-open question's Save dialog shows asks T15 but hides it (`question_hidden`), so X seems to do nothing; after the dialog's save the stale "Close Refugium Wallet? Your work in Create is not saved." shows over saved work (save line "Autosave is on") and the Open dialog never comes (probe_x_during_open_question_save_dialog). Fails closed; needs the question's Save dialog open plus a window X. Fix: `finish_close` drops a pending question Save first (`after = None`, close the Save dialog as `on_save_cancel` does) so the close question shows at once.
+
+## gui-combined-s1-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (M-2)
+- Owed: (close-and-open) save_load.rs:840-880: an "Open saved work" that waits for a running save goes on after the holder has left the start screen; T32 then shows over Create (probe_open_waits_then_create: route CreateSetup with T32), where §SL-5 says "a modal over the start screen". Fails closed; needs a slow save plus leaving Start inside it. Fix: `on_left_start` clears `ctl.save.opening`.
+
+## gui-combined-s1-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (M-3)
+- Owed: (rename, afadd2a) refugium-view/src/create/texts.rs:275: RAIL_NOTE "what you entered is kept, also through Back to start, until you close Refugium Wallet." is false: the header Close and now the close-and-open question's "Close and open" / "Close without saving" end Create's work with the app still open (each asks first, so nothing is lost unasked).
+
+## gui-combined-s1-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (N-1)
+- Owed: (rename, afadd2a) refugium-view/src/balance/texts.rs:56: "Refugium Wallet (mr) and Bitcoin Core derived different addresses ... a bug in Refugium Wallet": the parenthesis reads as if mr were the app; "Refugium Wallet's mr" or "mr, in Refugium Wallet," says it.
+
+## gui-combined-s2-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (M-1)
+- Owed: (close-and-open) save_dialog.slint:280 `focus-last => { list-go-back.focus(); }`: the item list's Shift+Tab wrap is unpinned; a plant `list-open-another.focus()` leaves all 111 rows green (fold_d_list_default_and_tab_order pins the forward ring, assert_trapped only membership). Fails closed (focus stays inside the list). Ready test: /scratch/cache/whole-diff-gui-combined-s2/fixtexts/s2_list_backtab_wraps_to_go_back.rs (append to save_load_behaviour.rs; GREEN 1 passed, RED with the plant: left ["Open another file", "Delete"] vs ["Go back", "Open another file"]).
+
+## gui-combined-s2-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (M-2)
+- Owed: (close-and-open) save_load.rs close_back: `from_header = false` is redundant (equivalent plant; the window-close path resets it); a comment saying so would help.
+
+## gui-combined-s2-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (M-3)
+- Owed: (close-and-open) save_load.rs ~:376 list_open_another: `delete_row = None` survives a plant; not shown reachable (the T22 modal blocks the button); defensive.
+
+## gui-combined-s2-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (N-1)
+- Owed: PR #123 body's RED/GREEN line still says 1146 / 378 tests; the s1 fold report says 1150 / 382. Stale, not a command.
+
+## gui-combined-s2-n2
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (N-2)
+- Owed: scripts/spec-saveload-gate.sh run bare prints 47-57 failures (it needs FOLLOWUPS_FILE and the spec-gates.sh wrapper); `FOLLOWUPS_FILE=design/FOLLOWUPS.md bash scripts/spec-gates.sh` prints "cites 92, trace rows 68, errata 38, tests-that-change 23, stops left 0, build-impact slugs 9: 0 failures".
+
+## g8-close-other-screen-autosave
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
+- Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.

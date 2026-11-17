@@ -230,7 +230,10 @@ export component SendScreen inherits Rectangle {
         }
     }
     if SendBridge.save-open: Modal {
-        GuardedField {
+        focus-first => { send-export-path.focus(); }
+        focus-last => { send-export-go-back.focus(); }
+        cancel => { SendBridge.cancel-save(); }
+        send-export-path := GuardedField {
             label: SendBridge.save-field-label;
             in-page: false;
             text <=> SendBridge.save-path;
@@ -244,9 +247,9 @@ export component SendScreen inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            if !SendBridge.save-ask-replace: IceButton { label: "Save"; primary: true; clicked => { SendBridge.save(); } }
+            if !SendBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { SendBridge.save(); } }
             if SendBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { SendBridge.replace(); } }
-            IceButton { label: "Go back"; clicked => { SendBridge.cancel-save(); } }
+            send-export-go-back := IceButton { label: "Go back"; clicked => { SendBridge.cancel-save(); } }
         }
     }
 }

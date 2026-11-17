@@ -82,7 +82,7 @@ fn open_bmo(sc: &ScriptedCore) -> AppWindow {
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let _ = app.global::<ShellBridge>().get_route();
     app.global::<CreateBridge>()
         .invoke_choose_preset(menu::BMO_CARD.into());
@@ -1905,7 +1905,7 @@ fn stop_8_bmo_sweep() {
                         "Save",
                         "Back to start",
                         "Back to People and roles",
-                        "Back to Setup",
+                        "Back to step 1: Start",
                     ]
                     .contains(&l.as_str())
                 {

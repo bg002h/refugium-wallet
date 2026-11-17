@@ -126,7 +126,7 @@ fn provoked_crash_shows_the_crash_text_verbatim() {
     assert!(!o.status.success());
     let err = stderr(&o);
     let head = format!(
-        "Refugium stopped unexpectedly.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
+        "Refugium Wallet stopped unexpectedly.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
         version()
     );
     assert!(err.contains(&head), "stderr: {err}");
@@ -161,7 +161,10 @@ fn crash_of_the_software_child_has_no_hint() {
     );
     assert!(!o.status.success());
     let err = stderr(&o);
-    assert!(err.contains("Refugium stopped unexpectedly."), "{err}");
+    assert!(
+        err.contains("Refugium Wallet stopped unexpectedly."),
+        "{err}"
+    );
     assert!(!err.contains("--software-render"), "{err}");
     s.assert_nothing_written();
 }
@@ -176,7 +179,10 @@ fn software_switch_by_environment() {
     );
     assert_eq!(o.status.code(), Some(1));
     let err = stderr(&o);
-    assert!(err.contains("Refugium stopped unexpectedly."), "{err}");
+    assert!(
+        err.contains("Refugium Wallet stopped unexpectedly."),
+        "{err}"
+    );
     assert!(!err.contains("--software-render"), "{err}");
     s.assert_nothing_written();
 }
@@ -194,7 +200,7 @@ fn provoked_start_failure_shows_the_start_text_verbatim() {
     assert!(!o.status.success());
     let err = stderr(&o);
     let head = format!(
-        "Refugium could not start on this computer.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
+        "Refugium Wallet could not start on this computer.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
         version()
     );
     assert!(err.contains(&head), "{err}");
@@ -220,7 +226,7 @@ fn start_failure_with_no_helper_still_reaches_stderr() {
         &[],
     );
     assert!(!o.status.success());
-    assert!(stderr(&o).contains("Refugium could not start on this computer."));
+    assert!(stderr(&o).contains("Refugium Wallet could not start on this computer."));
     s.assert_nothing_written();
 }
 
@@ -260,7 +266,7 @@ fn a_hang_before_the_first_frame_times_out_and_falls_back() {
         "{err}"
     );
     assert!(
-        err.contains("Refugium could not start on this computer."),
+        err.contains("Refugium Wallet could not start on this computer."),
         "{err}"
     );
     assert!(!o.status.success());
@@ -293,7 +299,7 @@ fn missing_xkbcommon_x11_names_it_and_its_package() {
     assert!(!o.status.success());
     let err = stderr(&o);
     assert!(
-        err.starts_with("Refugium could not start on this computer."),
+        err.starts_with("Refugium Wallet could not start on this computer."),
         "{err}"
     );
     assert!(
@@ -390,7 +396,7 @@ fn a_closed_stderr_does_not_stop_the_message() {
     assert!(
         msg.last()
             .unwrap()
-            .starts_with("Refugium could not start on this computer."),
+            .starts_with("Refugium Wallet could not start on this computer."),
         "{msg:?}"
     );
     s.assert_nothing_written();

@@ -92,7 +92,7 @@ fn every_shell_state_names_its_controls_and_meets_44px() {
         app.hide().unwrap();
     }
     let msg = MessageWindow::new().unwrap();
-    msg.set_message("Refugium stopped unexpectedly.".into());
+    msg.set_message("Refugium Wallet stopped unexpectedly.".into());
     msg.show().unwrap();
     screenshot::capture(&window, (560, 260), 1.0);
     check("message", &common::dump(&msg));

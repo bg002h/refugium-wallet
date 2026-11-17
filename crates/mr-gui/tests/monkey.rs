@@ -72,7 +72,7 @@ const PREPARED: u64 = 6;
 /// No seed is left out for a panic. The default run types a long text of
 /// [`DEFAULT_LONG_TEXT`] characters, 100,000. That value once stalled the UI
 /// thread (finding F2, reported, ungraded: the Create screen's `Name` above
-/// all, also "Save to" and "Card strings"; seed 8 reached it at action 535);
+/// all, also "Save to" and "Refugium plate strings"; seed 8 reached it at action 535);
 /// the fix is rw#116, where every guarded field refuses and clears an
 /// over-long value, so no workaround remains. Logs of the finding:
 /// `crates/mr-gui/tests/monkey_findings/create-name-100k-stall.log` and
@@ -1146,14 +1146,14 @@ impl Real {
             0 => {}
             // 1: Restore with the whole restore set typed, at the Check step.
             1 => {
-                self.press_label("Open a setup from its plates");
+                self.press_label("Open a Refugium from its plates");
                 self.fill_restore_set();
                 self.app.global::<RestoreBridge>().invoke_open_step(5);
                 self.settle();
             }
             // 2: the round's Create with a preset chosen, at step 2.
             2 => {
-                self.press_label("Create a setup");
+                self.press_label("Create a Refugium");
                 let b = self.app.global::<CreateBridge>();
                 b.invoke_choose_preset("owner-heir".into());
                 b.invoke_open_step(2);
@@ -1161,12 +1161,12 @@ impl Real {
             }
             // 3: Balance, after a Restore of the set to Watching.
             3 => {
-                self.press_label("Open a setup from its plates");
+                self.press_label("Open a Refugium from its plates");
                 self.fill_restore_set();
                 self.app.global::<RestoreBridge>().invoke_open_step(5);
                 self.press_label("Check");
                 self.settle();
-                self.press_label("Watch this setup");
+                self.press_label("Watch this Refugium");
                 self.settle();
                 self.press_label("Continue");
                 self.settle();

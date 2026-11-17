@@ -268,7 +268,7 @@ fn crash_shows_the_crash_text_in_a_real_message_box() {
         "{loc}"
     );
     let (caption, text) = message_box(&o);
-    assert_eq!(caption, "Refugium");
+    assert_eq!(caption, "Refugium Wallet");
     // Hardware graphics were in use and the crash came at once: the hint.
     assert_eq!(text, texts::crash_message(version(), Some(&loc), true));
     assert!(err.contains(&text), "stderr carries the same text: {err}");
@@ -285,7 +285,7 @@ fn start_failure_shows_the_start_text_in_a_real_message_box() {
     let err = String::from_utf8_lossy(&o.stderr).into_owned();
     let loc = location(&err);
     let (caption, text) = message_box(&o);
-    assert_eq!(caption, "Refugium");
+    assert_eq!(caption, "Refugium Wallet");
     // Windows: no Linux diagnostic pointer, no missing-library list.
     assert_eq!(
         text,
@@ -664,7 +664,7 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
         let (caption, text) = shown
             .as_ref()
             .unwrap_or_else(|| panic!("{case}: no message box was shown"));
-        assert_eq!(caption, "Refugium", "{case}");
+        assert_eq!(caption, "Refugium Wallet", "{case}");
         assert!(text.starts_with(texts::CRASH_HEADLINE), "{case}: {text:?}");
         assert!(
             !text.contains(texts::START_FAILURE_HEADLINE),

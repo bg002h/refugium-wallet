@@ -23,17 +23,16 @@ use crate::watch_support::*;
 
 // ---- texts, verbatim from UI spec §12.2 ---------------------------------------------
 
-pub const CHECK_AGAIN: &str = "Refugium needs this setup checked and watched again: press Check \
-(Restore, step 5), then 'Watch this setup'.";
+pub const CHECK_AGAIN: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
 pub const AMOUNTS_SHOW: &str = "Amounts show when it ends.";
 pub const OPEN_STEP6: &str = "Open step 6 to go on.";
-pub const PRESS_REFRESH: &str = "Press Refresh to read this setup's amounts.";
-pub const BALANCE_LINE: &str = "Refugium is reading this setup's amounts from Bitcoin Core.";
-pub const RECEIVE_LINE: &str = "Refugium is finding an unused address.";
+pub const PRESS_REFRESH: &str = "Press Refresh to read this Refugium's amounts.";
+pub const BALANCE_LINE: &str =
+    "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.";
+pub const RECEIVE_LINE: &str = "Refugium Wallet is finding an unused address.";
 pub const NO_UNUSED: &str = "Every address 0 to 999 of member (0, 0) has received a payment. \
 This version cannot hand out another.";
-pub const NO_MEMBER: &str = "mr listed no receive descriptor for member (0, 0). This version \
-cannot hand out an address for this setup.";
+pub const NO_MEMBER: &str = "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this Refugium.";
 pub const TRAILER: &str =
     "before the first deposit to this shape, check this address on a signer's screen";
 pub const NO_SIGNER: &str =
@@ -44,7 +43,7 @@ address.";
 
 pub fn read_scanning(p: u32) -> String {
     format!(
-        "Bitcoin Core is scanning this setup's wallet: {p} %. Press Refresh when it has finished."
+        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Refresh when it has finished."
     )
 }
 
@@ -62,8 +61,7 @@ pub fn fold(n: usize) -> String {
 
 pub fn disagree(i: u32) -> String {
     format!(
-        "Refugium (mr) and Bitcoin Core derived different addresses for member (0, 0), index \
-         {i}. Do not deposit to either. This is a bug in Refugium."
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for member (0, 0), index {i}. Do not deposit to either. This is a bug in Refugium Wallet."
     )
 }
 
