@@ -499,7 +499,7 @@ fn m4_start_refusal_arrives_in_220ms() {
     app.show().unwrap();
     // The start screen's own entrance (M6) is over before the refusal arrives.
     let _ = rects(app.window());
-    ms(300);
+    ms(900);
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
         .set_open_refusal("Nothing to open here.".into());
@@ -584,36 +584,43 @@ fn start_app() -> AppWindow {
 }
 
 /// M6: once after launch, Brand with "START" (step 1) then the four buttons
-/// (steps 2-5), 20 ms apart, 220 ms each, 300 ms in all; opacity only.
+/// (steps 2-5), 100 ms apart, 500 ms each, 900 ms in all; opacity only.
 fn assert_start_entrance(app: &AppWindow) {
     let at0 = start_steps(app.window());
     assert_eq!(at0.len(), 5, "five entrance steps: {at0:?}");
     assert!(at0.iter().all(|o| *o < 0.1), "at 0 ms {at0:?}");
-    // Each step, 10 ms after its own stagger offset (20 ms x its index).
+    // Each step, 50 ms after its own stagger offset (100 ms x its index).
     for k in 0..5 {
-        ms(if k == 0 { 10 } else { 20 });
+        ms(if k == 0 { 50 } else { 100 });
         let now = start_steps(app.window());
         assert!(
             now[k] > 0.0 && now[k] < 1.0,
             "step {} at {} ms: {now:?}",
             k + 1,
-            20 * k + 10
+            100 * k + 50
         );
         assert!(
             now[..k].iter().all(|o| *o > 0.0),
             "earlier steps have begun: {now:?}"
         );
     }
-    ms(300 - 90);
+    // Now at 450 ms; the last step began at 400 ms and is not whole at 800 ms.
+    ms(800 - 450);
+    let near_end = start_steps(app.window());
+    assert!(
+        (near_end[4] - 1.0).abs() >= 0.001,
+        "last step already whole at 800 ms {near_end:?}"
+    );
+    ms(900 - 800);
     let end = start_steps(app.window());
     assert!(
         end.iter().all(|o| (o - 1.0).abs() < 0.01),
-        "at 300 ms {end:?}"
+        "at 900 ms {end:?}"
     );
 }
 
 #[test]
-fn m6_start_screen_steps_fade_in_20ms_apart_and_are_whole_by_300ms() {
+fn m6_start_screen_steps_fade_in_100ms_apart_and_are_whole_by_900ms() {
     let app = start_app();
     assert_start_entrance(&app);
 }
