@@ -6617,3 +6617,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui combined GUI PR #123 follow-ups
 - Source: `agent-reports/whole-diff-gui-combined-s1.md` in the coordinator repo (N-1)
 - Owed: (rename, afadd2a) refugium-view/src/balance/texts.rs:56: "Refugium Wallet (mr) and Bitcoin Core derived different addresses ... a bug in Refugium Wallet": the parenthesis reads as if mr were the app; "Refugium Wallet's mr" or "mr, in Refugium Wallet," says it.
+
+## gui-combined-s2-m1
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (M-1)
+- Owed: (close-and-open) save_dialog.slint:280 `focus-last => { list-go-back.focus(); }`: the item list's Shift+Tab wrap is unpinned; a plant `list-open-another.focus()` leaves all 111 rows green (fold_d_list_default_and_tab_order pins the forward ring, assert_trapped only membership). Fails closed (focus stays inside the list). Ready test: /scratch/cache/whole-diff-gui-combined-s2/fixtexts/s2_list_backtab_wraps_to_go_back.rs (append to save_load_behaviour.rs; GREEN 1 passed, RED with the plant: left ["Open another file", "Delete"] vs ["Go back", "Open another file"]).
+
+## gui-combined-s2-m2
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (M-2)
+- Owed: (close-and-open) save_load.rs close_back: `from_header = false` is redundant (equivalent plant; the window-close path resets it); a comment saying so would help.
+
+## gui-combined-s2-m3
+
+- Tier: save/load v0 (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (M-3)
+- Owed: (close-and-open) save_load.rs ~:376 list_open_another: `delete_row = None` survives a plant; not shown reachable (the T22 modal blocks the button); defensive.
+
+## gui-combined-s2-n1
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (N-1)
+- Owed: PR #123 body's RED/GREEN line still says 1146 / 378 tests; the s1 fold report says 1150 / 382. Stale, not a command.
+
+## gui-combined-s2-n2
+
+- Tier: save/load v0 (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui combined GUI PR #123 follow-ups
+- Source: `agent-reports/whole-diff-gui-combined-s2.md` in the coordinator repo (N-2)
+- Owed: scripts/spec-saveload-gate.sh run bare prints 47-57 failures (it needs FOLLOWUPS_FILE and the spec-gates.sh wrapper); `FOLLOWUPS_FILE=design/FOLLOWUPS.md bash scripts/spec-gates.sh` prints "cites 92, trace rows 68, errata 38, tests-that-change 23, stops left 0, build-impact slugs 9: 0 failures".
