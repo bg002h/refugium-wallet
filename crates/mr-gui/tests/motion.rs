@@ -61,10 +61,12 @@ fn near(a: Rgba, b: Rgba) -> bool {
 fn between(c: Rgba, a: Rgba, b: Rgba) -> bool {
     let a_ = if a[3] == 0 { [b[0], b[1], b[2], 0] } else { a };
     let b_ = if b[3] == 0 { [a[0], a[1], a[2], 0] } else { b };
-    !near(c, a) && !near(c, b) && (0..4).all(|i| {
-        let (lo, hi) = (a_[i].min(b_[i]), a_[i].max(b_[i]));
-        u16::from(c[i]) + 1 >= u16::from(lo) && u16::from(c[i]) <= u16::from(hi) + 1
-    })
+    !near(c, a)
+        && !near(c, b)
+        && (0..4).all(|i| {
+            let (lo, hi) = (a_[i].min(b_[i]), a_[i].max(b_[i]));
+            u16::from(c[i]) + 1 >= u16::from(lo) && u16::from(c[i]) <= u16::from(hi) + 1
+        })
 }
 
 fn harness() -> MotionHarness {
@@ -92,16 +94,33 @@ fn pointer(h: &impl ComponentHandle, e: WindowEvent) {
 }
 
 fn away(h: &impl ComponentHandle) {
-    pointer(h, WindowEvent::PointerMoved { position: slint::LogicalPosition::new(690.0, 1495.0) });
+    pointer(
+        h,
+        WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(690.0, 1495.0),
+        },
+    );
 }
 
 fn down(h: &impl ComponentHandle, at: slint::LogicalPosition) {
     pointer(h, WindowEvent::PointerMoved { position: at });
-    pointer(h, WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+    pointer(
+        h,
+        WindowEvent::PointerPressed {
+            position: at,
+            button: PointerEventButton::Left,
+        },
+    );
 }
 
 fn up(h: &impl ComponentHandle, at: slint::LogicalPosition) {
-    pointer(h, WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+    pointer(
+        h,
+        WindowEvent::PointerReleased {
+            position: at,
+            button: PointerEventButton::Left,
+        },
+    );
 }
 
 /// The ground of the element labelled `label`: the first drawn box of its
@@ -144,21 +163,41 @@ fn m2_hover_blends_ground_in_120ms() {
     let h = harness();
     for &(label, rest, hover) in HOVER_SITES {
         let e = el(&h, label);
-        assert!(near(ground(&h, label), rest), "{label}: rest {:?}", ground(&h, label));
-        pointer(&h, WindowEvent::PointerMoved { position: centre(&e) });
+        assert!(
+            near(ground(&h, label), rest),
+            "{label}: rest {:?}",
+            ground(&h, label)
+        );
+        pointer(
+            &h,
+            WindowEvent::PointerMoved {
+                position: centre(&e),
+            },
+        );
         let _ = ground(&h, label); // the first read starts the clock, as a frame would
         ms(30);
         let mid = ground(&h, label);
         assert!(between(mid, rest, hover), "{label}: at 30 ms {mid:?}");
         ms(100);
-        assert!(near(ground(&h, label), hover), "{label}: at 130 ms {:?}", ground(&h, label));
+        assert!(
+            near(ground(&h, label), hover),
+            "{label}: at 130 ms {:?}",
+            ground(&h, label)
+        );
         away(&h);
         let _ = ground(&h, label);
         ms(30);
         let mid = ground(&h, label);
-        assert!(between(mid, rest, hover), "{label}: leaving, at 30 ms {mid:?}");
+        assert!(
+            between(mid, rest, hover),
+            "{label}: leaving, at 30 ms {mid:?}"
+        );
         ms(100);
-        assert!(near(ground(&h, label), rest), "{label}: left, at 130 ms {:?}", ground(&h, label));
+        assert!(
+            near(ground(&h, label), rest),
+            "{label}: left, at 130 ms {:?}",
+            ground(&h, label)
+        );
     }
 }
 
@@ -185,22 +224,40 @@ fn m1_press_goes_to_the_pressed_shade_in_90ms_and_back_in_150ms() {
         pointer(&h, WindowEvent::PointerMoved { position: at });
         let _ = ground(&h, label);
         ms(200);
-        assert!(near(ground(&h, label), held), "{label}: hovered {:?}", ground(&h, label));
+        assert!(
+            near(ground(&h, label), held),
+            "{label}: hovered {:?}",
+            ground(&h, label)
+        );
         down(&h, at);
         let _ = ground(&h, label);
         // Strong ease-out is nearly done at half its time: sample early.
         ms(10);
         let mid = ground(&h, label);
-        assert!(between(mid, held, shade), "{label}: pressing, at 10 ms {mid:?}");
+        assert!(
+            between(mid, held, shade),
+            "{label}: pressing, at 10 ms {mid:?}"
+        );
         ms(85);
-        assert!(near(ground(&h, label), shade), "{label}: pressed, at 95 ms {:?}", ground(&h, label));
+        assert!(
+            near(ground(&h, label), shade),
+            "{label}: pressed, at 95 ms {:?}",
+            ground(&h, label)
+        );
         up(&h, at);
         let _ = ground(&h, label);
         ms(15);
         let mid = ground(&h, label);
-        assert!(between(mid, shade, held), "{label}: releasing, at 15 ms {mid:?}");
+        assert!(
+            between(mid, shade, held),
+            "{label}: releasing, at 15 ms {mid:?}"
+        );
         ms(140);
-        assert!(near(ground(&h, label), held), "{label}: released, at 155 ms {:?}", ground(&h, label));
+        assert!(
+            near(ground(&h, label), held),
+            "{label}: released, at 155 ms {:?}",
+            ground(&h, label)
+        );
         away(&h);
         ms(200);
     }
@@ -216,7 +273,11 @@ fn m1_disabled_button_shows_no_pressed_shade() {
     let rest = ground(&h, "Ice off");
     down(&h, at);
     ms(200);
-    assert!(near(ground(&h, "Ice off"), rest), "{:?}", ground(&h, "Ice off"));
+    assert!(
+        near(ground(&h, "Ice off"), rest),
+        "{:?}",
+        ground(&h, "Ice off")
+    );
     up(&h, at);
 }
 
@@ -244,7 +305,11 @@ fn m10_shape_card_pick_blends_ground_border_and_glow_in_180ms() {
             .expect("the ShapeCard's box");
         let blur = shadows(h.window())
             .into_iter()
-            .find(|s| (s.rect.0 - b.rect.0).abs() < 0.6 && (s.rect.1 - b.rect.1).abs() < 0.6 && (s.rect.2 - b.rect.2).abs() < 0.6)
+            .find(|s| {
+                (s.rect.0 - b.rect.0).abs() < 0.6
+                    && (s.rect.1 - b.rect.1).abs() < 0.6
+                    && (s.rect.2 - b.rect.2).abs() < 0.6
+            })
             .map(|s| (s.blur, rgba(s.color)));
         (rgba(b.background), rgba(b.border_color), blur)
     };
@@ -257,7 +322,10 @@ fn m10_shape_card_pick_blends_ground_border_and_glow_in_180ms() {
     assert!(between(g, PANEL, PANEL_RAISED), "ground at 60 ms {g:?}");
     assert!(!near(b, b0) && !near(b, ICE), "border at 60 ms {b:?}");
     let blur = s.expect("the card's glow at 60 ms").0;
-    assert!(blur > 0.0 && blur < 28.0, "glow blur at 60 ms {blur} (was {s0:?})");
+    assert!(
+        blur > 0.0 && blur < 28.0,
+        "glow blur at 60 ms {blur} (was {s0:?})"
+    );
     ms(130);
     let (g, b, s) = shape(&h);
     assert!(near(g, PANEL_RAISED), "ground at 190 ms {g:?}");
@@ -279,7 +347,10 @@ fn dot_opacity(win: &slint::Window, w: f32, h: f32) -> f32 {
 /// The pulse of M3 and M5: 1 to 0.45 and back, 900 ms each way, only while
 /// the work runs; at rest nothing loops.
 fn assert_pulse(win: &slint::Window, start: impl Fn(), stop: impl Fn(), what: &str) {
-    assert!((dot_opacity(win, 8.0, 8.0) - 1.0).abs() < 0.01, "{what}: idle");
+    assert!(
+        (dot_opacity(win, 8.0, 8.0) - 1.0).abs() < 0.01,
+        "{what}: idle"
+    );
     start();
     let _ = dot_opacity(win, 8.0, 8.0);
     ms(450);
@@ -300,14 +371,18 @@ fn assert_pulse(win: &slint::Window, start: impl Fn(), stop: impl Fn(), what: &s
         ms(500);
         dot_opacity(win, 8.0, 8.0)
     });
-    assert!((a - 1.0).abs() < 0.01 && (b - 1.0).abs() < 0.01, "{what}: at rest {a} {b}");
+    assert!(
+        (a - 1.0).abs() < 0.01 && (b - 1.0).abs() < 0.01,
+        "{what}: at rest {a} {b}"
+    );
 }
 
 #[test]
 fn m3_status_dot_pulses_while_a_node_job_runs() {
     i_slint_backend_testing::init_no_event_loop();
     let app = mr_gui::ui::AppWindow::new().unwrap();
-    app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
     app.show().unwrap();
     let n = app.global::<NodeBridge>();
     assert_pulse(
@@ -366,11 +441,15 @@ fn fade(win: &slint::Window, before: &[Rect]) -> (Rect, f32) {
         .filter(|o| !before.contains(&o.rect) && o.opacity < 0.5)
         .collect();
     assert!(all.len() <= 1, "{all:?}");
-    all.first().map_or(((0.0, 0.0, 0.0, 0.0), 1.0), |o| (o.rect, o.opacity))
+    all.first()
+        .map_or(((0.0, 0.0, 0.0, 0.0), 1.0), |o| (o.rect, o.opacity))
 }
 
 fn opacity_at(win: &slint::Window, rect: Rect) -> f32 {
-    opacities(win).into_iter().find(|o| o.rect == rect).map_or(1.0, |o| o.opacity)
+    opacities(win)
+        .into_iter()
+        .find(|o| o.rect == rect)
+        .map_or(1.0, |o| o.opacity)
 }
 
 /// M4: a line that appears starts clear, is between at half the 220 ms and
@@ -398,7 +477,8 @@ fn m4_action_notice_arrives_in_220ms() {
 fn m4_job_line_arrives_in_220ms() {
     i_slint_backend_testing::init_no_event_loop();
     let app = AppWindow::new().unwrap();
-    app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
     app.show().unwrap();
     let n = app.global::<NodeBridge>();
     n.set_show_retry(true);
@@ -413,10 +493,12 @@ fn m4_job_line_arrives_in_220ms() {
 fn m4_start_refusal_arrives_in_220ms() {
     i_slint_backend_testing::init_no_event_loop();
     let app = AppWindow::new().unwrap();
-    app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
     app.show().unwrap();
     let before = rects(app.window());
-    app.global::<SaveLoadBridge>().set_open_refusal("Nothing to open here.".into());
+    app.global::<SaveLoadBridge>()
+        .set_open_refusal("Nothing to open here.".into());
     assert_arrives(app.window(), &before, "start refusal");
 }
 
@@ -432,7 +514,10 @@ fn modal_state(win: &slint::Window) -> (u8, f32) {
         .filter(|o| o.within("Modal") && o.rect.2 > 100.0)
         .collect();
     assert!(boxes_op.len() <= 1, "{boxes_op:?}");
-    (scrim.background.alpha(), boxes_op.first().map_or(1.0, |o| o.opacity))
+    (
+        scrim.background.alpha(),
+        boxes_op.first().map_or(1.0, |o| o.opacity),
+    )
 }
 
 #[test]
@@ -449,10 +534,16 @@ fn m16_dialog_opened_by_a_pointer_press_fades_in_220ms() {
     assert!(a < 20 && o < 0.1, "at 0 ms: scrim alpha {a}, box {o}");
     ms(110);
     let (a, o) = modal_state(h.window());
-    assert!(a > 20 && a < 224 && o > 0.1 && o < 0.99, "at 110 ms: scrim alpha {a}, box {o}");
+    assert!(
+        a > 20 && a < 224 && o > 0.1 && o < 0.99,
+        "at 110 ms: scrim alpha {a}, box {o}"
+    );
     ms(120);
     let (a, o) = modal_state(h.window());
-    assert!(a == 224 && (o - 1.0).abs() < 0.01, "at 230 ms: scrim alpha {a}, box {o}");
+    assert!(
+        a == 224 && (o - 1.0).abs() < 0.01,
+        "at 230 ms: scrim alpha {a}, box {o}"
+    );
 }
 
 #[test]
@@ -462,5 +553,8 @@ fn m16_dialog_opened_by_the_keyboard_shows_at_once() {
     common::enter(h.window());
     h.set_modal_open(true);
     let (a, o) = modal_state(h.window());
-    assert!(a == 224 && (o - 1.0).abs() < 0.01, "at 0 ms: scrim alpha {a}, box {o}");
+    assert!(
+        a == 224 && (o - 1.0).abs() < 0.01,
+        "at 0 ms: scrim alpha {a}, box {o}"
+    );
 }

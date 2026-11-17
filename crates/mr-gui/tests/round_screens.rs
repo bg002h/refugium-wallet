@@ -848,6 +848,8 @@ fn round_screens_contrast() {
         ("frost", &["on-frost"]),
         ("frost-hover", &["on-frost"]),
         ("amber", &["on-amber"]),
+        // The amber button's pressed shade (motion M1, design rules G2).
+        ("amber-pale", &["on-amber"]),
         // TickBox's checked box: its tick.
         ("ice", &["on-frost"]),
         // Step 1's "Selected" chip (D24-E22).
