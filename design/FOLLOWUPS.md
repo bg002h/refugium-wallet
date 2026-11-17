@@ -6585,3 +6585,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui reopen-unengraved follow-ups
 - Source: `agent-reports/whole-diff-reopen-unengraved-s2.md` in the coordinator repo (N1)
 - Owed: Where the plant-proof rows in `crates/refugium-view/tests/save_file.rs`. They would be cheaper as unit tests of `MintReplay::{to_bytes,from_bytes}` inside replay.rs (cfg(test)) than as file edits. Style only.
+
+## bmo-scroll-wd-m1
+
+- Tier: BMO step 4 scroll (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: BMO step 4 scroll follow-ups (fix/bmo-step4-scroll)
+- Source: `agent-reports/whole-diff-bmo-tick-scroll.md` in the coordinator repo (M-1)
+- Owed: the `+ steps.padding-bottom` term of content-height is not covered. Removing it leaves all 6 rows green and the full mr-gui suite untested for it (create.slint content-height). The claim "the page ends where the step ends including its bottom padding" has no test. Likelihood: fails closed (a missing 32 px of air under the last control; the control stays reachable), so Minor. Fix: in last_control_errors also require `qy + qh - (n.y + n.h) >= 32.0 - 0.5` after the wheel.
+
+## bmo-scroll-wd-m2
+
+- Tier: BMO step 4 scroll (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: BMO step 4 scroll follow-ups (fix/bmo-step4-scroll)
+- Source: `agent-reports/whole-diff-bmo-tick-scroll.md` in the coordinator repo (M-2)
+- Owed: the narrow term `root.narrow ? steps.y + self.height : 0px` of content-height is not covered anywhere. Removed, the full mr-gui nextest run (347 run: only my own new narrow test fails, as on head, 346 pass, including the screenshot goldens). The term was carried over from main (same expression, now inside the max), so nothing regressed; but nothing would notice a slip. Fails closed (a short step's first line cannot be scrolled to the top). Fix: a test at 600 x 700 on Build my own step 2 that scrolls to the end and asserts the step's title sits at the page's top.
+
+## bmo-scroll-wd-m3
+
+- Tier: BMO step 4 scroll (mr-gui), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: BMO step 4 scroll follow-ups (fix/bmo-step4-scroll)
+- Source: `agent-reports/whole-diff-bmo-tick-scroll.md` in the coordinator repo (M-3)
+- Owed: both PR texts tests run only on a 1440 px window. bmo_step4_texts_do_not_overlap fixes `n.x > 290.0` (the rail) and a 1440 px width; narrow window layouts of step 4 (< 960 px) are only exercised by my probe (step 4 tick reachable at every width 360-1890 on head; no step 4 overlaps from the Piece change). I-1's test closes this for steps 2 to 4.
+
+## bmo-scroll-wd-n1
+
+- Tier: BMO step 4 scroll (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: BMO step 4 scroll follow-ups (fix/bmo-step4-scroll)
+- Source: `agent-reports/whole-diff-bmo-tick-scroll.md` in the coordinator repo (N-1)
+- Owed: BMO step 3 (MenuPlane) "Add a refuge here" is not inside the page when the window is 500 px high, at every width, on main and head alike (probe; not in the PR's scope, and 500 high is below the PR's 700/900 rows). File with the coordinator's "other content-height pages" sweep.
+
+## bmo-scroll-wd-n2
+
+- Tier: BMO step 4 scroll (mr-gui), Nit, unfixed
+- Status: deferred-minor
+- Owning phase: BMO step 4 scroll follow-ups (fix/bmo-step4-scroll)
+- Source: `agent-reports/whole-diff-bmo-tick-scroll.md` in the coordinator repo (N-2)
+- Owed: create.slint comment on `steps-end` ("Where the step ends as laid out.") could say it is read by `content-height`.
