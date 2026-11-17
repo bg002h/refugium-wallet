@@ -23,9 +23,7 @@ enum Params {
 /// by Brian 2026-10-21). "Restore's card" (erratum D24-E9, ratified by
 /// Brian 2026-10-21: FOLLOWUPS `walk1-nits-provisional`), as in the Check's
 /// and the Run's lines: on Create, "the card" read as the minted card (walk1 N-7).
-pub const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet \
-     file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's card, plates \
-     and seat checks can change after that.";
+pub const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
 
 /// The seven jobs of the jobs table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,21 +59,22 @@ impl JobKind {
     /// The job's line, shown beside every input that starts a job while it runs.
     pub fn line(self) -> &'static str {
         match self {
-            JobKind::Connect => "Refugium is connecting to Bitcoin Core.",
+            JobKind::Connect => "Refugium Wallet is connecting to Bitcoin Core.",
             // "Restore's card": these two lines also show beside Create's
             // Mint, where "the card" read as the minted card (walk1 N-7;
             // erratum D24-E9, ratified 2026-10-21).
             JobKind::Check => {
-                "mr is checking this setup. Restore's card, plates and seat checks can change when it ends."
+                "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends."
             }
             JobKind::Run => {
-                "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat \
-                 checks can change when it ends."
+                "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends."
             }
-            JobKind::Mint => "Refugium is minting the card.",
-            JobKind::BalanceRead => "Refugium is reading this setup's amounts from Bitcoin Core.",
-            JobKind::ReceiveRead => "Refugium is finding an unused address.",
-            JobKind::Build => "Refugium is building the PSBT.",
+            JobKind::Mint => "Refugium Wallet is minting the Refugium.",
+            JobKind::BalanceRead => {
+                "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core."
+            }
+            JobKind::ReceiveRead => "Refugium Wallet is finding an unused address.",
+            JobKind::Build => "Refugium Wallet is building the PSBT.",
         }
     }
 

@@ -16,7 +16,7 @@ use support::{BALANCE, bci, bci_with, job, synced};
 
 fn not_reachable(reason: &str) -> String {
     format!(
-        "Refugium cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
+        "Refugium Wallet cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
     )
 }
 
@@ -31,7 +31,7 @@ fn reason(r: &Reply) -> &Reason {
 /// U1's whole text (UI §4.2.1, D24-E15).
 fn u1_text(path: &std::path::Path) -> String {
     format!(
-        "Refugium cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
+        "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
          not running on signet, start it with `-signet` and `-server`, then press Retry. If it \
          is running on signet but was started without `-server` (the Bitcoin Core app needs \
          `-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), \
@@ -39,7 +39,7 @@ fn u1_text(path: &std::path::Path) -> String {
          keeps its files in another folder: on the Node screen, put in Cookie file the file \
          `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file \
          its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with \
-         `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only \
+         `-rpcpassword` writes no cookie file, and Refugium Wallet signs in with the cookie file only \
          in this version.",
         path.display()
     )
@@ -121,7 +121,7 @@ fn reply_r13_cookie_changed() {
     assert_eq!(*reason(r), Reason::U7);
     assert_eq!(
         r.text().unwrap(),
-        "Refugium cannot reach Bitcoin Core: Bitcoin Core has restarted since Refugium connected. \
+        "Refugium Wallet cannot reach Bitcoin Core: Bitcoin Core has restarted since Refugium Wallet connected. \
          Press Retry when Bitcoin Core is running."
     );
     assert_eq!(ran.ended(), Some(r), "the job ends");
@@ -208,7 +208,7 @@ fn reply_r3_wallet_not_found() {
     assert_eq!(*reason(r), Reason::U6);
     assert_eq!(
         r.text().unwrap(),
-        not_reachable("Bitcoin Core has not loaded this setup's wallet: it has restarted")
+        not_reachable("Bitcoin Core has not loaded this Refugium's wallet: it has restarted")
     );
     assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U6));
 }

@@ -304,12 +304,12 @@ fn watch_item4_sets_session_setup() {
         Step6State::CoreRefused
     );
     assert_eq!(m.session_setup(), Some(SET_ID));
-    // Another setup's Check is now refused "Watch this setup" (row E29).
+    // Another setup's Check is now refused "Watch this Refugium" (row E29).
     let other = SetApi::other(2);
     check_other(&mut m, &mut node, &sc, &other);
     assert!(!m.watch_gate(&node).enabled);
 
-    // (b) "Watch this setup" alone fixes nothing: Back at item 3's screen
+    // (b) "Watch this Refugium" alone fixes nothing: Back at item 3's screen
     // (row E8) sets none, so another setup may still be watched.
     let (mut node, sc) = connected();
     let mut m = restore_set();
@@ -954,7 +954,7 @@ fn assert_gates(
 ) {
     let gates = [
         ("Restore's Check", m.check_gate(node)),
-        ("Watch this setup", m.watch_gate(node)),
+        ("Watch this Refugium", m.watch_gate(node)),
         ("Try again, Retry and Check again", m.again_gate(node)),
         ("Restore steps 2 to 4's fields", m.inputs_gate(node)),
         ("Create's Mint", c.mint_gate(node)),

@@ -112,9 +112,7 @@ fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
 
 /// Build my own: the shapes file could not be written, so `api::create` is not
 /// called (a request without it would be refused by mr for another reason).
-pub(crate) const SHAPES_FILE_TEXT: &str = "Refugium could not write its working file in this \
-     computer's temporary folder, so mr was not asked and nothing was minted. Free some space \
-     there, or make it writable, then try again.";
+pub(crate) const SHAPES_FILE_TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
 
 /// The least seconds a Secondary heir path's Date may lie past the tip's time
 /// (455 days, plus the 65,535-unit older() granularity; U9, S4-9).

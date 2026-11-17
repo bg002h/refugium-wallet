@@ -37,7 +37,7 @@ fn labels(s: &restore::Step6) -> Vec<&'static str> {
 fn watch_action(m: &RestoreModel, node: &Node) -> restore::Action {
     let s = m.step6(node, Z);
     assert_eq!(s.state, Step6State::Ready);
-    assert_eq!(labels(&s), ["Watch this setup"]);
+    assert_eq!(labels(&s), ["Watch this Refugium"]);
     s.actions[0].clone()
 }
 
@@ -56,7 +56,7 @@ fn imports(sc: &ScriptedCore) -> Vec<usize> {
 }
 
 /// Steps 5 and 6's results are cleared, as row E1: no step 5 result, step 6
-/// "Watch this setup" disabled, no kept results.
+/// "Watch this Refugium" disabled, no kept results.
 fn assert_cleared(case: &str, m: &RestoreModel, node: &Node) {
     let s5 = m.step5(node);
     assert_eq!(s5.state, Step5State::WaitsForCheck, "{case}: step 5");
@@ -64,7 +64,7 @@ fn assert_cleared(case: &str, m: &RestoreModel, node: &Node) {
     assert_eq!(s5.set_id, None, "{case}");
     assert!(m.kept(node).is_none(), "{case}: kept results");
     let w = watch_action(m, node);
-    assert!(!w.gate.enabled, "{case}: Watch this setup");
+    assert!(!w.gate.enabled, "{case}: Watch this Refugium");
 }
 
 /// The run's last call failed so.
@@ -241,7 +241,7 @@ fn run_e03_open_step_no_job() {
         assert!(node.can_connect(), "step {n}");
     }
     check_fast(&mut m, &mut node, &sc);
-    // Step 6 with no run since step 5's results: "Watch this setup".
+    // Step 6 with no run since step 5's results: "Watch this Refugium".
     assert!(m.open_step(6));
     let w = watch_action(&m, &node);
     assert!(w.gate.enabled, "no run yet: {:?}", w.gate.reason);
@@ -565,7 +565,7 @@ fn run_e08_back_at_wallet_file_screen() {
     assert_eq!(sc.events().len(), events, "no call, no wallet");
     assert_eq!(node.running(), None, "no run");
     let w = watch_action(&m, &node);
-    assert!(w.gate.enabled, "Watch this setup again, enabled");
+    assert!(w.gate.enabled, "Watch this Refugium again, enabled");
     assert_eq!(
         m.step5(&node).state,
         Step5State::Checked,
@@ -1590,7 +1590,7 @@ fn run_one_setup_mint_free() {
     mint(&mut c, &mut node, &sc, "aaaaaaaaaaaaaaaa");
     let mut m = restore_set();
     assert_eq!(m.session_setup(), None, "a Mint sets none");
-    // A Check and "Watch this setup" of set id B: allowed; B is the session's setup.
+    // A Check and "Watch this Refugium" of set id B: allowed; B is the session's setup.
     check_fast(&mut m, &mut node, &sc);
     assert!(m.watch_gate(&node).enabled, "B allowed after a Mint of A");
     script_import_run(&sc);
@@ -1605,7 +1605,7 @@ fn run_one_setup_mint_free() {
 
 #[test]
 fn run_journey_seat_checks_then_restart() {
-    // "Checked, not every seat tied", "Watch this setup", Watching (row E13).
+    // "Checked, not every seat tied", "Watch this Refugium", Watching (row E13).
     let (mut node, sc) = connected();
     let mut m = restore_set_untied();
     check_other(&mut m, &mut node, &sc, &SetApi::restore().untied());
@@ -1627,7 +1627,7 @@ fn run_journey_seat_checks_then_restart() {
     sc.clear();
     assert_eq!(node.state(), &NodeState::NotReachable(Reason::U7));
     assert!(m.scanned(&node), "E18 leaves it (rescan ruling 2026-10-21)");
-    // Retry, Check and "Watch this setup": Watching, no rescan, no offer
+    // Retry, Check and "Watch this Refugium": Watching, no rescan, no offer
     // (item 5b, row E12).
     reconnect(&mut node);
     check_fast(&mut m, &mut node, &sc);

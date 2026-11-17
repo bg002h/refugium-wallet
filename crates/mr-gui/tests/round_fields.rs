@@ -17,9 +17,7 @@ use slint::ComponentHandle;
 use slint::platform::{Key, WindowEvent};
 
 /// §4.6.1's text, verbatim.
-const SEED_RULE: &str = "This looks like seed words. Refugium never takes cold seeds here. \
-If these are the words of one of your cold seeds, treat that seed as exposed: before any \
-deposit, make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+const SEED_RULE: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
 /// The testing backend's own clipboard, the one a TextInput's paste reads.
 struct PlatformClipboard;

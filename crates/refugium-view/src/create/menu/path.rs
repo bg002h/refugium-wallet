@@ -41,7 +41,7 @@ const NB_BLOCKS_REFUSAL_SECONDARY: &str = "Enter a whole number of blocks from 6
 const NB_DATE_REFUSAL: &str =
     "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
 /// The sentence the Blocks after Mint hint adds under 4,800 blocks (§PM-13 A4).
-const NB_LOW_BLOCKS_HINT: &str = "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
+const NB_LOW_BLOCKS_HINT: &str = "Under 4,800 blocks, the Refugium may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
 const NB_DATE_REFUSAL_SECONDARY: &str = "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint.";
 
 /// A path's id (stable while it exists, unique on the card).
@@ -91,7 +91,7 @@ impl PathKind {
                 "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last moved. Moving your coins starts the wait again."
             }
             PathKind::SecondaryHeir => {
-                "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this card, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
+                "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this Refugium, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
             }
             PathKind::Multisig => {
                 "These people sign together: the path needs as many of their keys as you choose. With one person, it is that person alone."

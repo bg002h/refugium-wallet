@@ -15,9 +15,7 @@ pub const TIP_AGE_LIMIT_SECS: u64 = 2 * 60 * 60;
 
 /// Check 9's text: mr's line, verbatim (`mr_codec::export::rescan_prerequisites`,
 /// `crates/mr-codec/src/export.rs:1181` at 922027fe), then Refugium's.
-pub const PRUNED_TEXT: &str = "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \
-\"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned \
-node cannot see funds confirmed before its prune height)\nRefugium needs an unpruned node.";
+pub const PRUNED_TEXT: &str = "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)\nRefugium Wallet needs an unpruned node.";
 
 /// Check 4's floor.
 pub const MIN_VERSION: u64 = 260_000;

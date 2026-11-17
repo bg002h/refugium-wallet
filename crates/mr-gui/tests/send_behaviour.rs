@@ -243,7 +243,7 @@ fn send_screen_builds_and_saves() {
     // Restore to Watching, then Balance's read.
     shell::start_up_connect(&app);
     pump_until(&app, "the start-up Connect", idle);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
@@ -251,7 +251,7 @@ fn send_screen_builds_and_saves() {
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
@@ -291,7 +291,7 @@ fn send_screen_builds_and_saves() {
     assert!(
         review
             .iter()
-            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, back to this setup)")),
+            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, back to this Refugium)")),
         "{review:?}"
     );
     assert!(common::shows_line(&app, &format!("{PAY}: 0.00150000 sBTC")));
@@ -361,7 +361,7 @@ fn send_replace_writes_only_the_file_asked() {
     app.show().unwrap();
     shell::start_up_connect(&app);
     pump_until(&app, "the start-up Connect", idle);
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
@@ -369,7 +369,7 @@ fn send_replace_writes_only_the_file_asked() {
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });

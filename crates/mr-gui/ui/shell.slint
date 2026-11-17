@@ -14,7 +14,7 @@ import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
-import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
+import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -264,9 +264,6 @@ component StartFlowHeader inherits Rectangle {
     // P3: Close right of Save while a file is open.
     in property <bool> close-shown: false;
     callback close();
-    // "Close without saving" beside the save line (SL-E24).
-    in property <bool> close-without-saving-shown: false;
-    callback close-without-saving();
     min-height: 72px;
     // At the AppWindow's minimum width the brand's words and "Back to start"
     // do not fit side by side: the brand shows its shield only (walk1 N-8).
@@ -308,16 +305,12 @@ component StartFlowHeader inherits Rectangle {
             color: Theme.text-muted;
             wrap: word-wrap;
         }
-        if root.close-without-saving-shown: close-without-saving := IceButton {
-            label: "Close without saving";
-            clicked => { root.close-without-saving(); }
-        }
     }
     }
 }
 
 export component AppWindow inherits Window {
-    title: "Refugium";
+    title: "Refugium Wallet";
     preferred-width: 1440px;
     preferred-height: 1080px;
     min-width: 360px;
@@ -385,8 +378,6 @@ export component AppWindow inherits Window {
                 save => { SaveLoadBridge.header-save(); }
                 close-shown: SaveLoadBridge.file-open;
                 close => { SaveLoadBridge.header-close(); }
-                close-without-saving-shown: SaveLoadBridge.close-failed;
-                close-without-saving => { SaveLoadBridge.close-without-saving(); }
             }
             CreateScreen { vertical-stretch: 1; }
             Footer {
@@ -406,8 +397,6 @@ export component AppWindow inherits Window {
                 save => { SaveLoadBridge.header-save(); }
                 close-shown: SaveLoadBridge.file-open;
                 close => { SaveLoadBridge.header-close(); }
-                close-without-saving-shown: SaveLoadBridge.close-failed;
-                close-without-saving => { SaveLoadBridge.close-without-saving(); }
             }
             RestoreScreen { vertical-stretch: 1; }
             Footer {
@@ -520,4 +509,6 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.delete-question != "": SlDeleteQuestion { }
     if SaveLoadBridge.mint-question != "": SlMintQuestion { }
     if SaveLoadBridge.reopen-question != "": SlReopenQuestion { }
+    if SaveLoadBridge.open-question != "" && SaveLoadBridge.open-question-saved: SlOpenQuestionSaved { }
+    if SaveLoadBridge.open-question != "" && !SaveLoadBridge.open-question-saved: SlOpenQuestionUnsaved { }
 }

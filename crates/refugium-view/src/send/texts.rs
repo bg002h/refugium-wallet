@@ -40,9 +40,9 @@ pub const PAY_TO_REFUSED_TEXT: &str = "Bitcoin Core does not accept this as a si
 pub const FEE_REFUSED_TEXT: &str =
     "Fee rate: from 1 to 1000 sat/vB, digits with \".\" as the decimal point, at most 3 decimals.";
 /// The own-address warning.
-pub const ISMINE_TEXT: &str = "This address belongs to this setup.";
+pub const ISMINE_TEXT: &str = "This address belongs to this Refugium.";
 /// Review: the change output's mark.
-pub const CHANGE_MARK: &str = "Change, back to this setup";
+pub const CHANGE_MARK: &str = "Change, back to this Refugium";
 /// Review: the fee warning.
 pub const FEE_WARNING_TEXT: &str = "The fee is more than a tenth of the amount.";
 /// After Save.
@@ -68,8 +68,7 @@ pub fn amount_refused(sum: u64) -> String {
 /// verbatim, joined by " or ".
 pub fn not_signed(parts: &[String]) -> String {
     format!(
-        "Not signed. This PSBT can be signed only by a path that spends at any time: {}. \
-         Refugium cannot sign or broadcast in this version.",
+        "Not signed. This PSBT can be signed only by a path that spends at any time: {}. Refugium Wallet cannot sign or broadcast in this version.",
         parts.join(" or ")
     )
 }

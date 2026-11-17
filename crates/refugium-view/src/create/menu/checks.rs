@@ -357,7 +357,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         v.push(item(
             10,
             format!(
-                "This card needs {n} seeds, and one card tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer{}.",
+                "This Refugium needs {n} seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer{}.",
                 if emergency && n == 17 {
                     ", or remove every emergency key path"
                 } else {
@@ -375,7 +375,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             v.push(item(
                 11,
                 format!(
-                    "{} is the same as {}: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one.",
+                    "{} is the same as {}: a Refugium cannot hold two refuges with the same spending paths. Change one of them, or remove one.",
                     plane.name(*id),
                     plane.name(earlier)
                 ),
@@ -408,7 +408,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         v.push(item(
             13,
             format!(
-                "This card needs {seats_n} seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
+                "This Refugium needs {seats_n} seats, and one Refugium holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
             ),
             None,
             None,

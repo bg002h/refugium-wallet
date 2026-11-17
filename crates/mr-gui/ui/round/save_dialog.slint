@@ -21,7 +21,7 @@ export global SaveLoadBridge {
     in property <bool> running;
     // The save line under the header Save (SL-4), empty for none.
     in property <string> save-line;
-    // T8, under "Open saved work" on the start screen.
+    // A closed list's T20, under "Open saved work" on the start screen.
     in property <string> open-refusal;
     // T3, under the Save dialog's password fields.
     in property <string> save-warning;
@@ -58,14 +58,21 @@ export global SaveLoadBridge {
     callback open-cancel();
     // A job ended on its worker thread (Rust drains its channel).
     callback job-ended();
-    // The shell left the start screen: T8 goes (SL-5).
+    // The shell left the start screen: a closed list's T20 goes (SL-5).
     callback left-start();
     // P3 (architect-saveload-p3-names): a file is open (the header Close).
     in property <bool> file-open;
-    // A failed Close's text is in the save line: "Close without saving" shows.
-    in property <bool> close-failed;
     callback header-close();
-    callback close-without-saving();
+    // The close-and-open question (T32 to T35, SL-5); empty: none. `saved` is T32's form.
+    in property <string> open-question;
+    in property <bool> open-question-saved;
+    // The failure of a Save the question started, empty for none.
+    in property <string> open-question-message;
+    callback open-question-save();
+    callback open-question-close();
+    callback open-question-back();
+    // The list's first row takes the focus (Tab left its last control).
+    in-out property <int> list-focus-tick;
     // T23, the warning above Mint while no file is open; empty: none (SL-11).
     in property <string> mint-warning;
     // T24 after a Mint with no file open; empty: not asked (SL-11).
@@ -91,6 +98,7 @@ export global SaveLoadBridge {
     callback list-open-item(int);
     callback list-delete(int);
     callback list-go-back();
+    callback list-open-another();
     // T22 for the row whose Delete was pressed; empty: not asked.
     in property <string> delete-question;
     callback delete-confirm();
@@ -155,9 +163,13 @@ component SecretField inherits VerticalLayout {
 
 // The first Save (SL-4): a modal over the screen.
 export component SlSaveDialog inherits Modal {
+    init => { save-button.focus(); }
+    focus-first => { save-path.focus(); }
+    focus-last => { save-go-back.focus(); }
+    cancel => { if (!SaveLoadBridge.save-busy) { SaveLoadBridge.save-cancel(); } }
     VerticalLayout {
         spacing: 14px;
-        GuardedField {
+        save-path := GuardedField {
             label: "Save to";
             in-page: false;
             enabled: !SaveLoadBridge.save-busy;
@@ -207,7 +219,7 @@ export component SlSaveDialog inherits Modal {
                 enabled: !SaveLoadBridge.save-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.save-to);
                 clicked => { SaveLoadBridge.save-press(); }
             }
-            IceButton {
+            save-go-back := IceButton {
                 label: "Go back";
                 enabled: !SaveLoadBridge.save-busy;
                 clicked => { SaveLoadBridge.save-cancel(); }
@@ -218,9 +230,13 @@ export component SlSaveDialog inherits Modal {
 
 // Open saved work (SL-5): a modal over the start screen.
 export component SlOpenDialog inherits Modal {
+    init => { open-button.focus(); }
+    focus-first => { open-path.focus(); }
+    focus-last => { open-go-back.focus(); }
+    cancel => { if (!SaveLoadBridge.open-busy) { SaveLoadBridge.open-cancel(); } }
     VerticalLayout {
         spacing: 14px;
-        GuardedField {
+        open-path := GuardedField {
             label: "Open from";
             in-page: false;
             enabled: !SaveLoadBridge.open-busy;
@@ -247,7 +263,7 @@ export component SlOpenDialog inherits Modal {
                 enabled: !SaveLoadBridge.open-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.open-from);
                 clicked => { SaveLoadBridge.open-press(); }
             }
-            IceButton {
+            open-go-back := IceButton {
                 label: "Go back";
                 enabled: !SaveLoadBridge.open-busy;
                 clicked => { SaveLoadBridge.open-cancel(); }
@@ -258,6 +274,14 @@ export component SlOpenDialog inherits Modal {
 
 // The list (SL-9), over the start screen.
 export component SlItemList inherits Modal {
+    // The first row's Open takes the focus when the list shows (its `init`, once per show).
+    property <bool> focused-once: false;
+    focus-first => { SaveLoadBridge.list-focus-tick += 1; }
+    focus-last => { list-go-back.focus(); }
+    cancel => { SaveLoadBridge.list-go-back(); }
+    // The question over the list (T22) went: the list takes the focus back.
+    property <bool> asking: SaveLoadBridge.delete-question != "";
+    changed asking => { if (!self.asking) { list-go-back.focus(); } }
     VerticalLayout {
         spacing: 14px;
         if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
@@ -270,16 +294,31 @@ export component SlItemList inherits Modal {
             HorizontalLayout {
                 spacing: 12px;
                 alignment: start;
-                item-open := IceButton { label: "Open"; clicked => { SaveLoadBridge.list-open-item(i); } }
+                item-open := IceButton {
+                    label: "Open";
+                    property <int> tick: SaveLoadBridge.list-focus-tick;
+                    changed tick => { if (i == 0) { self.focus(); } }
+                    init => { if (i == 0 && !root.focused-once) { root.focused-once = true; self.focus(); } }
+                    clicked => { SaveLoadBridge.list-open-item(i); }
+                }
                 if row.deletable: item-delete := IceButton { label: "Delete"; clicked => { SaveLoadBridge.list-delete(i); } }
             }
         }
-        list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            list-open-another := IceButton { label: "Open another file"; clicked => { SaveLoadBridge.list-open-another(); } }
+            list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
+        }
     }
 }
 
 // T22 (SL-9).
 export component SlDeleteQuestion inherits Modal {
+    init => { delete-go-back.focus(); }
+    focus-first => { delete-confirm.focus(); }
+    focus-last => { delete-go-back.focus(); }
+    cancel => { SaveLoadBridge.delete-cancel(); }
     VerticalLayout {
         spacing: 14px;
         Text { text: SaveLoadBridge.delete-question; color: Theme.text; wrap: word-wrap; }
@@ -294,6 +333,10 @@ export component SlDeleteQuestion inherits Modal {
 
 // T24 (SL-11): after a Mint with no file open.
 export component SlMintQuestion inherits Modal {
+    init => { mint-save.focus(); }
+    focus-first => { mint-save.focus(); }
+    focus-last => { mint-not-now.focus(); }
+    cancel => { SaveLoadBridge.mint-not-now(); }
     VerticalLayout {
         spacing: 14px;
         Text { text: SaveLoadBridge.mint-question; color: Theme.text; wrap: word-wrap; }
@@ -309,6 +352,9 @@ export component SlMintQuestion inherits Modal {
 // T30 (SL-11 "Continuing a minted setup"): on opening a minted setup with no engraving recorded.
 export component SlReopenQuestion inherits Modal {
     init => { reopen-continue.focus(); }
+    focus-first => { reopen-continue.focus(); }
+    focus-last => { reopen-back.focus(); }
+    cancel => { if (SaveLoadBridge.reopen-back-enabled) { SaveLoadBridge.reopen-back(); } }
     VerticalLayout {
         spacing: 14px;
         Text { text: SaveLoadBridge.reopen-question; color: Theme.text; wrap: word-wrap; }
@@ -331,6 +377,67 @@ export component SlReopenQuestion inherits Modal {
                 label: "Go back";
                 enabled: SaveLoadBridge.reopen-back-enabled;
                 clicked => { SaveLoadBridge.reopen-back(); }
+            }
+        }
+    }
+}
+
+// The close-and-open question (SL-5, SL-E35), T32's saved form: "Close and open" is the default.
+export component SlOpenQuestionSaved inherits Modal {
+    init => { oq-close.focus(); }
+    focus-first => { oq-close.focus(); }
+    focus-last => { oq-back.focus(); }
+    cancel => { if (!SaveLoadBridge.running) { SaveLoadBridge.open-question-back(); } }
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.open-question; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            oq-close := IceButton {
+                label: "Close and open";
+                primary: true;
+                enabled: !SaveLoadBridge.running;
+                clicked => { SaveLoadBridge.open-question-close(); }
+            }
+            oq-back := IceButton {
+                label: "Go back";
+                enabled: !SaveLoadBridge.running;
+                clicked => { SaveLoadBridge.open-question-back(); }
+            }
+        }
+    }
+}
+
+// The close-and-open question, T33 to T35: "Save" is the default (SL-E36), never "Close without saving".
+export component SlOpenQuestionUnsaved inherits Modal {
+    init => { oq-save.focus(); }
+    focus-first => { oq-save.focus(); }
+    focus-last => { oq-back.focus(); }
+    cancel => { if (!SaveLoadBridge.running) { SaveLoadBridge.open-question-back(); } }
+    VerticalLayout {
+        spacing: 14px;
+        Text { text: SaveLoadBridge.open-question; color: Theme.text; wrap: word-wrap; }
+        if SaveLoadBridge.open-question-message != "": SelectableNotice { text: SaveLoadBridge.open-question-message; in-page: false; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            oq-save := IceButton {
+                label: "Save";
+                primary: true;
+                enabled: !SaveLoadBridge.running;
+                clicked => { SaveLoadBridge.open-question-save(); }
+            }
+            oq-close := IceButton {
+                label: "Close without saving";
+                amber: true;
+                enabled: !SaveLoadBridge.running;
+                clicked => { SaveLoadBridge.open-question-close(); }
+            }
+            oq-back := IceButton {
+                label: "Go back";
+                enabled: !SaveLoadBridge.running;
+                clicked => { SaveLoadBridge.open-question-back(); }
             }
         }
     }
