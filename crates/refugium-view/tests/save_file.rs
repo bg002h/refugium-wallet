@@ -7360,6 +7360,13 @@ fn sl5_damaged_setup_opens_plates() {
     let short = valid[..24].to_vec();
     let mut bit5 = valid.clone();
     *bit5.last_mut().unwrap() = 0x20;
+    let bit = |b: u8| {
+        let mut v = valid.clone();
+        *v.last_mut().unwrap() = b;
+        v
+    };
+    let mut long = valid.clone();
+    long.push(0);
     let bad_draft = br#"{"schema":999}"#.to_vec();
     // (leg, the Create draft records to write (None: the setup's own draft), the replay records)
     type Leg = (&'static str, Vec<Option<Vec<u8>>>, Vec<Vec<u8>>);
@@ -7367,6 +7374,9 @@ fn sl5_damaged_setup_opens_plates() {
         ("both records removed", vec![], vec![]),
         ("24-byte replay record", vec![None], vec![short]),
         ("bit 5 of the consents byte", vec![None], vec![bit5]),
+        ("bit 6 of the consents byte", vec![None], vec![bit(0x40)]),
+        ("bit 7 of the consents byte", vec![None], vec![bit(0x80)]),
+        ("26-byte replay record", vec![None], vec![long]),
         (
             "two replay records",
             vec![None],
@@ -7690,6 +7700,14 @@ fn sl5_continue_other_card_refused() {
             }),
         ),
         (
+            "card text edited",
+            Box::new(|it: &mut Item| {
+                for r in it.records.iter_mut().filter(|r| r.kind == 4) {
+                    r.data.extend_from_slice(b" ");
+                }
+            }),
+        ),
+        (
             "kit notes edited",
             Box::new(|it: &mut Item| {
                 for r in it.records.iter_mut().filter(|r| r.kind == 9) {
@@ -7956,4 +7974,39 @@ fn co_texts_pinned() {
         texts::T35,
         "Close your work and open another file? The Refugium you minted is not saved anywhere: Close without saving loses it."
     );
+}
+
+#[test]
+fn sl5_replay_bytes_each_consent() {
+    use refugium_view::create::MintReplay;
+    for i in 0..5 {
+        let mut consents = [false; 5];
+        consents[i] = true;
+        let r = MintReplay {
+            tip: refugium_node::node::Tip {
+                blocks: 7,
+                mediantime: 9,
+            },
+            now: 11,
+            consents,
+        };
+        let b = r.to_bytes();
+        assert_eq!(b[24], 1u8 << i, "consent {i}");
+        assert_eq!(MintReplay::from_bytes(&b), Some(r));
+    }
+}
+
+#[test]
+fn sl5_abandon_continue_restores_buttons() {
+    let mut m = example();
+    let (svc, path) = minted_file("s2-abandon", &mut m);
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    let job = session.press_continue().expect("Continue starts");
+    drop(job);
+    session.abandon_continue();
+    let b = session.reopen_buttons();
+    assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (true, true, true));
+    assert_eq!(session.reopen_message(), None);
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert!(session.item_open());
 }
