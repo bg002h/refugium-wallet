@@ -313,6 +313,11 @@ fn walk_to_minted(app: &AppWindow, sc: &ScriptedCore) {
         .invoke_accessible_default_action();
     pump_until(app, "the Mint", idle);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // T24 holds the keyboard (SL-E36): the page's stops are reached after "Not now".
+    ElementHandle::find_by_accessible_label(app, "Not now")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .expect("T24's Not now")
+        .invoke_accessible_default_action();
 }
 
 /// One wired row (D24-E31 item 6, REQUIRED (a) to (c)): `renderer`, the
