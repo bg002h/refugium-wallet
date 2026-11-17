@@ -5593,7 +5593,7 @@ Then:
   plate (it begins mk1)." A plate is passed as typed; mr seats unbound plates itself
   and prints which plate fills which seat ("plate 1 → seat @0").
 - On Restore's screens, §4.1.1's legend lines for `--keys` and `--seeds` read
-  instead: "`--keys` is the field Plates." and "`--seeds`: Refugium never takes a
+  instead: "`--keys` is the field Key plate." and "`--seeds`: Refugium never takes a
   seed on this computer (D13); give the seat's mk1 plate instead."
 - A seat check is first stripped of surrounding backticks and of a leading
   `--seat-check ` (the kit notes print it as "`--seat-check <value>`",

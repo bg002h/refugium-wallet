@@ -77,7 +77,7 @@ const CHECK_LINE: &str = "mr is checking this Refugium. Restore's Refugium plate
 const CHECKED: &str = "mr checked the Refugium plate, the key plates and every seat.";
 const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 const NOTHING: &str = "mr found nothing to watch for this Refugium and these keys.";
-const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Plates.";
+const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Key plate.";
 const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";
 
 fn waits(state: &str) -> String {

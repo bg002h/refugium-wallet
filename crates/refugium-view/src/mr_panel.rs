@@ -173,7 +173,7 @@ pub const LEGEND_FLAGS: [&str; 6] = [
 /// §4.1.1 (and §12.1 for Restore) legend line for `flag` on `context`.
 fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
     Some(match (flag, context) {
-        ("--keys", LegendContext::Restore) => "`--keys` is the field Plates.",
+        ("--keys", LegendContext::Restore) => "`--keys` is the field Key plate.",
         ("--keys", LegendContext::Create) => {
             "`--keys` is the Key record field of each seat at step 3."
         }

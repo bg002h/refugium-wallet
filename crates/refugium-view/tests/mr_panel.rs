@@ -322,7 +322,7 @@ fn legend_minted_lines() {
     assert_eq!(
         legend(ALL_FLAGS, LegendContext::Restore),
         [
-            "`--keys` is the field Plates.",
+            "`--keys` is the field Key plate.",
             LEGEND[1].1,
             LEGEND[2].1,
             LEGEND[3].1,
@@ -335,7 +335,7 @@ fn legend_minted_lines() {
 
 #[test]
 fn legend_restore_variants() {
-    let keys = "`--keys` is the field Plates.";
+    let keys = "`--keys` is the field Key plate.";
     let seeds = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";
     let p = Panel::new(
         "",
