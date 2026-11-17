@@ -43,7 +43,11 @@ fn nested_heirs(n: usize) -> String {
 #[test]
 fn shape_words_of_the_presets() {
     for (i, (name, template, _)) in TEMPLATE_PRESETS.iter().enumerate() {
-        assert_eq!(words(template, true), CARD_TITLES[i / 2], "{name}, roles known");
+        assert_eq!(
+            words(template, true),
+            CARD_TITLES[i / 2],
+            "{name}, roles known"
+        );
     }
     let unknown = [
         "Owner and heir or emergency key",
@@ -51,7 +55,11 @@ fn shape_words_of_the_presets() {
         "3-of-5 and two heirs or emergency keys",
     ];
     for (i, (name, template, _)) in TEMPLATE_PRESETS.iter().enumerate() {
-        assert_eq!(words(template, false), unknown[i / 2], "{name}, roles unknown");
+        assert_eq!(
+            words(template, false),
+            unknown[i / 2],
+            "{name}, roles unknown"
+        );
     }
 }
 
@@ -106,7 +114,11 @@ fn shape_words_table() {
             "Owner and two heirs",
             "Owner and two heirs or emergency keys",
         ),
-        ("nested", "Owner and 10 heirs", "Owner and 10 heirs or emergency keys"),
+        (
+            "nested",
+            "Owner and 10 heirs",
+            "Owner and 10 heirs or emergency keys",
+        ),
     ];
     for (template, known, unknown) in rows {
         let t = if template == "nested" {
@@ -160,15 +172,9 @@ fn kit_notes_names() {
 
 #[test]
 fn title_lines() {
-    assert_eq!(
-        title_line("Owner and heir", 2),
-        "OWNER AND HEIR · Epoch II"
-    );
+    assert_eq!(title_line("Owner and heir", 2), "OWNER AND HEIR · Epoch II");
     assert_eq!(title_line("Owner and heir", 0), "OWNER AND HEIR · Origin");
-    assert_eq!(
-        title_spoken("Owner and heir", 2),
-        "Owner and heir, Epoch 2"
-    );
+    assert_eq!(title_spoken("Owner and heir", 2), "Owner and heir, Epoch 2");
     assert_eq!(
         title_spoken("Owner and heir", 0),
         "Owner and heir, Origin epoch"

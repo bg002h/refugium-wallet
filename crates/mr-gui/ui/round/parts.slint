@@ -181,6 +181,21 @@ export component StepKicker inherits Text {
     accessible-label: root.spoken;
 }
 
+// UI §12.2 and §12.3 [D24-E38]: a Balance row's and a Send From item's title
+// line, "<REFUGE> · <epoch>", spoken as `spoken`; a row heading, not a
+// selectable block (§5.5).
+export component TitleLine inherits Text {
+    in property <string> spoken;
+    font-family: Theme.body;
+    font-size: Theme.body-size;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    color: Theme.text;
+    wrap: word-wrap;
+    accessible-role: text;
+    accessible-label: root.spoken;
+}
+
 // §5.2: the page title.
 export component PageTitle inherits Text {
     font-family: Theme.display;

@@ -27,6 +27,8 @@ pub struct ReadCall {
     pub(crate) ticket: Ticket,
     pub(crate) wallet: String,
     pub(crate) descriptors: Vec<WatchDescriptor>,
+    /// The kept results' refuge parts of the title line, by shape.
+    pub(crate) refuges: Vec<String>,
     pub(crate) stamp: WatchStamp,
 }
 
@@ -74,6 +76,8 @@ pub(crate) struct Counted {
     pub(crate) blocks: u64,
     /// Every member, in the export's order.
     pub(crate) members: Vec<MemberRow>,
+    /// The refuge parts of the title line, by shape (the kept results').
+    pub(crate) refuges: Vec<String>,
     /// Each member's count of outputs with 1 confirmation or more (§12.3
     /// From), in the same order.
     pub(crate) confirmed_outputs: Vec<usize>,
@@ -271,6 +275,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
     Ok(Outcome::Counted(Counted {
         blocks,
         members,
+        refuges: call.refuges.clone(),
         confirmed_outputs,
         confirmed_outpoints,
         difference,

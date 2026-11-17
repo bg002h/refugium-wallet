@@ -53,11 +53,11 @@ impl Step {
         self as usize
     }
 
-    /// The numeral the step rail draws, as the approved mockup does. Visual
-    /// only: what is spoken names a step by [`Step::number`] (owner decision
-    /// 2026-10-06: "say 'Step 2' wherever text is spoken").
+    /// The numeral the step rail draws: Arabic, as D12 says (D24-E37). What is
+    /// spoken names a step by [`Step::number`] (owner decision 2026-10-06:
+    /// "say 'Step 2' wherever text is spoken").
     pub fn numeral(self) -> &'static str {
-        ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][self.index()]
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9"][self.index()]
     }
 
     /// The step's name, verbatim from UI §8's table ("Screen" column).

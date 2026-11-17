@@ -67,7 +67,7 @@ heir Bob after 26,280 blocks. Seats: @0 Alice's seed (B), @1 Bob's Co-signer see
 
 Step 6 shows, top to bottom (the parts not named here are SPEC_ui §8.3 "What step 5
 shows" items 1 to 6 as they are, at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5018 "**What step 5 shows**"):
-1. The kicker "STEP VI OF X", then the title and intro of §S6-2.
+1. The kicker "STEP 6 OF 10", then the title and intro of §S6-2.
 2. "Plates to engrave: <total>" (item 1, unchanged).
 3. The kit cards (item 2), with §S6-3's titles, §S6-4's line on the Creator's kit card,
    §S6-6's per-kit Save and its saved state.

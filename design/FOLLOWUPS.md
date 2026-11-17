@@ -6705,3 +6705,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui combined GUI PR #123 follow-ups
 - Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
 - Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.
+
+## plane-wording-deferred-minors
+
+- Tier: mr-gui plane wording (D24-E37, D24-E38), Minor and Nit, unfixed
+- Status: deferred-minor
+- Owning phase: backlog
+- Source: coordinator `agent-reports/architect-plane-wording-texts.md` (m1, m3, n2), `architect-title-line-texts.md` (F1 to F3) and `architect-title-line-s1.md` (F2, F3)
+- Owed: (m1) on a Refugium with several refuges, Receive's "this refuge's Origin epoch" does not say which refuge (refuge 0, SPEC_ui MD23-7); the title line could name it. (m3) until the mr trailer fix lands, rv's trailer copy says "refuge" and `mr address` says "shape" (CLI only). (n2) `round_rail_roman_discs` and `ROMAN` keep their names but assert Arabic numerals. (T-F1) the title's wait reads "wait 409 days", not "wait 15 months": §5.4 never converts blocks to time; months would be a §5.4 change (Figma/wordsmith queue). (T-F2) the title parsers read mr text (`refuge k "…" (shape `, `shape k (id …)`, `member (e, s)`): the deferred mr wording pass must change them in lockstep, with an mr-codec pin bump. (T-F3) `Kept`'s titles decode the card a second time with `read_card_any_network`; a card mr exports and the reader refuses falls back to bare labels. (S-F2) the disambiguator reads "OWNER AND HEIR OR EMERGENCY KEY 2", which can be taken as "key 2". (S-F3) the title widths ignore kerning (+-2%) and line counts above 2 are width ratios, not a Slint render.
+
+## restore-people-and-roles
+
+- Tier: mr-gui Restore, feature, not started
+- Status: deferred-minor
+- Owning phase: backlog
+- Source: coordinator `agent-reports/architect-title-line-s1.md` §2 (Brian 2026-11-17: R later; full track, rw only)
+- Owed: an optional Restore step "People and roles" (after Seat checks, before Check) where the holder declares who keeps which seed and as what, so a later one-key path reads its holder's role instead of "heir or emergency key"; a new Restore draft record kind, a spec section in SPEC_ui §12.1 and SPEC_gui_save_load_v0, no mr change. W's `roles_known` hook becomes its per-path role lookup.

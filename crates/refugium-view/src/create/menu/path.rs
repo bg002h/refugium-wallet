@@ -88,7 +88,7 @@ impl PathKind {
     pub fn info(self) -> &'static str {
         match self {
             PathKind::PrimaryHeir => {
-                "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last moved. Moving your coins starts the wait again."
+                "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again."
             }
             PathKind::SecondaryHeir => {
                 "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this Refugium, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
@@ -511,7 +511,7 @@ impl Path {
                 Unit::Blocks => {
                     let b = parse_whole(self.field_text(f)).unwrap_or(0);
                     format!(
-                        "About {} after each deposit or move.",
+                        "About {} after each deposit or refresh.",
                         wait_text(u32::try_from(b).unwrap_or(u32::MAX))
                     )
                 }

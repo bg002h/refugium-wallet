@@ -1222,7 +1222,10 @@ fn elapsed_display_text() {
 
 /// A finished setup's records for the restore set: card, digest, plates, seat
 /// checks, and the optional kit notes and Create draft.
-fn setup_records(kit_notes: Option<&str>, draft: Option<Vec<u8>>) -> Vec<refugium_view::saveload::format::Record> {
+fn setup_records(
+    kit_notes: Option<&str>,
+    draft: Option<Vec<u8>>,
+) -> Vec<refugium_view::saveload::format::Record> {
     use refugium_view::saveload::format::{
         KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
         KIND_SEAT_CHECK, Record,

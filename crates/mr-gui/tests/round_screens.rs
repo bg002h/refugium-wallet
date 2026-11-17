@@ -3024,7 +3024,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
                 for m in b.get_members().iter() {
-                    out.push(("member-label", m.label.to_string()));
+                    for l in m.labels.iter() {
+                        out.push(("member-label", l.to_string()));
+                    }
                     out.push((
                         "member-amounts",
                         format!(
@@ -3682,8 +3684,8 @@ const LOOKS_S5B: &[Look] = &[
         "member-label",
         "SelectableText",
         "Theme.body",
-        "Theme.body-size",
-        "Theme.text",
+        "Theme.body-min",
+        "Theme.text-muted",
         "",
         "",
     ),

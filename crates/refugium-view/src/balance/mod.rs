@@ -11,6 +11,7 @@ pub mod amount;
 pub(crate) mod read;
 pub(crate) mod receive;
 pub mod texts;
+pub mod title;
 
 use std::fmt;
 use std::time::Duration;
@@ -57,14 +58,106 @@ pub struct Sums {
     pub unconfirmed: u64,
     /// The members with funds, in the export's order.
     pub members: Vec<MemberRow>,
-    /// The members with nothing, in the export's order (folded).
+    /// The members with nothing, in the export's order.
     pub empty: Vec<MemberRow>,
-    /// "Show members with no funds (<n>)", when there are any.
+    /// The rows with funds: one per refuge and epoch (D24-E38), in the export's
+    /// order of its first member.
+    pub rows: Vec<TitleRow>,
+    /// The rows with nothing, in the same order (folded).
+    pub empty_rows: Vec<TitleRow>,
+    /// "Show epochs with no funds (<n>)", when there are any.
     pub fold: Option<String>,
     /// The `getbalances` check line, when the difference is not 0.
     pub core_line: Option<String>,
     /// "Read from Bitcoin Core at <hh:mm>, block <blocks>. …".
     pub read_line: String,
+}
+
+/// One Balance row (D24-E38): a refuge and epoch with its title line, the labels
+/// of its members and the sums of its members.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleRow {
+    /// The title line as shown; empty for a member whose label names no
+    /// refuge and epoch (its label is then the row's only line).
+    pub title: String,
+    /// The title line as spoken.
+    pub spoken: String,
+    /// The labels of its members with funds, in order; an empty row's first
+    /// member's label.
+    pub labels: Vec<String>,
+    /// Its members' outputs with 1 confirmation or more, in satoshis.
+    pub confirmed: u64,
+    /// Its members' outputs with 0 confirmations, in satoshis.
+    pub unconfirmed: u64,
+}
+
+impl TitleRow {
+    /// [`Self::confirmed`] with 8 decimals and "sBTC".
+    pub fn confirmed_text(&self) -> String {
+        sbtc(self.confirmed)
+    }
+
+    /// [`Self::unconfirmed`] with 8 decimals and "sBTC".
+    pub fn unconfirmed_text(&self) -> String {
+        sbtc(self.unconfirmed)
+    }
+}
+
+/// The rows of `members` (D24-E38): members of one refuge and epoch share a
+/// row; a member whose label names no refuge and epoch has a row of its own.
+fn title_rows(members: &[MemberRow], refuges: &[String]) -> (Vec<TitleRow>, Vec<TitleRow>) {
+    struct Group<'a> {
+        key: Option<(usize, u64)>,
+        title: String,
+        spoken: String,
+        members: Vec<&'a MemberRow>,
+    }
+    let mut groups: Vec<Group<'_>> = Vec::new();
+    for m in members {
+        let titled = title::title_of(refuges, &m.label);
+        let key = titled
+            .as_ref()
+            .and_then(|_| Some((title::shape_of(&m.label)?, title::member_of(&m.label)?.0)));
+        match groups.iter_mut().find(|g| key.is_some() && g.key == key) {
+            Some(g) => g.members.push(m),
+            None => {
+                let (title, spoken) = titled.unwrap_or_default();
+                groups.push(Group {
+                    key,
+                    title,
+                    spoken,
+                    members: vec![m],
+                });
+            }
+        }
+    }
+    let funded = |m: &&&MemberRow| m.confirmed > 0 || m.unconfirmed > 0;
+    groups
+        .into_iter()
+        .map(|g| {
+            let mut labels: Vec<String> = g
+                .members
+                .iter()
+                .filter(funded)
+                .map(|m| m.label.clone())
+                .collect();
+            if labels.is_empty() {
+                labels = g
+                    .members
+                    .first()
+                    .map(|m| m.label.clone())
+                    .into_iter()
+                    .collect();
+            }
+            TitleRow {
+                title: g.title,
+                spoken: g.spoken,
+                labels,
+                confirmed: g.members.iter().map(|m| m.confirmed).sum(),
+                unconfirmed: g.members.iter().map(|m| m.unconfirmed).sum(),
+            }
+        })
+        .partition(|r| r.confirmed > 0 || r.unconfirmed > 0)
 }
 
 /// What Balance shows.
@@ -176,12 +269,15 @@ fn sums_of(c: &read::Counted, at: ClockTime) -> Sums {
         .iter()
         .cloned()
         .partition(|m| m.confirmed > 0 || m.unconfirmed > 0);
+    let (rows, empty_rows) = title_rows(&c.members, &c.refuges);
     Sums {
         confirmed,
         unconfirmed,
-        fold: (!empty.is_empty()).then(|| fold_label(empty.len())),
+        fold: (!empty_rows.is_empty()).then(|| fold_label(empty_rows.len())),
         members,
         empty,
+        rows,
+        empty_rows,
         core_line: (c.difference != 0).then(|| core_line(&amount::signed(c.difference))),
         read_line: read_line(at, c.blocks),
     }
@@ -305,6 +401,7 @@ impl BalanceModel {
             ticket,
             wallet: kept.wallet,
             descriptors: kept.descriptors,
+            refuges: kept.refuges,
             stamp,
         })
     }

@@ -3000,8 +3000,9 @@ fn step1_preset_cards() {
         preset_card("3of5-2heirs", no).unwrap().spoken,
         "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any \
          time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block \
-         1,260,000\nHeir 1's wait starts again with each deposit: the key holders must move \
-         each deposit within 409 days, or heir 1 can spend it."
+         1,260,000\nHeir 1's wait starts again with each deposit: the key holders must \
+         refresh each deposit within 409 days (send it to a new address of this Refugium), or \
+         heir 1 can spend it."
     );
 }
 
