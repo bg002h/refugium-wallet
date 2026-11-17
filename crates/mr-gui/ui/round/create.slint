@@ -1642,14 +1642,15 @@ component CommandRow inherits HorizontalLayout {
     }
 }
 
-// A seed's make section pieces (S5-6): texts and command lines in order.
-component Pieces inherits VerticalLayout {
-    in property <[CrPiece]> pieces;
-    spacing: 8px;
-    for p in root.pieces: VerticalLayout {
-        if !p.command: Body { text: p.text; }
-        if p.command: CommandRow { text: p.text; spoken: p.spoken; }
-    }
+// One of a seed's make section pieces (S5-6): a text or a command line.
+// Repeated by its parent layout, never wrapped in a component of its own:
+// Slint 1.18.1 measures a component cell's `for` instances at their one-line
+// width, so a wrapped text in them counted as one line and the next heading
+// was drawn over it.
+component Piece inherits VerticalLayout {
+    in property <CrPiece> piece;
+    if !root.piece.command: Body { text: root.piece.text; }
+    if root.piece.command: CommandRow { text: root.piece.text; spoken: root.piece.spoken; }
 }
 
 // One seed block (S4-7): its title, "Letter" with the pills A to P (the
@@ -1717,11 +1718,17 @@ component Step3 inherits VerticalLayout {
         if CreateBridge.bmo: VerticalLayout {
             spacing: 12px;
             Body { text: CreateBridge.make-lead; }
-            Pieces { pieces: CreateBridge.make-program; }
+            VerticalLayout {
+                spacing: 8px;
+                for p in CreateBridge.make-program: Piece { piece: p; }
+            }
             for ms in CreateBridge.make-seeds: VerticalLayout {
                 spacing: 8px;
                 RowTitle { text: ms.heading; }
-                Pieces { pieces: ms.pieces; }
+                VerticalLayout {
+                    spacing: 8px;
+                    for p in ms.pieces: Piece { piece: p; }
+                }
             }
         }
         if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[3]; }
@@ -2508,8 +2515,13 @@ export component CreateScreen inherits Rectangle {
                 page := RoundPage {
                     horizontal-stretch: 1;
                     vertical-stretch: 1;
-                    // Narrow: room to scroll a short step's first line to the top.
-                    content-height: root.narrow ? max(body.height, steps.y + self.height) : body.height;
+                    // To the step's end as laid out (`steps-end`), not only
+                    // `body`'s own height: Slint 1.18.1 measures a step's
+                    // `if` and `for` parts at their one-line width there, so
+                    // wrapped lines count as one and the page stopped short
+                    // of the step's last control. Narrow: room to scroll a
+                    // short step's first line to the top.
+                    content-height: max(body.height, steps.y + steps-end.y + steps.padding-bottom, root.narrow ? steps.y + self.height : 0px);
                     // Its own size, not the viewport's (as the stand-in wizard's
                     // page), so the content height can read where the step starts.
                     body := VerticalLayout {
@@ -2538,6 +2550,8 @@ export component CreateScreen inherits Rectangle {
                             if CreateBridge.step == 5 && !CreateBridge.bmo: Step5 { }
                             if CreateBridge.step == 5 && CreateBridge.bmo: Step4 { }
                             if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
+                            // Where the step ends as laid out.
+                            steps-end := Rectangle { height: 0px; }
                         }
                     }
                 }

@@ -2016,3 +2016,186 @@ fn unit_switch_empties_typed_decay_wait() {
         "STOP 8: the DecayWait field was editable while the Mint ran"
     );
 }
+
+// ---- Build my own step 4's "Other Refugium cards" tick on a normal window --
+
+const TICK_LABEL: &str = "No other mr1 or md1 card of mine is on these paths";
+
+/// Build my own at step 4 with one seed, on a 1440 px wide window `height`
+/// tall.
+fn step4_holder(height: f32) -> AppWindow {
+    let sc = script();
+    let app = open_bmo(&sc);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, height));
+    let _ = one_seed_state(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(4));
+    settle(&app);
+    app
+}
+
+/// The wheel brings the tick fully above the action bar on a 1440 x 900 and
+/// a 1440 x 700 window; a click there ticks it and Space unticks it.
+#[test]
+fn bmo_step4_tick_reachable_normal_window() {
+    for h in [900.0f32, 700.0] {
+        let app = step4_holder(h);
+        let w = app.window();
+        let at = slint::LogicalPosition::new(800.0, h / 2.0);
+        let mut found = None;
+        for _ in 0..60 {
+            if let Some(t) = by_role(&app, TICK_LABEL, AccessibleRole::Checkbox).first() {
+                let (p, s) = (t.absolute_position(), t.size());
+                let bar = by_label(&app, "Back to Refuges").absolute_position().y;
+                if p.y >= 0.0 && p.y + s.height <= bar {
+                    found = Some((p, s));
+                    break;
+                }
+            }
+            w.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                position: at,
+                delta_x: 0.0,
+                delta_y: -200.0,
+            });
+        }
+        let (p, s) =
+            found.unwrap_or_else(|| panic!("tick never scrolled into view at window height {h}"));
+        let b = app.global::<CreateBridge>();
+        assert!(!b.get_sibling());
+        let c = slint::LogicalPosition::new(p.x + 11.0, p.y + s.height / 2.0);
+        let button = slint::platform::PointerEventButton::Left;
+        w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
+            position: c,
+            button,
+        });
+        w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
+            position: c,
+            button,
+        });
+        assert!(
+            b.get_sibling(),
+            "a click did not tick it at window height {h}"
+        );
+        common::press(w, " ");
+        assert!(
+            !b.get_sibling(),
+            "Space did not untick it at window height {h}"
+        );
+    }
+}
+
+/// By keyboard only: Tab until the tick holds the focus (Slint scrolls a
+/// focused control into the page), its ring lies above the action bar, and
+/// Space ticks it; 1440 x 900 and 1440 x 700.
+#[test]
+fn bmo_step4_tick_by_keyboard_normal_window() {
+    for h in [900.0f32, 700.0] {
+        let app = step4_holder(h);
+        let b = app.global::<CreateBridge>();
+        assert!(!b.get_sibling());
+        let mut reached = false;
+        for _ in 0..400 {
+            common::tab(app.window());
+            let Some(t) = by_role(&app, TICK_LABEL, AccessibleRole::Checkbox)
+                .into_iter()
+                .next()
+            else {
+                continue;
+            };
+            let (p, s) = (t.absolute_position(), t.size());
+            let ringed = common::focus_rings(&app).into_iter().any(|(x, y, w, rh)| {
+                x <= p.x && y <= p.y && p.x + s.width <= x + w && p.y + s.height <= y + rh
+            });
+            if ringed {
+                let bar = by_label(&app, "Back to Refuges").absolute_position().y;
+                assert!(
+                    p.y >= 0.0 && p.y + s.height <= bar,
+                    "the focused tick at y={} is not above the bar ({bar}) at {h}",
+                    p.y
+                );
+                reached = true;
+                break;
+            }
+        }
+        assert!(reached, "Tab never focused the tick at window height {h}");
+        common::press(app.window(), " ");
+        assert!(
+            b.get_sibling(),
+            "Space did not tick it at window height {h}"
+        );
+    }
+}
+
+/// No two texts of Build my own's step 4 are drawn over each other (the
+/// make section's lines ran under the next title).
+#[test]
+fn bmo_step4_texts_do_not_overlap() {
+    let app = step4_holder(40000.0);
+    let texts: Vec<common::Node> = common::dump(&app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Text && n.x > 290.0 && n.w > 0.0 && n.h > 0.0)
+        .collect();
+    let mut over = Vec::new();
+    for (i, a) in texts.iter().enumerate() {
+        for b in &texts[i + 1..] {
+            let across = a.x < b.x + b.w && b.x < a.x + a.w;
+            let down = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+            if across && down > 0.5 {
+                over.push(format!(
+                    "{:?} y={}..{} over {:?} y={}..{}",
+                    a.label,
+                    a.y,
+                    a.y + a.h,
+                    b.label,
+                    b.y,
+                    b.y + b.h
+                ));
+            }
+        }
+    }
+    assert!(over.is_empty(), "texts drawn over each other: {over:#?}");
+}
+
+/// Every step of Build my own, at 1440 x 900 and 1440 x 700: the wheel
+/// brings the step's last control inside the page.
+#[test]
+fn bmo_every_step_last_control_reachable() {
+    let hs = [900.0f32, 700.0];
+    let mut errs = Vec::new();
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    errs.extend(common::last_control_errors(&app, "step 1", &hs));
+    let _ = one_seed_state(&app);
+    for n in [2, 3, 4] {
+        assert!(b.invoke_open_step(n));
+        settle(&app);
+        errs.extend(common::last_control_errors(&app, &format!("step {n}"), &hs));
+    }
+    if !b.get_step3_details_open() {
+        b.invoke_toggle_details("step3".into());
+        settle(&app);
+    }
+    errs.extend(common::last_control_errors(
+        &app,
+        "step 4, Show details open",
+        &hs,
+    ));
+    let sc2 = script();
+    let app2 = open_bmo(&sc2);
+    bmo_ready_at_step5(&app2);
+    errs.extend(common::last_control_errors(&app2, "step 5", &hs));
+    let b2 = app2.global::<CreateBridge>();
+    b2.invoke_mint();
+    settle(&app2);
+    assert!(b2.get_minted(), "not Minted: {}", b2.get_job_text());
+    if let Some(n) = by_role(&app2, "Not now", AccessibleRole::Button).first() {
+        n.invoke_accessible_default_action();
+        settle(&app2);
+    }
+    errs.extend(common::last_control_errors(&app2, "step 5 Minted", &hs));
+    assert!(b2.invoke_open_step(6));
+    settle(&app2);
+    errs.extend(common::last_control_errors(&app2, "step 6 Minted", &hs));
+    assert!(errs.is_empty(), "{errs:#?}");
+}

@@ -477,3 +477,87 @@ pub fn role_index(role: &str) -> i32 {
         other => panic!("not a role word: {other:?}"),
     }
 }
+
+/// The lowest control on the visible round page (learned on a 1440 x 40000
+/// window) after the wheel scrolls the page to its end on a 1440 px wide
+/// window of each of `heights`: one line per height where that control is
+/// not fully inside the page (above the action bar). Leaves the window at
+/// 1440 x 40000.
+pub fn last_control_errors<T: slint::ComponentHandle>(
+    app: &T,
+    what: &str,
+    heights: &[f32],
+) -> Vec<String> {
+    let page = |app: &T| -> Option<(f32, f32, f32, f32)> {
+        ElementHandle::find_by_element_type_name(app, "RoundPage")
+            .map(|e| {
+                let (p, s) = (e.absolute_position(), e.size());
+                (p.x, p.y, s.width, s.height)
+            })
+            .max_by(|a, b| (a.2 * a.3).total_cmp(&(b.2 * b.3)))
+    };
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let Some((px, py, pw, ph)) = page(app) else {
+        return vec![format!("{what}: no round page")];
+    };
+    let mid = |n: &Node, x: f32, w: f32| n.x + n.w / 2.0 >= x && n.x + n.w / 2.0 <= x + w;
+    let tall: Vec<Node> = dump(app)
+        .into_iter()
+        .filter(|n| {
+            INTERACTIVE.contains(&n.role) && mid(n, px, pw) && n.y >= py && n.y + n.h <= py + ph
+        })
+        .collect();
+    let Some(last) = tall
+        .iter()
+        .max_by(|a, b| (a.y + a.h).total_cmp(&(b.y + b.h)))
+        .cloned()
+    else {
+        return vec![format!("{what}: no control on the page")];
+    };
+    let nth = tall
+        .iter()
+        .filter(|n| n.label == last.label && n.role == last.role)
+        .count();
+    let mut errs = Vec::new();
+    for &h in heights {
+        app.window().set_size(slint::LogicalSize::new(1440.0, h));
+        let Some((qx, qy, qw, qh)) = page(app) else {
+            errs.push(format!("{what} at 1440x{h}: no round page"));
+            continue;
+        };
+        let at = slint::LogicalPosition::new(qx + qw / 2.0, qy + qh / 2.0);
+        for _ in 0..150 {
+            app.window().dispatch_event(WindowEvent::PointerScrolled {
+                position: at,
+                delta_x: 0.0,
+                delta_y: -200.0,
+            });
+        }
+        let shown: Vec<Node> = dump(app)
+            .into_iter()
+            .filter(|n| n.role == last.role && n.label == last.label && mid(n, qx, qw))
+            .collect();
+        let inside = shown
+            .get(nth - 1)
+            .is_some_and(|n| n.y >= qy - 0.5 && n.y + n.h <= qy + qh + 0.5);
+        if !inside {
+            errs.push(format!(
+                "{what} at 1440x{h}: the last control {:?} {:?} is not inside the page ({qy}..{})",
+                last.role,
+                last.label,
+                qy + qh
+            ));
+        }
+        for _ in 0..150 {
+            app.window().dispatch_event(WindowEvent::PointerScrolled {
+                position: at,
+                delta_x: 0.0,
+                delta_y: 200.0,
+            });
+        }
+    }
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    errs
+}

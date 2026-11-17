@@ -233,19 +233,18 @@ export component StepHead inherits VerticalLayout {
     padding-bottom: 26px;
     StepKicker { text: root.kicker; spoken: root.kicker-spoken; }
     PageTitle { text: root.title; }
-    // The intro in a plain rectangle that takes the width it is given: a
-    // layout's width limit is the least of its children's (Slint 1.18.1
-    // `box_layout_info_ortho`), so the intro's 680 px in the head's own
-    // layout would narrow the whole page.
-    if root.intro != "": Rectangle {
-        min-height: intro-row.preferred-height;
-        intro-row := VerticalLayout {
-            x: 0px;
-            y: 0px;
-            width: parent.width;
-            height: parent.height;
-            PageIntro { text: root.intro; }
-        }
+    // The intro in a row, a stretching filler after it: a layout's width
+    // limit is the least of its children's (Slint 1.18.1
+    // `box_layout_info_ortho`), so the intro's 680 px alone in the head's
+    // own layout would narrow the whole page. A row, not a rectangle: a
+    // rectangle has no height limit, so when a step's own layout found room
+    // it could not hand its parts (Slint 1.18.1 counts a step's `if` and
+    // `for` parts at their one-line width there) the rectangle took it as
+    // blank under the intro and pushed the step's last control past the
+    // step's end (74 px on Build my own's step 4 at 1440 px wide).
+    if root.intro != "": HorizontalLayout {
+        PageIntro { text: root.intro; }
+        Rectangle { horizontal-stretch: 1; }
     }
 }
 
