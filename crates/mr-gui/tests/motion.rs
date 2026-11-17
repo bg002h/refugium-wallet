@@ -28,16 +28,18 @@ const fn hex(rgb: u32) -> Rgba {
     [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255]
 }
 
-/// `button-hover`, `nav-hover`, `nav-active`, `frost`, `frost-hover`,
-/// `ice-light`, `amber`, `amber-pale`, `panel`, `panel-raised`, `ice`.
-const BUTTON_HOVER: Rgba = hex(0x0E1E36);
+/// `button-hover`, `button-pressed`, `nav-hover`, `frost`, `frost-hover`,
+/// `frost-pressed`, `amber`, `amber-hover`, `amber-pressed`, `panel`,
+/// `panel-raised`, `ice` (walk M1a ruling, set C).
+const BUTTON_HOVER: Rgba = hex(0x1C3459);
+const BUTTON_PRESSED: Rgba = hex(0x2C5288);
 const NAV_HOVER: Rgba = hex(0x0B1A31);
-const NAV_ACTIVE: Rgba = hex(0x102442);
 const FROST: Rgba = hex(0xCFE9FF);
-const FROST_HOVER: Rgba = hex(0xE2F2FF);
-const ICE_LIGHT: Rgba = hex(0x9DD3FF);
+const FROST_HOVER: Rgba = hex(0xFFFFFF);
+const FROST_PRESSED: Rgba = hex(0x6FB0E8);
 const AMBER: Rgba = hex(0xF2B35B);
-const AMBER_PALE: Rgba = hex(0xFFD9A0);
+const AMBER_HOVER: Rgba = hex(0xFAD08E);
+const AMBER_PRESSED: Rgba = hex(0xD17F1A);
 const PANEL: Rgba = hex(0x0B1628);
 const PANEL_RAISED: Rgba = hex(0x12284A);
 const ICE: Rgba = hex(0x7CC4FF);
@@ -150,6 +152,9 @@ const HOVER_SITES: &[(&str, Rgba, Rgba)] = &[
     ("Wiz frost", FROST, FROST_HOVER),
     ("Dash plain", CLEAR, BUTTON_HOVER),
     ("Dash frost", FROST, FROST_HOVER),
+    ("Ice amber", AMBER, AMBER_HOVER),
+    ("Wiz amber", AMBER, AMBER_HOVER),
+    ("Dash amber", AMBER, AMBER_HOVER),
     ("Quiet", CLEAR, BUTTON_HOVER),
     ("Nav", CLEAR, NAV_HOVER),
     ("Mode", CLEAR, BUTTON_HOVER),
@@ -203,16 +208,16 @@ fn m2_hover_blends_ground_in_120ms() {
 
 // (label, ground while hovered, pressed shade): M1.
 const PRESS_SITES: &[(&str, Rgba, Rgba)] = &[
-    ("Ice plain", BUTTON_HOVER, NAV_ACTIVE),
-    ("Ice frost", FROST_HOVER, ICE_LIGHT),
-    ("Ice amber", AMBER, AMBER_PALE),
-    ("Wiz plain", BUTTON_HOVER, NAV_ACTIVE),
-    ("Wiz frost", FROST_HOVER, ICE_LIGHT),
-    ("Wiz amber", AMBER, AMBER_PALE),
-    ("Dash plain", BUTTON_HOVER, NAV_ACTIVE),
-    ("Dash frost", FROST_HOVER, ICE_LIGHT),
-    ("Dash amber", AMBER, AMBER_PALE),
-    ("Quiet", BUTTON_HOVER, NAV_ACTIVE),
+    ("Ice plain", BUTTON_HOVER, BUTTON_PRESSED),
+    ("Ice frost", FROST_HOVER, FROST_PRESSED),
+    ("Ice amber", AMBER_HOVER, AMBER_PRESSED),
+    ("Wiz plain", BUTTON_HOVER, BUTTON_PRESSED),
+    ("Wiz frost", FROST_HOVER, FROST_PRESSED),
+    ("Wiz amber", AMBER_HOVER, AMBER_PRESSED),
+    ("Dash plain", BUTTON_HOVER, BUTTON_PRESSED),
+    ("Dash frost", FROST_HOVER, FROST_PRESSED),
+    ("Dash amber", AMBER_HOVER, AMBER_PRESSED),
+    ("Quiet", BUTTON_HOVER, BUTTON_PRESSED),
 ];
 
 #[test]
