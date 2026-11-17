@@ -2199,3 +2199,44 @@ fn bmo_every_step_last_control_reachable() {
     errs.extend(common::last_control_errors(&app2, "step 6 Minted", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
 }
+
+/// No two texts of Build my own's steps 2 to 4 are drawn over each other on
+/// a narrow window (360 px is the supported minimum; 959 is the last narrow
+/// width): the step head's intro wraps to several lines there.
+#[test]
+fn bmo_steps_texts_do_not_overlap_narrow() {
+    let mut over = Vec::new();
+    for w in [360.0f32, 600.0, 959.0] {
+        let sc = script();
+        let app = open_bmo(&sc);
+        let _ = one_seed_state(&app);
+        for step in [2, 3, 4] {
+            assert!(app.global::<CreateBridge>().invoke_open_step(step));
+            settle(&app);
+            app.window().set_size(slint::LogicalSize::new(w, 40000.0));
+            settle(&app);
+            let texts: Vec<common::Node> = common::dump(&app)
+                .into_iter()
+                .filter(|n| n.role == AccessibleRole::Text && n.w > 0.0 && n.h > 0.0)
+                .collect();
+            for (i, a) in texts.iter().enumerate() {
+                for b in &texts[i + 1..] {
+                    let across = a.x < b.x + b.w && b.x < a.x + a.w;
+                    let down = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+                    if across && down > 0.5 {
+                        over.push(format!(
+                            "{w} px, step {step}: {:?} y={}..{} over {:?} y={}..{}",
+                            a.label,
+                            a.y,
+                            a.y + a.h,
+                            b.label,
+                            b.y,
+                            b.y + b.h
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(over.is_empty(), "texts drawn over each other: {over:#?}");
+}

@@ -242,8 +242,12 @@ export component StepHead inherits VerticalLayout {
     // `for` parts at their one-line width there) the rectangle took it as
     // blank under the intro and pushed the step's last control past the
     // step's end (74 px on Build my own's step 4 at 1440 px wide).
+    // The row's min-height is the intro's own preferred height, so a
+    // wrapped intro keeps its lines on a narrow window instead of being
+    // overdrawn by what follows.
     if root.intro != "": HorizontalLayout {
-        PageIntro { text: root.intro; }
+        min-height: intro-text.preferred-height;
+        intro-text := PageIntro { text: root.intro; }
         Rectangle { horizontal-stretch: 1; }
     }
 }
