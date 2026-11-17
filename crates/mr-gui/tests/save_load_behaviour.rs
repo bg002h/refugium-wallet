@@ -2270,7 +2270,7 @@ fn sl1_close_and_open() {
     assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
     press(&app, "Go back");
     // Create has input, no file: T33 with Save, Close without saving, Go back; Save is the default.
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     press(&app, "Open saved work");
@@ -2285,7 +2285,7 @@ fn sl1_close_and_open() {
     // Go back: nothing changes, the work is still there.
     press_id(&app, OQ_BACK);
     assert!(!has_label(&app, T33_TEXT) && !has_field(&app, "Open from"));
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "the work went");
     // Close without saving: the work ends and the Open dialog shows.
     press(&app, "Back to start");
@@ -2294,7 +2294,7 @@ fn sl1_close_and_open() {
     assert!(has_field(&app, "Open from"), "no Open dialog");
     assert!(!has_label(&app, T33_TEXT));
     press(&app, "Go back");
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     assert_eq!(
         app.global::<CreateBridge>().get_step(),
         1,
@@ -2343,7 +2343,7 @@ fn sl3_close_and_open_open_item() {
     // Go back ends nothing: Create a setup shows that draft with Close beside Save.
     press_id(&app, OQS_BACK);
     assert!(lock_held(&dir, &path));
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "not that draft");
     // No item open and no input: the list, no question.
     press_id(&app, "StartFlowHeader::header-close");
@@ -2397,7 +2397,7 @@ fn co_save_fails() {
     assert!(has_label(&app, T33_TEXT), "no T33 after a failed save");
     assert!(
         b.get_open_question_message()
-            .starts_with("Refugium could not write "),
+            .starts_with("Refugium Wallet could not write "),
         "no failure text"
     );
     assert!(
@@ -2512,7 +2512,7 @@ fn g1_close_question_save_fails() {
     assert!(
         app.global::<CreateBridge>()
             .get_close_message()
-            .starts_with("Refugium could not write ")
+            .starts_with("Refugium Wallet could not write ")
     );
     press_id(&app, CQ_SAVE);
     settle(&app);
@@ -2543,7 +2543,7 @@ fn g8_close_failure_asks_the_close_question() {
     assert!(
         app.global::<CreateBridge>()
             .get_close_message()
-            .starts_with("Refugium could not write ")
+            .starts_with("Refugium Wallet could not write ")
     );
     assert!(
         handles(&app, "StartFlowHeader::close-without-saving").is_empty(),
@@ -2557,7 +2557,7 @@ fn g8_close_failure_asks_the_close_question() {
     assert!(
         app.global::<SaveLoadBridge>()
             .get_save_line()
-            .starts_with("Refugium could not write ")
+            .starts_with("Refugium Wallet could not write ")
     );
     assert!(handles(&app, "StartFlowHeader::close-without-saving").is_empty());
     // Save again, with the folder writable: written, the window closes.
@@ -2597,7 +2597,7 @@ fn g2_probe_close_request_modal_keyboard() {
 fn g2_modal_keyboard_save_open_dialogs() {
     let (app, dir, _knobs) = create_work_on_start();
     // Save dialog (no file open): default Save.
-    press(&app, "Create a setup");
+    press(&app, "Create a Refugium");
     press_id(&app, "StartFlowHeader::header-save");
     assert_eq!(focus_label(&app).as_deref(), Some("Save"));
     assert_trapped(
