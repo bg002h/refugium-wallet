@@ -945,7 +945,7 @@ fn restore_every_step_last_control_reachable() {
     press(&app, "Check");
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 5 checked", &hs));
-    press(&app, "Watch this setup");
+    press(&app, "Watch this Refugium");
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     errs.extend(common::last_control_errors(&app, "step 6 wallet file", &hs));
     press(&app, "Create the wallet");
