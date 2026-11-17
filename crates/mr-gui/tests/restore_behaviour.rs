@@ -897,3 +897,59 @@ fn ratify_item_36_not_tied_warns_receive() {
     assert!(common::shows_line(&app, NOT_TIED), "{}", b.get_s5_text());
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
 }
+
+/// Every step of Restore, empty, filled, checked and watching, at 1440 x 900
+/// and 1440 x 700: the wheel brings the step's last control inside the page.
+#[test]
+fn restore_every_step_last_control_reachable() {
+    let hs = [900.0f32, 700.0];
+    let mut errs = Vec::new();
+    let sc = script();
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(
+            (0..DESCRIPTORS)
+                .map(|_| json!({ "success": true }))
+                .collect(),
+        ),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    for n in 1..=6 {
+        assert!(b.invoke_open_step(n), "step {n} does not open");
+        settle(&app);
+        errs.extend(common::last_control_errors(&app, &format!("step {n}"), &hs));
+    }
+    fill_restore_set(&b);
+    for n in 2..=4 {
+        assert!(b.invoke_open_step(n));
+        settle(&app);
+        errs.extend(common::last_control_errors(
+            &app,
+            &format!("step {n} filled"),
+            &hs,
+        ));
+    }
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 5 checked", &hs));
+    press(&app, "Watch this Refugium");
+    settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
+    errs.extend(common::last_control_errors(&app, "step 6 wallet file", &hs));
+    press(&app, "Create the wallet");
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 6 Watching", &hs));
+    assert!(errs.is_empty(), "{errs:#?}");
+}

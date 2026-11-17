@@ -3436,3 +3436,52 @@ fn preset_name_fields_follow_their_rows() {
         model_names(&b)
     );
 }
+
+/// Every step of the guided Create (UI §8.3's example), at 1440 x 900 and
+/// 1440 x 700: the wheel brings the step's last control inside the page.
+#[test]
+fn create_every_step_last_control_reachable() {
+    let hs = [900.0f32, 700.0];
+    let mut errs = Vec::new();
+    let sc = script();
+    let app = open_create(&sc);
+    errs.extend(common::last_control_errors(&app, "step 1", &hs));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 2", &hs));
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 3", &hs));
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 3 with keys", &hs));
+    if !b.get_step3_details_open() {
+        b.invoke_toggle_details("step3".into());
+        settle(&app);
+    }
+    errs.extend(common::last_control_errors(
+        &app,
+        "step 3, Show details open",
+        &hs,
+    ));
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 4", &hs));
+    by_role(&app, AccessibleRole::Button, "Mint")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    if let Some(n) = by_role(&app, AccessibleRole::Button, "Not now") {
+        n.invoke_accessible_default_action();
+        settle(&app);
+    }
+    errs.extend(common::last_control_errors(&app, "step 4 Minted", &hs));
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
+    assert!(errs.is_empty(), "{errs:#?}");
+}
