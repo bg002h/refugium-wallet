@@ -2416,6 +2416,22 @@ fn co_save_fails() {
 }
 
 #[test]
+fn co_minted_card_asks_t34() {
+    // Create input and a Minted card, no file: T34 (and Save is still the default).
+    let dir = root("co_t34");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    press(&app, "Not now");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    assert!(has_label(&app, T34_TEXT), "no T34");
+    assert!(ring_on_id(&app, OQ_SAVE), "Save is not the default");
+    press_id(&app, OQ_BACK);
+    assert!(!has_field(&app, "Open from"));
+}
+
+#[test]
 fn co_cancel_open_dialog() {
     let (app, dir, path, _knobs) = saved_window("co_cancel", true);
     press(&app, "Back to start");

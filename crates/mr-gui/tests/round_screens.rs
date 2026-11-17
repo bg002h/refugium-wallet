@@ -1069,7 +1069,7 @@ fn key_of(n: &Node) -> String {
 fn round_screens_keyboard() {
     let mut failures = Vec::new();
     tour(|name, app| {
-        let mut all: BTreeSet<String> = stops(app).iter().map(key_of).collect();
+        let all: BTreeSet<String> = stops(app).iter().map(key_of).collect();
         if name.contains("dialog") || name.contains("close question") {
             // A modal holds the keyboard (SL-E36): Tab goes round its own controls only, the
             // default button first, and never reaches the page under it.

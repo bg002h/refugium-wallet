@@ -1102,11 +1102,11 @@ fn ask_after_failed_close(app: &AppWindow, c: &Shared) {
         let text = with_restore(&ctl.save.restore, |r| {
             close_question_with(&ctl.model, r, &ctl.save.session)
         });
-        text.map(|text| {
+        if text.is_some() {
             ctl.close_asking = true;
             ctl.save.question_message = failure_text(&mut ctl.save.session);
-            text
-        })
+        }
+        text
     };
     if let Some(text) = asked {
         app.global::<CreateBridge>().set_close_question(text.into());
