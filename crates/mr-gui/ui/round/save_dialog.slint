@@ -274,7 +274,7 @@ export component SlOpenDialog inherits Modal {
 
 // The list (SL-9), over the start screen.
 export component SlItemList inherits Modal {
-    init => { list-go-back.focus(); }
+    init => { SaveLoadBridge.list-focus-tick += 1; }
     focus-first => { SaveLoadBridge.list-focus-tick += 1; }
     focus-last => { list-go-back.focus(); }
     cancel => { SaveLoadBridge.list-go-back(); }

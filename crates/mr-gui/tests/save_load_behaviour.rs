@@ -2769,3 +2769,48 @@ fn fold_a_open_another_file_from_list() {
     assert!(!has_field(&app, "Open from"));
     assert!(!app.global::<SaveLoadBridge>().get_file_open());
 }
+
+#[test]
+fn fold_d_list_default_and_tab_order() {
+    // SL-9 (coordinator ruling): the list shows with the focus on the first row's "Open";
+    // Tab goes Open, Delete (each row), "Open another file", "Go back", then wraps.
+    let dir = root("fold_d_list");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<SaveLoadBridge>().get_list_open());
+    assert_eq!(focus_label(&app).as_deref(), Some("Open"));
+    let first_y = common::dump(&app)
+        .into_iter()
+        .filter(|n| n.label == "Open")
+        .map(|n| n.y)
+        .fold(f32::MAX, f32::min);
+    let ring_y = common::focus_rings(&app).first().expect("a focus ring").1;
+    assert!(
+        (ring_y - first_y).abs() < 20.0,
+        "focus is not on the first row's Open"
+    );
+    let mut seen = Vec::new();
+    for _ in 0..7 {
+        common::press(app.window(), slint::platform::Key::Tab);
+        seen.push(focus_label(&app).unwrap_or_default());
+    }
+    assert_eq!(
+        seen,
+        [
+            "Delete",
+            "Open",
+            "Delete",
+            "Open another file",
+            "Go back",
+            "Open",
+            "Delete"
+        ]
+    );
+    // Enter on the first row's Open opens the most recent item.
+    press_id(&app, "SlItemList::list-go-back");
+    open_saved_work(&app, &path);
+    common::press(app.window(), slint::platform::Key::Return);
+    assert!(!app.global::<SaveLoadBridge>().get_list_open());
+}
