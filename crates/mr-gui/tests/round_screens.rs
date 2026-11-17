@@ -867,7 +867,15 @@ fn round_screens_contrast() {
     let on_frost_only = ["ground"];
     // Fills that are controls (3:1 against the grounds they sit on); the
     // network band is a label, its text checked above.
-    let control_fills = ["frost", "frost-hover", "frost-pressed", "amber", "amber-hover", "amber-pressed", "ice"];
+    let control_fills = [
+        "frost",
+        "frost-hover",
+        "frost-pressed",
+        "amber",
+        "amber-hover",
+        "amber-pressed",
+        "ice",
+    ];
     // Lines that only separate (UI §5.1: not a control and not text).
     let separators = ["line", "line-soft"];
     // Decorations: step 1's 8 px heir dots ("decorative, the text carries
