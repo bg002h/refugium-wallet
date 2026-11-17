@@ -864,12 +864,8 @@ fn continue_open(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         ctl.save.opening = false;
-        // A due save that failed: its text shows in the question's message line.
-        ctl.save.question_message = if ctl.save.session.save_failed() {
-            failure_text(&mut ctl.save.session)
-        } else {
-            String::new()
-        };
+        // A due save that failed (T20 included): its text shows in the question's message line.
+        ctl.save.question_message = failure_text(&mut ctl.save.session);
     }
     show_open(app, c);
 }
@@ -1097,12 +1093,8 @@ fn finish_close(app: &AppWindow, c: &Shared) -> CloseRequestResponse {
             {
                 let mut ctl = c.borrow_mut();
                 ctl.close_asking = true;
-                // A due save that failed: its text shows in the question's message line.
-                ctl.save.question_message = if ctl.save.session.save_failed() {
-                    failure_text(&mut ctl.save.session)
-                } else {
-                    String::new()
-                };
+                // A due save that failed (T20 included): its text shows in the question's message line.
+                ctl.save.question_message = failure_text(&mut ctl.save.session);
                 // The close-and-open question goes: the close question asks (SL-5).
                 ctl.save.session.open_question_back();
             }

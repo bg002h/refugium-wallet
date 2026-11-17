@@ -2921,6 +2921,35 @@ fn s1_header_close_question_names_the_work() {
 }
 
 #[test]
+fn s1_t20_in_the_window_close_question() {
+    // SL-4: a due save that fails at the window's close, T20 included, asks T15 with the
+    // failure's text in the question's message line.
+    let (app, _dir, path, _k) = saved_window("s1_t20_wc", true);
+    rename(&app, "Ann1");
+    corrupt(&path);
+    request_close(&app);
+    settle(&app);
+    assert!(has_label(&app, texts::T15), "no T15");
+    let t20 = texts::fill(texts::T20, &[("file name", "work.dat")]);
+    assert_eq!(app.global::<CreateBridge>().get_close_message().as_str(), t20, "no T20 in the question");
+}
+
+#[test]
+fn s1_t20_in_the_open_question() {
+    // SL-5: Open saved work writes the due save first; when it fails with T20 the question's
+    // message line says so.
+    let (app, _dir, path, _k) = saved_window("s1_t20_oq", true);
+    rename(&app, "Ann1");
+    corrupt(&path);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    settle(&app);
+    assert!(has_label(&app, T33_TEXT), "no T33");
+    let t20 = texts::fill(texts::T20, &[("file name", "work.dat")]);
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_question_message().as_str(), t20, "no T20 in the question");
+}
+
+#[test]
 fn s1_t20_header_close_asks_nothing() {
     // SL-9 (T20): the Close's save found the file changed; the file is no longer open, Close
     // ends nothing and asks nothing; the save line's T20 says what to do.
