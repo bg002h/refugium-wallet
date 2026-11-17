@@ -606,7 +606,10 @@ fn assert_start_entrance(app: &AppWindow) {
     }
     ms(300 - 90);
     let end = start_steps(app.window());
-    assert!(end.iter().all(|o| (o - 1.0).abs() < 0.01), "at 300 ms {end:?}");
+    assert!(
+        end.iter().all(|o| (o - 1.0).abs() < 0.01),
+        "at 300 ms {end:?}"
+    );
 }
 
 #[test]
