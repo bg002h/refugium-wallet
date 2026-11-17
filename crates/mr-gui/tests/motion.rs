@@ -1,0 +1,443 @@
+//! mr-gui motion, first batch (design rules section E and F, moments M1-M5,
+//! M10 and M16; M6 is held, see the build report). Every row reads the value
+//! a holder sees, at the window's mock time: mid-flight it lies strictly
+//! between the two ends, at the duration it is the target. The controls are
+//! the real components, on the test-only `MotionHarness` window (the app's
+//! own windows where a row needs a screen).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::time::Duration;
+
+use common::{BoxItem, boxes, opacities, shadows};
+use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
+use mr_gui::ui::{
+    AppWindow, CrPreset, MotionHarness, NodeBridge, RoundBridge, RoundPartsWindow, SaveLoadBridge,
+};
+use slint::ComponentHandle;
+use slint::platform::{PointerEventButton, WindowEvent};
+
+type Rgba = [u8; 4];
+
+fn rgba(c: slint::Color) -> Rgba {
+    [c.red(), c.green(), c.blue(), c.alpha()]
+}
+
+const fn hex(rgb: u32) -> Rgba {
+    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255]
+}
+
+/// `button-hover`, `nav-hover`, `nav-active`, `frost`, `frost-hover`,
+/// `ice-light`, `amber`, `amber-pale`, `panel`, `panel-raised`, `ice`.
+const BUTTON_HOVER: Rgba = hex(0x0E1E36);
+const NAV_HOVER: Rgba = hex(0x0B1A31);
+const NAV_ACTIVE: Rgba = hex(0x102442);
+const FROST: Rgba = hex(0xCFE9FF);
+const FROST_HOVER: Rgba = hex(0xE2F2FF);
+const ICE_LIGHT: Rgba = hex(0x9DD3FF);
+const AMBER: Rgba = hex(0xF2B35B);
+const AMBER_PALE: Rgba = hex(0xFFD9A0);
+const PANEL: Rgba = hex(0x0B1628);
+const PANEL_RAISED: Rgba = hex(0x12284A);
+const ICE: Rgba = hex(0x7CC4FF);
+
+/// A colour that is the "nothing" end of a transition: alpha 0.
+const CLEAR: Rgba = [0, 0, 0, 0];
+
+fn ms(n: u64) {
+    mock_elapsed_time(Duration::from_millis(n));
+}
+
+fn near(a: Rgba, b: Rgba) -> bool {
+    if a[3] == 0 && b[3] == 0 {
+        return true;
+    }
+    a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= 1)
+}
+
+/// `c` is neither end and lies between them (an end of alpha 0 lends its
+/// colour channels from the other end).
+fn between(c: Rgba, a: Rgba, b: Rgba) -> bool {
+    let a_ = if a[3] == 0 { [b[0], b[1], b[2], 0] } else { a };
+    let b_ = if b[3] == 0 { [a[0], a[1], a[2], 0] } else { b };
+    !near(c, a) && !near(c, b) && (0..4).all(|i| {
+        let (lo, hi) = (a_[i].min(b_[i]), a_[i].max(b_[i]));
+        c[i] + 1 >= lo && c[i] <= hi.saturating_add(1)
+    })
+}
+
+fn harness() -> MotionHarness {
+    i_slint_backend_testing::init_no_event_loop();
+    let h = MotionHarness::new().unwrap();
+    h.window().set_size(slint::LogicalSize::new(700.0, 1500.0));
+    h.show().unwrap();
+    h
+}
+
+fn el(h: &impl ComponentHandle, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(h, label)
+        .next()
+        .unwrap_or_else(|| panic!("no element labelled {label:?}"))
+}
+
+fn centre(e: &ElementHandle) -> slint::LogicalPosition {
+    let p = e.absolute_position();
+    let s = e.size();
+    slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0)
+}
+
+fn pointer(h: &impl ComponentHandle, e: WindowEvent) {
+    h.window().dispatch_event(e);
+}
+
+fn away(h: &impl ComponentHandle) {
+    pointer(h, WindowEvent::PointerMoved { position: slint::LogicalPosition::new(690.0, 1495.0) });
+}
+
+fn down(h: &impl ComponentHandle, at: slint::LogicalPosition) {
+    pointer(h, WindowEvent::PointerMoved { position: at });
+    pointer(h, WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+}
+
+fn up(h: &impl ComponentHandle, at: slint::LogicalPosition) {
+    pointer(h, WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+}
+
+/// The ground of the element labelled `label`: the first drawn box of its
+/// own rectangle, in tree order (the control's own root).
+fn ground(h: &impl ComponentHandle, label: &str) -> Rgba {
+    let e = el(h, label);
+    let p = e.absolute_position();
+    let s = e.size();
+    let hit = |b: &BoxItem| {
+        (b.rect.0 - p.x).abs() < 0.6
+            && (b.rect.1 - p.y).abs() < 0.6
+            && (b.rect.2 - s.width).abs() < 0.6
+            && (b.rect.3 - s.height).abs() < 0.6
+    };
+    let b = boxes(h.window())
+        .into_iter()
+        .find(hit)
+        .unwrap_or_else(|| panic!("no box for {label:?}"));
+    rgba(b.background)
+}
+
+// (label, rest, hover): the sites of M2 whose ground changes on hover.
+const HOVER_SITES: &[(&str, Rgba, Rgba)] = &[
+    ("Ice plain", CLEAR, BUTTON_HOVER),
+    ("Ice frost", FROST, FROST_HOVER),
+    ("Wiz plain", CLEAR, BUTTON_HOVER),
+    ("Wiz frost", FROST, FROST_HOVER),
+    ("Dash plain", CLEAR, BUTTON_HOVER),
+    ("Dash frost", FROST, FROST_HOVER),
+    ("Quiet", CLEAR, BUTTON_HOVER),
+    ("Nav", CLEAR, NAV_HOVER),
+    ("Mode", CLEAR, BUTTON_HOVER),
+    ("Pill", PANEL, BUTTON_HOVER),
+    ("Setup", CLEAR, NAV_HOVER),
+    ("Step 1, Rail, reached", CLEAR, NAV_HOVER),
+];
+
+#[test]
+fn m2_hover_blends_ground_in_120ms() {
+    let h = harness();
+    for &(label, rest, hover) in HOVER_SITES {
+        let e = el(&h, label);
+        assert!(near(ground(&h, label), rest), "{label}: rest {:?}", ground(&h, label));
+        pointer(&h, WindowEvent::PointerMoved { position: centre(&e) });
+        ms(30);
+        let mid = ground(&h, label);
+        assert!(between(mid, rest, hover), "{label}: at 30 ms {mid:?}");
+        ms(100);
+        assert!(near(ground(&h, label), hover), "{label}: at 130 ms {:?}", ground(&h, label));
+        away(&h);
+        ms(30);
+        let mid = ground(&h, label);
+        assert!(between(mid, rest, hover), "{label}: leaving, at 30 ms {mid:?}");
+        ms(100);
+        assert!(near(ground(&h, label), rest), "{label}: left, at 130 ms {:?}", ground(&h, label));
+    }
+}
+
+// (label, ground while hovered, pressed shade): M1.
+const PRESS_SITES: &[(&str, Rgba, Rgba)] = &[
+    ("Ice plain", BUTTON_HOVER, NAV_ACTIVE),
+    ("Ice frost", FROST_HOVER, ICE_LIGHT),
+    ("Ice amber", AMBER, AMBER_PALE),
+    ("Wiz plain", BUTTON_HOVER, NAV_ACTIVE),
+    ("Wiz frost", FROST_HOVER, ICE_LIGHT),
+    ("Wiz amber", AMBER, AMBER_PALE),
+    ("Dash plain", BUTTON_HOVER, NAV_ACTIVE),
+    ("Dash frost", FROST_HOVER, ICE_LIGHT),
+    ("Dash amber", AMBER, AMBER_PALE),
+    ("Quiet", BUTTON_HOVER, NAV_ACTIVE),
+];
+
+#[test]
+fn m1_press_goes_to_the_pressed_shade_in_90ms_and_back_in_150ms() {
+    let h = harness();
+    for &(label, held, shade) in PRESS_SITES {
+        let e = el(&h, label);
+        let at = centre(&e);
+        pointer(&h, WindowEvent::PointerMoved { position: at });
+        ms(200);
+        assert!(near(ground(&h, label), held), "{label}: hovered {:?}", ground(&h, label));
+        down(&h, at);
+        ms(45);
+        let mid = ground(&h, label);
+        assert!(between(mid, held, shade), "{label}: pressing, at 45 ms {mid:?}");
+        ms(50);
+        assert!(near(ground(&h, label), shade), "{label}: pressed, at 95 ms {:?}", ground(&h, label));
+        up(&h, at);
+        ms(40);
+        let mid = ground(&h, label);
+        assert!(between(mid, shade, held), "{label}: releasing, at 40 ms {mid:?}");
+        ms(115);
+        assert!(near(ground(&h, label), held), "{label}: released, at 155 ms {:?}", ground(&h, label));
+        away(&h);
+        ms(200);
+    }
+}
+
+/// Guard (passes on the base too): a disabled button takes no press, so it
+/// shows no pressed shade.
+#[test]
+fn m1_disabled_button_shows_no_pressed_shade() {
+    let h = harness();
+    let e = el(&h, "Ice off");
+    let at = centre(&e);
+    let rest = ground(&h, "Ice off");
+    down(&h, at);
+    ms(200);
+    assert!(near(ground(&h, "Ice off"), rest), "{:?}", ground(&h, "Ice off"));
+    up(&h, at);
+}
+
+fn card(selected: bool) -> CrPreset {
+    CrPreset {
+        name: "owner-heir".into(),
+        title: "Shape card".into(),
+        blurb: "".into(),
+        lines: slint::ModelRc::default(),
+        heir_note: "".into(),
+        spoken: "".into(),
+        selected,
+    }
+}
+
+#[test]
+fn m10_shape_card_pick_blends_ground_border_and_glow_in_180ms() {
+    let h = harness();
+    h.set_card(card(false));
+    ms(500);
+    let shape = |h: &MotionHarness| {
+        let b = boxes(h.window())
+            .into_iter()
+            .find(|b| b.types.iter().any(|t| t == "ShapeCard"))
+            .expect("the ShapeCard's box");
+        let blur = shadows(h.window())
+            .into_iter()
+            .find(|s| s.types.iter().any(|t| t == "ShapeCard"))
+            .map(|s| (s.blur, rgba(s.color)));
+        (rgba(b.background), rgba(b.border_color), blur)
+    };
+    let (g0, b0, s0) = shape(&h);
+    assert!(near(g0, PANEL), "{g0:?}");
+    h.set_card(card(true));
+    ms(60);
+    let (g, b, s) = shape(&h);
+    assert!(between(g, PANEL, PANEL_RAISED), "ground at 60 ms {g:?}");
+    assert!(!near(b, b0) && !near(b, ICE), "border at 60 ms {b:?}");
+    let blur = s.map(|s| s.0).unwrap_or(28.0);
+    assert!(blur > 0.0 && blur < 28.0, "glow blur at 60 ms {blur} (was {s0:?})");
+    ms(130);
+    let (g, b, s) = shape(&h);
+    assert!(near(g, PANEL_RAISED), "ground at 190 ms {g:?}");
+    assert!(near(b, ICE), "border at 190 ms {b:?}");
+    assert_eq!(s.map(|s| s.0), Some(28.0));
+}
+
+/// The opacity of the one `Opacity` item whose box is `w` by `h` (a dot is
+/// 8 by 8), or 1 when the element has none (a constant 1).
+fn dot_opacity(win: &slint::Window, w: f32, h: f32) -> f32 {
+    let all: Vec<_> = opacities(win)
+        .into_iter()
+        .filter(|o| (o.rect.2 - w).abs() < 0.6 && (o.rect.3 - h).abs() < 0.6)
+        .collect();
+    assert!(all.len() <= 1, "{all:?}");
+    all.first().map_or(1.0, |o| o.opacity)
+}
+
+/// The pulse of M3 and M5: 1 to 0.45 and back, 900 ms each way, only while
+/// the work runs; at rest nothing loops.
+fn assert_pulse(win: &slint::Window, start: impl Fn(), stop: impl Fn(), what: &str) {
+    assert!((dot_opacity(win, 8.0, 8.0) - 1.0).abs() < 0.01, "{what}: idle");
+    start();
+    let _ = dot_opacity(win, 8.0, 8.0);
+    ms(450);
+    let o = dot_opacity(win, 8.0, 8.0);
+    assert!(o > 0.47 && o < 0.98, "{what}: at 450 ms {o}");
+    ms(450);
+    let o = dot_opacity(win, 8.0, 8.0);
+    assert!((o - 0.45).abs() < 0.02, "{what}: at 900 ms {o}");
+    ms(900);
+    let o = dot_opacity(win, 8.0, 8.0);
+    assert!((o - 1.0).abs() < 0.02, "{what}: back at 1800 ms {o}");
+    ms(450);
+    let o = dot_opacity(win, 8.0, 8.0);
+    assert!(o > 0.47 && o < 0.98, "{what}: looping, at 2250 ms {o}");
+    stop();
+    ms(2000);
+    let (a, b) = (dot_opacity(win, 8.0, 8.0), {
+        ms(500);
+        dot_opacity(win, 8.0, 8.0)
+    });
+    assert!((a - 1.0).abs() < 0.01 && (b - 1.0).abs() < 0.01, "{what}: at rest {a} {b}");
+}
+
+#[test]
+fn m3_status_dot_pulses_while_a_node_job_runs() {
+    i_slint_backend_testing::init_no_event_loop();
+    let app = mr_gui::ui::AppWindow::new().unwrap();
+    app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    let n = app.global::<NodeBridge>();
+    assert_pulse(
+        app.window(),
+        || n.set_job_running(true),
+        || n.set_job_running(false),
+        "status dot",
+    );
+}
+
+#[test]
+fn m5_mr_working_dot_pulses_beside_the_unmoving_text() {
+    i_slint_backend_testing::init_no_event_loop();
+    let w = RoundPartsWindow::new().unwrap();
+    w.window().set_size(slint::LogicalSize::new(900.0, 700.0));
+    w.show().unwrap();
+    let r = w.global::<RoundBridge>();
+    r.set_working_text("mr is working".into());
+    let texts_before = common::texts(w.window());
+    r.set_mr_running(1);
+    let _ = dot_opacity(w.window(), 8.0, 8.0);
+    // The picture is new; the words are the same (no new words).
+    let words: Vec<_> = common::texts(w.window())
+        .into_iter()
+        .map(|t| t.0)
+        .filter(|t| t.contains("working"))
+        .collect();
+    assert_eq!(words, vec!["mr is working".to_string()], "{texts_before:?}");
+    assert!(
+        opacities(w.window())
+            .iter()
+            .filter(|o| o.within("MrWorking"))
+            .all(|o| o.rect.2 < 8.6),
+        "the text must not fade"
+    );
+    r.set_mr_running(0);
+    assert_pulse(
+        w.window(),
+        || r.set_mr_running(1),
+        || r.set_mr_running(0),
+        "mr working dot",
+    );
+}
+
+/// The opacity of the one element of type `t` that fades (an `Opacity` item
+/// within `t`), or 1 when it has none (a constant 1).
+fn fade(win: &slint::Window, t: &str) -> f32 {
+    let all: Vec<_> = opacities(win).into_iter().filter(|o| o.within(t)).collect();
+    assert!(all.len() <= 1, "{all:?}");
+    all.first().map_or(1.0, |o| o.opacity)
+}
+
+/// M4: a line that appears starts clear, is between at half the 220 ms and
+/// is whole after it; nothing about its text changes.
+fn assert_arrives(win: &slint::Window, t: &str, what: &str) {
+    let o = fade(win, t);
+    assert!(o < 0.1, "{what}: at 0 ms {o}");
+    ms(110);
+    let o = fade(win, t);
+    assert!(o > 0.1 && o < 0.99, "{what}: at 110 ms {o}");
+    ms(120);
+    let o = fade(win, t);
+    assert!((o - 1.0).abs() < 0.01, "{what}: at 230 ms {o}");
+}
+
+#[test]
+fn m4_action_notice_arrives_in_220ms() {
+    let h = harness();
+    h.set_notice("Check this first".into());
+    assert_arrives(h.window(), "ActionNotice", "ActionNotice");
+}
+
+#[test]
+fn m4_job_line_arrives_in_220ms() {
+    i_slint_backend_testing::init_no_event_loop();
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    let n = app.global::<NodeBridge>();
+    n.set_show_retry(true);
+    n.set_state_text("The node is not reachable.".into());
+    n.set_job_line("Connecting to your node".into());
+    n.set_job_running(true);
+    assert_arrives(app.window(), "FadeInText", "job line");
+}
+
+#[test]
+fn m4_start_refusal_arrives_in_220ms() {
+    i_slint_backend_testing::init_no_event_loop();
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    app.global::<SaveLoadBridge>().set_open_refusal("Nothing to open here.".into());
+    assert_arrives(app.window(), "FadeInText", "start refusal");
+}
+
+/// The scrim's alpha and the dialog box's opacity (the one `Opacity` item
+/// within a `Modal` that is wider than a dot).
+fn modal_state(win: &slint::Window) -> (u8, f32) {
+    let scrim = boxes(win)
+        .into_iter()
+        .find(|b| b.types.iter().any(|t| t == "Modal"))
+        .expect("the Modal's scrim");
+    let boxes_op: Vec<_> = opacities(win)
+        .into_iter()
+        .filter(|o| o.within("Modal") && o.rect.2 > 100.0)
+        .collect();
+    assert!(boxes_op.len() <= 1, "{boxes_op:?}");
+    (scrim.background.alpha(), boxes_op.first().map_or(1.0, |o| o.opacity))
+}
+
+#[test]
+fn m16_dialog_opened_by_a_pointer_press_fades_in_220ms() {
+    let h = harness();
+    let e = el(&h, "Ice plain");
+    let at = centre(&e);
+    down(&h, at);
+    up(&h, at);
+    away(&h);
+    ms(300);
+    h.set_modal_open(true);
+    let (a, o) = modal_state(h.window());
+    assert!(a < 20 && o < 0.1, "at 0 ms: scrim alpha {a}, box {o}");
+    ms(110);
+    let (a, o) = modal_state(h.window());
+    assert!(a > 20 && a < 224 && o > 0.1 && o < 0.99, "at 110 ms: scrim alpha {a}, box {o}");
+    ms(120);
+    let (a, o) = modal_state(h.window());
+    assert!(a == 224 && (o - 1.0).abs() < 0.01, "at 230 ms: scrim alpha {a}, box {o}");
+}
+
+#[test]
+fn m16_dialog_opened_by_the_keyboard_shows_at_once() {
+    let h = harness();
+    common::tab(h.window());
+    common::enter(h.window());
+    h.set_modal_open(true);
+    let (a, o) = modal_state(h.window());
+    assert!(a == 224 && (o - 1.0).abs() < 0.01, "at 0 ms: scrim alpha {a}, box {o}");
+}

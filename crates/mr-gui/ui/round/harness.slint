@@ -2,8 +2,12 @@
 // no round screen exists yet, so the parts' tests run here. Reached only by
 // tests; the app never opens it.
 import { Theme } from "../theme.slint";
-import { IceButton, IceGround } from "../widgets.slint";
-import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { ActionNotice, IceButton, IceGround, NavItem } from "../widgets.slint";
+import { ModeTab, RailStep, WizButton, WizRailItem, WizRailStatus, WizStepState } from "../wizard/parts.slint";
+import { DashButton, SetupTab } from "../dashboard/dashboard.slint";
+import { QuietButton, ShapeCard, CrPreset } from "create.slint";
+import { Modal } from "modal.slint";
+import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, Pill, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 
 export component RoundPartsWindow inherits Window {
     in-out property <string> field-text <=> field.text;
@@ -58,5 +62,49 @@ export component SelectableHarness inherits Window {
                 PanelLines { lines: []; text: root.value; }
             }
         }
+    }
+}
+
+// The motion moments' controls, one of each, on a window of their own
+// (mr-gui motion, first batch). Reached only by tests; the app never opens it.
+export component MotionHarness inherits Window {
+    in property <string> notice;
+    in property <bool> modal-open: false;
+    in property <CrPreset> card;
+    title: "Refugium";
+    background: Theme.ground;
+    preferred-width: 700px;
+    preferred-height: 1500px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 8px;
+        alignment: start;
+        HorizontalLayout { alignment: start; IceButton { label: "Ice plain"; } }
+        HorizontalLayout { alignment: start; IceButton { label: "Ice frost"; primary: true; } }
+        HorizontalLayout { alignment: start; IceButton { label: "Ice amber"; amber: true; } }
+        HorizontalLayout { alignment: start; IceButton { label: "Ice off"; enabled: false; } }
+        HorizontalLayout { alignment: start; WizButton { label: "Wiz plain"; } }
+        HorizontalLayout { alignment: start; WizButton { label: "Wiz frost"; primary: true; } }
+        HorizontalLayout { alignment: start; WizButton { label: "Wiz amber"; amber: true; } }
+        HorizontalLayout { alignment: start; DashButton { label: "Dash plain"; } }
+        HorizontalLayout { alignment: start; DashButton { label: "Dash frost"; primary: true; } }
+        HorizontalLayout { alignment: start; DashButton { label: "Dash amber"; amber: true; } }
+        HorizontalLayout { alignment: start; QuietButton { label: "Quiet"; } }
+        HorizontalLayout { alignment: start; NavItem { label: "Nav"; } }
+        HorizontalLayout { alignment: start; ModeTab { label: "Mode"; } }
+        HorizontalLayout { alignment: start; Pill { label: "Pill"; } }
+        HorizontalLayout { alignment: start; SetupTab { label: "Setup"; } }
+        HorizontalLayout {
+            alignment: start;
+            RailStep {
+                item: { numeral: "1", title: "Rail", state: WizStepState.open, visitable: true, refusal: "", status: WizRailStatus.none };
+                number: 1;
+            }
+        }
+        ShapeCard { card: root.card; }
+        if root.notice != "": ActionNotice { text: root.notice; }
+    }
+    if root.modal-open: Modal {
+        Text { text: "Dialog body"; color: Theme.text; }
     }
 }

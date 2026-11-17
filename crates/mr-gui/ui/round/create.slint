@@ -660,7 +660,7 @@ component Mono inherits Text {
 // A step 1 card (§8.3 "Step 1's cards" [D24-E22], P-7): a radio button,
 // one of the offered presets; framed at rest, `panel-raised` with an `ice`
 // border, a glow and a "Selected" chip when chosen.
-component ShapeCard inherits Rectangle {
+export component ShapeCard inherits Rectangle {
     in property <CrPreset> card;
     in property <bool> enabled: true;
     in property <string> reason;
@@ -890,7 +890,7 @@ component Step1 inherits VerticalLayout {
 // The quiet Remove of a person card (§8.3 "Step 2's page"): text with no
 // border or ground at rest, `button-hover` on hover, a 44 px target, the
 // focus ring.
-component QuietButton inherits Rectangle {
+export component QuietButton inherits Rectangle {
     in property <string> label;
     in property <string> spoken;
     in property <bool> enabled: true;
