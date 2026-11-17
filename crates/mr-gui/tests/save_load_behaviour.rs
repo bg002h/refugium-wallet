@@ -2560,12 +2560,83 @@ fn g8_close_failure_asks_the_close_question() {
             .starts_with("Refugium Wallet could not write ")
     );
     assert!(handles(&app, "StartFlowHeader::close-without-saving").is_empty());
-    // Save again, with the folder writable: written, the window closes.
+    // Save again, with the folder writable: written, the item ends, the window stays.
     knobs.fail_write.store(false, Ordering::SeqCst);
     press_id(&app, "StartFlowHeader::header-close");
     settle(&app);
     assert_eq!(route(&app), Route::Start, "the Close did not end the item");
-    assert!(!lock_held(&dir, &path) || app.window().is_visible());
+    assert!(app.window().is_visible());
+    assert!(lock_held(&dir, &path), "the file stayed open");
+}
+
+/// A header Close whose save failed: the question is up, Create stays.
+fn failed_header_close(name: &str) -> (AppWindow, PathBuf, PathBuf, Arc<Knobs>) {
+    let (app, dir, path, knobs) = saved_window(name, true);
+    knobs.fail_write.store(true, Ordering::SeqCst);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert!(has_label(&app, texts::T15), "no close question");
+    (app, dir, path, knobs)
+}
+
+#[test]
+fn g8_header_close_without_saving_ends_the_item() {
+    // SL-6 (G8, coordinator ruling): the question after a failed header Close ends the item
+    // as a successful header Close does; it never closes the window.
+    let (app, dir, path, _knobs) = failed_header_close("g8c_cws");
+    press_id(&app, CQ_NOW);
+    settle(&app);
+    assert!(app.window().is_visible(), "the window closed");
+    assert!(!has_label(&app, texts::T15), "the question stayed");
+    assert_eq!(route(&app), Route::Start, "the item did not end");
+    assert!(app.global::<SaveLoadBridge>().get_file_open());
+    assert!(lock_held(&dir, &path), "the file closed");
+}
+
+#[test]
+fn g8_header_close_save_retries_and_ends_the_item() {
+    let (app, dir, path, knobs) = failed_header_close("g8c_save");
+    // Save fails again: the question stays, the item stays.
+    press_id(&app, CQ_SAVE);
+    settle(&app);
+    assert!(has_label(&app, texts::T15), "the question went");
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert!(app.window().is_visible());
+    // Save with the folder writable: written, the item ends, the window stays.
+    knobs.fail_write.store(false, Ordering::SeqCst);
+    press_id(&app, CQ_SAVE);
+    settle(&app);
+    assert!(app.window().is_visible(), "the window closed");
+    assert!(!has_label(&app, texts::T15));
+    assert_eq!(route(&app), Route::Start, "the item did not end");
+    assert!(lock_held(&dir, &path), "the file closed");
+}
+
+#[test]
+fn g8_header_close_without_saving_after_a_failed_retry() {
+    let (app, dir, path, _knobs) = failed_header_close("g8c_retry");
+    press_id(&app, CQ_SAVE);
+    settle(&app);
+    assert!(has_label(&app, texts::T15));
+    press_id(&app, CQ_NOW);
+    settle(&app);
+    assert!(app.window().is_visible(), "the window closed");
+    assert_eq!(route(&app), Route::Start, "the item did not end");
+    assert!(lock_held(&dir, &path), "the file closed");
+}
+
+#[test]
+fn g8_window_close_still_closes_the_window() {
+    // The window's own close (title-bar X) keeps closing the window, also after a failed header Close.
+    let (app, dir, path, _knobs) = failed_header_close("g8c_x");
+    request_close(&app);
+    settle(&app);
+    assert!(has_label(&app, texts::T15));
+    press_id(&app, CQ_NOW);
+    settle(&app);
+    assert!(!app.window().is_visible(), "the window stayed");
+    assert!(!lock_held(&dir, &path), "the file stayed open");
 }
 
 /// G2, the architect's probe as a real test: a real close request puts the question up; focus

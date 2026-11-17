@@ -49,6 +49,8 @@ pub(crate) enum After {
     CloseWindow,
     /// The file closes and the Open dialog shows.
     OpenAnother,
+    /// The open item ends as a header Close ends it (SL-9): the failed header Close's question.
+    EndItem,
 }
 
 /// Create's save state: the services, the session (the open file), the two
@@ -88,6 +90,9 @@ pub(crate) struct SaveState {
     opening: bool,
     /// The failure of the Save a question started, for the question's message line.
     question_message: String,
+    /// The close question was asked by a failed header Close (SL-9): its Save and Close without
+    /// saving end the item, never the window. The window's own close clears it.
+    from_header: bool,
 }
 
 impl SaveState {
@@ -113,6 +118,7 @@ impl SaveState {
             judge: false,
             opening: false,
             question_message: String::new(),
+            from_header: false,
         }
     }
 
@@ -362,12 +368,6 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_left_start(move || {
-        // Leaving the start screen clears a closed list's T20 (SL-5), also on the bridge: the
-        // start screen shows the bridge's text when it comes back.
-        if let Ok(mut ctl) = c.try_borrow_mut() {
-            ctl.save.session.leave_start();
-        }
     b.on_list_open_another(move || {
         if let Some(app) = w.upgrade() {
             {
@@ -383,6 +383,12 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_left_start(move || {
+        // Leaving the start screen clears a closed list's T20 (SL-5), also on the bridge: the
+        // start screen shows the bridge's text when it comes back.
+        if let Ok(mut ctl) = c.try_borrow_mut() {
+            ctl.save.session.leave_start();
+        }
         if let Some(app) = w.upgrade() {
             app.global::<SaveLoadBridge>().set_open_refusal("".into());
         }
@@ -884,12 +890,6 @@ fn show_open(app: &AppWindow, c: &Shared) {
     refresh(app, c);
 }
 
-fn open_press(app: &AppWindow, c: &Shared) {
-    let b = app.global::<SaveLoadBridge>();
-    let job = {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
-        let svc = ctl.save.svc.borrow().clone();
 /// Show the Open dialog `dialog`.
 fn install_open_dialog(app: &AppWindow, ctl: &mut Ctl, dialog: OpenDialog) {
     let b = app.global::<SaveLoadBridge>();
@@ -901,6 +901,12 @@ fn install_open_dialog(app: &AppWindow, ctl: &mut Ctl, dialog: OpenDialog) {
     ctl.save.open_dialog = Some(dialog);
 }
 
+fn open_press(app: &AppWindow, c: &Shared) {
+    let b = app.global::<SaveLoadBridge>();
+    let job = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let svc = ctl.save.svc.borrow().clone();
         let Some(d) = ctl.save.open_dialog.as_mut() else {
             return;
         };
@@ -1076,6 +1082,8 @@ fn finish_close(app: &AppWindow, c: &Shared) -> CloseRequestResponse {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         ctl.save.closing = false;
+        // The window's own close: the question's buttons close the window (SL-6).
+        ctl.save.from_header = false;
         with_restore(&ctl.save.restore, |r| {
             close_question_with(&ctl.model, r, &ctl.save.session)
         })
@@ -1124,6 +1132,7 @@ fn ask_after_failed_close(app: &AppWindow, c: &Shared) {
         });
         if text.is_some() {
             ctl.close_asking = true;
+            ctl.save.from_header = true;
             ctl.save.question_message = failure_text(&mut ctl.save.session);
         }
         text
@@ -1148,7 +1157,20 @@ pub(crate) fn save_then(app: &AppWindow, c: &Shared, after: After) {
 
 /// The close question's "Save".
 pub(crate) fn close_save(app: &AppWindow, c: &Shared) {
-    save_then(app, c, After::CloseWindow);
+    let after = if c.borrow().save.from_header {
+        After::EndItem
+    } else {
+        After::CloseWindow
+    };
+    save_then(app, c, after);
+}
+
+/// The close question's "Go back".
+pub(crate) fn close_back(c: &Shared) {
+    let mut ctl = c.borrow_mut();
+    ctl.close_asking = false;
+    ctl.save.from_header = false;
+    ctl.save.clear_question_message();
 }
 
 /// One go at the Save a question started: write what is due, end the open item so the other
@@ -1244,6 +1266,18 @@ fn advance(app: &AppWindow, c: &Shared) {
                 close_and_open(app, c);
                 return;
             }
+            Step::Done(After::EndItem) => {
+                {
+                    let mut ctl = c.borrow_mut();
+                    ctl.save.after = None;
+                    ctl.save.from_header = false;
+                    ctl.close_asking = false;
+                    ctl.save.question_message.clear();
+                }
+                // As the header Close: nothing is due, so the item ends.
+                close_item(app, c);
+                return;
+            }
         }
     }
     c.borrow_mut().save.after = None;
@@ -1286,8 +1320,26 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
     refresh(app, c);
 }
 
-/// "Close without saving" on the close question: the file is released and the window closes.
+/// "Close without saving" on the close question: the file is released and the window closes;
+/// when a failed header Close asked it, the item ends as that Close ends it and the window stays
+/// (SL-6, SL-9).
 pub(crate) fn close_now(app: &AppWindow, c: &Shared) {
+    if c.borrow().save.from_header {
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            ctl.close_asking = false;
+            ctl.save.after = None;
+            ctl.save.from_header = false;
+            ctl.save.question_message.clear();
+            let restore = ctl.save.restore.clone();
+            with_restore(&restore, |r| {
+                ctl.save.session.end_item_without_saving(&mut ctl.model, r);
+            });
+        }
+        item_ended(app, c);
+        return;
+    }
     {
         let mut ctl = c.borrow_mut();
         ctl.close_asking = false;

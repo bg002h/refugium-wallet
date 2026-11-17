@@ -1576,6 +1576,16 @@ impl SaveSession {
         self.end_item(create, restore);
     }
 
+    /// A failed header Close's question, "Close without saving" (SL-9): the item ends as for
+    /// Close, nothing is written, the file and its lock stay. Not while a save runs, nor with no
+    /// item open.
+    pub fn end_item_without_saving(&mut self, create: &mut CreateModel, restore: &mut RestoreModel) {
+        if self.running || self.item.is_none() {
+            return;
+        }
+        self.end_item(create, restore);
+    }
+
     /// The open item ends: its screen is a fresh start, which the file holds.
     /// The other screen's work, if any, is now due as a new item.
     fn end_item(&mut self, create: &mut CreateModel, restore: &mut RestoreModel) {

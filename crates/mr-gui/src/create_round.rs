@@ -555,11 +555,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_back(move || {
-        {
-            let mut ctl = c.borrow_mut();
-            ctl.close_asking = false;
-            ctl.save.clear_question_message();
-        }
+        save_load::close_back(&c);
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
