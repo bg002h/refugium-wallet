@@ -574,4 +574,56 @@ fn w2p_sixteen_seeds_lettered() {
             "{s:?} is grown on A"
         );
     }
+    // The 16th seed took A and starts on "Drawn in the sitting" (W2-2 item 4 Defaults).
+    let on_a = seeds
+        .iter()
+        .find(|s| m.seed_letter(**s) == Some('A'))
+        .unwrap();
+    assert_eq!(m.seed_make(*on_a), Some(Make::Draws));
+}
+
+/// W2-4: no Plates section while no seed is made in the sitting.
+#[test]
+fn w2p_plates_none_without_sitting() {
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Record);
+    assert!(
+        ex.m.plates_section().is_none(),
+        "no sitting seed, no plates section"
+    );
+}
+
+/// W2-4: the plate count names a root plate only when a seed is grown, and a seed
+/// plate count only when a seed needs a plate of its own.
+#[test]
+fn w2p_plates_line_parts() {
+    let mut ex = example();
+    let (alice, bob, carol) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+        seed(ex.c, SeedKind::Heir),
+    );
+    all_to(&mut ex.m, Make::Draws);
+    let l = ex.m.plates_section().unwrap().line;
+    assert!(!l.contains("root plate"), "no grown seed, no root: {l}");
+    assert!(l.contains("3 seed plates"), "{l}");
+    // Only the Creator's seed grown: its plate is the root's; no seed plate at all.
+    assert!(ex.m.set_seed_make(alice, Make::Grown));
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_make(carol, Make::Record));
+    let l = ex.m.plates_section().unwrap().line;
+    assert!(l.contains("1 root plate"), "{l}");
+    assert!(!l.contains("seed plate"), "no seed plate of its own: {l}");
+}
+
+/// A radio pressed on the seed's current make changes nothing and says so.
+#[test]
+fn w2p_same_make_is_no_change() {
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    let cur = ex.m.seed_make(alice).unwrap();
+    assert!(
+        !ex.m.set_seed_make(alice, cur),
+        "the same make is no change"
+    );
 }

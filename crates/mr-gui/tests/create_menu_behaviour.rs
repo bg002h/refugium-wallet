@@ -720,6 +720,11 @@ fn s5p_seed_block_on_screen() {
         &app,
         &[root.line.clone(), root.hint, plates.line, plates.hint],
     );
+    // No seed is made elsewhere yet, so "Make each seed" is not drawn.
+    assert!(
+        !has_label(&app, "Make each seed"),
+        "drawn with no record seed"
+    );
     click(&app, menu::seeds::Make::Record.label(), 0);
     assert!(m.set_seed_make(seeds[0], menu::seeds::Make::Record));
     let root = m.root_section().unwrap();
