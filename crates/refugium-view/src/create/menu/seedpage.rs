@@ -42,8 +42,8 @@ pub struct Explanation {
 pub struct Step4Page {
     /// The text under the step's title.
     pub intro: &'static str,
-    /// The four section headings, in order.
-    pub headings: [&'static str; 4],
+    /// The section headings shown now, in order (W2-1).
+    pub headings: Vec<&'static str>,
     /// The explanation under the first heading.
     pub explanation: Explanation,
 }

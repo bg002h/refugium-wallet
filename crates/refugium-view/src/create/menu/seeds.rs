@@ -196,3 +196,37 @@ impl Letters {
         }
     }
 }
+
+/// How a seed is made (W2-2 item 2): the four radio choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Make {
+    /// Drawn in the sitting (`make draws`).
+    Draws,
+    /// Grown from root 1 (`make grown root 1`).
+    Grown,
+    /// Brought: its holder types an existing seed in the sitting (`make existing`).
+    Existing,
+    /// Made elsewhere: its holder brings its key record (a record seed).
+    Record,
+}
+
+impl Make {
+    /// The radio choices in their fixed order (W2-S-01, -02, -03, -00).
+    pub const RADIOS: [Make; 4] = [Make::Draws, Make::Grown, Make::Existing, Make::Record];
+
+    /// The radio's label (W2-S-01, -02, -03 or -00).
+    pub fn label(self) -> &'static str {
+        use crate::create::texts as t;
+        match self {
+            Make::Draws => t::W2_S_01,
+            Make::Grown => t::W2_S_02,
+            Make::Existing => t::W2_S_03,
+            Make::Record => t::W2_S_00,
+        }
+    }
+
+    /// Whether a seed made this way is a sitting seed (every choice but the record route).
+    pub fn is_sitting(self) -> bool {
+        self != Make::Record
+    }
+}

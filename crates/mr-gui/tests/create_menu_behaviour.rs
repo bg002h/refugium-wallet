@@ -555,9 +555,10 @@ fn s4p_seeds_on_screen() {
     assert_eq!(seeds.len(), 2);
     parts_drawn(&app, &m);
     seeds_drawn(&app, &m, &node);
-    // The second block's "C" pressed: Heir 1's seed is C, so the first block's C is disabled.
-    by_role(&app, "C", AccessibleRole::Tab)[1].invoke_accessible_default_action();
-    assert!(m.set_seed_letter(seeds[1], 'C'));
+    // The second block's "D" pressed (letters start at B, so Heir 1's seed is C): Heir 1's
+    // seed is D, so the first block's D is disabled.
+    by_role(&app, "D", AccessibleRole::Tab)[1].invoke_accessible_default_action();
+    assert!(m.set_seed_letter(seeds[1], 'D'));
     seeds_drawn(&app, &m, &node);
     let _ = b;
 }
@@ -606,6 +607,11 @@ fn s5_seeds_page_on_screen() {
     );
     let mut m = twin();
     two_seeds(&app, &mut m);
+    // W2-26: the sections below are for record seeds, so every seed is made elsewhere.
+    common::records_everywhere(&app);
+    for s in m.build_seeds() {
+        m.set_seed_make(s, menu::seeds::Make::Record);
+    }
     parts_drawn(&app, &m);
     // "Make each seed": the lead once, the program text once, each seed's heading and pieces.
     let sec = m.make_section().unwrap();
@@ -697,13 +703,31 @@ fn s5p_seed_block_on_screen() {
     assert!(has_label(&app, w.flip));
     assert_eq!(w.lines.len(), 128);
     all_shown(&app, &w.lines);
-    by_role(&app, "C", AccessibleRole::Tab)[0].invoke_accessible_default_action();
-    assert!(m.set_seed_letter(seeds[0], 'C'));
+    by_role(&app, "D", AccessibleRole::Tab)[0].invoke_accessible_default_action();
+    assert!(m.set_seed_letter(seeds[0], 'D'));
     let w = m.seed_words(seeds[0]).unwrap();
-    assert_eq!(w.title, "Show letter C's 128 words");
+    assert_eq!(w.title, "Show letter D's 128 words");
     assert!(has_label(&app, w.flip));
     all_shown(&app, &w.lines);
     seeds_drawn(&app, &m, &node);
+    // W2-2 to W2-4: each block's four radios, the root and the plates (the new
+    // sections), and a radio pressed makes the seed another way.
+    for make in menu::seeds::Make::RADIOS {
+        assert_eq!(count(&app, make.label()), 2, "{}", make.label());
+    }
+    let (root, plates) = (m.root_section().unwrap(), m.plates_section().unwrap());
+    all_shown(
+        &app,
+        &[root.line.clone(), root.hint, plates.line, plates.hint],
+    );
+    click(&app, menu::seeds::Make::Record.label(), 0);
+    assert!(m.set_seed_make(seeds[0], menu::seeds::Make::Record));
+    let root = m.root_section().unwrap();
+    all_shown(&app, &[root.line.clone(), "Make each seed".to_owned()]);
+    assert_eq!(
+        root.line,
+        "Root 1 (Creator, Creator) grows the seeds with letters C."
+    );
 }
 
 /// Alice's Everyday refuge on both sides: a seed with one seat.
@@ -1121,6 +1145,7 @@ fn bmo_ready_at_step5(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4));
     settle(app);
+    common::records_everywhere(app);
     b.invoke_edit_key(0, REC0.into());
     b.invoke_set_sibling(true);
     let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
@@ -1285,6 +1310,10 @@ fn s6_minted(sc: &ScriptedCore, app: &AppWindow) -> (CreateModel, refugium_view:
     s6_path(app, &mut m, v, &[bob], PathKind::PrimaryHeir, Some("26280"));
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
+    common::records_everywhere(&app);
+    for s in m.build_seeds() {
+        m.set_seed_make(s, menu::seeds::Make::Record);
+    }
     for s in 0..m.seat_count() {
         let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
@@ -1535,6 +1564,10 @@ fn hot_cold_tick_on_screen_mints() {
     );
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
+    common::records_everywhere(&app);
+    for s in m.build_seeds() {
+        m.set_seed_make(s, menu::seeds::Make::Record);
+    }
     for s in 0..m.seat_count() {
         let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
@@ -1650,6 +1683,7 @@ fn stop_8_bmo_editor_field_during_mint() {
     // Step 4 filled, step 5 open, Mint pressed and held.
     assert!(b.invoke_open_step(4));
     settle(&app);
+    common::records_everywhere(&app);
     b.invoke_edit_key(0, REC0.into());
     b.invoke_set_sibling(true);
     let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
@@ -1880,6 +1914,7 @@ fn stop_8_bmo_sweep() {
     // Step 4 filled, step 5 open, Mint pressed and held.
     assert!(b.invoke_open_step(4));
     settle(&app);
+    common::records_everywhere(&app);
     b.invoke_edit_key(0, REC0.into());
     b.invoke_set_sibling(true);
     let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
@@ -1988,6 +2023,10 @@ fn unit_switch_empties_typed_decay_wait() {
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
     settle(&app);
+    common::records_everywhere(&app);
+    for s in m.build_seeds() {
+        m.set_seed_make(s, menu::seeds::Make::Record);
+    }
     for s in 0..m.seat_count() {
         let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());

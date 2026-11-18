@@ -710,3 +710,44 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 TILE_KINDS[2]", TILE_KINDS[2]),
     ("§8.3 CARD_MARK", CARD_MARK),
 ];
+
+// ---- W2 (design/SPEC_w2_mr_gui_sitting.md §W2-17): step 4's sitting page. Each
+// constant is the text of the id in its name, empty until its step's GREEN; a text
+// with `<...>` fills is a function that takes each fill. Phase A step A1 uses these.
+
+/// W2-P-01 (body): the text under step 4's title.
+pub const W2_P_01: &str = "";
+/// W2-P-02 (body): the explanation's closing paragraph.
+pub const W2_P_02: &str = "";
+/// W2-S-00 (radio): the record route.
+pub const W2_S_00: &str = "";
+/// W2-S-01 (radio): drawn in the sitting.
+pub const W2_S_01: &str = "";
+/// W2-S-02 (radio): grown from root 1.
+pub const W2_S_02: &str = "";
+/// W2-S-03 (radio): brought.
+pub const W2_S_03: &str = "";
+/// W2-S-04 (warning): a Co-signer seed grown from root 1; `row_title` is `<row title>`.
+pub fn w2_s_04(_row_title: &str) -> String {
+    String::new()
+}
+/// W2-S-05 (description): why a grown seed's pill A is disabled.
+pub const W2_S_05: &str = "";
+/// W2-S-06 (hint): a brought seed's letter line.
+pub const W2_S_06: &str = "";
+/// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
+pub fn w2_r_01(_creator_title: &str, _letters: &str) -> String {
+    String::new()
+}
+/// W2-R-02 (hint): what the root plate is.
+pub const W2_R_02: &str = "";
+/// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
+pub fn w2_pc_01(_n: &str, _parts: &str) -> String {
+    String::new()
+}
+/// W2-PC-02 (hint): the public plates; the clause from `; one more` only when the plan has a root.
+pub fn w2_pc_02(_root: bool) -> String {
+    String::new()
+}
+/// W2-K-02 (hint): a sitting seed's key field before the hand-back is read.
+pub const W2_K_02: &str = "";

@@ -1490,6 +1490,7 @@ fn bmo_full() -> CreateModel {
     m.set_nb_on(heir, true);
     m.set_field(heir, Field::NotBefore, "500000");
     add(&mut m, day, &[alice], PathKind::Multisig);
+    support::records_everywhere(&mut m);
     let seeds = m.build_seeds();
     assert!(m.set_seed_letter(seeds[0], 'M'));
     for s in 0..m.seat_count() {
@@ -6101,6 +6102,7 @@ fn bmo_mintable() -> CreateModel {
         m.picker_choose(PathKind::Multisig);
         m.picker_add().expect("the path is added");
     }
+    support::records_everywhere(&mut m);
     let seeds = m.build_seeds();
     // Through spare letters, so no move meets a taken one.
     m.set_seed_letter(seeds[0], 'H');
@@ -7138,6 +7140,7 @@ fn bmo_dated(not_before: &str) -> CreateModel {
             m.set_field(p, Field::NotBefore, not_before);
         }
     }
+    support::records_everywhere(&mut m);
     let seeds = m.build_seeds();
     m.set_seed_letter(seeds[0], 'H');
     m.set_seed_letter(seeds[1], 'I');

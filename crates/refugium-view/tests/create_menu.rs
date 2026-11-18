@@ -2086,33 +2086,33 @@ fn s4_seed_letters() {
             "Alice's emergency key"
         ]
     );
-    // Defaults: the first letter, from A, that no other seed has.
+    // Defaults: the first letter, from B (E-W2-7), that no other seed has.
     // (each seed took its letter when it appeared: Alice's seed, her emergency key, Bob, Carol)
     assert_eq!(
         [creator_seed(a), heir_seed(b), heir_seed(c), emerg(a)].map(|s| m.seed_letter(s)),
-        [Some('A'), Some('C'), Some('D'), Some('B')]
+        [Some('B'), Some('D'), Some('E'), Some('C')]
     );
     // A letter another seed has is disabled, with its reason, and refused.
     assert_eq!(
-        m.seed_letter_refusal(creator_seed(a), 'C').as_deref(),
-        Some(taken('C', "Bob's seed").as_str())
+        m.seed_letter_refusal(creator_seed(a), 'D').as_deref(),
+        Some(taken('D', "Bob's seed").as_str())
     );
     assert_eq!(
-        m.seed_letter_refusal(emerg(a), 'D').as_deref(),
-        Some(taken('D', "Carol's seed").as_str())
+        m.seed_letter_refusal(emerg(a), 'E').as_deref(),
+        Some(taken('E', "Carol's seed").as_str())
     );
     assert_eq!(
-        m.seed_letter_refusal(heir_seed(b), 'B').as_deref(),
-        Some(taken('B', "Alice's emergency key").as_str())
+        m.seed_letter_refusal(heir_seed(b), 'C').as_deref(),
+        Some(taken('C', "Alice's emergency key").as_str())
     );
     assert_eq!(
-        m.seed_letter_refusal(creator_seed(a), 'A'),
+        m.seed_letter_refusal(creator_seed(a), 'B'),
         None,
         "its own letter"
     );
-    assert_eq!(m.seed_letter_refusal(creator_seed(a), 'E'), None);
-    assert!(!m.set_seed_letter(creator_seed(a), 'C'));
-    assert_eq!(m.seed_letter(creator_seed(a)), Some('A'));
+    assert_eq!(m.seed_letter_refusal(creator_seed(a), 'G'), None);
+    assert!(!m.set_seed_letter(creator_seed(a), 'D'));
+    assert_eq!(m.seed_letter(creator_seed(a)), Some('B'));
     // A seed keeps its letter when others appear; a new seed takes the first free one.
     assert!(m.set_seed_letter(creator_seed(a), 'F'));
     let mid = m.add_refuge(Band::Middle).unwrap();
@@ -2127,10 +2127,10 @@ fn s4_seed_letters() {
             emerg(a)
         ]
     );
-    assert_eq!(m.seed_letter(cosigner_seed(d)), Some('A'));
+    assert_eq!(m.seed_letter(cosigner_seed(d)), Some('B'));
     assert_eq!(
         [creator_seed(a), heir_seed(b), heir_seed(c), emerg(a)].map(|s| m.seed_letter(s)),
-        [Some('F'), Some('C'), Some('D'), Some('B')]
+        [Some('F'), Some('D'), Some('E'), Some('C')]
     );
     // ... and keeps it when another goes.
     m.remove_path(p);
@@ -2139,7 +2139,7 @@ fn s4_seed_letters() {
         [creator_seed(a), heir_seed(b), heir_seed(c), emerg(a)]
     );
     assert_eq!(m.seed_letter(cosigner_seed(d)), None);
-    assert_eq!(m.seed_letter(heir_seed(b)), Some('C'));
+    assert_eq!(m.seed_letter(heir_seed(b)), Some('D'));
     // The help's shared-letter sentences.
     assert_eq!(m.seed_letter_help(), LETTER_HELP_S5);
     // A Creator whose only path is an Emergency key has only an emergency seed.
@@ -2221,7 +2221,7 @@ fn s4_seat_derivation() {
             heir_seed(c)
         ]
     );
-    assert_eq!(ex.m.seat_map_text(), "B,M,B,A,F,G,P");
+    assert_eq!(ex.m.seat_map_text(), "B,M,B,C,F,G,P");
 }
 
 #[test]
@@ -3539,7 +3539,7 @@ fn s4p_seat_blocks() {
         ]
     );
     let lines: Vec<String> = m.seat_blocks(&node).into_iter().map(|b| b.line).collect();
-    assert_eq!(lines[2], "Alice's seed, key 2 \u{b7} seed A \u{b7} Alice");
+    assert_eq!(lines[2], "Alice's seed, key 2 \u{b7} seed B \u{b7} Alice");
     assert_eq!(
         m.seat_blocks(&node)[2].key_spoken,
         "Key record for Alice's seed, key 2"
@@ -3549,6 +3549,7 @@ fn s4p_seat_blocks() {
 /// Fill every seat's key field with the test wallet's record for it.
 fn fill_keys(m: &mut CreateModel) {
     const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
+    support::records_everywhere(m);
     for s in 0..m.seat_count() {
         assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
         assert!(m.key_field(s).record().is_some(), "seat {s}");
@@ -4144,6 +4145,7 @@ fn s4_minted_who_can_spend() {
     }
     // One record per seed (a seed held at two seats takes one key record family).
     const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
+    support::records_everywhere(&mut m);
     let seeds = m.build_seeds();
     for (s, sd) in m.seat_seeds().iter().enumerate() {
         let k = seeds.iter().position(|x| x == sd).unwrap();
@@ -5247,6 +5249,7 @@ fn s4_two_role_kit_lines() {
         (emerg(a), "flag"),
         (heir_seed(b), "gas"),
     ];
+    support::records_everywhere(&mut m);
     for (s, sd) in m.seat_seeds().iter().enumerate() {
         let w = words
             .iter()
@@ -5454,6 +5457,7 @@ fn s5_role_seeds() {
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(&mut m, v, &[a, d], PathKind::Multisig);
     assert_eq!(m.seat_seeds(), [creator_seed(a), heir_seed(d)]);
+    support::records_everywhere(&mut m);
     assert!(m.set_seed_letter(heir_seed(d), 'G'));
     assert!(!m.edit_key(1, menu_records::record("gas", 1)));
     assert_eq!(filled(&m), [false, true]);
@@ -5477,13 +5481,14 @@ fn s5_role_seeds() {
     assert!(!m.edit_key(2, menu_records::record("gas", 2)));
     assert_eq!(filled(&m), [false, true, true]);
     m.tick_role(d, Role::Cosigner, true);
+    support::records_everywhere(&mut m);
     assert_eq!(
         m.build_seeds(),
         [creator_seed(a), cosigner_seed(d), heir_seed(d)]
     );
     assert_eq!(m.seed_title(cosigner_seed(d)), "Dave's Co-signer seed");
     assert_eq!(m.seed_title(heir_seed(d)), "Dave's Heir seed");
-    assert_eq!(m.seed_letter(cosigner_seed(d)), Some('B'));
+    assert_eq!(m.seed_letter(cosigner_seed(d)), Some('C'));
     assert_eq!(m.seed_letter(heir_seed(d)), Some('G'));
     assert_eq!(
         m.seat_seeds(),
@@ -5504,7 +5509,7 @@ fn s5_role_seeds() {
     assert!(m.set_seed_letter(cosigner_seed(d), 'M'));
     let p = add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
     assert_eq!(m.seed_letter(cosigner_seed(d)), Some('M'));
-    assert_eq!(m.seed_letter(heir_seed(d)), Some('A'));
+    assert_eq!(m.seed_letter(heir_seed(d)), Some('B'));
     m.remove_path(p);
     assert_eq!(m.build_seeds(), [creator_seed(a), cosigner_seed(d)]);
     assert_eq!(m.seed_letter(cosigner_seed(d)), Some('M'));
@@ -5774,8 +5779,8 @@ fn s5p_sorted_mint() {
     let _ = p;
 }
 
-/// S5-1's text under step 4's title, verbatim.
-const STEP4_INTRO: &str = "Here you make every seed this Refugium needs, on this computer, and bring each seat's public key back to this page. Refugium Wallet shows the commands; it never sees a seed's words.";
+/// W2-P-01's text under step 4's title, verbatim (W2-1, in place of S5-1's).
+const STEP4_INTRO: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
 
 #[test]
 fn s5_page_parts_order() {
@@ -5784,12 +5789,15 @@ fn s5_page_parts_order() {
         ex.m.step4_page()
             .expect("a Build my own card has the S5 parts");
     assert_eq!(page.intro, STEP4_INTRO);
+    // W2-1 with the example's defaults (every seed made in the sitting).
     assert_eq!(
         page.headings,
         [
             "Letters and key order",
             "Your seeds",
-            "Make each seed",
+            "The root",
+            "Plates",
+            "The sitting",
             "Each seat's key"
         ]
     );
@@ -5806,7 +5814,7 @@ fn s5_order_explanation() {
         "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The Refugium plate records which seed fills each place (its seat map), so no one has to remember the order. Keep the Refugium plate: rebuilding a refuge needs the Refugium plate as well as the seeds.",
         "Whether the order changes a refuge's addresses depends on the refuge:",
     ];
-    let closing = "In this version every seed is made on its own. Growing an heir's seed from yours, as a second backup, comes in a later version.";
+    let closing = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
     let page = ex.m.step4_page().unwrap();
     assert_eq!(page.explanation.paragraphs, paragraphs);
     assert_eq!(page.explanation.closing, closing);
@@ -5906,6 +5914,9 @@ fn seed_pieces(l: char) -> Vec<Piece> {
 #[test]
 fn s5_block_disclosure() {
     let mut ex = example();
+    // W2-26: pill A is open to a seed that is not grown from root 1, so the seeds go
+    // on the record route.
+    support::records_everywhere(&mut ex.m);
     let s = creator_seed(ex.a);
     let w = ex.m.seed_words(s).expect("Alice's seed is on the card");
     assert_eq!(w.title, "Show letter B's 128 words");
@@ -5929,7 +5940,9 @@ fn s5_block_disclosure() {
 
 #[test]
 fn s5_make_commands() {
-    let ex = example();
+    let mut ex = example();
+    // W2-26: the section is for record seeds, so every seed is made elsewhere.
+    support::records_everywhere(&mut ex.m);
     let sec =
         ex.m.make_section()
             .expect("a Build my own card has the section");
@@ -5984,8 +5997,10 @@ fn s5_record_command() {
         record_command(2, 'G', mr_api::Network::Regtest),
         RECORD_SIGNET.replace("--network signet", "--network regtest")
     );
-    // On the card at step 4 each seat block holds its own record command.
-    let ex = example();
+    // On the card at step 4 each seat block holds its own record command (a record
+    // seed's seat, W2-26).
+    let mut ex = example();
+    support::records_everywhere(&mut ex.m);
     let (node, _sc) = connected(324_700);
     let blocks = ex.m.seat_blocks(&node);
     let names = [
@@ -6029,7 +6044,8 @@ fn s5_record_command() {
 
 #[test]
 fn s5p_no_bitbox_line() {
-    let ex = example();
+    let mut ex = example();
+    support::records_everywhere(&mut ex.m);
     let (node, _sc) = connected(324_700);
     let blocks = ex.m.seat_blocks(&node);
     assert!(!blocks.is_empty());
@@ -7251,6 +7267,7 @@ fn s4_override_ready() -> (CreateModel, RefugeId) {
     let ex = example();
     let (mut m, v) = (ex.m, ex.vault);
     m.set_level(Level::Advanced);
+    support::records_everywhere(&mut m);
     for (s, w) in ["bacon", "flag", "gas", "slice"].iter().enumerate() {
         m.edit_key(s, menu_records::record(w, s as u32));
     }
@@ -7496,6 +7513,7 @@ fn s4_override_hot_cold_offered_through_mint() {
         add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
         hc_letters(&mut m, a, d, None);
         let words = hc_words(a, d, None);
+        support::records_everywhere(&mut m);
         for (s, sd) in m.seat_seeds().into_iter().enumerate() {
             let w = words.iter().find(|(x, _)| *x == sd).unwrap().1;
             m.edit_key(s, menu_records::record(w, s as u32));

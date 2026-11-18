@@ -343,6 +343,8 @@ export global CreateBridge {
     callback open-path-editor(int, int);
     // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
     callback set-seed-letter(int, string);
+    // `set-seed-make`: the seed k (from 1) is made the way m (0 to 3, the radios' order).
+    callback set-seed-make(int, int);
     in property <[CrSeedBlock]> seed-blocks;
     // Build my own's step 4 (S5-1, S5-2, S5-6, S5-7): the four headings, the
     // explanation's texts in order, the make section and the signer line.

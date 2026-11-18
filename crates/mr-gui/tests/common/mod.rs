@@ -561,3 +561,16 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     errs
 }
+
+/// W2-26 (class rule): make every seed of the Build my own card on the record
+/// route (W2-S-00, "Made elsewhere") through the screen's own radios, so a test
+/// that types key records keeps doing so; call it with step 4 open.
+pub fn records_everywhere(app: &mr_gui::ui::AppWindow) {
+    use slint::ComponentHandle;
+    let b = app.global::<mr_gui::ui::CreateBridge>();
+    let n = slint::Model::row_count(&b.get_seed_blocks());
+    for k in 1..=i32::try_from(n).unwrap() {
+        // The radios' order is W2-S-01, -02, -03, -00: the fourth, index 3, is the record route.
+        b.invoke_set_seed_make(k, 3);
+    }
+}

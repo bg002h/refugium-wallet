@@ -480,6 +480,40 @@ pub struct SeatBlock {
     pub record_lead: Option<&'static str>,
     /// The text under the record command (S5-7).
     pub record_remedy: Option<String>,
+    /// A sitting seed's seat (W2-8): the key field is read-only; its record comes
+    /// from the hand-back.
+    pub key_readonly: bool,
+    /// A sitting seed's seat before a hand-back is read: W2-K-02 (hint role).
+    pub key_hint: Option<&'static str>,
+}
+
+/// One radio of a seed's "How it is made" (W2-2 item 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MakeChoice {
+    /// The choice.
+    pub make: menu::seeds::Make,
+    /// Its label (W2-S-01, -02, -03 or -00).
+    pub label: &'static str,
+    /// Whether it is the seed's.
+    pub chosen: bool,
+}
+
+/// "The root" section (W2-3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RootSection {
+    /// W2-R-01.
+    pub line: String,
+    /// W2-R-02, once.
+    pub hint: String,
+}
+
+/// "Plates" section (W2-4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlatesSection {
+    /// W2-PC-01.
+    pub line: String,
+    /// W2-PC-02.
+    pub hint: String,
 }
 
 /// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
@@ -1898,13 +1932,58 @@ impl CreateModel {
         let st = menu::derive::seats(&self.people, &self.plane);
         Some(sp::Step4Page {
             intro: sp::INTRO,
-            headings: sp::HEADINGS,
+            headings: sp::HEADINGS.to_vec(),
             explanation: sp::Explanation {
                 paragraphs: sp::PARAGRAPHS,
                 refuges: sp::refuge_lines(&self.people, &self.plane, &st, self.now),
                 closing: sp::CLOSING,
             },
         })
+    }
+
+    /// How a seed is made (W2-2 item 2); the stub knows none.
+    pub fn seed_make(&self, _s: menu::seeds::SeedId) -> Option<menu::seeds::Make> {
+        None
+    }
+
+    /// Choose how a seed is made; whether it changed (the stub changes nothing).
+    pub fn set_seed_make(&mut self, _s: menu::seeds::SeedId, _m: menu::seeds::Make) -> bool {
+        false
+    }
+
+    /// A seed's four radios, in their fixed order (W2-2 item 2); the stub has none.
+    pub fn seed_make_choices(&self, _s: menu::seeds::SeedId) -> Vec<MakeChoice> {
+        Vec::new()
+    }
+
+    /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3); the stub has none.
+    pub fn seed_warning(&self, _s: menu::seeds::SeedId) -> Option<String> {
+        None
+    }
+
+    /// Whether a seed block shows the letter pills: not a brought seed's (W2-2 item 4).
+    pub fn seed_pills_shown(&self, _s: menu::seeds::SeedId) -> bool {
+        true
+    }
+
+    /// The line in place of a brought seed's pills, W2-S-06 (W2-2 item 4); the stub has none.
+    pub fn seed_letter_line(&self, _s: menu::seeds::SeedId) -> Option<&'static str> {
+        None
+    }
+
+    /// The letters of the grown seeds, ascending: root 1's mask (W2-3); the stub has none.
+    pub fn root_mask(&self) -> Vec<char> {
+        Vec::new()
+    }
+
+    /// "The root" (W2-3); the stub shows none.
+    pub fn root_section(&self) -> Option<RootSection> {
+        None
+    }
+
+    /// "Plates" (W2-4); the stub shows none.
+    pub fn plates_section(&self) -> Option<PlatesSection> {
+        None
     }
 
     /// The "Make each seed" section (S5-6); `None` on a preset card.
@@ -3420,6 +3499,8 @@ impl CreateModel {
                         .as_ref()
                         .and(self.seat_letter(s))
                         .map(|l| menu::seedpage::RREM.replace("<L>", &l.to_string())),
+                    key_readonly: false,
+                    key_hint: None,
                 }
             })
             .collect()
