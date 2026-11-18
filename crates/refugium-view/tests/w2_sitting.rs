@@ -627,3 +627,29 @@ fn w2p_same_make_is_no_change() {
         "the same make is no change"
     );
 }
+
+// ---- the pin (phase A, step A2) --------------------------------------------
+
+use mr_codec::sitting::{closing, handback, plan, verify_code};
+
+/// The spec's example plan (§W2-5), the fixture A3 keeps.
+const PLAN_EXAMPLE: &str = include_str!("fixtures/w2/plan-example.txt");
+
+/// Row `w2p_pin_sitting_api` (§W2-0, §W2-23): the pinned mr-codec holds
+/// `sitting::{plan, closing, handback}` and `verify_code`, and
+/// `CreateRequest::default().root_record` is `None`.
+#[test]
+fn w2p_pin_sitting_api() {
+    let plan = plan::parse(PLAN_EXAMPLE.as_bytes()).expect("the spec's plan parses");
+    assert_eq!(plan.plan_id, "2290d2c2");
+    assert_eq!(plan.keys.len(), 3);
+    assert!(closing::parse_i8(b"").is_err());
+    assert!(handback::parse(b"").is_err());
+    let code = verify_code("a", "b", "c");
+    assert_eq!(code.len(), 9, "XXXX-XXXX: {code}");
+    assert!(
+        mr_codec::api::CreateRequest::default()
+            .root_record
+            .is_none()
+    );
+}
