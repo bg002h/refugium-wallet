@@ -256,6 +256,54 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
     None
 }
 
+/// A plate the sitting may have left unchecked (§W2-10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Plate {
+    /// Root 1's plate (it covers the root and its grown keys).
+    Root,
+    /// A key's plate, by its letter.
+    Key(char),
+}
+
+/// One warning of W2-V-01.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlateWarning {
+    /// The plate.
+    pub plate: Plate,
+    /// W2-V-01, filled.
+    pub text: String,
+}
+
+/// What typing a verify code or a holder's word gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlateReply {
+    /// The plate's state changed.
+    pub accepted: bool,
+    /// W2-V-02 or W2-V-03 (code); W2-V-05 or W2-V-06 (word).
+    pub text: String,
+}
+
+/// W2-V-04: the sentence the holder's word must equal, with its hint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HolderPrompt {
+    /// `Type exactly: <holder> checked plate <TITLE> at their kit and it matched`.
+    pub text: String,
+    /// The hint under it.
+    pub hint: &'static str,
+}
+
+/// The `mr-sitting verify` arguments of a plate (§W2-10): absolute paths in the exported
+/// folder, as the `sit` command's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifyCommand {
+    /// The plan path.
+    pub plan: PathBuf,
+    /// The hand-back path.
+    pub hand_back: PathBuf,
+    /// The plate checked.
+    pub plate: Plate,
+}
+
 /// The model's sitting state.
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
@@ -279,7 +327,96 @@ enum Verdict {
     Stale,
 }
 
+impl VerifyCommand {
+    /// The arguments after `mr-sitting`.
+    pub fn args(&self) -> Vec<String> {
+        let _ = (&self.plan, &self.hand_back, self.plate);
+        Vec::new()
+    }
+
+    /// The command with each path in single quotes (W2-SI-04, W2-SI-07).
+    pub fn quoted_text(&self) -> String {
+        String::new()
+    }
+
+    /// The command with each path as `./<file name>` (W2-SI-05, W2-SI-08).
+    pub fn relative_text(&self) -> String {
+        String::new()
+    }
+}
+
 impl CreateModel {
+    /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
+    /// state is not set (RED stub).
+    pub fn plate_warnings(&self) -> Vec<PlateWarning> {
+        if self.sitting.read.is_some() {
+            return vec![PlateWarning {
+                plate: Plate::Root,
+                text: String::new(),
+            }];
+        }
+        Vec::new()
+    }
+
+    /// The states kept for the draft: `root 1` or `key <L>` to `code` or `word` (RED stub).
+    pub fn plate_states(&self) -> std::collections::BTreeMap<String, &'static str> {
+        std::collections::BTreeMap::new()
+    }
+
+    /// Type a verify code (RED stub).
+    pub fn type_verify_code(&mut self, plate: Plate, typed: &str) -> PlateReply {
+        let _ = (plate, typed);
+        PlateReply {
+            accepted: false,
+            text: String::new(),
+        }
+    }
+
+    /// W2-V-04 for a plate (RED stub).
+    pub fn holder_prompt(&self, plate: Plate) -> Option<HolderPrompt> {
+        let _ = plate;
+        None
+    }
+
+    /// Type the holder's sentence (RED stub).
+    pub fn type_holder_word(&mut self, plate: Plate, typed: &str) -> PlateReply {
+        let _ = (plate, typed);
+        PlateReply {
+            accepted: false,
+            text: String::new(),
+        }
+    }
+
+    /// The `verify` command of a plate (RED stub).
+    pub fn verify_command(&self, plate: Plate) -> Option<VerifyCommand> {
+        let _ = plate;
+        None
+    }
+
+    /// Before a check spawns or shows a command (RED stub).
+    pub fn prepare_check(&self, plate: Plate) -> Result<VerifyCommand, String> {
+        let _ = plate;
+        Err(String::new())
+    }
+
+    /// What the section shows when `verify` is not spawned (RED stub).
+    pub fn verify_start_text(&self, plate: Plate, found: Found) -> Option<StartText> {
+        let _ = (plate, found);
+        None
+    }
+
+    /// W2-SI-07 with the command (RED stub).
+    pub fn verify_started_text(&self, plate: Plate) -> Option<StartText> {
+        let _ = plate;
+        None
+    }
+
+    /// The terminal could not be started for a check (RED stub).
+    pub fn verify_spawn_failed_text(&self, plate: Plate, os_error: &str) -> Option<StartText> {
+        let _ = (plate, os_error);
+        None
+    }
+
     /// Set the platform (tests; the app uses [`Platform::current`]).
     pub fn set_platform(&mut self, p: Platform) {
         self.sitting.platform = Some(p);

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use refugium_view::create::CreateModel;
-use refugium_view::create::sitting::{Found, SitCommand, StartText};
+use refugium_view::create::sitting::{Found, Plate, SitCommand, StartText};
 
 use crate::clipboard::Clipboard;
 
@@ -155,6 +155,13 @@ pub fn shown_after(m: &CreateModel, l: &Launch) -> Option<StartText> {
         Launch::EndedEarly(e) | Launch::SpawnError(e) => m.spawn_failed_text(e),
         Launch::NotFound(f) => m.sitting_start_text(*f),
     }
+}
+
+/// "Check this plate" (§W2-10). RED stub: spawns `sit`.
+pub fn check_plate(env: &EnvSnapshot, m: &CreateModel, plate: Plate) -> Option<StartText> {
+    let _ = plate;
+    let cmd = m.sit_command()?;
+    shown_after(m, &launch(env, &cmd))
 }
 
 /// "Copy the command": put the command shown on the clipboard (public text).

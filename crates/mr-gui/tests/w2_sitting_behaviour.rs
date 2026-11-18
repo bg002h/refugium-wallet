@@ -518,3 +518,90 @@ fn w2_mint_real() {
     );
     drop(dir);
 }
+
+// ---- "Check this plate" (phase A, step A7) -----------------------------------------
+
+const W2_SI_07: &str =
+    "The check started in a terminal window. Type its verify code here when it shows one.";
+const W2_X_04: &str = "Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.";
+
+/// A model with an exported plan whose hand-back (key C `verified no`) was read from
+/// another folder; nothing is at the default hand-back path.
+fn read_from_elsewhere() -> (CreateModel, TempDir, TempDir) {
+    use refugium_view::create::sitting::ReadOutcome;
+    let (mut m, dir) = exported_model(Platform::Linux);
+    let other = TempDir::new();
+    let mut h = mr_codec::sitting::handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    h.keys[1].verified = false;
+    let bytes = mr_codec::sitting::handback::write(&h);
+    let elsewhere = other.0.join("hb.txt");
+    std::fs::write(&elsewhere, &bytes).unwrap();
+    assert!(!m.sit_command().unwrap().hand_back.exists());
+    assert_eq!(m.read_handback(Some(&elsewhere)), ReadOutcome::Read);
+    (m, dir, other)
+}
+
+#[test]
+fn w2_check_plate_other_file() {
+    use refugium_view::create::sitting::Plate;
+    let (mut m, dir, _other) = read_from_elsewhere();
+    let d = stubs();
+    let env = snapshot(&search(&d), &[]);
+    let cmd = m.sit_command().unwrap();
+    let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C'));
+    // The hand-back as read is put at the default path, and the stub got `verify`.
+    assert_eq!(
+        std::fs::read(&cmd.hand_back).unwrap(),
+        m.handback_bytes().unwrap()
+    );
+    assert_eq!(
+        lines(&d.0.join("sit.argv")),
+        [
+            "verify".to_owned(),
+            "--plan".to_owned(),
+            cmd.plan.display().to_string(),
+            "--hand-back".to_owned(),
+            cmd.hand_back.display().to_string(),
+            "--key".to_owned(),
+            "C".to_owned()
+        ]
+    );
+    assert!(shown.is_some());
+    // A file of that name with other bytes: W2-X-04, nothing spawned.
+    std::fs::write(&cmd.hand_back, b"other bytes").unwrap();
+    let d2 = stubs();
+    let env = snapshot(&search(&d2), &[]);
+    let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C')).unwrap();
+    let name = cmd
+        .hand_back
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let want = W2_X_04
+        .replace("<folder>", &dir.0.display().to_string())
+        .replace("<os error>", &format!("{name} holds another file"));
+    assert_eq!(shown.lines, [want]);
+    assert_eq!(shown.command, None);
+    assert!(!d2.0.join("sit.argv").exists(), "nothing spawned");
+    assert_eq!(std::fs::read(&cmd.hand_back).unwrap(), b"other bytes");
+}
+
+#[test]
+fn w2_check_plate_spawns() {
+    use refugium_view::create::sitting::Plate;
+    let (mut m, _dir, _other) = read_from_elsewhere();
+    let d = stubs();
+    let env = snapshot(&search(&d), &[]);
+    let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C')).unwrap();
+    assert_eq!(shown.lines, [W2_SI_07], "W2-SI-07, not W2-SI-02");
+    let verify = m.verify_command(Plate::Key('C')).unwrap();
+    assert_eq!(
+        shown.command.as_deref(),
+        Some(verify.quoted_text().as_str())
+    );
+    let argv = lines(&d.0.join("sit.argv"));
+    assert_eq!(argv[0], "verify");
+    assert_eq!(argv.last().map(String::as_str), Some("C"));
+    assert!(!argv.iter().any(|a| a.starts_with("--closing")));
+}

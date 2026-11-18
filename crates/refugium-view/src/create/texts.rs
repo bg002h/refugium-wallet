@@ -816,3 +816,21 @@ pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
 pub const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
 /// W2-S-07 (hint): a brought seed's letter, read in the sitting.
 pub const W2_S_07: &str = "Letter: <L>, read from the seed in the sitting.";
+
+// ---- W2 phase A, step A7: plates not checked in the sitting (§W2-10, §W2-17).
+/// W2-V-01 (warning).
+pub const W2_V_01: &str = "";
+/// W2-V-02 (body).
+pub const W2_V_02: &str = "";
+/// W2-V-03 (warning).
+pub const W2_V_03: &str = "";
+/// W2-V-04 (body).
+pub const W2_V_04: &str = "";
+/// W2-V-04's hint.
+pub const W2_V_04_HINT: &str = "";
+/// W2-V-05 (body).
+pub const W2_V_05: &str = "";
+/// W2-V-06 (warning).
+pub const W2_V_06: &str = "";
+/// W2-V-07 (warning).
+pub const W2_V_07: &str = "";

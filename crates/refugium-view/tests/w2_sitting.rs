@@ -1733,3 +1733,159 @@ fn w2p_mint_temp_write_failure() {
     assert_eq!(ex.m.job_text(), Some(W2_M_02));
     assert!(ex.m.minted().is_none());
 }
+
+// ---- plates not checked in the sitting (phase A, step A7) -------------------------
+
+use refugium_view::create::sitting::Plate;
+
+const W2_V_01: &str = "Plate <TITLE> was not checked in the sitting (<the keys it covers>). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit.";
+const W2_V_02: &str = "Plate <TITLE>: checked (verify code).";
+const W2_V_03: &str = "That is not plate <TITLE>'s verify code. The code is printed by mr-sitting verify when the plate matches.";
+const W2_V_04: &str = "Type exactly: <holder> checked plate <TITLE> at their kit and it matched";
+const W2_V_04_HINT: &str =
+    "Only for a check that passed: a plate that failed its check stays unchecked.";
+const W2_V_05: &str = "Plate <TITLE>: checked by its holder's word.";
+const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
+
+fn title_fill(t: &str, title: &str) -> String {
+    t.replace("<TITLE>", title)
+}
+
+/// The fixture hand-back with `f` applied, written again.
+fn handback_with(f: impl Fn(&mut handback::HandBack)) -> String {
+    let mut h = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    f(&mut h);
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+/// Export the example, read a hand-back with the plates `root_no` and `c_no` unchecked.
+fn read_unverified(root_no: bool, c_no: bool) -> (Ex, TempDir) {
+    let mut ex = example_at(EXPORT_T);
+    let (dir, _b, hb) = exported(&mut ex);
+    let text = handback_with(|h| {
+        h.roots[0].verified = !root_no;
+        h.keys[1].verified = !c_no;
+    });
+    std::fs::write(&hb, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    (ex, dir)
+}
+
+fn root_w() -> String {
+    title_fill(W2_V_01, "KEEP; DO NOT LOAD").replace("<the keys it covers>", "root 1, key B, key D")
+}
+
+fn c_w() -> String {
+    title_fill(W2_V_01, "SEED C").replace("<the keys it covers>", "key C")
+}
+
+#[test]
+fn w2_verified_no_warning() {
+    let (mut ex, _dir) = read_unverified(true, false);
+    let w = ex.m.plate_warnings();
+    assert_eq!(w.len(), 1, "one warning for the root and its grown keys");
+    assert_eq!(w[0].plate, Plate::Root);
+    assert_eq!(w[0].text, root_w());
+    // Not blocking: Mint is enabled.
+    let (node, _sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled);
+    // A key's plate beside it: one warning each, the root's first.
+    let (ex, _dir) = read_unverified(true, true);
+    let w = ex.m.plate_warnings();
+    assert_eq!(
+        w.iter().map(|x| x.text.clone()).collect::<Vec<_>>(),
+        [root_w(), c_w()]
+    );
+    assert_eq!(w[1].plate, Plate::Key('C'));
+}
+
+#[test]
+fn w2p_verified_yes_silent() {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.plate_warnings().is_empty(), "no hand-back");
+    let _ = read_example(&mut ex);
+    assert!(ex.m.plate_warnings().is_empty(), "every block verified yes");
+    assert!(ex.m.plate_states().is_empty());
+}
+
+#[test]
+fn w2_verify_code() {
+    let (mut ex, _dir) = read_unverified(true, true);
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    let code = verify_code(&sha, "root 1", "9a6a2580,0586b1ce");
+    assert_eq!(code.len(), 9);
+    let typed = code.replace('-', "").to_lowercase();
+    let r = ex.m.type_verify_code(Plate::Root, &typed);
+    assert!(r.accepted);
+    assert_eq!(r.text, title_fill(W2_V_02, "KEEP; DO NOT LOAD"));
+    let w: Vec<String> = ex.m.plate_warnings().into_iter().map(|x| x.text).collect();
+    assert_eq!(w, [c_w()], "the root's warning is gone");
+    assert_eq!(
+        ex.m.plate_states().get("root 1").copied(),
+        Some("code"),
+        "the draft's state"
+    );
+    // A wrong code: W2-V-03, the warning stays, the state stays absent.
+    let r = ex.m.type_verify_code(Plate::Key('C'), "ZZZZ-ZZZZ");
+    assert!(!r.accepted);
+    assert_eq!(r.text, title_fill(W2_V_03, "SEED C"));
+    assert_eq!(ex.m.plate_warnings().len(), 1);
+    assert_eq!(ex.m.plate_states().get("key C"), None);
+    // The right code with the hyphen, in upper case, also passes.
+    let c_code = verify_code(&sha, "key C", "8c7e2500");
+    assert!(ex.m.type_verify_code(Plate::Key('C'), &c_code).accepted);
+    assert!(ex.m.plate_warnings().is_empty());
+    // A change, a new export and a new hand-back with root 1 `verified no`: the states go.
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    let dir2 = TempDir::new();
+    ex.m.choose_sitting_folder(dir2.path());
+    let ExportOutcome::Written(_) = ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
+    else {
+        panic!("a changed plan is written")
+    };
+    let plan2 = ex.m.exported_plan().unwrap().to_vec();
+    let text = handback_for(&plan2, &[], false);
+    let text = {
+        let mut h = handback::parse(text.as_bytes()).unwrap();
+        h.roots[0].verified = false;
+        String::from_utf8(handback::write(&h)).unwrap()
+    };
+    std::fs::write(ex.m.sit_command().unwrap().hand_back, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert!(ex.m.plate_states().is_empty(), "plates is empty");
+    let w = ex.m.plate_warnings();
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0].plate, Plate::Root);
+}
+
+#[test]
+fn w2_holder_word() {
+    let (mut ex, _dir) = read_unverified(false, true);
+    let p = ex.m.holder_prompt(Plate::Key('C')).expect("the prompt");
+    assert_eq!(
+        p.text,
+        title_fill(W2_V_04, "SEED C").replace("<holder>", "Bob")
+    );
+    assert_eq!(p.hint, W2_V_04_HINT);
+    let sentence = "Bob checked plate SEED C at their kit and it matched";
+    assert!(p.text.ends_with(sentence));
+    let typed = format!("  {}  ", sentence.to_uppercase().replace(' ', "   "));
+    let r = ex.m.type_holder_word(Plate::Key('C'), &typed);
+    assert!(r.accepted);
+    assert_eq!(r.text, title_fill(W2_V_05, "SEED C"));
+    assert!(ex.m.plate_warnings().is_empty());
+    assert_eq!(
+        ex.m.plate_states().get("key C").copied(),
+        Some("word"),
+        "distinct from code"
+    );
+    // A different sentence: W2-V-06 (a fresh model).
+    let (mut ex, _dir) = read_unverified(false, true);
+    let r = ex.m.type_holder_word(Plate::Key('C'), "it matched");
+    assert!(!r.accepted);
+    assert_eq!(r.text, W2_V_06);
+    assert_eq!(ex.m.plate_warnings().len(), 1);
+    assert!(ex.m.plate_states().is_empty());
+}
