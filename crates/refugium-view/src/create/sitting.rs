@@ -13,9 +13,10 @@ use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
     ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
-    W2_HB_05, W2_HB_06, W2_HB_07, W2_HB_W1, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04,
-    W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT, W2_V_05,
-    W2_V_06, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu, seats,
+    W2_HB_05, W2_HB_06, W2_HB_07, W2_HB_W1, W2_L_01, W2_L_02, W2_L_03, W2_S_07, W2_SI_01, W2_SI_02,
+    W2_SI_03, W2_SI_04, W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04,
+    W2_V_04_HINT, W2_V_05, W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu,
+    seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
@@ -325,6 +326,8 @@ pub(super) struct State {
     pub(super) mint_at: Option<(u64, u64, u64)>,
     /// Root 1's label plate was added (§W2-11).
     pub(super) label: bool,
+    /// W2-L-02 after a label run that changed the card (not kept in the draft).
+    pub(super) label_refusal: Option<String>,
 }
 
 /// The plates' states and the hand-back bytes they belong to.
@@ -1129,6 +1132,15 @@ impl CreateModel {
         }
     }
 
+    /// A reloaded item's key fields: the saved hand-back's records, with no anchor call
+    /// (the item was Minted from exactly these; replay and the label run need them).
+    pub(super) fn fill_keys_from_read(&mut self) {
+        if let Some(r) = &self.sitting.read {
+            let bytes = r.bytes.clone();
+            self.fill_keys(&bytes);
+        }
+    }
+
     /// Each sitting seat's key field: the hand-back's `record` line, verbatim.
     fn fill_keys(&mut self, bytes: &[u8]) {
         let text = String::from_utf8_lossy(bytes).into_owned();
@@ -1461,37 +1473,101 @@ pub enum LabelOutcome {
 
 impl CreateModel {
     /// The label plate offer (§W2-11): a card is Minted, the hand-back has a `root`
-    /// block and the label is not added.
+    /// block, the first Mint's tip and clock are kept and the label is not added.
     pub fn label_offer(&self) -> Option<LabelOffer> {
-        None
+        (self.entry == Entry::BuildMyOwn
+            && self.minted.is_some()
+            && !self.sitting.label
+            && self.sitting.mint_at.is_some()
+            && self.root_record_bytes().is_some())
+        .then_some(LabelOffer {
+            body: W2_L_01,
+            action: LABEL_OFFER_ACTION,
+        })
     }
 
     /// T24's warning with "Add the label plate" and "Cancel" (§W2-11 item 1).
     pub fn label_confirm(&self) -> Option<LabelConfirm> {
-        None
+        self.label_offer().map(|_| LabelConfirm {
+            warning: mr_codec::error::t24_label_warning(1),
+            add: LABEL_ADD_ACTION,
+            cancel: LABEL_CANCEL_ACTION,
+        })
+    }
+
+    /// The Mint's inputs with the first Mint's clock, and its tip (§W2-11 item 2).
+    pub(super) fn label_inputs(&self) -> Option<(run::Inputs, Tip)> {
+        let (blocks, mediantime, now) = self.sitting.mint_at?;
+        let mut inputs = self.inputs();
+        if let Some(s) = inputs.shapes.as_mut() {
+            s.now = now;
+        }
+        Some((inputs, Tip { blocks, mediantime }))
     }
 
     /// "Add the label plate" (§W2-11 items 2 to 4): the request again at the first Mint's
     /// tip and clock with `root_label_set_id`.
     pub fn add_label_plate(&mut self, api: &dyn CreateApi) -> LabelOutcome {
-        let _ = api;
-        LabelOutcome::NotOffered
+        if self.label_offer().is_none() {
+            return LabelOutcome::NotOffered;
+        }
+        self.sitting.label_refusal = None;
+        let Some((inputs, tip)) = self.label_inputs() else {
+            return LabelOutcome::NotOffered;
+        };
+        match run::label_call(&inputs, tip, api) {
+            Err(text) => LabelOutcome::Refused(text),
+            Ok(called) => self.take_label(called),
+        }
+    }
+
+    /// W2-11 items 3 and 4 for the second run's result.
+    pub(super) fn take_label(&mut self, called: Called) -> LabelOutcome {
+        let Some(card) = called.card.as_ref().filter(|_| called.code == 0) else {
+            let top: Vec<&str> = called.panel.top();
+            return LabelOutcome::Refused(top.join("\n"));
+        };
+        let Some(first) = self.minted.as_ref().map(|m| &m.view) else {
+            return LabelOutcome::NotOffered;
+        };
+        let differs = if card.set_id != first.set_id {
+            Some("the set id differs".to_owned())
+        } else {
+            let n = first.strings.len().max(card.strings.len());
+            (0..n)
+                .find(|i| first.strings.get(*i) != card.strings.get(*i))
+                .map(|i| format!("card string {} differs", i + 1))
+        };
+        if let Some(what) = differs {
+            let text = fill(W2_L_02, &[("<what differs>", &what)]);
+            self.sitting.label_refusal = Some(text.clone());
+            return LabelOutcome::Refused(text);
+        }
+        if let Some(m) = self.minted.as_mut() {
+            m.stdout = called.stdout;
+        }
+        self.sitting.label = true;
+        LabelOutcome::Added
     }
 
     /// W2-L-03 while root 1's label plate is added (step 6 shows it).
     pub fn label_added_text(&self) -> Option<&'static str> {
-        None
+        (self.sitting.label && self.minted.is_some()).then_some(W2_L_03)
     }
 
     /// W2-L-02 after a run that changed the card; it goes with the next run.
     pub fn label_refusal(&self) -> Option<String> {
-        None
+        self.sitting.label_refusal.clone()
     }
 
     /// The warnings Receive shows for this draft's plates still `verified no` (W2-V-07),
     /// one per plate, in step 4's order.
     pub fn receive_plate_warnings(&self) -> Vec<String> {
-        Vec::new()
+        self.plate_infos()
+            .into_iter()
+            .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
+            .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
+            .collect()
     }
 }
 

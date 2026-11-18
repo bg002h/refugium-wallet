@@ -3884,6 +3884,10 @@ impl CreateModel {
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
                 let bmo = self.entry == Entry::BuildMyOwn;
+                if bmo && self.sitting.mint_at.is_none() {
+                    // W2-11: the first Mint's tip and clock, for the label plate's run.
+                    self.sitting.mint_at = Some((tip.blocks, tip.mediantime, now));
+                }
                 let who_can_spend = if bmo {
                     self.bmo_who_can_spend(&r.panel)
                 } else {

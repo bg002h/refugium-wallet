@@ -2154,7 +2154,7 @@ fn w2_receive_warns() {
     let body = Body {
         items: vec![minted_item(&card, ex.m.to_draft())],
     };
-    assert_eq!(receive_warnings(&body, &card), [d_w.clone()]);
+    assert_eq!(receive_warnings(&body, &card), std::slice::from_ref(&d_w));
     assert!(
         receive_warnings(&body, &other).is_empty(),
         "a card of another set"
@@ -2173,7 +2173,7 @@ fn w2_receive_warns() {
     };
     let mut two = body.clone();
     two.items.push(minted_item(&other, verified.m.to_draft()));
-    assert_eq!(receive_warnings(&two, &card), [d_w.clone()]);
+    assert_eq!(receive_warnings(&two, &card), std::slice::from_ref(&d_w));
     // Checked by its code, the plate no longer warns (the saved state).
     let sha = sha_hex(ex.m.exported_plan().unwrap());
     let fp = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap().keys[2]

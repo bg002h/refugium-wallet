@@ -245,6 +245,23 @@ pub(crate) fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) ->
     }
 }
 
+/// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
+/// refusal text when a working file could not be written (no call is made).
+pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
+    let mut req = inputs.request(Some(tip), true);
+    if inputs.root_record.is_some() && req.root_record.is_none() {
+        return Err(crate::create::texts::W2_M_02.to_owned());
+    }
+    if inputs.shapes.is_some() && req.shapes.is_none() {
+        if let Some(f) = &req.root_record {
+            let _ = std::fs::remove_file(f);
+        }
+        return Err(SHAPES_FILE_TEXT.to_owned());
+    }
+    req.root_label_set_id = true;
+    Ok(call(api, req, Some(tip)))
+}
+
 /// Step 3's path line call: the inputs of steps 1 and 2 at the session tip.
 #[derive(Debug)]
 pub struct PathCall {

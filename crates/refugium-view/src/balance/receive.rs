@@ -66,8 +66,41 @@ pub fn receive_descriptor(descs: &[WatchDescriptor]) -> Option<&WatchDescriptor>
 /// strings), from the saved minted Create items of the open file `body` that hold the
 /// same card, in file order.
 pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -> Vec<String> {
-    let _ = (body, card);
-    Vec::new()
+    use crate::create::CreateModel;
+    use crate::saveload::format::{KIND_CARD_TEXT, KIND_CREATE_DRAFT};
+    let same = |text: &[u8]| {
+        let text = String::from_utf8_lossy(text);
+        let lines: Vec<&str> = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
+        let want: Vec<&str> = card
+            .iter()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        !lines.is_empty() && lines == want
+    };
+    let mut out = Vec::new();
+    for item in body.items.iter().filter(|i| i.kind == 3) {
+        let one = |kind: u16| {
+            let mut all = item.records.iter().filter(|r| r.kind == kind);
+            let first = all.next()?;
+            all.next().is_none().then_some(first)
+        };
+        let (Some(text), Some(draft)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
+            continue;
+        };
+        if !same(&text.data) {
+            continue;
+        }
+        let mut m = CreateModel::new();
+        if m.from_draft(&draft.data) {
+            out.extend(m.receive_plate_warnings());
+        }
+    }
+    out
 }
 
 /// A Receive read, started.
