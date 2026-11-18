@@ -141,7 +141,10 @@ impl Clock for FixedClock {
 fn root(name: &str) -> PathBuf {
     // One folder per test (the harness names the test's thread): two tests
     // that share a `name` must not empty each other's folder.
-    let test = std::thread::current().name().unwrap_or("main").replace("::", "_");
+    let test = std::thread::current()
+        .name()
+        .unwrap_or("main")
+        .replace("::", "_");
     let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("save_load_behaviour")
         .join(test)
