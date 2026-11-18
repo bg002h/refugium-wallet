@@ -7361,3 +7361,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui new wallet screen build (Horizon grid/wallet spec delta)
 - Source: Brian 2026-11-18 on M9 (refugium-coordinator `coordinator/agent-reports/architect-design-rules-open-points.md`, TOP 5 Q4): "Not now. But file a followup to animate and flash highlight if number changed and flash highlight if number not changed".
 - Owed: after Refresh, animate and flash-highlight each balance whose number changed, and also flash a highlight when the number did not change (so the holder sees Refresh ran). Exact durations, colours and the changed/unchanged distinction are decided in the wallet-screen spec; keyboard-triggered Refresh is instant per the 11-17 ruling unless that spec rules otherwise.
+
+## mrgui-w3d-balance-to-grid
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: the grid build brief (not yet written)
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: as Q4.
+
+## mrgui-w2-screens-page-keys
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 plan, Phases A/B
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: The W2 mr-gui sitting screens that replace `ui/sitting.slint` sit in one `PageKeys` (UI §5.5 "Paging keys" [W3a-E1]); W2 Phase D deletes the old sitting window, so the walk W3/W4 batch did not wrap it.
+
+## mrgui-w3c-scan-progress
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: its own brief, after Brian's F1
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: as Q3 (b).
+
+## mrgui-send-panel-fold
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: its own probe brief (Brian Q4 (a) 11-17)
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: Send's mr panel below the PSBT review, same rule after a measured probe.
+
+## mrgui-save-load-timing-flakes
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next rw mr-gui PR
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: Under heavy box load two save_load_behaviour rows fail and pass alone: `slp1_gui_save_off_ui_thread` ('the field waited 563 ms on the save', build gate of rw 9461603, 2026-11-17) and `co_save_then_open` ('the reader opens the file: Missing', mutation-gate baseline on rw c853df1, 2026-11-18); each passed 3/3 alone. A timing assertion or a missing wait under load.
