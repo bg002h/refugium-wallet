@@ -817,9 +817,7 @@ impl CreateModel {
                     self.plane.set_classic(r, false);
                 }
             }
-            let seeds = self.build_seeds();
-            self.makes.sync(&seeds);
-            self.letters.sync(&seeds);
+            self.sync_seeds();
             self.sync_menu_seats();
             // A change at steps 1 to 3 also clears a refused Mint's result;
             // a key field edit (`paths` false) keeps it (S4-7).
@@ -839,10 +837,23 @@ impl CreateModel {
         }
         self.clear_card();
         self.sanitize_picker();
+        self.sync_seeds();
+        self.fall_back();
+    }
+
+    /// Each seed's make and letter (W2-2): a new seed takes its default make and the
+    /// first free letter from B, or A when B to P are taken; a grown seed that takes
+    /// A that way is drawn instead (W2-2 item 4: A is a root's letter).
+    fn sync_seeds(&mut self) {
+        use menu::seeds::Make;
         let seeds = self.build_seeds();
         self.makes.sync(&seeds);
         self.letters.sync(&seeds);
-        self.fall_back();
+        for s in seeds {
+            if self.letters.get(s) == Some('A') && self.makes.get(s) == Some(Make::Grown) {
+                self.makes.set(s, Make::Draws);
+            }
+        }
     }
 
     /// Build my own: size the seats and their key fields to S4-8's seats. A
@@ -1984,6 +1995,16 @@ impl CreateModel {
         }
         let changed = self.makes.set(s, m);
         if changed {
+            // W2-8: a sitting seed's seats hold no typed record (the hand-back fills
+            // them); emptied with no "paste again" text, as the field is read-only.
+            if m.is_sitting() {
+                let st = menu::derive::seats(&self.people, &self.plane).seats;
+                for (k, sd) in self.keys.iter_mut().zip(st) {
+                    if sd == s {
+                        *k = KeyField::default();
+                    }
+                }
+            }
             self.changed(false);
         }
         changed

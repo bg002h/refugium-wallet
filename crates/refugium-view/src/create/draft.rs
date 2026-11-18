@@ -277,7 +277,7 @@ impl CreateModel {
             preset_kept: _,
             bmo_first_words: _,
             // W2-15: the draft keeps `makes` at step A8; until then a loaded draft
-            // starts every seed on its default.
+            // is a schema-1 draft and makes every seed elsewhere (the loader below).
             makes: _,
         } = self;
         let v = json!({
@@ -447,6 +447,13 @@ impl CreateModel {
                 .ok()
                 .filter(|n| (1..=6).contains(n))?;
             m.current = n;
+        }
+        // W2-15: a schema-1 draft is today's Build my own, where every seed is made
+        // elsewhere (W2-S-00); its letters and key fields stay as saved.
+        let seeds = m.build_seeds();
+        m.makes.sync(&seeds);
+        for s in seeds {
+            m.makes.set(s, super::menu::seeds::Make::Record);
         }
         m.fall_back();
         Some(m)

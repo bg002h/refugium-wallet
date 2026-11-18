@@ -107,7 +107,7 @@ today). Each block holds, in order:
    - **Defaults** start at B: a seed with no letter starts on the first letter from B that no
      other seed has (S5-4's rule, with "from A" read "from B": S5-4 put "ordinary seeds skip
      A" in the stage with roots, Q4, and roots come now). A drawn seed may still pick A; the
-     sitting then prints ST-PLAN-W1 (W1's warning).
+     sitting then prints ST-PLAN-W1 (W1's warning). When B to P are all taken (a 16th seed), the seed takes A; a grown seed that takes A this way starts on "Drawn in the sitting" (Brian 2026-11-18, whole-diff s1 A-3).
 5. S5-5 item 3, "Show letter <L>'s 128 words", unchanged, for a drawn, grown or record seed;
    none for a brought seed.
 

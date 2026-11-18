@@ -461,3 +461,117 @@ fn w2p_sitting_seat_before_handback() {
     assert!(!blk.key_readonly);
     assert!(blk.record.is_some());
 }
+
+/// STOP-Q1 (Brian 2026-11-18: refuse): a seed that holds A is not made grown, and
+/// nothing changes.
+#[test]
+fn w2p_grown_refused_on_a() {
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(ex.m.set_seed_letter(alice, 'A'));
+    let before = headings(&ex.m);
+    assert!(
+        !ex.m.set_seed_make(alice, Make::Grown),
+        "STOP-Q1: Grown is refused while the seed holds A"
+    );
+    assert_eq!(ex.m.seed_make(alice), Some(Make::Draws));
+    assert_eq!(ex.m.seed_letter(alice), Some('A'));
+    assert_eq!(ex.m.root_mask(), ['D']);
+    assert_eq!(headings(&ex.m), before);
+}
+
+/// STOP-Q2 (Brian 2026-11-18: keep the current letter): a seed switched to Brought
+/// keeps its letter as its provisional one, even when a lower letter is free.
+#[test]
+fn w2p_brought_keeps_letter() {
+    let mut ex = example();
+    let (alice, carol) = (seed(ex.a, SeedKind::Creator), seed(ex.c, SeedKind::Heir));
+    // B is free after this, lower than Carol's D.
+    assert!(ex.m.set_seed_letter(alice, 'H'));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        ex.m.seed_letter(carol),
+        Some('D'),
+        "STOP-Q2: the brought seed keeps its letter"
+    );
+}
+
+/// W2-15's schema-1 rule at A1 (the draft is still schema 1): a loaded draft makes
+/// every seed elsewhere, its letters as saved; its radios still work.
+#[test]
+fn w2p_draft_load_makes() {
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(ex.m.set_seed_letter(alice, 'A'));
+    let d = ex.m.to_draft();
+    let mut m = CreateModel::new();
+    assert!(m.from_draft(&d));
+    for s in m.build_seeds() {
+        assert_eq!(
+            m.seed_make(s),
+            Some(Make::Record),
+            "{s:?} is made elsewhere"
+        );
+    }
+    m.set_person_name(ex.b, "Bobby");
+    assert_eq!(m.seed_make(alice), Some(Make::Record));
+    assert_eq!(m.seed_letter(alice), Some('A'));
+    assert!(m.root_mask().is_empty(), "no grown seed holds A");
+    assert!(
+        m.set_seed_make(bob, Make::Draws),
+        "the radios work after a load"
+    );
+}
+
+/// W2-8: a seat whose seed becomes a sitting seed drops the record typed for it, so
+/// its read-only field shows W2-K-02 and no record.
+#[test]
+fn w2p_sitting_clears_typed() {
+    const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    all_to(&mut ex.m, Make::Record);
+    let seat = ex.m.seat_seeds().iter().position(|s| *s == alice).unwrap();
+    assert_eq!(seat, 0);
+    assert!(!ex.m.edit_key(0, REC0));
+    assert!(ex.m.key_field(0).record().is_some());
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(
+        ex.m.key_field(0).record().is_none(),
+        "a sitting seed's seat holds no typed record"
+    );
+    assert!(ex.m.keys_values().is_empty());
+}
+
+/// W2-2 item 4: with 16 seeds every seed has a letter (B to P hold 15), and no grown
+/// seed holds A.
+#[test]
+fn w2p_sixteen_seeds_lettered() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for i in 0..7 {
+        let d = person(&mut m, &format!("D{i}"), &[Role::Cosigner, Role::Heir]);
+        add_path(&mut m, v, &[d], PathKind::Multisig);
+        add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
+    }
+    let h = person(&mut m, "H", &[Role::Heir]);
+    add_path(&mut m, v, &[h], PathKind::SecondaryHeir);
+    let seeds = m.build_seeds();
+    assert_eq!(seeds.len(), 16);
+    for s in &seeds {
+        let l = m.seed_letter(*s);
+        assert!(l.is_some(), "{s:?} has no letter");
+        assert!(
+            !(l == Some('A') && m.seed_make(*s) == Some(Make::Grown)),
+            "{s:?} is grown on A"
+        );
+    }
+}

@@ -160,10 +160,12 @@ impl Letters {
             if self.held.iter().any(|(h, _)| h == s) {
                 continue;
             }
-            // W2-2 item 4 (E-W2-7): the first free letter from B; A is a root's.
+            // W2-2 item 4 (E-W2-7): the first free letter from B; A is a root's,
+            // so it comes last, when B to P are all taken (a 16th seed).
             if let Some(l) = LETTERS
                 .into_iter()
                 .skip(1)
+                .chain(std::iter::once('A'))
                 .find(|l| !self.held.iter().any(|(_, x)| x == l))
             {
                 self.held.push((*s, l));
