@@ -9,7 +9,9 @@ the tests that change and the gate. No code. Where plan and spec disagree the sp
 defect. Review-loop state of the spec: closed 0C/0I at round 3; every STOP of W2-24 is ruled and not reopened.
 
 **Who builds it.** One implementer (Sonnet) per phase, one worktree each, off `/tmp`, test first: each step is a
-RED commit (stubs with `unimplemented!()` bodies, the tests, the rewrites of the existing tests the step
+RED commit (stubs whose bodies return an empty value: no text, no file, `None`, `false`, an empty request;
+where a row's "RED fails because" cell names another stub behaviour the stub does that; never `unimplemented!()`,
+whose panic is not a row's stated reason; the tests, the rewrites of the existing tests the step
 changes) then a GREEN commit (bodies, the FOLLOWUPS lines it closes, the planted-mutant runs of the step's rows
 in the commit message). Rw build rules: `coordinator/briefs/xr-fix-rw-common.md:20-40` (cargo inside
 `nix develop .# -c ...`, `--locked`, nextest `-j 8`, never `--release`, the worktree's own `target/`, push
@@ -50,7 +52,7 @@ the attestation of AW 11) and B3 (I8, the closing check before a deposit). A and
 - A test or text the spec does not decide turns up (a name, a wording, an order, an edge case), or a row cannot be
   made to fail for its stated reason.
 - An existing test NOT on the tests-that-change list fails at a GREEN (spec W2-26: never edit it to pass).
-- **Rulings of this plan (STOP-P1 to STOP-P5, below): all five are ruled.** No step waits on one; each section names its source.
+- **Rulings of this plan (STOP-P1 to STOP-P6, below): all six are ruled.** No step waits on one; each section names its source.
 - W1 has not shipped what a step waits on (table "Waits on"): the step stops at its RED commit, never stubs mr's side.
 - A GREEN moves a cited line and `scripts/spec-gate-w2.sh` then fails: not a STOP; re-point nothing in the spec,
   report it (the spec is merged; a spec defect is a STOP).
@@ -91,6 +93,15 @@ draft carries `sitting` with its empty values (`make` empty, the rest null or fa
 does. Ruled (a): every schema-2 draft carries `sitting`, a Preset draft included; the loader's schema-1 case is the
 sentence's only exception. Four `save_file.rs` tests change (below), `slp1_draft_fields_accounted` gaining `"sitting"`
 in its one key set. Source: `design/agent-reports/architect-w2-plan-stops.md@a72f1b8` L67-93.
+
+### STOP-P6: "Current" while no path result exists (RULED (B), Brian 2026-11-18)
+Review r1 I-2. Any rename or role tick runs `changed(true)`, which drops step 3's path result, so right after a change
+the model holds no path result: with a node not Synced the anchor call is running, with a Synced node step 3's call
+and the anchor call both are. Ruled (B): in that window the hand-back counts as not current but W2-HB-06 is not shown
+(key fields empty, Mint disabled with S4's path wait line as its reason); the verdict is recomputed when the first
+result arrives (current: key fields filled, Mint enabled; stale: W2-HB-06). The spec's §W2-9 "Current while no path
+result exists" and the parenthetical of §W2-5 "Seat paths" say it; rows `w2_stale_on_change` (a) and L16 name the
+window. Source: `design/agent-reports/review-w2-plan-r1.md` I-2.
 
 ## Phases and step order
 
@@ -133,9 +144,19 @@ not this plan's.
 root_record` but not `plan`, `closing` or `verify_code`; the pin moves to the first mr master commit that holds all
 three, by 40-hex rev (never a branch), with `Cargo.lock`, the miniscript `[patch.crates-io]` equal to mr's
 (CLAUDE.md hazard; `scripts/codec-check.sh` is the policy job's check). `CreateRequest` gains a field with a
-`Default`, and rw builds it from `CreateRequest::default()` (`create/run.rs:153`), so no literal changes; the
-existing row at `crates/refugium-view/tests/create_round.rs:5082` (every unset field equals the default) is the
-guard and stays green.
+`Default`, and rw builds it from `CreateRequest::default()` (`create/run.rs:153`), so no request literal changes.
+But `create_request_fields_exhaustive` (`crates/refugium-view/tests/create_round.rs:5081`) destructures
+`CreateRequest` with no `..` ("A new field fails to compile"): at the new pin its target fails with `E0027`
+(pattern does not mention field `root_record`). A2's GREEN commit, with the pin, adds `root_record` to that
+pattern and `assert_eq!(*root_record, d.root_record, "{case}");` to its asserts (line CHANGE A2; the one rewrite
+not in a RED commit, since the field does not exist at the old pin). Every later pin move does the same for each
+field it adds.
+
+**Pin at B1 and B2.** B1 waits on W1 18.1 (the I1 grammar and parser with `hot`) and B2 on W1 18.3-18.6, all mr
+work. When the rev pinned at A2 does not hold them, B1's RED commit moves the pin to the first mr master commit that
+holds 18.1, and B2's RED commit to the first that holds 18.3-18.6, by A2's rules (40-hex rev, never a branch;
+`Cargo.lock`; the miniscript `[patch.crates-io]` equal to mr's; `create_request_fields_exhaustive` gains each new
+`CreateRequest` field); the gate's `built` mode checks the rev with `STEPS` naming `A2` and the step.
 
 ## Test seams (decided; nothing reaches a real node, terminal, clipboard or network by accident)
 
@@ -144,7 +165,11 @@ guard and stays green.
 - **mr's path line call**: the rows use the `CreateApi` seam (the path line fixture is a stub returning mr's line;
   L15 uses `RealApi`). The anchor call is its own model call, a `PathCall` at `mr_codec::tip::anchor(Network::Signet)`
   (K28) whose result is kept apart from `path`, dropped on the same generation change and never read by `path_line`;
-  the screens run it on a `STACK_BYTES` worker at Export and when "Current" needs the paths.
+  the screens run it on a `STACK_BYTES` worker at Export and when "Current" needs the paths. "Current" window
+  (STOP-P6): after a change that drops the path result, until the first call for the inputs as they are comes back (the
+  anchor call with a node not Synced; step 3's call or the anchor call, whichever first, with a Synced node), the
+  hand-back counts as not current without W2-HB-06: key fields empty, Mint disabled with S4's path wait line; the
+  result recomputes the verdict.
 - **Platform**: the model takes the platform as a value; `w2_not_linux_text` sets not-Linux. Rows that spawn or that
   make a folder read-only are `#[cfg(target_os = "linux")]` or `#[cfg(unix)]`; the Windows job runs the rest, and
   the read-only-folder rows have a twin whose folder does not exist (also "cannot be written", W2-X-03).
@@ -252,7 +277,10 @@ Rows of A1 (view unless marked):
 A1 includes, in its RED commit, the rewrites of the W2-26 tests and the new `records_everywhere` helper in
 `crates/refugium-view/tests/support/` (and the one for the gui tests); `plan::*` is not used yet.
 
-Row of A2 (RED is the compile error `E0432` on `mr_codec::sitting::plan` at the old pin, never an assertion;
+Row of A2 (RED is the compile error `E0432`, `unresolved import `mr_codec::sitting``, at the old pin, never an
+assertion; the RED commit changes only `crates/refugium-view/tests/w2_sitting.rs`, so the whole `w2_sitting`
+target, the D1 and A1 rows included, does not build at RED: that is this RED's one exemption from "nothing else
+newly failing", and the RED run is the row's printed command, whose log holds `error[E0432]`;
 GREEN: `plan::parse` of the spec fixture, `closing`, `verify_code` and `handback::parse` resolve and
 `CreateRequest::default().root_record` is `None`; the gate's `built` mode also requires a 40-hex rev and
 `Cargo.lock` agreement):
@@ -306,7 +334,7 @@ Rows of A6:
 
 | Row | RED fails because | Wrong implementation it catches |
 |---|---|---|
-| w2_stale_on_change | stub keeps the hand-back on (b) | any change stales; or a letter change keeps it |
+| w2_stale_on_change | stub keeps the hand-back on (b) and fills the key fields in the window of (a) | any change stales; or a letter change keeps it; W2-HB-06 shown in the window; the window skipped |
 | w2_mint_request | stub request has no `keys.keys` | `seat_map` with the provisional letter; `root_first_card` false; the temp file kept after the call |
 | w2_mint_real (gui) | stub returns no card | root record path wrong; `accept_grown_cosigner` missing so `create` refuses |
 | w2_mint_records_only | stub waits for a hand-back | `root_record` set with no root |
@@ -363,7 +391,7 @@ Rows of A9:
 
 | Leg | Row | Fixture and command | Decisive expected output | State at RED | Mutant it catches |
 |---|---|---|---|---|---|
-| L1 | w2_export_refusals | the path line call giving code 1 with one `mr: ` failure line and no path line, the node not Synced, no folder chosen; press Export; then a folder that cannot be written; press Export | W2-X-01 then that `mr: ` line, the picker not opened, no file; then only W2-X-01 and that line, no file | fails: stub writes | the picker opened or the folder checked before refusal 1 |
+| L1 | w2_export_refusals | the path line call giving code 1 with one `mr: ` failure line and no path line, the node not Synced, no folder chosen; press Export; then a folder that cannot be written; press Export; then step 3's gate off (a Secondary heir date passed by the clock), no folder chosen; press Export | W2-X-01 then that `mr: ` line, the picker not opened, no file; then only W2-X-01 and that line, no file; then step 3's gate off: W2-X-01 then the gate's reason, no file | fails: stub writes | the picker opened or the folder checked before refusal 1 |
 | L2 | w2_spawn_fallback | `PATH` whose only entries are relative | W2-SI-08 and its command, nothing spawned | fails: stub spawns | relative entries kept |
 | L3 | w2_spawn_argv | an earlier `PATH` directory holds a non-executable `x-terminal-emulator` and a directory named `mr-sitting`; a later one holds the stubs | the later stubs run | fails: stub resolves nothing | `exists()` instead of "executable regular file" |
 | L4 | w2_spawn_early_exit | the terminal is an executable whose `#!` interpreter does not exist | W2-SI-03 with the OS error text; W2-SI-02 not shown | fails: stub shows W2-SI-02 | a spawn error treated as started |
@@ -378,7 +406,7 @@ Rows of A9:
 | L14 | w2_export_twice | Export, change a name that alters the plan (a person's role), Export again | the first plan file is still in the folder beside the second | fails: stub removes it | the earlier file replaced |
 | L13 | w2_hot_request | the plan `hot B 24` and a hand-back whose `hot` line says length 12 | `hot_child "B:12"` (ST-HOT-02 may change it) | fails: stub gives 24 | length taken from the plan |
 | L15 | w2_export_refusals | `RealApi`; Example defaults; a node never Synced, then the same model with a node Synced at 324700 | the two exported plans' bytes are equal, plan-id included (clock 1790985704) | fails: stub refuses with no Synced node | a tip mr refuses in place of the anchor; paths taken from anything but mr's line |
-| L16 | w2_handback_reads | `handback-example.txt` read with a node never Synced | the key fields filled and the hand-back current; Mint's reason S4's wait line naming the node's state | fails: stub fills no key field | "Current" computed only from step 3's result, so stale with no Synced node |
+| L16 | w2_handback_reads | `handback-example.txt` read with a node never Synced; then rename Alice | the key fields filled and the hand-back current; Mint's reason S4's wait line naming the node's state; after the rename, until the anchor call's result arrives (the window): key fields empty, Mint disabled with S4's wait line, no W2-HB-06; then the hand-back kept, Mint enabled | fails: stub fills no key field | "Current" computed only from step 3's result, so stale with no Synced node |
 
 ## Tests that change (spec W2-26)
 
@@ -392,6 +420,8 @@ list: STOP and report, never edit the test to pass.
   `s5_order_explanation`, `s5_make_commands`, `s5_record_command`, `s5_letter_help`, `s5_role_values`,
   `s5_shared_letter_refused`, `s5p_too_many_seeds`; `crates/mr-gui/tests/create_menu_behaviour.rs`:
   `s5_seeds_page_on_screen`, `s5p_seed_block_on_screen`.
+- Rewritten at A2's GREEN (with the pin): `crates/refugium-view/tests/create_round.rs`,
+  `create_request_fields_exhaustive` (its exhaustive `CreateRequest` pattern gains `root_record`; see "Pin step A2").
 - Rewritten at A8: `crates/refugium-view/tests/save_file.rs`, four tests (the CHANGE line names them; the RED run
   must show exactly these four fail): `slp1_draft_roundtrip` (pins a written draft's `"schema": 1`),
   `slp1_draft_schema_refusals` and `slp1_t14_no_create_draft` (each takes schema 2 as the refused future schema), and
@@ -475,7 +505,8 @@ line), each row exists in the spec or in this plan, and every spec TRACE row is 
 `w2-m-phase-d-gate-scripts`, `w2-m-terminal-reap`, `w2-m-fast-refusal-text`, `w2-m-phone-wallet-heading-row`,
 `w2-n-text-roles`, `w2-n-v01-keys-format`, `w2-n-q18-unused`, `w2-m-hot-words-null`,
 `w2-m-hot09-other-answer-row`, `w2-m-export-again-handback-written`, `w2-m-x04-other-bytes-remedy`,
-`w2-m-closing-in-after-reload`, `w2-m-si05-verify-lead`, `w2-r3-m-1`, `w2-r3-m-2`, `w2-r3-m-3`, `w2-r3-m-4`, `w2-r3-m-5`, `w2-r3-n-1`, `w2-r3-n-2`.
+`w2-m-closing-in-after-reload`, `w2-m-si05-verify-lead`, `w2-r3-m-1`, `w2-r3-m-2`, `w2-r3-m-3`, `w2-r3-m-4`, `w2-r3-m-5`, `w2-r3-n-1`, `w2-r3-n-2`,
+`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build).
 The FOLLOWUPS file names the "W2 plan" as owner of `w2-r3-*` ("spec text pass before the plan goes GREEN"); the brief
 gives them to the build review, and none is a row here. If the build reaches a case one of them leaves open (for
 example the next export time when a name is taken), it STOPs for the coordinator.
@@ -516,6 +547,7 @@ FILTER A1 refugium-view w2_sitting 19 w2_page_parts w2_page_all_records w2_make_
 CHANGE A1 refugium-view create_menu 12 s5_page_parts_order s5_order_explanation s5_make_commands s5_record_command s5_letter_help s5_role_values s5_shared_letter_refused s5p_too_many_seeds s4p_seat_blocks s4_seat_derivation s4_seed_letters s5_role_seeds
 CHANGE A1 mr-gui create_menu_behaviour 3 s5_seeds_page_on_screen s5p_seed_block_on_screen s4p_seeds_on_screen
 FILTER A2 refugium-view w2_sitting 1 w2p_pin_sitting_api
+CHANGE A2 refugium-view create_round 1 create_request_fields_exhaustive
 FILTER A3 refugium-view w2_sitting 8 w2_plan_bytes w2_plan_person_tokens w2_export_refusals w2p_sitting_section w2p_plan_absent_holders w2p_folder_kept w2p_export_refusal_missing w2p_unsynced_warning_scope
 EXTEND A3 refugium-view w2_sitting 3 w2_brought_no_pills w2_root_section w2_no_root_when_none_grown
 FILTER A4 refugium-view w2_sitting 3 w2_export_twice w2_not_linux_text w2p_command_quote

@@ -7185,3 +7185,91 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: restore-26-27-followups
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s2.md` (M-1)
 - Owed: no test pins the backtick in MARK (`` "`--seat-check " ``): planted as "--seat-check " it passes 29/29, and an unquoted mid-text entry such as `see --seat-check <SC0>` would then be accepted. Missing leg in `restore_seat_check_entries`' refused list: `format!("see --seat-check {SC0}")`.
+
+## w2-r1p-m-1
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 218 (M-1; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [fold 19241b0] After an export with no Synced node, a later Synced step-3 call with no paths (`PathLine::Other`: mr's tip check refuses, or a lock value mr refuses) leaves no plan to compare, so the hand-back goes stale and W2-HB-06 says "The plan changed ... run a new sitting" though the plan did not change; fails closed (Mint waits); needs two unusual conditions (unsynced export, then a refused Synced call).
+
+## w2-r1p-m-2
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 219 (M-2; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Between A1's and A8's GREEN the draft is still schema 1 with no `sitting`, so a holder testing milestone M1 (plan :32-37) who saves and reloads gets every seed W2-S-00; the M1 note to Brian should say step 4's choices are saved from A8.
+
+## w2-r1p-m-3
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 220 (M-3; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] `plan-w2-gate.sh built` defaults STEPS to every step, so it FAILs at D5 and A10 (later rows absent); the plan prints no per-phase `built` command with its STEPS value (fails closed).
+
+## w2-r1p-m-4
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 221 (M-4; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Gate D4 check (`plan-w2-gate.sh` :108-116) skips any `w14s4-*` entry whose block holds "mr " (case-insensitive), so a Sitting-only entry mentioning mr passes unchecked, while plan :221 says every such entry is checked.
+
+## w2-r1p-m-5
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 222 (M-5; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Gate header :9-10 and plan :26-27 say `built` checks "no file outside this repository"; the code checks only `^docs/manual` (the other half is vacuous for a git diff).
+
+## w2-r1p-m-6
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 223 (M-6; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Plan :99 prints the RED run as `cargo nextest run --locked ... --no-fail-fast -j 8` with a literal `...`; not runnable as printed (the row command at :182 is).
+
+## w2-r1p-n-1
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 227 (N-1; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: Plan :502 "`develop .#xvfb`" lacks `nix --extra-experimental-features 'nix-command flakes'` (CI-only job).
+
+## w2-r1p-n-2
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 228 (N-2; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: Legs table lists L14 before L13 (:378-379).
+
+## w2-r1p-n-3
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 229 (N-3; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: L13's "Decisive expected output" holds "(ST-HOT-02 may change it)"; the decisive value is `hot_child "B:12"`.
+
+## w2-r1p-n-4
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 230 (N-4; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: The full-gate list omits the regtest job's `test-regtest` clippy and the two "No ... enables test-regtest" checks (ci.yml:469-473); covered only by "green CI on the head".
+
+## w2-r1p-n-5
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 231 (N-5; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: Plan :132 says mr 5c4f5966 "holds `sitting::handback`" while rw's pin 3815bb4e has no `sitting` module at all, so A2's RED names `mr_codec::sitting` (I-3's fix text uses the real message).

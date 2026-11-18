@@ -75,7 +75,7 @@ subsections K5) and S5-7's per-seat record command, lead and remedy are shown on
 seeds and their seats; when shown, the section comes right after "Your seeds" (as row
 `w2_page_all_records` shows it); with no record seed the section is not shown. The text under step 4's
 title reads W2-P-01 in place of Q3. "The root", "Phone wallet", "Plates" and "The sitting" are
-not shown when no seed is a sitting seed (the step is then today's step 4).
+not shown when no seed is a sitting seed (today's step 4's sections; W2-P-01 and W2-P-02 stay).
 
 ## W2-2 Each seed's block
 
@@ -160,7 +160,7 @@ is `creator` for the Creator's seed and the emergency key, `cosigner` for a Co-s
 `heir` for an Heir seed. An Executor holds no seed and is not in I1.
 
 **Seat paths** come from mr's path line (K10): the result of step 3's path line call for steps 1
-and 2 as they are or, when there is none (the node has not been Synced since they last changed),
+and 2 as they are or, when there is none (the node is not Synced, or step 3's call since they last changed has not come back),
 the same call with mr's signet anchor in place of the tip (K28: height 0, time 1598918400),
 made by mr-gui for Export and for §W2-9 "Current", kept apart from step 3's result and shown
 nowhere (step 3's path line still waits for a Synced node). A seat's path does not depend on the
@@ -175,7 +175,7 @@ never computes a seat path itself (note §2.11: one source of seat logic).
 applies, in this order, and writes nothing):
 
 1. mr gives no seat paths (a code 1 or 2 result, `PathLine::Other`, K10): W2-X-01, followed by
-   that result's lead lines (`Shown::lead`: mr's failure lines, or S4's usage-error text);
+   that result's lead lines (`Shown::lead`: mr's failure lines, or S4's usage-error text); with step 3's gate off (S4-9: no call is made), the gate's reason in their place;
 2. a seed with no letter, impossible by S5-4's defaults, or a person with no role, impossible
    by S4-3's gate (W-walk-6: "a key with no role is refused at export, naming the key"):
    W2-X-02 naming the seed;
@@ -338,6 +338,17 @@ shows in "The sitting" and in the cleared-keys notice's place (S4-7 "Inherited t
 Mint waits for a new export and hand-back. A change that keeps the plan's bytes (a name, a
 lock value, an heir card mode) keeps the hand-back. A minted card is cleared by any change at
 steps 1 to 4, as today.
+
+**Current while no path result exists** (plan STOP-P6, Brian 2026-11-18). "Current" reads the seat
+paths from step 3's result for steps 1 and 2 as they are or, when there is none, from the anchor
+call's (§W2-5 "Seat paths"). Any change at steps 1 to 3 that drops the path result drops both results, starts the anchor call,
+and starts step 3's call too when the node is Synced. From the change until the first call for the
+inputs as they are comes back (the window; it covers a node not Synced with the anchor call running,
+and a Synced node with step 3's call and the anchor call both running), the hand-back counts as not
+current but W2-HB-06 is not shown: the key fields are empty and Mint is disabled with S4's path wait
+line as its reason. When that result arrives the verdict is recomputed at once: current gives the
+key fields filled again and Mint enabled, stale gives W2-HB-06 and the key fields empty. A change
+that keeps the plan's bytes therefore shows the window, then the kept hand-back.
 
 ## W2-10 Plates not checked in the sitting (M6, B43 P9, W-walk-16, W-walk-20, AW 2)
 
@@ -733,7 +744,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 |---|---|---|---|
 | w2_sitting_deleted | §W2-14 | `cargo metadata --locked` on the workspace; `git ls-files crates/mr-gui` | mr-gui has no feature `sitting`; no path under `crates/mr-gui/src/sitting/`, no `ui/sitting.slint`, no `tests/sitting_*.rs`; `scripts/sitting-feature-check.sh` absent |
 | w2_page_parts | §W2-1 | Example, defaults; then Bob's seed set to W2-S-00 | step 4's section headings, in order: `Letters and key order`, `Your seeds`, `The root`, `Plates`, `The sitting`, `Each seat's key`; then `Letters and key order`, `Your seeds`, `Make each seed`, `The root`, `Plates`, `The sitting`, `Each seat's key` |
-| w2_page_all_records | §W2-1 | Example, every seed set to W2-S-00 | headings `Letters and key order`, `Your seeds`, `Make each seed`, `Each seat's key` (today's step 4) |
+| w2_page_all_records | §W2-1 | Example, every seed set to W2-S-00 | headings `Letters and key order`, `Your seeds`, `Make each seed`, `Each seat's key` (today's step 4's sections) |
 | w2_make_defaults | §W2-2 item 2 | Example plus Dave Co-signer and Heir | Alice's seed and Carol's seed `Grown from root 1`; Bob's seed and Dave's Co-signer seed `Drawn in the sitting`; Dave's Heir seed `Grown from root 1` |
 | w2_cosigner_grown_warns | §W2-2 item 3 | Bob's seed set to W2-S-02 | W2-S-04 with `Bob`; Mint's request has `accept_grown_cosigner` true |
 | w2_grown_letter_a_disabled | §W2-2 item 4 | a grown seed | pill A disabled, description W2-S-05; a drawn seed's pill A enabled |
@@ -756,7 +767,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_brought_letter_read | §W2-7 | Carol brought; hand-back whose Carol key is `key K` | Carol's block shows W2-S-07 `Letter: K, read from the seed in the sitting.`; seat map and role values use K |
 | w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06), Carol's block still shows W2-S-07 with K, and Bob's K pill is disabled with S5-4's reason naming Carol's seed |
 | w2_networked_warns | §W2-7 | hand-back with `networked yes` | W2-HB-W1 under W2-HB-05 |
-| w2_stale_on_change | §W2-9 | after w2_handback_reads: (a) rename Alice; (b) set Bob's letter to E | (a) hand-back kept, Mint enabled; (b) W2-HB-06, sitting seats' key fields empty, Mint reason W2-M-01 |
+| w2_stale_on_change | §W2-9 | after w2_handback_reads: (a) rename Alice; (b) set Bob's letter to E | (a) in the window after the rename: key fields empty, Mint disabled with S4's path wait line, no W2-HB-06; once the path result arrives: hand-back kept, Mint enabled; (b) W2-HB-06, sitting seats' key fields empty, Mint reason W2-M-01 |
 | w2_mint_request | §W2-9 | after w2_handback_reads, Mint (fake api) | request `keys.keys` = the three `@<j>=…` record lines; `seat_map` `B,C,D` (seat order); `root_record` a path whose bytes equal the hand-back's; `root_first_card` true; the file is gone after the call |
 | w2_mint_real | §W2-9, mr-gui | after w2_handback_reads, Mint with the real `api::create` | code 0, a card; stdout holds ST-RR-12's first line (W1 §14.6) |
 | w2_mint_records_only | §W2-9 | every seed W2-S-00, typed records | today's request (no `root_record`); no hand-back needed |
