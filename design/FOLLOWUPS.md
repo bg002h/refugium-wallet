@@ -7473,3 +7473,31 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: next mr-gui wording PR
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s2.md` (rw#127 whole-diff review)
 - Owed: N-1: `crates/refugium-view/src/send/texts.rs:35` `NO_ANYTIME_TEXT` is now one 140-column line (rustfmt cannot wrap a string); harmless.
+
+## mrgui-motion-1-timing-pins
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next rw mr-gui motion PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw126-motion.md` (whole-diff rw#126, 2026-11-18)
+- Owed:
+  - M-1 `theme.slint:99` press 90 ms: plant 120 ms passes every row (m1 samples 10 ms and 95 ms only).
+  - M-2 `theme.slint:100` release 150 ms: plant 90 ms passes every row (m1 samples 15 ms and 155 ms).
+  - M-3 `theme.slint:101` hover 120 ms: plant 90 ms passes every row (m2 samples 30 ms and 130 ms).
+  - M-4 `theme.slint:103` enter 220 ms: plant 180 ms passes all three m4 rows (110 ms and 230 ms).
+  - M-5 `theme.slint:110` `strong` -> `linear` passes every row.
+  - M-6 `theme.slint:111` `soft` -> `linear` passes every row.
+  - M-7 `theme.slint:112` `sine` -> `linear` passes every row (the pulse row samples the exact midpoint, where both curves agree).
+  - N-1 `design/DESIGN_RULES_mr_gui.md` at 3617b945 is stale against the rulings (M6 40/220 ms, M16 220 ms, old shades); update it when the doc lands.
+
+## mrgui-saveload-isolation-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next rw mr-gui motion PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw133.md` (whole-diff rw#133, 2026-11-18)
+- Owed:
+  - Minor-1 (:106 and :553). The 30 s cap is a clock again, in the other direction: if the test's own pump/edit takes >30 s (a starved host), the held write proceeds and "the save ended first" fails falsely. 30 s vs the old 0.5 s margin makes this very unlikely; no fix required. Cost of the guard: a UI-blocking regression now fails only after 30 s, not in 1 s.
+  - Minor-2. A UI wait shorter than the hold on something other than the save is not detected (it was not before either: only waits >500 ms on the save were). Not a loss of the named guard.
+  - Nit-1. Stale pre-fix folders (`target/tmp/save_load_behaviour/<name>`) stay in target; harmless.
+  - Nit-2. `root_is_one_folder_per_test` compares only that two thread names give different paths; it does not exercise nextest's naming, which I checked above by directory listing.
