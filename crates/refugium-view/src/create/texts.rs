@@ -759,3 +759,58 @@ pub fn w2_pc_02(root: bool) -> String {
 }
 /// W2-K-02 (hint): a sitting seed's key field before the hand-back is read.
 pub const W2_K_02: &str = "Filled in when the sitting's hand-back is read.";
+
+// ---- W2 phase A, steps A3 to A6: the sitting's texts (§W2-17), verbatim; a `<...>` is filled by the caller.
+/// W2-X-01 (warning).
+pub const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was exported:";
+/// W2-X-02 (warning).
+pub const W2_X_02: &str = "<seed title> has no <letter or role> yet: give it one, then export.";
+/// W2-X-03 (warning).
+pub const W2_X_03: &str =
+    "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
+/// W2-X-04 (warning).
+pub const W2_X_04: &str = "Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.";
+/// W2-X-05 (warning).
+pub const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
+/// W2-SI-01 (body).
+pub const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+/// W2-SI-02 (body).
+pub const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+/// W2-SI-03 (warning).
+pub const W2_SI_03: &str =
+    "The terminal could not be started (<os error>). Run this command in a terminal:";
+/// W2-SI-04 (body).
+pub const W2_SI_04: &str =
+    "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
+/// W2-SI-05 (body).
+pub const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+/// W2-SI-06 (body).
+pub const W2_SI_06: &str = "Press Enter to close this window.";
+/// W2-SI-07 (body).
+pub const W2_SI_07: &str =
+    "The check started in a terminal window. Type its verify code here when it shows one.";
+/// W2-SI-08 (body).
+pub const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:";
+/// W2-HB-01 (warning).
+pub const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
+/// W2-HB-02 (warning).
+pub const W2_HB_02: &str =
+    "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
+/// W2-HB-03 (warning).
+pub const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
+/// W2-HB-04 (warning).
+pub const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
+/// W2-HB-05 (body).
+pub const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+/// W2-HB-06 (warning).
+pub const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
+/// W2-HB-W1 (warning).
+pub const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
+/// W2-HB-07 (warning).
+pub const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
+/// W2-K-01 (hint).
+pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
+/// W2-M-01 (hint).
+pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+/// W2-M-02 (warning).
+pub const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";

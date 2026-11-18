@@ -33,6 +33,7 @@ pub mod refusal;
 pub mod replay;
 pub mod run;
 pub mod seats;
+pub mod sitting;
 pub mod summary;
 pub mod texts;
 pub mod warnings;
@@ -662,6 +663,8 @@ pub struct CreateModel {
     /// A path line call that was not made, with its text (Build my own: the
     /// shapes file could not be written).
     path_text: Option<String>,
+    /// W2: the sitting's folder, exported plan and anchor call (§W2-5, §W2-6).
+    sitting: sitting::State,
     /// Moves on every change to steps 1 to 3 and on a dropped consent; a
     /// call made before a change gives no result (STOP 8's defence for a
     /// Mint).
@@ -785,6 +788,7 @@ impl CreateModel {
             current: 1,
             path: None,
             path_text: None,
+            sitting: sitting::State::default(),
             generation: 0,
             path_generation: 0,
             consents: [false; 5],

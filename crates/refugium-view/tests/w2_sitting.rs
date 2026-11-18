@@ -5,12 +5,21 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Mutex;
 
-use refugium_node::node::{Network, Node};
+use mr_codec::api::{
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
+};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, Network, Node, NodeState};
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::sitting::ExportOutcome;
+use refugium_view::create::{CreateApi, PathLine};
 use refugium_view::create::{CreateModel, Role, RowId};
+use refugium_view::mr_panel::USAGE_TEXT;
 
 /// The workspace root (this crate's manifest is two levels below it).
 fn workspace_root() -> PathBuf {
@@ -253,6 +262,15 @@ fn w2_brought_no_pills() {
     assert_eq!(ex.m.seed_letter_line(carol), Some(S_06));
     assert!(ex.m.seed_pills_shown(bob));
     assert_eq!(ex.m.seed_letter_line(bob), None);
+    // A3: I1 has `key ?` for Carol, and no letter written for her.
+    let mut ex = example_at(EXPORT_T);
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let p = plan::parse(&bytes).unwrap();
+    let k = p.keys.iter().find(|k| k.person == "heir1").unwrap();
+    assert_eq!(k.letter, None, "key ?");
+    assert_eq!(k.make, plan::Make::Existing);
 }
 
 #[test]
@@ -263,6 +281,13 @@ fn w2_root_section() {
         root.line,
         "Root 1 (Alice, Creator) grows the seeds with letters B, D."
     );
+    // A3: I1's `root 1` block.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let p = plan::parse(&bytes).unwrap();
+    let r = &p.roots[0];
+    assert_eq!((r.number, r.letters.clone()), (1, vec!['B', 'D']));
+    assert_eq!((r.person.as_str(), r.role.as_str()), ("creator", "creator"));
 }
 
 #[test]
@@ -271,6 +296,11 @@ fn w2_no_root_when_none_grown() {
     all_to(&mut ex.m, Make::Draws);
     assert_eq!(ex.m.root_section(), None);
     assert!(!headings(&ex.m).contains(&"The root"));
+    // A3: no `root` line in I1.
+    ex.m.set_now(EXPORT_T);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(!plan_text(&bytes).lines().any(|l| l.starts_with("root")));
+    assert!(plan::parse(&bytes).unwrap().roots.is_empty());
 }
 
 #[test]
@@ -652,4 +682,356 @@ fn w2p_pin_sitting_api() {
             .root_record
             .is_none()
     );
+}
+
+// ---- the plan file, Export and the sitting section (phase A, step A3) --------
+
+const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was exported:";
+const W2_X_02: &str = "<seed title> has no <letter or role> yet: give it one, then export.";
+const W2_X_03: &str =
+    "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
+const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
+const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const BTN_FOLDER: &str = "Choose the sitting folder…";
+const BTN_EXPORT: &str = "Export the plan and start the sitting";
+/// The export time of the fixture rows.
+const EXPORT_T: u64 = 1_790_985_704;
+/// mr's signet anchor (K28).
+const ANCHOR_TIME: u32 = 1_598_918_400;
+
+/// A folder under the OS temp directory, removed at drop.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> TempDir {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let p = std::env::temp_dir().join(format!(
+            "w2-sitting-test-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        TempDir(p)
+    }
+    fn path(&self) -> PathBuf {
+        self.0.clone()
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// What the stub path line call gives.
+#[derive(Clone)]
+enum Reply {
+    /// mr's path line, with `typed @0` to `@3`.
+    Line,
+    /// A usage error (code 2).
+    Usage,
+}
+
+/// A `CreateApi` that records each call's height and time and gives `reply`.
+struct PathApi {
+    calls: Mutex<Vec<(Option<u32>, Option<u32>)>>,
+    reply: Mutex<Reply>,
+}
+
+impl PathApi {
+    fn new(reply: Reply) -> PathApi {
+        PathApi {
+            calls: Mutex::new(Vec::new()),
+            reply: Mutex::new(reply),
+        }
+    }
+    fn calls(&self) -> Vec<(Option<u32>, Option<u32>)> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl CreateApi for PathApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.calls.lock().unwrap().push((req.height, req.time));
+        let failure = match *self.reply.lock().unwrap() {
+            Reply::Line => MrFailure::fail(
+                "create needs a key for every seat: typed @0 at m/270028'/1'/0', typed @1 at \
+                 m/270028'/1'/1', typed @2 at m/270028'/1'/2', typed @3 at m/270028'/1'/3'; \
+                 `mr` never generates a seed",
+            ),
+            Reply::Usage => MrFailure::usage("bad request"),
+        };
+        Outcome {
+            report: Report::default(),
+            result: Err(failure),
+        }
+    }
+}
+
+struct FixedClock(u64);
+
+impl Clock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+fn cookie() -> PathBuf {
+    PathBuf::from("/nonexistent/signet/.cookie")
+}
+
+/// A node that has not connected.
+fn idle_node() -> Node {
+    Node::new(Network::signet(), cookie())
+}
+
+/// A node a Connect gave Synced.
+fn synced_node() -> Node {
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 100, "headers": 100, "time": NOW,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, info);
+    let mut node = idle_node();
+    node.connect_with(&sc.factory(), &FixedClock(NOW), &cookie)
+        .unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    node
+}
+
+fn example_at(now: u64) -> Ex {
+    let mut ex = example();
+    ex.m.set_now(now);
+    ex
+}
+
+/// Export `ex` to a fresh folder; the plan bytes.
+fn export_bytes(ex: &mut Ex, node: &Node, api: &PathApi) -> (TempDir, Vec<u8>) {
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let ExportOutcome::Written(p) = ex.m.export_plan(node, api) else {
+        panic!("Export wrote no file")
+    };
+    let bytes = std::fs::read(&p).unwrap();
+    (dir, bytes)
+}
+
+const PLAN_FIXTURE: &str = include_str!("fixtures/w2/plan-example.txt");
+
+fn plan_text(bytes: &[u8]) -> String {
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
+#[test]
+fn w2_plan_bytes() {
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let (dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
+    assert_eq!(plan_text(&bytes), PLAN_FIXTURE);
+    plan::parse(&bytes).expect("mr-sitting parses what mr-gui wrote");
+    assert!(dir.path().join("refugium-plan-2290d2c2.txt").is_file());
+    assert_eq!(ex.m.exported_plan(), Some(bytes.as_slice()));
+    assert_eq!(ex.m.exported_to(), Some(dir.path().as_path()));
+}
+
+#[test]
+fn w2_plan_person_tokens() {
+    let mut ex = example_at(EXPORT_T);
+    let (a, vault) = (ex.a, ex.vault);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    let api = PathApi::new(Reply::Line);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
+    let text = plan_text(&bytes);
+    let persons: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("person "))
+        .collect();
+    assert_eq!(
+        persons,
+        [
+            "creator",
+            "creator",
+            "cosigner1",
+            "heir1",
+            "creator-emergency"
+        ],
+        "the root's person, then each key's"
+    );
+    for name in ["Alice", "Bob", "Carol"] {
+        assert!(!text.contains(name), "{name} is in the bytes");
+    }
+    let p = plan::parse(&bytes).unwrap();
+    let e = p.keys.last().unwrap();
+    assert_eq!(
+        (e.person.as_str(), e.role.as_str()),
+        ("creator-emergency", "creator")
+    );
+}
+
+#[test]
+fn w2_export_refusals() {
+    let node = idle_node();
+    let state = node.state().name();
+    // (1) A node that never synced, a folder chosen: warned, nothing asked, exported.
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let want = W2_X_05.replace("<state>", state);
+    let sec = ex.m.sitting_section(&node).expect("the sitting section");
+    assert_eq!(sec.warning.as_deref(), Some(want.as_str()));
+    let (_dir, bytes) = export_bytes(&mut ex, &node, &api);
+    assert_eq!(plan_text(&bytes), PLAN_FIXTURE);
+    assert_eq!(
+        api.calls(),
+        [(Some(0), Some(ANCHOR_TIME))],
+        "the one anchor call"
+    );
+    assert!(
+        matches!(ex.m.path_line(&node), PathLine::Waiting(_)),
+        "step 3's path line still waits"
+    );
+    assert_eq!(ex.m.sitting_section(&synced_node()).unwrap().warning, None);
+    // (2) The path line call gives code 2: W2-X-01 and the usage text; no picker, no file.
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Usage);
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Refused(vec![W2_X_01.to_owned(), USAGE_TEXT.to_owned()])
+    );
+    assert!(ex.m.exported_plan().is_none());
+    // (3) The folder cannot be written: W2-X-03 with the folder and the OS error, no file.
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let missing = TempDir::new().path().join("not-there");
+    ex.m.choose_sitting_folder(missing.clone());
+    let os = std::fs::File::create_new(missing.join("x")).unwrap_err();
+    let want = W2_X_03
+        .replace("<folder>", &missing.display().to_string())
+        .replace("<os error>", &os.to_string());
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Refused(vec![want])
+    );
+    assert!(ex.m.exported_plan().is_none());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new();
+        std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o555)).unwrap();
+        ex.m.choose_sitting_folder(dir.path());
+        let ExportOutcome::Refused(lines) = ex.m.export_plan(&node, &api) else {
+            panic!("a read-only folder is refused")
+        };
+        assert!(
+            lines[0].contains("could not write the plan to"),
+            "{lines:?}"
+        );
+        assert!(lines[0].contains("Permission denied"), "{lines:?}");
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 0);
+    }
+    // (4) No folder chosen: the picker opens; cancelled, nothing is written.
+    let mut ex = example_at(EXPORT_T);
+    assert_eq!(
+        ex.m.export_plan(&node, &PathApi::new(Reply::Line)),
+        ExportOutcome::PickFolder
+    );
+    assert!(ex.m.exported_plan().is_none());
+}
+
+#[test]
+fn w2p_sitting_section() {
+    let ex = example();
+    let sec = ex.m.sitting_section(&idle_node()).unwrap();
+    assert_eq!(sec.body, W2_SI_01);
+    let labels: Vec<(&str, bool)> = sec.buttons.iter().map(|b| (b.label, b.primary)).collect();
+    assert_eq!(labels, [(BTN_FOLDER, false), (BTN_EXPORT, true)]);
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Record);
+    assert_eq!(
+        ex.m.sitting_section(&idle_node()),
+        None,
+        "no sitting seed, no section"
+    );
+}
+
+#[test]
+fn w2p_plan_absent_holders() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let _exec = person(&mut ex.m, "Erin", &[Role::Helper]);
+    let api = PathApi::new(Reply::Line);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
+    let p = plan::parse(&bytes).expect("a plan mr-sitting accepts");
+    let persons: Vec<&str> = p.keys.iter().map(|k| k.person.as_str()).collect();
+    assert_eq!(persons, ["creator", "heir1"], "no record seed, no Executor");
+}
+
+#[test]
+fn w2p_folder_kept() {
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let (dir, _) = export_bytes(&mut ex, &idle_node(), &api);
+    let other = TempDir::new();
+    ex.m.choose_sitting_folder(other.path());
+    assert_eq!(ex.m.sitting_folder(), Some(other.path().as_path()));
+    assert_eq!(
+        ex.m.exported_to(),
+        Some(dir.path().as_path()),
+        "the exported plan stays"
+    );
+}
+
+#[test]
+fn w2p_export_refusal_missing() {
+    let mut ex = example_at(EXPORT_T);
+    let (v, a) = (ex.vault, ex.a);
+    for i in 0..14 {
+        let d = person(&mut ex.m, &format!("D{i}"), &[Role::Cosigner]);
+        add_path(&mut ex.m, v, &[a, d], PathKind::Multisig);
+    }
+    let seeds = ex.m.build_seeds();
+    assert_eq!(seeds.len(), 17, "one more seed than there are letters");
+    let letterless = *seeds
+        .iter()
+        .find(|s| ex.m.seed_letter(**s).is_none())
+        .expect("a seed has no letter");
+    let api = PathApi::new(Reply::Line);
+    ex.m.choose_sitting_folder(TempDir::new().path());
+    let want = W2_X_02
+        .replace("<seed title>", &ex.m.seed_title(letterless))
+        .replace("<letter or role>", "letter");
+    assert_eq!(
+        ex.m.export_plan(&idle_node(), &api),
+        ExportOutcome::Refused(vec![want])
+    );
+}
+
+#[test]
+fn w2p_unsynced_warning_scope() {
+    let ex = example();
+    assert_eq!(ex.m.sitting_section(&synced_node()).unwrap().warning, None);
+    let idle = idle_node();
+    let w = ex.m.sitting_section(&idle).unwrap().warning.unwrap();
+    assert_eq!(w, W2_X_05.replace("<state>", idle.state().name()));
+    for t in [W2_X_01, W2_X_05] {
+        for word in t.split(|c: char| !c.is_alphanumeric()) {
+            assert!(
+                !["may", "maybe", "might", "could"].contains(&word.to_lowercase().as_str()),
+                "`{word}` in {t}"
+            );
+        }
+    }
 }

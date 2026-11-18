@@ -279,6 +279,8 @@ impl CreateModel {
             // W2-15: the draft keeps `makes` at step A8; until then a loaded draft
             // is a schema-1 draft and makes every seed elsewhere (the loader below).
             makes: _,
+            // W2-15: the draft keeps `sitting` at step A8.
+            sitting: _,
         } = self;
         let v = json!({
             "schema": SCHEMA,
