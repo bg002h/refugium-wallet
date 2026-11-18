@@ -1965,7 +1965,7 @@ fn slp1_draft_roundtrip() {
         let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
         assert!(ok, "{name}: {:?}", d.message());
         session.close();
-        // The draft record: kind 0x0002, tier byte 2, schema 1.
+        // The draft record: kind 0x0002, tier byte 2, schema 2 (W2-15).
         let f = reopen(&svc, &path, "pw");
         let recs = &f.body().items[0].records;
         let rec = recs
@@ -1974,7 +1974,7 @@ fn slp1_draft_roundtrip() {
             .expect("a draft record");
         assert_eq!(rec.tier, 2);
         assert_eq!(rec.data, m.to_draft());
-        assert_eq!(json_of(&rec.data)["schema"], json!(1));
+        assert_eq!(json_of(&rec.data)["schema"], json!(2));
         assert_eq!(json_of(&rec.data)["network"], json!("signet"));
         drop(f);
         let loaded = roundtrip(&m);
@@ -2047,6 +2047,7 @@ fn slp1_draft_roundtrip() {
 fn slp1_draft_fields_accounted() {
     let top = set_of(&[
         "schema",
+        "sitting",
         "network",
         "step",
         "entry",
@@ -2192,8 +2193,12 @@ fn slp1_draft_schema_refusals() {
         v[k] = value;
         v
     };
-    refused(&with("schema", json!(2)));
-    refused(&with("schema", json!("1")));
+    // W2-15: schema 2 is the draft this build writes; a schema above 2 is refused.
+    let mut m = owner_heir();
+    assert!(m.from_draft(&bytes(&good)), "the draft as written loads");
+    assert_eq!(good["schema"], json!(2));
+    refused(&with("schema", json!(3)));
+    refused(&with("schema", json!("2")));
     refused(&with("network", json!("mainnet")));
     // D-6: a step outside 1 to 6 is T14.
     refused(&with("step", json!(7)));
@@ -2399,9 +2404,10 @@ fn slp1_t14_no_create_draft() {
     assert!(!session.is_open());
     assert_eq!(session.save_line(create.has_input()), SaveLine::Nothing);
     assert_eq!(create.to_draft(), before);
-    // A file whose draft says schema 2 is T14 as well.
+    // A file whose draft says schema 3 is T14 as well (the model writes schema 2).
     let mut v = json_of(&owner_heir().to_draft());
-    v["schema"] = json!(2);
+    assert_eq!(v["schema"], json!(2));
+    v["schema"] = json!(3);
     let path = dir.join("future.dat");
     let rec = Record {
         kind: KIND_CREATE_DRAFT,

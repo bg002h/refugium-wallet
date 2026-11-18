@@ -1889,3 +1889,212 @@ fn w2_holder_word() {
     assert_eq!(ex.m.plate_warnings().len(), 1);
     assert!(ex.m.plate_states().is_empty());
 }
+
+// ---- the draft, schema 2, and the texts check (phase A, step A8) -------------------
+
+use refugium_view::create::texts as tx;
+use serde_json::{Value, json};
+
+fn draft_json(m: &CreateModel) -> Value {
+    serde_json::from_slice(&m.to_draft()).unwrap()
+}
+
+/// The anchor call's result, given to a model that has none (a loaded draft).
+fn give_anchor(m: &mut CreateModel) {
+    let api = PathApi::new(Reply::Line);
+    let call = m.anchor_call_due().expect("the anchor call is due");
+    let done = big(|| refugium_view::create::run_path_call(call, &api));
+    m.finish_anchor_call(done);
+}
+
+#[test]
+fn w2_draft_schema2() {
+    let mut ex = example_at(EXPORT_T);
+    let (dir, plan_bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let v = draft_json(&ex.m);
+    assert_eq!(v["schema"], json!(2));
+    let s = &v["sitting"];
+    assert_eq!(s["plan"], json!(plan_text(&plan_bytes)));
+    assert_eq!(s["handback"], json!(HANDBACK_FIXTURE));
+    assert_eq!(s["exported_to"], json!(dir.path().display().to_string()));
+    assert_eq!(s["folder"], json!(dir.path().display().to_string()));
+    assert_eq!(s["plates"], json!({}));
+    assert_eq!(s["mint_at"], Value::Null);
+    assert_eq!(s["label"], json!(false));
+    assert!(
+        s.get("hot").is_none(),
+        "phase A writes no `hot` (STOP-P1 (b))"
+    );
+    let make = s["make"].as_array().unwrap();
+    assert_eq!(make.len(), ex.m.build_seeds().len());
+    let words: Vec<&str> = make.iter().map(|e| e["make"].as_str().unwrap()).collect();
+    assert_eq!(words, ["grown", "draws", "grown"], "per seed, seed order");
+    // Reload: the hand-back and the plan come back; the key fields once a path result does.
+    let mut m2 = CreateModel::new();
+    m2.set_now(EXPORT_T);
+    assert!(m2.from_draft(&ex.m.to_draft()));
+    assert_eq!(m2.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
+    assert_eq!(m2.exported_plan(), Some(plan_bytes.as_slice()));
+    assert_eq!(m2.sit_command(), ex.m.sit_command());
+    assert_eq!(m2.sitting_folder(), Some(dir.path().as_path()));
+    give_anchor(&mut m2);
+    for (j, w) in fixture_records().iter().enumerate() {
+        assert_eq!(
+            m2.key_field(j).record().as_deref(),
+            Some(w.as_str()),
+            "seat {j}"
+        );
+    }
+    assert_eq!(m2.to_draft(), ex.m.to_draft(), "written back unchanged");
+    // The plates' states are kept.
+    let (mut ex, _dir) = read_unverified(true, true);
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    assert!(
+        ex.m.type_verify_code(Plate::Key('C'), &verify_code(&sha, "key C", "8c7e2500"))
+            .accepted
+    );
+    assert_eq!(
+        draft_json(&ex.m)["sitting"]["plates"],
+        json!({"key C": "code"})
+    );
+    let mut m3 = CreateModel::new();
+    assert!(m3.from_draft(&ex.m.to_draft()));
+    assert_eq!(m3.plate_states().get("key C").copied(), Some("code"));
+    // A schema-1 draft: every seed made elsewhere, its letters (A included) and key fields
+    // as saved, and written back as schema 2.
+    let mut rec = example_at(EXPORT_T);
+    refugium_view_records(&mut rec);
+    let alice = seed(rec.a, SeedKind::Creator);
+    assert!(rec.m.set_seed_letter(alice, 'A'));
+    let mut one = draft_json(&rec.m);
+    one["schema"] = json!(1);
+    one.as_object_mut().unwrap().remove("sitting");
+    let mut m4 = CreateModel::new();
+    assert!(m4.from_draft(one.to_string().as_bytes()));
+    for s in m4.build_seeds() {
+        assert_eq!(m4.seed_make(s), Some(Make::Record));
+    }
+    assert_eq!(m4.seed_letter(alice), Some('A'));
+    assert_eq!(m4.keys_values(), rec.m.keys_values());
+    let back = draft_json(&m4);
+    assert_eq!(back["schema"], json!(2));
+    assert!(back["sitting"]["plan"].is_null());
+}
+
+#[test]
+fn w2p_draft_schema_above_2() {
+    let ex = example_at(EXPORT_T);
+    let mut v = draft_json(&ex.m);
+    v["schema"] = json!(3);
+    let mut m = CreateModel::new();
+    let before = m.to_draft();
+    assert!(!m.from_draft(v.to_string().as_bytes()));
+    assert_eq!(m.to_draft(), before, "the model is unchanged");
+}
+
+/// §W2-17's cell of each id (the first backtick span of its row), by id.
+fn spec_cells() -> Vec<(String, String)> {
+    let spec =
+        std::fs::read_to_string(workspace_root().join("design/SPEC_w2_mr_gui_sitting.md")).unwrap();
+    spec.lines()
+        .filter_map(|l| {
+            let rest = l.strip_prefix("| W2-")?;
+            let (id, rest) = rest.split_once(" | ")?;
+            let (_role, cell) = rest.split_once(" | ")?;
+            let cell = cell.strip_prefix('`')?;
+            let end = cell.find("` |").or_else(|| cell.find("` ("))?;
+            Some((format!("W2-{id}"), cell[..end].to_owned()))
+        })
+        .collect()
+}
+
+#[test]
+fn w2_texts_unique() {
+    let cells = spec_cells();
+    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-*.
+    let phase_a: Vec<&(String, String)> = cells
+        .iter()
+        .filter(|(id, _)| {
+            !["W2-H-", "W2-C-", "W2-W-"]
+                .iter()
+                .any(|p| id.starts_with(p))
+        })
+        .collect();
+    assert_eq!(phase_a.len(), 49, "the ids of §W2-17 of phases D and A");
+    let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 49, "every id once in the spec");
+    let ours: Vec<(&str, String)> = vec![
+        ("W2-P-01", tx::W2_P_01.into()),
+        ("W2-P-02", tx::W2_P_02.into()),
+        ("W2-S-00", tx::W2_S_00.into()),
+        ("W2-S-01", tx::W2_S_01.into()),
+        ("W2-S-02", tx::W2_S_02.into()),
+        ("W2-S-03", tx::W2_S_03.into()),
+        ("W2-S-04", tx::w2_s_04("<row title>")),
+        ("W2-S-05", tx::W2_S_05.into()),
+        ("W2-S-06", tx::W2_S_06.into()),
+        ("W2-S-07", tx::W2_S_07.into()),
+        ("W2-R-01", tx::w2_r_01("<Creator's row title>", "<letters>")),
+        ("W2-R-02", tx::W2_R_02.into()),
+        ("W2-PC-01", tx::w2_pc_01("<n>", "<parts>")),
+        ("W2-PC-02", tx::w2_pc_02(true)),
+        ("W2-X-01", tx::W2_X_01.into()),
+        ("W2-X-02", tx::W2_X_02.into()),
+        ("W2-X-03", tx::W2_X_03.into()),
+        ("W2-X-04", tx::W2_X_04.into()),
+        ("W2-X-05", tx::W2_X_05.into()),
+        ("W2-SI-01", tx::W2_SI_01.into()),
+        ("W2-SI-02", tx::W2_SI_02.into()),
+        ("W2-SI-03", tx::W2_SI_03.into()),
+        ("W2-SI-04", tx::W2_SI_04.into()),
+        ("W2-SI-05", tx::W2_SI_05.into()),
+        ("W2-SI-06", tx::W2_SI_06.into()),
+        ("W2-SI-07", tx::W2_SI_07.into()),
+        ("W2-SI-08", tx::W2_SI_08.into()),
+        ("W2-HB-01", tx::W2_HB_01.into()),
+        ("W2-HB-02", tx::W2_HB_02.into()),
+        ("W2-HB-03", tx::W2_HB_03.into()),
+        ("W2-HB-04", tx::W2_HB_04.into()),
+        ("W2-HB-05", tx::W2_HB_05.into()),
+        ("W2-HB-06", tx::W2_HB_06.into()),
+        ("W2-HB-W1", tx::W2_HB_W1.into()),
+        ("W2-HB-07", tx::W2_HB_07.into()),
+        ("W2-K-01", tx::W2_K_01.into()),
+        ("W2-K-02", tx::W2_K_02.into()),
+        ("W2-M-01", tx::W2_M_01.into()),
+        ("W2-M-02", tx::W2_M_02.into()),
+        ("W2-V-01", tx::W2_V_01.into()),
+        ("W2-V-02", tx::W2_V_02.into()),
+        ("W2-V-03", tx::W2_V_03.into()),
+        ("W2-V-04", tx::W2_V_04.into()),
+        ("W2-V-05", tx::W2_V_05.into()),
+        ("W2-V-06", tx::W2_V_06.into()),
+        ("W2-V-07", tx::W2_V_07.into()),
+        ("W2-L-01", tx::W2_L_01.into()),
+        ("W2-L-02", tx::W2_L_02.into()),
+        ("W2-L-03", tx::W2_L_03.into()),
+    ];
+    let mut seen = 0;
+    for (id, cell) in &phase_a {
+        if let Some((_, text)) = ours.iter().find(|(i, _)| i == id) {
+            assert_eq!(text, cell, "{id}");
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, ours.len(), "every text of ours has its cell");
+    // Each text is defined once in the texts module.
+    let src =
+        std::fs::read_to_string(workspace_root().join("crates/refugium-view/src/create/texts.rs"))
+            .unwrap();
+    for (id, _) in &ours {
+        let name = id.replace('-', "_");
+        let konst = format!("pub const {name}: &str");
+        let func = format!("pub fn {}(", name.to_lowercase());
+        let n = src.matches(&konst).count() + src.matches(&func).count();
+        assert!(n == 1, "{id}: defined {n} times");
+    }
+}

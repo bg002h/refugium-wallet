@@ -837,3 +837,11 @@ pub const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
 /// W2-V-07 (warning).
 pub const W2_V_07: &str =
     "Plate <TITLE> is not yet checked; <holder> can check it with mr-sitting verify.";
+
+// ---- W2 phase A, step A8: the label texts (§W2-11, §W2-17); A9 uses them.
+/// W2-L-01 (body).
+pub const W2_L_01: &str = "";
+/// W2-L-02 (warning); `<what differs>` is filled by the caller.
+pub const W2_L_02: &str = "";
+/// W2-L-03 (body).
+pub const W2_L_03: &str = "";
