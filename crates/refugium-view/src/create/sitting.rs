@@ -75,6 +75,37 @@ pub enum ExportOutcome {
     Unchanged(PathBuf),
 }
 
+/// The `mr-sitting sit` arguments of the exported plan (§W2-6): absolute paths in the
+/// exported folder, named by the plan-id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SitCommand {
+    /// The plan path.
+    pub plan: PathBuf,
+    /// The hand-back path.
+    pub hand_back: PathBuf,
+    /// The closing-in and closing-out paths: a plan with a `hot` block only (phase B).
+    pub closing: Option<(PathBuf, PathBuf)>,
+}
+
+/// Which of the two programs mr-gui found on its search path (§W2-6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Found {
+    /// `x-terminal-emulator`.
+    pub terminal: bool,
+    /// `mr-sitting`.
+    pub mr_sitting: bool,
+}
+
+/// What the sitting section shows after Export: the lead texts, then the command with its
+/// "Copy the command" button (§W2-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartText {
+    /// W2-SI-xx, in order.
+    pub lines: Vec<String>,
+    /// The command shown and copied.
+    pub command: Option<String>,
+}
+
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
@@ -125,6 +156,27 @@ impl CreateModel {
     /// The exported plan's bytes.
     pub fn exported_plan(&self) -> Option<&[u8]> {
         self.sitting.exported.as_ref().map(|e| e.bytes.as_slice())
+    }
+
+    /// The exported plan's `sit` arguments.
+    pub fn sit_command(&self) -> Option<SitCommand> {
+        None
+    }
+
+    /// What the section shows when mr-gui does not spawn a terminal (§W2-6): by platform and
+    /// by the programs found. `None` on Linux with both found (the caller spawns).
+    pub fn sitting_start_text(&self, _found: Found) -> Option<StartText> {
+        None
+    }
+
+    /// W2-SI-02 with the command: the terminal started.
+    pub fn started_text(&self) -> Option<StartText> {
+        None
+    }
+
+    /// W2-SI-03 with the command of W2-SI-04: the terminal could not be started.
+    pub fn spawn_failed_text(&self, _os_error: &str) -> Option<StartText> {
+        None
     }
 
     /// "The sitting" (W2-6); `None` while no seed is a sitting seed.

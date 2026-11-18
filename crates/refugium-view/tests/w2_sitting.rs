@@ -16,7 +16,7 @@ use refugium_node::node::{Clock, Network, Node, NodeState};
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
-use refugium_view::create::sitting::ExportOutcome;
+use refugium_view::create::sitting::{ExportOutcome, Found, Platform};
 use refugium_view::create::{CreateApi, PathLine};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
@@ -1039,4 +1039,127 @@ fn w2p_unsynced_warning_scope() {
             );
         }
     }
+}
+
+// ---- spawn and command texts (phase A, step A4) ------------------------------
+
+const W2_SI_04: &str =
+    "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+
+fn plan_id_of(p: &std::path::Path) -> String {
+    let n = p.file_name().unwrap().to_str().unwrap();
+    n.strip_prefix("refugium-plan-")
+        .unwrap()
+        .strip_suffix(".txt")
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn w2_export_twice() {
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let node = idle_node();
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let ExportOutcome::Written(p1) = ex.m.export_plan(&node, &api) else {
+        panic!("the first Export writes")
+    };
+    let cmd = ex.m.sit_command().expect("the exported plan's command");
+    assert_eq!(cmd.plan, p1);
+    assert_eq!(
+        cmd.hand_back,
+        dir.path()
+            .join(format!("refugium-handback-{}.txt", plan_id_of(&p1)))
+    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Unchanged(p1.clone())
+    );
+    assert_eq!(
+        std::fs::read_dir(dir.path()).unwrap().count(),
+        1,
+        "no second file"
+    );
+    assert_eq!(
+        ex.m.sit_command().as_ref(),
+        Some(&cmd),
+        "the same plan and hand-back paths"
+    );
+    // A change that alters the plan: a new plan file with a new plan-id.
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_letter(bob, 'F'));
+    let ExportOutcome::Written(p2) = ex.m.export_plan(&node, &api) else {
+        panic!("a changed plan is written")
+    };
+    assert_ne!(plan_id_of(&p1), plan_id_of(&p2));
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    assert_eq!(ex.m.sit_command().unwrap().plan, p2);
+}
+
+#[test]
+fn w2_not_linux_text() {
+    let mut ex = example_at(EXPORT_T);
+    ex.m.set_platform(Platform::Other);
+    let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05]);
+    assert_eq!(
+        t.command.as_deref(),
+        Some(
+            "mr-sitting sit --plan ./refugium-plan-2290d2c2.txt \
+             --hand-back ./refugium-handback-2290d2c2.txt"
+        )
+    );
+}
+
+#[test]
+fn w2p_command_quote() {
+    let mut ex = example_at(EXPORT_T);
+    ex.m.set_platform(Platform::Linux);
+    let base = TempDir::new();
+    let folder = base.path().join("it's here");
+    std::fs::create_dir_all(&folder).unwrap();
+    ex.m.choose_sitting_folder(folder.clone());
+    let ExportOutcome::Written(plan_path) =
+        ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
+    else {
+        panic!("exports")
+    };
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: false,
+            mr_sitting: true,
+        })
+        .expect("no terminal: the command to run");
+    assert_eq!(t.lines, [W2_SI_04]);
+    let q = |p: &std::path::Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+    let hb = folder.join("refugium-handback-2290d2c2.txt");
+    assert_eq!(
+        t.command,
+        Some(format!(
+            "mr-sitting sit --plan {} --hand-back {}",
+            q(&plan_path),
+            q(&hb)
+        ))
+    );
+    assert!(
+        t.command.unwrap().contains("it'\\''s here"),
+        "the quote is escaped"
+    );
+    // Both found on Linux: nothing to show, the caller spawns.
+    assert_eq!(
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true
+        }),
+        None
+    );
 }

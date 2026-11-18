@@ -25,6 +25,7 @@ pub mod round_timers;
 pub mod save_load;
 pub mod screenshot;
 pub mod shell;
+pub mod sitting_spawn;
 pub mod test_hooks;
 pub mod ui;
 pub mod wizard;

@@ -1,0 +1,439 @@
+//! W2 (design/SPEC_w2_mr_gui_sitting.md §W2-21), mr-gui's rows of the sitting that run
+//! without a window: starting `mr-sitting` in a terminal (stub programs on a temporary
+//! `PATH`) and the "Copy the command" button. No real terminal or `mr-sitting` runs.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![cfg(unix)]
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use mr_codec::api::{
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
+};
+use mr_gui::clipboard::Clipboard;
+use mr_gui::sitting_spawn::{self, EnvSnapshot, Launch};
+use refugium_node::node::{Network, Node};
+use refugium_view::create::menu::path::PathKind;
+use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::sitting::{ExportOutcome, Found, Platform, SitCommand};
+use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
+
+const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+const W2_SI_03: &str =
+    "The terminal could not be started (<os error>). Run this command in a terminal:";
+const W2_SI_04: &str =
+    "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:";
+const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+const PROMPT: &str = "Press Enter to close this window.";
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> TempDir {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let p = std::env::temp_dir().join(format!(
+            "w2-spawn-test-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        TempDir(p)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn script(dir: &Path, name: &str, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    let p = dir.join(name);
+    std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// The stub terminal: records its argv and its exec-time environment, sets its own
+/// environment as a terminal would, and runs its `-e` arguments with one newline on stdin.
+const TERMINAL: &str = r#"d=$(dirname "$0")
+tr '\0' '\n' < /proc/$$/environ | sort > "$d/term.env"
+printf '%s\n' "$@" > "$d/term.argv"
+shift
+export TERM=stub PATH=/usr/bin:/bin LANG=other XDG_RUNTIME_DIR=/other LD_PRELOAD=/other.so
+printf '\n' | "$@" > "$d/term.out" 2>&1
+exit $?"#;
+
+/// The stub `mr-sitting`: records its argv and exec-time environment; exits with the code
+/// in `sit.exit`.
+const MR_SITTING: &str = r#"d=$(dirname "$0")
+tr '\0' '\n' < /proc/$$/environ | sort > "$d/sit.env"
+printf '%s\n' "$@" > "$d/sit.argv"
+exit "$(cat "$d/sit.exit" 2>/dev/null || echo 0)""#;
+
+fn lines(p: &Path) -> Vec<String> {
+    std::fs::read_to_string(p)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn env_map(p: &Path) -> BTreeMap<String, String> {
+    lines(p)
+        .into_iter()
+        .filter_map(|l| l.split_once('=').map(|(k, v)| (k.to_owned(), v.to_owned())))
+        .collect()
+}
+
+fn snapshot(path: &str, extra: &[(&str, &str)]) -> EnvSnapshot {
+    let mut v: Vec<(String, OsString)> = vec![("PATH".into(), path.into())];
+    v.extend(
+        extra
+            .iter()
+            .map(|(k, x)| ((*k).to_owned(), OsString::from(*x))),
+    );
+    EnvSnapshot::from_pairs(v)
+}
+
+fn command() -> SitCommand {
+    SitCommand {
+        plan: PathBuf::from("/media/it's a drive/refugium-plan-2290d2c2.txt"),
+        hand_back: PathBuf::from("/media/it's a drive/refugium-handback-2290d2c2.txt"),
+        closing: None,
+    }
+}
+
+/// A stub dir holding both programs.
+fn stubs() -> TempDir {
+    let d = TempDir::new();
+    script(&d.0, "x-terminal-emulator", TERMINAL);
+    script(&d.0, "mr-sitting", MR_SITTING);
+    d
+}
+
+fn search(d: &TempDir) -> String {
+    format!("{}:/usr/bin:/bin", d.0.display())
+}
+
+#[test]
+fn w2_spawn_argv() {
+    let d = TempDir::new();
+    let weird = d.0.join("a dir = with space");
+    std::fs::create_dir_all(&weird).unwrap();
+    script(&weird, "x-terminal-emulator", TERMINAL);
+    script(&weird, "mr-sitting", MR_SITTING);
+    let sp = format!("{}:/usr/bin:/bin", weird.display());
+    let extra = [
+        ("LD_PRELOAD", "/nonexistent-preload.so"),
+        ("DBUS_SESSION_BUS_ADDRESS", "unix:path=/x"),
+        ("HOME", "/home/h"),
+        ("DISPLAY", ":0"),
+        ("XMODIFIERS", "@im=x"),
+        ("LANG", "en_US.UTF-8"),
+        ("XDG_RUNTIME_DIR", "/run/user/1"),
+    ];
+    let env = snapshot(&format!("{sp}:bin"), &extra);
+    let cmd = command();
+    assert_eq!(sitting_spawn::launch(&env, &cmd), Launch::Started);
+    let want: Vec<String> = [
+        "-e",
+        "/bin/sh",
+        "-c",
+        SCRIPT,
+        "sh",
+        &sp,
+        "en_US.UTF-8",
+        "/run/user/1",
+        "sit",
+        "--plan",
+        &cmd.plan.display().to_string(),
+        "--hand-back",
+        &cmd.hand_back.display().to_string(),
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    assert_eq!(lines(&weird.join("term.argv")), want);
+    let term = env_map(&weird.join("term.env"));
+    let allowed = [
+        "PATH",
+        "HOME",
+        "LANG",
+        "XDG_RUNTIME_DIR",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+    ];
+    assert!(
+        term.keys().all(|k| allowed.contains(&k.as_str())),
+        "{term:?}"
+    );
+    assert_eq!(
+        term["PATH"], sp,
+        "the search path, without the relative entry"
+    );
+    assert_eq!(term["HOME"], "/home/h");
+    assert_eq!(lines(&weird.join("sit.argv")), want[8..].to_vec());
+    let sit = env_map(&weird.join("sit.env"));
+    let exact: BTreeMap<String, String> = [
+        ("PATH", sp.as_str()),
+        ("LANG", "en_US.UTF-8"),
+        ("XDG_RUNTIME_DIR", "/run/user/1"),
+        ("TERM", "stub"),
+    ]
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .into();
+    assert_eq!(sit, exact);
+    // LANG unset in mr-gui: mr-sitting gets no LANG key; the argument is empty.
+    let d2 = TempDir::new();
+    script(&d2.0, "x-terminal-emulator", TERMINAL);
+    script(&d2.0, "mr-sitting", MR_SITTING);
+    let env = snapshot(&search(&d2), &[("XDG_RUNTIME_DIR", "/run/user/1")]);
+    assert_eq!(sitting_spawn::launch(&env, &cmd), Launch::Started);
+    assert_eq!(lines(&d2.0.join("term.argv"))[6], "");
+    assert!(!env_map(&d2.0.join("sit.env")).contains_key("LANG"));
+    // The production constructor, with the process environment set.
+    let d3 = stubs();
+    // SAFETY: nextest runs each test in its own process, and nothing else runs here.
+    unsafe {
+        std::env::set_var("PATH", format!("{}:/usr/bin:/bin:bin", d3.0.display()));
+        std::env::set_var("DBUS_SESSION_BUS_ADDRESS", "unix:path=/x");
+        std::env::set_var("LANG", "C.UTF-8");
+        std::env::remove_var("XDG_RUNTIME_DIR");
+    }
+    assert_eq!(
+        sitting_spawn::launch(&EnvSnapshot::from_process(), &cmd),
+        Launch::Started
+    );
+    let argv = lines(&d3.0.join("term.argv"));
+    assert_eq!(argv[5], search(&d3));
+    assert_eq!(argv[6], "C.UTF-8");
+    assert_eq!(argv[7], "");
+    let term = env_map(&d3.0.join("term.env"));
+    assert!(
+        term.keys().all(|k| allowed.contains(&k.as_str())),
+        "{term:?}"
+    );
+}
+
+#[test]
+fn w2_spawn_holds() {
+    let d = stubs();
+    let env = snapshot(&search(&d), &[]);
+    let cmd = command();
+    // The stub mr-sitting exits 2 for `sit`: the prompt, and the terminal exits 2.
+    std::fs::write(d.0.join("sit.exit"), "2").unwrap();
+    assert_eq!(
+        sitting_spawn::launch(&env, &cmd),
+        Launch::EndedEarly("exit status 2".to_owned())
+    );
+    assert!(
+        std::fs::read_to_string(d.0.join("term.out"))
+            .unwrap()
+            .ends_with(PROMPT)
+    );
+    // Exit 0 for `sit`: no prompt, exit 0.
+    std::fs::write(d.0.join("sit.exit"), "0").unwrap();
+    assert_eq!(sitting_spawn::launch(&env, &cmd), Launch::Started);
+    assert_eq!(std::fs::read_to_string(d.0.join("term.out")).unwrap(), "");
+    // Exit 0 for `verify ... --hot`: the prompt, exit 0, argv ending `--hot`.
+    let args: Vec<String> = ["verify", "--plan", "/x/plan.txt", "--hot"]
+        .map(str::to_owned)
+        .to_vec();
+    assert_eq!(sitting_spawn::launch_args(&env, &args), Launch::Started);
+    assert!(
+        std::fs::read_to_string(d.0.join("term.out"))
+            .unwrap()
+            .ends_with(PROMPT)
+    );
+    assert_eq!(
+        lines(&d.0.join("term.argv")).last().map(String::as_str),
+        Some("--hot")
+    );
+}
+
+#[test]
+fn w2_spawn_early_exit() {
+    let d = TempDir::new();
+    script(&d.0, "x-terminal-emulator", "exit 1");
+    script(&d.0, "mr-sitting", "exit 0");
+    let env = snapshot(&search(&d), &[]);
+    let got = sitting_spawn::launch(&env, &command());
+    assert_eq!(got, Launch::EndedEarly("exit status 1".to_owned()));
+    let m = exported_model(Platform::Linux);
+    let t = sitting_spawn::shown_after(&m.0, &got).unwrap();
+    assert_eq!(t.lines, [W2_SI_03.replace("<os error>", "exit status 1")]);
+    assert_eq!(
+        t.command,
+        m.0.sitting_start_text(Found {
+            terminal: false,
+            mr_sitting: true
+        })
+        .unwrap()
+        .command
+    );
+    assert!(!t.lines.iter().any(|l| l == W2_SI_02));
+}
+
+#[test]
+fn w2_spawn_fallback() {
+    let m = exported_model(Platform::Linux).0;
+    // No x-terminal-emulator: W2-SI-04 and the quoted command; nothing spawned.
+    let d = TempDir::new();
+    script(&d.0, "mr-sitting", MR_SITTING);
+    let env = snapshot(&search(&d), &[]);
+    let got = sitting_spawn::launch(&env, &command());
+    assert_eq!(
+        got,
+        Launch::NotFound(Found {
+            terminal: false,
+            mr_sitting: true
+        })
+    );
+    let t = sitting_spawn::shown_after(&m, &got).unwrap();
+    assert_eq!(t.lines, [W2_SI_04]);
+    let c = t.command.unwrap();
+    assert!(c.starts_with("mr-sitting sit --plan '/"), "{c}");
+    assert!(!d.0.join("sit.argv").exists(), "nothing was spawned");
+    // No mr-sitting, or neither: W2-SI-08 and the relative command; no W2-SI-04 or -05.
+    for with_terminal in [true, false] {
+        let d = TempDir::new();
+        if with_terminal {
+            script(&d.0, "x-terminal-emulator", TERMINAL);
+        }
+        let env = snapshot(&search(&d), &[]);
+        let got = sitting_spawn::launch(&env, &command());
+        assert_eq!(
+            got,
+            Launch::NotFound(Found {
+                terminal: with_terminal,
+                mr_sitting: false
+            })
+        );
+        let t = sitting_spawn::shown_after(&m, &got).unwrap();
+        assert_eq!(t.lines, [W2_SI_08]);
+        assert!(
+            t.command
+                .unwrap()
+                .starts_with("mr-sitting sit --plan ./refugium-plan-")
+        );
+        assert!(!d.0.join("term.argv").exists(), "nothing was spawned");
+    }
+    // Not Linux: W2-SI-05 (the model's platform), whatever was found.
+    let m = exported_model(Platform::Other).0;
+    let t = m
+        .sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .unwrap();
+    assert_eq!(t.lines, [W2_SI_05]);
+}
+
+struct MemClipboard(RefCell<Vec<String>>);
+
+impl Clipboard for MemClipboard {
+    fn text(&self) -> Option<String> {
+        self.0.borrow().last().cloned()
+    }
+    fn set_text(&self, text: &str) {
+        self.0.borrow_mut().push(text.to_owned());
+    }
+    fn set_text_excluded(&self, text: &str) {
+        self.0.borrow_mut().push(format!("EXCLUDED {text}"));
+    }
+    fn clear(&self) {
+        self.0.borrow_mut().clear();
+    }
+}
+
+#[test]
+fn w2p_copy_command() {
+    let m = exported_model(Platform::Linux).0;
+    let shown = m
+        .sitting_start_text(Found {
+            terminal: false,
+            mr_sitting: true,
+        })
+        .unwrap();
+    let clip = MemClipboard(RefCell::new(Vec::new()));
+    sitting_spawn::copy_command(&clip, &shown);
+    assert_eq!(
+        *clip.0.borrow(),
+        [shown.command.clone().unwrap()],
+        "the string shown, as public text"
+    );
+}
+
+// ---- a model with an exported plan ------------------------------------------------
+
+struct PathApi(Mutex<()>);
+
+impl CreateApi for PathApi {
+    fn create(
+        &self,
+        _r: CreateRequest,
+        _n: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let _g = self.0.lock().unwrap();
+        let typed: Vec<String> = (0..4)
+            .map(|i| format!("typed @{i} at m/270028'/1'/{i}'"))
+            .collect();
+        Outcome {
+            report: Report::default(),
+            result: Err(MrFailure::fail(format!(
+                "create needs a key for every seat: {}; `mr` never generates a seed",
+                typed.join(", ")
+            ))),
+        }
+    }
+}
+
+fn person(m: &mut CreateModel, name: &str, roles: &[Role]) -> RowId {
+    let id = m.add_person();
+    m.set_person_name(id, name);
+    for r in roles {
+        m.tick_role(id, *r, true);
+    }
+    id
+}
+
+fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) {
+    m.open_picker(r);
+    for t in ticked {
+        m.picker_tick(*t, true);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("the path is added");
+}
+
+/// S4's example, exported to a folder; the model and the folder.
+fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(1_790_985_704);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+    m.set_platform(platform);
+    let dir = TempDir::new();
+    m.choose_sitting_folder(dir.0.clone());
+    let node = Node::new(
+        Network::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
+    let out = m.export_plan(&node, &PathApi(Mutex::new(())));
+    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+    (m, dir)
+}
