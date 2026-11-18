@@ -12,7 +12,7 @@ use mr_codec::api::{
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
-use refugium_node::node::{Clock, Network, Node, NodeState};
+use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
@@ -215,6 +215,10 @@ fn w2_cosigner_grown_warns() {
     let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
     assert_eq!(ex.m.seed_warning(bob), None, "a drawn co-signer's seed");
     assert_eq!(ex.m.seed_warning(carol), None, "a grown Heir's seed");
+    assert!(
+        !ex.m.mint_request(MINT_TIP).accept_grown_cosigner,
+        "a grown Heir seed is not a grown Co-signer"
+    );
     assert!(ex.m.set_seed_make(bob, Make::Grown));
     assert_eq!(
         ex.m.seed_warning(bob).as_deref(),
@@ -223,6 +227,8 @@ fn w2_cosigner_grown_warns() {
         )
     );
     assert_eq!(ex.m.seed_warning(carol), None);
+    // A6 (§W2-9): Mint's request says a Co-signer seed is grown.
+    assert!(ex.m.mint_request(MINT_TIP).accept_grown_cosigner);
 }
 
 #[test]
@@ -1476,4 +1482,254 @@ fn w2p_read_other_file() {
     std::fs::write(&other, HANDBACK_FIXTURE).unwrap();
     assert_eq!(ex.m.read_handback(Some(&other)), ReadOutcome::Read);
     assert_eq!(ex.m.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
+}
+
+// ---- Mint's gate and request, the stale rule (phase A, step A6) ----------------
+
+const MINT_TIP: Tip = Tip {
+    blocks: 100,
+    mediantime: 1_790_985_000,
+};
+const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
+const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
+
+/// S4's wait line.
+fn mint_wait(state: &str) -> String {
+    format!("Mint waits for a key record for every seat and a synced node (Node: {state}).")
+}
+
+/// A node a Connect gave Synced, with its script (for a Mint's tip read).
+fn synced_pair() -> (Node, ScriptedCore) {
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 100, "headers": 100, "time": NOW,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, info.clone());
+    let mut node = idle_node();
+    node.connect_with(&sc.factory(), &FixedClock(NOW), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// Runs `f` on a thread with `STACK_BYTES` of stack.
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// The other-cards tick and every first-word check ticked: Mint's other reasons off.
+fn mint_ready(m: &mut CreateModel) {
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+}
+
+/// What one Mint's request held, with the `root_record` file's bytes read during the call.
+#[derive(Clone, Debug, Default)]
+struct Seen {
+    keys: Vec<String>,
+    seat_map: Option<String>,
+    root_record: Option<PathBuf>,
+    root_bytes: Option<Vec<u8>>,
+    root_first_card: bool,
+    accept_grown_cosigner: bool,
+}
+
+#[derive(Default)]
+struct ReqApi {
+    seen: Mutex<Vec<Seen>>,
+}
+
+impl ReqApi {
+    fn seen(&self) -> Vec<Seen> {
+        self.seen.lock().unwrap().clone()
+    }
+}
+
+impl CreateApi for ReqApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.seen.lock().unwrap().push(Seen {
+            keys: req.keys.keys.clone(),
+            seat_map: req.seat_map.clone(),
+            root_bytes: req.root_record.as_ref().and_then(|p| std::fs::read(p).ok()),
+            root_record: req.root_record.clone(),
+            root_first_card: req.root_first_card,
+            accept_grown_cosigner: req.accept_grown_cosigner,
+        });
+        Outcome {
+            report: Report::default(),
+            result: Ok((0, None)),
+        }
+    }
+}
+
+/// The fixture's `record @j=...` lines, the three key records.
+fn fixture_records() -> Vec<String> {
+    HANDBACK_FIXTURE
+        .lines()
+        .filter_map(|l| l.strip_prefix("record "))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Export, write and read the fixture hand-back.
+fn read_example(ex: &mut Ex) -> (TempDir, PathBuf) {
+    let (dir, _bytes, hb) = exported(ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    (dir, hb)
+}
+
+#[test]
+fn w2_stale_on_change() {
+    let api = PathApi::new(Reply::Line);
+    // (a) A rename keeps the plan's bytes: the window, then the kept hand-back.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let idle = idle_node();
+    for j in 0..3 {
+        assert!(ex.m.key_field(j).record().is_some(), "read: seat {j}");
+    }
+    ex.m.set_person_name(ex.a, "Alicia");
+    for j in 0..3 {
+        assert_eq!(ex.m.key_field(j).record(), None, "window: seat {j}");
+    }
+    assert_eq!(
+        ex.m.mint_gate(&idle).reason,
+        Some(mint_wait(idle.state().name())),
+        "the window: S4's wait line"
+    );
+    assert_ne!(ex.m.cleared_notice().as_deref(), Some(W2_HB_06));
+    assert!(!ex.m.handback_notice().iter().any(|l| l == W2_HB_06));
+    assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, None);
+    let call = ex.m.anchor_call_due().expect("the anchor call is due");
+    let done = big(|| refugium_view::create::run_path_call(call, &api));
+    ex.m.finish_anchor_call(done);
+    assert_eq!(ex.m.anchor_call_due().map(|_| ()), None, "none is due now");
+    let want = fixture_records();
+    assert_eq!(want.len(), 3);
+    for (j, w) in want.iter().enumerate() {
+        assert_eq!(ex.m.key_field(j).record().as_deref(), Some(w.as_str()));
+    }
+    assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, None);
+    assert!(!ex.m.handback_notice().iter().any(|l| l == W2_HB_06));
+    let (node, _sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled, "Mint is enabled again");
+    // (b) Bob's letter changes the plan: stale at once, no window.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    for j in 0..3 {
+        assert_eq!(ex.m.key_field(j).record(), None, "stale: seat {j}");
+    }
+    assert_eq!(ex.m.cleared_notice().as_deref(), Some(W2_HB_06));
+    assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, Some(W2_HB_06));
+    assert_eq!(ex.m.handback_bytes(), None);
+    assert_eq!(ex.m.mint_gate(&idle).reason.as_deref(), Some(W2_M_01));
+    assert_eq!(ex.m.anchor_call_due().map(|_| ()), None, "a result is kept");
+}
+
+#[test]
+fn w2_mint_request() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    let seen = api.seen();
+    assert_eq!(seen.len(), 1, "one create call");
+    let s = &seen[0];
+    assert_eq!(s.keys, fixture_records());
+    assert_eq!(s.seat_map.as_deref(), Some("B,C,D"));
+    let path = s.root_record.as_ref().expect("a root_record file");
+    assert_eq!(s.root_bytes.as_deref(), Some(HANDBACK_FIXTURE.as_bytes()));
+    assert!(s.root_first_card);
+    assert!(!s.accept_grown_cosigner);
+    assert!(!path.exists(), "the file is gone after the call");
+}
+
+#[test]
+fn w2_mint_records_only() {
+    let mut ex = example_at(EXPORT_T);
+    refugium_view_records(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled, "no hand-back needed");
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    let seen = api.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].keys.len(), 3);
+    assert_eq!(seen[0].root_record, None, "today's request");
+    assert!(!seen[0].root_first_card);
+}
+
+/// Every seed made elsewhere, the three records typed.
+fn refugium_view_records(ex: &mut Ex) {
+    all_to(&mut ex.m, Make::Record);
+    for r in fixture_records() {
+        let j: usize = r[1..r.find('=').unwrap()].parse().unwrap();
+        assert!(!ex.m.edit_key(j, after_eq(&r)), "seat {j}");
+    }
+}
+
+#[test]
+fn w2p_mint_gate_reason() {
+    let mut ex = example_at(EXPORT_T);
+    // Today's reason is S4's wait line; W2-M-01 comes before it.
+    let idle = idle_node();
+    assert_eq!(ex.m.mint_gate(&idle).reason.as_deref(), Some(W2_M_01));
+    // Before the other reasons too: the other-cards tick unticked.
+    ex.m.set_sibling_tick(false);
+    assert_eq!(ex.m.mint_gate(&idle).reason.as_deref(), Some(W2_M_01));
+    // Exported, no hand-back read, a Synced node and the ticks.
+    let (node, _sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let _ = exported(&mut ex);
+    assert_eq!(ex.m.mint_gate(&node).reason.as_deref(), Some(W2_M_01));
+    // Records everywhere: no sitting seed, today's gate.
+    let mut ex = example_at(EXPORT_T);
+    refugium_view_records(&mut ex);
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled);
+}
+
+/// Its own process (nextest): the temporary folder cannot be written.
+#[test]
+fn w2p_mint_temp_write_failure() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    // SAFETY: nextest runs each test in its own process, and nothing else runs here.
+    unsafe {
+        std::env::set_var("TMPDIR", "/nonexistent/w2-unwritable-tmp");
+    }
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    assert!(api.seen().is_empty(), "mr was not asked");
+    assert_eq!(ex.m.job_text(), Some(W2_M_02));
+    assert!(ex.m.minted().is_none());
 }

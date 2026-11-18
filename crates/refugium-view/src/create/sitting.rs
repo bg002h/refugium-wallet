@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
-use super::run::{self, Called, CreateApi, PathCall};
+use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
     CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04, W2_HB_05,
     W2_HB_07, W2_HB_W1, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04, W2_SI_05, W2_SI_08,
@@ -63,6 +63,8 @@ pub struct SittingSection {
     pub warning: Option<String>,
     /// The lines of the last refused Export, if any (W2-X-01 to W2-X-03).
     pub refusal: Vec<String>,
+    /// W2-HB-06 once a change made the hand-back stale (§W2-9).
+    pub stale: Option<&'static str>,
 }
 
 /// What pressing Export did (§W2-5, §W2-6).
@@ -538,7 +540,18 @@ impl CreateModel {
             ],
             warning,
             refusal: self.sitting.refusal.clone(),
+            stale: None,
         })
+    }
+
+    /// The anchor call due (§W2-9 "Current while no path result exists"). RED stub.
+    pub fn anchor_call_due(&self) -> Option<PathCall> {
+        None
+    }
+
+    /// The anchor call's result. RED stub.
+    pub fn finish_anchor_call(&mut self, done: PathDone) {
+        let _ = done;
     }
 
     /// Step 3's seat paths for Export (§W2-5 "Seat paths"): step 3's result, else the
