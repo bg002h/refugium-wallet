@@ -764,3 +764,28 @@ fn m6_start_screen_shown_again_is_whole_at_once() {
     let later = start_steps(app.window());
     assert!(later.iter().all(|o| (o - 1.0).abs() < 0.01), "{later:?}");
 }
+
+/// Review repro (rw126 I-1): the dialogs of `AppWindow` sit outside `IceGround`,
+/// so a key pressed inside one never clears the pointer flag.
+#[test]
+fn rw126_key_inside_a_dialog_then_next_dialog_shows_at_once() {
+    let app = start_app();
+    ms(900);
+    pointer_origin(&app, "Create a Refugium");
+    let sl = app.global::<SaveLoadBridge>();
+    sl.set_mint_question("Mint it?".into());
+    let _ = boxes(app.window());
+    ms(500);
+    common::tab(app.window());
+    common::tab(app.window());
+    sl.set_delete_question("Delete it?".into());
+    let alpha = boxes(app.window())
+        .into_iter()
+        .filter(|b| b.types.iter().any(|t| t == "Modal"))
+        .map(|b| b.background.alpha())
+        .collect::<Vec<_>>();
+    assert!(
+        alpha.len() >= 2 && alpha.iter().all(|a| *a == 224),
+        "scrim alphas at 0 ms after a key: {alpha:?}"
+    );
+}
