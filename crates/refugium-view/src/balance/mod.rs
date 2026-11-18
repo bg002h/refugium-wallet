@@ -721,7 +721,7 @@ mod title_rows_tests {
             row("not a member label", 3, 0),
             row("another unnamed one", 4, 0),
         ];
-        let (rows, empty) = title_rows(&members, &refuges);
+        let (rows, empty) = title_rows(&members, &refuges, false);
         let got: Vec<(&str, u64, u64, usize)> = rows
             .iter()
             .map(|r| (r.title.as_str(), r.confirmed, r.unconfirmed, r.labels.len()))
