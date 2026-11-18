@@ -16,7 +16,7 @@ pub const AMOUNT_LABEL: &str = "Amount";
 /// Fee rate.
 pub const FEE_LABEL: &str = "Fee rate";
 /// Amount's other choice.
-pub const EVERYTHING_LABEL: &str = "Send everything from this member";
+pub const EVERYTHING_LABEL: &str = "Send everything from this epoch";
 /// Build's button.
 pub const BUILD_LABEL: &str = "Build PSBT";
 /// While a Build runs.
@@ -27,13 +27,12 @@ pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
 pub const SAVE_DEFAULT_NAME: &str = "unsigned.psbt";
 
 /// From, when no member is listed.
-pub const FROM_NONE_TEXT: &str = "No member has confirmed funds yet.";
+pub const FROM_NONE_TEXT: &str = "No refuge has confirmed funds yet.";
 /// From: a greyed `tr(` member (MD23-17).
-pub const TAPROOT_TEXT: &str = "This version cannot build a PSBT for a taproot member: Bitcoin \
+pub const TAPROOT_TEXT: &str = "This version cannot build a PSBT for a taproot refuge: Bitcoin \
 Core would under-count its size and fee, and mr's library gives no input weight to correct it.";
 /// From: a greyed member whose label has no ` any time` part.
-pub const NO_ANYTIME_TEXT: &str =
-    "No path of this member spends at any time; this version builds PSBTs for that path only.";
+pub const NO_ANYTIME_TEXT: &str = "No spending path of these coins spends at any time; this version builds PSBTs for that path only.";
 /// Pay to's refusal text.
 pub const PAY_TO_REFUSED_TEXT: &str = "Bitcoin Core does not accept this as a signet address.";
 /// Fee rate's refusal text.

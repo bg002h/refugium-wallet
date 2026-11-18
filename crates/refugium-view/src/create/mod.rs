@@ -379,7 +379,7 @@ pub struct ActionBar {
 pub struct RailItem {
     /// 1 to 9.
     pub number: u8,
-    /// Its disc's Roman numeral (§8.3 "Numerals" [D24-E18]).
+    /// Its disc's numeral, Arabic (§8.3 "Numerals" [D24-E37]).
     pub numeral: String,
     /// Its status (§8.3 "The rail").
     pub status: RailStatus,
@@ -1095,13 +1095,7 @@ impl CreateModel {
     pub fn kicker(&self, n: u8) -> String {
         match self.entry {
             Entry::Preset => kicker(n),
-            Entry::BuildMyOwn => fill(
-                menu::BMO_KICKER,
-                &[(
-                    "<n in Roman>",
-                    &crate::dashboard::format::epoch_numeral(u64::from(n)),
-                )],
-            ),
+            Entry::BuildMyOwn => fill(menu::BMO_KICKER, &[("<n>", &n.to_string())]),
         }
     }
 
@@ -3023,7 +3017,7 @@ impl CreateModel {
         (1u8..=last)
             .map(|n| RailItem {
                 number: n,
-                numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
+                numeral: n.to_string(),
                 status: self.rail_status(n),
                 title: self.step_title(n),
                 open: self.step_open(n),

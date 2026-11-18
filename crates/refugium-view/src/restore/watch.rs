@@ -40,6 +40,10 @@ pub struct Kept {
     pub wallet: String,
     /// The export's descriptors, in its order.
     pub descriptors: Vec<WatchDescriptor>,
+    /// Each shape of the card, as the title line's refuge part (D24-E38): its
+    /// name from the setup's kit notes, else its shape in words. Empty when the
+    /// card cannot be read.
+    pub refuges: Vec<String>,
 }
 
 /// What step 6 shows.
@@ -331,11 +335,26 @@ impl RestoreModel {
             .find_map(|l| l.strip_prefix(SET_ID_PREFIX))?
             .to_owned();
         let descriptors = r.export.as_ref()?.descriptors.clone();
+        let refuges = self.refuge_titles();
         Some(Kept {
             wallet: run::wallet_name(&set_id),
             set_id,
             descriptors,
+            refuges,
         })
+    }
+
+    /// The title line's refuge part of each shape of the card in the field.
+    fn refuge_titles(&self) -> Vec<String> {
+        let Some(words) = crate::balance::title::card_words(&self.card_values(), self.roles_known)
+        else {
+            return Vec::new();
+        };
+        let names = crate::balance::title::kit_note_names(
+            self.kit_notes.as_deref().unwrap_or_default(),
+            words.len(),
+        );
+        crate::balance::title::refuge_titles(&names, &words)
     }
 
     /// Try again (Import failed), Retry (Core refused, Scan record

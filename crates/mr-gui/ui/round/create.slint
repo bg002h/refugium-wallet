@@ -224,7 +224,7 @@ export struct CrFirstWord {
 
 export struct CrRail {
     number: int,
-    // The disc's Roman numeral (D24-E18).
+    // The disc's numeral, Arabic (D24-E37).
     numeral: string,
     // Its status (§8.3 "The rail", D24-E21): 0 none, 1 done, 2 needs
     // attention.
@@ -582,11 +582,13 @@ export component TickBox inherits Rectangle {
     in property <bool> checked;
     in property <bool> enabled: true;
     in property <string> reason;
+    // What a screen reader says in place of `label`, when it is not empty.
+    in property <string> spoken;
     callback toggled;
     min-height: Theme.min-target;
     min-width: Theme.min-target;
     accessible-role: checkbox;
-    accessible-label: root.label;
+    accessible-label: root.spoken != "" ? root.spoken : root.label;
     accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;

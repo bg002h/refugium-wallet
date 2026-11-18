@@ -3048,7 +3048,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
                 for m in b.get_members().iter() {
-                    out.push(("member-label", m.label.to_string()));
+                    for l in m.labels.iter() {
+                        out.push(("member-label", l.to_string()));
+                    }
                     out.push((
                         "member-amounts",
                         format!(
@@ -3706,8 +3708,8 @@ const LOOKS_S5B: &[Look] = &[
         "member-label",
         "SelectableText",
         "Theme.body",
-        "Theme.body-size",
-        "Theme.text",
+        "Theme.body-min",
+        "Theme.text-muted",
         "",
         "",
     ),
@@ -6345,7 +6347,7 @@ const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
 const SANS: &str = "IBM Plex Sans";
 const MONO: &str = "IBM Plex Mono";
 const CINZEL: &str = "Cinzel";
-const ROMAN: [&str; 9] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const ROMAN: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// The flow and step of a tour window named "Create step N…" or "Restore
 /// step N…".

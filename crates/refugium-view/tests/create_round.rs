@@ -1470,12 +1470,12 @@ fn step2_glance() {
     );
     assert_eq!(
         g.sentence,
-        "This shape has 2 seats. In Guided each seat needs its own seed phrase."
+        "This refuge has 2 seats. In Guided each seat needs its own seed phrase."
     );
     assert_eq!(
         g.copy_text,
         "Your Refugium at a glance\nOwner: spends Alone, any time; seed B; held by Ann\nHeir: \
-         spends Alone, from block 1,260,000; seed P; held by Ben\nThis shape has 2 seats. In \
+         spends Alone, from block 1,260,000; seed P; held by Ben\nThis refuge has 2 seats. In \
          Guided each seat needs its own seed phrase."
     );
     m.one_toggle(ids[1], 'B');
@@ -1483,7 +1483,7 @@ fn step2_glance() {
     m.set_level(Level::Advanced);
     assert_eq!(
         m.glance(Dating::Unknown).sentence,
-        "This shape has 2 seats. One seed may fill several seats, with mr's consent at step 4."
+        "This refuge has 2 seats. One seed may fill several seats, with mr's consent at step 4."
     );
 }
 
@@ -2713,13 +2713,13 @@ fn pmp_texts_in_spec_ui() {
 #[test]
 fn create_kickers_and_numerals() {
     use refugium_view::restore::{RestoreModel, texts as rtexts};
-    assert_eq!(create::kicker(1), "STEP I OF IX");
-    assert_eq!(create::kicker(2), "STEP II OF IX");
-    assert_eq!(create::kicker(5), "STEP V OF IX");
+    assert_eq!(create::kicker(1), "STEP 1 OF 9");
+    assert_eq!(create::kicker(2), "STEP 2 OF 9");
+    assert_eq!(create::kicker(5), "STEP 5 OF 9");
     assert_eq!(create::kicker_spoken(2), "Step 2 of 9");
-    assert_eq!(rtexts::kicker(6), "STEP VI OF VI");
+    assert_eq!(rtexts::kicker(6), "STEP 6 OF 6");
     assert_eq!(rtexts::kicker_spoken(6), "Step 6 of 6");
-    let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+    let roman = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     let rail = CreateModel::new().rail();
     let got: Vec<(u8, &str)> = rail
         .iter()
@@ -2750,10 +2750,10 @@ fn create_page_heads() {
     assert_eq!(
         intros,
         [
-            "Pick a ready-made shape, or build your own from the people who will hold keys. \
+            "Pick a ready-made refuge, or build your own from the people who will hold keys. \
              Refugium can make a setup only while you have no other Refugium card: another card \
              puts its keys on the same paths (\"Other Refugium cards\", at Seeds and keys).",
-            "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
+            "Each seat of this refuge is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
             "Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it.",
             "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone.",
             "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version."
@@ -2836,7 +2836,7 @@ fn create_action_bar() {
     );
     assert_eq!(
         bar.reason.as_deref(),
-        Some("Pick a shape for this Refugium first.")
+        Some("Pick a refuge for this Refugium first.")
     );
     let mut m = CreateModel::new();
     assert!(m.choose_preset("owner-heir"));
@@ -2930,8 +2930,8 @@ fn step1_preset_cards() {
     assert_eq!(
         c.heir_note.as_deref(),
         Some(
-            "Heir 1's wait starts again with each deposit: the key holders must move each \
-             deposit within 409 days, or heir 1 can spend it."
+            "Heir 1's wait starts again with each deposit: the key holders must refresh each \
+             deposit within 409 days (send it to a new address of this Refugium), or heir 1 can spend it."
         )
     );
     // S4-1: the Build my own card.
@@ -3000,8 +3000,9 @@ fn step1_preset_cards() {
         preset_card("3of5-2heirs", no).unwrap().spoken,
         "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any \
          time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block \
-         1,260,000\nHeir 1's wait starts again with each deposit: the key holders must move \
-         each deposit within 409 days, or heir 1 can spend it."
+         1,260,000\nHeir 1's wait starts again with each deposit: the key holders must \
+         refresh each deposit within 409 days (send it to a new address of this Refugium), or \
+         heir 1 can spend it."
     );
 }
 
