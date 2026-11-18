@@ -171,6 +171,15 @@ pub struct StartText {
     pub command: Option<String>,
 }
 
+/// What pressing "Read the hand-back" did (§W2-7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReadOutcome {
+    /// Refused: the text shown, nothing kept.
+    Refused(String),
+    /// Read and kept.
+    Read,
+}
+
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
@@ -267,6 +276,27 @@ impl CreateModel {
             lines: vec![fill(W2_SI_03, &[("<os error>", os_error)])],
             command: Some(self.sit_command()?.quoted_text()),
         })
+    }
+
+    /// Read the hand-back (§W2-7): the file at the default path, or `from`, a file the
+    /// holder chose. Never called but by the button.
+    pub fn read_handback(&mut self, _from: Option<&Path>) -> ReadOutcome {
+        ReadOutcome::Refused(String::new())
+    }
+
+    /// The lines under W2-HB-05 after a hand-back is read: W2-HB-05, W2-HB-W1, W2-HB-07.
+    pub fn handback_notice(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The bytes of the hand-back read.
+    pub fn handback_bytes(&self) -> Option<&[u8]> {
+        None
+    }
+
+    /// A seed's letter line: W2-S-06, or W2-S-07 with its read letter (§W2-2 item 4, §W2-7).
+    pub fn seed_letter_text(&self, _s: super::menu::seeds::SeedId) -> Option<String> {
+        None
     }
 
     /// "The sitting" (W2-6); `None` while no seed is a sitting seed.

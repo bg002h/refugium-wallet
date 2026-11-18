@@ -16,7 +16,7 @@ use refugium_node::node::{Clock, Network, Node, NodeState};
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
-use refugium_view::create::sitting::{ExportOutcome, Found, Platform};
+use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
 use refugium_view::create::{CreateApi, PathLine};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
@@ -1161,4 +1161,319 @@ fn w2p_command_quote() {
         }),
         None
     );
+}
+
+// ---- reading the hand-back (phase A, step A5) --------------------------------
+
+const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
+const W2_HB_02: &str =
+    "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
+const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
+const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
+const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
+const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
+const W2_K_01: &str = "Filled in from the sitting's hand-back.";
+const W2_S_07: &str = "Letter: <L>, read from the seed in the sitting.";
+
+const HANDBACK_FIXTURE: &str = include_str!("fixtures/w2/handback-example.txt");
+
+fn sha_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A hand-back answering `plan_bytes`: the fixture's records by seat, brought keys given
+/// the letters in `brought` (by person).
+fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) -> String {
+    let p = plan::parse(plan_bytes).unwrap();
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let rec = |seat: u32| {
+        fx.keys
+            .iter()
+            .flat_map(|k| k.records.iter())
+            .find(|r| r.seat == seat)
+            .unwrap()
+            .clone()
+    };
+    let keys: Vec<handback::Key> = p
+        .keys
+        .iter()
+        .map(|k| {
+            let letter = k
+                .letter
+                .or_else(|| {
+                    brought
+                        .iter()
+                        .find(|(who, _)| *who == k.person)
+                        .map(|(_, l)| *l)
+                })
+                .unwrap();
+            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            handback::Key {
+                letter,
+                person: k.person.clone(),
+                role: k.role.clone(),
+                fingerprint: records[0].fingerprint.clone(),
+                records,
+                verified: true,
+            }
+        })
+        .collect();
+    let roots = p
+        .roots
+        .iter()
+        .map(|r| handback::Root {
+            number: r.number,
+            letters: r.letters.clone(),
+            children: r
+                .letters
+                .iter()
+                .map(|l| handback::Child {
+                    letter: *l,
+                    index: 274_000 + u32::from(*l),
+                    fingerprint: keys
+                        .iter()
+                        .find(|k| k.letter == *l)
+                        .unwrap()
+                        .fingerprint
+                        .clone(),
+                })
+                .collect(),
+            verified: true,
+        })
+        .collect();
+    let h = handback::HandBack {
+        network: "signet".to_owned(),
+        plan_id: p.plan_id.clone(),
+        plan_sha256: sha_hex(plan_bytes),
+        made_by_version: "0.1.0".to_owned(),
+        made_by_commit: "00000000".to_owned(),
+        networked,
+        roots,
+        keys,
+        hot: None,
+    };
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+/// Export the example to a fresh folder; the folder, the plan bytes and the default hand-back path.
+fn exported(ex: &mut Ex) -> (TempDir, Vec<u8>, PathBuf) {
+    let (dir, bytes) = export_bytes(ex, &idle_node(), &PathApi::new(Reply::Line));
+    let hb = ex.m.sit_command().unwrap().hand_back;
+    (dir, bytes, hb)
+}
+
+fn after_eq(record: &str) -> &str {
+    record.split_once('=').unwrap().1
+}
+
+fn assert_nothing_kept(m: &CreateModel) {
+    assert!(m.handback_notice().is_empty());
+    assert!(m.handback_bytes().is_none());
+    for j in 0..3 {
+        assert_eq!(m.key_field(j).record(), None, "seat {j}");
+    }
+}
+
+#[test]
+fn w2_handback_reads() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(ex.m.handback_notice(), [W2_HB_05]);
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let blocks = ex.m.seat_blocks(&idle_node());
+    for k in &fx.keys {
+        for r in &k.records {
+            let j = r.seat as usize;
+            let line = HANDBACK_FIXTURE
+                .lines()
+                .find_map(|l| {
+                    l.strip_prefix("record ")
+                        .filter(|x| x.starts_with(&format!("@{j}=")))
+                })
+                .unwrap();
+            assert_eq!(ex.m.key_field(j).text(), after_eq(line), "seat {j}");
+            assert_eq!(ex.m.key_field(j).record().as_deref(), Some(line));
+            assert!(blocks[j].key_readonly, "seat {j} is read-only");
+            assert_eq!(blocks[j].key_hint, Some(W2_K_01));
+        }
+    }
+}
+
+#[test]
+fn w2_handback_refusals() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let shown = hb.display().to_string();
+    // (1) A missing file.
+    let os = std::fs::read(&hb).unwrap_err().to_string();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_01
+                .replace("<path>", &shown)
+                .replace("<os error>", &os)
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (2) A line `bogus x`.
+    let bad = HANDBACK_FIXTURE.replacen("networked no\n", "networked no\nbogus x\n", 1);
+    let e = handback::parse(bad.as_bytes()).unwrap_err();
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_02
+                .replace("<path>", &shown)
+                .replace("<n>", &e.line.to_string())
+                .replace("<reason>", &e.reason)
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (3) plan-sha256 changed.
+    let sha = sha_hex(PLAN_FIXTURE.as_bytes());
+    let bad = HANDBACK_FIXTURE.replacen(&sha, &format!("0{}", &sha[1..]), 1);
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_03
+                .replace("<path>", &shown)
+                .replace("<plan-id, plan-sha256 or network>", "plan-sha256")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (4) Key C's role is `heir`.
+    let bad = HANDBACK_FIXTURE.replacen("role cosigner", "role heir", 1);
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_04
+                .replace("<path>", &shown)
+                .replace("<what differs>", "key C's role differs")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+}
+
+#[test]
+fn w2_brought_letter_read() {
+    let mut ex = example_at(EXPORT_T);
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(
+        ex.m.seed_letter_text(carol).as_deref(),
+        Some(W2_S_07.replace("<L>", "K").as_str())
+    );
+    assert_eq!(ex.m.seed_letter(carol), Some('K'));
+    assert!(!ex.m.seed_pills_shown(carol), "the pills stay hidden");
+    assert!(
+        ex.m.seed_letter_refusal(bob, 'K').is_some(),
+        "Bob's pill for K is disabled"
+    );
+    let tip = refugium_node::node::Tip {
+        blocks: 1,
+        mediantime: 2,
+    };
+    let r = ex.m.path_request(tip);
+    assert_eq!(r.seat_map.as_deref(), Some("B,C,K"));
+    assert!(r.role.contains(&"heir1=heir:K".to_owned()), "{:?}", r.role);
+}
+
+#[test]
+fn w2_brought_letter_record_clash() {
+    let mut ex = example_at(EXPORT_T);
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let bob_record = format!(
+        "@1={}",
+        HANDBACK_FIXTURE
+            .lines()
+            .find_map(|l| l.strip_prefix("record @1="))
+            .unwrap()
+    );
+    assert!(!ex.m.edit_key(1, &bob_record));
+    assert!(
+        ex.m.key_field(1).record().is_some(),
+        "Bob's typed record is kept"
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let clash = W2_HB_07
+        .replace("<record seed title>", &ex.m.seed_title(bob))
+        .replace("<L>", "K")
+        .replace("<brought seed title>", &ex.m.seed_title(carol));
+    assert_eq!(ex.m.handback_notice(), [W2_HB_05.to_owned(), clash]);
+    assert_eq!(ex.m.seed_letter(bob), None, "Bob's seed lost its letter");
+    assert_eq!(ex.m.key_field(1).record(), None);
+    assert_eq!(ex.m.key_field(1).text(), "");
+    assert_eq!(
+        ex.m.key_field(1).cleared_text(),
+        Some(refugium_view::create::texts::CLEARED)
+    );
+    assert!(ex.m.handback_bytes().is_some(), "the hand-back stays kept");
+    assert_eq!(fx.keys.len(), 3);
+}
+
+#[test]
+fn w2_networked_warns() {
+    for networked in [false, true] {
+        let mut ex = example_at(EXPORT_T);
+        let (_dir, bytes, hb) = exported(&mut ex);
+        std::fs::write(&hb, handback_for(&bytes, &[], networked)).unwrap();
+        assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+        let want: Vec<&str> = if networked {
+            vec![W2_HB_05, W2_HB_W1]
+        } else {
+            vec![W2_HB_05]
+        };
+        assert_eq!(ex.m.handback_notice(), want, "networked {networked}");
+    }
+}
+
+#[test]
+fn w2p_handback_not_automatic() {
+    let mut ex = example_at(EXPORT_T);
+    let (dir, _bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    // Export again (nothing changed: nothing written): the file is not read.
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line)),
+        ExportOutcome::Unchanged(_)
+    ));
+    assert_nothing_kept(&ex.m);
+    assert!(dir.path().join("refugium-handback-2290d2c2.txt").is_file());
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Read,
+        "only the button reads it"
+    );
+}
+
+#[test]
+fn w2p_read_other_file() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    assert!(!hb.exists(), "the default path holds nothing");
+    let other = TempDir::new()
+        .path()
+        .join("brought-from-another-machine.txt");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::write(&other, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(Some(&other)), ReadOutcome::Read);
+    assert_eq!(ex.m.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
 }
