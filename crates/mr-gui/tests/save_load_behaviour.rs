@@ -553,6 +553,19 @@ fn slp1_gui_save_off_ui_thread() {
     settle(&app);
 }
 
+/// Two tests that pass `root` the same name get different folders.
+#[test]
+fn root_is_one_folder_per_test() {
+    let here = root("shared");
+    let there = std::thread::Builder::new()
+        .name("another_test".into())
+        .spawn(|| root("shared"))
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_ne!(here, there, "two tests share a folder");
+}
+
 #[test]
 fn slp1_gui_save_label_disambiguated() {
     let dir = root("label");
