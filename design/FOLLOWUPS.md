@@ -7185,3 +7185,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: restore-26-27-followups
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s2.md` (M-1)
 - Owed: no test pins the backtick in MARK (`` "`--seat-check " ``): planted as "--seat-check " it passes 29/29, and an unquoted mid-text entry such as `see --seat-check <SC0>` would then be accepted. Missing leg in `restore_seat_check_entries`' refused list: `format!("see --seat-check {SC0}")`.
+
+## mrgui-m9-balance-refresh-flash
+
+- Tier: mr-gui motion, new feature (product request), not a defect
+- Status: open
+- Owning phase: mr-gui new wallet screen build (Horizon grid/wallet spec delta)
+- Source: Brian 2026-11-18 on M9 (refugium-coordinator `coordinator/agent-reports/architect-design-rules-open-points.md`, TOP 5 Q4): "Not now. But file a followup to animate and flash highlight if number changed and flash highlight if number not changed".
+- Owed: after Refresh, animate and flash-highlight each balance whose number changed, and also flash a highlight when the number did not change (so the holder sees Refresh ran). Exact durations, colours and the changed/unchanged distinction are decided in the wallet-screen spec; keyboard-triggered Refresh is instant per the 11-17 ruling unless that spec rules otherwise.
