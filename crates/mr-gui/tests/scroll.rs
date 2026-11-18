@@ -242,11 +242,14 @@ fn end_reaches(
         tab(app.window());
         screenshot::capture(window, size, 1.0);
         let (l, t, r, b) = bounds();
-        if let Some(&(x, y, _, _)) = focus_rings(app).first() {
-            if x >= l - 5.0 && x <= r && y >= t - 5.0 && y < b {
-                on_screen = true;
-                break;
-            }
+        if let Some(&(x, y, _, _)) = focus_rings(app).first()
+            && x >= l - 5.0
+            && x <= r
+            && y >= t - 5.0
+            && y < b
+        {
+            on_screen = true;
+            break;
         }
     }
     assert!(on_screen, "Tab never reached a control of {screen}");

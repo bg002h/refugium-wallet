@@ -5317,34 +5317,6 @@ fn tab_until(app: &AppWindow, target: &str, max: usize) -> Result<TabWalk, Strin
     ))
 }
 
-/// The Tabs from the first "Copy all" to `target`, against the bound: each
-/// panel costs two stops, its "Copy all" and its one text, so `target` is
-/// reached within two Tabs per "Copy all" passed. Then every ring on the way
-/// must have been in view.
-fn copy_all_reach(app: &AppWindow, target: &str) -> Result<(), String> {
-    let (seen, out_of_view, blocks) = tab_until(app, target, 400)?;
-    let first = seen
-        .iter()
-        .position(|l| l == "Copy all")
-        .ok_or_else(|| format!("no \"Copy all\" before {target:?}: {seen:?}"))?;
-    let presses = seen.len() - 1 - first;
-    let panels = seen[first..].iter().filter(|l| *l == "Copy all").count();
-    // Two Tabs per panel, plus one per selectable block between the first
-    // "Copy all" and the target (D24-E30: one stop per block; G8).
-    let between = blocks[first..].iter().filter(|b| **b).count();
-    let bound = 2 * panels + between;
-    if presses > bound {
-        return Err(format!(
-            "{target:?} took {presses} Tabs from the first \"Copy all\" past {panels} panel(s) \
-             and {between} block(s) (bound {bound})"
-        ));
-    }
-    if !out_of_view.is_empty() {
-        return Err(format!("rings out of view: {out_of_view:?}"));
-    }
-    Ok(())
-}
-
 /// Create step 4 Minted with UI §8.3's example card, on a fresh window.
 fn minted_example() -> AppWindow {
     let sc = ScriptedCore::new().synced(now());
@@ -9580,8 +9552,7 @@ fn end_reaches_the_last_control(app: &AppWindow, what: &str, height: f32) {
     let find = |n: &Node| {
         on_page(app)
             .into_iter()
-            .filter(|s| s.label == n.label && s.role == n.role)
-            .last()
+            .rfind(|s| s.label == n.label && s.role == n.role)
     };
     assert!(
         find(&last).is_none(),
