@@ -112,13 +112,12 @@ impl SitCommand {
         v
     }
 
-    /// The command with each path in single quotes, a `'` inside written `'\\''` (W2-SI-04).
+    /// The command with each path in single quotes, a `'` inside written `'\''` (W2-SI-04).
     pub fn quoted_text(&self) -> String {
         let q = |a: &str| format!("'{}'", a.replace('\'', "'\\''"));
         let mut parts = vec!["mr-sitting".to_owned()];
         let a = self.args();
-        let mut it = a.iter();
-        while let Some(x) = it.next() {
+        for x in &a {
             parts.push(if x.starts_with("--") || x == "sit" {
                 x.clone()
             } else {
@@ -446,11 +445,11 @@ impl CreateModel {
         }
         let seat_seeds = self.seat_seeds();
         for (j, sd) in seat_seeds.iter().enumerate() {
-            if clashes.iter().any(|(r, _, _)| r == sd) {
-                if let Some(k) = self.keys.get_mut(j) {
-                    *k = KeyField::default();
-                    k.cleared = true;
-                }
+            if clashes.iter().any(|(r, _, _)| r == sd)
+                && let Some(k) = self.keys.get_mut(j)
+            {
+                *k = KeyField::default();
+                k.cleared = true;
             }
         }
         for (r, l, b) in &clashes {
@@ -731,15 +730,18 @@ impl CreateModel {
         let path_of = |id: &str| folder.join(format!("refugium-plan-{id}.txt"));
         // The plan as it would be exported now, with the exported plan's plan-id: the
         // same bytes in the same folder write nothing (§W2-6).
-        if let Some(e) = &self.sitting.exported {
-            if e.exported_to == folder {
-                if let Ok(mut p) = self.build_plan(&line, &e.plan_id) {
-                    p.plan_id.clone_from(&e.plan_id);
-                    if plan::write(&p) == e.bytes {
-                        return ExportOutcome::Unchanged(path_of(&e.plan_id));
-                    }
-                }
-            }
+        let unchanged = self
+            .sitting
+            .exported
+            .as_ref()
+            .filter(|e| e.exported_to == folder)
+            .and_then(|e| {
+                let mut p = self.build_plan(&line, &e.plan_id).ok()?;
+                p.plan_id.clone_from(&e.plan_id);
+                (plan::write(&p) == e.bytes).then(|| path_of(&e.plan_id))
+            });
+        if let Some(p) = unchanged {
+            return ExportOutcome::Unchanged(p);
         }
         for k in 0..1000 {
             let (bytes, id) = match self.plan_at(&line, self.now + k) {
