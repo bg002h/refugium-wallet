@@ -5100,6 +5100,7 @@ fn create_request_fields_exhaustive() {
             root_label_set_id,
             root_first_card,
             accept_grown_cosigner,
+            root_record,
             root_letters,
             epochs,
             delta_blocks,
@@ -5173,6 +5174,7 @@ fn create_request_fields_exhaustive() {
         assert_eq!(*root, d.root, "{case}");
         assert_eq!(*root_label_set_id, d.root_label_set_id, "{case}");
         assert_eq!(*root_first_card, d.root_first_card, "{case}");
+        assert_eq!(*root_record, d.root_record, "{case}");
         assert_eq!(*accept_grown_cosigner, d.accept_grown_cosigner, "{case}");
         assert!(!*accept_grown_cosigner, "{case}");
         assert_eq!(*root_letters, d.root_letters, "{case}");

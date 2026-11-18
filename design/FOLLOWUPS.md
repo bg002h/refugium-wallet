@@ -6853,7 +6853,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-01-pin
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A2: pinned to mr rev 1131b2792 of build/w1-sitting by Brian's speed-up ruling 2, 2026-11-18; the repin to mr master is w2-repin-mr-master)
 - Owning phase: W2 build (pin, after phase D)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 1; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: rw's mr-codec rev (K1) moves to the mr master commit holding `mr_codec::sitting::{plan, closing}` and `verify_code`, with `Cargo.lock`; the miniscript patch stays equal to mr's. Closed by its GREEN commit.
@@ -7361,3 +7361,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui new wallet screen build (Horizon grid/wallet spec delta)
 - Source: Brian 2026-11-18 on M9 (refugium-coordinator `coordinator/agent-reports/architect-design-rules-open-points.md`, TOP 5 Q4): "Not now. But file a followup to animate and flash highlight if number changed and flash highlight if number not changed".
 - Owed: after Refresh, animate and flash-highlight each balance whose number changed, and also flash a highlight when the number did not change (so the holder sees Refresh ran). Exact durations, colours and the changed/unchanged distinction are decided in the wallet-screen spec; keyboard-triggered Refresh is instant per the 11-17 ruling unless that spec rules otherwise.
+
+## w2-repin-mr-master
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 phase A (before A10's PR merges)
+- Source: Brian's go 2026-11-18 (speed-up ruling 2); coordinator agent-reports/recon-w2-stack-on-w1.md
+- Owed: repin mr-codec from mr rev 1131b2792 (build/w1-sitting, mr#193 unmerged) to mr#193's merge commit on mr master (40-hex rev), fix the two Cargo.toml comments (the pin comment and the miniscript patch comment), rerun `scripts/codec-check.sh`, `plan-w2-gate.sh`, the suites and G-13.
