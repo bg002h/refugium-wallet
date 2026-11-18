@@ -42,3 +42,4 @@ sl5_create_finished_setup_name	crates/refugium-view/tests/save_file.rs	records
 sl5_mint_keeps_inputs	crates/refugium-view/tests/save_file.rs	records
 sl5_reopen_list_row	crates/refugium-view/tests/save_file.rs	records
 slp1_draft_roundtrip	crates/refugium-view/tests/save_file.rs	records
+round_no_call_on_mock_time	crates/mr-gui/tests/round_screens.rs	allow-list

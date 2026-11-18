@@ -544,7 +544,7 @@ fn read_from_elsewhere() -> (CreateModel, TempDir, TempDir) {
 #[test]
 fn w2_check_plate_other_file() {
     use refugium_view::create::sitting::Plate;
-    let (mut m, dir, _other) = read_from_elsewhere();
+    let (m, dir, _other) = read_from_elsewhere();
     let d = stubs();
     let env = snapshot(&search(&d), &[]);
     let cmd = m.sit_command().unwrap();
@@ -590,7 +590,7 @@ fn w2_check_plate_other_file() {
 #[test]
 fn w2_check_plate_spawns() {
     use refugium_view::create::sitting::Plate;
-    let (mut m, _dir, _other) = read_from_elsewhere();
+    let (m, _dir, _other) = read_from_elsewhere();
     let d = stubs();
     let env = snapshot(&search(&d), &[]);
     let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C')).unwrap();
@@ -613,10 +613,13 @@ const W2_L_02_CARD1: &str = "Adding the label changed the card, so it was not ad
 const W2_L_03: &str =
     "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
 
+/// What one `create` call asked: (flag, two optional numbers).
+type SpyCall = (bool, Option<u32>, Option<u32>);
+
 /// The real `api::create`, recording what each call asked.
 #[derive(Default)]
 struct Spy {
-    seen: Mutex<Vec<(bool, Option<u32>, Option<u32>)>>,
+    seen: Mutex<Vec<SpyCall>>,
 }
 
 impl CreateApi for Spy {

@@ -463,6 +463,17 @@ list: STOP and report, never edit the test to pass.
 - Unchanged by spec: Preset entry tests, screenshot goldens (no Create round screen is drawn, S4-12). Goldens are
   not re-blessed by this plan.
 
+- Rewritten at A9a-prep (coordinator ruling 2026-11-18): `crates/mr-gui/tests/round_screens.rs` `round_no_call_on_mock_time`
+  (its source-scan allow-list gains `sitting_spawn.rs` with 1 timer line: the 20 ms `try_wait` poll of the `mr sit` child, a real
+  process deadline the mock clock cannot drive).
+
+### Recorded readings of A9 (built as read; confirmed by the coordinator 2026-11-18)
+
+- A9-1: Receive's "saved minted Create item" is a finished-setup item (kind 3) of the open file with one card-text and one Create-draft record, matched to the Receive read by the card's strings (`balance::receive_warnings(&Body, &[String])`).
+- A9-2: the label offer shows only when a card is Minted, the hand-back has a root block, `mint_at` is kept and the label is not added; after the add W2-L-03 shows and the offer goes; `mint_at` is written at the first Build my own Mint.
+- A9-3: a mr refusal of the label run (code not 0, no card) returns `Refused(<the panel's failure lines>)`; the spec decides only the changed-card case (W2-L-02).
+- A9-4: on reload a seed's key fields are filled from its saved hand-back with no anchor call (`fill_keys_from_read`); an item saved with the label added runs the label run again in its replay, and if that run does not give the same card the label flag drops and the offer returns.
+
 ### Probe (letters class, run for this plan)
 
 On a copy of rw main (4d3d21af) the one line of `create/menu/seeds.rs` that gives a seed the first free letter was
