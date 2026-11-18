@@ -1,5 +1,7 @@
 # SPEC W-14 Stage 4: Make a root (the first Sitting build)
 
+Superseded by B5: the Sitting build's secret screens are replaced by `mr-sitting` (W1); Part B was removed by W2 phase D.
+
 Status: draft 1 for review (spec round 1). Branch `spec/w14s4-root`, base refugium-wallet
 origin/main a7fbb7e. The walk (items 1 to 10) is closed and binds; the architect's rulings
 (Q1 to Q6, M1 to M12) bind and override anything older. Six points neither decides were
