@@ -3487,7 +3487,9 @@ fn create_every_step_last_control_reachable() {
 }
 
 /// Every button's (label, y) and the focus rings: what Page keys would move.
-fn paging_signature(app: &AppWindow) -> (Vec<(String, f32)>, Vec<(f32, f32, f32, f32)>) {
+type Rect = (f32, f32, f32, f32);
+
+fn paging_signature(app: &AppWindow) -> (Vec<(String, f32)>, Vec<Rect>) {
     let mut b: Vec<(String, f32)> = common::dump(app)
         .into_iter()
         .filter(|n| n.role == AccessibleRole::Button)
