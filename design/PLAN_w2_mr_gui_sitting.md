@@ -114,8 +114,8 @@ if unmet the step stops at the preceding commit.
 | Id | Step | Rows (see Rows) | Waits on | FOLLOWUPS closed by the GREEN |
 |---|---|---|---|---|
 | D1 | RED: `design/TRACE_w2_mr_gui_sitting.md` with all 48 spec rows (a Phase column; the legs are appended by their RED commits) and `w2_sitting.rs` with `w2_sitting_deleted` | w2_sitting_deleted | nothing | w2-build-15-trace-file (created here, completed at A10) |
-| D2 | GREEN: the deletions of W2-14 (src, ui, three tests, `pub mod sitting`, the feature, `build.rs`, `child.rs`, the workspace comment) | w2_sitting_deleted | D1 | w2-build-02-phase-d-deletions |
-| D3 | `.github/workflows/ci.yml`: the four sitting steps go; `scripts/sitting-feature-check.sh` and its use go; the PR description says `.github/` changed | gate checks | D2 | w2-build-03-phase-d-ci |
+| D2 | GREEN: the deletions of W2-14 (src, ui, three tests, `pub mod sitting`, the feature, `build.rs`, `child.rs`, the workspace comment, `scripts/sitting-feature-check.sh`: the row asserts it absent) | w2_sitting_deleted | D1 | w2-build-02-phase-d-deletions |
+| D3 | `.github/workflows/ci.yml`: the four sitting steps go (the two `--features sitting` steps and the two `sitting-feature-check` steps; the script itself went at D2); the PR description says `.github/` changed | gate checks | D2 | w2-build-03-phase-d-ci |
 | D4 | FOLLOWUPS closures (`moot: Sitting build removed by W2 phase D (B5)`), S4R's superseded note (E-W2-6) | gate checks | D2 | w2-build-04-phase-d-followups |
 | D5 | full gate of phase D, PR | | D4 | |
 | A1 | RED then GREEN: step 4's page model and screen (W2-1..W2-4): `make`, defaults, letters from B, root section, plates line, record-seed route kept; the W2-26 rewrites and `records_everywhere` helper; texts used by A1 | A1 rows | D5 merged | w2-build-05-step4-page |
@@ -235,6 +235,8 @@ list that the spec's sentence changes, marked "list"):
 | w2_texts_unique | A8: every id of phases D and A | B4: every id (all of §W2-17) |
 | w2_mint_request | A6: no hot fields | (B2 asserts `hot_*` in `w2_hot_request`, not here) |
 
+**Texts.** Every W2 text lives in the existing `crates/refugium-view/src/create/texts.rs`, named by its id (`W2_P_01`; a text with `<...>` fills is a function, which the row calls with each fill as the literal `<name>`). A step's RED commit adds, with the value `""`, the texts its rows read; its GREEN fills them from §W2-17's cell. A8's RED adds, with `""`, every phase A text no earlier step added (the label texts W2-L-01 to W2-L-03 and W2-V-07 among them: A9 only uses them); phase A ids are all of §W2-17 except W2-H-*, W2-C-* and W2-W-*, which B1 to B4 add the same way.
+
 ### Phase D
 
 | Row | RED fails because | Wrong implementation it catches |
@@ -278,7 +280,7 @@ A1 includes, in its RED commit, the rewrites of the W2-26 tests and the new `rec
 `crates/refugium-view/tests/support/` (and the one for the gui tests); `plan::*` is not used yet.
 
 Row of A2 (RED is the compile error `E0432`, `unresolved import `mr_codec::sitting``, at the old pin, never an
-assertion; the RED commit changes only `crates/refugium-view/tests/w2_sitting.rs`, so the whole `w2_sitting`
+assertion; the RED commit changes only `crates/refugium-view/tests/w2_sitting.rs` and adds the fixture `tests/fixtures/w2/plan-example.txt` (a copy of the spec's block, which the row reads with `include_str!`; A3 keeps it), so the whole `w2_sitting`
 target, the D1 and A1 rows included, does not build at RED: that is this RED's one exemption from "nothing else
 newly failing", and the RED run is the row's printed command, whose log holds `error[E0432]`;
 GREEN: `plan::parse` of the spec fixture, `closing`, `verify_code` and `handback::parse` resolve and
@@ -358,7 +360,7 @@ Rows of A8:
 | Row | RED fails because | Wrong implementation it catches |
 |---|---|---|
 | w2_draft_schema2 | base writes `"schema": 1` | schema stays 1; a schema-1 draft refused, or its letters dropped (A); the `sitting` plan or hand-back not restored; (B1) a draft with no `hot` refused or loaded with `plate` false or `words` 12 |
-| w2_texts_unique | stub module empty | a text that differs from its cell by a space or case; an id twice |
+| w2_texts_unique | a phase A text this RED added with the value `""` differs from its §W2-17 cell | a text that differs from its cell by a space or case; an id twice |
 | w2p_draft_schema_above_2 | stub loads | schema 3 accepted |
 | `save_file.rs` changes | the base writes `schema` 1, writes no `sitting` and refuses schema 2 | schema left 1; schema 2 still refused; `sitting` left out of a Preset draft (STOP-P5 (a)) |
 
@@ -395,18 +397,18 @@ Rows of A9:
 | L2 | w2_spawn_fallback | `PATH` whose only entries are relative | W2-SI-08 and its command, nothing spawned | fails: stub spawns | relative entries kept |
 | L3 | w2_spawn_argv | an earlier `PATH` directory holds a non-executable `x-terminal-emulator` and a directory named `mr-sitting`; a later one holds the stubs | the later stubs run | fails: stub resolves nothing | `exists()` instead of "executable regular file" |
 | L4 | w2_spawn_early_exit | the terminal is an executable whose `#!` interpreter does not exist | W2-SI-03 with the OS error text; W2-SI-02 not shown | fails: stub shows W2-SI-02 | a spawn error treated as started |
-| L5 | w2_handback_refusals | five hand-edited copies of `handback-example.txt`: root block removed; `letters` changed; one key removed; a `record` seat path changed; a `hot` block added | each: W2-HB-04 whose `<what differs>` holds `root`, `letters`, `key`, `record` or `hot` | fails: stub accepts | any case missing from the check |
+| L5 | w2_handback_refusals | five hand-edited copies of `handback-example.txt`: root block removed; root 1's `letters` changed; key C's block removed; a path in key D's `record` line changed; a `hot` block added | each, in that order: W2-HB-04 whose `<what differs>` is `it has no root 1`, `root 1's letters differ`, `its number of keys is 2, and the plan's is 3`, `key D's seats or their paths differ`, `it has a phone wallet, and the plan has none` | fails: stub accepts | any case missing from the check |
 | L6 | w2_stale_on_change | (c) change a lock value; (d) after Mint, rename Alice | (c) hand-back kept; (d) the card is cleared, the hand-back kept, Mint enabled | fails: stub keeps neither | any change stales the plan |
 | L7 | w2_mint_request | a hand-back with no `root` block, no grown Co-signer | `root_record` none, `root_first_card` false, `accept_grown_cosigner` false | fails: stub sets them | flags always true |
 | L8 | w2_verify_code | the code typed `XXXX-XXXX` upper case with spaces; the same hand-back bytes read again | accepted; the states are kept | fails: stub rejects | hyphen rule; clearing on every read |
-| L9 | w2_label_offer | Cancel at T24's warning; a fake api returning another card; a hand-back with no `root` block | no second run; W2-L-02 and the first card stays; no offer | fails: stub runs | cancel runs; difference ignored |
+| L9 | w2_label_offer | Cancel at T24's warning; a fake api returning the same set id and another card string 1; a hand-back with no `root` block | no second run; W2-L-02 with `card string 1 differs`, and the first card stays; no offer | fails: stub runs | cancel runs; difference ignored |
 | L10 | w2_receive_warns | a card whose set id is another item's; an item with every plate checked | no warning | fails: stub warns | set id not compared |
 | L11 | w2_hot_plan_block | Words set to 12; plate tick off | `hot B 12`; `hot-plate no` | fails: stub writes 24, yes | Words or plate ignored |
 | L12 | w2_plate_count | phone wallet Yes with the plate tick off | no `1 phone wallet plate` | fails: stub counts it | plate counted regardless |
 | L14 | w2_export_twice | Export, change a name that alters the plan (a person's role), Export again | the first plan file is still in the folder beside the second | fails: stub removes it | the earlier file replaced |
 | L13 | w2_hot_request | the plan `hot B 24` and a hand-back whose `hot` line says length 12 | `hot_child "B:12"` (ST-HOT-02 may change it) | fails: stub gives 24 | length taken from the plan |
 | L15 | w2_export_refusals | `RealApi`; Example defaults; a node never Synced, then the same model with a node Synced at 324700 | the two exported plans' bytes are equal, plan-id included (clock 1790985704) | fails: stub refuses with no Synced node | a tip mr refuses in place of the anchor; paths taken from anything but mr's line |
-| L16 | w2_handback_reads | `handback-example.txt` read with a node never Synced; then rename Alice | the key fields filled and the hand-back current; Mint's reason S4's wait line naming the node's state; after the rename, until the anchor call's result arrives (the window): key fields empty, Mint disabled with S4's wait line, no W2-HB-06; then the hand-back kept, Mint enabled | fails: stub fills no key field | "Current" computed only from step 3's result, so stale with no Synced node |
+| L16 | w2_stale_on_change | `handback-example.txt` read with a node never Synced; then rename Alice | the key fields filled and the hand-back current; Mint's reason S4's wait line naming the node's state; after the rename, until the anchor call's result arrives (the window): key fields empty, Mint disabled with S4's wait line, no W2-HB-06; then the hand-back kept, Mint enabled | fails: stub keeps the key fields filled and Mint enabled in the window | "Current" computed only from step 3's result, so stale with no Synced node |
 
 ## Tests that change (spec W2-26)
 
@@ -429,11 +431,16 @@ list: STOP and report, never edit the test to pass.
 - Class rule at A1 (spec W2-26): every other Build my own test in `crates/refugium-view/tests/` and
   `crates/mr-gui/tests/` that types key records starts from `records_everywhere` (one new helper per suite's
   `support`), and every test whose expected letters, seat map or role values come from S5-4's defaults reads them
-  shifted by E-W2-7 (A to B, B to C, the first free from B). **The list by name** is the output of one RED run of both
-  suites, `design/PLAN_w2_mr_gui_sitting-changed-tests.tsv`, committed in the A1 RED commit: columns test, file,
-  class (`records` or `letters`). The plan could not make that run (the defaults need the A1 model); the letters
-  class was probed on a copy of main with the first free letter moved to B (section "Probe" below). A test that fails
-  in that run and is in neither class is a STOP.
+  shifted by E-W2-7 (A to B, B to C, the first free from B). **The list by name** is
+  `design/PLAN_w2_mr_gui_sitting-changed-tests.tsv`, committed in the A1 RED commit: columns test, file, class
+  (`records` or `letters`). No RED stub run can make it: a RED stub keeps today's behaviour (row `w2_make_defaults`:
+  `make` none), so it fails no records test. Before the RED commit the implementer writes A1's model as an
+  uncommitted spike, runs `nix develop .# -c cargo nextest run --locked -p refugium-view -p mr-gui --no-fail-fast -j 8`
+  once to a file (`--no-fail-fast`: a run that stops early gives a short list), takes exactly the existing tests that
+  fail in it as the list, and restores the tree; the RED commit (the TSV, the helpers, the rewrites, the stubbed
+  rows) quotes that run's Summary line in its message, and the GREEN writes the model again. The letters class was
+  also probed on a copy of main with the first free letter moved to B (section "Probe" below). A test that fails in
+  the spike run and is in neither class, or fails at the A1 GREEN and is not on the list, is a STOP.
 - Unchanged by spec: Preset entry tests, screenshot goldens (no Create round screen is drawn, S4-12). Goldens are
   not re-blessed by this plan.
 
@@ -448,7 +455,7 @@ of them (`s5p_seed_block_on_screen`); the other five are in the letters class by
 to the A1 CHANGE lines: `s4p_seat_blocks`, `s4_seat_derivation`, `s4_seed_letters`, `s5_role_seeds` (refugium-view,
 create_menu) and `s4p_seeds_on_screen` (mr-gui, create_menu_behaviour). No other test in those suites reads a
 default letter. The records class (the tests that type key records and then meet sitting seeds by default) cannot be
-probed before the A1 model exists: the A1 RED run lists it, and the spec's rule decides it.
+probed before the A1 model exists: the spike run of the class rule above lists it, and the spec's rule decides it.
 
 
 ## Errata (spec W2-25): where each is applied (STOP-P4 ruled (a))
@@ -506,7 +513,7 @@ line), each row exists in the spec or in this plan, and every spec TRACE row is 
 `w2-n-text-roles`, `w2-n-v01-keys-format`, `w2-n-q18-unused`, `w2-m-hot-words-null`,
 `w2-m-hot09-other-answer-row`, `w2-m-export-again-handback-written`, `w2-m-x04-other-bytes-remedy`,
 `w2-m-closing-in-after-reload`, `w2-m-si05-verify-lead`, `w2-r3-m-1`, `w2-r3-m-2`, `w2-r3-m-3`, `w2-r3-m-4`, `w2-r3-m-5`, `w2-r3-n-1`, `w2-r3-n-2`,
-`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build); `w2-r2p-m-1`, `w2-r2p-m-2`, `w2-r2p-m-3`, `w2-r2p-n-1` (review r2 of this plan; owner: the W2 build).
+`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build); `w2-r2p-m-1`, `w2-r2p-m-2`, `w2-r2p-m-3`, `w2-r2p-n-1` (review r2 of this plan; owner: the W2 build); `w2-r3p-m-1`, `w2-r3p-m-2`, `w2-r3p-m-3`, `w2-r3p-m-4`, `w2-r3p-m-5`, `w2-r3p-n-1` (review r3 of this plan; owner: the W2 build).
 The FOLLOWUPS file names the "W2 plan" as owner of `w2-r3-*` ("spec text pass before the plan goes GREEN"); the brief
 gives them to the build review, and none is a row here. If the build reaches a case one of them leaves open (for
 example the next export time when a name is taken), it STOPs for the coordinator.

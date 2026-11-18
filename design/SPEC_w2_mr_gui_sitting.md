@@ -612,7 +612,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-HB-01 | warning | `The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.` |
 | W2-HB-02 | warning | `The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.` |
 | W2-HB-03 | warning | `The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.` |
-| W2-HB-04 | warning | `The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.` |
+| W2-HB-04 | warning | `The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.` (`<what differs>`: the first of §W2-7 item 4, in this order: root 1, the number of keys, then each key in the plan's order by person, role and letter, then each key's seats: `it has no root 1`, `it has a root 1, and the plan has none`, `root 1's letters differ`, `its number of keys is <n>, and the plan's is <m>`, `key <L>'s person differs`, `key <L>'s role differs`, `key <L>'s letter differs`, `two keys have letter <L>`, `key <L>'s seats or their paths differ` or `it has a phone wallet, and the plan has none`; `<L>`: the plan key's letter, or for a brought key (`key ?`) the hand-back's) |
 | W2-HB-05 | body | `Hand-back read: every seat's key is filled in below.` |
 | W2-HB-06 | warning | `The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.` |
 | W2-HB-W1 | warning | `The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.` |
@@ -629,7 +629,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-V-06 | warning | `That is not the sentence above. Type it exactly.` |
 | W2-V-07 | warning | `Plate <TITLE> is not yet checked; <holder> can check it with mr-sitting verify.` (`<holder>`, here and in W2-V-04: the row title of the person whose kit holds the plate; root 1's: the Creator's) |
 | W2-L-01 | body | `Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.` |
-| W2-L-02 | warning | `Adding the label changed the card, so it was not added: <what differs>. The card stays as it was.` |
+| W2-L-02 | warning | `Adding the label changed the card, so it was not added: <what differs>. The card stays as it was.` (`<what differs>`: `the set id differs`, else `card string <n> differs`, `<n>` the first place, from 1, in step 4's list where the two runs' strings differ, a string one run lacks counting as different) |
 | W2-L-03 | body | `Root 1's label plate is added to the Creator's kit (step 6); engrave it last.` |
 | W2-H-01 | body | `Make a phone wallet in this sitting?` |
 | W2-H-02 | hint | `The phone wallet's seed is a BIP-85 child of <parent title> (seed <L>), at m/83696968'/39'/0'/<len>'/<index>', the index found in the sitting. More phone wallets can be added later, each on a new card, in another sitting with <parent title>.` |
@@ -763,7 +763,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_spawn_fallback | §W2-6, mr-gui | `PATH` without `x-terminal-emulator`; then `PATH` without `mr-sitting`; then `PATH` with neither | W2-SI-04 `(x-terminal-emulator was not found)` and the command `mr-sitting sit --plan '<plan>' --hand-back '<hand-back>'`, no W2-SI-05; nothing spawned; then, in each of the other two cases, W2-SI-08 with `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt` and its copy button, no W2-SI-04 or W2-SI-05, nothing spawned |
 | w2_not_linux_text | §W2-6 | the model's platform set to not-Linux; then a plan with a `hot` block | W2-SI-05 and the command `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt`; then the same command followed by `--closing-in ./refugium-closing-in-<id>.txt --closing-out ./refugium-closing-out-<id>.txt` |
 | w2_handback_reads | §W2-7 | fixture `handback-example.txt` (answers `plan-example.txt`) | W2-HB-05; every seat's key field read-only with its `record` value after `@<j>=` |
-| w2_handback_refusals | §W2-7 | (1) missing file; (2) a line `bogus x`; (3) plan-sha256 changed; (4) key C's `role heir` | (1) W2-HB-01; (2) W2-HB-02 `line <n>: <W1 reason>`; (3) W2-HB-03 `plan-sha256`; (4) W2-HB-04 naming key C's role; nothing kept in each |
+| w2_handback_refusals | §W2-7 | (1) missing file; (2) a line `bogus x`; (3) plan-sha256 changed; (4) key C's `role heir` | (1) W2-HB-01; (2) W2-HB-02 `line <n>: <W1 reason>`; (3) W2-HB-03 `plan-sha256`; (4) W2-HB-04 with `key C's role differs`; nothing kept in each |
 | w2_brought_letter_read | §W2-7 | Carol brought; hand-back whose Carol key is `key K` | Carol's block shows W2-S-07 `Letter: K, read from the seed in the sitting.`; seat map and role values use K |
 | w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06), Carol's block still shows W2-S-07 with K, and Bob's K pill is disabled with S5-4's reason naming Carol's seed |
 | w2_networked_warns | §W2-7 | hand-back with `networked yes` | W2-HB-W1 under W2-HB-05 |
@@ -860,7 +860,7 @@ architect derived its values twice: mr-codec's probe and an independent BIP-85);
 the stick's terminal (W3, FOLLOWUPS `w2-real-terminal-e`); that a terminal which exits 0 without running its command is
 noticed; a terminal server's own environment; the K16 parentage line's exact words beyond its cited line;
 cites to the coordinator status file (rulings are cited by number); that §W2-26's test list is
-complete (the plan's RED run is).
+complete (the run before A1's RED commit is).
 
 ## W2-23 Build impact (each a FOLLOWUPS `owed-to-build` line, closed by its GREEN commit)
 
@@ -1078,7 +1078,7 @@ spawn, 18 before phase B.
   every seed to W2-S-00 with one new support helper (`records_everywhere`, in
   `tests/support/`); a test whose expected letters, seat map or role values come from S5-4's
   defaults reads them shifted by E-W2-7 (A -> B, B -> C, …, the first free from B). The plan
-  lists each such test by name from a RED run of both suites; a test that changes outside
+  lists each such test by name from one run of both suites with A1's model in place, made before A1's RED commit (a RED stub fails none); a test that changes outside
   these classes is a miss of this list (STOP and report, never edit the test to pass).
 - `crates/refugium-view/tests/save_file.rs`: a written Create draft carries `"schema": 2`.
 - Preset entry tests: unchanged (W2 changes Build my own only).

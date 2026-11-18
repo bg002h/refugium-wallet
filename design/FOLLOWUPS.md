@@ -7305,3 +7305,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W2 build
 - Source: design/agent-reports/review-w2-plan-r2.md line 35 (N-1; review r2 of the W2 plan fold eb08375; not fixed in the plan)
 - Owed: Plan "Who builds it" RED sentence (plan :11-16) nests the stub rule and "the tests, the rewrites" in one parenthesis; reads awkwardly.
+
+## w2-r3p-m-1
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 41 (M-1; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L406 (L14): "change a name that alters the plan (a person's role)" reads as a rename; a rename keeps the plan bytes (spec W2-9), so the leg would see no new file. Say "change a person's role (this alters the plan)".
+
+## w2-r3p-m-2
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 42 (M-2; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L409 (L16): the read with no path result opens the window (spec W2-9); the leg does not say the test delivers the anchor result before it asserts "key fields filled".
+
+## w2-r3p-m-3
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 43 (M-3; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: coverage tags `GATE:changed-tests` and `GATE:trace-file`: plan-w2-gate.sh has no check for the changed-tests TSV, and the TRACE row check runs only when `TRACE` is set; the tags promise more than the script checks.
+
+## w2-r3p-m-4
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 44 (M-4; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L143-153, L155-159: no command is printed for finding "the first mr master commit that holds" `plan`, `closing`, `verify_code`; the implementer picks one (e.g. `git log -S`); it fails closed (the A2 RED/GREEN rows).
+
+## w2-r3p-m-5
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 45 (M-5; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L245-247: the prose "`git grep` ... finds nothing outside `design/`" also matches `scripts/plan-w2-gate.sh:106` (its own pattern literal); the gate's own grep is restricted to `crates` and `Cargo.toml`, so it is fine; widen the sentence ("under `crates` and `Cargo.toml`").
+
+## w2-r3p-n-1
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 46 (N-1; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: spec W2-14 cites ci.yml L252/L255/L377/L378 at b4cd8744; the file now has them at 254/257/379/380 (the plan says only "four", so no effect).
