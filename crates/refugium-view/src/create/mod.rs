@@ -488,6 +488,34 @@ pub struct SeatBlock {
     pub key_hint: Option<&'static str>,
 }
 
+/// A brought seed's letter question (W2-2 item 4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BroughtLetter {
+    /// W2-S-08.
+    pub label: &'static str,
+    /// W2-S-11.
+    pub hint: &'static str,
+    /// W2-S-09, then W2-S-10 for A to P.
+    pub choices: Vec<BroughtChoice>,
+    /// W2-S-12 while not known yet (with a clash to name).
+    pub warning: Option<String>,
+    /// W2-S-13 while not known yet (with a record seed to name).
+    pub record_warning: Option<String>,
+}
+
+/// One radio of a brought seed's letter question.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BroughtChoice {
+    /// `None`: W2-S-09.
+    pub letter: Option<char>,
+    /// Its label.
+    pub label: String,
+    /// Whether it is the answer.
+    pub chosen: bool,
+    /// Why it is disabled (W2-S-15, W2-S-16).
+    pub refusal: Option<String>,
+}
+
 /// One radio of a seed's "How it is made" (W2-2 item 2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MakeChoice {
@@ -2044,6 +2072,24 @@ impl CreateModel {
     /// The line in place of a brought seed's pills, W2-S-06 (W2-2 item 4).
     pub fn seed_letter_line(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
         (self.makes.get(s) == Some(menu::seeds::Make::Existing)).then_some(W2_S_06)
+    }
+
+    /// A brought seed's letter question (W2-2 item 4); `None` for any other seed.
+    pub fn brought_letter(&self, s: menu::seeds::SeedId) -> Option<BroughtLetter> {
+        let _ = s;
+        None
+    }
+
+    /// Answer a brought seed's letter question (`None`: not known yet); whether it changed.
+    pub fn set_brought_letter(&mut self, s: menu::seeds::SeedId, l: Option<char>) -> bool {
+        let _ = (s, l);
+        false
+    }
+
+    /// W2-S-14 under a seed whose letter an answer moved.
+    pub fn seed_letter_notice(&self, s: menu::seeds::SeedId) -> Option<String> {
+        let _ = s;
+        None
     }
 
     /// The letters of the grown seeds, ascending: root 1's mask (W2-3).

@@ -668,6 +668,258 @@ fn w2p_same_make_is_no_change() {
     );
 }
 
+// ---- the brought seed's letter question (step A9a; Brian 2026-11-18) ---------------
+
+const S_08: &str = "Which block holds this seed's first word?";
+const S_11: &str = "The BIP-39 word list is in alphabetical order, and each block of 128 words gives one letter: a seed's letter is the block of its first word. Refugium Wallet never asks for the words; the sitting reads the letter from them.";
+/// W2-S-10's sixteen labels, from the BIP-39 English list (bitcoin/bips bip-0039/english.txt).
+const BLOCKS: [&str; 16] = [
+    "A: abandon to avocado",
+    "B: avoid to cable",
+    "C: cactus to copper",
+    "D: copy to divide",
+    "E: divorce to exit",
+    "F: exotic to garment",
+    "G: gas to husband",
+    "H: hybrid to lend",
+    "I: length to morning",
+    "J: mosquito to paper",
+    "K: parade to quiz",
+    "L: quote to say",
+    "M: scale to soup",
+    "N: source to that",
+    "O: theme to useful",
+    "P: useless to zoo",
+];
+
+fn chosen(m: &CreateModel, s: SeedId) -> Option<char> {
+    let q = m.brought_letter(s).unwrap();
+    let c: Vec<_> = q.choices.iter().filter(|c| c.chosen).collect();
+    assert_eq!(c.len(), 1, "one radio chosen");
+    c[0].letter
+}
+
+/// Row `w2_brought_letter_table` (§W2-2 item 4): the question, its 17 radios, the
+/// not-known-yet warning; an answer becomes the seed's letter.
+#[test]
+fn w2_brought_letter_table() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let q =
+        ex.m.brought_letter(carol)
+            .expect("Carol's block asks the letter");
+    assert_eq!(q.label, S_08);
+    assert_eq!(q.hint, S_11);
+    let labels: Vec<&str> = q.choices.iter().map(|c| c.label.as_str()).collect();
+    let mut want = vec!["Not known yet"];
+    want.extend(BLOCKS);
+    assert_eq!(labels, want);
+    assert!(q.choices.iter().all(|c| c.refusal.is_none()));
+    assert_eq!(chosen(&ex.m, carol), None, "Not known yet is the default");
+    assert_eq!(
+        q.warning.as_deref(),
+        Some(
+            "Not known yet: if this seed's first word is in block B (Alice's seed) or C (Bob's seed), the sitting stops before any draw and this plan is made again with that letter."
+        )
+    );
+    assert_eq!(q.record_warning, None);
+    assert_eq!(
+        ex.m.brought_letter(bob),
+        None,
+        "a drawn seed has no question"
+    );
+    assert!(ex.m.set_brought_letter(carol, Some('K')));
+    assert_eq!(ex.m.seed_letter(carol), Some('K'));
+    assert_eq!(chosen(&ex.m, carol), Some('K'));
+    assert_eq!(ex.m.brought_letter(carol).unwrap().warning, None);
+    assert!(!ex.m.seed_pills_shown(carol), "still no pills");
+    assert!(
+        ex.m.seed_letter_refusal(bob, 'K')
+            .unwrap()
+            .starts_with("K is already Carol's seed's letter."),
+        "Bob's pill K is disabled with S5-4's reason"
+    );
+    assert!(ex.m.set_brought_letter(carol, None));
+    assert_eq!(chosen(&ex.m, carol), None);
+    assert_eq!(
+        ex.m.seed_letter(carol),
+        Some('K'),
+        "the letter stays, provisional"
+    );
+}
+
+/// Row `w2_brought_letter_moves` (§W2-2 item 4): an answer that is a drawn or grown
+/// seed's letter moves that seed to the first free letter from B, with W2-S-14.
+#[test]
+fn w2_brought_letter_moves() {
+    let mut ex = example();
+    let (alice, bob, carol) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+        seed(ex.c, SeedKind::Heir),
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_brought_letter(carol, Some('C')));
+    assert_eq!(ex.m.seed_letter(carol), Some('C'));
+    assert_eq!(
+        ex.m.seed_letter(bob),
+        Some('D'),
+        "Bob takes the first free letter"
+    );
+    assert_eq!(
+        ex.m.seed_letter_notice(bob).as_deref(),
+        Some("Letter moved from C to D: C is Carol's seed's letter, from its first word.")
+    );
+    assert_eq!(ex.m.seed_letter_notice(alice), None);
+    assert!(ex.m.set_brought_letter(carol, Some('B')));
+    assert_eq!(
+        ex.m.seed_letter(alice),
+        Some('C'),
+        "grown Alice takes the freed C"
+    );
+    assert_eq!(ex.m.seed_make(alice), Some(Make::Grown));
+    assert_eq!(ex.m.root_mask(), ['C']);
+    assert_eq!(
+        ex.m.seed_letter_notice(bob),
+        None,
+        "one notice: the last move"
+    );
+    assert!(ex.m.seed_letter_notice(alice).is_some());
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    assert_eq!(
+        ex.m.seed_letter_notice(alice),
+        None,
+        "a letter change clears it"
+    );
+}
+
+/// Row `w2_brought_letter_refused` (§W2-2 item 4): a record seed's letter and another
+/// brought seed's answer are disabled (W2-S-16, W2-S-15); W2-S-12 and W2-S-13 name them.
+#[test]
+fn w2_brought_letter_refused() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let q = ex.m.brought_letter(carol).unwrap();
+    assert_eq!(
+        q.choices[11].refusal.as_deref(),
+        Some(
+            "K is Bob's seed's letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block K, choose another letter for Bob's seed first, and make that seed again to fit it."
+        )
+    );
+    assert_eq!(q.choices.iter().filter(|c| c.refusal.is_some()).count(), 1);
+    assert_eq!(
+        q.warning.as_deref(),
+        Some(
+            "Not known yet: if this seed's first word is in block B (Alice's seed), the sitting stops before any draw and this plan is made again with that letter."
+        )
+    );
+    assert_eq!(
+        q.record_warning.as_deref(),
+        Some(
+            "If it is in block K (Bob's seed), that seed, already made, must be made again after the sitting to fit another letter."
+        )
+    );
+    assert!(!ex.m.set_brought_letter(carol, Some('K')), "refused");
+    assert_eq!(chosen(&ex.m, carol), None);
+    let vault = ex.vault;
+    let e = person(&mut ex.m, "Eve", &[Role::Heir]);
+    add_path(&mut ex.m, vault, &[e], PathKind::SecondaryHeir);
+    let eve = seed(e, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(eve, Make::Existing));
+    assert!(
+        ex.m.brought_letter(eve)
+            .unwrap()
+            .warning
+            .unwrap()
+            .contains("block B (Alice's seed) or the block of Carol's seed's first word,")
+    );
+    assert!(ex.m.set_brought_letter(carol, Some('M')));
+    let q = ex.m.brought_letter(eve).unwrap();
+    assert_eq!(
+        q.choices[13].refusal.as_deref(),
+        Some(
+            "M is already Carol's seed's letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block M too, make one of the two seeds another way."
+        )
+    );
+    assert!(
+        q.warning
+            .unwrap()
+            .contains("block B (Alice's seed) or M (Carol's seed),")
+    );
+    assert!(!ex.m.set_brought_letter(eve, Some('M')), "refused");
+}
+
+/// Plan row: the answer lasts while the seed stays brought.
+#[test]
+fn w2p_brought_answer_lasts() {
+    let mut ex = example();
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_brought_letter(carol, Some('K')));
+    ex.m.set_person_name(ex.b, "Bobby");
+    assert_eq!(chosen(&ex.m, carol), Some('K'), "a name change keeps it");
+    assert!(
+        !ex.m.set_brought_letter(carol, Some('K')),
+        "the same answer is no change"
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Draws));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        chosen(&ex.m, carol),
+        None,
+        "a seed brought again is not known yet"
+    );
+    assert_eq!(ex.m.seed_letter(carol), Some('K'));
+}
+
+/// Plan row: with 16 seeds, the seed an answer moves can only take A; a grown one
+/// becomes drawn (W2-2 item 4).
+#[test]
+fn w2p_brought_moves_onto_a() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for i in 0..7 {
+        let d = person(&mut m, &format!("D{i}"), &[Role::Cosigner, Role::Heir]);
+        add_path(&mut m, v, &[d], PathKind::Multisig);
+        add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
+    }
+    let h = person(&mut m, "H", &[Role::Heir]);
+    add_path(&mut m, v, &[h], PathKind::SecondaryHeir);
+    let seeds = m.build_seeds();
+    let on_a = *seeds
+        .iter()
+        .find(|s| m.seed_letter(**s) == Some('A'))
+        .unwrap();
+    let alice = seed(a, SeedKind::Creator);
+    assert_eq!(
+        (m.seed_letter(alice), m.seed_make(alice)),
+        (Some('B'), Some(Make::Grown))
+    );
+    assert!(m.set_seed_make(on_a, Make::Existing));
+    assert!(m.set_brought_letter(on_a, Some('B')));
+    assert_eq!(m.seed_letter(alice), Some('A'));
+    assert_eq!(
+        m.seed_make(alice),
+        Some(Make::Draws),
+        "a grown seed on A becomes drawn"
+    );
+    assert!(
+        m.seed_letter_notice(alice)
+            .unwrap()
+            .starts_with("Letter moved from B to A: ")
+    );
+    assert_eq!(m.root_mask().contains(&'A'), false);
+}
+
 // ---- the pin (phase A, step A2) --------------------------------------------
 
 use mr_codec::sitting::{closing, handback, plan, verify_code};
@@ -1378,12 +1630,25 @@ fn w2_brought_letter_read() {
     let mut ex = example_at(EXPORT_T);
     let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
     assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(
+        ex.m.set_brought_letter(carol, Some('M')),
+        "Carol answered M"
+    );
+    assert!(
+        ex.m.brought_letter(carol).is_some(),
+        "asked before the read"
+    );
     let (_dir, bytes, hb) = exported(&mut ex);
     std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
     assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
     assert_eq!(
         ex.m.seed_letter_text(carol).as_deref(),
         Some(W2_S_07.replace("<L>", "K").as_str())
+    );
+    assert_eq!(
+        ex.m.brought_letter(carol),
+        None,
+        "the question is gone after the read"
     );
     assert_eq!(ex.m.seed_letter(carol), Some('K'));
     assert!(!ex.m.seed_pills_shown(carol), "the pills stay hidden");
@@ -1398,6 +1663,13 @@ fn w2_brought_letter_read() {
     let r = ex.m.path_request(tip);
     assert_eq!(r.seat_map.as_deref(), Some("B,C,K"));
     assert!(r.role.contains(&"heir1=heir:K".to_owned()), "{:?}", r.role);
+    // It stays gone while the hand-back is kept, stale or not (§W2-7).
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    assert_eq!(
+        ex.m.brought_letter(carol),
+        None,
+        "gone while the hand-back is kept"
+    );
 }
 
 #[test]
@@ -2017,23 +2289,21 @@ fn spec_cells() -> Vec<(String, String)> {
 #[test]
 fn w2_texts_unique() {
     let cells = spec_cells();
-    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-*, and but
-    // W2-S-08 to W2-S-16, which A9a adds to this row (plan: the EXTEND A9a line).
-    let a9a: Vec<String> = (8..=16).map(|n| format!("W2-S-{n:02}")).collect();
+    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-* (W2-S-08 to
+    // W2-S-16 are A9a's, plan EXTEND A9a).
     let phase_a: Vec<&(String, String)> = cells
         .iter()
         .filter(|(id, _)| {
             !["W2-H-", "W2-C-", "W2-W-"]
                 .iter()
                 .any(|p| id.starts_with(p))
-                && !a9a.contains(id)
         })
         .collect();
-    assert_eq!(phase_a.len(), 49, "the ids of §W2-17 of phases D and A");
+    assert_eq!(phase_a.len(), 58, "the ids of §W2-17 of phases D and A");
     let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 49, "every id once in the spec");
+    assert_eq!(ids.len(), 58, "every id once in the spec");
     let ours: Vec<(&str, String)> = vec![
         ("W2-P-01", tx::W2_P_01.into()),
         ("W2-P-02", tx::W2_P_02.into()),
@@ -2045,6 +2315,11 @@ fn w2_texts_unique() {
         ("W2-S-05", tx::W2_S_05.into()),
         ("W2-S-06", tx::W2_S_06.into()),
         ("W2-S-07", tx::W2_S_07.into()),
+        ("W2-S-08", tx::W2_S_08.into()),
+        ("W2-S-09", tx::W2_S_09.into()),
+        ("W2-S-11", tx::W2_S_11.into()),
+        ("W2-S-12", tx::w2_s_12("<list>")),
+        ("W2-S-13", tx::w2_s_13("<list>")),
         ("W2-R-01", tx::w2_r_01("<Creator's row title>", "<letters>")),
         ("W2-R-02", tx::W2_R_02.into()),
         ("W2-PC-01", tx::w2_pc_01("<n>", "<parts>")),
@@ -2093,11 +2368,36 @@ fn w2_texts_unique() {
         }
     }
     assert_eq!(seen, ours.len(), "every text of ours has its cell");
+    // W2-S-10, -14, -15, -16 take a letter (a `char`): their cells hold `<L>` and `<M>`.
+    let cell = |id: &str| phase_a.iter().find(|(i, _)| i == id).unwrap().1.clone();
+    assert!(cell("W2-S-10").starts_with("<L>: <first word> to <last word>"));
+    assert_eq!(
+        tx::w2_s_14('A', 'B', "<brought seed title>"),
+        cell("W2-S-14").replace("<L>", "A").replace("<M>", "B")
+    );
+    assert_eq!(
+        tx::w2_s_15('A', "<other seed title>"),
+        cell("W2-S-15").replace("<L>", "A")
+    );
+    assert_eq!(
+        tx::w2_s_16('A', "<record seed title>"),
+        cell("W2-S-16").replace("<L>", "A")
+    );
+    // W2-S-10 called for A to P is the sixteen labels of `w2_brought_letter_table`.
+    let labels: Vec<String> = (0..16u8)
+        .map(|i| {
+            let (first, last) = mr_codec::seeds::block_bounds(i);
+            tx::w2_s_10((b'A' + i) as char, first, last)
+        })
+        .collect();
+    assert_eq!(labels, BLOCKS);
     // Each text is defined once in the texts module.
     let src =
         std::fs::read_to_string(workspace_root().join("crates/refugium-view/src/create/texts.rs"))
             .unwrap();
-    for (id, _) in &ours {
+    let mut defined: Vec<&str> = ours.iter().map(|(i, _)| *i).collect();
+    defined.extend(["W2-S-10", "W2-S-14", "W2-S-15", "W2-S-16"]);
+    for id in &defined {
         let name = id.replace('-', "_");
         let konst = format!("pub const {name}: &str");
         let func = format!("pub fn {}(", name.to_lowercase());

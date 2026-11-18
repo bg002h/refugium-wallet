@@ -735,6 +735,48 @@ pub fn w2_s_04(row_title: &str) -> String {
 pub const W2_S_05: &str = "A is a root's letter: a grown seed takes a letter from B to P.";
 /// W2-S-06 (hint): a brought seed's letter line.
 pub const W2_S_06: &str = "Letter: read from the seed in the sitting.";
+/// W2-S-08 (field label): a brought seed's letter question.
+pub const W2_S_08: &str = "";
+/// W2-S-09 (radio): the brought seed's letter is not known yet.
+pub const W2_S_09: &str = "";
+/// W2-S-10 (radio): one block of the BIP-39 English list.
+pub fn w2_s_10(l: char, first: &str, last: &str) -> String {
+    let _ = l;
+    let _ = first;
+    let _ = last;
+    String::new()
+}
+/// W2-S-11 (hint): under the letter question.
+pub const W2_S_11: &str = "";
+/// W2-S-12 (warning): a brought seed not known yet; `list` is `<list>`.
+pub fn w2_s_12(list: &str) -> String {
+    let _ = list;
+    String::new()
+}
+/// W2-S-13 (warning): a brought seed not known yet, with record seeds; `list` is `<list>`.
+pub fn w2_s_13(list: &str) -> String {
+    let _ = list;
+    String::new()
+}
+/// W2-S-14 (hint): a seed's letter moved for a brought seed's answer.
+pub fn w2_s_14(from: char, to: char, brought: &str) -> String {
+    let _ = from;
+    let _ = to;
+    let _ = brought;
+    String::new()
+}
+/// W2-S-15 (description): a letter another brought seed's answer holds.
+pub fn w2_s_15(l: char, other: &str) -> String {
+    let _ = l;
+    let _ = other;
+    String::new()
+}
+/// W2-S-16 (description): a letter a seed made elsewhere holds.
+pub fn w2_s_16(l: char, record: &str) -> String {
+    let _ = l;
+    let _ = record;
+    String::new()
+}
 /// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
 pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
     "Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>."
