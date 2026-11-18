@@ -377,6 +377,8 @@ export component GuardedField inherits VerticalLayout {
     // After every edit, with the text the field then holds (empty after a
     // refusal).
     callback edited(string);
+    // Enter in a one-line field (a dialog presses its default button, M4f).
+    callback accepted();
     forward-focus: input;
     spacing: 6px;
     Text {
@@ -429,6 +431,7 @@ export component GuardedField inherits VerticalLayout {
                 }
                 root.edited(self.text);
             }
+            accepted => { root.accepted(); }
         }
         if input.has-focus: FocusRing {
             x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
