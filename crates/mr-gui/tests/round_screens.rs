@@ -6607,14 +6607,30 @@ fn create_page_heads_on_screen() {
                 if text("PageTitle").as_deref() != Some(want) {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
-                if ElementHandle::find_by_element_type_name(app, "PageIntro")
-                    .next()
-                    .is_some()
-                {
-                    return Err("an intro".to_owned());
+                if n == 4 {
+                    if text("PageIntro").as_deref()
+                        != Some(refugium_view::restore::SEAT_CHECK_INTRO)
+                    {
+                        return Err(format!("the intro {:?}", text("PageIntro")));
+                    }
+                    let intro = one(app, "PageIntro")?;
+                    near(
+                        intro.absolute_position().y - bottom(&title),
+                        8.0,
+                        "title to intro",
+                    )?;
+                    let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                    near(next - bottom(&intro), 26.0, "under the intro")?;
+                } else {
+                    if ElementHandle::find_by_element_type_name(app, "PageIntro")
+                        .next()
+                        .is_some()
+                    {
+                        return Err("an intro".to_owned());
+                    }
+                    let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                    near(next - bottom(&title), 26.0, "under the title")?;
                 }
-                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
-                near(next - bottom(&title), 26.0, "under the title")?;
             }
             let _ = STEP_TITLES;
             Ok(())
