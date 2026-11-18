@@ -100,10 +100,30 @@ today). Each block holds, in order:
 4. **"Letter"**, the pills and the help (S5-4), except:
    - a grown seed's pill A is disabled, its reason W2-S-05 (W1 ST-PLAN-27: a grown key's
      letter is B-P);
-   - a brought seed shows no pills; in their place the line W2-S-06. The model keeps a
-     provisional letter for it (the first free one, S5-4's default rule) used only by step 3's
-     path line call and the seat map before the hand-back is read; it is never written to
+   - a brought seed shows no pills; in their place the line W2-S-06 and the letter question (below). The model
+     keeps a letter for it: the holder's answer or, while the answer is W2-S-09, a provisional letter (the first
+     free one, S5-4's default rule). That letter is used only by step 3's path line call, the seat map before the
+     hand-back is read and S5-4's refusal (another seed's pill for it is disabled); it is never written to
      I1 (§W2-5) and is replaced by the read letter (§W2-7).
+   - **The letter question** (Brian 2026-11-18: mr-gui asks a brought seed's letter, never a word): the field
+     label W2-S-08, then 17 radios in this order: W2-S-09, then W2-S-10 for A to P (the 128-word blocks of the
+     BIP-39 English list, in order: a seed's letter is the top 4 bits of its entropy, the block of its first
+     word, as W1's ST-BR-06 reads it), then the hint W2-S-11. W2-S-09 is the answer of every seed that becomes
+     brought. Answering a letter <L>:
+     - a drawn or grown seed, or a brought seed whose answer is W2-S-09, that holds <L> takes a new letter by
+       the Defaults rule below, after the brought seed has left its own letter (a grown seed that takes A this way
+       becomes "Drawn in the sitting"); a drawn or grown seed so moved shows W2-S-14 (hint) under its pills until
+       the next change of a letter, an answer or a way of making a seed;
+     - a seed made elsewhere (W2-S-00) that holds <L> disables radio <L> with the description W2-S-16, and a
+       brought seed whose answer is <L> disables it with W2-S-15: neither can be moved by mr-gui.
+     So when every brought seed's answer is true, no two sitting seeds share a letter and W1's ST-BR-07 cannot
+     occur. A false answer is caught in the sitting: ST-BR-07 when the read letter is a plan key's or an earlier
+     brought seed's (the session ends before any draw; the holder answers that letter here and exports again),
+     otherwise the read letter replaces the answer (§W2-7; W2-HB-07 when it is a record seed's). While the
+     answer is W2-S-09, W2-S-12 (warning) names the letters a clash would hit and W2-S-13 (warning) the record
+     seeds', each only when its list is not empty. The answer lasts while the seed stays brought (a seed that
+     leaves W2-S-03 and comes back has W2-S-09 again, its letter kept). It is not in I1: an answer that moves no
+     seed keeps the plan's bytes and the hand-back (§W2-9). While W2-S-07 shows (§W2-7) the question is hidden.
    - **Defaults** start at B: a seed with no letter starts on the first letter from B that no
      other seed has (S5-4's rule, with "from A" read "from B": S5-4 put "ordinary seeds skip
      A" in the stage with roots, Q4, and roots come now). A drawn seed may still pick A; the
@@ -284,8 +304,8 @@ showing its text and keeping nothing:
 
 On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05, then:
 
-- each brought seed's letter becomes the key's read letter (the pills stay hidden; W2-S-06
-  then reads W2-S-07 with the letter). The read letter stays the key's, and every other seed's pill for it stays
+- each brought seed's letter becomes the key's read letter and its answer (the pills and the letter question
+  stay hidden; W2-S-06 then reads W2-S-07 with the letter). The read letter stays the key's, and every other seed's pill for it stays
   disabled with S5-4's reason, while the seed stays brought and its hand-back is kept, current or stale (§W2-9),
   until a hand-back with other bytes is read: a brought seed's letter is its entropy's, so a new sitting reads it
   again;
@@ -333,7 +353,7 @@ shapes-file refusal does, with W2-M-02.
 **Current.** The hand-back is current iff the plan mr-gui would export now, written with the
 exported plan's `plan-id`, equals the exported plan's bytes. Any change that alters it (a
 person, a role, a path that changes seats, a seed's way of being made, a drawn or grown seed's
-letter, phase B's choices) makes the plan and hand-back stale: the key fields empty, W2-HB-06
+letter, including one a brought seed's answer moves (§W2-2 item 4), phase B's choices) makes the plan and hand-back stale: the key fields empty, W2-HB-06
 shows in "The sitting" and in the cleared-keys notice's place (S4-7 "Inherited texts"), and
 Mint waits for a new export and hand-back. A change that keeps the plan's bytes (a name, a
 lock value, an heir card mode) keeps the hand-back. A minted card is cleared by any change at
@@ -544,6 +564,7 @@ are null until they exist):
 | Key | Value |
 |---|---|
 | `make` | per seed, `"draws"`, `"grown"`, `"existing"` or `"elsewhere"` (W2-S-00) (keyed as `letters` keys seeds) |
+| `known` | the brought seeds whose letter is the holder's answer (§W2-2 item 4), keyed as `letters` keys seeds; a brought seed not in it has the answer W2-S-09 |
 | `folder` | the folder last chosen in the picker (string), or null |
 | `exported_to` | the folder the current plan was exported to (string; §W2-6), or null |
 | `plan` | the exported plan's bytes, as a UTF-8 string, or null |
@@ -592,6 +613,15 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-S-05 | description | `A is a root's letter: a grown seed takes a letter from B to P.` |
 | W2-S-06 | hint | `Letter: read from the seed in the sitting.` |
 | W2-S-07 | hint | `Letter: <L>, read from the seed in the sitting.` |
+| W2-S-08 | field label | `Which block holds this seed's first word?` |
+| W2-S-09 | radio | `Not known yet` |
+| W2-S-10 | radio | `<L>: <first word> to <last word>` (one per letter, A to P: A abandon, avocado; B avoid, cable; C cactus, copper; D copy, divide; E divorce, exit; F exotic, garment; G gas, husband; H hybrid, lend; I length, morning; J mosquito, paper; K parade, quiz; L quote, say; M scale, soup; N source, that; O theme, useful; P useless, zoo) |
+| W2-S-11 | hint | `The BIP-39 word list is in alphabetical order, and each block of 128 words gives one letter: a seed's letter is the block of its first word. Refugium Wallet never asks for the words; the sitting reads the letter from them.` |
+| W2-S-12 | warning | `Not known yet: if this seed's first word is in <list>, the sitting stops before any draw and this plan is made again with that letter.` (`<list>`: each other drawn, grown or answered brought seed as `<L> (<seed title>)`, ascending by letter, the first prefixed `block `, then each other brought seed with the answer W2-S-09 as `the block of <seed title>'s first word`; joined by `, `, the last by ` or `) |
+| W2-S-13 | warning | `If it is in <list>, that seed, already made, must be made again after the sitting to fit another letter.` (`<list>`: each seed made elsewhere as `<L> (<seed title>)`, ascending, the first prefixed `block `, joined as W2-S-12's) |
+| W2-S-14 | hint | `Letter moved from <L> to <M>: <L> is <brought seed title>'s letter, from its first word.` |
+| W2-S-15 | description | `<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.` |
+| W2-S-16 | description | `<L> is <record seed title>'s letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block <L>, choose another letter for <record seed title> first, and make that seed again to fit it.` |
 | W2-R-01 | body | `Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>.` (`<letters>` ascending, joined by `, `) |
 | W2-R-02 | hint | `Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.` |
 | W2-PC-01 | body | `Blank plates for the sitting: <n> (<parts>).` (`<n>` the sum; `<parts>`: `1 root plate`, `<k> seed plate` when k = 1 else `<k> seed plates`, `up to <b> for brought seeds`, `1 phone wallet plate`, each only when non-zero, in that order, joined by `, `) |
@@ -750,6 +780,9 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_grown_letter_a_disabled | §W2-2 item 4 | a grown seed | pill A disabled, description W2-S-05; a drawn seed's pill A enabled |
 | w2_letter_defaults_from_b | §W2-2 item 4 | Example, defaults | letters B (Alice), C (Bob), D (Carol) |
 | w2_brought_no_pills | §W2-2 item 4 | Carol's seed set to W2-S-03 | no pills on Carol's block; W2-S-06; I1 has `key ?` for Carol |
+| w2_brought_letter_table | §W2-2 item 4 | Example, Carol's seed set to W2-S-03; then the answer K; then W2-S-09 | W2-S-08, the 17 radios `Not known yet`, `A: abandon to avocado` … `P: useless to zoo`, W2-S-11; W2-S-09 chosen; W2-S-12 `Not known yet: if this seed's first word is in block B (Alice's seed) or C (Bob's seed), the sitting stops before any draw and this plan is made again with that letter.`, no W2-S-13; after K: Carol's letter K, no warning, no pills, Bob's pill K disabled with S5-4's reason naming Carol's seed, I1 bytes equal to those before the answer (`key ?` for Carol); after W2-S-09: letter K kept |
+| w2_brought_letter_moves | §W2-2 item 4 | Example, Carol brought; answer C; then answer B; then Bob's letter E | Bob's letter D and W2-S-14 `Letter moved from C to D: C is Carol's seed's letter, from its first word.` under Bob's; then Alice's letter C, still grown, root mask C, the notice under Alice's only; after Bob's E no notice |
+| w2_brought_letter_refused | §W2-2 item 4 | Bob's seed W2-S-00 with letter K, Carol brought; then Eve (Heir, second heir path) brought; Carol answers M | Carol's radio K disabled with W2-S-16 naming Bob's seed, the only disabled radio; W2-S-12 with `block B (Alice's seed)`; W2-S-13 `If it is in block K (Bob's seed), that seed, already made, must be made again after the sitting to fit another letter.`; answering K refused; Eve's W2-S-12 holds `block B (Alice's seed) or the block of Carol's seed's first word,`; after M: Eve's radio M disabled with W2-S-15 naming Carol's seed, her W2-S-12 holds `block B (Alice's seed) or M (Carol's seed),`, answering M refused |
 | w2_root_section | §W2-3 | Example, defaults | W2-R-01 `Root 1 (Alice, Creator) grows the seeds with letters B, D.`; I1 `root 1` / `letters B,D` / `person creator` / `role creator` |
 | w2_no_root_when_none_grown | §W2-3 | every seed drawn | no "The root" section; I1 has no `root` line |
 | w2_plate_count | §W2-4 | Example defaults; then Carol's seed brought; then a phone wallet with its plate | `Blank plates for the sitting: 3 (1 root plate, 2 seed plates).`; then `Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds).`; then `Blank plates for the sitting: 4 (1 root plate, 1 seed plate, up to 1 for brought seeds, 1 phone wallet plate).`; Example with an emergency key path for Alice, defaults: `Blank plates for the sitting: 3 (1 root plate, 2 seed plates).` |
@@ -829,7 +862,8 @@ seat @2 m/270028h/1h/2h
 
 **Coverage (spec sentence -> row).** §W2-1: w2_page_parts, w2_page_all_records. §W2-2:
 w2_make_defaults, w2_cosigner_grown_warns, w2_grown_letter_a_disabled,
-w2_letter_defaults_from_b, w2_brought_no_pills. §W2-3: w2_root_section,
+w2_letter_defaults_from_b, w2_brought_no_pills, w2_brought_letter_table, w2_brought_letter_moves,
+w2_brought_letter_refused. §W2-3: w2_root_section,
 w2_no_root_when_none_grown. §W2-4: w2_plate_count. §W2-5: w2_plan_bytes,
 w2_plan_person_tokens, w2_export_refusals. §W2-6: w2_spawn_argv, w2_spawn_holds, w2_spawn_early_exit, w2_spawn_fallback,
 w2_not_linux_text, w2_export_twice. §W2-7: w2_handback_reads, w2_handback_refusals, w2_brought_letter_read,
@@ -865,7 +899,7 @@ complete (the run before A1's RED commit is).
 ## W2-23 Build impact (each a FOLLOWUPS `owed-to-build` line, closed by its GREEN commit)
 
 **Build order.** Phase D first (items 2-4; needs no pin move). Then item 1 when W1 build item 1
-is on mr master. Then phase A (items 5-11), then phase B (items 12-13). Each phase is its own PR. Items 16-18 are
+is on mr master. Then phase A (items 5-11, then 20), then phase B (items 12-13). Each phase is its own PR. Items 16-18 are
 W1 (mnemonic-refugium) work: 16 before phase A's Mint with a grown emergency key, 17 before phase A's
 spawn, 18 before phase B.
 
@@ -944,6 +978,9 @@ spawn, 18 before phase B.
 19. FOLLOWUPS `w2-real-terminal-e` (open, owed to W3): on the stick's image, a real `x-terminal-emulator -e
     /bin/sh -c '<script of §W2-6>' sh …` runs the script with its arguments as `execvp` would (Debian Policy
     §11.8.3); rows `w2_spawn_argv` and `w2_spawn_holds` stub the terminal.
+20. Phase A: the brought seed's letter question (§W2-2 item 4, Brian 2026-11-18), rows
+    `w2_brought_letter_table`, `w2_brought_letter_moves`, `w2_brought_letter_refused`; the draft's
+    `known` (§W2-15).
 
 ## W2-24 STOPs (undecided; written to the recommendation, B45)
 
@@ -1123,3 +1160,5 @@ plate: none. W-walk-16 Receive warns: none (§W2-10 Receive). W-walk-17 label te
 W-walk-18 label any time: none (§W2-11). W-walk-19 plate count: none (§W2-4, STOP-6). W-walk-20
 holder's word: none (§W2-10). W-walk-21 failed check wording: none (W2-V-04's hint). W-walk-22
 spend or watch, W2 half: none (§W2-13, STOP-4).
+Brian 2026-11-18, the brought seed's letter table (mr-sitting walk divergence 4): §W2-2 item 4 (W2-S-08 to
+W2-S-16), §W2-7, §W2-9, §W2-15; W1 unchanged (`key ?` stays; ST-BR-07 is the backstop).

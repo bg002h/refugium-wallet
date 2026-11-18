@@ -6914,6 +6914,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 8; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: I2 read (§W2-7, §W2-8); rows `w2_handback_*`, `w2_brought_letter_read`, `w2_networked_warns`. Closed by its GREEN commit.
 
+## w2-build-20-brought-letter
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A, step A9a)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 20; coordinator memory brought-seed-letter-table (Brian 2026-11-18); coordinator agent-reports/architect-w2-letter-table.md
+- Owed: the brought seed's letter question (§W2-2 item 4), the draft's `known` (§W2-15), the question hidden after a read (§W2-7); rows `w2_brought_letter_table`, `w2_brought_letter_moves`, `w2_brought_letter_refused`, `w2p_brought_answer_lasts`, `w2p_brought_moves_onto_a`, and the A9a extensions of `w2_draft_schema2`, `w2_texts_unique`, `w2_brought_letter_read`. Closed by its GREEN commit.
+
 ## w2-build-09-mint
 
 - Tier: W2 build (mr-gui side of the sitting)
