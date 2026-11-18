@@ -61,6 +61,10 @@ pub(crate) struct Inputs {
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: what the shapes file is written from at the call's tip.
     pub(crate) shapes: Option<ShapesSource>,
+    /// W2: the hand-back's bytes when it has a `root` block (§W2-9 `root_record`).
+    pub(crate) root_record: Option<Vec<u8>>,
+    /// W2: a Co-signer seed is grown (§W2-9 `accept_grown_cosigner`).
+    pub(crate) accept_grown_cosigner: bool,
 }
 
 /// Build my own's plane, as the shapes file (S4-8) is written from it.
@@ -78,13 +82,18 @@ static SHAPES_NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 /// A new file under the OS temporary directory holding `text` (removed by
 /// [`call`] after the `api::create` call returns).
 fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
+    write_temp("refugium-shapes", text.as_bytes())
+}
+
+/// A new file `<prefix>-<pid>-<n>.txt` under the OS temporary directory holding `bytes`.
+fn write_temp(prefix: &str, bytes: &[u8]) -> Option<std::path::PathBuf> {
     use std::io::Write;
     use std::sync::atomic::Ordering;
     // A stale file of the same name (a killed process with a reused pid) is
     // skipped, never overwritten: create_new fails with AlreadyExists.
     for _ in 0..1000 {
         let path = std::env::temp_dir().join(format!(
-            "refugium-shapes-{}-{}.txt",
+            "{prefix}-{}-{}.txt",
             std::process::id(),
             SHAPES_NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -94,7 +103,7 @@ fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
             .open(&path)
         {
             Ok(mut f) => {
-                if f.write_all(text.as_bytes()).is_err() {
+                if f.write_all(bytes).is_err() {
                     // A half-written file is not left behind (closed first,
                     // so Windows can remove it).
                     drop(f);
@@ -153,6 +162,15 @@ impl Inputs {
         let mut r = CreateRequest::default();
         r.template_preset = self.template_preset.clone();
         r.preset = self.preset.clone();
+        r.accept_grown_cosigner = self.accept_grown_cosigner;
+        if keys && let Some(b) = &self.root_record {
+            // §W2-9: written first; a failure ends the request here (the caller refuses).
+            let Some(path) = write_temp("refugium-handback", b) else {
+                return r;
+            };
+            r.root_record = Some(path);
+            r.root_first_card = true;
+        }
         if let Some(s) = &self.shapes {
             let height = tip.map_or(0, |t| t.blocks);
             let text = crate::create::menu::derive::shapes_file(
@@ -209,8 +227,9 @@ pub(crate) struct Called {
 pub(crate) fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
     let mut io = ScriptedIo::new("");
     let shapes = req.shapes.clone();
+    let root_record = req.root_record.clone();
     let o = api.create(req, NETWORK, &mut io);
-    if let Some(f) = shapes {
+    for f in [shapes, root_record].into_iter().flatten() {
         let _ = std::fs::remove_file(f);
     }
     let panel = Panel::of(&o, &io);
@@ -326,7 +345,13 @@ pub fn run_mint(
                     None
                 } else {
                     let req = inputs.request(Some(tip), true);
-                    if inputs.shapes.is_some() && req.shapes.is_none() {
+                    if inputs.root_record.is_some() && req.root_record.is_none() {
+                        refusal = Some(crate::create::texts::W2_M_02.to_owned());
+                        None
+                    } else if inputs.shapes.is_some() && req.shapes.is_none() {
+                        if let Some(f) = &req.root_record {
+                            let _ = std::fs::remove_file(f);
+                        }
                         refusal = Some(SHAPES_FILE_TEXT.to_owned());
                         None
                     } else {

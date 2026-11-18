@@ -1606,6 +1606,7 @@ fn w2_stale_on_change() {
     for j in 0..3 {
         assert!(ex.m.key_field(j).record().is_some(), "read: seat {j}");
     }
+    mint_ready(&mut ex.m);
     ex.m.set_person_name(ex.a, "Alicia");
     for j in 0..3 {
         assert_eq!(ex.m.key_field(j).record(), None, "window: seat {j}");
@@ -1630,7 +1631,6 @@ fn w2_stale_on_change() {
     assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, None);
     assert!(!ex.m.handback_notice().iter().any(|l| l == W2_HB_06));
     let (node, _sc) = synced_pair();
-    mint_ready(&mut ex.m);
     assert!(ex.m.mint_gate(&node).enabled, "Mint is enabled again");
     // (b) Bob's letter changes the plan: stale at once, no window.
     let mut ex = example_at(EXPORT_T);

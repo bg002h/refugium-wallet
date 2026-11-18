@@ -6917,7 +6917,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-09-mint
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A6: Mint's gate and request, stale rule, root_record file)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 9; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: Mint (§W2-9); rows `w2_stale_on_change`, `w2_mint_request`, `w2_mint_real`, `w2_mint_records_only`. Closed by its GREEN commit.

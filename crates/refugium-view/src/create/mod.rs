@@ -844,6 +844,7 @@ impl CreateModel {
         self.sanitize_picker();
         self.sync_seeds();
         self.fall_back();
+        self.refresh_handback();
     }
 
     /// Each seed's make and letter (W2-2): a new seed takes its default make and the
@@ -3025,6 +3026,10 @@ impl CreateModel {
     /// The cleared-keys notice: from a change that cleared a key field
     /// holding text until step 3 is next opened (P-8, P-8b).
     pub fn cleared_notice(&self) -> Option<String> {
+        // W2-9: a stale hand-back's cleared keys show W2-HB-06 in this notice's place.
+        if self.sitting.stale {
+            return Some(W2_HB_06.to_owned());
+        }
         match self.cleared.as_ref()? {
             ClearedNotice::Step1 if self.entry == Entry::BuildMyOwn => {
                 Some(menu::BMO_CLEARED_STEP1.to_owned())
@@ -3134,6 +3139,8 @@ impl CreateModel {
                     advanced: self.level == Level::Advanced,
                     now: self.now,
                 }),
+                root_record: self.root_record_bytes(),
+                accept_grown_cosigner: self.grown_cosigner(),
             };
         }
         let mut role = Vec::new();
@@ -3189,6 +3196,8 @@ impl CreateModel {
             },
             creator_letters: None,
             shapes: None,
+            root_record: None,
+            accept_grown_cosigner: false,
         }
     }
 
@@ -3499,6 +3508,7 @@ impl CreateModel {
         if done.generation == self.path_generation {
             self.path = done.result;
             self.path_text = done.refusal;
+            self.refresh_handback();
         }
     }
 
@@ -3679,6 +3689,14 @@ impl CreateModel {
     /// first-word check unticked [D24-E25]; a seat without a key record or
     /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
+        // W2-9: a sitting seed with no hand-back read (or a stale one) waits, before
+        // today's reasons.
+        if self.entry == Entry::BuildMyOwn
+            && self.any_make(menu::seeds::Make::is_sitting)
+            && self.sitting.read.is_none()
+        {
+            return Gate::off(W2_M_01);
+        }
         if let Some(line) = node.job_line() {
             return Gate::off(line);
         }

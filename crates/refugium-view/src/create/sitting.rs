@@ -11,9 +11,9 @@ use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
-    CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04, W2_HB_05,
-    W2_HB_07, W2_HB_W1, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04, W2_SI_05, W2_SI_08,
-    W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
+    ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
+    W2_HB_05, W2_HB_06, W2_HB_07, W2_HB_W1, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04,
+    W2_SI_05, W2_SI_08, W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
@@ -265,6 +265,18 @@ pub(super) struct State {
     pub(super) anchor: Option<Called>,
     pub(super) read: Option<ReadBack>,
     pub(super) refusal: Vec<String>,
+    /// W2-HB-06 shows: a change made the hand-back stale (§W2-9).
+    pub(super) stale: bool,
+    /// The generation whose anchor call gave no result (a refused working file).
+    pub(super) anchor_refused: Option<u64>,
+}
+
+/// The hand-back's standing against the plan mr-gui would export now (§W2-9).
+enum Verdict {
+    /// No path result yet: not current, W2-HB-06 not shown.
+    Window,
+    Current,
+    Stale,
 }
 
 impl CreateModel {
@@ -464,31 +476,12 @@ impl CreateModel {
                 ],
             ));
         }
-        // Each sitting seed's seat key field: the `record` line, verbatim.
-        let text = String::from_utf8_lossy(&bytes).into_owned();
-        for line in text.lines() {
-            let Some(rec) = line.strip_prefix("record @") else {
-                continue;
-            };
-            let Some((j, value)) = rec.split_once('=') else {
-                continue;
-            };
-            if let (Ok(j), Some(k)) = (
-                j.parse::<usize>(),
-                j.parse::<usize>().ok().and_then(|j| self.keys.get_mut(j)),
-            ) {
-                let _ = j;
-                k.text = value.to_owned();
-                k.refusal = None;
-                k.cleared = false;
-                k.record = Some(format!("@{j}={value}"));
-            }
-        }
         self.sitting.read = Some(ReadBack {
             bytes,
             notice,
             letters: read,
         });
+        self.sitting.stale = false;
         self.changed(false);
     }
 
@@ -540,18 +533,149 @@ impl CreateModel {
             ],
             warning,
             refusal: self.sitting.refusal.clone(),
-            stale: None,
+            stale: self.sitting.stale.then_some(W2_HB_06),
         })
     }
 
-    /// The anchor call due (§W2-9 "Current while no path result exists"). RED stub.
+    /// The anchor call due (§W2-9 "Current while no path result exists"): a hand-back is
+    /// read and neither step 3's result nor the anchor call's is kept. The caller runs it
+    /// on a `STACK_BYTES` thread ([`run::run_path_call`]) and gives the result to
+    /// [`Self::finish_anchor_call`], and does not ask again while a call runs.
     pub fn anchor_call_due(&self) -> Option<PathCall> {
-        None
+        if self.sitting.read.is_none()
+            || self.path.is_some()
+            || self.sitting.anchor.is_some()
+            || self.sitting.anchor_refused == Some(self.path_generation)
+            || self.step3_gate_off().is_some()
+        {
+            return None;
+        }
+        let anchor = mr_codec::tip::anchor(run::NETWORK)?;
+        Some(PathCall {
+            inputs: self.inputs(),
+            tip: Tip {
+                blocks: u64::try_from(anchor.height).unwrap_or(0),
+                mediantime: u64::try_from(anchor.time).unwrap_or(0),
+            },
+            generation: self.path_generation,
+        })
     }
 
-    /// The anchor call's result. RED stub.
+    /// The anchor call's result: kept apart from step 3's, dropped when a change to steps
+    /// 1 to 3 came after the call began. The hand-back's verdict is recomputed at once.
     pub fn finish_anchor_call(&mut self, done: PathDone) {
-        let _ = done;
+        if done.generation != self.path_generation {
+            return;
+        }
+        if done.result.is_none() {
+            self.sitting.anchor_refused = Some(self.path_generation);
+        }
+        self.sitting.anchor = done.result;
+        self.refresh_handback();
+    }
+
+    /// The hand-back's verdict (§W2-9): `None` while none is read.
+    fn handback_verdict(&self) -> Option<Verdict> {
+        let (Some(e), Some(_)) = (&self.sitting.exported, &self.sitting.read) else {
+            return None;
+        };
+        let Some(called) = self.path.as_ref().or(self.sitting.anchor.as_ref()) else {
+            return Some(Verdict::Window);
+        };
+        let line = called
+            .panel
+            .top()
+            .into_iter()
+            .find(|l| l.starts_with(PATH_LINE_PREFIX))
+            .filter(|_| called.code == 1);
+        let same = line
+            .and_then(|l| self.build_plan(l, &e.plan_id).ok())
+            .is_some_and(|p| plan::write(&p) == e.bytes);
+        Some(if same {
+            Verdict::Current
+        } else {
+            Verdict::Stale
+        })
+    }
+
+    /// The seats of the sitting seeds.
+    fn sitting_seats(&self) -> Vec<usize> {
+        self.seat_seeds()
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| self.makes.get(**s).is_some_and(Make::is_sitting))
+            .map(|(j, _)| j)
+            .collect()
+    }
+
+    /// Recompute the hand-back's standing after a change or a path result: the key fields
+    /// of the sitting seats are filled while it is current, empty in the window and when
+    /// it is stale (then it is dropped and W2-HB-06 shows).
+    pub(super) fn refresh_handback(&mut self) {
+        let Some(v) = self.handback_verdict() else {
+            return;
+        };
+        let seats = self.sitting_seats();
+        for j in &seats {
+            if let Some(k) = self.keys.get_mut(*j) {
+                *k = KeyField::default();
+            }
+        }
+        match v {
+            Verdict::Window => {}
+            Verdict::Stale => {
+                self.sitting.read = None;
+                self.sitting.stale = true;
+            }
+            Verdict::Current => {
+                if let Some(r) = &self.sitting.read {
+                    let bytes = r.bytes.clone();
+                    self.fill_keys(&bytes);
+                }
+            }
+        }
+        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
+            set.retain(|s| !seats.contains(s));
+            if set.is_empty() {
+                self.cleared = None;
+            }
+        }
+    }
+
+    /// Each sitting seat's key field: the hand-back's `record` line, verbatim.
+    fn fill_keys(&mut self, bytes: &[u8]) {
+        let text = String::from_utf8_lossy(bytes).into_owned();
+        for line in text.lines() {
+            let Some(rec) = line.strip_prefix("record @") else {
+                continue;
+            };
+            let Some((j, value)) = rec.split_once('=') else {
+                continue;
+            };
+            let Ok(j) = j.parse::<usize>() else {
+                continue;
+            };
+            if let Some(k) = self.keys.get_mut(j) {
+                k.text = value.to_owned();
+                k.refusal = None;
+                k.cleared = false;
+                k.record = Some(format!("@{j}={value}"));
+            }
+        }
+    }
+
+    /// §W2-9 `root_record`: the hand-back's bytes when it has a `root` block.
+    pub(super) fn root_record_bytes(&self) -> Option<Vec<u8>> {
+        let r = self.sitting.read.as_ref()?;
+        let hb = handback::parse(&r.bytes).ok()?;
+        (!hb.roots.is_empty()).then(|| r.bytes.clone())
+    }
+
+    /// §W2-9 `accept_grown_cosigner`: a Co-signer seed is grown.
+    pub(super) fn grown_cosigner(&self) -> bool {
+        self.build_seeds()
+            .into_iter()
+            .any(|s| s.kind == SeedKind::Cosigner && self.makes.get(s) == Some(Make::Grown))
     }
 
     /// Step 3's seat paths for Export (§W2-5 "Seat paths"): step 3's result, else the
@@ -734,6 +858,7 @@ impl CreateModel {
             Ok(l) => l,
             Err(l) => return ExportOutcome::Refused(l),
         };
+        self.refresh_handback();
         if let Err(l) = self.build_plan(&line, "00000000") {
             return ExportOutcome::Refused(l);
         }
@@ -774,6 +899,14 @@ impl CreateModel {
                         plan_id: id,
                         exported_to: folder,
                     });
+                    // A hand-back of an earlier plan is obsolete (§W2-9).
+                    self.sitting.read = None;
+                    self.sitting.stale = false;
+                    for j in self.sitting_seats() {
+                        if let Some(k) = self.keys.get_mut(j) {
+                            *k = KeyField::default();
+                        }
+                    }
                     return ExportOutcome::Written(path);
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

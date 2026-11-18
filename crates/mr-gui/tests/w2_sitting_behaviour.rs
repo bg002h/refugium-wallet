@@ -437,3 +437,84 @@ fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
     assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
     (m, dir)
 }
+
+// ---- Mint with the real api::create (phase A, step A6) --------------------------------
+
+const HANDBACK_FIXTURE: &str =
+    include_str!("../../refugium-view/tests/fixtures/w2/handback-example.txt");
+/// ST-RR-12 (W1 §14.6): the report's first line of a `--root-record` run.
+const ST_RR_12: &str = "root mode from a mr-sitting hand-back: this run reads no root and no seed; every closing-checklist line that types words runs on the offline computer, in a shell with history off";
+
+struct FixedClock(u64);
+
+impl refugium_node::node::Clock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+/// A node a Connect gave Synced, with its script (the Mint's tip read).
+fn synced_pair() -> (Node, refugium_node::fake::ScriptedCore) {
+    use refugium_node::core::Method;
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = refugium_node::fake::ScriptedCore::new().synced_but(
+        1_790_986_000,
+        Method::GetBlockchainInfo,
+        info.clone(),
+    );
+    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
+    let mut node = Node::new(Network::signet(), cookie());
+    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    (node, sc)
+}
+
+/// Runs `f` on a thread with the codec's required stack.
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+#[test]
+fn w2_mint_real() {
+    let (mut m, dir) = exported_model(Platform::Linux);
+    let hb = m.sit_command().unwrap().hand_back;
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(
+        m.read_handback(None),
+        refugium_view::create::sitting::ReadOutcome::Read
+    );
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    let (mut node, sc) = synced_pair();
+    let mut core = sc.clone();
+    big(|| {
+        m.mint(
+            &mut node,
+            &mut core,
+            &FixedClock(1_790_986_000),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let card = m.minted().expect("a card");
+    assert!(!card.strings.is_empty());
+    assert_eq!(
+        card.panel.lines().first().map(|l| l.text.as_str()),
+        Some(ST_RR_12)
+    );
+    drop(dir);
+}
