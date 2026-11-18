@@ -56,13 +56,21 @@ fn x1c_up_and_down_move_the_focus_between_the_start_buttons() {
         assert_eq!(focus_label(&app).as_deref(), Some(*want), "Down");
     }
     common::press(app.window(), Key::DownArrow);
-    assert_eq!(focus_label(&app).as_deref(), Some(START[3]), "Down at the last: stays");
+    assert_eq!(
+        focus_label(&app).as_deref(),
+        Some(START[3]),
+        "Down at the last: stays"
+    );
     for want in START[..3].iter().rev() {
         common::press(app.window(), Key::UpArrow);
         assert_eq!(focus_label(&app).as_deref(), Some(*want), "Up");
     }
     common::press(app.window(), Key::UpArrow);
-    assert_eq!(focus_label(&app).as_deref(), Some(START[0]), "Up at the first: stays");
+    assert_eq!(
+        focus_label(&app).as_deref(),
+        Some(START[0]),
+        "Up at the first: stays"
+    );
 }
 
 #[test]
@@ -83,11 +91,46 @@ fn x8_the_focus_stays_on_a_button_that_disables_itself() {
         }
         common::tab(app.window());
     }
-    assert_eq!(focus_label(&app).as_deref(), Some("Connect"), "Tab to Connect");
+    assert_eq!(
+        focus_label(&app).as_deref(),
+        Some("Connect"),
+        "Tab to Connect"
+    );
     common::press(app.window(), " ");
     assert!(!node.get_can_connect(), "Connect ran");
-    assert_eq!(focus_label(&app).as_deref(), Some("Connect"), "while disabled");
+    assert_eq!(
+        focus_label(&app).as_deref(),
+        Some("Connect"),
+        "while disabled"
+    );
     node.set_job_running(false);
     node.set_can_connect(true);
-    assert_eq!(focus_label(&app).as_deref(), Some("Connect"), "enabled again");
+    assert_eq!(
+        focus_label(&app).as_deref(),
+        Some("Connect"),
+        "enabled again"
+    );
+}
+
+#[test]
+fn x1c_an_arrow_key_with_a_modifier_moves_nothing() {
+    use slint::platform::WindowEvent;
+    let app = app();
+    app.global::<ShellBridge>().set_route(Route::Start);
+    common::tab(app.window());
+    common::press(app.window(), Key::DownArrow);
+    assert_eq!(focus_label(&app).as_deref(), Some(START[1]), "set-up");
+    let w = app.window();
+    for m in [Key::Control, Key::Alt, Key::Meta, Key::Shift] {
+        for arrow in [Key::DownArrow, Key::UpArrow] {
+            w.dispatch_event(WindowEvent::KeyPressed { text: m.into() });
+            common::press(w, arrow);
+            w.dispatch_event(WindowEvent::KeyReleased { text: m.into() });
+            assert_eq!(
+                focus_label(&app).as_deref(),
+                Some(START[1]),
+                "a modifier + an arrow moves nothing"
+            );
+        }
+    }
 }

@@ -592,3 +592,15 @@ fn page_keys_stay_in_send_save_dialog() {
         );
     }
 }
+
+/// W3e: Send's From item folds mr's label behind "Show details"; the button
+/// opens it.
+#[test]
+fn w3e_send_from_show_details_opens_mrs_label() {
+    let (app, _sc, label) = to_balance((1440.0, 40000.0));
+    press(&app, "Send");
+    pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
+    assert!(!common::shows_line(&app, &label), "folded to begin with");
+    press(&app, "Show details");
+    pump_until(&app, "details", |a| common::shows_line(a, &label));
+}
