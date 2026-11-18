@@ -77,6 +77,8 @@ fn init() {
 struct Knobs {
     fail_write: AtomicBool,
     delay_ms: AtomicU64,
+    /// While set, a write waits (at most 30 s): a gate, not a clock.
+    hold: AtomicBool,
 }
 
 struct NoLock;
@@ -99,6 +101,10 @@ impl FileOps for TestOps {
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
         if self.knobs.fail_write.load(Ordering::SeqCst) {
             return Err(io::Error::other("disk full"));
+        }
+        let gate = Instant::now();
+        while self.knobs.hold.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
         }
         let ms = self.knobs.delay_ms.load(Ordering::SeqCst);
         if ms > 0 {
@@ -133,8 +139,15 @@ impl Clock for FixedClock {
 
 /// A test root (emptied first): `home` and `cfg` are the services' folders.
 fn root(name: &str) -> PathBuf {
+    // One folder per test (the harness names the test's thread): two tests
+    // that share a `name` must not empty each other's folder.
+    let test = std::thread::current()
+        .name()
+        .unwrap_or("main")
+        .replace("::", "_");
     let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("save_load_behaviour")
+        .join(test)
         .join(name);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join("home")).unwrap();
@@ -524,7 +537,7 @@ fn slp1_gui_open_flow() {
 #[test]
 fn slp1_gui_save_off_ui_thread() {
     let (app, _dir, _path, knobs) = saved_window("off_thread", true);
-    knobs.delay_ms.store(1000, Ordering::SeqCst);
+    knobs.hold.store(true, Ordering::SeqCst);
     rename(&app, "Ann1");
     mock_elapsed_time(Duration::from_millis(1000));
     // The save runs on a worker: the event loop is free at once.
@@ -532,7 +545,6 @@ fn slp1_gui_save_off_ui_thread() {
         app.global::<SaveLoadBridge>().get_running(),
         "no save running"
     );
-    let started = Instant::now();
     let name = field(&app, "Name");
     name.set_accessible_value("Ann2");
     pump_until(&app, "the key did not reach the field", |a| {
@@ -540,17 +552,26 @@ fn slp1_gui_save_off_ui_thread() {
             .and_then(|f| f.accessible_value())
             .is_some_and(|v| v.as_str() == "Ann2")
     });
-    assert!(
-        started.elapsed() < Duration::from_millis(500),
-        "the field waited {:?} on the save",
-        started.elapsed()
-    );
+    // The save is held shut, so the field changed while it was still running.
     assert!(
         app.global::<SaveLoadBridge>().get_running(),
         "the save ended first"
     );
-    knobs.delay_ms.store(0, Ordering::SeqCst);
+    knobs.hold.store(false, Ordering::SeqCst);
     settle(&app);
+}
+
+/// Two tests that pass `root` the same name get different folders.
+#[test]
+fn root_is_one_folder_per_test() {
+    let here = root("shared");
+    let there = std::thread::Builder::new()
+        .name("another_test".into())
+        .spawn(|| root("shared"))
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_ne!(here, there, "two tests share a folder");
 }
 
 #[test]

@@ -22,6 +22,11 @@ pub const DIGEST_LABEL: &str = "Refugium digest (in your kit notes: 'card digest
 pub const PLATE_LABEL: &str = "Key plate";
 /// §12.1 step 4: one seat-check entry.
 pub const SEAT_CHECK_LABEL: &str = "Seat check";
+/// §12.1 step 4's intro (walk item 27).
+pub const SEAT_CHECK_INTRO: &str = "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. Paste that line, or only its value, into its own entry; use Add another for the next one.";
+/// §12.1 "What each field accepts": a seat-check entry holding more than one value.
+pub const SEAT_CHECK_MANY: &str =
+    "This entry holds more than one seat check: give one per entry, with Add another.";
 /// §12.1 steps 3 and 4: another entry.
 pub const ADD_ANOTHER: &str = "Add another";
 
@@ -51,9 +56,10 @@ pub const DIGEST_REFUSAL: &str = "A Refugium digest is 16 characters, 0 to 9 and
 /// §12.1 "What each field accepts": a key record in a plate entry.
 pub fn record_refusal(n: usize) -> String {
     format!(
-        "Entry {n} is a key record. Restore needs each seat's mk1 plate: mr's export and address \
-         take plates only. Your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` \
-         line with the `mk encode` command that makes it offline."
+        "Entry {n} is a key record, not an mk1 plate: mr's export and address take mk1 plates \
+         only. Type the mk1 strings engraved on the same key plate in its place. Without that \
+         plate, your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` line with \
+         the `mk encode` command that makes it offline."
     )
 }
 

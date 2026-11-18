@@ -1,8 +1,8 @@
 // The app shell (plan U1; UI §6): the start screen, then a left sidebar, the
 // routed content and the footer. On a narrow window the sidebar stacks above
 // the content.
-import { Theme } from "theme.slint";
-import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot } from "widgets.slint";
+import { Motion, Theme } from "theme.slint";
+import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PulseDot } from "widgets.slint";
 import { Route, ProfileItem, ShellBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
@@ -180,7 +180,8 @@ component Footer inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 horizontal-stretch: 0;
-                Dot { y: (parent.height - self.height) / 2; }
+                // M3: pulses while a node job runs (Connect, Refresh); still otherwise.
+                PulseDot { running: NodeBridge.job-running; y: (parent.height - self.height) / 2; }
                 // The state's name: Plex Sans 14 px 500 on this round's
                 // screens; the stand-in shell's label keeps Plex Mono
                 // (§5.2, D24-E33 (1)).
@@ -233,7 +234,8 @@ component Footer inherits Rectangle {
                     enabled: NodeBridge.can-connect;
                     clicked => { NodeBridge.connect(); }
                 }
-                if NodeBridge.job-running: Text {
+                // M4: the line arrives over 220 ms.
+                if NodeBridge.job-running: FadeInText {
                     text: NodeBridge.job-line;
                     font-size: Theme.body-min;
                     color: Theme.text;

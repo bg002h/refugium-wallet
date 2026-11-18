@@ -820,6 +820,7 @@ fn round_screens_contrast() {
             "nav-active" => t.get_nav_active(),
             "nav-hover" => t.get_nav_hover(),
             "button-hover" => t.get_button_hover(),
+            "button-pressed" => t.get_button_pressed(),
             "line" => t.get_line(),
             "line-soft" => t.get_line_soft(),
             "control-edge" => t.get_control_edge(),
@@ -828,6 +829,9 @@ fn round_screens_contrast() {
             "caption" => t.get_caption(),
             "frost" => t.get_frost(),
             "frost-hover" => t.get_frost_hover(),
+            "frost-pressed" => t.get_frost_pressed(),
+            "amber-hover" => t.get_amber_hover(),
+            "amber-pressed" => t.get_amber_pressed(),
             "on-frost" => t.get_on_frost(),
             "ice" => t.get_ice(),
             "ice-light" => t.get_ice_light(),
@@ -847,7 +851,11 @@ fn round_screens_contrast() {
     let fills: &[(&str, &[&str])] = &[
         ("frost", &["on-frost"]),
         ("frost-hover", &["on-frost"]),
+        ("frost-pressed", &["on-frost"]),
         ("amber", &["on-amber"]),
+        // The amber button's hover and pressed shades (walk M1a, set C).
+        ("amber-hover", &["on-amber"]),
+        ("amber-pressed", &["on-amber"]),
         // TickBox's checked box: its tick.
         ("ice", &["on-frost"]),
         // Step 1's "Selected" chip (D24-E22).
@@ -859,12 +867,24 @@ fn round_screens_contrast() {
     let on_frost_only = ["ground"];
     // Fills that are controls (3:1 against the grounds they sit on); the
     // network band is a label, its text checked above.
-    let control_fills = ["frost", "frost-hover", "amber", "ice"];
+    let control_fills = [
+        "frost",
+        "frost-hover",
+        "frost-pressed",
+        "amber",
+        "amber-hover",
+        "amber-pressed",
+        "ice",
+    ];
     // Lines that only separate (UI §5.1: not a control and not text).
     let separators = ["line", "line-soft"];
     // Decorations: step 1's 8 px heir dots ("decorative, the text carries
     // the meaning", §8.3); no text is drawn on them.
     let decorations = ["heir"];
+    // The secondary button's pressed ground (walk M1a, set C): transient, and
+    // the pressed button draws only its own label (`text`) on it, checked
+    // below; the grounds' other pairs do not apply to it.
+    let pressed_grounds = ["button-pressed"];
     let mut grounds = BTreeSet::new();
     let mut texts = BTreeSet::new();
     let mut controls = BTreeSet::new();
@@ -912,6 +932,7 @@ fn round_screens_contrast() {
         !fill_names.contains(g.as_str())
             && !separators.contains(&g.as_str())
             && !decorations.contains(&g.as_str())
+            && !pressed_grounds.contains(&g.as_str())
     }) {
         for fg in texts.iter().filter(|f| !on_fill.contains(f.as_str())) {
             check("text", fg, bg, 4.5);
@@ -924,6 +945,9 @@ fn round_screens_contrast() {
         }) {
             check("control", fg, bg, 3.0);
         }
+    }
+    for ground in pressed_grounds {
+        check("text on a pressed ground", "text", ground, 4.5);
     }
     for (fill, on) in fills {
         for fg in *on {
@@ -6585,14 +6609,30 @@ fn create_page_heads_on_screen() {
                 if text("PageTitle").as_deref() != Some(want) {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
-                if ElementHandle::find_by_element_type_name(app, "PageIntro")
-                    .next()
-                    .is_some()
-                {
-                    return Err("an intro".to_owned());
+                if n == 4 {
+                    if text("PageIntro").as_deref()
+                        != Some(refugium_view::restore::SEAT_CHECK_INTRO)
+                    {
+                        return Err(format!("the intro {:?}", text("PageIntro")));
+                    }
+                    let intro = one(app, "PageIntro")?;
+                    near(
+                        intro.absolute_position().y - bottom(&title),
+                        8.0,
+                        "title to intro",
+                    )?;
+                    let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                    near(next - bottom(&intro), 26.0, "under the intro")?;
+                } else {
+                    if ElementHandle::find_by_element_type_name(app, "PageIntro")
+                        .next()
+                        .is_some()
+                    {
+                        return Err("an intro".to_owned());
+                    }
+                    let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                    near(next - bottom(&title), 26.0, "under the title")?;
                 }
-                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
-                near(next - bottom(&title), 26.0, "under the title")?;
             }
             let _ = STEP_TITLES;
             Ok(())
