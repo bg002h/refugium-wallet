@@ -192,7 +192,7 @@ fn watch_item3_wallet_file_screen_once() {
     watch(&mut m, &mut node, &sc);
     let s = m.step6(&node, Duration::ZERO);
     assert_eq!(s.state, Step6State::WalletFile);
-    assert_eq!(s.lines, [WALLET_FILE]);
+    assert_eq!(s.lines, [WALLET_FILE, WALLET_FILE_NEXT]);
     assert_eq!(labels(&s), ["Create the wallet", "Back"]);
     assert!(s.actions.iter().all(|a| a.gate.enabled));
     assert!(
@@ -240,7 +240,7 @@ fn watch_item3_wallet_file_screen_once() {
         Step6State::WalletFile,
         "before the session's first creation"
     );
-    assert_eq!(s.lines, [WALLET_FILE]);
+    assert_eq!(s.lines, [WALLET_FILE, WALLET_FILE_NEXT]);
 }
 
 // ---- item 4 ---------------------------------------------------------------------

@@ -10,7 +10,7 @@
 // Stand-in data (plan U2 decided scope): until plan A2 and A4 exist the model is
 // fed from fixtures, and no address is handed out, nothing is signed or sent.
 import { Theme } from "../theme.slint";
-import { Heading, Kicker, Icon, Dot, Panel, FocusRing } from "../widgets.slint";
+import { Heading, Kicker, Icon, Dot, Panel, FocusRing, PageKeys, Paging } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 
 // A status tag's look (UI §7 "Epoch status tags"); `unknown` without a node.
@@ -643,281 +643,286 @@ export component DashboardScreen inherits Rectangle {
         }
     }
 
-    page := Flickable {
-        content-height: max(self.height, body.min-height, body.preferred-height);
-        body := VerticalLayout {
-            width: page.width;
-            padding-top: 32px;
-            padding-left: root.narrow ? 20px : 48px;
-            padding-right: root.narrow ? 20px : 48px;
-            padding-bottom: 40px;
-            spacing: 22px;
-            alignment: start;
+PageKeys {
+    paged(k) => {
+        page.content-y = Paging.target(k, page.content-y, page.height, page.content-height);
+    }
+        page := Flickable {
+            content-height: max(self.height, body.min-height, body.preferred-height);
+            body := VerticalLayout {
+                width: page.width;
+                padding-top: 32px;
+                padding-left: root.narrow ? 20px : 48px;
+                padding-right: root.narrow ? 20px : 48px;
+                padding-bottom: 40px;
+                spacing: 22px;
+                alignment: start;
 
-            // Header.
-            HorizontalLayout {
-                spacing: 16px;
-                VerticalLayout {
-                    spacing: 6px;
-                    horizontal-stretch: 1;
-                    Kicker { text: DashboardBridge.kicker; }
-                    Heading { text: DashboardBridge.heading; font-size: 34px; wrap: word-wrap; }
-                }
-                VerticalLayout {
-                    alignment: end;
-                    DashButton {
-                        label: "New setup";
-                        primary: true;
-                        clicked => { ShellBridge.navigate(Route.create-wizard); }
-                    }
-                }
-            }
-
-            if DashboardBridge.notice != "": Text {
-                text: DashboardBridge.notice;
-                font-size: Theme.body-min;
-                color: Theme.ice-light;
-                wrap: word-wrap;
-            }
-
-            // UI §10.3: the next start after a send (plan A4's record).
-            if DashboardBridge.next-start != "": AmberFrame {
+                // Header.
                 HorizontalLayout {
-                    padding: 18px;
-                    spacing: 14px;
-                    DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; width: 22px; height: 22px; }
+                    spacing: 16px;
                     VerticalLayout {
+                        spacing: 6px;
                         horizontal-stretch: 1;
-                        spacing: 4px;
-                        Text { text: DashboardBridge.next-start; font-size: 16px; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
+                        Kicker { text: DashboardBridge.kicker; }
+                        Heading { text: DashboardBridge.heading; font-size: 34px; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        alignment: end;
+                        DashButton {
+                            label: "New setup";
+                            primary: true;
+                            clicked => { ShellBridge.navigate(Route.create-wizard); }
+                        }
                     }
                 }
-            }
 
-            // D-2.
-            if DashboardBridge.banner.length > 0: AmberFrame {
-                VerticalLayout {
-                    padding-top: 14px;
-                    padding-bottom: 14px;
-                    padding-left: 20px;
-                    padding-right: 20px;
-                    spacing: 10px;
-                    for line[i] in DashboardBridge.banner: HorizontalLayout {
+                if DashboardBridge.notice != "": Text {
+                    text: DashboardBridge.notice;
+                    font-size: Theme.body-min;
+                    color: Theme.ice-light;
+                    wrap: word-wrap;
+                }
+
+                // UI §10.3: the next start after a send (plan A4's record).
+                if DashboardBridge.next-start != "": AmberFrame {
+                    HorizontalLayout {
+                        padding: 18px;
                         spacing: 14px;
-                        DashGlyph {
-                            kind: line.icon;
-                            stroke: Theme.amber;
-                            width: 20px;
-                            height: 20px;
-                            y: (parent.height - self.height) / 2;
-                        }
-                        Text {
-                            text: line.text;
+                        DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; width: 22px; height: 22px; }
+                        VerticalLayout {
                             horizontal-stretch: 1;
-                            vertical-alignment: center;
-                            font-size: i == 0 ? 16px : Theme.body-min;
-                            font-weight: i == 0 ? 600 : 400;
-                            color: i == 0 ? Theme.amber-pale : Theme.amber-soft;
-                            wrap: word-wrap;
+                            spacing: 4px;
+                            Text { text: DashboardBridge.next-start; font-size: 16px; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
                         }
-                        if line.action-label != "": VerticalLayout {
-                            alignment: center;
-                            DashButton {
-                                label: line.action-label;
-                                amber: true;
-                                clicked => { DashboardBridge.banner-action(i); }
+                    }
+                }
+
+                // D-2.
+                if DashboardBridge.banner.length > 0: AmberFrame {
+                    VerticalLayout {
+                        padding-top: 14px;
+                        padding-bottom: 14px;
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        spacing: 10px;
+                        for line[i] in DashboardBridge.banner: HorizontalLayout {
+                            spacing: 14px;
+                            DashGlyph {
+                                kind: line.icon;
+                                stroke: Theme.amber;
+                                width: 20px;
+                                height: 20px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: line.text;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                                font-size: i == 0 ? 16px : Theme.body-min;
+                                font-weight: i == 0 ? 600 : 400;
+                                color: i == 0 ? Theme.amber-pale : Theme.amber-soft;
+                                wrap: word-wrap;
+                            }
+                            if line.action-label != "": VerticalLayout {
+                                alignment: center;
+                                DashButton {
+                                    label: line.action-label;
+                                    amber: true;
+                                    clicked => { DashboardBridge.banner-action(i); }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // D-1.
-            if !root.narrow: VerticalLayout {
-                spacing: 16px;
-                for r in DashboardBridge.balance-rows: HorizontalLayout {
+                // D-1.
+                if !root.narrow: VerticalLayout {
                     spacing: 16px;
+                    for r in DashboardBridge.balance-rows: HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+                        for b in r.items: BalanceCard { item: b; width: (body.width - body.padding-left - body.padding-right - 48px) / 4; }
+                    }
+                }
+                if root.narrow: VerticalLayout {
+                    spacing: 12px;
+                    for b in DashboardBridge.balances: BalanceCard { item: b; }
+                }
+
+                if DashboardBridge.empty-text != "": Panel {
+                    VerticalLayout {
+                        padding: 22px;
+                        Text { text: DashboardBridge.empty-text; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                }
+
+                // Several setups: pick one (UI §12).
+                if DashboardBridge.setups.length > 1: HorizontalLayout {
+                    spacing: 10px;
                     alignment: start;
-                    for b in r.items: BalanceCard { item: b; width: (body.width - body.padding-left - body.padding-right - 48px) / 4; }
-                }
-            }
-            if root.narrow: VerticalLayout {
-                spacing: 12px;
-                for b in DashboardBridge.balances: BalanceCard { item: b; }
-            }
-
-            if DashboardBridge.empty-text != "": Panel {
-                VerticalLayout {
-                    padding: 22px;
-                    Text { text: DashboardBridge.empty-text; color: Theme.text-muted; wrap: word-wrap; }
-                }
-            }
-
-            // Several setups: pick one (UI §12).
-            if DashboardBridge.setups.length > 1: HorizontalLayout {
-                spacing: 10px;
-                alignment: start;
-                for s[i] in DashboardBridge.setups: SetupTab {
-                    label: s.name;
-                    selected: i == DashboardBridge.selected-setup;
-                    picked => {
-                        DashboardBridge.selected-setup = i;
-                        DashboardBridge.selected-epoch = s.initial-epoch;
+                    for s[i] in DashboardBridge.setups: SetupTab {
+                        label: s.name;
+                        selected: i == DashboardBridge.selected-setup;
+                        picked => {
+                            DashboardBridge.selected-setup = i;
+                            DashboardBridge.selected-epoch = s.initial-epoch;
+                        }
                     }
                 }
-            }
 
-            // D-3: the epoch horizon of the selected setup.
-            if DashboardBridge.setups.length > 0: Rectangle {
-                border-radius: 18px;
-                background: Theme.panel;
-                border-width: 1px;
-                border-color: Theme.line;
-                VerticalLayout {
-                    padding: root.narrow ? 16px : 26px;
-                    spacing: 18px;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        SectionTitle { text: "Epoch horizon · " + root.setup.name; horizontal-stretch: 1; }
-                        Text { text: root.setup.lead; font-size: Theme.body-min; color: Theme.text-muted; vertical-alignment: center; }
-                    }
-                    if DashboardBridge.dates-note != "": Text {
-                        text: DashboardBridge.dates-note;
-                        font-size: Theme.body-min;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                    HorizonStrip { epochs: root.setup.epochs; }
-                    // The selected column: each path in words (UI §7 D-3).
-                    Rectangle {
-                        border-radius: 12px;
-                        background: Theme.panel-deep;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        VerticalLayout {
-                            padding: 18px;
-                            spacing: 8px;
-                            HorizontalLayout {
-                                spacing: 16px;
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    spacing: 4px;
-                                    Kicker { text: root.epoch.title; }
-                                    Text { text: root.epoch.amount; font-family: Theme.mono; font-size: 20px; color: Theme.text; wrap: word-wrap; }
-                                }
-                                if root.epoch.plan-move: VerticalLayout {
-                                    alignment: center;
-                                    DashButton {
-                                        label: DashboardBridge.texts.plan-the-move;
-                                        a11y: DashboardBridge.texts.plan-the-move + ": " + root.epoch.title;
-                                        amber: true;
-                                        clicked => { DashboardBridge.plan-move(DashboardBridge.selected-setup); }
+                // D-3: the epoch horizon of the selected setup.
+                if DashboardBridge.setups.length > 0: Rectangle {
+                    border-radius: 18px;
+                    background: Theme.panel;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    VerticalLayout {
+                        padding: root.narrow ? 16px : 26px;
+                        spacing: 18px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            SectionTitle { text: "Epoch horizon · " + root.setup.name; horizontal-stretch: 1; }
+                            Text { text: root.setup.lead; font-size: Theme.body-min; color: Theme.text-muted; vertical-alignment: center; }
+                        }
+                        if DashboardBridge.dates-note != "": Text {
+                            text: DashboardBridge.dates-note;
+                            font-size: Theme.body-min;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                        HorizonStrip { epochs: root.setup.epochs; }
+                        // The selected column: each path in words (UI §7 D-3).
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Theme.panel-deep;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 4px;
+                                        Kicker { text: root.epoch.title; }
+                                        Text { text: root.epoch.amount; font-family: Theme.mono; font-size: 20px; color: Theme.text; wrap: word-wrap; }
+                                    }
+                                    if root.epoch.plan-move: VerticalLayout {
+                                        alignment: center;
+                                        DashButton {
+                                            label: DashboardBridge.texts.plan-the-move;
+                                            a11y: DashboardBridge.texts.plan-the-move + ": " + root.epoch.title;
+                                            amber: true;
+                                            clicked => { DashboardBridge.plan-move(DashboardBridge.selected-setup); }
+                                        }
                                     }
                                 }
-                            }
-                            for p in root.epoch.paths: Text { text: p; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
-                        }
-                    }
-                }
-            }
-
-            // D-4 and D-5.
-            if DashboardBridge.setups.length > 0 && !root.narrow: HorizontalLayout {
-                spacing: 16px;
-                PlatesPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
-                SignersPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
-            }
-            if DashboardBridge.setups.length > 0 && root.narrow: VerticalLayout {
-                spacing: 16px;
-                PlatesPanel { setup: root.setup; }
-                SignersPanel { setup: root.setup; }
-            }
-
-            // Receive for the selected setup (UI §7 Receive; stand-in, no address).
-            if DashboardBridge.setups.length > 0: Panel {
-                VerticalLayout {
-                    padding: 22px;
-                    spacing: 12px;
-                    alignment: start;
-                    SectionTitle { text: "Receive · " + root.setup.name; }
-                    if root.setup.receive.text != "": HorizontalLayout {
-                        spacing: 10px;
-                        if root.setup.receive.amber: DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; }
-                        Text {
-                            text: root.setup.receive.text;
-                            horizontal-stretch: 1;
-                            font-size: Theme.body-min;
-                            color: root.setup.receive.amber ? Theme.amber : Theme.text;
-                            wrap: word-wrap;
-                        }
-                    }
-                    if root.setup.receive.note != "": Text { text: root.setup.receive.note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
-                    for l in root.setup.receive.lines: HorizontalLayout {
-                        spacing: 10px;
-                        padding-left: 4px;
-                        Text { text: "mr"; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; vertical-alignment: top; accessible-role: none; }
-                        Text { text: l; horizontal-stretch: 1; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
-                    }
-                    if root.setup.receive.actions.length > 0: HorizontalLayout {
-                        spacing: 10px;
-                        alignment: start;
-                        for a[i] in root.setup.receive.actions: DashButton {
-                            label: a;
-                            clicked => { DashboardBridge.receive-action(DashboardBridge.selected-setup, i); }
-                        }
-                    }
-                }
-            }
-
-            // The spending wallet: Receive, Send and the compromise flow (UI §7).
-            Panel {
-                VerticalLayout {
-                    padding: 22px;
-                    spacing: 12px;
-                    alignment: start;
-                    SectionTitle { text: DashboardBridge.texts.spending-wallet; }
-                    Text { text: DashboardBridge.spending.receive-text; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
-                    if DashboardBridge.spending.lookup-text != "": HorizontalLayout {
-                        spacing: 10px;
-                        DashGlyph { kind: DashIcon.clock; stroke: Theme.amber; }
-                        Text { text: DashboardBridge.spending.lookup-text; horizontal-stretch: 1; font-size: Theme.body-min; color: Theme.amber; wrap: word-wrap; }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        alignment: start;
-                        if DashboardBridge.spending.receive-open: DashButton {
-                            label: DashboardBridge.texts.spending-receive;
-                            clicked => { DashboardBridge.spending-receive(); }
-                        }
-                        if DashboardBridge.spending.send-offered: DashButton {
-                            label: DashboardBridge.texts.spending-send;
-                            clicked => {
-                                root.send-open = !root.send-open;
-                                DashboardBridge.spending-send();
+                                for p in root.epoch.paths: Text { text: p; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
                             }
                         }
                     }
-                    if DashboardBridge.spending.send-offered && root.send-open: Rectangle {
-                        border-radius: 12px;
-                        background: Theme.panel-deep;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        VerticalLayout {
-                            padding: 16px;
-                            spacing: 6px;
-                            Text { text: DashboardBridge.texts.send-check; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
-                            Text { text: DashboardBridge.texts.send-limit; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                }
+
+                // D-4 and D-5.
+                if DashboardBridge.setups.length > 0 && !root.narrow: HorizontalLayout {
+                    spacing: 16px;
+                    PlatesPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
+                    SignersPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
+                }
+                if DashboardBridge.setups.length > 0 && root.narrow: VerticalLayout {
+                    spacing: 16px;
+                    PlatesPanel { setup: root.setup; }
+                    SignersPanel { setup: root.setup; }
+                }
+
+                // Receive for the selected setup (UI §7 Receive; stand-in, no address).
+                if DashboardBridge.setups.length > 0: Panel {
+                    VerticalLayout {
+                        padding: 22px;
+                        spacing: 12px;
+                        alignment: start;
+                        SectionTitle { text: "Receive · " + root.setup.name; }
+                        if root.setup.receive.text != "": HorizontalLayout {
+                            spacing: 10px;
+                            if root.setup.receive.amber: DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; }
+                            Text {
+                                text: root.setup.receive.text;
+                                horizontal-stretch: 1;
+                                font-size: Theme.body-min;
+                                color: root.setup.receive.amber ? Theme.amber : Theme.text;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if root.setup.receive.note != "": Text { text: root.setup.receive.note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+                        for l in root.setup.receive.lines: HorizontalLayout {
+                            spacing: 10px;
+                            padding-left: 4px;
+                            Text { text: "mr"; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; vertical-alignment: top; accessible-role: none; }
+                            Text { text: l; horizontal-stretch: 1; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                        }
+                        if root.setup.receive.actions.length > 0: HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            for a[i] in root.setup.receive.actions: DashButton {
+                                label: a;
+                                clicked => { DashboardBridge.receive-action(DashboardBridge.selected-setup, i); }
+                            }
                         }
                     }
-                    HorizontalLayout {
+                }
+
+                // The spending wallet: Receive, Send and the compromise flow (UI §7).
+                Panel {
+                    VerticalLayout {
+                        padding: 22px;
+                        spacing: 12px;
                         alignment: start;
-                        DashButton {
-                            label: DashboardBridge.texts.lost-or-compromised;
-                            clicked => { ShellBridge.navigate(Route.report-compromise); }
+                        SectionTitle { text: DashboardBridge.texts.spending-wallet; }
+                        Text { text: DashboardBridge.spending.receive-text; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                        if DashboardBridge.spending.lookup-text != "": HorizontalLayout {
+                            spacing: 10px;
+                            DashGlyph { kind: DashIcon.clock; stroke: Theme.amber; }
+                            Text { text: DashboardBridge.spending.lookup-text; horizontal-stretch: 1; font-size: Theme.body-min; color: Theme.amber; wrap: word-wrap; }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            if DashboardBridge.spending.receive-open: DashButton {
+                                label: DashboardBridge.texts.spending-receive;
+                                clicked => { DashboardBridge.spending-receive(); }
+                            }
+                            if DashboardBridge.spending.send-offered: DashButton {
+                                label: DashboardBridge.texts.spending-send;
+                                clicked => {
+                                    root.send-open = !root.send-open;
+                                    DashboardBridge.spending-send();
+                                }
+                            }
+                        }
+                        if DashboardBridge.spending.send-offered && root.send-open: Rectangle {
+                            border-radius: 12px;
+                            background: Theme.panel-deep;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+                                Text { text: DashboardBridge.texts.send-check; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                                Text { text: DashboardBridge.texts.send-limit; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            DashButton {
+                                label: DashboardBridge.texts.lost-or-compromised;
+                                clicked => { ShellBridge.navigate(Route.report-compromise); }
+                            }
                         }
                     }
                 }
             }
         }
-    }
+}
 }

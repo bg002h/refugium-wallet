@@ -410,6 +410,7 @@ fn froms(v: &SendView) -> ModelRc<SdFrom> {
             title: f.title.as_str().into(),
             spoken: f.spoken.as_str().into(),
             label: f.label.as_str().into(),
+            plain: f.plain.clone().unwrap_or_default().into(),
             sum: f.confirmed_text().into(),
             selectable: f.selectable,
             reason: f.reason.unwrap_or_default().into(),
@@ -651,6 +652,7 @@ fn members(rows: &[TitleRow]) -> ModelRc<BlMember> {
             title: m.title.as_str().into(),
             spoken: m.spoken.as_str().into(),
             labels: strings(&m.labels),
+            plain: strings(&m.plain),
             confirmed: m.confirmed_text().into(),
             unconfirmed: m.unconfirmed_text().into(),
         })

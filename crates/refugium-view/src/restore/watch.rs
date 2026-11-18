@@ -44,6 +44,8 @@ pub struct Kept {
     /// name from the setup's kit notes, else its shape in words. Empty when the
     /// card cannot be read.
     pub refuges: Vec<String>,
+    /// [W3e] A later one-key path is an heir's (as the title line's words).
+    pub roles_known: bool,
 }
 
 /// What step 6 shows.
@@ -95,6 +97,10 @@ pub struct Step6 {
     pub actions: Vec<Action>,
     /// Step 6's Continue (Watching: it opens §12.2).
     pub continue_enabled: bool,
+    /// Under Continue while it is disabled [W3b].
+    pub continue_reason: Option<&'static str>,
+    /// [W3d] At Watching, under the state's name: what the watch wallet holds.
+    pub found: Option<String>,
 }
 
 /// What §12.2's and §12.3's screens may show in place of amounts and
@@ -156,6 +162,8 @@ enum Ended {
 #[derive(Clone, Debug)]
 struct Latest {
     ended: Ended,
+    /// [W3d] The run's last `getwalletinfo` `txcount`, at Watching.
+    txcount: Option<u64>,
     /// Row E38: at Watching, the refusal of the rescan the holder pressed
     /// (whole-diff r2 I1), shown under the offer.
     refusal: Option<String>,
@@ -341,6 +349,7 @@ impl RestoreModel {
             set_id,
             descriptors,
             refuges,
+            roles_known: self.roles_known,
         })
     }
 
@@ -561,6 +570,10 @@ impl RestoreModel {
             done.call.values().cookie_file.clone(),
         );
         let (outcome, reply, paused) = done.finish(node);
+        let txcount = match &outcome {
+            Outcome::Watching { txcount, .. } => *txcount,
+            _ => None,
+        };
         if let Some(call) = paused {
             if let Some(r) = self.watch.running.as_mut() {
                 r.paused = Some(call);
@@ -597,7 +610,12 @@ impl RestoreModel {
                     Some(Ended::RecordUnwritable(text))
                 }
             }
-            (Outcome::Watching { completed, recent }, _) => {
+            (
+                Outcome::Watching {
+                    completed, recent, ..
+                },
+                _,
+            ) => {
                 if completed || recent {
                     // Row E13, or an earlier session's recent end (erratum
                     // D24-E6): with the run's port and cookie file.
@@ -609,6 +627,7 @@ impl RestoreModel {
         };
         self.watch.latest = ended.map(|ended| Latest {
             ended,
+            txcount,
             refusal,
             serial: self.serial,
             epoch: node.results_epoch(),
@@ -687,6 +706,14 @@ impl RestoreModel {
 
     /// What step 6 shows, the elapsed-time display at clock value `now`.
     pub fn step6(&self, node: &Node, now: Duration) -> Step6 {
+        let mut s = self.step6_shown(node, now);
+        if !s.continue_enabled {
+            s.continue_reason = Some(CONTINUE_WAITS);
+        }
+        s
+    }
+
+    fn step6_shown(&self, node: &Node, now: Duration) -> Step6 {
         let mut s = Step6 {
             state: Step6State::Ready,
             lines: Vec::new(),
@@ -694,11 +721,13 @@ impl RestoreModel {
             elapsed: Vec::new(),
             actions: Vec::new(),
             continue_enabled: false,
+            continue_reason: None,
+            found: None,
         };
         if let Some(r) = &self.watch.running {
             if r.paused.is_some() {
                 s.state = Step6State::WalletFile;
-                s.lines = vec![WALLET_FILE_TEXT.to_owned()];
+                s.lines = vec![WALLET_FILE_TEXT.to_owned(), WALLET_FILE_NEXT.to_owned()];
                 s.actions = vec![
                     Action {
                         label: CREATE_WALLET_LABEL,
@@ -768,6 +797,7 @@ impl RestoreModel {
                 Ended::Watching => {
                     s.state = Step6State::Watching;
                     s.continue_enabled = self.kept_at(node).is_some();
+                    s.found = l.txcount.map(holds_text);
                     // Item 5a: the rescan offer (rescan ruling 2026-10-21),
                     // with row E38's refusal under it.
                     if self.offered(node) {

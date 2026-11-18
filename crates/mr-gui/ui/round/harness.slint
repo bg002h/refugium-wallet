@@ -2,7 +2,7 @@
 // no round screen exists yet, so the parts' tests run here. Reached only by
 // tests; the app never opens it.
 import { Theme } from "../theme.slint";
-import { IceButton, IceGround } from "../widgets.slint";
+import { IceButton, IceGround, PageKeys } from "../widgets.slint";
 import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 
 export component RoundPartsWindow inherits Window {
@@ -45,17 +45,20 @@ export component SelectableHarness inherits Window {
     preferred-width: 600px;
     preferred-height: 400px;
     IceGround {
-        page := RoundPage {
-            content-height: root.tall ? max(2000px, col.preferred-height) : col.preferred-height;
-            col := VerticalLayout {
-                padding: 20px;
-                spacing: 16px;
-                alignment: start;
-                HorizontalLayout { alignment: start; IceButton { label: "Before"; } }
-                first := SelectableText { text: root.value; }
-                HorizontalLayout { alignment: start; IceButton { label: "After"; } }
-                SelectableNotice { text: root.value; }
-                PanelLines { lines: []; text: root.value; }
+        PageKeys {
+            paged(k) => { page.page(k); }
+            page := RoundPage {
+                content-height: root.tall ? max(2000px, col.preferred-height) : col.preferred-height;
+                col := VerticalLayout {
+                    padding: 20px;
+                    spacing: 16px;
+                    alignment: start;
+                    HorizontalLayout { alignment: start; IceButton { label: "Before"; } }
+                    first := SelectableText { text: root.value; }
+                    HorizontalLayout { alignment: start; IceButton { label: "After"; } }
+                    SelectableNotice { text: root.value; }
+                    PanelLines { lines: []; text: root.value; }
+                }
             }
         }
     }

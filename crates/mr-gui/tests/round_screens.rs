@@ -395,9 +395,19 @@ fn open_node_screen(app: &AppWindow) {
 /// Create steps 1 and 2 of UI §8.3's example, through the screen's
 /// callbacks, from the start screen.
 fn create_steps_1_and_2(app: &AppWindow) {
+    create_open(app);
+    create_fill_1_and_2(app);
+}
+
+/// The Create route, from the start screen.
+fn create_open(app: &AppWindow) {
     to_start(app);
     by_label(app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
+}
+
+/// Steps 1 and 2 filled, through the screen's callbacks.
+fn create_fill_1_and_2(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
@@ -611,6 +621,10 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     visit("Restore step 5, Checked", &app);
+    // [W3a-E2] mr's panels are under "Show details", closed until pressed.
+    press(&app, "Show details");
+    visit("Restore step 5, Checked, details open", &app);
+    press(&app, "Hide details");
     sc.reply(Method::ListWallets, json!([]));
     sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
     press(&app, "Watch this Refugium");
@@ -2994,17 +3008,25 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     out.push((name, r.get_s5_text().to_string()));
                 }
                 each(r.get_s5_lead(), "restore-s5-lead", &mut out);
+                some("restore-s5-tie", r.get_s5_tie(), &mut out);
+                each(r.get_s5_warnings(), "restore-s5-warning", &mut out);
                 some("restore-set-id", r.get_set_id(), &mut out);
                 some("restore-digest", r.get_card_digest(), &mut out);
-                for c in r.get_panels().iter() {
-                    panel_blocks(&c.panel, &mut out);
-                }
                 if r.get_has_interrupted() {
-                    panel_blocks(&r.get_interrupted_panel(), &mut out);
                     out.push(("restore-interrupted", r.get_interrupted_text().to_string()));
+                }
+                // [W3a-E2] Under "Show details".
+                if r.get_details_open() {
+                    for c in r.get_panels().iter() {
+                        panel_blocks(&c.panel, &mut out);
+                    }
+                    if r.get_has_interrupted() {
+                        panel_blocks(&r.get_interrupted_panel(), &mut out);
+                    }
                 }
             }
             6 => {
+                some("restore-s6-found", r.get_s6_found(), &mut out);
                 let v = strings(r.get_s6_lines());
                 let skip = usize::from(r.get_s6_amber() && !v.is_empty());
                 if skip == 1 {
@@ -3024,8 +3046,11 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
                 for m in b.get_members().iter() {
-                    for l in m.labels.iter() {
-                        out.push(("member-label", l.to_string()));
+                    // [W3e] The plain lines, the amounts, then mr's labels
+                    // (shown only when there is no plain line, or the row's
+                    // "Show details" is open: closed here).
+                    for p in m.plain.iter() {
+                        out.push(("member-plain", p.to_string()));
                     }
                     out.push((
                         "member-amounts",
@@ -3037,6 +3062,11 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                             m.unconfirmed
                         ),
                     ));
+                    if slint::Model::row_count(&m.plain) == 0 {
+                        for l in m.labels.iter() {
+                            out.push(("member-label", l.to_string()));
+                        }
+                    }
                 }
                 some("balance-core-line", b.get_core_line(), &mut out);
                 out.push(("balance-read-line", b.get_read_line().to_string()));
@@ -3060,6 +3090,19 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             let s = app.global::<SendBridge>();
             some("offer-note", b.get_offer_note(), &mut out);
             if s.get_enabled() {
+                // [W4a] Each From item's sum, plain line and (when there is
+                // no plain line) mr's label, as blocks under its tick box.
+                for f in s.get_from().iter() {
+                    out.push((
+                        "send-from-sum",
+                        format!("{}: {}", b.get_confirmed_label(), f.sum),
+                    ));
+                    if !f.plain.is_empty() {
+                        out.push(("send-from-plain", f.plain.to_string()));
+                    } else if !f.title.is_empty() {
+                        out.push(("send-from-label", f.label.to_string()));
+                    }
+                }
                 some("send-pay-to-refusal", s.get_pay_to_refusal(), &mut out);
                 some("send-ismine", s.get_ismine(), &mut out);
                 some("send-amount-refusal", s.get_amount_refusal(), &mut out);
@@ -5373,17 +5416,32 @@ fn walk1_i1_save_by_tab_from_copy_all() {
 #[test]
 fn walk1_i1_watch_by_tab_from_copy_all() {
     let mut failures = Vec::new();
+    // [W3a-E2] "Watch this Refugium" stands above "Show details", so Tab
+    // reaches it before any "Copy all", even with the panels open.
     for (w, h) in WALK1_SIZES {
         let app = checked_restore_set();
         app.window().set_size(slint::LogicalSize::new(w, h));
-        match copy_all_reach(&app, "Watch this Refugium") {
-            Ok(()) => {}
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
+        match tab_until(&app, "Watch this Refugium", 400) {
+            Ok((seen, out_of_view, _)) => {
+                if seen.iter().any(|l| l == "Copy all") {
+                    failures.push(format!(
+                        "Restore step 5 at {w}x{h}: \"Copy all\" before Watch: {seen:?}"
+                    ));
+                }
+                if !out_of_view.is_empty() {
+                    failures.push(format!(
+                        "Restore step 5 at {w}x{h}: rings out of view: {out_of_view:?}"
+                    ));
+                }
+            }
             Err(e) => failures.push(format!("Restore step 5 at {w}x{h}: {e}")),
         }
     }
     assert!(
         failures.is_empty(),
-        "\"Watch this Refugium\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
+        "\"Watch this Refugium\" by Tab before any \"Copy all\" (UI §5.5, §12.1):\n{}",
         failures.join("\n")
     );
 }
@@ -5764,6 +5822,9 @@ fn walk1_n1_steps_open_at_top() {
 
         let app = checked_restore_set();
         app.window().set_size(slint::LogicalSize::new(w, h));
+        // [W3a-E2] With mr's panels folded step 5 does not scroll here.
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
         let rb = app.global::<RestoreBridge>();
         let r = (|| {
             tab_to(&app, "Back")?;
@@ -5823,6 +5884,9 @@ fn walk1_n1_steps_open_at_top() {
             failures.push(format!("Create, 1512x700 and {at}: {e}"));
         }
         let app = checked_restore_set();
+        // [W3a-E2] With mr's panels folded step 5 does not scroll at 1512x700.
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
         if let Err(e) = crossings(&app, (w, h), "Check") {
             failures.push(format!("Restore, 1512x700 and {at}: {e}"));
         }
@@ -9603,18 +9667,27 @@ fn w3a_q3_create_step_change_gives_the_page_the_keys() {
     let sc = ScriptedCore::new().synced(now());
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
-    create_step3(&app);
+    create_open(&app);
+    // The real event loop runs `changed` handlers every turn; the testing
+    // backend only as mock time moves.
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+    create_fill_1_and_2(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
     pump_once();
     app.window()
-        .set_size(slint::LogicalSize::new(1440.0, 640.0));
+        .set_size(slint::LogicalSize::new(1440.0, 420.0));
     pump_once();
     let b = app.global::<CreateBridge>();
     // What the page shows: it changes when the page scrolls.
     let top = |a: &AppWindow| {
-        on_page(a)
-            .iter()
-            .map(|n| (n.label.clone(), n.y as i32))
+        let (l, t, r, b) = page_rect(a);
+        common::dump(a)
+            .into_iter()
+            .filter(|n| n.x >= l - 0.5 && n.x + n.w <= r + 0.5 && n.y >= t - 0.5 && n.y < b)
+            .map(|n| (n.label, n.y as i32))
             .collect::<Vec<_>>()
     };
     let y0 = top(&app);

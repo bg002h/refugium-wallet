@@ -430,7 +430,7 @@
 > and "its" named nothing on screen.
 > D24-E8 amended (Brian 2026-10-21 ratification batch item 36; FOLLOWUPS
 > `gui-d23-6-whole-diff-deferred-minors` M5 and `gui-d23-6-stop-1-spec-text`): the
-> state's text is now "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+> state's text is now "mr checked the card and the plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
 > It warns at step 5, before "Watch this setup", that Receive can refuse. Why: at mr
 > 922027fe `api::address` refuses every seat that verify calls only filled, so a
 > holder in this state could watch (a run that can take hours) and only then find
@@ -1420,8 +1420,8 @@ closed. `ScriptedIo`'s `terminal_out` stays `false`, and its heir-file methods r
 (no request sets `heir_file`).
 
 **Showing an `Outcome`** (every call, the same way). Below the screen's own result,
-a panel titled "What mr printed" (on Create's steps 3 and 4, inside a "Show details"
-disclosure, below, with its legend lines [D24-E20]) holds, in order and verbatim, one line
+a panel titled "What mr printed" (on Create's steps 3 and 4 and on Restore's step 5, inside
+a "Show details" disclosure, below, with its legend lines [D24-E20, W3a-E2]) holds, in order and verbatim, one line
 per line:
 each line of `outcome.stdout()`, then each line of `io.stderr()`, then each line of
 `outcome.stderr()`. A line that begins `warning: ` (mr's prefix, `crates/mr-cli/src/common.rs:954`)
@@ -1441,7 +1441,7 @@ secret this round: no request carries a seed). By `outcome.code()`:
 - any other code: as 2.
 
 **"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian,
-P-23). On Create's steps, mr's text that a plain summary stands for is behind a disclosure
+P-23). On Create's steps and Restore's step 5, mr's text that a plain summary stands for is behind a disclosure
 built as the Node form's "Show details" (§4.2.1 "Layout"): a button labelled "Show details",
 spoken as a button that can expand and is collapsed, which reads "Hide details" (expanded)
 while open and shows its content under it; pressed again, it hides the content and reads
@@ -1451,7 +1451,7 @@ disclosure is closed when Refugium starts, keeps its own state for the
 session (also while its content changes, and when its step is left and opened again) and
 makes no call. The button is not a selectable block (a control's label); what it shows keeps
 the look and block rule it has without it (§5.5). §8.3 says where each disclosure stands and
-what it holds (steps 1, 3, 4 and 5). A `warning: ` line of a panel inside a disclosure is also
+what it holds (steps 1, 3, 4 and 5); §12.1 step 5 says Restore's [W3a-E2]. A `warning: ` line of a panel inside a disclosure is also
 shown above the disclosure's button ("Warnings above the fold", below) [D24-E35 (a)].
 
 **Warnings above the fold** [D24-E35 (a)] (Brian 2026-10-25: mr's `warning: ` lines show
@@ -1477,6 +1477,10 @@ verbatim-text row lists the texts it covers (the panel, the letter table, step 3
 line, step 5's kit and checklist lines), and an amber notice holding one of mr's lines (a
 failure line, a Minted warning line) is drawn as a notice. The Minted section's own warning
 lines stay as §8.3's item 5 places them.
+On Restore's step 5 [W3a-E2] the warning lines of verify's panel, export's panel and an
+interrupted Check's verify panel stand outside its "Show details", after the step's state
+and lead lines and before Set id (§12.1 step 5), the same way (each mr's whole line, its own
+amber selectable notice); no tip note follows them (Restore's tip is the node's).
 
 **The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; ratified 2026-10-25,
 Brian: "One note under last tip warning in each block", P-28). mr's tip warning lines are the
@@ -1494,7 +1498,8 @@ panel and its "Copy all" do not hold it. mr's line above it stays verbatim (P-26
 has the hint role (§5.2 "Type roles" [D24-E19]: IBM Plex Sans 14 px, weight 400,
 `text-muted`), the look of the legend lines, with no icon and not amber, and it is not a
 selectable block (a legend, §5.5 [D24-E30], [D24-E32 (10)]). Restore, Balance, Receive and
-Send are unchanged (their panels stand in no disclosure).
+Send are unchanged (their panels stand in no disclosure), except Restore's step 5, whose
+panels stand in one "Show details" (§12.1 step 5) [W3a-E2].
 
 **Where mr names a flag.** mr's texts name its command-line flags. Every screen that
 shows a panel also shows, under it, the legend line for each flag the panel's text
@@ -4006,6 +4011,25 @@ page scrolls only with the wheel and by Tab keeping a focused block in view.) A 
 that a later erratum lays out in rows says itself how it is copied. (The scope, which
 texts are selectable, is PROVISIONAL owed-to-brian, P-18.)
 
+**Paging keys** [W3a-E1] (Brian 2026-11-17, walk W3: "We need page up/down, home/end to
+work."). On every screen whose page scrolls (start, Node, Create, Restore, Balance, Receive,
+Send, the dashboard and the stand-in wizard), while the keyboard focus is on that screen (on
+the round's screens its header and status bar included; never in a dialog over it, SL-E36):
+Page Down scrolls the page down by its visible height less 40 px (at least half of it), Page
+Up up by as much, Home to its top and End to its end, never past either end; with Ctrl, Alt
+or Super, Page Up and Page Down do nothing. Page Up and Page Down page whatever has the
+focus, a text field or a selectable block included. Home and End (and Ctrl+Home, Ctrl+End)
+page only when the focus is not in a text field or a selectable block; there they move the
+text cursor as before (line start or end; with Ctrl, the text's; with Shift, extending the
+selection). On macOS, where Home and End move no text cursor, they page. A key that pages
+gives the keyboard focus to the page itself: no control shows the focus ring and the next
+Tab starts again from the screen's first control. After a step change on Restore (not step
+1) and on Create, the keyboard focus is on the page itself, with no ring, so the paging keys
+work at once [W3a Q3]. A step rail beside the page and the narrow window's stacked sidebar
+page the step page or nothing; they do not scroll on their own. The W2 sitting screens that
+replace `ui/sitting.slint` sit in one `PageKeys` each (FOLLOWUPS
+`mrgui-w2-screens-page-keys`).
+
 **Modifier keys** [D24-E31] (signet walk 2, W-38). Shift, Ctrl, Alt and Super count as held
 exactly while the platform says they are held. Each time the platform reports which of them
 are held (winit's `ModifiersChanged`: on Wayland it comes right after each key event that
@@ -5613,12 +5637,23 @@ Then:
 **Step 5, Check.** Check is a job (§4.2.1 "One Core job at a time"). Refugium runs
 `api::verify`; only when its code is 0 does it read the tip and run `api::export` with
 the same card, keys and seat checks and that tip. Each call's panel is shown (§4.1.1),
-verify's first. The step's state:
+verify's first, both under one "Show details" after the step's buttons [W3a-E2]. In order
+the step shows: Check and its reason; the running text or the state's text; a refusal's
+lead lines; in Checked, not every seat tied, verify's last stdout line that begins
+`verify: passed, but ` (mr's line, verbatim: an amber notice, its own selectable block); the
+panels' warning lines (§4.1.1 "Warnings above the fold"); Set id; Card digest; row E24's
+text; "Watch this setup" and its reason; Back; then "Show details", holding verify's panel,
+export's panel and an interrupted Check's verify panel, in that order. The disclosure shows
+only when there is a panel; it is closed when Refugium starts and keeps its state for the
+session. Why: for the signet restore set export's panel is 94 lines and 46,559 characters
+(its two scan calls are one line each, about 12,500 characters), 10,194 px tall at 1440 px
+wide, and the holder scrolled past it to reach "Watch this setup" (walk W3). The step's
+state:
 
 | `api::verify` | `api::export` | State | Text above the panels | Continue |
 |---|---|---|---|---|
 | code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" (row E5), unless the set id is not the session's setup (row E29) |
-| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
+| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
 | code 0 | code 0 and no descriptor | **Nothing to watch** | "mr found nothing to watch for this card and these keys." | disabled |
 | code 0 | code 1 or 2 | §4.1.1's refusal or usage state, for export | as §4.1.1 | disabled |
 | code 1 or 2 | not run | §4.1.1's refusal or usage state, for verify | as §4.1.1 | disabled |
@@ -5649,7 +5684,9 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    prerequisite line gives them, `crates/mr-codec/src/export.rs:1180`). Before the
    first creation in a session the screen shows once, in words (§4.2): "Bitcoin
    Core's wallet file will hold every public key, address, balance and transaction of
-   this setup, unencrypted." with "Create the wallet" and "Back" (rows E7 and E8).
+   this setup, unencrypted." with "Create the wallet" and "Back" (rows E7 and E8). Under the
+   first line: "Press 'Create the wallet' to create it in Bitcoin Core and start watching
+   this Refugium. 'Back' creates nothing." [W3b]
 4. `getwalletinfo`: `private_keys_enabled` must be false and `descriptors` true;
    otherwise the run ends in the state **Wallet unusable**: "Your node has a wallet
    named <N> that is not a watch-only descriptor wallet. Refugium will not use it;
@@ -5734,7 +5771,11 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    Core 26.0 and 31.1 help) at or past the `lastprocessedblock` `height` of the
    `getwalletinfo` read after it, and item 7's last `getwalletinfo` shows `scanning`
    false. Otherwise row E37. No call is added: these are the replies item 7 reads.
-8. The state **Watching**; step 6's Continue opens §12.2.
+8. The state **Watching**; under its name, "This Refugium's watch wallet in Bitcoin Core
+   holds <n> transactions." (<n> the run's last `getwalletinfo` `txcount`, with thousands
+   separators: "holds no transactions." for 0 and "holds 1 transaction." for 1; its own
+   selectable block) [W3d]; step 6's Continue opens §12.2. While Continue is disabled,
+   under it: "Continue opens Balance once Bitcoin Core is watching this Refugium." [W3b]
 
 **Elapsed-time display** (Brian's ruling MD24-2, 2026-10-19). It starts when the run
 sends its first `importdescriptors` call (item 6) or, in item 5c, its first
@@ -5893,7 +5934,7 @@ Terms:
 | E20 | run at item 3's `loadwallet` | a reply of row R6 | run in progress at item 4 | step 6's item texts | unchanged | unchanged |
 | E22 | run in progress | a reply of row R8 to one of its calls | no run | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
 | E23 | run in progress | a reply of row R11 to one of its calls | unchanged: the result is used and the next item runs | the item's own | unchanged | unchanged |
-| E24 | a Check, a Mint, a Balance read, a Receive read or a Build runs | a reply of row R10 to one of its calls | that job ends with no result; the node state stays Synced | row R10's text in place of the job's result, its button enabled again; for a Check, step 5 shows verify's panel, then row R10's text, and step 5's state and results from before this Check was pressed | unchanged | unchanged |
+| E24 | a Check, a Mint, a Balance read, a Receive read or a Build runs | a reply of row R10 to one of its calls | that job ends with no result; the node state stays Synced | row R10's text in place of the job's result, its button enabled again; for a Check, step 5 shows row R10's text above "Watch this setup" and this Check's verify panel last, under "Show details", and step 5's state and results from before this Check was pressed | unchanged | unchanged |
 | E34 | a Check, a Mint, a Balance read, a Receive read or a Build runs | its first call's `getblockchaininfo` reply fails check 5, 6 or 7 (row R14) | that job ends with no result; the node state stays Synced | as row E24, with row R14's text in place of row R10's | unchanged | unchanged |
 | E33 | a Build runs | a reply of row R9 to its `walletcreatefundedpsbt` | the Build ends | **Not built** (§12.3), "Build PSBT" enabled again | unchanged | unchanged |
 | E25 | no job runs | the Node screen's Connect, or the Retry of any node state (§4.2.1 row N7) | a Connect runs; its result is §4.2.1's node states table (rows N2 to N5) | the Node screen's states; once Synced, the open Restore step's own state (step 5 waits for Check), and §12.2's and §12.3's screens show §12.2's check-again text | unchanged [D24-E6] ("scanned" holds after it only when this Connect's port and cookie file are those it was set with) | steps 5 and 6's results cleared, as row E1: no kept results |
@@ -5999,7 +6040,7 @@ block <blocks>. Press Refresh to read again.", `<blocks>` the read's `getblockch
   below counts it.
   (`getbalances`' `mine.trusted` is not shown as Confirmed: it counts the wallet's
   own unconfirmed change, measured on Core 31.1 in review r1.)
-- One row per refuge and epoch (D24-E38), in the export's order of its first member: its title line, then, smaller, the label of each of its members with funds (the `label` of its receive `WatchDescriptor`, verbatim, e.g. "member (0, 0) [card 7cd98b1f]: chain 0,
+- One row per refuge and epoch (D24-E38), in the export's order of its first member: its title line, then the member's spending conditions in plain words (below, "Plain words" [W3e], Brian 2026-11-17 "Plain words + details"), then its amounts, then "Show details" holding mr's label; a label the rule does not read shows unfolded, with no plain line. The label text is, smaller, the label of each of its members with funds (the `label` of its receive `WatchDescriptor`, verbatim, e.g. "member (0, 0) [card 7cd98b1f]: chain 0,
   change chain 1; @0 any time; @1 from height 1,260,000 (≈ 2042-10-04); shape 0 (id
   4452bccb)"), and its Confirmed and Unconfirmed sums, its members' added, by the same split, each output
   counted for the member whose receive or change descriptor is among its
@@ -6055,6 +6096,11 @@ payment, Refresh gives a new address." The open rows a `classic` slot table mark
 "open: not for receiving" are watched and counted, never handed out (they are never
 slot 0).
 
+**Plain words** [W3e] (Brian 2026-11-17, "Plain words + details"; the words need Brian's approval, F2). A member's label is `member (E, S) TAG: chain C, change chain D; P1; ...; Pn; shape K (id X)` (mr-codec `export.rs:927-974`). The plain line is read only when the label begins `member (`, its head holds `: chain `, its last part begins `shape `, and there is at least one path part; a slot note (a `row: ` part, ` (lock-up)`, ` (open: not for receiving)`) makes it unread. Each path part is keys then when, cut at the first space after which the rest is `any time` or begins `from ` or `each UTXO's confirmation + `.
+- Who (by path order, as the title line): no key, "No key"; one key, first path, "Owner"; one key, a later path, "Heir" when the roles are known, else "Heir or emergency key"; `@a, @b` (all n), "<n>-of-<n>"; `m of @a, ...`, "<m>-of-<n>"; any other quorum form (`@a + m of ...`, `one of ... or ...`) is unread. A who-word that occurs more than once is numbered in order: "Heir 1", "Heir 2".
+- When (each lock; locks split at " and " outside parentheses, then joined with " and "): `any time`, `from height H (reached)` and `from height H (any time, an open row)`, "any time"; `from height H (estimated between A and B)`, "from about <year A>-<year B>" ("from about <year>" when equal); `(estimated after the year 9999)`, "after the year 9999"; `from height H` with no band, "from block H"; `from YYYY-MM-DD`, "from YYYY-MM-DD"; `each UTXO's confirmation + N blocks`, "about <days> after each deposit" (N x 540 s, days as the title line's waits) when at least a day, else "N blocks after each deposit"; `+ N seconds` likewise with "seconds"; anything else is unread.
+- The line is "<who>: <when>" joined by " · ", for example "Owner: any time · Heir or emergency key: from about 2043-2045" (roles unknown, Restore) and "Owner: any time · Heir: from about 2043-2045" (roles known). A form the rule does not read gives no plain line and mr's label shows unfolded.
+
 ### 12.3 Send: an unsigned PSBT (draft 24)
 
 "Send" (button on the Balance screen) builds one unsigned PSBT from one member and
@@ -6069,7 +6115,7 @@ MD24-10).
 
 | Field | Accepts | Refusal text |
 |---|---|---|
-| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its title line (D24-E38) and confirmed sum, its label beneath; members of one refuge and epoch are listed apart, their labels telling them apart | (none listed) "No refuge has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot refuge: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No spending path of these coins spends at any time; this version builds PSBTs for that path only." |
+| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its title line (D24-E38), under it, as its own selectable block (§5.5), "Confirmed: <sum> sBTC" [W4a] (the tick box's label is the title line alone), then the plain line (§12.2 "Plain words" [W3e]) and "Show details" holding its label, or the label itself when the rule reads none; members of one refuge and epoch are listed apart, their labels telling them apart | (none listed) "No refuge has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot refuge: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No spending path of these coins spends at any time; this version builds PSBTs for that path only." |
 | Pay to | an address `validateaddress` calls valid (checked by Build, below) | "Bitcoin Core does not accept this as a signet address." |
 | Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum; or "Send everything from this epoch" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
 | Fee rate | sat/vB, the text (spaces removed at both ends) matching `^[0-9]+(\.[0-9]{1,3})?$`, from 1 to 1000 (*pending* MD23-12) | "Fee rate: from 1 to 1000 sat/vB, digits with "." as the decimal point, at most 3 decimals." |

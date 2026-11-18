@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::create::Gate;
+use refugium_view::create::warnings::warning_lines;
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::restore::{
     self, CheckCall, CheckDone, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone,
@@ -622,6 +623,33 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_set_id(s.set_id.clone().unwrap_or_default().into());
         b.set_card_digest(s.card_digest.clone().unwrap_or_default().into());
         let panels: Vec<Panel> = s.panels.iter().map(|p| p.shown.panel().clone()).collect();
+        // [W3a-E2] Above "Show details": in "Checked, not every seat tied",
+        // verify's last `verify: passed, but ` line (mr's line, verbatim),
+        // and the warning lines of verify's, export's and an interrupted
+        // Check's verify panel (UI §4.1.1; no tip note: the tip is the node's).
+        b.set_s5_tie(
+            if s.state == Step5State::NotEveryTied {
+                panels.first().and_then(|p| {
+                    p.lines()
+                        .iter()
+                        .rev()
+                        .find(|l| l.text.starts_with(restore::texts::VERIFY_PASSED_BUT))
+                        .map(|l| l.text.clone())
+                })
+            } else {
+                None
+            }
+            .unwrap_or_default()
+            .into(),
+        );
+        let mut warnings: Vec<SharedString> = Vec::new();
+        for p in panels
+            .iter()
+            .chain(s.interrupted.as_ref().map(|i| i.verify.shown.panel()))
+        {
+            warnings.extend(warning_lines(p).into_iter().map(|w| w.text.into()));
+        }
+        b.set_s5_warnings(ModelRc::new(VecModel::from(warnings)));
         if drawn.as_ref() != Some(&panels) {
             let views: Vec<RsCall> = panels
                 .iter()
@@ -689,6 +717,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_s6_actions(ModelRc::new(VecModel::from(actions)));
         b.set_s6_continue(s6.continue_enabled);
+        b.set_s6_continue_reason(s6.continue_reason.unwrap_or_default().into());
+        b.set_s6_found(s6.found.clone().unwrap_or_default().into());
         // The elapsed-time display's once-a-minute redraw, while it runs.
         ctl.elapsed
             .keep(m.elapsed_runs(), move || redraw(&weak, &again));

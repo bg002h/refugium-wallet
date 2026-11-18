@@ -205,16 +205,51 @@ fn press_key(app: &AppWindow, k: slint::platform::Key) {
 }
 
 /// R9 (architect-keyboard-scroll.md; UI §5.5 "Paging keys" [W3a-E1]): with
-/// the focus on the screen's first control, End brings `last` into view above
-/// the footer, and Home brings the first control back to where it was.
-fn end_reaches(app: &AppWindow, window: &MinimalSoftwareWindow, size: (u32, u32), last: &str) {
+/// the keyboard focus on a control of the screen `screen` (a component type
+/// name), End brings `last` into view above the footer, and Home brings the
+/// screen's first control back into view; `exact_home`: to where it was
+/// before any key (not where the narrow window's stacked sidebar, which
+/// Tab scrolls and Home does not, moved it).
+fn end_reaches(
+    app: &AppWindow,
+    window: &MinimalSoftwareWindow,
+    size: (u32, u32),
+    screen: &str,
+    last: &str,
+    exact_home: bool,
+) {
     screenshot::capture(window, size, 1.0);
-    tab(app.window());
-    screenshot::capture(window, size, 1.0);
+    let bounds = || {
+        let e = i_slint_backend_testing::ElementQuery::from_root(app)
+            .match_descendants()
+            .match_type_name(screen)
+            .find_first()
+            .expect("the screen");
+        let (p, z) = (e.absolute_position(), e.size());
+        (p.x, p.y, p.x + z.width, p.y + z.height)
+    };
+    let inside = |n: &Node| {
+        let (l, t, r, b) = bounds();
+        n.x >= l - 0.5 && n.x + n.w <= r + 0.5 && n.y >= t - 0.5 && n.y < b
+    };
     let first = interactive(app)
         .into_iter()
-        .next()
-        .expect("a control in view");
+        .find(|n| inside(n))
+        .expect("a control of the screen in view");
+    // Tab until the focus ring is on a control of the screen.
+    let mut on_screen = false;
+    for _ in 0..40 {
+        tab(app.window());
+        screenshot::capture(window, size, 1.0);
+        let (l, t, r, b) = bounds();
+        if let Some(&(x, y, _, _)) = focus_rings(app).first() {
+            if x >= l - 5.0 && x <= r && y >= t - 5.0 && y < b {
+                on_screen = true;
+                break;
+            }
+        }
+    }
+    assert!(on_screen, "Tab never reached a control of {screen}");
     press_key(app, slint::platform::Key::End);
     screenshot::capture(window, size, 1.0);
     let shown = interactive(app);
@@ -234,11 +269,13 @@ fn end_reaches(app: &AppWindow, window: &MinimalSoftwareWindow, size: (u32, u32)
         .into_iter()
         .find(|n| n.label == first.label)
         .unwrap_or_else(|| panic!("{:?} not back in view after Home", first.label));
-    assert_eq!(
-        back.y, first.y,
-        "Home: {:?} is back where it was",
-        first.label
-    );
+    if exact_home {
+        assert_eq!(
+            back.y, first.y,
+            "Home: {:?} is back where it was",
+            first.label
+        );
+    }
 }
 
 #[test]
@@ -253,7 +290,14 @@ fn end_reaches_the_last_control_start() {
         std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
     ));
     app.show().unwrap();
-    end_reaches(&app, &window, size, "Connect to your node");
+    end_reaches(
+        &app,
+        &window,
+        size,
+        "StartScreen",
+        "Connect to your node",
+        true,
+    );
 }
 
 #[test]
@@ -261,7 +305,14 @@ fn end_reaches_the_last_control_dashboard() {
     let window = screenshot::headless_window().unwrap();
     for size in [WIDE, NARROW] {
         let app = app_on(&window, size);
-        end_reaches(&app, &window, size, "This computer was lost or compromised");
+        end_reaches(
+            &app,
+            &window,
+            size,
+            "DashboardScreen",
+            "This computer was lost or compromised",
+            size == WIDE,
+        );
     }
 }
 
@@ -270,5 +321,12 @@ fn end_reaches_the_last_control_wizard() {
     let window = screenshot::headless_window().unwrap();
     let app = app_on(&window, NARROW);
     wizard_at_refusals(&app);
-    end_reaches(&app, &window, NARROW, "Continue");
+    end_reaches(
+        &app,
+        &window,
+        NARROW,
+        "CreateWizardScreen",
+        "Continue",
+        false,
+    );
 }

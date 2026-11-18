@@ -54,6 +54,8 @@ pub struct FromItem {
     pub title: String,
     /// Its title line as spoken.
     pub spoken: String,
+    /// [W3e] Its label in plain words; `None` when the rule does not read it.
+    pub plain: Option<String>,
     /// Its confirmed sum from Balance's latest read, in satoshis.
     pub confirmed: u64,
     /// Whether it may be chosen.
@@ -291,6 +293,7 @@ impl SendModel {
                 label: row.label.clone(),
                 title,
                 spoken,
+                plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
                 confirmed: row.confirmed,
                 selectable,
                 reason,

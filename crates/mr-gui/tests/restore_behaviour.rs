@@ -224,10 +224,16 @@ fn restore_screens_render_model() {
         SET_ID,
         "Refugium digest",
         DIGEST,
-        "What mr printed",
-        "card digest: matches",
-        "verify: passed",
     ] {
+        assert!(common::shows_line(&app, t), "{t}");
+    }
+    // [W3a-E2] mr's panels are under "Show details", closed.
+    for t in ["What mr printed", "card digest: matches", "verify: passed"] {
+        assert!(!common::shows_line(&app, t), "{t} folded");
+    }
+    press(&app, "Show details");
+    settle(&app);
+    for t in ["What mr printed", "card digest: matches", "verify: passed"] {
         assert!(common::shows_line(&app, t), "{t}");
     }
     assert_eq!(
@@ -884,7 +890,7 @@ fn ratify_item_29_check_waits_for_card() {
 /// an address until the seat checks are added.
 #[test]
 fn ratify_item_36_not_tied_warns_receive() {
-    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
     let sc = script();
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();

@@ -3,7 +3,7 @@
 // setup from its plates" and "Connect to your node", after "Create a setup"
 // (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
 import { Theme } from "theme.slint";
-import { Brand, Kicker, IceButton } from "widgets.slint";
+import { Brand, Kicker, IceButton, PageKey, Paging } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
     callback create-setup();
@@ -12,8 +12,11 @@ export component StartScreen inherits Rectangle {
     // T8, under the button, while the start screen shows it (SL-5).
     in property <string> open-refusal;
     callback connect-node();
+    public function page(k: PageKey) {
+        page.content-y = Paging.target(k, page.content-y, page.height, page.content-height);
+    }
 
-    Flickable {
+    page := Flickable {
         content-height: col.preferred-height;
         col := VerticalLayout {
             padding-top: 48px;

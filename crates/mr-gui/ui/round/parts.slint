@@ -6,7 +6,7 @@
 // src/worker.rs): these components only show it and forward the user's
 // actions through `RoundBridge`.
 import { Theme } from "../theme.slint";
-import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel } from "../widgets.slint";
+import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel, PageKey, Paging } from "../widgets.slint";
 
 // What Rust's guard decided for one edit. Fails closed: the default (no
 // guard installed) refuses and clears (FOLLOWUPS
@@ -477,6 +477,9 @@ export global PanelFocus {
 // kept 8 px inside the page; a taller one has its top 8 px below the page's
 // top unless its top is already in view.
 export component RoundPage inherits Flickable {
+    public function page(k: PageKey) {
+        self.content-y = Paging.target(k, self.content-y, self.height, self.content-height);
+    }
     property <int> panel-focus: PanelFocus.serial;
     changed panel-focus => {
         let top = PanelFocus.y - self.absolute-position.y;

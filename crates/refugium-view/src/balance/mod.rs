@@ -8,6 +8,7 @@
 //! elapsed-time display's clock value are given to it.
 
 pub mod amount;
+pub mod plain;
 pub(crate) mod read;
 pub(crate) mod receive;
 pub mod texts;
@@ -85,6 +86,9 @@ pub struct TitleRow {
     /// The labels of its members with funds, in order; an empty row's first
     /// member's label.
     pub labels: Vec<String>,
+    /// [W3e] Its labels in plain words, each distinct line once; empty when
+    /// one of them is not a form the rule reads (its labels then show).
+    pub plain: Vec<String>,
     /// Its members' outputs with 1 confirmation or more, in satoshis.
     pub confirmed: u64,
     /// Its members' outputs with 0 confirmations, in satoshis.
@@ -105,7 +109,11 @@ impl TitleRow {
 
 /// The rows of `members` (D24-E38): members of one refuge and epoch share a
 /// row; a member whose label names no refuge and epoch has a row of its own.
-fn title_rows(members: &[MemberRow], refuges: &[String]) -> (Vec<TitleRow>, Vec<TitleRow>) {
+fn title_rows(
+    members: &[MemberRow],
+    refuges: &[String],
+    roles_known: bool,
+) -> (Vec<TitleRow>, Vec<TitleRow>) {
     struct Group<'a> {
         key: Option<(usize, u64)>,
         title: String,
@@ -149,15 +157,31 @@ fn title_rows(members: &[MemberRow], refuges: &[String]) -> (Vec<TitleRow>, Vec<
                     .into_iter()
                     .collect();
             }
+            let plain = plain_lines(&labels, roles_known);
             TitleRow {
                 title: g.title,
                 spoken: g.spoken,
                 labels,
+                plain,
                 confirmed: g.members.iter().map(|m| m.confirmed).sum(),
                 unconfirmed: g.members.iter().map(|m| m.unconfirmed).sum(),
             }
         })
         .partition(|r| r.confirmed > 0 || r.unconfirmed > 0)
+}
+
+/// [W3e] `labels` in plain words, each distinct line once; empty when one
+/// label is not a form [`plain::plain_conditions`] reads.
+pub fn plain_lines(labels: &[String], roles_known: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for l in labels {
+        match plain::plain_conditions(l, roles_known) {
+            Some(p) if !out.contains(&p) => out.push(p),
+            Some(_) => {}
+            None => return Vec::new(),
+        }
+    }
+    out
 }
 
 /// What Balance shows.
@@ -269,7 +293,7 @@ fn sums_of(c: &read::Counted, at: ClockTime) -> Sums {
         .iter()
         .cloned()
         .partition(|m| m.confirmed > 0 || m.unconfirmed > 0);
-    let (rows, empty_rows) = title_rows(&c.members, &c.refuges);
+    let (rows, empty_rows) = title_rows(&c.members, &c.refuges, c.roles_known);
     Sums {
         confirmed,
         unconfirmed,
@@ -402,6 +426,7 @@ impl BalanceModel {
             wallet: kept.wallet,
             descriptors: kept.descriptors,
             refuges: kept.refuges,
+            roles_known: kept.roles_known,
             stamp,
         })
     }

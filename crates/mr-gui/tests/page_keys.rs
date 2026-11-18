@@ -150,6 +150,10 @@ fn restore_step5(size: (f32, f32)) -> AppWindow {
     shell::start_up_connect(&app);
     pump_until(&app, "the start-up Connect", idle);
     by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    // The real event loop runs `changed` handlers every turn; the testing
+    // backend only as mock time moves.
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
@@ -172,35 +176,51 @@ fn checked_open(size: (f32, f32)) -> AppWindow {
     app
 }
 
+/// The tallest selectable block on the screen (export's panel text, with
+/// mr's panels open): its top and bottom.
+fn export_block(app: &AppWindow) -> Option<(f32, f32)> {
+    common::dump(app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
+        .max_by(|a, b| a.h.total_cmp(&b.h))
+        .map(|n| (n.y, n.y + n.h))
+}
+
+fn page_bottom(app: &AppWindow) -> f32 {
+    page(app).absolute_position().y + page(app).size().height
+}
+
 /// R1: Page Down moves the page by its height less 40 px, again by as
 /// much, and Page Up moves it back.
 #[test]
 fn restore_step5_page_down_pages() {
     let app = checked_open((1440.0, 900.0));
     let step = page(&app).size().height - 40.0;
-    let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::PageDown, &[]);
+    let y1 = export_block(&app).expect("export's block in view").0;
+    key(&app, Key::PageDown, &[]);
+    let y2 = export_block(&app).expect("export's block in view").0;
+    assert_eq!(y1 - y2, step, "W3a: Page Down pages by the page less 40 px");
+    key(&app, Key::PageUp, &[]);
     assert_eq!(
-        button_y(&app, "Check"),
-        Some(y0 - step),
-        "W3a: Page Down pages by the page less 40 px"
+        export_block(&app).map(|b| b.0),
+        Some(y1),
+        "Page Up pages back"
     );
-    key(&app, Key::PageDown, &[]);
-    assert_eq!(button_y(&app, "Check"), Some(y0 - 2.0 * step), "again");
-    key(&app, Key::PageUp, &[]);
-    key(&app, Key::PageUp, &[]);
-    assert_eq!(button_y(&app, "Check"), Some(y0), "Page Up pages back");
 }
 
-/// R2: End reaches the step's last button, Home brings Check back.
+/// R2: End reaches the end of the step (export's block ends in view), Home
+/// brings Check back.
 #[test]
 fn restore_step5_end_and_home() {
     let app = checked_open((1440.0, 900.0));
     let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::End, &[]);
+    assert!(!in_view(&app, "Check"), "W3a: End leaves the top");
+    let end = export_block(&app).expect("export's block in view").1;
     assert!(
-        in_view(&app, "Hide details"),
-        "W3a: End reaches the last control"
+        end <= page_bottom(&app) + 0.5,
+        "W3a: End reaches the step's end"
     );
     key(&app, Key::Home, &[]);
     assert_eq!(button_y(&app, "Check"), Some(y0), "Home: the top");

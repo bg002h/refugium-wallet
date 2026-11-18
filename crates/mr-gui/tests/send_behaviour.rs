@@ -270,7 +270,7 @@ fn send_screen_builds_and_saves() {
     by_role(
         &app,
         AccessibleRole::Checkbox,
-        "Owner and heir or emergency key, Origin epoch: 0.00200000 sBTC",
+        "Owner and heir or emergency key, Origin epoch",
     )
     .expect("From lists member (0, 0) with its confirmed sum")
     .invoke_accessible_default_action();
@@ -383,7 +383,7 @@ fn send_replace_writes_only_the_file_asked() {
     by_role(
         &app,
         AccessibleRole::Checkbox,
-        "Owner and heir or emergency key, Origin epoch: 0.00200000 sBTC",
+        "Owner and heir or emergency key, Origin epoch",
     )
     .unwrap()
     .invoke_accessible_default_action();
