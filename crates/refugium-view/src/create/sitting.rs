@@ -3,10 +3,22 @@
 
 use std::path::{Path, PathBuf};
 
-use refugium_node::node::Node;
+use mr_codec::sitting::plan;
+use refugium_node::node::{Node, NodeState, Tip};
+use sha2::{Digest, Sha256};
 
-use super::CreateModel;
-use super::run::{Called, CreateApi};
+use super::menu::seeds::{Make, SeedKind};
+use super::run::{self, Called, CreateApi, PathCall};
+use super::{
+    CreateModel, Entry, PATH_LINE_PREFIX, W2_SI_01, W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
+};
+use crate::mr_panel::Shown;
+use crate::wizard::texts::fill;
+
+/// The folder button's label (§W2-6).
+pub const CHOOSE_FOLDER: &str = "Choose the sitting folder…";
+/// The Export button's label (§W2-6).
+pub const EXPORT_BUTTON: &str = "Export the plan and start the sitting";
 
 /// The platform the model runs on (§W2-6: mr-sitting is Linux only).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,7 +110,9 @@ impl CreateModel {
     }
 
     /// Choose the sitting folder; it is used by the next export only (W2-6).
-    pub fn choose_sitting_folder(&mut self, _folder: PathBuf) {}
+    pub fn choose_sitting_folder(&mut self, folder: PathBuf) {
+        self.sitting.folder = Some(folder);
+    }
 
     /// The folder the exported plan was written to.
     pub fn exported_to(&self) -> Option<&Path> {
@@ -114,13 +128,305 @@ impl CreateModel {
     }
 
     /// "The sitting" (W2-6); `None` while no seed is a sitting seed.
-    pub fn sitting_section(&self, _node: &Node) -> Option<SittingSection> {
-        None
+    pub fn sitting_section(&self, node: &Node) -> Option<SittingSection> {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+            return None;
+        }
+        let warning = (node.state() != &NodeState::Synced && self.minted.is_none())
+            .then(|| fill(W2_X_05, &[("<state>", node.state().name())]));
+        Some(SittingSection {
+            body: W2_SI_01,
+            buttons: vec![
+                SittingButton {
+                    label: CHOOSE_FOLDER,
+                    primary: false,
+                },
+                SittingButton {
+                    label: EXPORT_BUTTON,
+                    primary: true,
+                },
+            ],
+            warning,
+            refusal: self.sitting.refusal.clone(),
+        })
+    }
+
+    /// Step 3's seat paths for Export (§W2-5 "Seat paths"): step 3's result, else the
+    /// anchor call's, made here and kept apart from step 3's.
+    fn export_line(&mut self, node: &Node, api: &dyn CreateApi) -> Result<String, Vec<String>> {
+        let refused = |mut more: Vec<String>| {
+            more.insert(0, W2_X_01.to_owned());
+            more
+        };
+        if let Some(g) = self.step3_gate_off() {
+            return Err(refused(g.reason.into_iter().collect()));
+        }
+        if self.path.is_none() && self.sitting.anchor.is_none() {
+            let anchor = mr_codec::tip::anchor(run::NETWORK).ok_or_else(|| refused(Vec::new()))?;
+            let c = PathCall {
+                inputs: self.inputs(),
+                tip: Tip {
+                    blocks: u64::try_from(anchor.height).unwrap_or(0),
+                    mediantime: u64::try_from(anchor.time).unwrap_or(0),
+                },
+                generation: self.path_generation,
+            };
+            let done = run::run_path_call(c, api);
+            if let Some(t) = done.refusal {
+                return Err(refused(vec![t]));
+            }
+            self.sitting.anchor = done.result;
+        }
+        let _ = node;
+        if let Some(t) = &self.path_text {
+            return Err(refused(vec![t.clone()]));
+        }
+        let called = self
+            .path
+            .as_ref()
+            .or(self.sitting.anchor.as_ref())
+            .ok_or_else(|| refused(Vec::new()))?;
+        let line = called
+            .panel
+            .top()
+            .into_iter()
+            .find(|l| l.starts_with(PATH_LINE_PREFIX));
+        match (called.code, line) {
+            (1, Some(l)) => Ok(l.to_owned()),
+            (code, _) => {
+                let code = if code == 0 { 2 } else { code };
+                let shown = Shown::new(code, called.panel.clone());
+                Err(refused(shown.lead().to_vec()))
+            }
+        }
+    }
+
+    /// The I1 plan of the sitting seeds, with plan-id `plan_id` (§W2-5); the X-02 text
+    /// when a seed has no letter or a person no role.
+    fn build_plan(&self, line: &str, plan_id: &str) -> Result<plan::Plan, Vec<String>> {
+        let seat_seeds = self.seat_seeds();
+        let mut keys = Vec::new();
+        let mut mask = Vec::new();
+        for s in self.build_seeds() {
+            let Some(make) = self.makes.get(s).filter(|m| m.is_sitting()) else {
+                continue;
+            };
+            let missing = |what: &str| {
+                vec![fill(
+                    W2_X_02,
+                    &[
+                        ("<seed title>", &self.seed_title(s)),
+                        ("<letter or role>", what),
+                    ],
+                )]
+            };
+            let letter = self.letters.get(s);
+            if letter.is_none() && make != Make::Existing {
+                return Err(missing("letter"));
+            }
+            let Some(token) = menu::derive::token(&self.people, s.person) else {
+                return Err(missing("role"));
+            };
+            let (person, role) = match s.kind {
+                SeedKind::Emergency => (format!("{token}-emergency"), "creator"),
+                SeedKind::Creator => (token, "creator"),
+                SeedKind::Cosigner => (token, "cosigner"),
+                SeedKind::Heir => (token, "heir"),
+            };
+            let mut seats_of = Vec::new();
+            for (j, sd) in seat_seeds.iter().enumerate() {
+                if *sd == s {
+                    let path = seats::seat_path(line, j)
+                        .ok_or_else(|| vec![W2_X_01.to_owned()])?
+                        .replace('\'', "h");
+                    seats_of.push(plan::Seat {
+                        seat: u32::try_from(j).unwrap_or(0),
+                        path,
+                    });
+                }
+            }
+            let make = match make {
+                Make::Draws => plan::Make::Draws,
+                Make::Existing => plan::Make::Existing,
+                _ => {
+                    mask.extend(letter);
+                    plan::Make::GrownRoot(1)
+                }
+            };
+            keys.push(plan::Key {
+                letter: if make == plan::Make::Existing {
+                    None
+                } else {
+                    letter
+                },
+                person,
+                role: role.to_owned(),
+                make,
+                seats: seats_of,
+            });
+        }
+        mask.sort_unstable();
+        let mut roots = Vec::new();
+        if !mask.is_empty() {
+            let creator = self
+                .people
+                .ids()
+                .into_iter()
+                .find(|p| self.people.has(*p, super::Role::Creator))
+                .and_then(|p| menu::derive::token(&self.people, p));
+            let Some(person) = creator else {
+                return Err(vec![fill(
+                    W2_X_02,
+                    &[("<seed title>", "Root 1"), ("<letter or role>", "role")],
+                )]);
+            };
+            roots.push(plan::Root {
+                number: 1,
+                letters: mask,
+                person,
+                role: "creator".to_owned(),
+            });
+        }
+        Ok(plan::Plan {
+            network: "signet".to_owned(),
+            plan_id: plan_id.to_owned(),
+            roots,
+            keys,
+            hot: None,
+            key_a_line: None,
+        })
+    }
+
+    /// The plan's bytes and plan-id for export time `t` (§W2-5 `plan-id`).
+    fn plan_at(&self, line: &str, t: u64) -> Result<(Vec<u8>, String), Vec<String>> {
+        let mut p = self.build_plan(line, "00000000")?;
+        let mut h = Sha256::new();
+        h.update(plan::write(&p));
+        h.update(t.to_string().as_bytes());
+        let d = h.finalize();
+        let id = d[..4]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        p.plan_id.clone_from(&id);
+        Ok((plan::write(&p), id))
     }
 
     /// Press Export (§W2-5, §W2-6). Makes the anchor call on this thread, which
     /// the caller gives `STACK_BYTES` of stack, when step 3 has no result.
-    pub fn export_plan(&mut self, _node: &Node, _api: &dyn CreateApi) -> ExportOutcome {
-        ExportOutcome::Refused(Vec::new())
+    pub fn export_plan(&mut self, node: &Node, api: &dyn CreateApi) -> ExportOutcome {
+        let out = self.export_inner(node, api);
+        self.sitting.refusal = match &out {
+            ExportOutcome::Refused(l) => l.clone(),
+            _ => Vec::new(),
+        };
+        out
+    }
+
+    fn export_inner(&mut self, node: &Node, api: &dyn CreateApi) -> ExportOutcome {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+            return ExportOutcome::Refused(Vec::new());
+        }
+        let line = match self.export_line(node, api) {
+            Ok(l) => l,
+            Err(l) => return ExportOutcome::Refused(l),
+        };
+        if let Err(l) = self.build_plan(&line, "00000000") {
+            return ExportOutcome::Refused(l);
+        }
+        let Some(folder) = self.sitting.folder.clone() else {
+            return ExportOutcome::PickFolder;
+        };
+        let path_of = |id: &str| folder.join(format!("refugium-plan-{id}.txt"));
+        // The plan as it would be exported now, with the exported plan's plan-id: the
+        // same bytes in the same folder write nothing (§W2-6).
+        if let Some(e) = &self.sitting.exported {
+            if e.exported_to == folder {
+                if let Ok(mut p) = self.build_plan(&line, &e.plan_id) {
+                    p.plan_id.clone_from(&e.plan_id);
+                    if plan::write(&p) == e.bytes {
+                        return ExportOutcome::Unchanged(path_of(&e.plan_id));
+                    }
+                }
+            }
+        }
+        for k in 0..1000 {
+            let (bytes, id) = match self.plan_at(&line, self.now + k) {
+                Ok(v) => v,
+                Err(l) => return ExportOutcome::Refused(l),
+            };
+            let path = path_of(&id);
+            let made = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes));
+            match made {
+                Ok(()) => {
+                    self.sitting.exported = Some(Exported {
+                        bytes,
+                        plan_id: id,
+                        exported_to: folder,
+                    });
+                    return ExportOutcome::Written(path);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => {
+                    let _ = std::fs::remove_file(&path);
+                    return ExportOutcome::Refused(vec![fill(
+                        W2_X_03,
+                        &[
+                            ("<folder>", &folder.display().to_string()),
+                            ("<os error>", &e.to_string()),
+                        ],
+                    )]);
+                }
+            }
+        }
+        ExportOutcome::Refused(vec![fill(
+            W2_X_03,
+            &[
+                ("<folder>", &folder.display().to_string()),
+                ("<os error>", "a file of every name is there"),
+            ],
+        )])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::create::Role;
+    use crate::create::menu::{Band, path::PathKind};
+
+    /// W2-X-02: a sitting seed with no letter is refused, naming the seed (row
+    /// `w2p_export_refusal_missing`'s unit leg: the model's public calls never leave a
+    /// seed with no letter while step 3's gate is on).
+    #[test]
+    fn export_refusal_missing_letter() {
+        let mut m = CreateModel::new();
+        assert!(m.choose_build_my_own());
+        let a = m.people()[0];
+        m.set_person_name(a, "Alice");
+        let b = m.add_person();
+        m.set_person_name(b, "Bob");
+        m.tick_role(b, Role::Cosigner, true);
+        let v = m.add_refuge(Band::Vault).unwrap();
+        m.open_picker(v);
+        m.picker_tick(a, true);
+        m.picker_tick(b, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+        let s = m.build_seeds()[1];
+        m.letters.held.retain(|(x, _)| *x != s);
+        let line = "mr: create needs a key for every seat: typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'";
+        let want = fill(
+            W2_X_02,
+            &[
+                ("<seed title>", &m.seed_title(s)),
+                ("<letter or role>", "letter"),
+            ],
+        );
+        assert_eq!(m.build_plan(line, "00000000").unwrap_err(), vec![want]);
     }
 }

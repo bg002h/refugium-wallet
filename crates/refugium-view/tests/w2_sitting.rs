@@ -766,11 +766,15 @@ impl CreateApi for PathApi {
     ) -> Outcome<Option<MintedCard>> {
         self.calls.lock().unwrap().push((req.height, req.time));
         let failure = match *self.reply.lock().unwrap() {
-            Reply::Line => MrFailure::fail(
-                "create needs a key for every seat: typed @0 at m/270028'/1'/0', typed @1 at \
-                 m/270028'/1'/1', typed @2 at m/270028'/1'/2', typed @3 at m/270028'/1'/3'; \
-                 `mr` never generates a seed",
-            ),
+            Reply::Line => {
+                let typed: Vec<String> = (0..20)
+                    .map(|i| format!("typed @{i} at m/270028'/1'/{i}'"))
+                    .collect();
+                MrFailure::fail(format!(
+                    "create needs a key for every seat: {}; `mr` never generates a seed",
+                    typed.join(", ")
+                ))
+            }
             Reply::Usage => MrFailure::usage("bad request"),
         };
         Outcome {
@@ -1004,19 +1008,20 @@ fn w2p_export_refusal_missing() {
     }
     let seeds = ex.m.build_seeds();
     assert_eq!(seeds.len(), 17, "one more seed than there are letters");
-    let letterless = *seeds
-        .iter()
-        .find(|s| ex.m.seed_letter(**s).is_none())
-        .expect("a seed has no letter");
+    // Step 3's gate is off at 17 seeds, so refusal 1 comes first with the gate's reason
+    // (refusal 2, a seed with no letter, is then unreachable by the model's public
+    // calls; the crate's own unit test `export_refusal_missing_letter` covers it).
     let api = PathApi::new(Reply::Line);
     ex.m.choose_sitting_folder(TempDir::new().path());
-    let want = W2_X_02
-        .replace("<seed title>", &ex.m.seed_title(letterless))
-        .replace("<letter or role>", "letter");
-    assert_eq!(
-        ex.m.export_plan(&idle_node(), &api),
-        ExportOutcome::Refused(vec![want])
+    let ExportOutcome::Refused(lines) = ex.m.export_plan(&idle_node(), &api) else {
+        panic!("17 seeds are refused")
+    };
+    assert_eq!(lines[0], W2_X_01);
+    assert!(
+        lines[1].starts_with("This Refugium needs 17 seeds"),
+        "{lines:?}"
     );
+    assert!(ex.m.exported_plan().is_none());
 }
 
 #[test]

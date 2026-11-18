@@ -836,6 +836,7 @@ impl CreateModel {
         self.generation += 1;
         if paths {
             self.path_generation += 1;
+            self.sitting.anchor = None;
             self.path = None;
             self.path_text = None;
         }

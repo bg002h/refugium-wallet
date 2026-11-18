@@ -6893,7 +6893,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-06-i1-export
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A3: I1 export, the sitting section's texts and buttons; the Slint wiring and the OS folder picker wait on the report's Q2)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 6; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: I1 export (§W2-5); rows `w2_plan_bytes`, `w2_plan_person_tokens`, `w2_export_refusals`. Closed by its GREEN commit.
