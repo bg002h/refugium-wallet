@@ -6706,6 +6706,438 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
 - Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.
 
+## w2-m-c9-duration
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: Build my own wording review
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-16 (RS C9, coordinator agent-reports/recon-setup-workflow-secret-entry.md C9)
+- Owed: older(65535)'s duration reads "about 409 days" (S4), "about 13 months" (DN) and "about 15 months" (IDEA); one block-time convention for every text. No W2 text shows it.
+
+## w2-m-export-next-time
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (I1 export)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-2); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-6 "the next export time is taken" is undecided (+1 s, or the clock read again, which a fixed test clock returns unchanged). Write "the export time plus 1 s, repeated until the name is free" and a row.
+
+## w2-m-stale-handback-kept
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (Mint and staleness)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-3); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-9 does not say whether a stale hand-back is kept (and fills the key fields again when an undo makes the plan current) or discarded; "Current" implies kept. Say so, with a row (change, undo: fields filled again, plate states kept).
+
+## w2-m-emergency-person-rule-sites
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W1 small-fix (§W2-23 item 16)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-4, N-4); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-23 item 16 names only ST-PP-05; the same "person is its root's" rule is in W1 §8.4 L494, §10 L598, §11.2 step 3 and §14.4 L829-830, and W1 needs a stated rule to recognise `<root person>-emergency`. List every site in the W1 small-fix; its test row name may stay with the W1 plan.
+
+## w2-m-handback-hot-letter
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B (hand-back read)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-5); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-7 item 4: a hand-edited I2 whose `hot <X>` is not the plan's `hot <L>` (or, for `hot ?`, the hot parent's read letter) is not in W2-HB-04's list; `create` cross-checks the fingerprint, so it fails closed later. Add it to W2-HB-04's list with a row.
+
+## w2-m-phase-d-gate-scripts
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase D
+- Source: design/agent-reports/review-w2-spec-r1.md (M-6); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-14 misses the gate scripts that run `--features sitting` or `sitting-feature-check.sh` (scripts/plan-w14s4-gate.sh L118-245, xr-create-entry-fix-gate.sh L270-280, xr-send-change-fix-gate.sh L203-215, w14s4-spec-gate.sh L27, L405) and the ci.yml L251 comment; "its README row" does not exist at b4cd8744. Phase D's plan lists each by grep.
+
+## w2-m-terminal-reap
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (spawn)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-7); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-6: after the 2-second watch mr-gui "waits no longer" but must still reap the terminal process (a thread that waits and drops the status), else one zombie per spawn. Say so, with a row.
+
+## w2-m-fast-refusal-text
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (spawn)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-8); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-6: a `sit` refused at once (exit 2, window held) with Enter pressed inside 2 s shows W2-SI-03 "The terminal could not be started (exit status 2)"; the command is shown and it fails closed, but the text misnames the cause. Word it for the wording review.
+
+## w2-m-phone-wallet-heading-row
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B
+- Source: design/agent-reports/review-w2-spec-r1.md (M-9); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-23 item 12: row w2_page_parts (phase A) has no `Phone wallet` heading; phase B adds the section (§W2-1 item 4), so item 12 says the row gains it.
+
+## w2-n-text-roles
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: Build my own wording review
+- Source: design/agent-reports/review-w2-spec-r1.md (N-1); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-17 lists roles "body, hint, warning, field label", but the table also uses `radio` and `description`. Name them.
+
+## w2-n-v01-keys-format
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: W2 phase A (texts)
+- Source: design/agent-reports/review-w2-spec-r1.md (N-2); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: W2-V-01's `<the keys it covers>` format (`root 1, key B, key D`) is given only by row w2_verified_no_warning; put it in the table cell.
+
+## w2-n-q18-unused
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: W2 spec, next fold
+- Source: design/agent-reports/review-w2-spec-r1.md (N-3); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: quote Q18 is cited by no sentence (Q17 is, by E-W2-10). Drop Q18 or cite it in E-W2-10.
+
+## w2-m-hot-words-null
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B (phone wallet)
+- Source: design/agent-reports/review-w2-spec-r2.md (M-1); coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: §W2-15 `hot.words` reads "(12 or 24)" and has no value for a brought parent (r1 I-15 asked for null). Write "12, 24 or null (brought parent)", with the draft row's case.
+
+## w2-m-hot09-other-answer-row
+
+- Tier: W2 spec (W1 prerequisite, mnemonic-refugium), Minor
+- Status: deferred-minor
+- Owning phase: W2 build, W1 item 18 (before phase B)
+- Source: design/agent-reports/review-w2-spec-r2.md (M-2); coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: §W2-23 item 18.3's "any other answer: ST-HOT-09 again" has no W1 row (only `ms_sit_hot_brought_made_before` for `y`). Add `ms_sit_hot_brought_other_answer` (`x`, then `n`) and decide an empty line and end of input at ST-HOT-09 (ST-HOT-06 treats an empty line as none).
+
+## w2-m-export-again-handback-written
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (spawn)
+- Source: design/agent-reports/review-w2-spec-r2.md (M-3); coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: §W2-6 Export again after the first sitting wrote its hand-back: `mr-sitting` refuses with ST-START-03, whose W1 text says "give a new path", which mr-gui cannot give; W2-SI-02 has no case for it. Say that the hand-back is then read from the default path ("Read the hand-back"), and word the case for the wording review.
+
+## w2-m-x04-other-bytes-remedy
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: Build my own wording review
+- Source: design/agent-reports/review-w2-spec-r2.md (M-4); coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: W2-X-04's remedy "Put back the drive the plan was exported to" does not fit its "<file name> holds another file" case (approved text); the other-bytes case needs its own advice or a wording-review note.
+
+## w2-m-closing-in-after-reload
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B (closing check)
+- Source: design/agent-reports/review-w2-spec-r2.md (M-5, pre-existing); coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: I8's bytes are not in §W2-15, so "Write the closing file again" after a reload has no K16 line to rebuild from. Keep a `hot.closing_in` string in the draft, or say the action exists in the open session only.
+
+## w2-m-si05-verify-lead
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: Build my own wording review
+- Source: coordinator agent-reports/architect-w2-spec-r2.md (M-6, new in the r2 architect pass)
+- Owed: W2-SI-05's lead "Copy the plan file there, run this command in its folder, and bring the hand-back file back here" fits `sit`; as a `verify` fallback (§W2-10 action 1) both files must be there and nothing comes back. The command works when run in the exported folder; word a verify case for the wording review.
+
+## w2-build-01-pin
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (pin, after phase D)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 1; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: rw's mr-codec rev (K1) moves to the mr master commit holding `mr_codec::sitting::{plan, closing}` and `verify_code`, with `Cargo.lock`; the miniscript patch stays equal to mr's. Closed by its GREEN commit.
+
+## w2-build-02-phase-d-deletions
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase D)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 2; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: §W2-14's deletions, row `w2_sitting_deleted`. Closed by its GREEN commit.
+
+## w2-build-03-phase-d-ci
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase D)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 3; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: the CI steps of §W2-14 (`.github/workflows/ci.yml`), said in the PR description. Closed by its GREEN commit.
+
+## w2-build-04-phase-d-followups
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase D)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 4; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: the FOLLOWUPS closures of §W2-14 and S4R's superseded note (E-W2-6). Closed by its GREEN commit.
+
+## w2-build-05-step4-page
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 5; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: step 4's page (§W2-1 to §W2-4), the seed model's `make` and the letter rules; rows `w2_page_*`, `w2_make_defaults`, `w2_cosigner_grown_warns`, `w2_grown_letter_a_disabled`, `w2_letter_defaults_from_b`, `w2_brought_no_pills`, `w2_root_section`, `w2_no_root_when_none_grown`, `w2_plate_count`. Closed by its GREEN commit.
+
+## w2-build-06-i1-export
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 6; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: I1 export (§W2-5); rows `w2_plan_bytes`, `w2_plan_person_tokens`, `w2_export_refusals`. Closed by its GREEN commit.
+
+## w2-build-07-spawn
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 7; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: the spawn (§W2-6) in mr-gui, the model holding the command text; rows `w2_spawn_argv`, `w2_spawn_holds`, `w2_spawn_early_exit`, `w2_spawn_fallback`, `w2_not_linux_text`. Closed by its GREEN commit.
+
+## w2-build-08-i2-read
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 8; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: I2 read (§W2-7, §W2-8); rows `w2_handback_*`, `w2_brought_letter_read`, `w2_networked_warns`. Closed by its GREEN commit.
+
+## w2-build-09-mint
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 9; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: Mint (§W2-9); rows `w2_stale_on_change`, `w2_mint_request`, `w2_mint_real`, `w2_mint_records_only`. Closed by its GREEN commit.
+
+## w2-build-10-verified-no-label
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 10; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: `verified no` (§W2-10), rows `w2_verified_no_warning`, `w2_verify_code`, `w2_holder_word`, `w2_check_plate_spawns`, `w2_receive_warns`; label (§W2-11), row `w2_label_offer`. Closed by its GREEN commit.
+
+## w2-build-11-draft-texts-tests
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 11; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`; texts module, row `w2_texts_unique`; the tests of §W2-26. Closed by its GREEN commit.
+
+## w2-build-12-phone-wallet
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 12; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`. Closed by its GREEN commit.
+
+## w2-build-13-spend-or-watch
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 13; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: spend or watch (§W2-13), row `w2_spend_or_watch`. Closed by its GREEN commit.
+
+## w2-hot-watch-balance
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: open
+- Owning phase: hot wallet
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 14; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: watching the phone wallet's balance from the node.
+
+## w2-hot-wallet-spend
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: open
+- Owning phase: hot wallet
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 14; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: STOP-4's spend branch.
+
+## w2-build-15-trace-file
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 15; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: `design/TRACE_w2_mr_gui_sitting.md` with §W2-21's rows (the build's index of its rows). Closed by its GREEN commit.
+
+## w2-build-16-w1-st-pp-05
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1 small-fix, before phase A Mint with a grown emergency key)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 16; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: W1 ST-PP-05 asks a grown key its own passphrase also when the key is the root holder's grown emergency key (person `creator-emergency`), plus one test row (STOP-5, E-W2-9). Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-17-w1-spawn-env-note
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1 note erratum, before phase A spawn)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 17; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: W1 note §2.2 "Spawn environment (I6)" replaced by §W2-23 item 17's text (STOP-8, B45). Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-18-1-w1-plan-grammar
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1, before phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 18.1; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: SPEC_mr_sitting §4.2 grammar: L240 `hot <L> <12|24> | hot ?`; L245 deleted; L244 "(exactly when `hot <L>`)"; and the unbuilt I1 parser with it. Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-18-3-w1-hot-brought-path
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1, before phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 18.3; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: SPEC_mr_sitting §8.5's `hot ?` path as item 18.3 writes it (ST-HOT-09, ST-HOT-06 search, ST-HOT-07/08/04/03), built in `mr-sitting`. Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-18-4-w1-hot-found
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1, before phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 18.4; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: SPEC_mr_sitting §5 `hot` bullet: "the index chosen or, for `hot ?`, found". Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-18-5-w1-hot-texts
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1, before phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 18.5; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: SPEC_mr_sitting §15: ST-HOT-01 deleted; ST-HOT-06, -07, -08, -03, -09 as item 18.5 gives them. Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-18-6-w1-hot-rows
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1, before phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 18.6; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: SPEC_mr_sitting §18: `plan-hotq.txt`, drop `plan-hotq15.txt` and two rows, add the five `ms_sit_hot_brought_*` rows with the vectors of rw `design/fixtures/w2-hot-vectors.txt`. Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-build-18-7-w1-note-errata
+
+- Tier: W2 build (W1 prerequisite, mnemonic-refugium)
+- Status: owed-to-build
+- Owning phase: W2 build (W1, before phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 18.7; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: note errata: B42 superseded; §2.4 Hot child row and §2.11 as item 18.7 writes them. Closed by its GREEN commit.
+- Companion: pending (mnemonic-refugium design/FOLLOWUPS.md entry of the same slug)
+
+## w2-real-terminal-e
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: open
+- Owning phase: W3 (stick image)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 19; coordinator agent-reports/architect-w2-spec-r2.md
+- Owed: on the stick's image, a real `x-terminal-emulator -e /bin/sh -c '<script of §W2-6>' sh …` runs the script with its arguments as `execvp` would (Debian Policy §11.8.3); rows `w2_spawn_argv` and `w2_spawn_holds` stub the terminal.
+
+## w2-trace-brought-request-letter
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-21 row w2_hot_brought_request; design/agent-reports/review-w2-spec-r3.md I-1
+- Owed: RED row w2_hot_brought_request as fixed (a hand-back with Bob `key B` must instead give W2-HB-04, which the build may add as a second case). Closed by its GREEN commit.
+
+## w2-closing-parentage-span
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-12 and §W2-21 rows w2_hot_mint_real, w2_closing_files; design/agent-reports/review-w2-spec-r3.md I-2; design/agent-reports/architect-w2-r3.md Point 1 (final line)
+- Owed: RED rows w2_hot_mint_real as fixed (with the line-215 span chosen it fails on `--hot-record`) and w2_closing_files' no-span and two-span case (a build that takes the first span, or shows W2-C-07, fails on W2-C-08 or on the I8 file). Closed by its GREEN commit.
+
+## w2-plate-title-fill
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A texts, hot case phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-10 and §W2-21 rows w2_verified_no_warning, w2_hot_mint_real; design/agent-reports/review-w2-spec-r3.md I-3; design/agent-reports/architect-w2-r3.md Point 2
+- Owed: RED row w2_verified_no_warning's new hot case. Closed by its GREEN commit.
+
+## w2-r3-m-1
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md M-1 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [fold 8b442c4] W2-SI-08 (Q1-B) is also a `verify` fallback (§W2-10 "same fallbacks"), with the sit-only lead "Copy the plan file … bring the hand-back file back here"; deferred `w2-m-si05-verify-lead` names W2-SI-05 only. Extend that entry to W2-SI-08. Not re-graded: the command works in the exported folder (fails closed otherwise; not Linux or no mr-sitting, plus a hand-back absent from that folder).
+
+## w2-r3-m-2
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md M-2 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] §W2-12 `hot-taken` "(brought seeds' letters are unknown and added by `mr-sitting`)": once a hand-back is read they are known; no row pins that a hot plan with a brought non-parent seed stays current after the read (a builder that adds the read letter makes every such plan stale at once; Mint waits, fails closed). Add to w2_brought_letter_read: "with a phone wallet (Alice, her seed): the plan stays current and `hot-taken` in the rebuilt plan omits K".
+
+## w2-r3-m-3
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md M-3 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] §W2-13 "the four first addresses Mint printed" names no stdout line; two carry them (`first receive address of account 0: … (BIP 86), …` and the cheap-wallet checklist line; probe em-out.txt L83, L240), equal, so no wrong address.
+
+## w2-r3-m-4
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md M-4 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing, c106baf] §W2-6 "A spawn error shows W2-SI-03." does not name the command after its colon; the early-exit case says "the command of W2-SI-04". Say the same.
+
+## w2-r3-m-5
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md M-5 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] W2-C-02 "In the sitting, type ready" when `exported_to` is not the folder the sitting runs in (not Linux, the plan copied to another drive as W2-SI-05 says): I8 is not where `sit` reads it; ST-CI-01 then ST-CL-01 again (fails closed; conditions: not Linux, plan copied off `exported_to`, phone wallet).
+
+## w2-r3-n-1
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md N-1 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [fold 8b442c4] §W2-6 L209's list "W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05" omits W2-SI-08 (it shows W2-SI-05's command, so it is covered).
+
+## w2-r3-n-2
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: W2 plan (spec text pass before the plan goes GREEN)
+- Source: design/agent-reports/review-w2-spec-r3.md N-2 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] §W2-5 `plan-id` cell parses two ways ("… SHA-256 of the plan's bytes …, followed by the export time"); the fixture paragraph (L765-767) and gate check 9 settle it (recomputed: 2290d2c2).
+
 ## restore-26-27-m1-two-values-no-backticks
 
 - Tier: Restore step 4 seat-check entry, Minor, closed
