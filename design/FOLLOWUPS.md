@@ -4557,7 +4557,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-12
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: WORDING_REVIEW: the PROVISIONAL gui blocks S4-T1, T8, T9, T17 to T20, T25 to T32 go to mr WORDING_REVIEW.md at landing.
@@ -4565,7 +4565,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-13
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: Architect report inaccuracies, measured by the spec gate: T7 runs without a tty (row R-12); mr fj1_base/fj2_base runs.json hold no mr root run; the Q3 grep pipeline passes when cargo fails (S4-16 closes it; also cargo tree -p with an unknown package exits 0).
@@ -4589,7 +4589,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-m-catalog-row
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (done: coordinator scripts/catalog/refugium-wallet.tsv has the w14s4-spec-gate row)
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: scripts/w14s4-spec-gate.sh needs its row in the coordinator's scripts/catalog/refugium-wallet.tsv (another repo; the coordinator adds it).
@@ -4621,7 +4621,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r1-m6-sitting-core-dumps
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor (secret handling: logged, never gating)
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build (with the note's file-layer hardening item)
 - Source: design/agent-reports/review-w14s4-spec-r1.md M-6
 - Owed: the Sitting UI child runs with core dumps on while it holds the draws, passphrase and words (crates/mr-gui/src/child.rs L155 `TODO(plan A5)`), and a killed run leaves `in/root-1.draws` and `in/root-1.passphrase` on the RAM disk until the next start. File with the file-layer hardening item.
@@ -4956,7 +4956,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s1-m1
 
 - Tier: W-14 s4 Part B whole-diff (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s1.md (M1)
 - Owed: M1 screen.rs:384-392 (draws done, `Err` arm) and screen.rs:476 (root done, `Refused` arm): a second Next with no edit after a part was accepted, followed by a core refusal, leaves the earlier acceptance shown. See design/agent-reports/whole-diff-w14s4-partB-s1.md M1.
@@ -4964,7 +4964,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s1-m2
 
 - Tier: W-14 s4 Part B whole-diff (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s1.md (M2)
 - Owed: M2 screen.rs:235/194 vs :372/:455: letters Next and draws Next stay enabled while a *later* part's core runs (only "that part's Next" is disabled, as S4-4 says). See design/agent-reports/whole-diff-w14s4-partB-s1.md M2.
@@ -4972,7 +4972,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s1-m3
 
 - Tier: W-14 s4 Part B whole-diff (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s1.md (M3)
 - Owed: M3 dir.rs:107-118 and files.rs:68-75 print T31, T32, T25 and T27 from `format!` literals. See design/agent-reports/whole-diff-w14s4-partB-s1.md M3.
@@ -4980,7 +4980,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s1-n1
 
 - Tier: W-14 s4 Part B whole-diff (Nit, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s1.md (N1)
 - Owed: N1 screen.rs:397-403/482-488: a worker spawn failure only goes to `diag!`; the holder sees Next re-enabled and no line. See design/agent-reports/whole-diff-w14s4-partB-s1.md N1.
@@ -4988,7 +4988,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s1-n2
 
 - Tier: W-14 s4 Part B whole-diff (Nit, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s1.md (N2)
 - Owed: N2 SPEC S4-4 says sitting.slint's "first line is `export * from "app.slint";`", but it is line 5, after four `import` lines (ui/sitting.slint:1-5). See design/agent-reports/whole-diff-w14s4-partB-s1.md N2.
@@ -4996,7 +4996,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s2-m1
 
 - Tier: W-14 s4 Part B whole-diff (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s2.md (M1)
 - Owed: M1 `CoreGuard::drop` (count never lowered) and `CoreCount::wait_idle` (`while *n > 0` -> `>= 0`) hang `w14s4_core_wait_on_exit` (unbounded `remover.join()` / `cores.wait_idle()`); with no nextest `slow-timeout`/`terminate-after` and no `timeout-minutes` in `.github/workflows/ci.yml`, a regression stalls CI for the runner default (6 h) rather than failing. See design/agent-reports/whole-diff-w14s4-partB-s2.md M1.
@@ -5004,7 +5004,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s2-m2
 
 - Tier: W-14 s4 Part B whole-diff (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s2.md (M2)
 - Owed: M2 `root.rs` `passphrase_next` mismatch arm `delete_from(dir, Part::Passphrase)` -> `Part::Words`: SURVIVES. See design/agent-reports/whole-diff-w14s4-partB-s2.md M2.
@@ -5012,7 +5012,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s2-m3
 
 - Tier: W-14 s4 Part B whole-diff (Minor, unfixed)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s2.md (M3)
 - Owed: M3 `root_core`'s `files::delete_from(dir, Part::Words)` on a words write failure cannot be observed with a directory in place (`remove_file` on a directory fails silently), nor a read-only `out/` (delete also fails). See design/agent-reports/whole-diff-w14s4-partB-s2.md M3.
@@ -5020,7 +5020,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-partB-wd-s2-n1
 
 - Tier: W-14 s4 Part B whole-diff (Nit, unfixed) [secret-handling: never gates]
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 s4 (ownerless; batch at end)
 - Source: design/agent-reports/whole-diff-w14s4-partB-s2.md (N1)
 - Owed: N1 groups seven Nits: equivalent or redundant mutation survivors, listed one per line, and one secret-handling item (words not cleared on Back). See design/agent-reports/whole-diff-w14s4-partB-s2.md N1.
