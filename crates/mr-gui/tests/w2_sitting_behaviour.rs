@@ -67,7 +67,7 @@ tr '\0' '\n' < /proc/$$/environ | sort > "$d/term.env"
 printf '%s\n' "$@" > "$d/term.argv"
 shift
 export TERM=stub PATH=/usr/bin:/bin LANG=other XDG_RUNTIME_DIR=/other LD_PRELOAD=/other.so
-printf '\n' | "$@" > "$d/term.out" 2>&1
+printf '\n' | "$@" > "$d/term.out" 2>/dev/null
 exit $?"#;
 
 /// The stub `mr-sitting`: records its argv and exec-time environment; exits with the code

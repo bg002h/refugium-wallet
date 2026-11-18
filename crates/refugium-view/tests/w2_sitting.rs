@@ -687,7 +687,6 @@ fn w2p_pin_sitting_api() {
 // ---- the plan file, Export and the sitting section (phase A, step A3) --------
 
 const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was exported:";
-const W2_X_02: &str = "<seed title> has no <letter or role> yet: give it one, then export.";
 const W2_X_03: &str =
     "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
 const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";

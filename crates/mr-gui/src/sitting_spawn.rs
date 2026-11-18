@@ -4,11 +4,30 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use refugium_view::create::CreateModel;
 use refugium_view::create::sitting::{Found, SitCommand, StartText};
 
 use crate::clipboard::Clipboard;
+
+/// The script `/bin/sh -c` runs in the terminal (§W2-6): the values and paths arrive as
+/// positional arguments, never inside the text; the shell does not `exec`.
+pub const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+
+/// The variables the terminal gets, each only when set (§W2-6).
+const KEPT: [&str; 6] = [
+    "HOME",
+    "LANG",
+    "XDG_RUNTIME_DIR",
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+];
+
+/// How long mr-gui watches the terminal (§W2-6).
+const WATCH: Duration = Duration::from_secs(2);
 
 /// A snapshot of mr-gui's environment (§W2-6 "Environment and search path").
 #[derive(Clone, Debug, Default)]
@@ -26,7 +45,21 @@ impl EnvSnapshot {
 
     /// The production constructor: the process environment.
     pub fn from_process() -> EnvSnapshot {
-        EnvSnapshot::default()
+        EnvSnapshot::from_pairs(
+            std::env::vars_os().filter_map(|(k, v)| k.into_string().ok().map(|k| (k, v))),
+        )
+    }
+
+    /// The search path: `PATH` with every empty or relative entry removed.
+    fn search_dirs(&self) -> Vec<PathBuf> {
+        self.vars
+            .get("PATH")
+            .map(|p| {
+                std::env::split_paths(p)
+                    .filter(|d| d.is_absolute())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -43,27 +76,90 @@ pub enum Launch {
     SpawnError(String),
 }
 
+/// The first executable regular file called `name` in `dirs`, as `execvp` finds it.
+fn find(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    dirs.iter().map(|d| d.join(name)).find(|p| {
+        std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    })
+}
+
+/// `exit status <n>` or `signal <n>` (§W2-6).
+fn describe(s: std::process::ExitStatus) -> String {
+    use std::os::unix::process::ExitStatusExt;
+    match (s.code(), s.signal()) {
+        (Some(c), _) => format!("exit status {c}"),
+        (None, Some(sig)) => format!("signal {sig}"),
+        _ => "ended".to_owned(),
+    }
+}
+
 /// Start the sitting in a terminal (§W2-6).
 pub fn launch(env: &EnvSnapshot, cmd: &SitCommand) -> Launch {
-    let _ = (env, cmd);
-    Launch::NotFound(Found {
-        terminal: false,
-        mr_sitting: false,
-    })
+    launch_args(env, &cmd.args())
 }
 
 /// Start `mr-sitting` with these arguments (`sit ...` or `verify ...`) in a terminal.
-pub fn launch_args(_env: &EnvSnapshot, _args: &[String]) -> Launch {
-    Launch::NotFound(Found {
-        terminal: false,
-        mr_sitting: false,
-    })
+pub fn launch_args(env: &EnvSnapshot, args: &[String]) -> Launch {
+    let dirs = env.search_dirs();
+    let terminal = find(&dirs, "x-terminal-emulator");
+    let found = Found {
+        terminal: terminal.is_some(),
+        mr_sitting: find(&dirs, "mr-sitting").is_some(),
+    };
+    let (Some(terminal), true) = (terminal, found.mr_sitting) else {
+        return Launch::NotFound(found);
+    };
+    let search = std::env::join_paths(&dirs).unwrap_or_default();
+    let value = |k: &str| env.vars.get(k).cloned().unwrap_or_default();
+    let mut c = std::process::Command::new(terminal);
+    c.env_clear()
+        .env("PATH", &search)
+        .args(["-e", "/bin/sh", "-c", SCRIPT, "sh"])
+        .arg(&search)
+        .arg(value("LANG"))
+        .arg(value("XDG_RUNTIME_DIR"))
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    for k in KEPT {
+        if let Some(v) = env.vars.get(k) {
+            c.env(k, v);
+        }
+    }
+    let mut child = match c.spawn() {
+        Ok(ch) => ch,
+        Err(e) => return Launch::SpawnError(e.to_string()),
+    };
+    let start = Instant::now();
+    while start.elapsed() < WATCH {
+        match child.try_wait() {
+            Ok(Some(s)) if s.success() => return Launch::Started,
+            Ok(Some(s)) => return Launch::EndedEarly(describe(s)),
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(e) => return Launch::SpawnError(e.to_string()),
+        }
+    }
+    // The session can take an hour: mr-gui waits no longer; a thread reaps the child.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Launch::Started
 }
 
 /// What the sitting section shows after `launch` (§W2-6).
-pub fn shown_after(_m: &CreateModel, _l: &Launch) -> Option<StartText> {
-    None
+pub fn shown_after(m: &CreateModel, l: &Launch) -> Option<StartText> {
+    match l {
+        Launch::Started => m.started_text(),
+        Launch::EndedEarly(e) | Launch::SpawnError(e) => m.spawn_failed_text(e),
+        Launch::NotFound(f) => m.sitting_start_text(*f),
+    }
 }
 
 /// "Copy the command": put the command shown on the clipboard (public text).
-pub fn copy_command(_clip: &dyn Clipboard, _shown: &StartText) {}
+pub fn copy_command(clip: &dyn Clipboard, shown: &StartText) {
+    if let Some(c) = &shown.command {
+        clip.set_text(c);
+    }
+}

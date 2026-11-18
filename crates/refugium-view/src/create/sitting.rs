@@ -10,7 +10,8 @@ use sha2::{Digest, Sha256};
 use super::menu::seeds::{Make, SeedKind};
 use super::run::{self, Called, CreateApi, PathCall};
 use super::{
-    CreateModel, Entry, PATH_LINE_PREFIX, W2_SI_01, W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
+    CreateModel, Entry, PATH_LINE_PREFIX, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04, W2_SI_05,
+    W2_SI_08, W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
@@ -87,6 +88,70 @@ pub struct SitCommand {
     pub closing: Option<(PathBuf, PathBuf)>,
 }
 
+impl SitCommand {
+    /// The arguments after `mr-sitting`: `sit --plan <p> --hand-back <h>` (and the closing
+    /// pair for a plan with a `hot` block), absolute paths.
+    pub fn args(&self) -> Vec<String> {
+        let mut v = vec![
+            "sit".to_owned(),
+            "--plan".to_owned(),
+            self.plan.display().to_string(),
+            "--hand-back".to_owned(),
+            self.hand_back.display().to_string(),
+        ];
+        if let Some((i, o)) = &self.closing {
+            v.extend([
+                "--closing-in".to_owned(),
+                i.display().to_string(),
+                "--closing-out".to_owned(),
+                o.display().to_string(),
+            ]);
+        }
+        v
+    }
+
+    /// The command with each path in single quotes, a `'` inside written `'\\''` (W2-SI-04).
+    pub fn quoted_text(&self) -> String {
+        let q = |a: &str| format!("'{}'", a.replace('\'', "'\\''"));
+        let mut parts = vec!["mr-sitting".to_owned()];
+        let a = self.args();
+        let mut it = a.iter();
+        while let Some(x) = it.next() {
+            parts.push(if x.starts_with("--") || x == "sit" {
+                x.clone()
+            } else {
+                q(x)
+            });
+        }
+        parts.join(" ")
+    }
+
+    /// The command with each path as `./<file name>`, to run in the exported folder (W2-SI-05).
+    pub fn relative_text(&self) -> String {
+        let name = |p: &Path| {
+            format!(
+                "./{}",
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            )
+        };
+        let mut s = format!(
+            "mr-sitting sit --plan {} --hand-back {}",
+            name(&self.plan),
+            name(&self.hand_back)
+        );
+        if let Some((i, o)) = &self.closing {
+            s.push_str(&format!(
+                " --closing-in {} --closing-out {}",
+                name(i),
+                name(o)
+            ));
+        }
+        s
+    }
+}
+
 /// Which of the two programs mr-gui found on its search path (§W2-6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Found {
@@ -160,23 +225,48 @@ impl CreateModel {
 
     /// The exported plan's `sit` arguments.
     pub fn sit_command(&self) -> Option<SitCommand> {
-        None
+        let e = self.sitting.exported.as_ref()?;
+        Some(SitCommand {
+            plan: e
+                .exported_to
+                .join(format!("refugium-plan-{}.txt", e.plan_id)),
+            hand_back: e
+                .exported_to
+                .join(format!("refugium-handback-{}.txt", e.plan_id)),
+            closing: None,
+        })
     }
 
     /// What the section shows when mr-gui does not spawn a terminal (§W2-6): by platform and
     /// by the programs found. `None` on Linux with both found (the caller spawns).
-    pub fn sitting_start_text(&self, _found: Found) -> Option<StartText> {
-        None
+    pub fn sitting_start_text(&self, found: Found) -> Option<StartText> {
+        let cmd = self.sit_command()?;
+        let (lead, command) = match self.platform() {
+            Platform::Other => (W2_SI_05, cmd.relative_text()),
+            Platform::Linux if !found.mr_sitting => (W2_SI_08, cmd.relative_text()),
+            Platform::Linux if !found.terminal => (W2_SI_04, cmd.quoted_text()),
+            Platform::Linux => return None,
+        };
+        Some(StartText {
+            lines: vec![lead.to_owned()],
+            command: Some(command),
+        })
     }
 
     /// W2-SI-02 with the command: the terminal started.
     pub fn started_text(&self) -> Option<StartText> {
-        None
+        Some(StartText {
+            lines: vec![W2_SI_02.to_owned()],
+            command: Some(self.sit_command()?.quoted_text()),
+        })
     }
 
     /// W2-SI-03 with the command of W2-SI-04: the terminal could not be started.
-    pub fn spawn_failed_text(&self, _os_error: &str) -> Option<StartText> {
-        None
+    pub fn spawn_failed_text(&self, os_error: &str) -> Option<StartText> {
+        Some(StartText {
+            lines: vec![fill(W2_SI_03, &[("<os error>", os_error)])],
+            command: Some(self.sit_command()?.quoted_text()),
+        })
     }
 
     /// "The sitting" (W2-6); `None` while no seed is a sitting seed.
