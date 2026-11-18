@@ -7353,3 +7353,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W2 build
 - Source: design/agent-reports/review-w2-plan-r3.md line 46 (N-1; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
 - Owed: spec W2-14 cites ci.yml L252/L255/L377/L378 at b4cd8744; the file now has them at 254/257/379/380 (the plan says only "four", so no effect).
+
+## mrgui-m9-balance-refresh-flash
+
+- Tier: mr-gui motion, new feature (product request), not a defect
+- Status: open
+- Owning phase: mr-gui new wallet screen build (Horizon grid/wallet spec delta)
+- Source: Brian 2026-11-18 on M9 (refugium-coordinator `coordinator/agent-reports/architect-design-rules-open-points.md`, TOP 5 Q4): "Not now. But file a followup to animate and flash highlight if number changed and flash highlight if number not changed".
+- Owed: after Refresh, animate and flash-highlight each balance whose number changed, and also flash a highlight when the number did not change (so the holder sees Refresh ran). Exact durations, colours and the changed/unchanged distinction are decided in the wallet-screen spec; keyboard-triggered Refresh is instant per the 11-17 ruling unless that spec rules otherwise.
