@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use mr_codec::sitting::{handback, plan};
 use refugium_node::node::{Node, NodeState, Tip};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::keys::KeyField;
@@ -320,6 +321,10 @@ pub(super) struct State {
     pub(super) anchor_refused: Option<u64>,
     /// The plates' states, for the hand-back they were given for (§W2-10).
     pub(super) plates: Plates,
+    /// The first Mint's `height`, `time` and shapes `now` (§W2-11).
+    pub(super) mint_at: Option<(u64, u64, u64)>,
+    /// Root 1's label plate was added (§W2-11).
+    pub(super) label: bool,
 }
 
 /// The plates' states and the hand-back bytes they belong to.
@@ -469,6 +474,118 @@ impl CreateModel {
             });
         }
         out
+    }
+
+    /// The draft's `sitting` object (§W2-15); phase A writes no `hot`.
+    pub(super) fn sitting_value(&self) -> Value {
+        use super::draft::{make_word, seed_value};
+        let path = |p: &Path| Value::String(p.display().to_string());
+        let text = |b: &[u8]| Value::String(String::from_utf8_lossy(b).into_owned());
+        let make: Vec<Value> = self
+            .build_seeds()
+            .into_iter()
+            .filter_map(|s| {
+                let m = self.makes.get(s)?;
+                Some(json!({ "seed": seed_value(s), "make": make_word(m) }))
+            })
+            .collect();
+        let plates: serde_json::Map<String, Value> = self
+            .sitting
+            .plates
+            .states
+            .iter()
+            .map(|(k, v)| (k.clone(), Value::String((*v).to_owned())))
+            .collect();
+        json!({
+            "make": make,
+            "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
+            "exported_to": self.sitting.exported.as_ref().map_or(Value::Null, |e| path(&e.exported_to)),
+            "plan": self.sitting.exported.as_ref().map_or(Value::Null, |e| text(&e.bytes)),
+            "handback": self.sitting.read.as_ref().map_or(Value::Null, |r| text(&r.bytes)),
+            "plates": plates,
+            "mint_at": self.sitting.mint_at.map_or(Value::Null, |(height, time, now)| {
+                json!({ "height": height, "time": time, "now": now })
+            }),
+            "label": self.sitting.label,
+        })
+    }
+
+    /// Restore the draft's `sitting` object (§W2-15) but its `make`, which the loader
+    /// reads; `None` for any T14 outcome. The hand-back's key fields come back with the
+    /// first path result (§W2-9's window).
+    pub(super) fn load_sitting(&mut self, v: &Value) -> Option<()> {
+        let o = v.as_object()?;
+        let text = |k: &str| -> Option<Option<String>> {
+            let x = o.get(k)?;
+            if x.is_null() {
+                Some(None)
+            } else {
+                Some(Some(x.as_str()?.to_owned()))
+            }
+        };
+        self.sitting.folder = text("folder")?.map(PathBuf::from);
+        match (text("exported_to")?, text("plan")?) {
+            (Some(to), Some(plan)) => {
+                let bytes = plan.into_bytes();
+                let plan_id = plan::parse(&bytes).ok()?.plan_id;
+                self.sitting.exported = Some(Exported {
+                    bytes,
+                    plan_id,
+                    exported_to: PathBuf::from(to),
+                });
+            }
+            (None, None) => {}
+            _ => return None,
+        }
+        if let Some(hb) = text("handback")? {
+            let e = self.sitting.exported.as_ref()?;
+            let p = plan::parse(&e.bytes).ok()?;
+            let bytes = hb.into_bytes();
+            let h = handback::parse(&bytes).ok()?;
+            let sitting: Vec<SeedId> = self
+                .build_seeds()
+                .into_iter()
+                .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
+                .collect();
+            let mut notice = vec![W2_HB_05.to_owned()];
+            if h.networked {
+                notice.push(W2_HB_W1.to_owned());
+            }
+            let letters = p
+                .keys
+                .iter()
+                .zip(&h.keys)
+                .zip(&sitting)
+                .filter(|((pk, _), _)| pk.letter.is_none())
+                .map(|((_, hk), s)| (*s, hk.letter))
+                .collect();
+            self.sitting.plates.for_bytes.clone_from(&bytes);
+            self.sitting.read = Some(ReadBack {
+                bytes,
+                notice,
+                letters,
+            });
+        }
+        self.sitting.plates.states.clear();
+        for (k, w) in o.get("plates")?.as_object()? {
+            let state = match w.as_str()? {
+                "code" => "code",
+                "word" => "word",
+                _ => return None,
+            };
+            self.sitting.plates.states.insert(k.clone(), state);
+        }
+        self.sitting.mint_at = match o.get("mint_at")? {
+            Value::Null => None,
+            m => Some((
+                m.get("height")?.as_u64()?,
+                m.get("time")?.as_u64()?,
+                m.get("now")?.as_u64()?,
+            )),
+        };
+        self.sitting.label = o.get("label")?.as_bool()?;
+        self.refresh_handback();
+        Some(())
     }
 
     /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose

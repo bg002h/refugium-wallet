@@ -840,8 +840,9 @@ pub const W2_V_07: &str =
 
 // ---- W2 phase A, step A8: the label texts (§W2-11, §W2-17); A9 uses them.
 /// W2-L-01 (body).
-pub const W2_L_01: &str = "";
+pub const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";
 /// W2-L-02 (warning); `<what differs>` is filled by the caller.
-pub const W2_L_02: &str = "";
+pub const W2_L_02: &str = "Adding the label changed the card, so it was not added: <what differs>. The card stays as it was.";
 /// W2-L-03 (body).
-pub const W2_L_03: &str = "";
+pub const W2_L_03: &str =
+    "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
