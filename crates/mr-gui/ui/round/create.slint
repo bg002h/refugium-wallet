@@ -84,6 +84,12 @@ export struct CrSeedBlock {
     words-title: string,
     words-flip: string,
     words: [string],
+    // W2-2 item 2: the four radios ("How it is made"), item 3's warning, and
+    // item 4's line in place of a brought seed's pills.
+    makes: [CrSeedChoice],
+    warning: string,
+    show-pills: bool,
+    letter-line: string,
 }
 
 // One piece of a seed's make section (S5-6): a text, or a command line with
@@ -164,6 +170,10 @@ export struct CrSeat {
     record-spoken: string,
     record-lead: string,
     record-remedy: string,
+    // W2-8: a sitting seed's seat: the key field is read-only and shows
+    // W2-K-02 until a hand-back is read.
+    key-readonly: bool,
+    key-hint: string,
 }
 
 // One seat's row of "What Mint makes" (D24-E25, P-22): its key record's
@@ -346,6 +356,22 @@ export global CreateBridge {
     // `set-seed-make`: the seed k (from 1) is made the way m (0 to 3, the radios' order).
     callback set-seed-make(int, int);
     in property <[CrSeedBlock]> seed-blocks;
+    // W2-1: which sections show, their headings, the root's, the plates' texts.
+    in property <string> h-letters;
+    in property <string> h-seeds;
+    in property <string> h-make;
+    in property <string> h-root;
+    in property <string> h-plates;
+    in property <string> h-sitting;
+    in property <string> h-keys;
+    in property <bool> show-make;
+    in property <bool> show-root;
+    in property <string> root-line;
+    in property <string> root-hint;
+    in property <bool> show-plates;
+    in property <string> plates-line;
+    in property <string> plates-hint;
+    in property <bool> show-sitting;
     // Build my own's step 4 (S5-1, S5-2, S5-6, S5-7): the four headings, the
     // explanation's texts in order, the make section and the signer line.
     in property <[string]> s5-headings;
@@ -1669,8 +1695,21 @@ component SeedBlock inherits VerticalLayout {
     in-out property <bool> words-open: false;
     spacing: 8px;
     RowTitle { text: root.block.title; }
-    Muted { text: "Letter"; }
+    Muted { text: "How it is made"; }
     PillRow {
+        for c[m] in root.block.makes: Pill {
+            label: c.label;
+            spoken: c.spoken;
+            chosen: c.chosen;
+            enabled: c.enabled && CreateBridge.inputs-enabled;
+            reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+            picked => { CreateBridge.set-seed-make(root.index + 1, m); }
+        }
+    }
+    if root.block.warning != "": SelectableNotice { text: root.block.warning; }
+    Muted { text: "Letter"; }
+    if root.block.letter-line != "": Muted { text: root.block.letter-line; }
+    if root.block.show-pills: PillRow {
         for c in root.block.choices: Pill {
             label: c.label;
             spoken: c.spoken;
@@ -1712,15 +1751,15 @@ component Step3 inherits VerticalLayout {
         // explanation, S5-2), "Your seeds" (the seed blocks, S4-7, S5-5),
         // "Make each seed" (S5-6), then "Each seat's key" (S5-7) with the seat
         // blocks; the key-record text comes after them.
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[0]; }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-letters; }
         if CreateBridge.bmo: VerticalLayout {
             spacing: 8px;
             for e in CreateBridge.explanation: Body { text: e; }
         }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[1]; }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-seeds; }
         for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[2]; }
-        if CreateBridge.bmo: VerticalLayout {
+        if CreateBridge.show-make: SectionTitle { text: CreateBridge.h-make; }
+        if CreateBridge.show-make: VerticalLayout {
             spacing: 12px;
             Body { text: CreateBridge.make-lead; }
             VerticalLayout {
@@ -1736,8 +1775,23 @@ component Step3 inherits VerticalLayout {
                 }
             }
         }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[3]; }
-        if CreateBridge.bmo: Muted { text: CreateBridge.signer-line; }
+        // W2-3, W2-4, W2-5 to W2-7: the root, the plates and the sitting (its
+        // body comes with the export, step A3).
+        if CreateBridge.show-root: SectionTitle { text: CreateBridge.h-root; }
+        if CreateBridge.show-root: VerticalLayout {
+            spacing: 8px;
+            Body { text: CreateBridge.root-line; }
+            Muted { text: CreateBridge.root-hint; }
+        }
+        if CreateBridge.show-plates: SectionTitle { text: CreateBridge.h-plates; }
+        if CreateBridge.show-plates: VerticalLayout {
+            spacing: 8px;
+            Body { text: CreateBridge.plates-line; }
+            Muted { text: CreateBridge.plates-hint; }
+        }
+        if CreateBridge.show-sitting: SectionTitle { text: CreateBridge.h-sitting; }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-keys; }
+        if CreateBridge.signer-line != "": Muted { text: CreateBridge.signer-line; }
         // The key-record text (hint role; P-12).
         if !CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         for seat[i] in CreateBridge.seats: KeySeatBlock {
@@ -1748,12 +1802,13 @@ component Step3 inherits VerticalLayout {
             GuardedField {
                 label: seat.key-label;
                 spoken: seat.key-spoken;
-                enabled: CreateBridge.inputs-enabled;
+                enabled: CreateBridge.inputs-enabled && !seat.key-readonly;
                 multi-line: true;
                 min-height: 96px;
                 text <=> seat.key;
                 edited(t) => { CreateBridge.edit-key(i, t); }
             }
+            if seat.key-hint != "": Muted { text: seat.key-hint; }
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
             if seat.record != "": VerticalLayout {

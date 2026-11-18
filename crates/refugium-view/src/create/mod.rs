@@ -633,6 +633,8 @@ pub struct CreateModel {
     now: u64,
     /// Build my own's seed letters (S4-7).
     letters: menu::seeds::Letters,
+    /// How each seed is made (W2-2 item 2).
+    makes: menu::seeds::Makes,
     /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
     refusal_tip: Option<Tip>,
     /// The open person picker (S4-5).
@@ -760,6 +762,7 @@ impl CreateModel {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs()),
             letters: menu::seeds::Letters::default(),
+            makes: menu::seeds::Makes::default(),
             refusal_tip: None,
             picker: None,
             editor: None,
@@ -815,6 +818,7 @@ impl CreateModel {
                 }
             }
             let seeds = self.build_seeds();
+            self.makes.sync(&seeds);
             self.letters.sync(&seeds);
             self.sync_menu_seats();
             // A change at steps 1 to 3 also clears a refused Mint's result;
@@ -836,6 +840,7 @@ impl CreateModel {
         self.clear_card();
         self.sanitize_picker();
         let seeds = self.build_seeds();
+        self.makes.sync(&seeds);
         self.letters.sync(&seeds);
         self.fall_back();
     }
@@ -1897,6 +1902,9 @@ impl CreateModel {
 
     /// Give a seed a letter no other seed has; whether it changed.
     pub fn set_seed_letter(&mut self, s: menu::seeds::SeedId, l: char) -> bool {
+        if !self.seed_pills_shown(s) || self.seed_letter_refusal(s, l).as_deref() == Some(W2_S_05) {
+            return false;
+        }
         let changed = self.letters.set(s, l);
         if changed {
             self.changed(false);
@@ -1906,6 +1914,9 @@ impl CreateModel {
 
     /// Why `l` is disabled for `s` (S5-4): the letter is another seed's.
     pub fn seed_letter_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
+        if l == 'A' && self.makes.get(s) == Some(menu::seeds::Make::Grown) {
+            return Some(W2_S_05.to_owned());
+        }
         let other = self.letters.other_with(s, l)?;
         Some(format!(
             "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a Refugium never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
@@ -1923,16 +1934,28 @@ impl CreateModel {
         menu::derive::seats(&self.people, &self.plane).seats
     }
 
-    /// Step 4's page parts (S5-1, S5-2); `None` on a preset card.
+    /// Step 4's page parts (W2-1); `None` on a preset card.
     pub fn step4_page(&self) -> Option<menu::seedpage::Step4Page> {
         use menu::seedpage as sp;
         if self.entry != Entry::BuildMyOwn {
             return None;
         }
         let st = menu::derive::seats(&self.people, &self.plane);
+        let mut headings = vec![sp::heading::LETTERS, sp::heading::SEEDS];
+        if self.any_make(|m| m == menu::seeds::Make::Record) {
+            headings.push(sp::heading::MAKE);
+        }
+        if self.any_make(|m| m == menu::seeds::Make::Grown) {
+            headings.push(sp::heading::ROOT);
+        }
+        if self.any_make(menu::seeds::Make::is_sitting) {
+            headings.push(sp::heading::PLATES);
+            headings.push(sp::heading::SITTING);
+        }
+        headings.push(sp::heading::KEYS);
         Some(sp::Step4Page {
             intro: sp::INTRO,
-            headings: sp::HEADINGS.to_vec(),
+            headings,
             explanation: sp::Explanation {
                 paragraphs: sp::PARAGRAPHS,
                 refuges: sp::refuge_lines(&self.people, &self.plane, &st, self.now),
@@ -1941,49 +1964,131 @@ impl CreateModel {
         })
     }
 
-    /// How a seed is made (W2-2 item 2); the stub knows none.
-    pub fn seed_make(&self, _s: menu::seeds::SeedId) -> Option<menu::seeds::Make> {
-        None
+    fn any_make(&self, f: impl Fn(menu::seeds::Make) -> bool) -> bool {
+        self.build_seeds()
+            .into_iter()
+            .filter_map(|s| self.makes.get(s))
+            .any(f)
     }
 
-    /// Choose how a seed is made; whether it changed (the stub changes nothing).
-    pub fn set_seed_make(&mut self, _s: menu::seeds::SeedId, _m: menu::seeds::Make) -> bool {
-        false
+    /// How a seed is made (W2-2 item 2).
+    pub fn seed_make(&self, s: menu::seeds::SeedId) -> Option<menu::seeds::Make> {
+        self.makes.get(s)
     }
 
-    /// A seed's four radios, in their fixed order (W2-2 item 2); the stub has none.
-    pub fn seed_make_choices(&self, _s: menu::seeds::SeedId) -> Vec<MakeChoice> {
-        Vec::new()
+    /// Choose how a seed is made; whether it changed. A seed holding letter A
+    /// does not become a grown seed (STOP-Q1: undecided, see the build report).
+    pub fn set_seed_make(&mut self, s: menu::seeds::SeedId, m: menu::seeds::Make) -> bool {
+        if m == menu::seeds::Make::Grown && self.letters.get(s) == Some('A') {
+            return false;
+        }
+        let changed = self.makes.set(s, m);
+        if changed {
+            self.changed(false);
+        }
+        changed
     }
 
-    /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3); the stub has none.
-    pub fn seed_warning(&self, _s: menu::seeds::SeedId) -> Option<String> {
-        None
+    /// A seed's four radios, in their fixed order (W2-2 item 2).
+    pub fn seed_make_choices(&self, s: menu::seeds::SeedId) -> Vec<MakeChoice> {
+        let cur = self.makes.get(s);
+        menu::seeds::Make::RADIOS
+            .into_iter()
+            .map(|make| MakeChoice {
+                make,
+                label: make.label(),
+                chosen: cur == Some(make),
+            })
+            .collect()
+    }
+
+    /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3).
+    pub fn seed_warning(&self, s: menu::seeds::SeedId) -> Option<String> {
+        (s.kind == menu::seeds::SeedKind::Cosigner
+            && self.makes.get(s) == Some(menu::seeds::Make::Grown))
+        .then(|| w2_s_04(&self.people.title(s.person)))
     }
 
     /// Whether a seed block shows the letter pills: not a brought seed's (W2-2 item 4).
-    pub fn seed_pills_shown(&self, _s: menu::seeds::SeedId) -> bool {
-        true
+    pub fn seed_pills_shown(&self, s: menu::seeds::SeedId) -> bool {
+        self.makes.get(s) != Some(menu::seeds::Make::Existing)
     }
 
-    /// The line in place of a brought seed's pills, W2-S-06 (W2-2 item 4); the stub has none.
-    pub fn seed_letter_line(&self, _s: menu::seeds::SeedId) -> Option<&'static str> {
-        None
+    /// The line in place of a brought seed's pills, W2-S-06 (W2-2 item 4).
+    pub fn seed_letter_line(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
+        (self.makes.get(s) == Some(menu::seeds::Make::Existing)).then_some(W2_S_06)
     }
 
-    /// The letters of the grown seeds, ascending: root 1's mask (W2-3); the stub has none.
+    /// The letters of the grown seeds, ascending: root 1's mask (W2-3).
     pub fn root_mask(&self) -> Vec<char> {
-        Vec::new()
+        let mut v: Vec<char> = self
+            .build_seeds()
+            .into_iter()
+            .filter(|s| self.makes.get(*s) == Some(menu::seeds::Make::Grown))
+            .filter_map(|s| self.letters.get(s))
+            .collect();
+        v.sort_unstable();
+        v
     }
 
-    /// "The root" (W2-3); the stub shows none.
+    /// "The root" (W2-3): shown when a seed is grown.
     pub fn root_section(&self) -> Option<RootSection> {
-        None
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let mask = self.root_mask();
+        if mask.is_empty() {
+            return None;
+        }
+        let creator = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|p| self.people.has(*p, Role::Creator))?;
+        let letters: Vec<String> = mask.iter().map(char::to_string).collect();
+        Some(RootSection {
+            line: w2_r_01(&self.people.title(creator), &letters.join(", ")),
+            hint: W2_R_02.to_owned(),
+        })
     }
 
-    /// "Plates" (W2-4); the stub shows none.
+    /// "Plates" (W2-4): the seed plates the sitting engraves, exactly (W1 §11.1).
     pub fn plates_section(&self) -> Option<PlatesSection> {
-        None
+        use menu::seeds::{Make, SeedKind};
+        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+            return None;
+        }
+        let root = usize::from(self.any_make(|m| m == Make::Grown));
+        let (mut seeds, mut brought) = (0usize, 0usize);
+        for s in self.build_seeds() {
+            match self.makes.get(s) {
+                Some(Make::Draws) => seeds += 1,
+                // The Creator's seed and the emergency key, grown, are the root plate's.
+                Some(Make::Grown) if !matches!(s.kind, SeedKind::Creator | SeedKind::Emergency) => {
+                    seeds += 1;
+                }
+                Some(Make::Existing) => brought += 1,
+                _ => {}
+            }
+        }
+        let mut parts: Vec<String> = Vec::new();
+        if root > 0 {
+            parts.push("1 root plate".to_owned());
+        }
+        if seeds > 0 {
+            parts.push(format!(
+                "{seeds} seed plate{}",
+                if seeds == 1 { "" } else { "s" }
+            ));
+        }
+        if brought > 0 {
+            parts.push(format!("up to {brought} for brought seeds"));
+        }
+        let n = root + seeds + brought;
+        Some(PlatesSection {
+            line: w2_pc_01(&n.to_string(), &parts.join(", ")),
+            hint: w2_pc_02(root > 0),
+        })
     }
 
     /// The "Make each seed" section (S5-6); `None` on a preset card.
@@ -1992,9 +2097,10 @@ impl CreateModel {
         if self.entry != Entry::BuildMyOwn {
             return None;
         }
-        let seeds = self
+        let seeds: Vec<sp::MakeSeed> = self
             .build_seeds()
             .into_iter()
+            .filter(|s| self.makes.get(*s) == Some(menu::seeds::Make::Record))
             .filter_map(|s| {
                 let l = self.letters.get(s)?;
                 Some(sp::MakeSeed {
@@ -2003,6 +2109,9 @@ impl CreateModel {
                 })
             })
             .collect();
+        if seeds.is_empty() {
+            return None;
+        }
         Some(sp::MakeSection {
             lead: sp::LEAD,
             program: sp::program(),
@@ -2012,11 +2121,15 @@ impl CreateModel {
 
     /// The signer line (S5-7), once on the page; `None` on a preset card.
     pub fn signer_line(&self) -> Option<&'static str> {
-        (self.entry == Entry::BuildMyOwn).then_some(menu::seedpage::SIGNER)
+        (self.entry == Entry::BuildMyOwn && self.any_make(|m| m == menu::seeds::Make::Record))
+            .then_some(menu::seedpage::SIGNER)
     }
 
     /// A seed block's word-list disclosure (S5-5); `None` for a seed not on the card.
     pub fn seed_words(&self, s: menu::seeds::SeedId) -> Option<menu::seedpage::SeedWords> {
+        if self.makes.get(s) == Some(menu::seeds::Make::Existing) {
+            return None;
+        }
         let l = self.letters.get(s)?;
         Some(menu::seedpage::SeedWords {
             title: format!("Show letter {l}'s 128 words"),
@@ -2925,6 +3038,10 @@ impl CreateModel {
     /// The holder edited seat `seat`'s key field. Returns whether the seed
     /// rule refused it (§4.6.1).
     pub fn edit_key(&mut self, seat: usize, raw: &str) -> bool {
+        // W2-8: a sitting seed's key field is read-only; the hand-back fills it.
+        if self.seat_is_sitting(seat) {
+            return false;
+        }
         let Some(k) = self.keys.get_mut(seat) else {
             return false;
         };
@@ -2934,6 +3051,16 @@ impl CreateModel {
             self.changed(false);
         }
         refused
+    }
+
+    /// Whether seat `seat`'s seed is a sitting seed (W2-8).
+    fn seat_is_sitting(&self, seat: usize) -> bool {
+        self.entry == Entry::BuildMyOwn
+            && menu::derive::seats(&self.people, &self.plane)
+                .seats
+                .get(seat)
+                .and_then(|sd| self.makes.get(*sd))
+                .is_some_and(menu::seeds::Make::is_sitting)
     }
 
     /// `keys.keys`: one `@<j>=<record>` per seat that has one, in seat order.
@@ -3468,7 +3595,14 @@ impl CreateModel {
                         .unwrap_or_default()
                 };
                 let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
-                let record = if bmo {
+                // W2-8: a sitting seed's seat has no record command and a read-only key.
+                let sitting = bmo
+                    && bmo_seats
+                        .seats
+                        .get(s)
+                        .and_then(|sd| self.makes.get(*sd))
+                        .is_some_and(menu::seeds::Make::is_sitting);
+                let record = if bmo && !sitting {
                     self.seat_letter(s)
                         .map(|l| record_command(s, l, run::NETWORK))
                 } else {
@@ -3499,8 +3633,8 @@ impl CreateModel {
                         .as_ref()
                         .and(self.seat_letter(s))
                         .map(|l| menu::seedpage::RREM.replace("<L>", &l.to_string())),
-                    key_readonly: false,
-                    key_hint: None,
+                    key_readonly: sitting,
+                    key_hint: sitting.then_some(W2_K_02),
                 }
             })
             .collect()

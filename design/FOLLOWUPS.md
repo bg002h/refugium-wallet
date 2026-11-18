@@ -6885,7 +6885,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-05-step4-page
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A1: step 4's page model and screen, W2-1 to W2-4; errata E-W2-2, -3, -4 and -7 applied)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 5; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: step 4's page (§W2-1 to §W2-4), the seed model's `make` and the letter rules; rows `w2_page_*`, `w2_make_defaults`, `w2_cosigner_grown_warns`, `w2_grown_letter_a_disabled`, `w2_letter_defaults_from_b`, `w2_brought_no_pills`, `w2_root_section`, `w2_no_root_when_none_grown`, `w2_plate_count`. Closed by its GREEN commit.

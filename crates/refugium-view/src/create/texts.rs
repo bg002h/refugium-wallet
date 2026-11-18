@@ -712,42 +712,50 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
 ];
 
 // ---- W2 (design/SPEC_w2_mr_gui_sitting.md §W2-17): step 4's sitting page. Each
-// constant is the text of the id in its name, empty until its step's GREEN; a text
-// with `<...>` fills is a function that takes each fill. Phase A step A1 uses these.
+// constant is the text of the id in its name; a text with `<...>` fills is a
+// function that takes each fill. Phase A step A1 uses these.
 
 /// W2-P-01 (body): the text under step 4's title.
-pub const W2_P_01: &str = "";
+pub const W2_P_01: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
 /// W2-P-02 (body): the explanation's closing paragraph.
-pub const W2_P_02: &str = "";
+pub const W2_P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
 /// W2-S-00 (radio): the record route.
-pub const W2_S_00: &str = "";
+pub const W2_S_00: &str = "Made elsewhere: its holder brings its key record";
 /// W2-S-01 (radio): drawn in the sitting.
-pub const W2_S_01: &str = "";
+pub const W2_S_01: &str = "Drawn in the sitting";
 /// W2-S-02 (radio): grown from root 1.
-pub const W2_S_02: &str = "";
+pub const W2_S_02: &str = "Grown from root 1";
 /// W2-S-03 (radio): brought.
-pub const W2_S_03: &str = "";
+pub const W2_S_03: &str = "Brought: its holder types an existing seed in the sitting";
 /// W2-S-04 (warning): a Co-signer seed grown from root 1; `row_title` is `<row title>`.
-pub fn w2_s_04(_row_title: &str) -> String {
-    String::new()
+pub fn w2_s_04(row_title: &str) -> String {
+    "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as <row title>. A co-signer's seed is usually drawn.".replace("<row title>", row_title)
 }
 /// W2-S-05 (description): why a grown seed's pill A is disabled.
-pub const W2_S_05: &str = "";
+pub const W2_S_05: &str = "A is a root's letter: a grown seed takes a letter from B to P.";
 /// W2-S-06 (hint): a brought seed's letter line.
-pub const W2_S_06: &str = "";
+pub const W2_S_06: &str = "Letter: read from the seed in the sitting.";
 /// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
-pub fn w2_r_01(_creator_title: &str, _letters: &str) -> String {
-    String::new()
+pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
+    "Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>."
+        .replace("<Creator's row title>", creator_title)
+        .replace("<letters>", letters)
 }
 /// W2-R-02 (hint): what the root plate is.
-pub const W2_R_02: &str = "";
+pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
 /// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
-pub fn w2_pc_01(_n: &str, _parts: &str) -> String {
-    String::new()
+pub fn w2_pc_01(n: &str, parts: &str) -> String {
+    "Blank plates for the sitting: <n> (<parts>)."
+        .replace("<n>", n)
+        .replace("<parts>", parts)
 }
 /// W2-PC-02 (hint): the public plates; the clause from `; one more` only when the plan has a root.
-pub fn w2_pc_02(_root: bool) -> String {
-    String::new()
+pub fn w2_pc_02(root: bool) -> String {
+    if root {
+        "After Mint, step 6 lists the public plates of each kit; one more, optional, for root 1's label plate, engraved last.".to_owned()
+    } else {
+        "After Mint, step 6 lists the public plates of each kit.".to_owned()
+    }
 }
 /// W2-K-02 (hint): a sitting seed's key field before the hand-back is read.
-pub const W2_K_02: &str = "";
+pub const W2_K_02: &str = "Filled in when the sitting's hand-back is read.";

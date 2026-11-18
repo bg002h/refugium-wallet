@@ -276,6 +276,9 @@ impl CreateModel {
             cards_minted: _,
             preset_kept: _,
             bmo_first_words: _,
+            // W2-15: the draft keeps `makes` at step A8; until then a loaded draft
+            // starts every seed on its default.
+            makes: _,
         } = self;
         let v = json!({
             "schema": SCHEMA,

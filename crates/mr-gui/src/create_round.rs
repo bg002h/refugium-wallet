@@ -1309,6 +1309,20 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_seed_make(move |k, m| {
+        act(&w, &c, |model| {
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| model.build_seeds().get(k).copied());
+            let make = usize::try_from(m)
+                .ok()
+                .and_then(|m| create::menu::seeds::Make::RADIOS.get(m).copied());
+            if let (Some(s), Some(make)) = (seed, make) {
+                model.set_seed_make(s, make);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
@@ -1666,6 +1680,8 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                     .and_then(|b| b.record_remedy.clone())
                     .unwrap_or_default()
                     .into(),
+                key_readonly: block.is_some_and(|b| b.key_readonly),
+                key_hint: block.and_then(|b| b.key_hint).unwrap_or_default().into(),
             }
         })
         .collect()
@@ -1707,6 +1723,23 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                 .into(),
             words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
             words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
+            makes: ModelRc::new(VecModel::from(
+                model
+                    .seed_make_choices(s)
+                    .into_iter()
+                    .map(|c| CrSeedChoice {
+                        letter: SharedString::new(),
+                        label: c.label.into(),
+                        spoken: SharedString::new(),
+                        chosen: c.chosen,
+                        enabled: true,
+                        reason: SharedString::new(),
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            warning: model.seed_warning(s).unwrap_or_default().into(),
+            show_pills: model.seed_pills_shown(s),
+            letter_line: model.seed_letter_line(s).unwrap_or_default().into(),
         })
         .collect()
 }
@@ -1888,6 +1921,28 @@ fn draw(app: &AppWindow, c: &Shared) {
             v.push(e.closing.to_owned());
             v
         })));
+        {
+            use create::menu::seedpage::heading as h;
+            b.set_h_letters(h::LETTERS.into());
+            b.set_h_seeds(h::SEEDS.into());
+            b.set_h_make(h::MAKE.into());
+            b.set_h_root(h::ROOT.into());
+            b.set_h_plates(h::PLATES.into());
+            b.set_h_sitting(h::SITTING.into());
+            b.set_h_keys(h::KEYS.into());
+            let shown = b.get_s5_headings();
+            let has = |x: &str| shown.iter().any(|y| y.as_str() == x);
+            b.set_show_make(has(h::MAKE));
+            b.set_show_root(has(h::ROOT));
+            b.set_show_plates(has(h::PLATES));
+            b.set_show_sitting(has(h::SITTING));
+            let root = m.root_section();
+            b.set_root_line(root.as_ref().map_or("", |r| r.line.as_str()).into());
+            b.set_root_hint(root.as_ref().map_or("", |r| r.hint.as_str()).into());
+            let plates = m.plates_section();
+            b.set_plates_line(plates.as_ref().map_or("", |r| r.line.as_str()).into());
+            b.set_plates_hint(plates.as_ref().map_or("", |r| r.hint.as_str()).into());
+        }
         let make = m.make_section();
         b.set_make_lead(make.as_ref().map_or("", |s| s.lead).into());
         b.set_make_program(make.as_ref().map_or_else(

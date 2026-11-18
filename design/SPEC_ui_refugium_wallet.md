@@ -3409,7 +3409,7 @@ phase and an export phase [B6-I1].
    creator-made for step 4 (its plate code and its export), and its closing run is in
    the creator's closing sitting with the holder present (*default*) [B11-M5].
 3. **Seeds, not seats** (Brian, 2026-10-04 23:22). In step 2 each seat picks a seed,
-   and one seed may fill several seats; path = seat, so each seat gets its own key, and
+   and one seed per (person, role); it fills every seat of that role (E-W2-2); path = seat, so each seat gets its own key, and
    the seat map lists the seed's letter at each. mr's same-seed guardrail applies with
    mr's text: within one threshold, multi or and unit it is refused, in Guided always,
    and in Advanced unless the user takes mr's override (`--same-seed`). A seed is made,
@@ -4320,8 +4320,9 @@ Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md.
 
 This round has no SeedHammer fork, Sitting image or signer transport,
 so the create wizard runs steps 1 to 5 and stops after step 5 with the card minted
-(*pending* MD23-2). Every seed is **made by its holder**, the creator's own included,
-outside Refugium (step 2's existing "by its holder" route): its holder makes it on
+(*pending* MD23-2). Every seed is made by its holder, the creator's own included, in a
+`mr-sitting` session from the plan of step 4, or outside Refugium and brought as a key record
+(design/SPEC_w2_mr_gui_sitting.md) (E-W2-3) (step 2's existing "by its holder" route): its holder makes it on
 their own signer from words or dice they type (the entropy rule: Refugium generates
 nothing, has no "generate" or dice button, and asks for no random value), and brings
 its public **key record**. The online app takes no seed (D13), so `api::create`'s

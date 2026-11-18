@@ -140,7 +140,8 @@ pub fn join_titles(people: &People, plane: &Plane, ids: &[SeedId]) -> String {
 }
 
 /// The letters of the seeds: kept while a seed lasts; a seed with none takes
-/// the first letter, from A, that no other seed has (S4-7 "Letter defaults").
+/// the first letter, from B, that no other seed has (S4-7 "Letter defaults" read
+/// with E-W2-7: A is a root's letter).
 #[derive(Clone, Debug, Default)]
 pub struct Letters {
     pub(in crate::create) held: Vec<(SeedId, char)>,
@@ -159,8 +160,10 @@ impl Letters {
             if self.held.iter().any(|(h, _)| h == s) {
                 continue;
             }
+            // W2-2 item 4 (E-W2-7): the first free letter from B; A is a root's.
             if let Some(l) = LETTERS
                 .into_iter()
+                .skip(1)
                 .find(|l| !self.held.iter().any(|(_, x)| x == l))
             {
                 self.held.push((*s, l));
@@ -214,7 +217,7 @@ impl Make {
     /// The radio choices in their fixed order (W2-S-01, -02, -03, -00).
     pub const RADIOS: [Make; 4] = [Make::Draws, Make::Grown, Make::Existing, Make::Record];
 
-    /// The radio's label (W2-S-01, -02, -03 or -00).
+    /// The radio's label (W2-S-01, -02, -03, -00).
     pub fn label(self) -> &'static str {
         use crate::create::texts as t;
         match self {
@@ -228,5 +231,53 @@ impl Make {
     /// Whether a seed made this way is a sitting seed (every choice but the record route).
     pub fn is_sitting(self) -> bool {
         self != Make::Record
+    }
+
+    /// A new seed's choice (W2-2 item 2, STOP-3): the Creator's seed, the emergency
+    /// key and an Heir seed start grown; a Co-signer seed starts drawn.
+    pub fn default_for(kind: SeedKind) -> Make {
+        match kind {
+            SeedKind::Cosigner => Make::Draws,
+            SeedKind::Creator | SeedKind::Emergency | SeedKind::Heir => Make::Grown,
+        }
+    }
+}
+
+/// Each seed's choice, kept while the seed lasts (S5-3's Identity).
+#[derive(Clone, Debug, Default)]
+pub struct Makes {
+    held: Vec<(SeedId, Make)>,
+}
+
+impl Makes {
+    /// Drop the choices of seeds that went; give each new seed its default.
+    pub fn sync(&mut self, now: &[SeedId]) {
+        let old: Vec<SeedId> = self.held.iter().map(|(s, _)| *s).collect();
+        self.held = self
+            .held
+            .iter()
+            .filter_map(|(s, m)| carry(&old, now, *s).map(|n| (n, *m)))
+            .collect();
+        for s in now {
+            if !self.held.iter().any(|(h, _)| h == s) {
+                self.held.push((*s, Make::default_for(s.kind)));
+            }
+        }
+    }
+
+    /// A seed's choice.
+    pub fn get(&self, s: SeedId) -> Option<Make> {
+        self.held.iter().find(|(h, _)| *h == s).map(|(_, m)| *m)
+    }
+
+    /// Set `s`'s choice; whether it changed.
+    pub fn set(&mut self, s: SeedId, m: Make) -> bool {
+        match self.held.iter_mut().find(|(h, _)| *h == s) {
+            Some((_, x)) if *x != m => {
+                *x = m;
+                true
+            }
+            _ => false,
+        }
     }
 }
