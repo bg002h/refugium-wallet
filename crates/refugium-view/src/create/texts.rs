@@ -819,18 +819,21 @@ pub const W2_S_07: &str = "Letter: <L>, read from the seed in the sitting.";
 
 // ---- W2 phase A, step A7: plates not checked in the sitting (§W2-10, §W2-17).
 /// W2-V-01 (warning).
-pub const W2_V_01: &str = "";
+pub const W2_V_01: &str = "Plate <TITLE> was not checked in the sitting (<the keys it covers>). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit.";
 /// W2-V-02 (body).
-pub const W2_V_02: &str = "";
+pub const W2_V_02: &str = "Plate <TITLE>: checked (verify code).";
 /// W2-V-03 (warning).
-pub const W2_V_03: &str = "";
+pub const W2_V_03: &str = "That is not plate <TITLE>'s verify code. The code is printed by mr-sitting verify when the plate matches.";
 /// W2-V-04 (body).
-pub const W2_V_04: &str = "";
+pub const W2_V_04: &str =
+    "Type exactly: <holder> checked plate <TITLE> at their kit and it matched";
 /// W2-V-04's hint.
-pub const W2_V_04_HINT: &str = "";
+pub const W2_V_04_HINT: &str =
+    "Only for a check that passed: a plate that failed its check stays unchecked.";
 /// W2-V-05 (body).
-pub const W2_V_05: &str = "";
+pub const W2_V_05: &str = "Plate <TITLE>: checked by its holder's word.";
 /// W2-V-06 (warning).
-pub const W2_V_06: &str = "";
+pub const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
 /// W2-V-07 (warning).
-pub const W2_V_07: &str = "";
+pub const W2_V_07: &str =
+    "Plate <TITLE> is not yet checked; <holder> can check it with mr-sitting verify.";

@@ -6925,7 +6925,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-10-verified-no-label
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: owed-to-build (first half closed by GREEN A7: plate warnings, verify code, holder's word, Check this plate; second half at A9)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 10; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: `verified no` (§W2-10), rows `w2_verified_no_warning`, `w2_verify_code`, `w2_holder_word`, `w2_check_plate_spawns`, `w2_receive_warns`; label (§W2-11), row `w2_label_offer`. Closed by its GREEN commit.

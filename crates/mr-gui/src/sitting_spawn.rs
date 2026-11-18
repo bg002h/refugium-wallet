@@ -157,11 +157,25 @@ pub fn shown_after(m: &CreateModel, l: &Launch) -> Option<StartText> {
     }
 }
 
-/// "Check this plate" (§W2-10). RED stub: spawns `sit`.
+/// "Check this plate" (§W2-10): put the plan and hand-back files in the exported folder,
+/// spawn `mr-sitting verify` as §W2-6 spawns `sit`, and what the section then shows (W2-SI-07
+/// in place of W2-SI-02). `None` when there is nothing to check.
 pub fn check_plate(env: &EnvSnapshot, m: &CreateModel, plate: Plate) -> Option<StartText> {
-    let _ = plate;
-    let cmd = m.sit_command()?;
-    shown_after(m, &launch(env, &cmd))
+    let cmd = match m.prepare_check(plate) {
+        Ok(c) => c,
+        Err(text) if text.is_empty() => return None,
+        Err(text) => {
+            return Some(StartText {
+                lines: vec![text],
+                command: None,
+            });
+        }
+    };
+    match launch_args(env, &cmd.args()) {
+        Launch::Started => m.verify_started_text(plate),
+        Launch::EndedEarly(e) | Launch::SpawnError(e) => m.verify_spawn_failed_text(plate, &e),
+        Launch::NotFound(f) => m.verify_start_text(plate, f),
+    }
 }
 
 /// "Copy the command": put the command shown on the clipboard (public text).

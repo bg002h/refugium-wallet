@@ -13,7 +13,8 @@ use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
     ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
     W2_HB_05, W2_HB_06, W2_HB_07, W2_HB_W1, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04,
-    W2_SI_05, W2_SI_08, W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
+    W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT, W2_V_05,
+    W2_V_06, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
@@ -317,6 +318,15 @@ pub(super) struct State {
     pub(super) stale: bool,
     /// The generation whose anchor call gave no result (a refused working file).
     pub(super) anchor_refused: Option<u64>,
+    /// The plates' states, for the hand-back they were given for (§W2-10).
+    pub(super) plates: Plates,
+}
+
+/// The plates' states and the hand-back bytes they belong to.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Plates {
+    pub(super) for_bytes: Vec<u8>,
+    pub(super) states: std::collections::BTreeMap<String, &'static str>,
 }
 
 /// The hand-back's standing against the plan mr-gui would export now (§W2-9).
@@ -328,93 +338,311 @@ enum Verdict {
 }
 
 impl VerifyCommand {
-    /// The arguments after `mr-sitting`.
+    /// The selector arguments: `--root 1` or `--key <L>`.
+    fn selector(&self) -> Vec<String> {
+        match self.plate {
+            Plate::Root => vec!["--root".to_owned(), "1".to_owned()],
+            Plate::Key(l) => vec!["--key".to_owned(), l.to_string()],
+        }
+    }
+
+    /// The arguments after `mr-sitting`: `verify --plan <p> --hand-back <h> <selector>`,
+    /// absolute paths; never `--closing-in` or `--closing-out` (W1 §3.1).
     pub fn args(&self) -> Vec<String> {
-        let _ = (&self.plan, &self.hand_back, self.plate);
-        Vec::new()
+        let mut v = vec![
+            "verify".to_owned(),
+            "--plan".to_owned(),
+            self.plan.display().to_string(),
+            "--hand-back".to_owned(),
+            self.hand_back.display().to_string(),
+        ];
+        v.extend(self.selector());
+        v
     }
 
-    /// The command with each path in single quotes (W2-SI-04, W2-SI-07).
+    /// The command with each path in single quotes, a `'` inside written `'\''` (W2-SI-04, W2-SI-07).
     pub fn quoted_text(&self) -> String {
-        String::new()
+        let q = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+        format!(
+            "mr-sitting verify --plan {} --hand-back {} {}",
+            q(&self.plan),
+            q(&self.hand_back),
+            self.selector().join(" ")
+        )
     }
 
-    /// The command with each path as `./<file name>` (W2-SI-05, W2-SI-08).
+    /// The command with each path as `./<file name>`, to run in the exported folder (W2-SI-05, W2-SI-08).
     pub fn relative_text(&self) -> String {
-        String::new()
+        let name = |p: &Path| {
+            format!(
+                "./{}",
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            )
+        };
+        format!(
+            "mr-sitting verify --plan {} --hand-back {} {}",
+            name(&self.plan),
+            name(&self.hand_back),
+            self.selector().join(" ")
+        )
     }
 }
 
+/// A block of the hand-back that holds a plate (§W2-10).
+struct PlateInfo {
+    plate: Plate,
+    /// The verify code's `block-id`: `root 1`, `key <L>`.
+    block: String,
+    /// The plate's engraved title.
+    title: String,
+    /// `<the keys it covers>`.
+    covers: String,
+    /// The row title of the person whose kit holds the plate.
+    holder: String,
+    /// The verify code's `fp-field`.
+    fp: String,
+}
+
+/// Case, runs of spaces and the ends folded (W1 §3.4's match rule).
+fn fold(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase()
+}
+
 impl CreateModel {
-    /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
-    /// state is not set (RED stub).
-    pub fn plate_warnings(&self) -> Vec<PlateWarning> {
-        if self.sitting.read.is_some() {
-            return vec![PlateWarning {
+    /// The plates whose blocks say `verified no`, root first: a root's plate covers the root
+    /// and its grown keys, so those keys have no warning of their own (§W2-10).
+    fn plate_infos(&self) -> Vec<PlateInfo> {
+        let Some(read) = &self.sitting.read else {
+            return Vec::new();
+        };
+        let Ok(hb) = handback::parse(&read.bytes) else {
+            return Vec::new();
+        };
+        let sitting: Vec<SeedId> = self
+            .build_seeds()
+            .into_iter()
+            .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
+            .collect();
+        let mut out = Vec::new();
+        let root_no = hb.roots.first().filter(|r| !r.verified);
+        if let Some(r) = root_no {
+            let mut covers = vec!["root 1".to_owned()];
+            covers.extend(r.letters.iter().map(|l| format!("key {l}")));
+            let holder = self
+                .people
+                .ids()
+                .into_iter()
+                .find(|p| self.people.has(*p, super::Role::Creator))
+                .map(|p| self.people.title(p))
+                .unwrap_or_default();
+            out.push(PlateInfo {
                 plate: Plate::Root,
-                text: String::new(),
-            }];
+                block: "root 1".to_owned(),
+                title: "KEEP; DO NOT LOAD".to_owned(),
+                covers: covers.join(", "),
+                holder,
+                fp: r
+                    .children
+                    .iter()
+                    .map(|c| c.fingerprint.as_str())
+                    .collect::<Vec<_>>()
+                    .join(","),
+            });
         }
-        Vec::new()
+        for (hk, seed) in hb.keys.iter().zip(&sitting) {
+            let covered = root_no.is_some_and(|r| r.letters.contains(&hk.letter));
+            if hk.verified || covered {
+                continue;
+            }
+            out.push(PlateInfo {
+                plate: Plate::Key(hk.letter),
+                block: format!("key {}", hk.letter),
+                title: format!("SEED {}", hk.letter),
+                covers: format!("key {}", hk.letter),
+                holder: self.people.title(seed.person),
+                fp: hk.fingerprint.clone(),
+            });
+        }
+        out
     }
 
-    /// The states kept for the draft: `root 1` or `key <L>` to `code` or `word` (RED stub).
+    /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
+    /// state is not set, in step 4, step 5 and step 6.
+    pub fn plate_warnings(&self) -> Vec<PlateWarning> {
+        self.plate_infos()
+            .into_iter()
+            .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
+            .map(|i| PlateWarning {
+                plate: i.plate,
+                text: fill(
+                    W2_V_01,
+                    &[("<TITLE>", &i.title), ("<the keys it covers>", &i.covers)],
+                ),
+            })
+            .collect()
+    }
+
+    /// The states kept for the draft: `root 1` or `key <L>` to `code` or `word`.
     pub fn plate_states(&self) -> std::collections::BTreeMap<String, &'static str> {
-        std::collections::BTreeMap::new()
+        self.sitting.plates.states.clone()
     }
 
-    /// Type a verify code (RED stub).
+    /// Type a verify code (§W2-10 action 2): spaces removed and ASCII upper-cased, it must
+    /// equal `XXXX-XXXX` or `XXXXXXXX` of this plate's code.
     pub fn type_verify_code(&mut self, plate: Plate, typed: &str) -> PlateReply {
-        let _ = (plate, typed);
-        PlateReply {
-            accepted: false,
-            text: String::new(),
+        let Some(i) = self.plate_infos().into_iter().find(|i| i.plate == plate) else {
+            return PlateReply {
+                accepted: false,
+                text: String::new(),
+            };
+        };
+        let sha: String = self
+            .sitting
+            .exported
+            .as_ref()
+            .map(|e| {
+                Sha256::digest(&e.bytes)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let code = mr_codec::sitting::verify_code(&sha, &i.block, &i.fp);
+        let typed: String = typed
+            .chars()
+            .filter(|c| *c != ' ')
+            .collect::<String>()
+            .to_ascii_uppercase();
+        if typed == code || typed == code.replace('-', "") {
+            self.sitting.plates.states.insert(i.block, "code");
+            PlateReply {
+                accepted: true,
+                text: fill(W2_V_02, &[("<TITLE>", &i.title)]),
+            }
+        } else {
+            PlateReply {
+                accepted: false,
+                text: fill(W2_V_03, &[("<TITLE>", &i.title)]),
+            }
         }
     }
 
-    /// W2-V-04 for a plate (RED stub).
+    /// W2-V-04 for a plate: the sentence its holder types, and its hint.
     pub fn holder_prompt(&self, plate: Plate) -> Option<HolderPrompt> {
-        let _ = plate;
-        None
+        let i = self.plate_infos().into_iter().find(|i| i.plate == plate)?;
+        Some(HolderPrompt {
+            text: fill(W2_V_04, &[("<holder>", &i.holder), ("<TITLE>", &i.title)]),
+            hint: W2_V_04_HINT,
+        })
     }
 
-    /// Type the holder's sentence (RED stub).
+    /// Type the holder's sentence (§W2-10 action 3).
     pub fn type_holder_word(&mut self, plate: Plate, typed: &str) -> PlateReply {
-        let _ = (plate, typed);
-        PlateReply {
-            accepted: false,
-            text: String::new(),
+        let Some(i) = self.plate_infos().into_iter().find(|i| i.plate == plate) else {
+            return PlateReply {
+                accepted: false,
+                text: String::new(),
+            };
+        };
+        let sentence = fill(W2_V_04, &[("<holder>", &i.holder), ("<TITLE>", &i.title)]);
+        let sentence = sentence.strip_prefix("Type exactly: ").unwrap_or(&sentence);
+        if fold(typed) == fold(sentence) {
+            self.sitting.plates.states.insert(i.block, "word");
+            PlateReply {
+                accepted: true,
+                text: fill(W2_V_05, &[("<TITLE>", &i.title)]),
+            }
+        } else {
+            PlateReply {
+                accepted: false,
+                text: W2_V_06.to_owned(),
+            }
         }
     }
 
-    /// The `verify` command of a plate (RED stub).
+    /// The `verify` command of a plate, in the exported folder.
     pub fn verify_command(&self, plate: Plate) -> Option<VerifyCommand> {
-        let _ = plate;
-        None
+        self.plate_infos().iter().find(|i| i.plate == plate)?;
+        let cmd = self.sit_command()?;
+        Some(VerifyCommand {
+            plan: cmd.plan,
+            hand_back: cmd.hand_back,
+            plate,
+        })
     }
 
-    /// Before a check spawns or shows a command (RED stub).
+    /// Before a check spawns or shows a command (§W2-10 action 1): each of the plan and
+    /// hand-back files that is absent is written with the draft's bytes, create-new; a file
+    /// with other bytes, or a failed write, is W2-X-04 and nothing spawns. An empty `Err`:
+    /// there is nothing to check.
     pub fn prepare_check(&self, plate: Plate) -> Result<VerifyCommand, String> {
-        let _ = plate;
-        Err(String::new())
+        let cmd = self.verify_command(plate).ok_or_else(String::new)?;
+        let (Some(e), Some(r)) = (&self.sitting.exported, &self.sitting.read) else {
+            return Err(String::new());
+        };
+        let folder = e.exported_to.display().to_string();
+        let refuse = |os: String| fill(W2_X_04, &[("<folder>", &folder), ("<os error>", &os)]);
+        for (path, bytes) in [(&cmd.plan, &e.bytes), (&cmd.hand_back, &r.bytes)] {
+            match std::fs::read(path) {
+                Ok(have) if &have == bytes => {}
+                Ok(_) => {
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    return Err(refuse(format!("{name} holds another file")));
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                    let made = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(path)
+                        .and_then(|mut f| std::io::Write::write_all(&mut f, bytes));
+                    if let Err(err) = made {
+                        let _ = std::fs::remove_file(path);
+                        return Err(refuse(err.to_string()));
+                    }
+                }
+                Err(err) => return Err(refuse(err.to_string())),
+            }
+        }
+        Ok(cmd)
     }
 
-    /// What the section shows when `verify` is not spawned (RED stub).
+    /// What the section shows when `verify` is not spawned (§W2-6's forms, `verify`).
     pub fn verify_start_text(&self, plate: Plate, found: Found) -> Option<StartText> {
-        let _ = (plate, found);
-        None
+        let cmd = self.verify_command(plate)?;
+        let (lead, command) = match self.platform() {
+            Platform::Other => (W2_SI_05, cmd.relative_text()),
+            Platform::Linux if !found.mr_sitting => (W2_SI_08, cmd.relative_text()),
+            Platform::Linux if !found.terminal => (W2_SI_04, cmd.quoted_text()),
+            Platform::Linux => return None,
+        };
+        Some(StartText {
+            lines: vec![lead.to_owned()],
+            command: Some(command),
+        })
     }
 
-    /// W2-SI-07 with the command (RED stub).
+    /// W2-SI-07 with the command: the check's terminal started.
     pub fn verify_started_text(&self, plate: Plate) -> Option<StartText> {
-        let _ = plate;
-        None
+        Some(StartText {
+            lines: vec![W2_SI_07.to_owned()],
+            command: Some(self.verify_command(plate)?.quoted_text()),
+        })
     }
 
-    /// The terminal could not be started for a check (RED stub).
+    /// W2-SI-03 with the command: the terminal could not be started for a check.
     pub fn verify_spawn_failed_text(&self, plate: Plate, os_error: &str) -> Option<StartText> {
-        let _ = (plate, os_error);
-        None
+        Some(StartText {
+            lines: vec![fill(W2_SI_03, &[("<os error>", os_error)])],
+            command: Some(self.verify_command(plate)?.quoted_text()),
+        })
     }
 
     /// Set the platform (tests; the app uses [`Platform::current`]).
@@ -612,6 +840,11 @@ impl CreateModel {
                     ("<brought seed title>", &self.seed_title(*b)),
                 ],
             ));
+        }
+        // A hand-back whose bytes differ from the kept one clears every plate's state.
+        if self.sitting.plates.for_bytes != bytes {
+            self.sitting.plates.states.clear();
+            self.sitting.plates.for_bytes.clone_from(&bytes);
         }
         self.sitting.read = Some(ReadBack {
             bytes,
