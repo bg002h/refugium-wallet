@@ -6705,3 +6705,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui combined GUI PR #123 follow-ups
 - Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
 - Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.
+
+## restore-26-27-m1-two-values-no-backticks
+
+- Tier: Restore step 4 seat-check entry, Minor, closed
+- Status: closed by the whole-diff s1 I-1 fold (SEAT_CHECK_MANY also counts "=sc:", so a `--seat-check A --seat-check B` tail gets it)
+- Owning phase: restore-26-27-followups
+- Source: design/agent-reports/fix-review-restore-26-27-r1.md (M-1)
+- Owed: two `--seat-check` values with no backticks in one entry (a printed `mr verify ... --seat-check A --seat-check B` tail) get the FORM refusal, not SEAT_CHECK_MANY. Fails closed. The review's design line: count "--seat-check " (no backtick) occurrences for SEAT_CHECK_MANY.
+
+## restore-26-27-m2-spec-no-intro-sentence
+
+- Tier: Restore spec text, Minor, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: design/agent-reports/fix-review-restore-26-27-r1.md (M-2)
+- Owed: design/SPEC_ui_refugium_wallet.md "On a step page with no intro (Restore, §12.1), 26 px stand under the page title" (D24-E33 (5), near line 3897) is stale now that step 4 has an intro. Suggested wording: "(Restore's steps but step 4, §12.1)". (The kits.rs:3598 -> 3874 anchor in the 5251 row was fixed.)
+
+## restore-26-27-n1-intro-example-set-id
+
+- Tier: Restore step 4 intro, Nit, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: design/agent-reports/fix-review-restore-26-27-r1.md (N-1)
+- Owed: SEAT_CHECK_INTRO's example has an 8-hex set id (`2137a84b:@0=...`) while the kit-note line prints 16. It parses, and the text is ratified.
+
+## restore-26-27-wd-n1-cut-then-strip-wording
+
+- Tier: Restore step 4 seat-check entry, Nit, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s1.md` (N-1)
+- Owed: the mod.rs `seat_check_check` doc and the spec bullet say the cut value is "then" stripped of backticks and a leading `--seat-check `; the cut path goes straight to parse. Only `` `--seat-check --seat-check SC0` `` differs (spec reading accepts; code gives FORM). Fails closed.
+
+## restore-26-27-wd-n2-dead-unwrap-or
+
+- Tier: Restore step 4 seat-check entry, Nit, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s1.md` (N-2)
+- Owed: mod.rs `seat_check_check` `.unwrap_or(after)` is dead (`split` always yields a first item).
+
+## restore-26-27-wd-m1-unquoted-mark-leg
+
+- Tier: Restore step 4 seat-check entry, Minor, unfixed
+- Status: deferred-minor
+- Owning phase: restore-26-27-followups
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s2.md` (M-1)
+- Owed: no test pins the backtick in MARK (`` "`--seat-check " ``): planted as "--seat-check " it passes 29/29, and an unquoted mid-text entry such as `see --seat-check <SC0>` would then be accepted. Missing leg in `restore_seat_check_entries`' refused list: `format!("see --seat-check {SC0}")`.
