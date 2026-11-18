@@ -342,7 +342,7 @@ steps 1 to 4, as today.
 **Current while no path result exists** (plan STOP-P6, Brian 2026-11-18). "Current" reads the seat
 paths from step 3's result for steps 1 and 2 as they are or, when there is none, from the anchor
 call's (§W2-5 "Seat paths"). Any change at steps 1 to 3 that drops the path result drops both results, starts the anchor call,
-and starts step 3's call too when the node is Synced. From the change until the first call for the
+and starts step 3's call too when the node is Synced. From the change, or from reading a hand-back with no path result and no call running (which starts the anchor call), until the first call for the
 inputs as they are comes back (the window; it covers a node not Synced with the anchor call running,
 and a Synced node with step 3's call and the anchor call both running), the hand-back counts as not
 current but W2-HB-06 is not shown: the key fields are empty and Mint is disabled with S4's path wait

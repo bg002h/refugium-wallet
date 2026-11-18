@@ -7273,3 +7273,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W2 build
 - Source: design/agent-reports/review-w2-plan-r1.md line 231 (N-5; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
 - Owed: Plan :132 says mr 5c4f5966 "holds `sitting::handback`" while rw's pin 3815bb4e has no `sitting` module at all, so A2's RED names `mr_codec::sitting` (I-3's fix text uses the real message).
+
+## w2-r2p-m-1
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 32 (M-1; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: Spec :347-349 "When that result arrives the verdict is recomputed" covers only the first result; with a Synced node the second result (step 3's or the anchor's) can differ in principle (L15 shows tip and anchor bytes equal, so low risk). Say "each result".
+
+## w2-r2p-m-2
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 33 (M-2; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: "S4's path wait line" for a Synced node reads "shows once your node is synced (Node: Synced)" (texts.rs:162), self-contradictory; with step 3's gate off path_line returns the gate's reason instead (mod.rs:3312-3317). Name which line shows in the gate-off case.
+
+## w2-r2p-m-3
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 34 (M-3; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: Spec :346 "starts step 3's call too when the node is Synced" omits the gate-off case (no call made, S4-9); the anchor call alone ends the window.
+
+## w2-r2p-n-1
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 35 (N-1; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: Plan "Who builds it" RED sentence (plan :11-16) nests the stub rule and "the tests, the rewrites" in one parenthesis; reads awkwardly.

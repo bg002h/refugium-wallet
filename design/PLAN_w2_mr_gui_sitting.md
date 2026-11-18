@@ -166,7 +166,7 @@ holds 18.1, and B2's RED commit to the first that holds 18.3-18.6, by A2's rules
   L15 uses `RealApi`). The anchor call is its own model call, a `PathCall` at `mr_codec::tip::anchor(Network::Signet)`
   (K28) whose result is kept apart from `path`, dropped on the same generation change and never read by `path_line`;
   the screens run it on a `STACK_BYTES` worker at Export and when "Current" needs the paths. "Current" window
-  (STOP-P6): after a change that drops the path result, until the first call for the inputs as they are comes back (the
+  (STOP-P6): after a change that drops the path result, or at a hand-back read with none, until the first call for the inputs as they are comes back (the
   anchor call with a node not Synced; step 3's call or the anchor call, whichever first, with a Synced node), the
   hand-back counts as not current without W2-HB-06: key fields empty, Mint disabled with S4's path wait line; the
   result recomputes the verdict.
@@ -506,7 +506,7 @@ line), each row exists in the spec or in this plan, and every spec TRACE row is 
 `w2-n-text-roles`, `w2-n-v01-keys-format`, `w2-n-q18-unused`, `w2-m-hot-words-null`,
 `w2-m-hot09-other-answer-row`, `w2-m-export-again-handback-written`, `w2-m-x04-other-bytes-remedy`,
 `w2-m-closing-in-after-reload`, `w2-m-si05-verify-lead`, `w2-r3-m-1`, `w2-r3-m-2`, `w2-r3-m-3`, `w2-r3-m-4`, `w2-r3-m-5`, `w2-r3-n-1`, `w2-r3-n-2`,
-`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build).
+`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build); `w2-r2p-m-1`, `w2-r2p-m-2`, `w2-r2p-m-3`, `w2-r2p-n-1` (review r2 of this plan; owner: the W2 build).
 The FOLLOWUPS file names the "W2 plan" as owner of `w2-r3-*` ("spec text pass before the plan goes GREEN"); the brief
 gives them to the build review, and none is a row here. If the build reaches a case one of them leaves open (for
 example the next export time when a name is taken), it STOPs for the coordinator.
