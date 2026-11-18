@@ -12,7 +12,7 @@ import { NodeBridge, NodeScreen } from "round/node.slint";
 import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
-import { SendScreen } from "round/send.slint";
+import { SendBridge, SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
@@ -377,6 +377,8 @@ export component AppWindow inherits Window {
         }
         // The round's Create (D23-3), with the same status bar.
         if ShellBridge.route == Route.create-setup: create-keys := PageKeys {
+            // SL-E36: Create's save dialog is inside CreateScreen.
+            paging: !CreateBridge.save-open;
             paged(k) => { create-screen.page(k); }
             VerticalLayout {
                 StartFlowHeader {
@@ -457,6 +459,8 @@ export component AppWindow inherits Window {
         }
         // The round's Send (D23-7), with the same status bar.
         if ShellBridge.route == Route.round-send: send-keys := PageKeys {
+            // SL-E36: Send's save dialog is inside SendScreen.
+            paging: !SendBridge.save-open;
             paged(k) => { send-screen.page(k); }
             VerticalLayout {
                 StartFlowHeader { back => { root.switch-profile(); } }

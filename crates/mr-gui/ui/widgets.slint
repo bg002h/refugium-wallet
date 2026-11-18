@@ -343,11 +343,15 @@ export global Paging {
 // of a control scrolled out of view at the next key (window.rs L1305-1309).
 export component PageKeys inherits FocusScope {
     callback paged(PageKey);
+    // False while a modal inside this screen is open (SL-E36): its keys
+    // page nothing under it and leave its focus where it is.
+    in property <bool> paging: true;
     focus-on-tab-navigation: false;
     focus-on-click: false;
     // Before the focused element: no text input here sets `page-height`, so
     // Slint's TextInput moves nothing on these keys yet accepts them.
     capture-key-pressed(e) => {
+        if (!root.paging) { return reject; }
         if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) { return reject; }
         if (e.text == Key.PageUp) { root.paged(PageKey.up); root.focus(); return accept; }
         if (e.text == Key.PageDown) { root.paged(PageKey.down); root.focus(); return accept; }
@@ -355,6 +359,7 @@ export component PageKeys inherits FocusScope {
     }
     // After it: a text input keeps Home and End for its cursor.
     key-pressed(e) => {
+        if (!root.paging) { return reject; }
         if (e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
         if (e.text == Key.Home) { root.paged(PageKey.top); root.focus(); return accept; }
         if (e.text == Key.End) { root.paged(PageKey.bottom); root.focus(); return accept; }
