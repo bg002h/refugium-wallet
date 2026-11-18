@@ -6936,7 +6936,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 11; coordinator agent-reports/architect-w2-spec-r2.md
-- Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`; texts module, row `w2_texts_unique`; the tests of §W2-26. Closed by its GREEN commit.
+- Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`, every schema-2 draft carrying `sitting` and phase A writing no `hot` (plan STOP-P5 (a), STOP-P1 (b)); texts module, row `w2_texts_unique`; the tests of §W2-26, with the four `save_file.rs` tests of the plan's CHANGE A8 line. Closed by its GREEN commit.
 
 ## w2-build-12-phone-wallet
 
@@ -6944,7 +6944,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 12; coordinator agent-reports/architect-w2-spec-r2.md
-- Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`. Closed by its GREEN commit.
+- Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`; at B1 a schema-2 draft with no `hot` loads with the phase-B defaults (plan STOP-P1 (b)). Closed by its GREEN commit.
 
 ## w2-build-13-spend-or-watch
 

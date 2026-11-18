@@ -50,25 +50,25 @@ the attestation of AW 11) and B3 (I8, the closing check before a deposit). A and
 - A test or text the spec does not decide turns up (a name, a wording, an order, an edge case), or a row cannot be
   made to fail for its stated reason.
 - An existing test NOT on the tests-that-change list fails at a GREEN (spec W2-26: never edit it to pass).
-- **Pending rulings from this plan (STOP-P1 to STOP-P5, below).** The steps they touch say so; no other step waits.
+- **Rulings of this plan (STOP-P1 to STOP-P5, below): all five are ruled.** No step waits on one; each section names its source.
 - W1 has not shipped what a step waits on (table "Waits on"): the step stops at its RED commit, never stubs mr's side.
 - A GREEN moves a cited line and `scripts/spec-gate-w2.sh` then fails: not a STOP; re-point nothing in the spec,
   report it (the spec is merged; a spec defect is a STOP).
 
-### STOP-P1: the draft's `hot` object before phase B (undecided; blocks only B1's schema leg)
-Spec W2-15 gives schema 2 a `hot` object "phase B" and says nothing of a schema-2 draft written by a phase-A-only
-build. Options: (a) phase A writes `hot` with its defaults (`on` false, the rest null or false) so the shape is whole
-from the first schema-2 file; (b) phase A omits `hot`, and a loader reads a missing `hot` as those defaults.
-Recommend (a): one shape, no tolerance rule in the loader. A8 builds to (a) only after the ruling; until then
-row `w2_draft_schema2` (phase A part) asserts the phase A keys only and says nothing on `hot`.
+### STOP-P1: the draft's `hot` object before phase B (RULED (b), architect 2026-11-17)
+Spec W2-15 gives schema 2 a `hot` object "phase B". Ruled (b): phase A writes no `hot`; from B1 a draft whose
+`sitting` has no `hot` loads with the phase-B defaults (`on` false, `holder` and `parent` null, `words` 24,
+`plate` true, `declined` false, `closing`, `use` and `account` null), as every other missing draft key loads
+as its default (draft.rs L333-442). Row `w2_draft_schema2` (phase A part) asserts that a phase-A draft has no `hot`.
+Source: `design/agent-reports/architect-w2-plan-stops.md@a72f1b8` L22-53; it replaces the plan's earlier (a).
 
-### STOP-P2: the text under step 4's title and S5-2's closing paragraph when no seed is a sitting seed
+### STOP-P2: the text under step 4's title and S5-2's closing paragraph when no seed is a sitting seed (RULED (a), Brian 2026-11-18)
 W2-1: the title text "reads W2-P-01 in place of Q3", the explanation's closing paragraph reads W2-P-02; and
 "The root", "Phone wallet", "Plates" and "The sitting" are "not shown when no seed is a sitting seed (the step is
 then today's step 4)". Undecided: with every seed W2-S-00, is the title text Q3 (today's) or W2-P-01, and the
-closing paragraph Q1 or W2-P-02? Options: (a) W2-P-01 and W2-P-02 always ("in place of" is unconditional;
-W2-P-02 states what the page now offers); (b) today's Q3 and Q1 when no seed is a sitting seed. Recommend (a).
-Row `w2p_page_texts` carries the case; its all-records leg is held until ruled (the other legs run).
+closing paragraph Q1 or W2-P-02? Ruled (a), Brian 2026-11-18 (`coordinator/status/w2-plan-rulings.md`): W2-P-01 and
+W2-P-02 always, sitting seed or not. Row `w2p_page_texts` asserts both texts with the example's defaults and again
+with every seed W2-S-00; no leg is held.
 
 ### STOP-P3: Export when no folder is chosen and step 3 shows no paths (RULED, Brian 2026-11-18; architect texts)
 Brian: "Warn and proceed, but vet the warnings as words like maybe shouldn't be there". A node that is not Synced no
@@ -78,17 +78,19 @@ proceeds. Refusal 1 is now only "mr gives no seat paths" (W2-X-01, new text), an
 folder picker (option (a), architect). The W2 spec fold (§W2-5, §W2-16, W2-X-01, W2-X-05, K28, row
 `w2_export_refusals`) lands in this plan's fold commit with this coverage map; there is no mr change. Step A3 builds it.
 
-### STOP-P4: who applies the errata E-W2-1 .. E-W2-8 to the shipped spec files
-W2-23 assigns two (E-W2-5 to item 11, E-W2-6 to item 4); W2-25 assigns none of the others. Options: (a) the step
-whose behaviour makes the erratum true applies it, in that step's GREEN commit (table "Errata" below); (b) one docs
-commit at the end of phase A. Recommend (a). The plan is written to (a); if (b) is ruled only the commit moves.
+### STOP-P4: who applies the errata E-W2-1 .. E-W2-8 to the shipped spec files (RULED (a), architect 2026-11-17)
+W2-23 assigns two (E-W2-5 to item 11, E-W2-6 to item 4); W2-25 assigns none of the others. Ruled (a): each erratum
+lands with the step that makes it true, in that step's GREEN commit (table "Errata" below). Source:
+`design/agent-reports/architect-w2-plan-stops.md@a72f1b8` L55-65 (a docs commit at the end of phase A would assert
+E-W2-8 and E-W2-6 before they are true).
 
-### STOP-P5: does a Preset entry draft carry `sitting` at schema 2?
+### STOP-P5: does a Preset entry draft carry `sitting` at schema 2? (RULED (a), architect 2026-11-17)
 W2-15 says the Create draft's schema becomes 2 and `sitting` is "absent only in a draft loaded from schema 1", and
 W2-26 says the Preset entry tests are unchanged. A Preset draft has no step 4 seeds. Options: (a) every schema-2
 draft carries `sitting` with its empty values (`make` empty, the rest null or false); (b) only a Build my own draft
-does. Recommend (a): one shape for every draft, and `sitting` is the sentence's only exception. A8 is written to (a)
-after the ruling; the three `save_file.rs` tests that change (below) are the same either way.
+does. Ruled (a): every schema-2 draft carries `sitting`, a Preset draft included; the loader's schema-1 case is the
+sentence's only exception. Four `save_file.rs` tests change (below), `slp1_draft_fields_accounted` gaining `"sitting"`
+in its one key set. Source: `design/agent-reports/architect-w2-plan-stops.md@a72f1b8` L67-93.
 
 ## Phases and step order
 
@@ -204,7 +206,7 @@ list that the spec's sentence changes, marked "list"):
 | w2_check_plate_spawns | A7: key D | B4: `hot` |
 | w2_receive_warns | A9: W2-V-07 | B3: W2-C-01, W2-C-06 |
 | w2_hot_emergency_parent | B1: the I1 part and `plan::parse` | B2: the request; B3: I8's `--keys` words |
-| w2_draft_schema2 | A8: the phase A keys (see STOP-P1) | B1: the `hot` object |
+| w2_draft_schema2 | A8: the phase A keys, no `hot` (STOP-P1 (b)) | B1: the `hot` object written and restored; a schema-2 draft with no `hot` loads with `on` false, `words` 24, `plate` true |
 | w2_texts_unique | A8: every id of phases D and A | B4: every id (all of §W2-17) |
 | w2_mint_request | A6: no hot fields | (B2 asserts `hot_*` in `w2_hot_request`, not here) |
 
@@ -236,7 +238,7 @@ Rows of A1 (view unless marked):
 | w2_root_section | stub has no root section | letters not ascending, or the non-grown seed's letter listed; Creator's title not used |
 | w2_no_root_when_none_grown | stub shows the section with no grown seed | section shown on `make draws` only |
 | w2_plate_count | stub prints no line | counting the Creator's grown seed (or the emergency key) as a seed plate; counting brought seeds as exact |
-| w2p_page_texts | stub keeps Q3 and Q1 | only the title text changed; the closing paragraph kept (STOP-P2) |
+| w2p_page_texts | stub keeps Q3 and Q1 | only the title text changed; the closing paragraph kept; either text left as Q3 or Q1 when every seed is W2-S-00 (STOP-P2 (a)) |
 | w2p_make_radios | stub shows no radios | order or labels differ from W2-S-01, -02, -03, -00; a choice lost when another seed changes |
 | w2p_show_words | stub shows the words line for a brought seed | "Show letter <L>'s 128 words" shown for a brought seed or missing for a record seed |
 | w2p_signer_line | stub shows the signer line with no record seed | signer line always, or never |
@@ -327,10 +329,10 @@ Rows of A8:
 
 | Row | RED fails because | Wrong implementation it catches |
 |---|---|---|
-| w2_draft_schema2 | base writes `"schema": 1` | schema stays 1; a schema-1 draft refused, or its letters dropped (A); the `sitting` plan or hand-back not restored |
+| w2_draft_schema2 | base writes `"schema": 1` | schema stays 1; a schema-1 draft refused, or its letters dropped (A); the `sitting` plan or hand-back not restored; (B1) a draft with no `hot` refused or loaded with `plate` false or `words` 12 |
 | w2_texts_unique | stub module empty | a text that differs from its cell by a space or case; an id twice |
 | w2p_draft_schema_above_2 | stub loads | schema 3 accepted |
-| `save_file.rs` changes | the base writes `schema` 1 and refuses schema 2 | schema left 1; schema 2 still refused |
+| `save_file.rs` changes | the base writes `schema` 1, writes no `sitting` and refuses schema 2 | schema left 1; schema 2 still refused; `sitting` left out of a Preset draft (STOP-P5 (a)) |
 
 Rows of A9:
 
@@ -390,8 +392,10 @@ list: STOP and report, never edit the test to pass.
   `s5_order_explanation`, `s5_make_commands`, `s5_record_command`, `s5_letter_help`, `s5_role_values`,
   `s5_shared_letter_refused`, `s5p_too_many_seeds`; `crates/mr-gui/tests/create_menu_behaviour.rs`:
   `s5_seeds_page_on_screen`, `s5p_seed_block_on_screen`.
-- Rewritten at A8: `crates/refugium-view/tests/save_file.rs`, the test that pins a written Create draft's
-  `"schema": 1` now reads `"schema": 2`; the implementer names it from the RED run.
+- Rewritten at A8: `crates/refugium-view/tests/save_file.rs`, four tests (the CHANGE line names them; the RED run
+  must show exactly these four fail): `slp1_draft_roundtrip` (pins a written draft's `"schema": 1`),
+  `slp1_draft_schema_refusals` and `slp1_t14_no_create_draft` (each takes schema 2 as the refused future schema), and
+  `slp1_draft_fields_accounted` (its one key set for the Preset and Build my own drafts gains `"sitting"`, STOP-P5 (a)).
 - Class rule at A1 (spec W2-26): every other Build my own test in `crates/refugium-view/tests/` and
   `crates/mr-gui/tests/` that types key records starts from `records_everywhere` (one new helper per suite's
   `support`), and every test whose expected letters, seat map or role values come from S5-4's defaults reads them
@@ -417,7 +421,7 @@ default letter. The records class (the tests that type key records and then meet
 probed before the A1 model exists: the A1 RED run lists it, and the spec's rule decides it.
 
 
-## Errata (spec W2-25): where each is applied (STOP-P4 recommendation (a))
+## Errata (spec W2-25): where each is applied (STOP-P4 ruled (a))
 
 An erratum edits a shipped spec file (named in the spec) in the GREEN commit of the step that makes it true; the
 gate's `GATE:errata-applied` is a reviewer check, not a script check (the gate does not read the other specs).
@@ -523,7 +527,7 @@ EXTEND A6 refugium-view w2_sitting 1 w2_cosigner_grown_warns
 FILTER A7 refugium-view w2_sitting 4 w2_verified_no_warning w2_verify_code w2_holder_word w2p_verified_yes_silent
 FILTER A7 mr-gui w2_sitting_behaviour 2 w2_check_plate_other_file w2_check_plate_spawns
 FILTER A8 refugium-view w2_sitting 3 w2_draft_schema2 w2_texts_unique w2p_draft_schema_above_2
-CHANGE A8 refugium-view save_file 3 slp1_draft_roundtrip slp1_draft_schema_refusals slp1_t14_no_create_draft
+CHANGE A8 refugium-view save_file 4 slp1_draft_roundtrip slp1_draft_schema_refusals slp1_t14_no_create_draft slp1_draft_fields_accounted
 FILTER A9 refugium-view w2_sitting 1 w2_receive_warns
 FILTER A9 mr-gui w2_sitting_behaviour 1 w2_label_offer
 FILTER B1 refugium-view w2_sitting 7 w2_hot_plan_block w2_hot_brought_plan_block w2_hot_offer_list w2_hot_emergency_parent w2p_hot_words w2p_hot_default_no w2p_hot_draft_keys
