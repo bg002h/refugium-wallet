@@ -97,10 +97,21 @@ export component ActionNotice inherits Rectangle {
 
 export component Dot inherits Rectangle {
     in property <color> tone: Theme.ice;
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
-    background: tone;
+    // G13: an X, not a disc, when the holder must act (Brian walk D3b, 2026-11-18:
+    // to a colour-blind holder the amber disc reads as success; UI §5.1: colour
+    // never carries meaning alone).
+    in property <bool> cross: false;
+    width: root.cross ? 10px : 8px;
+    height: root.cross ? 10px : 8px;
+    border-radius: root.cross ? 0px : 4px;
+    background: root.cross ? transparent : root.tone;
+    if root.cross: Icon {
+        d: "M5 5 L19 19 M19 5 L5 19";
+        stroke: root.tone;
+        stroke-width: 2px;
+        width: 10px;
+        height: 10px;
+    }
 }
 
 // A Dot that pulses while work runs (M3, M5): opacity 1 to 0.45 and back, 900 ms
@@ -132,10 +143,10 @@ export component FadeInText inherits Text {
     init => { if (root.shown < 1) { root.shown = 1; } }
 }
 
-// One step of the start screen's entrance (M6): opacity 0 to 1 over 500 ms, strong
-// ease-out, starting `step` x 100 ms after the first. `play` is false only on the
-// first show since launch (the StartScreen decides it in its own init, which runs
-// before its children's). A step reads its start, then goes.
+// One step of the start screen's entrance (M6): opacity 0 to 1 over 750 ms, strong
+// ease-out, starting `step` x 150 ms after the first. `play` is true on launch and on
+// a show a pointer press brought (the StartScreen decides it in its own init, which
+// runs before its children's). A step reads its start, then goes.
 // Opacity only, no transform. Still fallback: shown whole.
 export component EntranceStep inherits VerticalLayout {
     in property <int> step;
@@ -143,7 +154,7 @@ export component EntranceStep inherits VerticalLayout {
     property <bool> go: false;
     property <float> shown: (root.play && Motion.enabled && !root.go) ? 0 : 1;
     opacity: root.shown;
-    animate shown { duration: Motion.entrance; delay: root.step * Motion.stagger; easing: Motion.strong; enabled: Motion.enabled; }
+    animate shown { duration: Motion.arrival; delay: root.step * Motion.stagger; easing: Motion.strong; enabled: Motion.enabled; }
     // Slint animates from the value last read: decide, read the start, then go.
     init => { let _start = root.opacity; root.go = true; }
 }
@@ -385,12 +396,20 @@ export component InputOrigin inherits FocusScope {
 export component IceGround inherits Rectangle {
     in property <length> glow-x: 0.7 * self.width;
     // M7: the glow arrives with the start screen's entrance (M6): opacity 0 to 1
-    // over 500 ms, strong ease-out, on the first show since launch only. A parent's
-    // init runs before its children's, and the StartScreen sets `start-shown`.
-    property <bool> glow-go: false;
-    property <float> glow-shown: (!Motion.start-shown && Motion.enabled && !root.glow-go) ? 0 : 1;
-    animate glow-shown { duration: Motion.entrance; easing: Motion.strong; enabled: Motion.enabled; }
-    init => { let _start = root.glow-shown; root.glow-go = true; }
+    // over 750 ms, strong ease-out, each time `replay()` runs (the shell runs it when
+    // the StartScreen's arrival plays); whole otherwise.
+    property <bool> glow-go: true;
+    property <bool> glow-still: false;
+    property <float> glow-shown: (Motion.enabled && !root.glow-go) ? 0 : 1;
+    animate glow-shown { duration: Motion.arrival; easing: Motion.strong; enabled: Motion.enabled && !root.glow-still; }
+    // Jump to 0 with the animation off, read it, then animate to 1.
+    public function replay() {
+        root.glow-still = true;
+        root.glow-go = false;
+        let _start = root.glow-shown;
+        root.glow-still = false;
+        root.glow-go = true;
+    }
     background: Theme.ground;
     clip: true;
     Rectangle {

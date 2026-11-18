@@ -6855,8 +6855,10 @@ fn round_type_roles() {
                 } else if current_title.as_deref() == Some(t.text.as_str()) {
                     look_is(t, SANS, 600, 14.0, 0.0, Some(C_TEXT))
                 } else {
+                    // A done step's title is ice (R4, Brian walk D8b 2026-11-18).
                     look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT))
                         || look_is(t, SANS, 400, 14.0, 0.0, Some(C_MUTED))
+                        || look_is(t, SANS, 400, 14.0, 0.0, Some(C_ICE))
                 };
                 if !ok {
                     fail(&mut failures, "a rail step", t);

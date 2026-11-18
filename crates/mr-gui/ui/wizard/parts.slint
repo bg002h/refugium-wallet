@@ -227,11 +227,13 @@ export component ModeTab inherits Rectangle {
 component Disc inherits Rectangle {
     in property <string> numeral;
     in property <WizStepState> state;
+    // R4: a done step (the stand-in's state, or the round rails' done status).
+    in property <bool> done: root.state == WizStepState.done;
     width: 36px;
     height: 36px;
     border-radius: 18px;
     background: root.state == WizStepState.current ? Theme.frost
-        : root.state == WizStepState.done ? Theme.surface-done : transparent;
+        : root.done ? Theme.surface-done : transparent;
     border-width: root.state == WizStepState.current ? 0px : 1px;
     border-color: root.state == WizStepState.locked ? Theme.control-edge : Theme.ice;
     accessible-role: none;
@@ -255,6 +257,7 @@ component RailBody inherits HorizontalLayout {
     Disc {
         numeral: root.item.numeral;
         state: root.item.state;
+        done: root.item.state == WizStepState.done || root.item.status == WizRailStatus.done;
         y: (parent.height - self.height) / 2;
     }
     Text {
@@ -262,7 +265,12 @@ component RailBody inherits HorizontalLayout {
         vertical-alignment: center;
         font-size: Theme.body-min;
         font-weight: root.item.state == WizStepState.current ? 600 : 400;
-        color: root.item.state == WizStepState.locked ? Theme.text-muted : Theme.text;
+        // R4: a done step's title is ice (Brian walk D8b, 2026-11-18: "the text next to
+        // the disc should change"); the current step keeps its weight and colour.
+        color: root.item.state == WizStepState.locked ? Theme.text-muted
+            : root.item.state != WizStepState.current
+                && (root.item.state == WizStepState.done || root.item.status == WizRailStatus.done) ? Theme.ice
+            : Theme.text;
         accessible-role: none;
     }
     if root.item.state == WizStepState.done || root.item.status == WizRailStatus.done: Icon {

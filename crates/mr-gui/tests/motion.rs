@@ -709,60 +709,92 @@ fn start_app() -> AppWindow {
     app
 }
 
-/// M6: once after launch, Brand with "START" (step 1) then the four buttons
-/// (steps 2-5), 100 ms apart, 500 ms each, 900 ms in all; opacity only.
+/// M6: on launch and on every return to Start by a pointer press, Brand with
+/// "START" (step 1) then the four buttons (steps 2-5), 150 ms apart, 750 ms
+/// each, 1350 ms in all; opacity only (Brian walk D7b, 2026-11-18: 50 % longer).
 fn assert_start_entrance(app: &AppWindow) {
     let at0 = start_steps(app.window());
     assert_eq!(at0.len(), 5, "five entrance steps: {at0:?}");
     assert!(at0.iter().all(|o| *o < 0.1), "at 0 ms {at0:?}");
-    // Each step, 50 ms after its own stagger offset (100 ms x its index).
+    // Each step, 75 ms after its own stagger offset (150 ms x its index).
     for k in 0..5 {
-        ms(if k == 0 { 50 } else { 100 });
+        ms(if k == 0 { 75 } else { 150 });
         let now = start_steps(app.window());
         assert!(
             now[k] > 0.0 && now[k] < 1.0,
             "step {} at {} ms: {now:?}",
             k + 1,
-            100 * k + 50
+            150 * k + 75
         );
         assert!(
             now[..k].iter().all(|o| *o > 0.0),
             "earlier steps have begun: {now:?}"
         );
     }
-    // Now at 450 ms; the last step began at 400 ms and is not whole at 800 ms.
-    ms(800 - 450);
+    // Now at 675 ms; the last step began at 600 ms and is not whole at 1200 ms
+    // (80 % of its 750 ms, as the first build's row read it at 80 % of 500 ms).
+    ms(1200 - 675);
     let near_end = start_steps(app.window());
     assert!(
         (near_end[4] - 1.0).abs() >= 0.001,
-        "last step already whole at 800 ms {near_end:?}"
+        "last step already whole at 1200 ms {near_end:?}"
     );
-    ms(900 - 800);
+    ms(1350 - 1200);
     let end = start_steps(app.window());
     assert!(
         end.iter().all(|o| (o - 1.0).abs() < 0.01),
-        "at 900 ms {end:?}"
+        "at 1350 ms {end:?}"
     );
 }
 
 #[test]
-fn m6_start_screen_steps_fade_in_100ms_apart_and_are_whole_by_900ms() {
+fn m6_start_screen_steps_fade_in_150ms_apart_and_are_whole_by_1350ms() {
     let app = start_app();
     assert_start_entrance(&app);
 }
 
 #[test]
-fn m6_start_screen_shown_again_is_whole_at_once() {
+fn m6_m7_return_to_start_by_a_pointer_press_plays_the_arrival_again() {
     let app = start_app();
     assert_start_entrance(&app);
     let shell = app.global::<ShellBridge>();
-    shell.invoke_navigate(Route::Node);
+    // `navigate` is Rust's (bridge.slint:50): set the route itself.
+    shell.set_route(Route::Node);
+    assert_eq!(shell.get_route(), Route::Node);
     ms(50);
-    shell.invoke_navigate(Route::Start);
+    origin(&app, true);
+    shell.set_route(Route::Start);
+    // Read the steps first: that builds the start screen (its init replays the glow).
+    let _ = start_steps(app.window());
+    assert!(glow_opacity(&app) < 0.1, "glow at 0 ms {}", glow_opacity(&app));
+    assert_start_entrance(&app);
+    assert!(
+        (glow_opacity(&app) - 1.0).abs() < 0.01,
+        "glow at 1350 ms {}",
+        glow_opacity(&app)
+    );
+}
+
+#[test]
+fn m6_m7_return_to_start_by_a_key_is_whole_at_once() {
+    let app = start_app();
+    assert_start_entrance(&app);
+    let shell = app.global::<ShellBridge>();
+    // `navigate` is Rust's (bridge.slint:50): set the route itself.
+    shell.set_route(Route::Node);
+    assert_eq!(shell.get_route(), Route::Node);
+    ms(50);
+    origin(&app, false);
+    shell.set_route(Route::Start);
     let again = start_steps(app.window());
     assert!(
         again.iter().all(|o| (o - 1.0).abs() < 0.01),
         "second show {again:?}"
+    );
+    assert!(
+        (glow_opacity(&app) - 1.0).abs() < 0.01,
+        "glow {}",
+        glow_opacity(&app)
     );
     ms(10);
     let later = start_steps(app.window());
@@ -1035,38 +1067,64 @@ fn status_dot(app: &AppWindow) -> Rgba {
     let dots: Vec<_> = boxes(app.window())
         .into_iter()
         .filter(|b| {
-            b.within("PulseDot") && (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.3 - 8.0).abs() < 0.6
+            b.within("PulseDot")
+                && ((b.rect.2 - 8.0).abs() < 0.6 || (b.rect.2 - 10.0).abs() < 0.6)
+                && (b.rect.2 - b.rect.3).abs() < 0.6
         })
         .collect();
     assert!(!dots.is_empty(), "no status dot");
     rgba(dots[0].background)
 }
 
+/// G13 (Brian walk D3b, 2026-11-18): when the holder must act the status mark
+/// is an amber X, never a disc; ice and dim states keep the disc.
+const STATUS_X: &str = "M5 5 L19 19 M19 5 L5 19";
+
+fn status_x(app: &AppWindow) -> Vec<common::PathItem> {
+    common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.within("PulseDot"))
+        .collect()
+}
+
 #[test]
 fn g13_status_dot_tone_follows_the_node_state() {
     let app = start_app();
     let node = app.global::<NodeBridge>();
-    // Ice: fine. Amber: the holder must act. Dim control edge: not connected.
-    let table: &[(&str, Rgba)] = &[
+    // Ice disc: fine. Dim control-edge disc: not connected.
+    let discs: &[(&str, Rgba)] = &[
         ("Synced", ICE),
         ("Syncing", ICE),
-        ("Node not reachable", AMBER),
-        ("Node too old", AMBER),
-        ("Wrong network", AMBER),
-        ("Tip old", AMBER),
-        ("Wallets disabled", AMBER),
-        ("Pruned", AMBER),
-        ("Node error", AMBER),
         ("Not connected", CONTROL_EDGE),
     ];
-    for &(name, tone) in table {
+    for &(name, tone) in discs {
         node.set_state_name(name.into());
         ms(1);
+        assert!(near(status_dot(&app), tone), "{name}: {:?}", status_dot(&app));
+        assert!(status_x(&app).is_empty(), "{name}: an X {:?}", status_x(&app));
+    }
+    // Amber X, no disc: the holder must act.
+    for name in [
+        "Node not reachable",
+        "Node too old",
+        "Wrong network",
+        "Tip old",
+        "Wallets disabled",
+        "Pruned",
+        "Node error",
+    ] {
+        node.set_state_name(name.into());
+        ms(1);
+        let x = status_x(&app);
+        assert_eq!(x.len(), 1, "{name}: one X {x:?}");
+        assert_eq!(x[0].commands, STATUS_X, "{name}");
+        assert!(near(rgba(x[0].stroke), AMBER), "{name}: {:?}", rgba(x[0].stroke));
         assert!(
-            near(status_dot(&app), tone),
-            "{name}: {:?}",
-            status_dot(&app)
+            (x[0].rect.2 - 10.0).abs() < 0.6 && (x[0].rect.3 - 10.0).abs() < 0.6,
+            "{name}: 10 by 10 {:?}",
+            x[0].rect
         );
+        assert_eq!(status_dot(&app)[3], 0, "{name}: no disc under the X");
     }
 }
 
@@ -1077,7 +1135,7 @@ fn origin(app: &AppWindow, pointer: bool) {
 }
 
 /// M7: the page glow (a 1400 by 1000 rectangle) fades in with the start
-/// screen's entrance, 500 ms, once.
+/// screen's entrance, 750 ms.
 fn glow_opacity(app: &AppWindow) -> f32 {
     opacities(app.window())
         .into_iter()
@@ -1091,24 +1149,16 @@ fn glow_opacity(app: &AppWindow) -> f32 {
 }
 
 #[test]
-fn m7_page_glow_fades_in_over_500ms_on_the_first_show_only() {
+fn m7_page_glow_fades_in_over_750ms_on_launch() {
     let app = start_app();
     assert!(glow_opacity(&app) < 0.1, "at 0 ms {}", glow_opacity(&app));
-    ms(100);
+    ms(500);
     let mid = glow_opacity(&app);
-    assert!(mid > 0.0 && mid < 1.0, "at 100 ms {mid}");
-    ms(450);
+    assert!(mid > 0.0 && mid < 1.0, "at 500 ms {mid}");
+    ms(300);
     assert!(
         (glow_opacity(&app) - 1.0).abs() < 0.01,
-        "at 550 ms {}",
-        glow_opacity(&app)
-    );
-    let shell = app.global::<ShellBridge>();
-    shell.set_route(Route::Node);
-    shell.set_route(Route::Start);
-    assert!(
-        (glow_opacity(&app) - 1.0).abs() < 0.01,
-        "second show {}",
+        "at 800 ms {}",
         glow_opacity(&app)
     );
 }
@@ -1176,7 +1226,8 @@ fn node_with_details() -> AppWindow {
     app.global::<ShellBridge>().set_route(Route::Node);
     app.global::<NodeBridge>()
         .set_challenge("The signet challenge".into());
-    ms(1);
+    // After the launch arrival (M6, M7), so only the reveal arrives.
+    ms(1400);
     app
 }
 
@@ -1187,12 +1238,13 @@ fn click(app: &AppWindow, label: &str) {
 }
 
 #[test]
-fn m8_show_details_reveal_fades_in_180ms_by_pointer_hide_and_key_are_instant() {
+fn m8_show_details_reveal_fades_in_380ms_by_pointer_hide_and_key_are_instant() {
     let app = node_with_details();
     origin(&app, true);
-    let shown = arrivals(app.window(), || click(&app, "Show details"), 40, 200);
+    // Brian walk D5a (2026-11-18): 380 ms. Still arriving at 300 ms, whole by 400 ms.
+    let shown = arrivals(app.window(), || click(&app, "Show details"), 300, 400);
     assert_eq!(shown.len(), 1, "the revealed part arrives: {shown:?}");
-    assert!(shown[0].2 > 0.0 && shown[0].2 < 1.0, "at 40 ms {shown:?}");
+    assert!(shown[0].2 > 0.0 && shown[0].2 < 1.0, "at 300 ms {shown:?}");
     // Hide: at once.
     click(&app, "Hide details");
     assert!(

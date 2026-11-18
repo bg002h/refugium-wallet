@@ -896,7 +896,7 @@ component Step1 inherits VerticalLayout {
             toggled => { CreateBridge.toggle-details("step1"); }
         }
         if CreateBridge.step1-details-open: ArriveIn {
-            length: Motion.state-change;
+            length: Motion.reveal;
             VerticalLayout {
                 spacing: 8px;
                 for l in CreateBridge.step1-details: Muted { text: l; }
@@ -1812,7 +1812,7 @@ component Step3 inherits VerticalLayout {
                 open: CreateBridge.step3-details-open;
                 toggled => { CreateBridge.toggle-details("step3"); }
             }
-            if CreateBridge.step3-details-open: ArriveIn { length: Motion.state-change; MrPanel { view: CreateBridge.path-panel; } }
+            if CreateBridge.step3-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.path-panel; } }
         }
         if !NodeBridge.synced: NodeOpener { }
         OtherCards { }
@@ -2043,7 +2043,7 @@ component MintedSection inherits VerticalLayout {
         toggled => { CreateBridge.toggle-details("minted"); }
     }
     if CreateBridge.minted-details-open: ArriveIn {
-        length: Motion.state-change;
+        length: Motion.reveal;
         VerticalLayout {
             spacing: 10px;
             MrPanel { view: CreateBridge.minted-panel; }
@@ -2097,7 +2097,7 @@ component Step4 inherits VerticalLayout {
                 open: CreateBridge.result-details-open;
                 toggled => { CreateBridge.toggle-details("result"); }
             }
-            if CreateBridge.result-details-open: ArriveIn { length: Motion.state-change; MrPanel { view: CreateBridge.shown-panel; } }
+            if CreateBridge.result-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.shown-panel; } }
         }
         // A re-Mint refused below a kept card [D24-E2]: its own lead,
         // failure lines, reason and "Show details" (R-5).
@@ -2117,7 +2117,7 @@ component Step4 inherits VerticalLayout {
                 open: CreateBridge.refused-details-open;
                 toggled => { CreateBridge.toggle-details("refused"); }
             }
-            if CreateBridge.refused-details-open: ArriveIn { length: Motion.state-change; MrPanel { view: CreateBridge.refused-panel; } }
+            if CreateBridge.refused-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.refused-panel; } }
         }
     }
 }
@@ -2273,7 +2273,7 @@ component KitCardView inherits Rectangle {
             color: Theme.text;
             font-size: Theme.body-size;
         }
-        if !root.kit.plain && root.kit.notes-open: ArriveIn { length: Motion.state-change; create-kit-notes := SelectableText { text: root.kit.notes; } }
+        if !root.kit.plain && root.kit.notes-open: ArriveIn { length: Motion.reveal; create-kit-notes := SelectableText { text: root.kit.notes; } }
         // A kit that does not read so: its lines, verbatim, one block.
         if root.kit.plain: create-plain-kit := SelectableText { text: root.kit.notes; }
         if root.kit.plain && root.kit.can-save: HorizontalLayout {
@@ -2351,14 +2351,14 @@ component Step5 inherits VerticalLayout {
             hide-label: "Hide the closing checklist";
             toggled => { CreateBridge.toggle-details("checklist"); }
         }
-        if CreateBridge.checklist-open && CreateBridge.checklist-text != "": ArriveIn { length: Motion.state-change; create-checklist := SelectableText { text: CreateBridge.checklist-text; } }
+        if CreateBridge.checklist-open && CreateBridge.checklist-text != "": ArriveIn { length: Motion.reveal; create-checklist := SelectableText { text: CreateBridge.checklist-text; } }
         if CreateBridge.has-other-lines: DetailsButton {
             open: CreateBridge.other-lines-open;
             show-label: "Show mr's other plate lines";
             hide-label: "Hide mr's other plate lines";
             toggled => { CreateBridge.toggle-details("other"); }
         }
-        if CreateBridge.has-other-lines && CreateBridge.other-lines-open: ArriveIn { length: Motion.state-change; create-other-lines := SelectableText { text: CreateBridge.other-lines-text; } }
+        if CreateBridge.has-other-lines && CreateBridge.other-lines-open: ArriveIn { length: Motion.reveal; create-other-lines := SelectableText { text: CreateBridge.other-lines-text; } }
         Muted { text: CreateBridge.end-note; }
         if CreateBridge.closing-line != "": Text {
             text: CreateBridge.closing-line;

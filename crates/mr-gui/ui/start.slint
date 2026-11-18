@@ -12,11 +12,18 @@ export component StartScreen inherits Rectangle {
     // T8, under the button, while the start screen shows it (SL-5).
     in property <string> open-refusal;
     callback connect-node();
+    // M7: the arrival plays; the shell replays the page glow.
+    callback arrived();
 
-    // M6: the entrance plays on the first show since launch only. A parent's init
-    // runs before its children's, so the steps see `fresh` already decided.
+    // M6: the arrival plays on launch and on every show a pointer press brought; a
+    // show a key brought is whole at once (M16). A parent's init runs before its
+    // children's, so the steps see `fresh` already decided.
     property <bool> fresh: true;
-    init => { root.fresh = !Motion.start-shown; Motion.start-shown = true; }
+    init => {
+        root.fresh = !Motion.start-shown || Motion.pointer-input;
+        Motion.start-shown = true;
+        if (root.fresh) { root.arrived(); }
+    }
 
     Flickable {
         content-height: col.preferred-height;

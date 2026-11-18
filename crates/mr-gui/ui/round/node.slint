@@ -216,9 +216,9 @@ component ShowDetails inherits VerticalLayout {
             clicked => { NodeBridge.details-open = !NodeBridge.details-open; }
         }
     }
-    // M8: the revealed line arrives over 180 ms, by a pointer press; hiding is instant.
+    // M8: the revealed line arrives over 380 ms, by a pointer press; hiding is instant.
     if NodeBridge.details-open: ArriveIn {
-        length: Motion.state-change;
+        length: Motion.reveal;
         node-challenge := SelectableText {
             text: NodeBridge.challenge;
             font-family: Theme.body;
