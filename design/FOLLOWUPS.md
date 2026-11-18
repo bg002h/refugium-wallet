@@ -6713,3 +6713,91 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Build my own wording review
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-16 (RS C9, coordinator agent-reports/recon-setup-workflow-secret-entry.md C9)
 - Owed: older(65535)'s duration reads "about 409 days" (S4), "about 13 months" (DN) and "about 15 months" (IDEA); one block-time convention for every text. No W2 text shows it.
+
+## w2-m-export-next-time
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (I1 export)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-2); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-6 "the next export time is taken" is undecided (+1 s, or the clock read again, which a fixed test clock returns unchanged). Write "the export time plus 1 s, repeated until the name is free" and a row.
+
+## w2-m-stale-handback-kept
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (Mint and staleness)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-3); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-9 does not say whether a stale hand-back is kept (and fills the key fields again when an undo makes the plan current) or discarded; "Current" implies kept. Say so, with a row (change, undo: fields filled again, plate states kept).
+
+## w2-m-emergency-person-rule-sites
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W1 small-fix (§W2-23 item 16)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-4, N-4); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-23 item 16 names only ST-PP-05; the same "person is its root's" rule is in W1 §8.4 L494, §10 L598, §11.2 step 3 and §14.4 L829-830, and W1 needs a stated rule to recognise `<root person>-emergency`. List every site in the W1 small-fix; its test row name may stay with the W1 plan.
+
+## w2-m-handback-hot-letter
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B (hand-back read)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-5); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-7 item 4: a hand-edited I2 whose `hot <X>` is not the plan's `hot <L>` (or, for `hot ?`, the hot parent's read letter) is not in W2-HB-04's list; `create` cross-checks the fingerprint, so it fails closed later. Add it to W2-HB-04's list with a row.
+
+## w2-m-phase-d-gate-scripts
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase D
+- Source: design/agent-reports/review-w2-spec-r1.md (M-6); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-14 misses the gate scripts that run `--features sitting` or `sitting-feature-check.sh` (scripts/plan-w14s4-gate.sh L118-245, xr-create-entry-fix-gate.sh L270-280, xr-send-change-fix-gate.sh L203-215, w14s4-spec-gate.sh L27, L405) and the ci.yml L251 comment; "its README row" does not exist at b4cd8744. Phase D's plan lists each by grep.
+
+## w2-m-terminal-reap
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (spawn)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-7); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-6: after the 2-second watch mr-gui "waits no longer" but must still reap the terminal process (a thread that waits and drops the status), else one zombie per spawn. Say so, with a row.
+
+## w2-m-fast-refusal-text
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase A (spawn)
+- Source: design/agent-reports/review-w2-spec-r1.md (M-8); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-6: a `sit` refused at once (exit 2, window held) with Enter pressed inside 2 s shows W2-SI-03 "The terminal could not be started (exit status 2)"; the command is shown and it fails closed, but the text misnames the cause. Word it for the wording review.
+
+## w2-m-phone-wallet-heading-row
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B
+- Source: design/agent-reports/review-w2-spec-r1.md (M-9); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-23 item 12: row w2_page_parts (phase A) has no `Phone wallet` heading; phase B adds the section (§W2-1 item 4), so item 12 says the row gains it.
+
+## w2-n-text-roles
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: Build my own wording review
+- Source: design/agent-reports/review-w2-spec-r1.md (N-1); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: §W2-17 lists roles "body, hint, warning, field label", but the table also uses `radio` and `description`. Name them.
+
+## w2-n-v01-keys-format
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: W2 phase A (texts)
+- Source: design/agent-reports/review-w2-spec-r1.md (N-2); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: W2-V-01's `<the keys it covers>` format (`root 1, key B, key D`) is given only by row w2_verified_no_warning; put it in the table cell.
+
+## w2-n-q18-unused
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: W2 spec, next fold
+- Source: design/agent-reports/review-w2-spec-r1.md (N-3); coordinator agent-reports/architect-w2-spec-r1.md
+- Owed: quote Q18 is cited by no sentence (Q17 is, by E-W2-10). Drop Q18 or cite it in E-W2-10.
