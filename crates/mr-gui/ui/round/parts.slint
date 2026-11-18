@@ -5,8 +5,8 @@
 // (refugium-view's `field_guard` and `mr_panel`; src/round_fields.rs and
 // src/worker.rs): these components only show it and forward the user's
 // actions through `RoundBridge`.
-import { Theme } from "../theme.slint";
-import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel } from "../widgets.slint";
+import { Motion, Theme } from "../theme.slint";
+import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel, PulseDot } from "../widgets.slint";
 
 // What Rust's guard decided for one edit. Fails closed: the default (no
 // guard installed) refuses and clears (FOLLOWUPS
@@ -274,9 +274,11 @@ export component Pill inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 9px;
+    // M2: hover 120 ms ease-out. Still fallback: instant.
+    property <float> hovered: touch.has-hover && root.enabled ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
     background: root.chosen ? Theme.frost
-        : touch.has-hover && root.enabled ? Theme.button-hover
-        : root.framed ? Theme.panel : transparent;
+        : Theme.button-hover.mix(root.framed ? Theme.panel : Theme.button-hover.transparentize(1), root.hovered);
     border-width: root.framed && !root.chosen ? 1px : 0px;
     border-color: Theme.control-edge;
     accessible-role: tab;
@@ -301,6 +303,7 @@ export component Pill inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -438,12 +441,18 @@ export component GuardedField inherits VerticalLayout {
 // The line shown while an mr call runs; there is no Cancel (UI §4.1.1).
 export component MrWorking inherits HorizontalLayout {
     alignment: start;
-    if RoundBridge.mr-running > 0: Text {
-        text: RoundBridge.working-text;
-        font-family: Theme.body;
-        font-size: Theme.body-size;
-        color: Theme.text;
-        wrap: word-wrap;
+    // M5: a small `ice` dot pulses beside the working text while mr runs; the text
+    // itself stays still (E8). The dot is a picture: no new words.
+    if RoundBridge.mr-running > 0: HorizontalLayout {
+        spacing: 8px;
+        PulseDot { running: true; y: (parent.height - self.height) / 2; }
+        Text {
+            text: RoundBridge.working-text;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
     }
 }
 

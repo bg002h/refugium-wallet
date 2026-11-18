@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Motion, Theme } from "../theme.slint";
 
 // A modal over the screen: nothing below it takes a press or a key (SL-E36). Its user gives the
 // default button the focus when it shows (`init`), the end of Tab's way round (`focus-first`,
@@ -6,7 +6,14 @@ import { Theme } from "../theme.slint";
 // and Shift+Tab before the first land on the two sentinels, which hand the focus to the other
 // end, so the keyboard never reaches the screen under the modal.
 export component Modal inherits Rectangle {
-    background: #050B17E0;
+    // M16: a dialog a pointer press opened fades in over 440 ms, strong ease-out
+    // (scrim alpha 0 to E0, box opacity 0 to 1); one the keyboard opened, and any
+    // close, are at once (E6). Still fallback: at once.
+    property <bool> shown: !Motion.pointer-input || !Motion.enabled;
+    background: root.shown ? #050B17E0 : #050B1700;
+    animate background { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }
+    // Slint animates from the value last read: read both starts, then show.
+    init => { let _scrim = self.background; let _box = dialog.opacity; if (!root.shown) { root.shown = true; } }
     // Esc.
     callback cancel();
     // Tab left the last control: the first control takes the focus.
@@ -15,6 +22,12 @@ export component Modal inherits Rectangle {
     callback focus-last();
     TouchArea { }
     start-trap := FocusScope {
+        // The dialogs sit beside `IceGround`, not in it (shell.slint): a key here clears the
+        // pointer flag as `InputOrigin` does, and goes on to the control (keyboard = instant).
+        capture-key-pressed(e) => {
+            Motion.pointer-input = false;
+            reject
+        }
         key-pressed(e) => {
             if (e.text == Key.Escape) {
                 root.cancel();
@@ -35,7 +48,9 @@ export component Modal inherits Rectangle {
             padding-right: 16px;
             VerticalLayout {
                 alignment: center;
-                Rectangle {
+                dialog := Rectangle {
+                    opacity: root.shown ? 1 : 0;
+                    animate opacity { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }
                     preferred-width: 720px;
                     max-width: 720px;
                     border-radius: 14px;
