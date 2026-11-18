@@ -62,6 +62,14 @@ pub fn receive_descriptor(descs: &[WatchDescriptor]) -> Option<&WatchDescriptor>
         .find(|w| !w.change && w.label.starts_with(MEMBER_00_PREFIX))
 }
 
+/// W2-10 "Receive": the warnings above the address of a Receive read of `card` (its
+/// strings), from the saved minted Create items of the open file `body` that hold the
+/// same card, in file order.
+pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -> Vec<String> {
+    let _ = (body, card);
+    Vec::new()
+}
+
 /// A Receive read, started.
 #[derive(Debug)]
 pub struct ReceiveCall {

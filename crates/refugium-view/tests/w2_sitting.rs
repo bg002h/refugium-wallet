@@ -2105,3 +2105,89 @@ fn w2_texts_unique() {
         assert!(n == 1, "{id}: defined {n} times");
     }
 }
+
+// ---- A9: Receive's plate warnings (§W2-10 "Receive") -------------------------------
+
+const W2_V_07: &str =
+    "Plate <TITLE> is not yet checked; <holder> can check it with mr-sitting verify.";
+
+/// A saved minted Create item of an open file: the card's text and the Create draft.
+fn minted_item(card: &[String], draft: Vec<u8>) -> refugium_view::saveload::format::Item {
+    use refugium_view::saveload::format::{Item, KIND_CARD_TEXT, KIND_CREATE_DRAFT, Record};
+    Item {
+        id: [7; 16],
+        kind: 3,
+        saved_at: 0,
+        records: vec![
+            Record {
+                kind: KIND_CARD_TEXT,
+                tier: 2,
+                data: card.join("\n").into_bytes(),
+            },
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: draft,
+            },
+        ],
+    }
+}
+
+#[test]
+fn w2_receive_warns() {
+    use refugium_view::balance::receive_warnings;
+    use refugium_view::saveload::format::Body;
+    let card: Vec<String> = vec!["mk1 first string".into(), "mk1 second string".into()];
+    let other: Vec<String> = vec!["mk1 another set's string".into()];
+    // Key D's plate is `verified no`; the root's is checked.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _b, hb) = exported(&mut ex);
+    let text = handback_with(|h| {
+        h.roots[0].verified = true;
+        h.keys[2].verified = false;
+    });
+    std::fs::write(&hb, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let d_w = W2_V_07
+        .replace("<TITLE>", "SEED D")
+        .replace("<holder>", "Carol");
+    let body = Body {
+        items: vec![minted_item(&card, ex.m.to_draft())],
+    };
+    assert_eq!(receive_warnings(&body, &card), [d_w.clone()]);
+    assert!(
+        receive_warnings(&body, &other).is_empty(),
+        "a card of another set"
+    );
+    // An item that is not a finished setup is no minted item.
+    let mut draft_only = body.clone();
+    draft_only.items[0].kind = 1;
+    assert!(receive_warnings(&draft_only, &card).is_empty());
+    // Another item of the file with another card adds nothing; one of this card adds its own.
+    let (verified, _d) = {
+        let mut v = example_at(EXPORT_T);
+        let (d, _b, hb) = exported(&mut v);
+        std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+        assert_eq!(v.m.read_handback(None), ReadOutcome::Read);
+        (v, d)
+    };
+    let mut two = body.clone();
+    two.items.push(minted_item(&other, verified.m.to_draft()));
+    assert_eq!(receive_warnings(&two, &card), [d_w.clone()]);
+    // Checked by its code, the plate no longer warns (the saved state).
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    let fp = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap().keys[2]
+        .fingerprint
+        .clone();
+    let code = verify_code(&sha, "key D", &fp).replace('-', "");
+    assert!(ex.m.type_verify_code(Plate::Key('D'), &code).accepted);
+    let checked = Body {
+        items: vec![minted_item(&card, ex.m.to_draft())],
+    };
+    assert!(receive_warnings(&checked, &card).is_empty());
+    // Every plate checked in the sitting: nothing.
+    let silent = Body {
+        items: vec![minted_item(&card, verified.m.to_draft())],
+    };
+    assert!(receive_warnings(&silent, &card).is_empty());
+}

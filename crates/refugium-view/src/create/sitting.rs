@@ -1419,6 +1419,82 @@ impl CreateModel {
     }
 }
 
+// ---- A9: Receive's plate warnings and the root label plate (§W2-10, §W2-11) --------
+
+/// The action that opens the label plate offer (§W2-11).
+pub const LABEL_OFFER_ACTION: &str = "Add root 1's label plate";
+/// T24's confirm action (§W2-11 item 1).
+pub const LABEL_ADD_ACTION: &str = "Add the label plate";
+/// T24's cancel action (§W2-11 item 1).
+pub const LABEL_CANCEL_ACTION: &str = "Cancel";
+
+/// The label plate offer on steps 5 and 6: W2-L-01 and its action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LabelOffer {
+    /// W2-L-01.
+    pub body: &'static str,
+    /// [`LABEL_OFFER_ACTION`].
+    pub action: &'static str,
+}
+
+/// T24's warning with its two actions (§W2-11 item 1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LabelConfirm {
+    /// mr's text (`t24_label_warning(1)`).
+    pub warning: String,
+    /// [`LABEL_ADD_ACTION`].
+    pub add: &'static str,
+    /// [`LABEL_CANCEL_ACTION`].
+    pub cancel: &'static str,
+}
+
+/// What "Add the label plate" gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LabelOutcome {
+    /// No offer was open (no card, no root block, or the label already added).
+    NotOffered,
+    /// The second run's kits replaced the first's (W2-L-03).
+    Added,
+    /// The run was refused or changed the card: its text (W2-L-02 or the refusal).
+    Refused(String),
+}
+
+impl CreateModel {
+    /// The label plate offer (§W2-11): a card is Minted, the hand-back has a `root`
+    /// block and the label is not added.
+    pub fn label_offer(&self) -> Option<LabelOffer> {
+        None
+    }
+
+    /// T24's warning with "Add the label plate" and "Cancel" (§W2-11 item 1).
+    pub fn label_confirm(&self) -> Option<LabelConfirm> {
+        None
+    }
+
+    /// "Add the label plate" (§W2-11 items 2 to 4): the request again at the first Mint's
+    /// tip and clock with `root_label_set_id`.
+    pub fn add_label_plate(&mut self, api: &dyn CreateApi) -> LabelOutcome {
+        let _ = api;
+        LabelOutcome::NotOffered
+    }
+
+    /// W2-L-03 while root 1's label plate is added (step 6 shows it).
+    pub fn label_added_text(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// W2-L-02 after a run that changed the card; it goes with the next run.
+    pub fn label_refusal(&self) -> Option<String> {
+        None
+    }
+
+    /// The warnings Receive shows for this draft's plates still `verified no` (W2-V-07),
+    /// one per plate, in step 4's order.
+    pub fn receive_plate_warnings(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

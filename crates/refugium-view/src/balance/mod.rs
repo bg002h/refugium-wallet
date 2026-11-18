@@ -24,7 +24,7 @@ pub use amount::{UNIT, sats, sbtc};
 pub use read::{MemberRow, ReadCall, ReadDone, run_read};
 pub use receive::{
     AddressApi, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
-    receive_descriptor, run_receive,
+    receive_descriptor, receive_warnings, run_receive,
 };
 pub use texts::*;
 

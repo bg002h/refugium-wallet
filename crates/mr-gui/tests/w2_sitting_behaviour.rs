@@ -18,7 +18,7 @@ use mr_gui::sitting_spawn::{self, EnvSnapshot, Launch};
 use refugium_node::node::{Network, Node};
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::{Band, RefugeId};
-use refugium_view::create::sitting::{ExportOutcome, Found, Platform, SitCommand};
+use refugium_view::create::sitting::{ExportOutcome, Found, LabelOutcome, Platform, SitCommand};
 use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
 
 const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
@@ -604,4 +604,154 @@ fn w2_check_plate_spawns() {
     assert_eq!(argv[0], "verify");
     assert_eq!(argv.last().map(String::as_str), Some("C"));
     assert!(!argv.iter().any(|a| a.starts_with("--closing")));
+}
+
+// ---- The root label plate (phase A, step A9; §W2-11) ----------------------------------
+
+const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";
+const W2_L_02_CARD1: &str = "Adding the label changed the card, so it was not added: card string 1 differs. The card stays as it was.";
+const W2_L_03: &str =
+    "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
+
+/// The real `api::create`, recording what each call asked.
+#[derive(Default)]
+struct Spy {
+    seen: Mutex<Vec<(bool, Option<u32>, Option<u32>)>>,
+}
+
+impl CreateApi for Spy {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.seen
+            .lock()
+            .unwrap()
+            .push((req.root_label_set_id, req.height, req.time));
+        refugium_view::create::RealApi.create(req, network, io)
+    }
+}
+
+/// An api that answers like the real one but changes the card's first string.
+struct Changing(Spy);
+
+impl CreateApi for Changing {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut o = self.0.create(req, network, io);
+        if let Ok((_, Some(card))) = &mut o.result {
+            card.strings[0].push('x');
+        }
+        o
+    }
+}
+
+/// The example exported, its hand-back read and a card Minted by the real api.
+fn minted_model(api: &dyn CreateApi) -> (CreateModel, TempDir) {
+    let (mut m, dir) = exported_model(Platform::Linux);
+    let hb = m.sit_command().unwrap().hand_back;
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(
+        m.read_handback(None),
+        refugium_view::create::sitting::ReadOutcome::Read
+    );
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    let (mut node, sc) = synced_pair();
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), api)).unwrap();
+    assert!(m.minted().is_some(), "a card");
+    (m, dir)
+}
+
+/// Every kit card's notes, in order.
+fn kit_notes(m: &CreateModel) -> Vec<String> {
+    (0..).map_while(|i| m.kit_save_text(i)).collect()
+}
+
+#[test]
+fn w2_label_offer() {
+    let spy = Spy::default();
+    let (mut m, _dir) = minted_model(&spy);
+    let first = spy.seen.lock().unwrap().clone();
+    assert_eq!(first.len(), 1);
+    assert!(!first[0].0, "the Mint asks no label");
+    // The offer, then T24's warning with its two actions; neither runs a request.
+    let offer = m.label_offer().expect("the offer");
+    assert_eq!(offer.action, "Add root 1's label plate");
+    assert_eq!(offer.body, W2_L_01);
+    let confirm = m.label_confirm().expect("T24's warning");
+    assert_eq!(confirm.warning, mr_codec::error::t24_label_warning(1));
+    assert_eq!(confirm.add, "Add the label plate");
+    assert_eq!(confirm.cancel, "Cancel");
+    assert_eq!(
+        spy.seen.lock().unwrap().len(),
+        1,
+        "Cancel and the warning run nothing"
+    );
+    // A reload through the draft and the replay, then a new clock: the run still uses the
+    // first Mint's tip and clock, so the card is the same.
+    let card = m.minted().unwrap().clone();
+    let draft = m.to_draft();
+    let replay = m.mint_replay().unwrap();
+    let kit_notes_text = m.save_text().unwrap();
+    let before = kit_notes(&m);
+    let call = CreateModel::replay_call(&draft, &replay).unwrap();
+    let done = big(|| refugium_view::create::run_replay(call, &spy));
+    let mut m2 = CreateModel::new()
+        .replayed(
+            &draft,
+            &replay,
+            done,
+            &card.strings.join("\n"),
+            &card.digest,
+            &kit_notes_text,
+        )
+        .expect("the reloaded item");
+    m2.set_now(1_790_999_999);
+    assert!(m2.label_offer().is_some(), "the offer after the reload");
+    let n = spy.seen.lock().unwrap().len();
+    assert_eq!(big(|| m2.add_label_plate(&spy)), LabelOutcome::Added);
+    let seen = spy.seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), n + 1);
+    let last = seen.last().unwrap();
+    assert!(last.0, "root_label_set_id");
+    assert_eq!(
+        last.1,
+        u32::try_from(card.tip.blocks).ok(),
+        "the first Mint's height"
+    );
+    assert_eq!(last.2, u32::try_from(card.tip.mediantime).ok(), "its time");
+    let after = m2.minted().unwrap();
+    assert_eq!(after.set_id, card.set_id, "the same set id");
+    assert_eq!(after.strings, card.strings, "the same card");
+    assert_eq!(m2.label_added_text(), Some(W2_L_03));
+    assert!(m2.label_offer().is_none(), "added: no offer");
+    assert_ne!(kit_notes(&m2), before, "step 6's kits are the second run's");
+    // The label run in the first model, with the same result.
+    assert_eq!(big(|| m.add_label_plate(&spy)), LabelOutcome::Added);
+    assert_eq!(kit_notes(&m), kit_notes(&m2));
+    // A changed card is refused: W2-L-02, the card and its kits stay, nothing else changes.
+    let (mut m3, _d3) = minted_model(&spy);
+    let kept = kit_notes(&m3);
+    let changing = Changing(Spy::default());
+    assert_eq!(
+        big(|| m3.add_label_plate(&changing)),
+        LabelOutcome::Refused(W2_L_02_CARD1.to_owned())
+    );
+    assert_eq!(m3.label_refusal().as_deref(), Some(W2_L_02_CARD1));
+    assert_eq!(kit_notes(&m3), kept);
+    assert!(m3.label_offer().is_some(), "the offer stays");
+    assert_eq!(m3.label_added_text(), None);
+    // No card, no offer.
+    let (m4, _d4) = exported_model(Platform::Linux);
+    assert!(m4.label_offer().is_none() && m4.label_confirm().is_none());
 }
