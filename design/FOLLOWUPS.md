@@ -7501,3 +7501,25 @@ line reads "pending" until the owning thread files the primary entry.
   - Minor-2. A UI wait shorter than the hold on something other than the save is not detected (it was not before either: only waits >500 ms on the save were). Not a loss of the named guard.
   - Nit-1. Stale pre-fix folders (`target/tmp/save_load_behaviour/<name>`) stay in target; harmless.
   - Nit-2. `root_is_one_folder_per_test` compares only that two thread names give different paths; it does not exercise nextest's naming, which I checked above by directory listing.
+
+## w2-d-a1-s1-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-d-a1-s1.md` (Opus 5.5 s1)
+- Owed:
+  - M-D1 (D): `crates/mr-gui/tests/monkey.rs:1683` still prints, in its "monkey does NOT cover" line, "the Sitting
+  - M-D2 (D, brief's grading): `w2_sitting_deleted` (`w2_sitting.rs:45-58`) runs `git ls-files`, so it fails in any tree
+  - M-D3 (D): `scripts/plan-w14s4-gate.sh:118,152,186,241,243` still builds `--features sitting` and reads
+  - M-G (pre-existing, not in this diff: `scripts/plan-w2-gate.sh:108-115`, plan commit b641a38): the D4 check fails
+  - M-A1 (A1): `set_seed_letter`'s `!self.seed_pills_shown(s)` guard (`mod.rs:1905`; a brought seed's letter cannot
+  - M-A2 (A1): `edit_key` (`mod.rs:3040-3044`) returns `false` for a sitting seat. Its contract is "whether the seed
+  - M-A3 (A1): the four "How it is made" choices are `Pill`s in a `PillRow` (`create.slint:1699-1707`), so they are
+  - N-1 (A1): a brought seed's block shows the muted "Letter" label and then "Letter: read from the seed in the
+  - N-2 (A1): E-W2-2 as applied (`SPEC_ui_refugium_wallet.md:3412`) leaves "In step 2 each seat picks a seed, and one
+  - N-3 (A1): after E-W2-3 (`SPEC_ui_refugium_wallet.md:4323-4327`), the paragraph still goes on "its holder makes it
+  - N-4 (pre-existing): `w14s4-plan-r3-i1-code-docs` carries two `Status:` lines (owed-to-build and closed).
+  - N-5 (A1): "How it is made" is a `.slint` literal (`create.slint:1698`), not a `texts.rs` constant. It is not a
+  - Reword `w14s4-rw-doc-baseline` clause 'documented with `--features sitting`' (s1 D4 grading)
+  - Retarget `w14s4-r3-m3-slint-paste` and `w14s4-p3-pasted-cr` off the Sitting build to mr-gui save_dialog.slint:139 (s1 D4 grading)
