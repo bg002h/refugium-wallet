@@ -6936,7 +6936,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 11; coordinator agent-reports/architect-w2-spec-r2.md
-- Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`; texts module, row `w2_texts_unique`; the tests of §W2-26. Closed by its GREEN commit.
+- Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`, every schema-2 draft carrying `sitting` and phase A writing no `hot` (plan STOP-P5 (a), STOP-P1 (b)); texts module, row `w2_texts_unique`; the tests of §W2-26, with the four `save_file.rs` tests of the plan's CHANGE A8 line. Closed by its GREEN commit.
 
 ## w2-build-12-phone-wallet
 
@@ -6944,7 +6944,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 12; coordinator agent-reports/architect-w2-spec-r2.md
-- Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`. Closed by its GREEN commit.
+- Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`; at B1 a schema-2 draft with no `hot` loads with the phase-B defaults (plan STOP-P1 (b)). Closed by its GREEN commit.
 
 ## w2-build-13-spend-or-watch
 
@@ -7185,6 +7185,174 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: restore-26-27-followups
 - Source: refugium-coordinator `coordinator/agent-reports/whole-diff-restore-26-27-s2.md` (M-1)
 - Owed: no test pins the backtick in MARK (`` "`--seat-check " ``): planted as "--seat-check " it passes 29/29, and an unquoted mid-text entry such as `see --seat-check <SC0>` would then be accepted. Missing leg in `restore_seat_check_entries`' refused list: `format!("see --seat-check {SC0}")`.
+
+## w2-r1p-m-1
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 218 (M-1; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [fold 19241b0] After an export with no Synced node, a later Synced step-3 call with no paths (`PathLine::Other`: mr's tip check refuses, or a lock value mr refuses) leaves no plan to compare, so the hand-back goes stale and W2-HB-06 says "The plan changed ... run a new sitting" though the plan did not change; fails closed (Mint waits); needs two unusual conditions (unsynced export, then a refused Synced call).
+
+## w2-r1p-m-2
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 219 (M-2; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Between A1's and A8's GREEN the draft is still schema 1 with no `sitting`, so a holder testing milestone M1 (plan :32-37) who saves and reloads gets every seed W2-S-00; the M1 note to Brian should say step 4's choices are saved from A8.
+
+## w2-r1p-m-3
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 220 (M-3; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] `plan-w2-gate.sh built` defaults STEPS to every step, so it FAILs at D5 and A10 (later rows absent); the plan prints no per-phase `built` command with its STEPS value (fails closed).
+
+## w2-r1p-m-4
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 221 (M-4; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Gate D4 check (`plan-w2-gate.sh` :108-116) skips any `w14s4-*` entry whose block holds "mr " (case-insensitive), so a Sitting-only entry mentioning mr passes unchecked, while plan :221 says every such entry is checked.
+
+## w2-r1p-m-5
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 222 (M-5; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Gate header :9-10 and plan :26-27 say `built` checks "no file outside this repository"; the code checks only `^docs/manual` (the other half is vacuous for a git diff).
+
+## w2-r1p-m-6
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 223 (M-6; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: [pre-existing/b641a38] Plan :99 prints the RED run as `cargo nextest run --locked ... --no-fail-fast -j 8` with a literal `...`; not runnable as printed (the row command at :182 is).
+
+## w2-r1p-n-1
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 227 (N-1; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: Plan :502 "`develop .#xvfb`" lacks `nix --extra-experimental-features 'nix-command flakes'` (CI-only job).
+
+## w2-r1p-n-2
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 228 (N-2; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: Legs table lists L14 before L13 (:378-379).
+
+## w2-r1p-n-3
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 229 (N-3; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: L13's "Decisive expected output" holds "(ST-HOT-02 may change it)"; the decisive value is `hot_child "B:12"`.
+
+## w2-r1p-n-4
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 230 (N-4; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: The full-gate list omits the regtest job's `test-regtest` clippy and the two "No ... enables test-regtest" checks (ci.yml:469-473); covered only by "green CI on the head".
+
+## w2-r1p-n-5
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r1.md line 231 (N-5; review r1 of the W2 plan at cfdba7c; not fixed in the plan)
+- Owed: Plan :132 says mr 5c4f5966 "holds `sitting::handback`" while rw's pin 3815bb4e has no `sitting` module at all, so A2's RED names `mr_codec::sitting` (I-3's fix text uses the real message).
+
+## w2-r2p-m-1
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 32 (M-1; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: Spec :347-349 "When that result arrives the verdict is recomputed" covers only the first result; with a Synced node the second result (step 3's or the anchor's) can differ in principle (L15 shows tip and anchor bytes equal, so low risk). Say "each result".
+
+## w2-r2p-m-2
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 33 (M-2; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: "S4's path wait line" for a Synced node reads "shows once your node is synced (Node: Synced)" (texts.rs:162), self-contradictory; with step 3's gate off path_line returns the gate's reason instead (mod.rs:3312-3317). Name which line shows in the gate-off case.
+
+## w2-r2p-m-3
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 34 (M-3; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: Spec :346 "starts step 3's call too when the node is Synced" omits the gate-off case (no call made, S4-9); the anchor call alone ends the window.
+
+## w2-r2p-n-1
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r2.md line 35 (N-1; review r2 of the W2 plan fold eb08375; not fixed in the plan)
+- Owed: Plan "Who builds it" RED sentence (plan :11-16) nests the stub rule and "the tests, the rewrites" in one parenthesis; reads awkwardly.
+
+## w2-r3p-m-1
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 41 (M-1; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L406 (L14): "change a name that alters the plan (a person's role)" reads as a rename; a rename keeps the plan bytes (spec W2-9), so the leg would see no new file. Say "change a person's role (this alters the plan)".
+
+## w2-r3p-m-2
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 42 (M-2; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L409 (L16): the read with no path result opens the window (spec W2-9); the leg does not say the test delivers the anchor result before it asserts "key fields filled".
+
+## w2-r3p-m-3
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 43 (M-3; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: coverage tags `GATE:changed-tests` and `GATE:trace-file`: plan-w2-gate.sh has no check for the changed-tests TSV, and the TRACE row check runs only when `TRACE` is set; the tags promise more than the script checks.
+
+## w2-r3p-m-4
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 44 (M-4; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L143-153, L155-159: no command is printed for finding "the first mr master commit that holds" `plan`, `closing`, `verify_code`; the implementer picks one (e.g. `git log -S`); it fails closed (the A2 RED/GREEN rows).
+
+## w2-r3p-m-5
+
+- Tier: W2 build plan, Minor
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 45 (M-5; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: plan L245-247: the prose "`git grep` ... finds nothing outside `design/`" also matches `scripts/plan-w2-gate.sh:106` (its own pattern literal); the gate's own grep is restricted to `crates` and `Cargo.toml`, so it is fine; widen the sentence ("under `crates` and `Cargo.toml`").
+
+## w2-r3p-n-1
+
+- Tier: W2 build plan, Nit
+- Status: deferred-minor
+- Owning phase: W2 build
+- Source: design/agent-reports/review-w2-plan-r3.md line 46 (N-1; review r3 FINAL of the W2 plan at 23c56ed; not fixed in the plan)
+- Owed: spec W2-14 cites ci.yml L252/L255/L377/L378 at b4cd8744; the file now has them at 254/257/379/380 (the plan says only "four", so no effect).
 
 ## mrgui-m9-balance-refresh-flash
 
