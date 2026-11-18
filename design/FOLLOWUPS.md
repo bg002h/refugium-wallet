@@ -7401,3 +7401,75 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: next rw mr-gui PR
 - Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
 - Owed: Under heavy box load two save_load_behaviour rows fail and pass alone: `slp1_gui_save_off_ui_thread` ('the field waited 563 ms on the save', build gate of rw 9461603, 2026-11-17) and `co_save_then_open` ('the reader opens the file: Missing', mutation-gate baseline on rw c853df1, 2026-11-18); each passed 3/3 alone. A timing assertion or a missing wait under load.
+
+## rw127-wd-s1-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR; product point for Brian
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: M1: `send/texts.rs:19` EVERYTHING_LABEL "Send everything from this epoch" with S-2 (a) (`send/mod.rs:286-293`, one From item per member): two members of one refuge and epoch both holding confirmed funds give two From items with the same title, and the label on either spends that member's coins only. Fails closed (sends less). Ways out: S-2 (c) (one From item per title) or a label change for the variant case.
+
+## rw127-wd-s1-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: M2: "refresh" has two holder meanings: restarting a wait (A8-A12, Create) and re-reading amounts (Balance "Refresh" button, `balance/texts.rs:10,25,36`; Receive "Refresh", SPEC_ui L6021). The glossary has no "refresh" entry. Fix: rename the button "Read again", or add a glossary entry naming both senses.
+
+## rw127-wd-s1-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR; product point for Brian
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: M3: `create/menu/path.rs:91` PrimaryHeir info "Refreshing your coins (sending them to a new address of this refuge) starts the wait again.": for a Build my own refuge k >= 1 the GUI gives no address of that refuge (Receive hands out refuge 0's member (0, 0) only, `receive.rs:62`), so the holder needs mr. The same gap existed with "Moving your coins".
+
+## rw127-wd-s1-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N1: `design/SPEC_w14s2_s4_create.md:1318` test table still reads `s4_rail_ten_steps | S4-2: titles, "STEP III OF X"`; the test asserts "STEP 3 OF 10" now.
+
+## rw127-wd-s1-n2
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N2: `send/mod.rs:126` doc `/// "Send everything from this member".` keeps the old label text.
+
+## rw127-wd-s1-n3
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N3: SPEC_ui D24-E38 block (U1) and U2 do not say what code does for a lead path with no key ("No key", `title.rs:15`) or an unreadable card (no title line, each member its own row, `watch.rs:349-352`). Faithful to the architect's printed U1/U2; a spec completeness Nit.
+
+## rw127-wd-s1-n4
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N4: A8 says "a new address of this Refugium" and A9 "a new address of this refuge" for the same act (both as the architect printed; different screens).
+
+## rw127-wd-s2-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: triage `agent-reports/triage-mrgui-saveload-flakes.md`
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s2.md` (rw#127 whole-diff review)
+- Owed: M-1: `co_save_then_open` (`crates/mr-gui/tests/save_load_behaviour.rs:985`) and `g2_modal_keyboard_save_open_dialogs` (:140) fail on the base and head CI and in the gate baseline: a pre-existing flake, not from the fold.
+
+## rw127-wd-s2-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s2.md` (rw#127 whole-diff review)
+- Owed: N-1: `crates/refugium-view/src/send/texts.rs:35` `NO_ANYTIME_TEXT` is now one 140-column line (rustfmt cannot wrap a string); harmless.
