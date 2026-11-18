@@ -3,15 +3,17 @@
 
 use std::path::{Path, PathBuf};
 
-use mr_codec::sitting::plan;
+use mr_codec::sitting::{handback, plan};
 use refugium_node::node::{Node, NodeState, Tip};
 use sha2::{Digest, Sha256};
 
-use super::menu::seeds::{Make, SeedKind};
+use super::keys::KeyField;
+use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::run::{self, Called, CreateApi, PathCall};
 use super::{
-    CreateModel, Entry, PATH_LINE_PREFIX, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04, W2_SI_05,
-    W2_SI_08, W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
+    CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04, W2_HB_05,
+    W2_HB_07, W2_HB_W1, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03, W2_SI_04, W2_SI_05, W2_SI_08,
+    W2_X_01, W2_X_02, W2_X_03, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
@@ -188,6 +190,71 @@ pub(super) struct Exported {
     pub(super) exported_to: PathBuf,
 }
 
+/// A hand-back read and kept (§W2-7).
+#[derive(Clone, Debug)]
+pub(super) struct ReadBack {
+    pub(super) bytes: Vec<u8>,
+    pub(super) notice: Vec<String>,
+    /// The brought seeds' read letters.
+    pub(super) letters: Vec<(SeedId, char)>,
+}
+
+/// What of a hand-back differs from the plan, in §W2-7 item 4's order (W2-HB-04's `<what differs>`).
+fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
+    match (plan.roots.first(), hb.roots.first()) {
+        (Some(_), None) => return Some("it has no root 1".to_owned()),
+        (None, Some(_)) => return Some("it has a root 1, and the plan has none".to_owned()),
+        (Some(p), Some(h)) if p.letters != h.letters => {
+            return Some("root 1's letters differ".to_owned());
+        }
+        _ => {}
+    }
+    if plan.keys.len() != hb.keys.len() {
+        return Some(format!(
+            "its number of keys is {}, and the plan's is {}",
+            hb.keys.len(),
+            plan.keys.len()
+        ));
+    }
+    let name = |pk: &plan::Key, hk: &handback::Key| pk.letter.unwrap_or(hk.letter);
+    for (i, (pk, hk)) in plan.keys.iter().zip(&hb.keys).enumerate() {
+        let l = name(pk, hk);
+        if pk.person != hk.person {
+            return Some(format!("key {l}'s person differs"));
+        }
+        if pk.role != hk.role {
+            return Some(format!("key {l}'s role differs"));
+        }
+        match pk.letter {
+            Some(pl) if pl != hk.letter => return Some(format!("key {l}'s letter differs")),
+            None if hb
+                .keys
+                .iter()
+                .enumerate()
+                .any(|(n, o)| n != i && o.letter == hk.letter) =>
+            {
+                return Some(format!("two keys have letter {l}"));
+            }
+            _ => {}
+        }
+    }
+    let path = |p: &str| format!("m/{}", p.trim_start_matches("m/"));
+    for (pk, hk) in plan.keys.iter().zip(&hb.keys) {
+        let want: Vec<(u32, String)> = pk.seats.iter().map(|s| (s.seat, path(&s.path))).collect();
+        let got: Vec<(u32, String)> = hk.records.iter().map(|r| (r.seat, path(&r.path))).collect();
+        if want != got {
+            return Some(format!(
+                "key {}'s seats or their paths differ",
+                name(pk, hk)
+            ));
+        }
+    }
+    if hb.hot.is_some() && plan.hot.is_none() {
+        return Some("it has a phone wallet, and the plan has none".to_owned());
+    }
+    None
+}
+
 /// The model's sitting state.
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
@@ -195,6 +262,7 @@ pub(super) struct State {
     pub(super) folder: Option<PathBuf>,
     pub(super) exported: Option<Exported>,
     pub(super) anchor: Option<Called>,
+    pub(super) read: Option<ReadBack>,
     pub(super) refusal: Vec<String>,
 }
 
@@ -280,23 +348,174 @@ impl CreateModel {
 
     /// Read the hand-back (§W2-7): the file at the default path, or `from`, a file the
     /// holder chose. Never called but by the button.
-    pub fn read_handback(&mut self, _from: Option<&Path>) -> ReadOutcome {
-        ReadOutcome::Refused(String::new())
+    pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
+        let Some(e) = self.sitting.exported.clone() else {
+            return ReadOutcome::Refused(String::new());
+        };
+        let Some(cmd) = self.sit_command() else {
+            return ReadOutcome::Refused(String::new());
+        };
+        let path = from.map_or(cmd.hand_back, Path::to_path_buf);
+        let shown = path.display().to_string();
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(err) => {
+                return ReadOutcome::Refused(fill(
+                    W2_HB_01,
+                    &[("<path>", &shown), ("<os error>", &err.to_string())],
+                ));
+            }
+        };
+        let hb = match handback::parse(&bytes) {
+            Ok(h) => h,
+            Err(err) => {
+                return ReadOutcome::Refused(fill(
+                    W2_HB_02,
+                    &[
+                        ("<path>", &shown),
+                        ("<n>", &err.line.to_string()),
+                        ("<reason>", &err.reason),
+                    ],
+                ));
+            }
+        };
+        let Ok(plan) = plan::parse(&e.bytes) else {
+            return ReadOutcome::Refused(String::new());
+        };
+        let sha: String = Sha256::digest(&e.bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let differs = if hb.plan_id != e.plan_id {
+            Some("plan-id")
+        } else if hb.plan_sha256 != sha {
+            Some("plan-sha256")
+        } else if hb.network != plan.network {
+            Some("network")
+        } else {
+            None
+        };
+        if let Some(what) = differs {
+            return ReadOutcome::Refused(fill(
+                W2_HB_03,
+                &[
+                    ("<path>", &shown),
+                    ("<plan-id, plan-sha256 or network>", what),
+                ],
+            ));
+        }
+        if let Some(what) = answers(&plan, &hb) {
+            return ReadOutcome::Refused(fill(
+                W2_HB_04,
+                &[("<path>", &shown), ("<what differs>", &what)],
+            ));
+        }
+        self.keep_handback(&plan, &hb, bytes);
+        ReadOutcome::Read
+    }
+
+    /// Keep a hand-back that answers the plan (§W2-7 "On success").
+    fn keep_handback(&mut self, plan: &plan::Plan, hb: &handback::HandBack, bytes: Vec<u8>) {
+        let sitting: Vec<SeedId> = self
+            .build_seeds()
+            .into_iter()
+            .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
+            .collect();
+        let mut notice = vec![W2_HB_05.to_owned()];
+        if hb.networked {
+            notice.push(W2_HB_W1.to_owned());
+        }
+        let mut read = Vec::new();
+        let mut clashes = Vec::new();
+        for ((pk, hk), s) in plan.keys.iter().zip(&hb.keys).zip(&sitting) {
+            if pk.letter.is_some() {
+                continue;
+            }
+            read.push((*s, hk.letter));
+            self.letters.force(*s, hk.letter);
+            // A record seed with this letter loses it (§W2-7).
+            for r in self.build_seeds() {
+                if r != *s
+                    && self.makes.get(r) == Some(Make::Record)
+                    && self.letters.get(r) == Some(hk.letter)
+                {
+                    self.letters.lose(r);
+                    clashes.push((r, hk.letter, *s));
+                }
+            }
+        }
+        let seat_seeds = self.seat_seeds();
+        for (j, sd) in seat_seeds.iter().enumerate() {
+            if clashes.iter().any(|(r, _, _)| r == sd) {
+                if let Some(k) = self.keys.get_mut(j) {
+                    *k = KeyField::default();
+                    k.cleared = true;
+                }
+            }
+        }
+        for (r, l, b) in &clashes {
+            notice.push(fill(
+                W2_HB_07,
+                &[
+                    ("<record seed title>", &self.seed_title(*r)),
+                    ("<L>", &l.to_string()),
+                    ("<brought seed title>", &self.seed_title(*b)),
+                ],
+            ));
+        }
+        // Each sitting seed's seat key field: the `record` line, verbatim.
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        for line in text.lines() {
+            let Some(rec) = line.strip_prefix("record @") else {
+                continue;
+            };
+            let Some((j, value)) = rec.split_once('=') else {
+                continue;
+            };
+            if let (Ok(j), Some(k)) = (
+                j.parse::<usize>(),
+                j.parse::<usize>().ok().and_then(|j| self.keys.get_mut(j)),
+            ) {
+                let _ = j;
+                k.text = value.to_owned();
+                k.refusal = None;
+                k.cleared = false;
+                k.record = Some(format!("@{j}={value}"));
+            }
+        }
+        self.sitting.read = Some(ReadBack {
+            bytes,
+            notice,
+            letters: read,
+        });
+        self.changed(false);
     }
 
     /// The lines under W2-HB-05 after a hand-back is read: W2-HB-05, W2-HB-W1, W2-HB-07.
     pub fn handback_notice(&self) -> Vec<String> {
-        Vec::new()
+        self.sitting
+            .read
+            .as_ref()
+            .map(|r| r.notice.clone())
+            .unwrap_or_default()
     }
 
     /// The bytes of the hand-back read.
     pub fn handback_bytes(&self) -> Option<&[u8]> {
-        None
+        self.sitting.read.as_ref().map(|r| r.bytes.as_slice())
     }
 
     /// A seed's letter line: W2-S-06, or W2-S-07 with its read letter (§W2-2 item 4, §W2-7).
-    pub fn seed_letter_text(&self, _s: super::menu::seeds::SeedId) -> Option<String> {
-        None
+    pub fn seed_letter_text(&self, s: SeedId) -> Option<String> {
+        let read = self
+            .sitting
+            .read
+            .as_ref()
+            .and_then(|r| r.letters.iter().find(|(x, _)| *x == s));
+        match read {
+            Some((_, l)) => Some(fill(W2_S_07, &[("<L>", &l.to_string())])),
+            None => self.seed_letter_line(s).map(str::to_owned),
+        }
     }
 
     /// "The sitting" (W2-6); `None` while no seed is a sitting seed.

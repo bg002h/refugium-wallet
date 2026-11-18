@@ -145,6 +145,8 @@ pub fn join_titles(people: &People, plane: &Plane, ids: &[SeedId]) -> String {
 #[derive(Clone, Debug, Default)]
 pub struct Letters {
     pub(in crate::create) held: Vec<(SeedId, char)>,
+    /// Seeds that lost their letter to a brought seed's (§W2-7): none until their holder picks one.
+    pub(in crate::create) lost: Vec<SeedId>,
 }
 
 impl Letters {
@@ -157,7 +159,7 @@ impl Letters {
             .filter_map(|(s, l)| carry(&old, now, *s).map(|n| (n, *l)))
             .collect();
         for s in now {
-            if self.held.iter().any(|(h, _)| h == s) {
+            if self.held.iter().any(|(h, _)| h == s) || self.lost.contains(s) {
                 continue;
             }
             // W2-2 item 4 (E-W2-7): the first free letter from B; A is a root's,
@@ -170,6 +172,21 @@ impl Letters {
             {
                 self.held.push((*s, l));
             }
+        }
+    }
+
+    /// Give `s` the letter `l`, whoever had it (a brought seed's read letter, §W2-7).
+    pub(in crate::create) fn force(&mut self, s: SeedId, l: char) {
+        self.lost.retain(|x| *x != s);
+        self.held.retain(|(h, _)| *h != s);
+        self.held.push((s, l));
+    }
+
+    /// `s` loses its letter and takes none until its holder picks one (§W2-7).
+    pub(in crate::create) fn lose(&mut self, s: SeedId) {
+        self.held.retain(|(h, _)| *h != s);
+        if !self.lost.contains(&s) {
+            self.lost.push(s);
         }
     }
 
@@ -191,6 +208,11 @@ impl Letters {
     pub fn set(&mut self, s: SeedId, l: char) -> bool {
         if !LETTERS.contains(&l) || self.other_with(s, l).is_some() {
             return false;
+        }
+        if self.lost.contains(&s) {
+            self.lost.retain(|x| *x != s);
+            self.held.push((s, l));
+            return true;
         }
         match self.held.iter_mut().find(|(h, _)| *h == s) {
             Some((_, x)) if *x != l => {

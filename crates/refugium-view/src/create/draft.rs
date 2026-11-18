@@ -217,7 +217,8 @@ fn plane_value(p: &Plane) -> Value {
 }
 
 fn letters_value(l: &Letters) -> Value {
-    let Letters { held } = l;
+    // W2-15: `lost` (a record seed that lost its letter to a brought seed's) is kept at step A8.
+    let Letters { held, lost: _ } = l;
     json!({
         "held": held.iter().map(|(s, c)| tagged(*s, letter(*c))).collect::<Vec<_>>(),
     })
@@ -400,6 +401,7 @@ impl CreateModel {
                         ))
                     })
                     .collect::<Option<_>>()?,
+                lost: Vec::new(),
             };
         }
         if let Some(x) = top.get("keys") {

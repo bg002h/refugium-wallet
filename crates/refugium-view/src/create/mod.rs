@@ -3660,7 +3660,13 @@ impl CreateModel {
                         .and(self.seat_letter(s))
                         .map(|l| menu::seedpage::RREM.replace("<L>", &l.to_string())),
                     key_readonly: sitting,
-                    key_hint: sitting.then_some(W2_K_02),
+                    key_hint: sitting.then(|| {
+                        if self.keys.get(s).is_some_and(|k| k.record().is_some()) {
+                            W2_K_01
+                        } else {
+                            W2_K_02
+                        }
+                    }),
                 }
             })
             .collect()

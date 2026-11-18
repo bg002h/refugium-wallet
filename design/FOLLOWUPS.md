@@ -6901,7 +6901,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-07-spawn
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A4: spawn and command texts; closed here, in the A5 GREEN commit, by oversight at A4; the holder test of W1 17 is not a row of this build)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 7; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: the spawn (§W2-6) in mr-gui, the model holding the command text; rows `w2_spawn_argv`, `w2_spawn_holds`, `w2_spawn_early_exit`, `w2_spawn_fallback`, `w2_not_linux_text`. Closed by its GREEN commit.
@@ -6909,7 +6909,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-08-i2-read
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A5: reading the hand-back, seat keys, brought letters, the clash notice)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 8; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: I2 read (§W2-7, §W2-8); rows `w2_handback_*`, `w2_brought_letter_read`, `w2_networked_warns`. Closed by its GREEN commit.

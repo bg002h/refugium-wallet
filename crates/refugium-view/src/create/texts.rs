@@ -814,3 +814,5 @@ pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
 pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
 /// W2-M-02 (warning).
 pub const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
+/// W2-S-07 (hint): a brought seed's letter, read in the sitting.
+pub const W2_S_07: &str = "Letter: <L>, read from the seed in the sitting.";
