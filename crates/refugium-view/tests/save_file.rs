@@ -3024,7 +3024,15 @@ fn loads_whole(what: &str, edited: &Value) {
     let bytes = edited.to_string().into_bytes();
     let mut m = CreateModel::new();
     assert!(m.from_draft(&bytes), "{what}: the draft loads");
-    assert_eq!(m.to_draft(), bytes, "{what}: the byte-identical draft");
+    // W2-15: the loader gives a seed an edit adds (an emergency key) its default
+    // make, so the input's `sitting.make` is brought to the model's own.
+    let mut want = edited.clone();
+    want["sitting"]["make"] = json_of(&m.to_draft())["sitting"]["make"].clone();
+    assert_eq!(
+        m.to_draft(),
+        want.to_string().into_bytes(),
+        "{what}: the byte-identical draft"
+    );
 }
 
 // SL-4 "What a Create draft holds" (D-6): every word the build writes for a

@@ -6941,7 +6941,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-11-draft-texts-tests
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A8: draft schema 2, the phase D and A texts check; two tests off the first list, slp1_draft_every_word_loads and w2p_draft_load_makes, added by rulings Q1, Q2)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 11; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`, every schema-2 draft carrying `sitting` and phase A writing no `hot` (plan STOP-P5 (a), STOP-P1 (b)); texts module, row `w2_texts_unique`; the tests of §W2-26, with the four `save_file.rs` tests of the plan's CHANGE A8 line. Closed by its GREEN commit.
@@ -7085,7 +7085,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-plate-title-fill
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: owed-to-build (A texts closed by GREEN A8; the hot case at B4)
 - Owning phase: W2 build (phase A texts, hot case phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-10 and §W2-21 rows w2_verified_no_warning, w2_hot_mint_real; design/agent-reports/review-w2-spec-r3.md I-3; design/agent-reports/architect-w2-r3.md Point 2
 - Owed: RED row w2_verified_no_warning's new hot case. Closed by its GREEN commit.

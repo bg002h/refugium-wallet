@@ -533,8 +533,9 @@ fn w2p_brought_keeps_letter() {
     );
 }
 
-/// W2-15's schema-1 rule at A1 (the draft is still schema 1): a loaded draft makes
-/// every seed elsewhere, its letters as saved; its radios still work.
+/// W2-15's schema-1 rule: a loaded schema-1 draft (schema 1, no `sitting`, built from
+/// the schema-2 JSON as `w2_draft_schema2` does) makes every seed elsewhere, its
+/// letters as saved; its radios still work.
 #[test]
 fn w2p_draft_load_makes() {
     let mut ex = example();
@@ -542,7 +543,10 @@ fn w2p_draft_load_makes() {
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_make(alice, Make::Draws));
     assert!(ex.m.set_seed_letter(alice, 'A'));
-    let d = ex.m.to_draft();
+    let mut one = draft_json(&ex.m);
+    one["schema"] = json!(1);
+    one.as_object_mut().unwrap().remove("sitting");
+    let d = one.to_string().into_bytes();
     let mut m = CreateModel::new();
     assert!(m.from_draft(&d));
     for s in m.build_seeds() {
@@ -2013,13 +2017,16 @@ fn spec_cells() -> Vec<(String, String)> {
 #[test]
 fn w2_texts_unique() {
     let cells = spec_cells();
-    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-*.
+    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-*, and but
+    // W2-S-08 to W2-S-16, which A9a adds to this row (plan: the EXTEND A9a line).
+    let a9a: Vec<String> = (8..=16).map(|n| format!("W2-S-{n:02}")).collect();
     let phase_a: Vec<&(String, String)> = cells
         .iter()
         .filter(|(id, _)| {
             !["W2-H-", "W2-C-", "W2-W-"]
                 .iter()
                 .any(|p| id.starts_with(p))
+                && !a9a.contains(id)
         })
         .collect();
     assert_eq!(phase_a.len(), 49, "the ids of §W2-17 of phases D and A");
