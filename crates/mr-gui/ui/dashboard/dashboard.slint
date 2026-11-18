@@ -289,7 +289,7 @@ component OriginGlyph inherits Rectangle {
 }
 
 // One epoch column (UI §5.3, §7 D-3): one of N, so selection semantics.
-component EpochColumn inherits Rectangle {
+export component EpochColumn inherits Rectangle {
     in property <EpochItem> epoch;
     in property <bool> selected;
     callback picked;

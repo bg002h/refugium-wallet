@@ -1,0 +1,140 @@
+//! mr-gui design rules, build 1 (rulings of Brian 2026-11-18, the architect's
+//! recommendations for every open point): the static looks, rows R4, R7, R8,
+//! R17 and R18. The motion and cursor rows (G3, G4, M12-M14) are in `motion.rs`.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use common::{boxes, shadows, text_items};
+use mr_gui::ui::{AppWindow, MotionHarness, Route, ShellBridge, WizardBridge};
+use slint::ComponentHandle;
+use std::time::Duration;
+
+type Rgba = [u8; 4];
+
+fn rgba(c: slint::Color) -> Rgba {
+    [c.red(), c.green(), c.blue(), c.alpha()]
+}
+
+const fn hex(rgb: u32) -> Rgba {
+    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 255]
+}
+
+fn near(a: Rgba, b: Rgba) -> bool {
+    a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= 1)
+}
+
+fn harness() -> MotionHarness {
+    i_slint_backend_testing::init_no_event_loop();
+    let h = MotionHarness::new().unwrap();
+    h.window().set_size(slint::LogicalSize::new(700.0, 1700.0));
+    h.show().unwrap();
+    h
+}
+
+fn app() -> AppWindow {
+    i_slint_backend_testing::init_no_event_loop();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    app
+}
+
+#[test]
+fn r4_done_step_disc_is_filled_surface_done_with_an_ice_border() {
+    let h = harness();
+    h.set_rail_state(2);
+    let disc = boxes(h.window())
+        .into_iter()
+        .find(|b| b.within("RailStep") && (b.rect.2 - 36.0).abs() < 0.6 && (b.rect.3 - 36.0).abs() < 0.6)
+        .expect("the rail disc");
+    assert!(near(rgba(disc.background), hex(0x16335A)), "{:?}", rgba(disc.background));
+    assert!(near(rgba(disc.border_color), hex(0x7CC4FF)), "{:?}", rgba(disc.border_color));
+    assert!((disc.border_width - 1.0).abs() < 0.01);
+}
+
+/// The glow of the card whose own box has type `ty`: blur and colour.
+fn glow_of(h: &MotionHarness, ty: &str) -> Option<(f32, Rgba)> {
+    let b = boxes(h.window())
+        .into_iter()
+        .find(|b| b.types.iter().any(|t| t == ty))
+        .unwrap_or_else(|| panic!("no {ty} box"));
+    shadows(h.window())
+        .into_iter()
+        .find(|s| {
+            (s.rect.0 - b.rect.0).abs() < 0.6
+                && (s.rect.1 - b.rect.1).abs() < 0.6
+                && (s.rect.2 - b.rect.2).abs() < 0.6
+        })
+        .map(|s| (s.blur, rgba(s.color)))
+}
+
+#[test]
+fn r7_every_selected_card_glows_24px_ice_at_25_percent() {
+    let h = harness();
+    h.set_glow_selected(true);
+    h.set_card(mr_gui::ui::CrPreset {
+        name: "owner-heir".into(),
+        title: "Shape card".into(),
+        blurb: "".into(),
+        lines: slint::ModelRc::default(),
+        heir_note: "".into(),
+        spoken: "".into(),
+        selected: true,
+    });
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(500));
+    for ty in ["ShapeCard", "PresetCard", "EpochColumn"] {
+        let (blur, colour) = glow_of(&h, ty).unwrap_or_else(|| panic!("{ty}: no glow"));
+        assert!((blur - 24.0).abs() < 0.01, "{ty}: blur {blur}");
+        assert!(near(colour, [0x7C, 0xC4, 0xFF, 0x40]), "{ty}: colour {colour:?}");
+    }
+    h.set_glow_selected(false);
+    for ty in ["PresetCard", "EpochColumn"] {
+        assert!(
+            glow_of(&h, ty).is_none_or(|(blur, c)| blur == 0.0 || c[3] == 0),
+            "{ty}: an unselected card glows"
+        );
+    }
+}
+
+#[test]
+fn r8_funded_bar_runs_frost_to_ice_deep() {
+    let h = harness();
+    let bar = boxes(h.window())
+        .into_iter()
+        .find(|b| b.within("EpochColumn") && (b.rect.2 - 36.0).abs() < 0.6 && b.rect.3 > 20.0)
+        .expect("the funded bar");
+    assert!(near(rgba(bar.background), hex(0xCFE9FF)), "{:?}", rgba(bar.background));
+}
+
+#[test]
+fn r17_every_heading_is_tracked_004_em() {
+    let a = app();
+    a.global::<ShellBridge>().set_route(Route::CreateWizard);
+    a.global::<WizardBridge>().set_heading("Create a Refugium".into());
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    let heads: Vec<_> = text_items(a.window())
+        .into_iter()
+        .filter(|t| t.within("Heading"))
+        .collect();
+    assert!(!heads.is_empty(), "no Heading on the stand-in wizard");
+    for t in heads {
+        let (size, ls) = (t.size.unwrap(), t.letter_spacing.unwrap());
+        assert!((ls - 0.04 * size).abs() < 0.01, "{:?}: {ls} at {size}", t.text);
+    }
+}
+
+#[test]
+fn r18_kicker_is_12px_tracked_018_em_in_caption() {
+    let a = app();
+    a.global::<ShellBridge>().set_route(Route::Start);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    let k = text_items(a.window())
+        .into_iter()
+        .find(|t| t.text == "START" && t.within("Kicker"))
+        .expect("the START kicker");
+    assert_eq!(k.size, Some(12.0));
+    assert!((k.letter_spacing.unwrap() - 2.16).abs() < 0.01, "{:?}", k.letter_spacing);
+    assert!(near(rgba(k.color), hex(0x8FA8C8)), "{:?}", rgba(k.color));
+}

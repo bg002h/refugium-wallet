@@ -13,6 +13,7 @@ use std::time::Duration;
 use common::{BoxItem, boxes, opacities, shadows};
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use mr_gui::ui::{
+    CreateBridge, Motion, RestoreBridge,
     AppWindow, CrPreset, MotionHarness, NodeBridge, RoundBridge, RoundPartsWindow, Route,
     SaveLoadBridge, ShellBridge,
 };
@@ -347,14 +348,14 @@ fn m10_shape_card_pick_blends_ground_border_and_glow_in_180ms() {
     assert!(!near(b, b0) && !near(b, ICE), "border at 60 ms {b:?}");
     let blur = s.expect("the card's glow at 60 ms").0;
     assert!(
-        blur > 0.0 && blur < 28.0,
+        blur > 0.0 && blur < 24.0,
         "glow blur at 60 ms {blur} (was {s0:?})"
     );
     ms(130);
     let (g, b, s) = shape(&h);
     assert!(near(g, PANEL_RAISED), "ground at 190 ms {g:?}");
     assert!(near(b, ICE), "border at 190 ms {b:?}");
-    assert_eq!(s.map(|s| s.0), Some(28.0));
+    assert_eq!(s.map(|s| s.0), Some(24.0));
 }
 
 /// The opacity of the one `Opacity` item whose box is `w` by `h` (a dot is
@@ -763,4 +764,459 @@ fn m6_start_screen_shown_again_is_whole_at_once() {
     ms(10);
     let later = start_steps(app.window());
     assert!(later.iter().all(|o| (o - 1.0).abs() < 0.01), "{later:?}");
+}
+
+// ---------------------------------------------------------------------------
+// Design-rules build 1 (rulings of Brian 2026-11-18): G3, G4, G13, M12, M13,
+// M14 (the rail), and the rows after them in this file.
+
+const NAV_ACTIVE: Rgba = hex(0x102442);
+const CONTROL_EDGE: Rgba = hex(0x5F80AE);
+
+/// The ground of the first box at `rect` (x, y, w, h).
+fn ground_at(h: &impl ComponentHandle, rect: (f32, f32, f32, f32)) -> Rgba {
+    let b = boxes(h.window())
+        .into_iter()
+        .find(|b| {
+            (b.rect.0 - rect.0).abs() < 0.6
+                && (b.rect.1 - rect.1).abs() < 0.6
+                && (b.rect.2 - rect.2).abs() < 0.6
+                && (b.rect.3 - rect.3).abs() < 0.6
+        })
+        .unwrap_or_else(|| panic!("no box at {rect:?}"));
+    rgba(b.background)
+}
+
+fn rect_of(e: &ElementHandle) -> (f32, f32, f32, f32) {
+    let p = e.absolute_position();
+    let s = e.size();
+    (p.x, p.y, s.width, s.height)
+}
+
+/// The opacity of the `Opacity` item laid over the element `label`, if it has one.
+fn own_opacity(h: &impl ComponentHandle, label: &str) -> Option<f32> {
+    let r = rect_of(&el(h, label));
+    opacities(h.window())
+        .into_iter()
+        .find(|o| {
+            (o.rect.0 - r.0).abs() < 0.6
+                && (o.rect.1 - r.1).abs() < 0.6
+                && (o.rect.2 - r.2).abs() < 0.6
+                && (o.rect.3 - r.3).abs() < 0.6
+        })
+        .map(|o| o.opacity)
+}
+
+fn text_colour(h: &impl ComponentHandle, text: &str) -> Rgba {
+    let t = common::text_items(h.window())
+        .into_iter()
+        .find(|t| t.text == text)
+        .unwrap_or_else(|| panic!("no text {text:?}"));
+    rgba(t.color)
+}
+
+#[test]
+fn g3_disabled_wiz_button_is_its_enabled_look_at_half_opacity() {
+    let h = harness();
+    // (disabled label, its enabled twin, ground, text colour, border width)
+    let sites: &[(&str, &str, Rgba, Rgba, f32)] = &[
+        ("Wiz off plain", "Wiz plain", CLEAR, hex(0xE8F3FF), 1.0),
+        ("Wiz off frost", "Wiz frost", FROST, hex(0x05213F), 0.0),
+        ("Wiz off amber", "Wiz amber", AMBER, hex(0x2A1A04), 0.0),
+    ];
+    for &(off, on, rest, ink, border) in sites {
+        assert_eq!(own_opacity(&h, off), Some(0.5), "{off}: opacity");
+        assert!(
+            near(ground(&h, off), rest),
+            "{off}: ground {:?}",
+            ground(&h, off)
+        );
+        assert!(
+            near(text_colour(&h, off), ink),
+            "{off}: text {:?}",
+            text_colour(&h, off)
+        );
+        let r = rect_of(&el(&h, off));
+        let b = boxes(h.window())
+            .into_iter()
+            .find(|b| (b.rect.0 - r.0).abs() < 0.6 && (b.rect.1 - r.1).abs() < 0.6 && (b.rect.2 - r.2).abs() < 0.6)
+            .unwrap();
+        assert!((b.border_width - border).abs() < 0.01, "{off}: border {}", b.border_width);
+        // The enabled twin is whole.
+        assert!(own_opacity(&h, on).is_none_or(|o| (o - 1.0).abs() < 0.001), "{on}");
+    }
+}
+
+/// G4 (architect I-1): the TouchArea stays on, so the `not-allowed` cursor
+/// shows; the testing backend reports no cursor, so the source is read.
+#[test]
+fn g4_disabled_ice_button_shows_not_allowed_cursor() {
+    let src = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/widgets.slint"),
+    )
+    .unwrap()
+    .replace("\r\n", "\n");
+    let b = &src[src.find("export component IceButton").unwrap()..];
+    let b = &b[..b.find("\n}\n").unwrap()];
+    assert!(
+        b.contains("mouse-cursor: root.enabled ? pointer : not-allowed;"),
+        "IceButton's cursor"
+    );
+    assert!(
+        !b.contains("enabled: root.enabled;\n        clicked"),
+        "IceButton's TouchArea must stay enabled so the cursor shows"
+    );
+}
+
+/// G4: whatever the TouchArea does, a disabled button takes no click, no key
+/// and shows no hover or pressed shade (passes on the base too: a guard for the
+/// change above).
+#[test]
+fn g4_disabled_ice_button_takes_no_click_no_key_and_no_shade() {
+    let h = harness();
+    let e = el(&h, "Ice off");
+    let at = centre(&e);
+    let rest = ground(&h, "Ice off");
+    pointer(&h, WindowEvent::PointerMoved { position: at });
+    let _ = ground(&h, "Ice off");
+    ms(200);
+    assert!(near(ground(&h, "Ice off"), rest), "hover {:?}", ground(&h, "Ice off"));
+    down(&h, at);
+    ms(200);
+    assert!(near(ground(&h, "Ice off"), rest), "pressed {:?}", ground(&h, "Ice off"));
+    up(&h, at);
+    assert_eq!(h.get_clicks(), 0, "a click got through");
+    // The click may have given it the focus: a key then does nothing either.
+    common::press(h.window(), " ");
+    common::enter(h.window());
+    assert_eq!(h.get_clicks(), 0, "a key got through");
+    // The disabled Wiz button too (its own twin of the rule).
+    let w = centre(&el(&h, "Wiz off plain"));
+    down(&h, w);
+    up(&h, w);
+    common::press(h.window(), " ");
+    assert_eq!(h.get_clicks(), 0, "a Wiz click or key got through");
+    away(&h);
+}
+
+#[test]
+fn m14_rail_colour_eases_in_180ms_by_pointer_and_is_instant_by_key() {
+    let h = harness();
+    let rect = rect_of(&el(&h, "Step 1, Rail, reached"));
+    pointer_origin(&h, "Ice plain");
+    assert!(near(ground_at(&h, rect), CLEAR), "rest {:?}", ground_at(&h, rect));
+    h.set_rail_state(1);
+    let _ = ground_at(&h, rect);
+    ms(60);
+    let mid = ground_at(&h, rect);
+    assert!(between(mid, CLEAR, NAV_ACTIVE), "at 60 ms {mid:?}");
+    ms(130);
+    assert!(near(ground_at(&h, rect), NAV_ACTIVE), "at 190 ms {:?}", ground_at(&h, rect));
+
+    let h = harness();
+    let rect = rect_of(&el(&h, "Step 1, Rail, reached"));
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    let _ = ground_at(&h, rect);
+    h.set_rail_state(1);
+    assert!(
+        near(ground_at(&h, rect), NAV_ACTIVE),
+        "by a key, at 0 ms {:?}",
+        ground_at(&h, rect)
+    );
+}
+
+#[test]
+fn m13_pill_chosen_ground_eases_in_120ms_by_pointer_and_is_instant_by_key() {
+    let h = harness();
+    pointer_origin(&h, "Ice plain");
+    let _ = ground(&h, "Pill");
+    h.set_pill_chosen(true);
+    let _ = ground(&h, "Pill");
+    ms(40);
+    let mid = ground(&h, "Pill");
+    assert!(between(mid, PANEL, FROST), "at 40 ms {mid:?}");
+    ms(100);
+    assert!(near(ground(&h, "Pill"), FROST), "at 140 ms {:?}", ground(&h, "Pill"));
+
+    let h = harness();
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    let _ = ground(&h, "Pill");
+    h.set_pill_chosen(true);
+    assert!(near(ground(&h, "Pill"), FROST), "by a key {:?}", ground(&h, "Pill"));
+}
+
+/// The tick box's 22 px square.
+fn tick_square(h: &impl ComponentHandle) -> Rgba {
+    let b = boxes(h.window())
+        .into_iter()
+        .find(|b| b.within("TickBox") && (b.rect.2 - 22.0).abs() < 0.6 && (b.rect.3 - 22.0).abs() < 0.6)
+        .expect("the tick box's square");
+    rgba(b.background)
+}
+
+/// The check mark's opacity: its one `ArriveIn` while ticked.
+fn tick_mark(h: &impl ComponentHandle) -> f32 {
+    opacities(h.window())
+        .into_iter()
+        .find(|o| o.within("TickBox") && o.types.iter().any(|t| t == "ArriveIn"))
+        .expect("the check mark's fade")
+        .opacity
+}
+
+#[test]
+fn m12_tick_box_ground_eases_in_120ms_by_pointer_and_is_instant_by_key() {
+    let h = harness();
+    pointer_origin(&h, "Ice plain");
+    assert!(near(tick_square(&h), CLEAR), "rest {:?}", tick_square(&h));
+    h.set_ticked(true);
+    let _ = tick_square(&h);
+    assert!(tick_mark(&h) < 0.2, "mark at 0 ms {}", tick_mark(&h));
+    ms(40);
+    let m = tick_mark(&h);
+    assert!(m > 0.0 && m < 1.0, "mark at 40 ms {m}");
+    let mid = tick_square(&h);
+    assert!(between(mid, CLEAR, ICE), "at 40 ms {mid:?}");
+    ms(100);
+    assert!(near(tick_square(&h), ICE), "at 140 ms {:?}", tick_square(&h));
+    assert!((tick_mark(&h) - 1.0).abs() < 0.01, "mark at 140 ms {}", tick_mark(&h));
+
+    let h = harness();
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    let _ = tick_square(&h);
+    h.set_ticked(true);
+    assert!(near(tick_square(&h), ICE), "by a key {:?}", tick_square(&h));
+    assert!((tick_mark(&h) - 1.0).abs() < 0.01, "mark by a key {}", tick_mark(&h));
+}
+
+/// The status bar's dot: the one 8 by 8 `PulseDot` box.
+fn status_dot(app: &AppWindow) -> Rgba {
+    let dots: Vec<_> = boxes(app.window())
+        .into_iter()
+        .filter(|b| b.within("PulseDot") && (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.3 - 8.0).abs() < 0.6)
+        .collect();
+    assert!(!dots.is_empty(), "no status dot");
+    rgba(dots[0].background)
+}
+
+#[test]
+fn g13_status_dot_tone_follows_the_node_state() {
+    let app = start_app();
+    let node = app.global::<NodeBridge>();
+    // Ice: fine. Amber: the holder must act. Dim control edge: not connected.
+    let table: &[(&str, Rgba)] = &[
+        ("Synced", ICE),
+        ("Syncing", ICE),
+        ("Node not reachable", AMBER),
+        ("Node too old", AMBER),
+        ("Wrong network", AMBER),
+        ("Tip old", AMBER),
+        ("Wallets disabled", AMBER),
+        ("Pruned", AMBER),
+        ("Node error", AMBER),
+        ("Not connected", CONTROL_EDGE),
+    ];
+    for &(name, tone) in table {
+        node.set_state_name(name.into());
+        ms(1);
+        assert!(near(status_dot(&app), tone), "{name}: {:?}", status_dot(&app));
+    }
+}
+
+/// A pointer press (the last input was a pointer's) or a key press (it was a
+/// keyboard's), as `InputOrigin` records it.
+fn origin(app: &AppWindow, pointer: bool) {
+    app.global::<Motion>().set_pointer_input(pointer);
+}
+
+/// M7: the page glow (a 1400 by 1000 rectangle) fades in with the start
+/// screen's entrance, 500 ms, once.
+fn glow_opacity(app: &AppWindow) -> f32 {
+    opacities(app.window())
+        .into_iter()
+        .find(|o| o.within("IceGround") && (o.rect.2 - 1400.0).abs() < 0.6 && (o.rect.3 - 1000.0).abs() < 0.6)
+        .expect("the page glow's opacity")
+        .opacity
+}
+
+#[test]
+fn m7_page_glow_fades_in_over_500ms_on_the_first_show_only() {
+    let app = start_app();
+    assert!(glow_opacity(&app) < 0.1, "at 0 ms {}", glow_opacity(&app));
+    ms(100);
+    let mid = glow_opacity(&app);
+    assert!(mid > 0.0 && mid < 1.0, "at 100 ms {mid}");
+    ms(450);
+    assert!((glow_opacity(&app) - 1.0).abs() < 0.01, "at 550 ms {}", glow_opacity(&app));
+    let shell = app.global::<ShellBridge>();
+    shell.set_route(Route::Node);
+    shell.set_route(Route::Start);
+    assert!((glow_opacity(&app) - 1.0).abs() < 0.01, "second show {}", glow_opacity(&app));
+}
+
+/// The opacities of the details a "Show details" press revealed.
+fn revealed(app: &AppWindow) -> Vec<f32> {
+    opacities(app.window())
+        .into_iter()
+        .filter(|o| o.types.iter().any(|t| t == "ArriveIn"))
+        .map(|o| o.opacity)
+        .collect()
+}
+
+fn node_with_details() -> AppWindow {
+    let app = start_app();
+    app.global::<ShellBridge>().set_route(Route::Node);
+    app.global::<NodeBridge>().set_challenge("The signet challenge".into());
+    ms(1);
+    app
+}
+
+#[test]
+fn m8_show_details_reveal_fades_in_180ms_by_pointer_hide_and_key_are_instant() {
+    let app = node_with_details();
+    assert!(revealed(&app).is_empty());
+    origin(&app, true);
+    let at = centre(&el(&app, "Show details"));
+    down(&app, at);
+    up(&app, at);
+    let at0 = revealed(&app);
+    assert_eq!(at0.len(), 1, "one revealed part {at0:?}");
+    assert!(at0[0] < 0.1, "at 0 ms {at0:?}");
+    ms(40);
+    let mid = revealed(&app)[0];
+    assert!(mid > 0.0 && mid < 1.0, "at 40 ms {mid}");
+    ms(160);
+    assert!((revealed(&app)[0] - 1.0).abs() < 0.01, "at 200 ms {:?}", revealed(&app));
+    // Hide: at once.
+    let at = centre(&el(&app, "Hide details"));
+    down(&app, at);
+    up(&app, at);
+    assert!(revealed(&app).is_empty(), "hide is instant {:?}", revealed(&app));
+    // Show again by the keyboard (the click left the focus on the button): whole at once.
+    common::press(app.window(), " ");
+    let again = revealed(&app);
+    assert_eq!(again.len(), 1, "{again:?}");
+    assert!((again[0] - 1.0).abs() < 0.01, "by a key {again:?}");
+}
+
+/// The opacity of the one `StepFade` item.
+fn page_opacity(app: &AppWindow) -> f32 {
+    let v: Vec<f32> = opacities(app.window())
+        .into_iter()
+        .filter(|o| o.types.iter().any(|t| t == "StepFade"))
+        .map(|o| o.opacity)
+        .collect();
+    assert_eq!(v.len(), 1, "one step page fade: {v:?}");
+    v[0]
+}
+
+#[test]
+fn m14_create_page_fades_in_220ms_by_pointer_and_is_instant_by_key() {
+    let app = start_app();
+    app.global::<ShellBridge>().set_route(Route::CreateSetup);
+    ms(600);
+    origin(&app, true);
+    let create = app.global::<CreateBridge>();
+    let _ = page_opacity(&app);
+    create.set_step(2);
+    ms(1);
+    let _ = page_opacity(&app);
+    ms(30);
+    let mid = page_opacity(&app);
+    assert!(mid > 0.0 && mid < 1.0, "at 30 ms {mid}");
+    ms(200);
+    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "at 231 ms {}", page_opacity(&app));
+    origin(&app, false);
+    create.set_step(3);
+    ms(1);
+    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "by a key {}", page_opacity(&app));
+}
+
+#[test]
+fn m14_restore_page_fades_in_220ms_by_pointer_and_is_instant_by_key() {
+    let app = start_app();
+    app.global::<ShellBridge>().set_route(Route::Restore);
+    ms(600);
+    origin(&app, true);
+    let restore = app.global::<RestoreBridge>();
+    let _ = page_opacity(&app);
+    restore.set_step(2);
+    ms(1);
+    let _ = page_opacity(&app);
+    ms(30);
+    let mid = page_opacity(&app);
+    assert!(mid > 0.0 && mid < 1.0, "at 30 ms {mid}");
+    ms(200);
+    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "at 231 ms {}", page_opacity(&app));
+    origin(&app, false);
+    restore.set_step(3);
+    ms(1);
+    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "by a key {}", page_opacity(&app));
+}
+
+#[test]
+fn m15_restore_watch_wallet_state_name_arrives_in_220ms() {
+    let app = start_app();
+    app.global::<ShellBridge>().set_route(Route::Restore);
+    let restore = app.global::<RestoreBridge>();
+    restore.set_step(6);
+    ms(600);
+    origin(&app, true);
+    restore.set_s6_state_name("Watching".into());
+    ms(1);
+    let op = |app: &AppWindow| {
+        opacities(app.window())
+            .into_iter()
+            .filter(|o| o.types.iter().any(|t| t == "FadeInText") && o.within("Step6"))
+            .map(|o| o.opacity)
+            .collect::<Vec<_>>()
+    };
+    let at0 = op(&app);
+    assert_eq!(at0.len(), 1, "the state name's fade {at0:?}");
+    assert!(at0[0] < 0.2, "at 0 ms {at0:?}");
+    ms(200);
+    assert!((op(&app)[0] - 1.0).abs() < 0.01, "at 200 ms {:?}", op(&app));
+}
+
+/// M11: the check icon, then the title 60 ms later, 500 ms each.
+#[test]
+fn m11_minted_icon_then_title_arrive_by_pointer_and_at_once_by_key() {
+    let minted = |pointer: bool| {
+        let app = start_app();
+        app.global::<ShellBridge>().set_route(Route::CreateSetup);
+        let create = app.global::<CreateBridge>();
+        create.set_step(4);
+        ms(600);
+        origin(&app, pointer);
+        create.set_minted(true);
+        ms(1);
+        app
+    };
+    let ops = |app: &AppWindow| {
+        opacities(app.window())
+            .into_iter()
+            .filter(|o| o.types.iter().any(|t| t == "ArriveIn") && o.within("MintedSection"))
+            .map(|o| o.opacity)
+            .collect::<Vec<_>>()
+    };
+    let app = minted(true);
+    let at0 = ops(&app);
+    assert_eq!(at0.len(), 2, "icon and title {at0:?}");
+    assert!(at0.iter().all(|o| *o < 0.2), "at 0 ms {at0:?}");
+    ms(40);
+    let mid = ops(&app);
+    assert!(mid[0] > 0.0 && mid[0] < 1.0, "icon at 40 ms {mid:?}");
+    assert!(mid[1] <= mid[0], "the title is behind the icon {mid:?}");
+    ms(600);
+    assert!(ops(&app).iter().all(|o| (o - 1.0).abs() < 0.01), "at 640 ms {:?}", ops(&app));
+    let app = minted(false);
+    assert!(ops(&app).iter().all(|o| (o - 1.0).abs() < 0.01), "by a key {:?}", ops(&app));
 }
