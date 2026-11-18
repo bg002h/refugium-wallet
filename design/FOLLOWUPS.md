@@ -7057,3 +7057,83 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W3 (stick image)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 19; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: on the stick's image, a real `x-terminal-emulator -e /bin/sh -c '<script of §W2-6>' sh …` runs the script with its arguments as `execvp` would (Debian Policy §11.8.3); rows `w2_spawn_argv` and `w2_spawn_holds` stub the terminal.
+
+## w2-trace-brought-request-letter
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-21 row w2_hot_brought_request; design/agent-reports/review-w2-spec-r3.md I-1
+- Owed: RED row w2_hot_brought_request as fixed (a hand-back with Bob `key B` must instead give W2-HB-04, which the build may add as a second case). Closed by its GREEN commit.
+
+## w2-closing-parentage-span
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-12 and §W2-21 rows w2_hot_mint_real, w2_closing_files; design/agent-reports/review-w2-spec-r3.md I-2; design/agent-reports/architect-w2-r3.md Point 1 (final line)
+- Owed: RED rows w2_hot_mint_real as fixed (with the line-215 span chosen it fails on `--hot-record`) and w2_closing_files' no-span and two-span case (a build that takes the first span, or shows W2-C-07, fails on W2-C-08 or on the I8 file). Closed by its GREEN commit.
+
+## w2-plate-title-fill
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: owed-to-build
+- Owning phase: W2 build (phase A texts, hot case phase B)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-10 and §W2-21 rows w2_verified_no_warning, w2_hot_mint_real; design/agent-reports/review-w2-spec-r3.md I-3; design/agent-reports/architect-w2-r3.md Point 2
+- Owed: RED row w2_verified_no_warning's new hot case. Closed by its GREEN commit.
+
+## w2-r3-m-1
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md M-1 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [fold 8b442c4] W2-SI-08 (Q1-B) is also a `verify` fallback (§W2-10 "same fallbacks"), with the sit-only lead "Copy the plan file … bring the hand-back file back here"; deferred `w2-m-si05-verify-lead` names W2-SI-05 only. Extend that entry to W2-SI-08. Not re-graded: the command works in the exported folder (fails closed otherwise; not Linux or no mr-sitting, plus a hand-back absent from that folder).
+
+## w2-r3-m-2
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md M-2 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] §W2-12 `hot-taken` "(brought seeds' letters are unknown and added by `mr-sitting`)": once a hand-back is read they are known; no row pins that a hot plan with a brought non-parent seed stays current after the read (a builder that adds the read letter makes every such plan stale at once; Mint waits, fails closed). Add to w2_brought_letter_read: "with a phone wallet (Alice, her seed): the plan stays current and `hot-taken` in the rebuilt plan omits K".
+
+## w2-r3-m-3
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md M-3 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] §W2-13 "the four first addresses Mint printed" names no stdout line; two carry them (`first receive address of account 0: … (BIP 86), …` and the cheap-wallet checklist line; probe em-out.txt L83, L240), equal, so no wrong address.
+
+## w2-r3-m-4
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md M-4 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing, c106baf] §W2-6 "A spawn error shows W2-SI-03." does not name the command after its colon; the early-exit case says "the command of W2-SI-04". Say the same.
+
+## w2-r3-m-5
+
+- Tier: W2 spec (mr-gui side of the sitting), Minor
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md M-5 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] W2-C-02 "In the sitting, type ready" when `exported_to` is not the folder the sitting runs in (not Linux, the plan copied to another drive as W2-SI-05 says): I8 is not where `sit` reads it; ST-CI-01 then ST-CL-01 again (fails closed; conditions: not Linux, plan copied off `exported_to`, phone wallet).
+
+## w2-r3-n-1
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md N-1 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [fold 8b442c4] §W2-6 L209's list "W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05" omits W2-SI-08 (it shows W2-SI-05's command, so it is covered).
+
+## w2-r3-n-2
+
+- Tier: W2 spec (mr-gui side of the sitting), Nit
+- Status: deferred-minor
+- Owning phase: not assigned by the r3 report; coordinator to assign
+- Source: design/agent-reports/review-w2-spec-r3.md N-2 (review r3 of the W2 spec at 8b442c4; not fixed in the spec)
+- Owed: [pre-existing] §W2-5 `plan-id` cell parses two ways ("… SHA-256 of the plan's bytes …, followed by the export time"); the fixture paragraph (L765-767) and gate check 9 settle it (recomputed: 2290d2c2).
