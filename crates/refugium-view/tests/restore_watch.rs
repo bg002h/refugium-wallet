@@ -1286,3 +1286,36 @@ fn setup_names_reach_kept() {
     let (_, refuges) = kept_refuges(m);
     assert_eq!(refuges, ["Owner and heir or emergency key"]);
 }
+
+#[test]
+fn setup_roles_known_only_for_a_preset_draft() {
+    use refugium_view::create::CreateModel;
+    // A Build my own draft: its one-key paths may be an emergency key, so the
+    // words keep "or emergency key" (SPEC_preset_multi_role PM-1).
+    let mut own = CreateModel::new();
+    assert!(own.choose_build_my_own());
+    let mut m = RestoreModel::new();
+    assert!(m.from_setup(&setup_records(None, Some(own.to_draft()))));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+    // A draft that does not load decides nothing: roles stay unknown.
+    let mut m = RestoreModel::new();
+    assert!(m.from_setup(&setup_records(None, Some(b"not a draft".to_vec()))));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+}
+
+#[test]
+fn a_loaded_draft_drops_the_setups_names_and_roles() {
+    use refugium_view::create::CreateModel;
+    let notes = "  refuge 0 \"Savings\" (shape 0, id 3f2a9c01): 1 spending path";
+    let mut m = RestoreModel::new();
+    let draft = CreateModel::new().to_draft();
+    assert!(m.from_setup(&setup_records(Some(notes), Some(draft))));
+    // A Restore draft carries neither the kit notes nor the Create draft: the
+    // refuge parts are the words, roles unknown (D24-E38).
+    let saved = m.to_draft();
+    assert!(m.from_draft(&saved));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+}

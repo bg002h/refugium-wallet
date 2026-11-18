@@ -1436,9 +1436,10 @@ fn s4p_picker_parts() {
             .info()
             .starts_with("A primary heir, often a spouse,")
     );
-    assert!(PathKind::PrimaryHeir.info().ends_with(
-        "Refreshing your coins (sending them to a new address of this refuge) starts the wait again."
-    ));
+    assert_eq!(
+        PathKind::PrimaryHeir.info(),
+        "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again."
+    );
     assert!(PathKind::Emergency.info().contains("zenHodl"));
     // Cancel closes the panel and changes nothing.
     m.picker_tick(a, true);

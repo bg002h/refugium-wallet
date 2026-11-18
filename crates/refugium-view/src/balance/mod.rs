@@ -664,3 +664,64 @@ impl BalanceModel {
         v
     }
 }
+
+#[cfg(test)]
+mod title_rows_tests {
+    use super::*;
+
+    fn row(label: &str, confirmed: u64, unconfirmed: u64) -> MemberRow {
+        MemberRow {
+            label: label.to_owned(),
+            confirmed,
+            unconfirmed,
+        }
+    }
+
+    #[test]
+    fn rows_split_by_refuge_and_epoch_and_keep_untitled_members_apart() {
+        let refuges = ["First".to_owned(), "Second".to_owned()];
+        let l = |e: u8, s: u8, k: u8| {
+            format!(
+                "member ({e}, {s}) [card 7cd98b1f]: chain 0, change chain 1; shape {k} (id 99aa00bb)"
+            )
+        };
+        let members = [
+            row(&l(0, 0, 0), 100, 0),
+            row(&l(0, 2, 0), 50, 10),
+            row(&l(0, 4, 0), 0, 0),
+            row(&l(1, 0, 0), 7, 0),
+            row(&l(0, 0, 1), 9, 0),
+            row(&l(0, 6, 1), 0, 5),
+            row(&l(2, 0, 1), 0, 0),
+            row("not a member label", 3, 0),
+            row("another unnamed one", 4, 0),
+        ];
+        let (rows, empty) = title_rows(&members, &refuges);
+        let got: Vec<(&str, u64, u64, usize)> = rows
+            .iter()
+            .map(|r| (r.title.as_str(), r.confirmed, r.unconfirmed, r.labels.len()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("FIRST · Origin", 150, 10, 2),
+                ("FIRST · Epoch I", 7, 0, 1),
+                ("SECOND · Origin", 9, 5, 2),
+                ("", 3, 0, 1),
+                ("", 4, 0, 1),
+            ]
+        );
+        // A row with nothing is listed apart, with its first member's label.
+        assert_eq!(empty.len(), 1);
+        assert_eq!(
+            (
+                empty[0].title.as_str(),
+                empty[0].labels.len(),
+                empty[0].confirmed
+            ),
+            ("SECOND · Epoch II", 1, 0)
+        );
+        assert_eq!(rows[0].confirmed_text(), "0.00000150 sBTC");
+        assert_eq!(rows[0].unconfirmed_text(), "0.00000010 sBTC");
+    }
+}
