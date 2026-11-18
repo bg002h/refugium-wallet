@@ -9402,3 +9402,241 @@ fn w38_resync_changes_no_text_and_fires_no_control() {
         "a report moves no focus (Show details)"
     );
 }
+
+// ---- W3a (walk 2026-11-17; Brian Q1 (a)): step 5's order ---------------------
+
+/// Whether the button `label` lies wholly inside the Restore page's own
+/// visible area.
+fn in_view(app: &AppWindow, label: &str) -> bool {
+    let p = i_slint_backend_testing::ElementQuery::from_root(app)
+        .match_descendants()
+        .match_type_name("RoundPage")
+        .find_first()
+        .expect("RoundPage");
+    let (top, bottom) = (
+        p.absolute_position().y,
+        p.absolute_position().y + p.size().height,
+    );
+    by_role(app, AccessibleRole::Button, label).is_some_and(|e| {
+        let y = e.absolute_position().y;
+        y >= top && y + e.size().height <= bottom
+    })
+}
+
+/// R10 (architect-keyboard-scroll.md, W3a I-2): after Check, "Watch this
+/// Refugium" is in view at 1440x900, and mr's panels are under "Show
+/// details", closed.
+#[test]
+fn w3a_r10_watch_above_the_fold() {
+    let app = checked_restore_set();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 900.0));
+    pump_once();
+    assert!(
+        in_view(&app, "Watch this Refugium"),
+        "W3a I-2: Watch in view after Check"
+    );
+    let d =
+        by_role(&app, AccessibleRole::Button, "Show details").expect("no button \"Show details\"");
+    assert_eq!(d.accessible_expanded(), Some(false));
+    assert!(!common::shows_line(&app, "What mr printed"));
+    press(&app, "Show details");
+    pump_until(&app, "details", |a| {
+        common::shows_line(a, "What mr printed")
+    });
+    assert!(
+        in_view(&app, "Watch this Refugium"),
+        "Watch stays where it was"
+    );
+}
+
+// ---- W3a: paging keys on the round's screens (UI §5.5 [W3a-E1]) ---------------
+
+/// One key press and release, then the queued work (the testing backend
+/// runs `changed` handlers only as mock time moves).
+fn key_press(app: &AppWindow, k: slint::platform::Key) {
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+}
+
+/// The Restore, Create, Node, Balance, Receive or Send page's rectangle
+/// (a `RoundPage`): left, top, right, bottom.
+fn page_rect(app: &AppWindow) -> (f32, f32, f32, f32) {
+    // Node, Balance and Receive inherit `RoundPage`: their own name.
+    let p = ["RoundPage", "NodeScreen", "BalanceScreen", "ReceiveScreen"]
+        .into_iter()
+        .find_map(|name| {
+            i_slint_backend_testing::ElementQuery::from_root(app)
+                .match_descendants()
+                .match_type_name(name)
+                .find_first()
+        })
+        .expect("a page");
+    let (at, z) = (p.absolute_position(), p.size());
+    (at.x, at.y, at.x + z.width, at.y + z.height)
+}
+
+/// The controls (and selectable blocks) whose top edge is inside the page's
+/// rectangle, in tree order.
+fn on_page(app: &AppWindow) -> Vec<Node> {
+    let (l, t, r, b) = page_rect(app);
+    stops(app)
+        .into_iter()
+        .filter(|n| {
+            n.x >= l - 0.5 && n.x + n.w <= r + 0.5 && n.y >= t - 0.5 && n.y + n.h <= b + 0.5
+        })
+        .collect()
+}
+
+/// R9: on a window too short for the screen, with the keyboard focus on
+/// its first control, End brings the screen's last control into the page,
+/// and Home brings the first back to where it was. The first and last are
+/// read on the 40000 px window (all of the page in view).
+fn end_reaches_the_last_control(app: &AppWindow, what: &str, height: f32) {
+    let all = on_page(app);
+    let last = all
+        .iter()
+        .max_by(|a, b| a.y.total_cmp(&b.y))
+        .unwrap()
+        .clone();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, height));
+    pump_once();
+    pump_once();
+    common::tab(app.window());
+    pump_once();
+    let first = on_page(app)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("{what}: nothing in view on the short window"));
+    let find = |n: &Node| {
+        on_page(app)
+            .into_iter()
+            .filter(|s| s.label == n.label && s.role == n.role)
+            .last()
+    };
+    assert!(
+        find(&last).is_none(),
+        "{what}: the window is too short to scroll ({:?} already in view)",
+        last.label
+    );
+    let y0 = find(&first).map(|n| n.y);
+    assert!(
+        y0.is_some(),
+        "{what}: the first control {:?} in view",
+        first.label
+    );
+    key_press(app, slint::platform::Key::End);
+    assert!(
+        find(&last).is_some(),
+        "{what}: {:?} never scrolled into view",
+        last.label
+    );
+    key_press(app, slint::platform::Key::Home);
+    assert_eq!(
+        find(&first).map(|n| n.y),
+        y0,
+        "{what}: Home is back at the top"
+    );
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_node() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    open_node_screen(&app);
+    end_reaches_the_last_control(&app, "Node", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_create() {
+    let app = minted_example();
+    end_reaches_the_last_control(&app, "Create step 4, Minted", 640.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_restore() {
+    let app = checked_restore_set();
+    end_reaches_the_last_control(&app, "Restore step 5", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_balance() {
+    let (_sc, app) = watching_then(|sc, a| {
+        add_balance_read(sc);
+        balance(a);
+    });
+    end_reaches_the_last_control(&app, "Balance", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_receive() {
+    let (_sc, app) = watching_then(|sc, a| {
+        add_balance_read(sc);
+        balance(a);
+        add_receive_read(sc);
+        press(a, "Receive");
+        pump_until(a, "Receive's read", idle);
+    });
+    end_reaches_the_last_control(&app, "Receive", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_send() {
+    let (_sc, app) = watching_then(|sc, a| {
+        add_balance_read(sc);
+        balance(a);
+        send_filled(a);
+    });
+    end_reaches_the_last_control(&app, "Send", 500.0);
+}
+
+/// Q3 (Create): a step change gives the page the keys on every step: after
+/// step 3 and step 4 open, End pages with no click, Home returns.
+#[test]
+fn w3a_q3_create_step_change_gives_the_page_the_keys() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_step3(&app);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 640.0));
+    pump_once();
+    let b = app.global::<CreateBridge>();
+    // What the page shows: it changes when the page scrolls.
+    let top = |a: &AppWindow| {
+        on_page(a)
+            .iter()
+            .map(|n| (n.label.clone(), n.y as i32))
+            .collect::<Vec<_>>()
+    };
+    let y0 = top(&app);
+    assert!(!y0.is_empty(), "precondition: a control in the page");
+    key_press(&app, slint::platform::Key::End);
+    assert_ne!(
+        top(&app),
+        y0,
+        "W3a: End pages on Create step 3, with no click"
+    );
+    key_press(&app, slint::platform::Key::Home);
+    assert_eq!(top(&app), y0, "Home: back at the top");
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+    let y1 = top(&app);
+    key_press(&app, slint::platform::Key::End);
+    assert_ne!(
+        top(&app),
+        y1,
+        "W3a: End pages on Create step 4, with no click"
+    );
+}

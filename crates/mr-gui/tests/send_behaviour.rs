@@ -451,3 +451,91 @@ fn send_replace_writes_only_the_file_asked() {
     assert_ne!(std::fs::read(&a).unwrap(), b"file A", "A was not replaced");
     assert_eq!(std::fs::read(&other).unwrap(), b"file B: keep me");
 }
+
+// ---- architect W3/W4 batch rows (scratch) --------------------------------
+
+const PLAIN: &str = "Owner: any time · Heir or emergency key: from about 2043-2045";
+
+fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
+    i_slint_backend_testing::init_integration_test_with_mock_time();
+    let (r, c, change, label) = export();
+    let sc = script(&r, &c, &change);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(size.0, size.1));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(TestClock::default()),
+    ));
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    pump_until(&app, "the start-up Connect", idle);
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "Watching", |a| {
+        idle(a) && common::shows_line(a, "Watching")
+    });
+    press(&app, "Continue");
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && common::shows_line(a, "Confirmed")
+    });
+    (app, sc, label)
+}
+
+/// W3e: Balance's row shows the plain line under its title; mr's label is
+/// under "Show details".
+#[test]
+fn w3e_balance_plain_line_and_fold() {
+    let (app, _sc, label) = to_balance((1440.0, 40000.0));
+    assert!(
+        common::shows_line(&app, PLAIN),
+        "W3e: the plain line on Balance"
+    );
+    assert!(!common::shows_line(&app, &label), "W3e: mr's label folded");
+    press(&app, "Show details");
+    pump_until(&app, "details", |a| common::shows_line(a, &label));
+}
+
+/// W4a and W4b: Send's From item: the tick box's label is the title; the
+/// sum is a selectable block; the plain line; mr's label folded.
+#[test]
+fn w4a_send_from_blocks() {
+    let (app, _sc, label) = to_balance((1440.0, 40000.0));
+    press(&app, "Send");
+    pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
+    by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        "Owner and heir or emergency key, Origin epoch",
+    )
+    .expect("W4a: the tick box's label is the title line");
+    let sum = "Confirmed: 0.00200000 sBTC";
+    let block = ElementHandle::find_by_element_type_name(&app, "SelectableText").any(|e| {
+        e.query_descendants()
+            .match_type_name("TextInput")
+            .find_all()
+            .iter()
+            .any(|t| {
+                t.accessible_value().is_some_and(|v| v == sum)
+                    || t.accessible_label().is_some_and(|v| v == sum)
+            })
+    });
+    assert!(block, "W4b: the sum is a selectable block");
+    assert!(
+        common::shows_line(&app, PLAIN),
+        "W3e: the plain line on Send"
+    );
+    assert!(
+        !common::shows_line(&app, &label),
+        "W3e: mr's label folded on Send"
+    );
+}

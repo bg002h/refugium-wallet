@@ -195,3 +195,80 @@ fn wizard_every_step_tab() {
         app.hide().unwrap();
     }
 }
+
+/// One key press and release.
+fn press_key(app: &AppWindow, k: slint::platform::Key) {
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+}
+
+/// R9 (architect-keyboard-scroll.md; UI §5.5 "Paging keys" [W3a-E1]): with
+/// the focus on the screen's first control, End brings `last` into view above
+/// the footer, and Home brings the first control back to where it was.
+fn end_reaches(app: &AppWindow, window: &MinimalSoftwareWindow, size: (u32, u32), last: &str) {
+    screenshot::capture(window, size, 1.0);
+    tab(app.window());
+    screenshot::capture(window, size, 1.0);
+    let first = interactive(app)
+        .into_iter()
+        .next()
+        .expect("a control in view");
+    press_key(app, slint::platform::Key::End);
+    screenshot::capture(window, size, 1.0);
+    let shown = interactive(app);
+    let n = shown.iter().find(|n| n.label == last).unwrap_or_else(|| {
+        panic!(
+            "{last:?} never scrolled into view at {size:?}; in view: {:?}",
+            shown.iter().map(|n| &n.label).collect::<Vec<_>>()
+        )
+    });
+    assert!(
+        n.y + n.h <= footer_top(app) + 0.5,
+        "{last:?} at {n:?} is under the footer at {size:?}"
+    );
+    press_key(app, slint::platform::Key::Home);
+    screenshot::capture(window, size, 1.0);
+    let back = interactive(app)
+        .into_iter()
+        .find(|n| n.label == first.label)
+        .unwrap_or_else(|| panic!("{:?} not back in view after Home", first.label));
+    assert_eq!(
+        back.y, first.y,
+        "Home: {:?} is back where it was",
+        first.label
+    );
+}
+
+#[test]
+fn end_reaches_the_last_control_start() {
+    let window = screenshot::headless_window().unwrap();
+    let size = (720, 300);
+    let app = AppWindow::new().unwrap();
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
+    app.show().unwrap();
+    end_reaches(&app, &window, size, "Connect to your node");
+}
+
+#[test]
+fn end_reaches_the_last_control_dashboard() {
+    let window = screenshot::headless_window().unwrap();
+    for size in [WIDE, NARROW] {
+        let app = app_on(&window, size);
+        end_reaches(&app, &window, size, "This computer was lost or compromised");
+    }
+}
+
+#[test]
+fn end_reaches_the_last_control_wizard() {
+    let window = screenshot::headless_window().unwrap();
+    let app = app_on(&window, NARROW);
+    wizard_at_refusals(&app);
+    end_reaches(&app, &window, NARROW, "Continue");
+}
