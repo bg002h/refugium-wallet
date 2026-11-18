@@ -1,6 +1,6 @@
 //! W2 (design/SPEC_w2_mr_gui_sitting.md §W2-21), `w2_sitting.rs`: one test per
 //! TRACE row of mr-gui's side of the sitting that runs in the model suite
-//! (design/TRACE_w2_mr_gui_sitting.md). Phase D adds the first row.
+//! (the TRACE file of W2 indexes them). Phase D adds the first row.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
