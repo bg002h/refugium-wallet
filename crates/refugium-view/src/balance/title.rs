@@ -226,3 +226,29 @@ pub(crate) fn card_words(card: &[String], roles_known: bool) -> Option<Vec<Strin
         .join()
         .ok()?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::title_of;
+
+    #[test]
+    fn title_of_takes_the_refuge_of_the_labels_shape() {
+        let refuges = ["First".to_owned(), "Second".to_owned()];
+        let label = "member (1, 0) [card 7cd98b1f]: chain 0, change chain 1; shape 1 (id 99aa00bb)";
+        assert_eq!(
+            title_of(&refuges, label),
+            Some(("SECOND · Epoch I".to_owned(), "Second, Epoch 1".to_owned()))
+        );
+        // A label of a shape the card does not list, and a nameless refuge, show no title.
+        let beyond =
+            "member (1, 0) [card 7cd98b1f]: chain 0, change chain 1; shape 2 (id 99aa00bb)";
+        assert_eq!(title_of(&refuges, beyond), None);
+        assert_eq!(
+            title_of(
+                &[String::new()],
+                label.replace("shape 1", "shape 0").as_str()
+            ),
+            None
+        );
+    }
+}

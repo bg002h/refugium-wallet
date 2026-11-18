@@ -609,6 +609,8 @@ fn balance_member_rows() {
             300_000
         )]
     );
+    assert_eq!(s.rows[0].confirmed_text(), "0.00300000 sBTC");
+    assert_eq!(s.rows[0].unconfirmed_text(), "0.00300000 sBTC");
     assert!(s.empty_rows.is_empty());
     assert!(
         label(0)

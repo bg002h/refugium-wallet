@@ -39,6 +39,8 @@ fn steps_are_the_specs_nine_in_order() {
     assert_eq!(Step::FirstAddress.next(), None);
     assert_eq!(Step::Setup.prev(), None);
     assert_eq!(Step::RegisterSigners.numeral(), "8");
+    let all: Vec<&str> = Step::ALL.iter().map(|s| s.numeral()).collect();
+    assert_eq!(all, ["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 }
 
 #[test]
