@@ -5248,7 +5248,7 @@ byte-identical to the one the GUI's fixtures hold (`crates/refugium-view/src/fix
 | The 12-word rule (D15's override; mr's flag is `--accept-12-word N`) | `crates/mr-cli/src/create/seedrun.rs:22` | unchanged |
 | The kit notes' consent lines ("slot s: a hand-out needs …") | `crates/mr-codec/src/kits.rs:4519`, `4521`, `4524` | unchanged |
 | The guard sweep's "checked to epoch c" | `crates/mr-codec/src/kits.rs:4548`, `crates/mr-codec/src/guard.rs:1068` | unchanged |
-| The seat-check line of the kit notes | `crates/mr-codec/src/kits.rs:3598` | in use (restore reads it, §12.1) |
+| The seat-check line of the kit notes | `crates/mr-codec/src/kits.rs:3874` | in use (restore reads it, §12.1) |
 | mk1 plates: `mk encode … --policy-id-stub <stub>` lines, not `--from-md1` | `crates/mr-cli/src/create/kitrun.rs:441`, `crates/mr-codec/src/plates.rs:1073` | **changed**: §4.6.1 updated |
 | The flags §8 names: `--reorder-slot`, `--lockup-slot`, `--lockup-no-window`, `--open-slot`, `--check-all-epochs`, `--same-seed`, `--accept-12-word`, `--min-lead`, `--sibling`, `--sibling-keys`, `--bundle-card`, `--seat-lines`, `--digest` | `CreateArgs`, `VerifyArgs`, `GuardArgs` at 94757414 | each present |
 | The card digest line of the kit notes | `crates/mr-codec/src/kits.rs:3806` | in use (restore reads it, §12.1) |
@@ -5548,7 +5548,7 @@ OF VI", spoken "Step <n> of 6", then its title in the page title role: the step'
 title ("Card", "Key plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
 form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. With
 no intro, 26 px stand under the title [D24-E33 (6)]. Restore
-gets no intro and no action bar (they are Create's, §8.3). What each event does to step 6's run, to steps 5 and 6's results and to the session
+gets no action bar (Create's, §8.3), and no intro except step 4's (below). What each event does to step 6's run, to steps 5 and 6's results and to the session
 facts (an input change, Check, "Watch this setup", Back, a failed import, Connect,
 Core's replies) is decided by one table, "Step 6's run state", after step 6 below; no
 other text of §12.1, §12.2 or §12.3 decides it.
@@ -5558,7 +5558,7 @@ other text of §12.1, §12.2 or §12.3 decides it.
 | 1 | Node | §4.2.1 (skipped when the node is Synced) | none |
 | 2 | Card | "Card strings": one line per string (one line for a one-string card, one per chunk for a chunked card). "Card digest (from your kit notes)", optional | `card` = one value per line; `digest` = the digest, if given (`api::verify` only) |
 | 3 | Key plates | "Key plate": one entry per mk1 plate, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
-| 4 | Seat checks | "Seat check": one entry per value the kit notes give, "Add another"; none is allowed | `seat_checks.seat_check` = one parsed value per entry |
+| 4 | Seat checks | the intro (below); "Seat check": one entry per value the kit notes give, "Add another"; none is allowed | `seat_checks.seat_check` = one parsed value per entry |
 | 5 | Check | nothing: Refugium runs `api::verify`, then `api::export` | `height`, `time` (`api::export` only, from the node, §4.2.1) |
 | 6 | Watch wallet | nothing: Refugium sets up the wallet in Core | none |
 
@@ -5584,20 +5584,27 @@ Then:
   case is fine: `api::verify` lower-cases it (API spec MD-13 (a)).
 - A plate must begin `mk1` (either case), or `@`, a seat number, `=` and `mk1`. An
   entry that begins `[`, or `@`, a seat number, `=` and `[`, is refused with: "Entry
-  <n> is a key record. Restore needs each seat's mk1 plate: mr's export and address
-  take plates only. Your kit notes print, for each seat, a `kit mk1 plate for seat
-  @<i>` line with the `mk encode` command that makes it offline." (`api::export`
+  <n> is a key record, not an mk1 plate: mr's export and address take mk1 plates
+  only. Type the mk1 strings engraved on the same key plate in its place. Without that
+  plate, your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` line with
+  the `mk encode` command that makes it offline." (`api::export`
   refuses every record: "record <n>: `export` takes mk1 plates as keys; a
   `[fingerprint/path]xpub` record is a key only in `create`, `upgrade` and `verify` …",
-  `crates/mr-codec/src/error.rs:1919`.) Any other entry: "Entry <n> is not an mk1
+  `crates/mr-codec/src/error.rs:2043-2047` at the pin 3815bb4e.) Any other entry: "Entry <n> is not an mk1
   plate (it begins mk1)." A plate is passed as typed; mr seats unbound plates itself
   and prints which plate fills which seat ("plate 1 → seat @0").
 - On Restore's screens, §4.1.1's legend lines for `--keys` and `--seeds` read
   instead: "`--keys` is the field Key plate." and "`--seeds`: Refugium never takes a
   seed on this computer (D13); give the seat's mk1 plate instead."
-- A seat check is first stripped of surrounding backticks and of a leading
-  `--seat-check ` (the kit notes print it as "`--seat-check <value>`",
-  `crates/mr-codec/src/kits.rs:3598`), then given to `mr_codec::seatcheck::parse`
+- Step 4's intro reads: "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. Paste that line, or only its value, into its own entry; use Add another for the next one." (walk item 27, Brian 2026-11-17). An entry that
+  contains "`--seat-check " once (a kit-note line pasted whole,
+  `crates/mr-codec/src/kits.rs:3874`) is first cut to the text after it, up to the next
+  backtick or, when none follows, to the end of the entry; one that contains it more than
+  once, or that contains "=sc:" (either case) more than once, is refused with "This entry
+  holds more than one seat check: give one per entry,
+  with Add another." Then a seat check is stripped of surrounding backticks and of a
+  leading `--seat-check ` (the kit notes print it as "`--seat-check <value>`",
+  `crates/mr-codec/src/kits.rs:3874`), then given to `mr_codec::seatcheck::parse`
   (`crates/mr-codec/src/seatcheck.rs:62`); on `Err(text)` the field shows `text`
   verbatim and Continue is disabled; on `Ok(v)`, `v` is the request value.
 

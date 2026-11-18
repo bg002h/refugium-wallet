@@ -189,9 +189,10 @@ fn restore_screens_render_model() {
     b.invoke_edit_plate(i, RECORD0.into());
     assert!(has_label(
         &app,
-        "Entry 1 is a key record. Restore needs each seat's mk1 plate: mr's export and address \
-         take plates only. Your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` \
-         line with the `mk encode` command that makes it offline."
+        "Entry 1 is a key record, not an mk1 plate: mr's export and address take mk1 plates \
+         only. Type the mk1 strings engraved on the same key plate in its place. Without that \
+         plate, your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` line with \
+         the `mk encode` command that makes it offline."
     ));
     b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
     let j = b.invoke_add_plate();
@@ -952,4 +953,27 @@ fn restore_every_step_last_control_reachable() {
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 6 Watching", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
+}
+
+#[test]
+fn restore_step4_says_what_a_seat_check_is() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert!(
+        has_label(
+            &app,
+            "A seat check is a value mr printed in the kit notes when this Refugium was minted. \
+             Given here, it lets mr confirm that the key plates you typed carry the keys this \
+             Refugium was minted with. Seat checks are optional: without them Check still runs, \
+             and if nothing ties every seat's key to this wallet it says so in amber, and \
+             Receive can refuse to give an address until you add them. Your kit notes print one \
+             line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. \
+             Paste that line, or only its value, into its own entry; use Add another for the next \
+             one."
+        ),
+        "step 4 shows no seat-check intro"
+    );
 }
