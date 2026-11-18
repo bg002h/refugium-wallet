@@ -164,3 +164,52 @@ fn r18_kicker_is_12px_tracked_018_em_in_caption() {
     );
     assert!(near(rgba(k.color), hex(0x8FA8C8)), "{:?}", rgba(k.color));
 }
+
+/// Every radial gradient the window draws: its stops as (colour, position).
+fn radial_stops(win: &slint::Window) -> Vec<Vec<(Rgba, f32)>> {
+    use i_slint_core::item_tree::ItemRc;
+    use i_slint_core::items::Rectangle;
+    use i_slint_core::window::WindowInner;
+    let root = ItemRc::new_root(WindowInner::from_pub(win).component());
+    let mut out = Vec::new();
+    root.visit_descendants(&mut |item: &ItemRc| {
+        if let Some(r) = item.downcast::<Rectangle>()
+            && let slint::Brush::RadialGradient(g) = r.as_pin_ref().background()
+        {
+            let stops = g.stops().map(|s| (rgba(s.color), s.position)).collect();
+            out.push(stops);
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+#[test]
+fn r6_page_glow_is_glow_to_ground_by_60_percent() {
+    let a = app();
+    let grads = radial_stops(a.window());
+    assert!(!grads.is_empty(), "no radial gradient drawn");
+    for stops in grads {
+        assert_eq!(
+            stops,
+            vec![(hex(0x0F2A4D), 0.0), (hex(0x050B17), 0.6)],
+            "page glow stops"
+        );
+    }
+}
+
+#[test]
+fn r11_modal_scrim_is_the_scrim_token_ground_at_88_percent() {
+    use mr_gui::ui::Theme;
+    let h = harness();
+    let scrim = h.global::<Theme>().get_scrim();
+    assert_eq!(rgba(scrim), [0x05, 0x0B, 0x17, 0xE0], "Theme.scrim");
+    common::tab(h.window());
+    common::enter(h.window());
+    h.set_modal_open(true);
+    let shown = boxes(h.window())
+        .into_iter()
+        .find(|b| b.types.iter().any(|t| t == "Modal"))
+        .expect("the Modal's scrim");
+    assert_eq!(rgba(shown.background), rgba(scrim), "modal scrim");
+}

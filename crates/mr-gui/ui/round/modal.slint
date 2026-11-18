@@ -10,7 +10,7 @@ export component Modal inherits Rectangle {
     // (scrim alpha 0 to E0, box opacity 0 to 1); one the keyboard opened, and any
     // close, are at once (E6). Still fallback: at once.
     property <bool> shown: !Motion.pointer-input || !Motion.enabled;
-    background: root.shown ? #050B17E0 : #050B1700;
+    background: root.shown ? Theme.scrim : Theme.scrim.transparentize(1);
     animate background { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }
     // Slint animates from the value last read: read both starts, then show.
     init => { let _scrim = self.background; let _box = dialog.opacity; if (!root.shown) { root.shown = true; } }

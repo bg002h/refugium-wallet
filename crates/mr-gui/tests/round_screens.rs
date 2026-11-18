@@ -812,7 +812,6 @@ fn round_screens_contrast() {
         Some(match name {
             "ground" => t.get_ground(),
             "glow" => t.get_glow(),
-            "glow-mid" => t.get_glow_mid(),
             "panel" => t.get_panel(),
             "panel-raised" => t.get_panel_raised(),
             "panel-deep" => t.get_panel_deep(),
@@ -844,6 +843,7 @@ fn round_screens_contrast() {
             "network-text" => t.get_network_text(),
             "network-ground" => t.get_network_ground(),
             "surface-done" => t.get_surface_done(),
+            "scrim" => t.get_scrim(),
             _ => return None,
         })
     };
