@@ -206,7 +206,7 @@ mr-sitting is Linux only):
   `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan path> --hand-back <hand-back path>`,
   followed, for a plan with a `hot` block, by `--closing-in <closing-in path> --closing-out <closing-out path>`
   (W1 §3.1: required exactly then, ST-START-08; given for a plan without one, ST-START-09; the same holds for every
-  command form below and in W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05), where `<LANG>` and `<XDG_RUNTIME_DIR>` are mr-gui's own values (an unset one is passed as the empty argument, and
+  `sit` command form below and in W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05; `verify` takes neither, §W2-10), where `<LANG>` and `<XDG_RUNTIME_DIR>` are mr-gui's own values (an unset one is passed as the empty argument, and
   `mr-sitting` then gets no such key). The terminal's environment is emptied but for `PATH` (the search path),
   `HOME`, `LANG`, `XDG_RUNTIME_DIR`, `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY` (each only when set in mr-gui's
   environment), and the terminal sets `TERM`. `mr-sitting` runs with exactly `PATH` (the search path), `TERM`, and
@@ -231,12 +231,14 @@ mr-sitting is Linux only):
     longer (the session can take an hour).
 
   A spawn error shows W2-SI-03.
-- **Linux, either program not found:** W2-SI-04 with the command to run,
+- **Linux, `mr-sitting` found and `x-terminal-emulator` not found:** W2-SI-04 with the command to run,
   `mr-sitting sit --plan '<plan path>' --hand-back '<hand-back path>'` (absolute paths, each in
   single quotes, a `'` inside written `'\''`; a plan with a `hot` block adds
   `--closing-in '<closing-in path>' --closing-out '<closing-out path>'`), and a "Copy the command"
-  button (public text only). When `mr-sitting` is among the programs not found, W2-SI-05 and its
-  command (next item) follow, with their own "Copy the command" button: the stick route.
+  button (public text only).
+- **Linux, `mr-sitting` not found** (whether or not `x-terminal-emulator` is): W2-SI-08 and W2-SI-05's command (next
+  item) alone, with its "Copy the command" button: the stick route. No W2-SI-04: a `mr-sitting` command run on
+  this computer would fail as printed (command not found).
 - **Not Linux:** W2-SI-05 (take the plan to the `mr-sitting-stick` or a Linux computer; bring
   the hand-back back) with the command `mr-sitting sit --plan ./refugium-plan-<plan-id>.txt
   --hand-back ./refugium-handback-<plan-id>.txt` (run in the folder; the `./` gives the hand-back a
@@ -270,7 +272,10 @@ showing its text and keeping nothing:
 On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05, then:
 
 - each brought seed's letter becomes the key's read letter (the pills stay hidden; W2-S-06
-  then reads W2-S-07 with the letter);
+  then reads W2-S-07 with the letter). The read letter stays the key's, and every other seed's pill for it stays
+  disabled with S5-4's reason, while the seed stays brought and its hand-back is kept, current or stale (§W2-9),
+  until a hand-back with other bytes is read: a brought seed's letter is its entropy's, so a new sitting reads it
+  again;
 - a record seed whose letter equals a read letter loses its letter and its seats' typed
   records (the cleared-keys notice, S4-7 "Inherited texts"), and W2-HB-07 shows under W2-HB-05:
   `create` refuses two different seeds with one letter on a card, with or without `#<fingerprint>`
@@ -334,9 +339,11 @@ W2-V-01, with three actions:
    of those two files that is absent is written with the draft's plan or hand-back bytes,
    create-new, so a hand-back read from another file is checked as read; a file there with other
    bytes, or a failed write: W2-X-04, nothing spawned) exactly as §W2-6 spawns `sit` (same argv form, same
-   environment, same 2-second watch, same fallbacks with the command shown), except that after
+   environment, same 2-second watch, same fallbacks with the command shown, each form with `verify` and the
+   selector in place of `sit`), except that after
    the watch it shows W2-SI-07, with the same command and button, in place of W2-SI-02; W1
-   §12, AW 2.
+   §12, AW 2. `verify` never gets `--closing-in` or `--closing-out`, also for a plan with a `hot` block (W1
+   §3.1: only `sit` takes them; clap refuses them, exit 2).
 2. **"Type the verify code"**: a field; the typed text, spaces removed and ASCII upper-cased,
    is accepted iff it equals `XXXX-XXXX` or `XXXXXXXX` for the code
    `mr_codec::sitting::verify_code(plan-sha256, block-id, fp-field)` (W1 §12.4,
@@ -567,10 +574,11 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-SI-01 | body | `Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.` |
 | W2-SI-02 | body | `The sitting started in a terminal window. When it says the hand-back is written, come back and read it.` |
 | W2-SI-03 | warning | `The terminal could not be started (<os error>). Run this command in a terminal:` |
-| W2-SI-04 | body | `Run this command in a terminal on this computer (<missing> was not found):` (`<missing>`: `x-terminal-emulator`, `mr-sitting`, or both joined by ` and `) |
+| W2-SI-04 | body | `Run this command in a terminal on this computer (x-terminal-emulator was not found):` |
 | W2-SI-05 | body | `mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:` |
 | W2-SI-06 | body | `Press Enter to close this window.` |
 | W2-SI-07 | body | `The check started in a terminal window. Type its verify code here when it shows one.` |
+| W2-SI-08 | body | `mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:` |
 | W2-HB-01 | warning | `The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.` |
 | W2-HB-02 | warning | `The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.` |
 | W2-HB-03 | warning | `The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.` |
@@ -720,12 +728,12 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_spawn_argv | §W2-6, mr-gui | Linux; mr-gui's `PATH` = `<dir with a space and a = >:/usr/bin:/bin` plus one relative entry `bin`, with stub `x-terminal-emulator` and `mr-sitting` in the first dir; mr-gui run with `LD_PRELOAD`, `DBUS_SESSION_BUS_ADDRESS`, `HOME`, `DISPLAY` and `XMODIFIERS` set; the stub terminal sets `TERM=stub`, replaces `PATH`, `LANG` and `XDG_RUNTIME_DIR` in its own environment with other values, adds `LD_PRELOAD`, and runs its `-e` arguments with stdin one newline; each stub records its argv and its exec-time environment (read from `/proc/<pid>/environ`, not from a shell's `env`) | stub terminal argv = `-e /bin/sh -c '<script of §W2-6>' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan> --hand-back <hand-back>`, the search path without `bin`; its environment keys ⊆ {PATH, HOME, LANG, XDG_RUNTIME_DIR, DISPLAY, WAYLAND_DISPLAY, XAUTHORITY}; the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back>` and environment exactly `PATH` = the search path, `LANG`, `XDG_RUNTIME_DIR` with mr-gui's values and `TERM=stub`; with `LANG` unset in mr-gui, no `LANG` key; W2-SI-02 with the command shown; a plan with a `hot` block: the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back> --closing-in <exported_to>/refugium-closing-in-<id>.txt --closing-out <exported_to>/refugium-closing-out-<id>.txt`, and with no `hot` block neither flag |
 | w2_spawn_holds | §W2-6, mr-gui | stubs as w2_spawn_argv; the stub `mr-sitting` exits 2 for `sit`, then 0 for `sit`, then 0 for `verify ... --hot` | the terminal's output ends `Press Enter to close this window.` and the stub terminal exits 2; then no prompt and exit 0; then the prompt and exit 0, with argv ending `--hot` |
 | w2_spawn_early_exit | §W2-6, mr-gui | stub `x-terminal-emulator` that exits 1 at once | W2-SI-03 `(exit status 1)` and the command of W2-SI-04; W2-SI-02 not shown |
-| w2_spawn_fallback | §W2-6, mr-gui | `PATH` without `x-terminal-emulator`; then `PATH` without `mr-sitting` | W2-SI-04 `(x-terminal-emulator was not found)` and the command `mr-sitting sit --plan '<plan>' --hand-back '<hand-back>'`, no W2-SI-05; nothing spawned; then W2-SI-04 `(mr-sitting was not found)` with that command, then W2-SI-05 with `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt`, each with its own copy button |
+| w2_spawn_fallback | §W2-6, mr-gui | `PATH` without `x-terminal-emulator`; then `PATH` without `mr-sitting`; then `PATH` with neither | W2-SI-04 `(x-terminal-emulator was not found)` and the command `mr-sitting sit --plan '<plan>' --hand-back '<hand-back>'`, no W2-SI-05; nothing spawned; then, in each of the other two cases, W2-SI-08 with `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt` and its copy button, no W2-SI-04 or W2-SI-05, nothing spawned |
 | w2_not_linux_text | §W2-6 | the model's platform set to not-Linux; then a plan with a `hot` block | W2-SI-05 and the command `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt`; then the same command followed by `--closing-in ./refugium-closing-in-<id>.txt --closing-out ./refugium-closing-out-<id>.txt` |
 | w2_handback_reads | §W2-7 | fixture `handback-example.txt` (answers `plan-example.txt`) | W2-HB-05; every seat's key field read-only with its `record` value after `@<j>=` |
 | w2_handback_refusals | §W2-7 | (1) missing file; (2) a line `bogus x`; (3) plan-sha256 changed; (4) key C's `role heir` | (1) W2-HB-01; (2) W2-HB-02 `line <n>: <W1 reason>`; (3) W2-HB-03 `plan-sha256`; (4) W2-HB-04 naming key C's role; nothing kept in each |
 | w2_brought_letter_read | §W2-7 | Carol brought; hand-back whose Carol key is `key K` | Carol's block shows W2-S-07 `Letter: K, read from the seed in the sitting.`; seat map and role values use K |
-| w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06) |
+| w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06), Carol's block still shows W2-S-07 with K, and Bob's K pill is disabled with S5-4's reason naming Carol's seed |
 | w2_networked_warns | §W2-7 | hand-back with `networked yes` | W2-HB-W1 under W2-HB-05 |
 | w2_stale_on_change | §W2-9 | after w2_handback_reads: (a) rename Alice; (b) set Bob's letter to E | (a) hand-back kept, Mint enabled; (b) W2-HB-06, sitting seats' key fields empty, Mint reason W2-M-01 |
 | w2_mint_request | §W2-9 | after w2_handback_reads, Mint (fake api) | request `keys.keys` = the three `@<j>=…` record lines; `seat_map` `B,C,D` (seat order); `root_record` a path whose bytes equal the hand-back's; `root_first_card` true; the file is gone after the call |
@@ -735,7 +743,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_verify_code | §W2-10 | type the code `verify_code(plan-sha256,"root 1","<fp B>,<fp D>")` in lower case without the hyphen; then a wrong code; then a change, a new export and a new hand-back with root 1 `verified no` | first: W2-V-02, warning gone, draft `plates.root 1 = "code"`; second (fresh): W2-V-03, warning stays; third: W2-V-01 shows again and `plates` is empty |
 | w2_check_plate_other_file | §W2-10, mr-gui | stub programs as w2_spawn_argv; the hand-back read with "Read a hand-back from another file…" from another folder, none at the hand-back path; then a file of that name with other bytes | a file at `<exported_to>/refugium-handback-<id>.txt` whose bytes equal the draft's, and the stub `mr-sitting` argv `verify --plan <exported_to>/refugium-plan-<id>.txt --hand-back <exported_to>/refugium-handback-<id>.txt --key D`; then W2-X-04 with `refugium-handback-<id>.txt holds another file`, nothing spawned |
 | w2_holder_word | §W2-10 | key D `verified no`; type W2-V-04's sentence with extra spaces and other case | W2-V-05; draft `plates.key D = "word"`; a different sentence: W2-V-06 |
-| w2_check_plate_spawns | §W2-10, mr-gui | stub programs as w2_spawn_argv; "Check this plate" on key D | stub `mr-sitting` argv `verify --plan <plan> --hand-back <hand-back> --key D`; after the 2-second watch W2-SI-07 with the command shown, not W2-SI-02 |
+| w2_check_plate_spawns | §W2-10, mr-gui | stub programs as w2_spawn_argv; "Check this plate" on key D; then a plan with a `hot` block, "Check this plate" on `hot` | stub `mr-sitting` argv `verify --plan <plan> --hand-back <hand-back> --key D`; after the 2-second watch W2-SI-07 with the command shown, not W2-SI-02; then argv `verify --plan <plan> --hand-back <hand-back> --hot`, with no `--closing-in` or `--closing-out` |
 | w2_receive_warns | §W2-10 | a saved minted Create item with key D `verified no`; a Receive read of its card; then an item minted with a phone wallet and no closing result; then its result `fail` | W2-V-07 `Plate SEED D is not yet checked; Carol can check it with mr-sitting verify.` above the address; then W2-C-01 above the address; then W2-C-06; Receive is never blocked |
 | w2_label_offer | §W2-11, mr-gui | after w2_mint_real: "Add root 1's label plate", then "Add the label plate"; then the same after a save, a reload and a new tip | T24's text shown first; second run with `root_label_set_id`; same set id and card; W2-L-03; step 6's kits are the second run's; after the reload the run uses `sitting.mint_at`'s `height`, `time` and `now`, and the card is the same |
 | w2_hot_plan_block | §W2-12 | Example, phone wallet Yes, Alice, her seed, 24 words, plate on | I1 ends `hot B 24` / `hot-holder creator` / `hot-floor none` / `hot-taken C,D` / `hot-plate yes` / four `hot-path` lines; no `hot-seat`; W2-H-06 beside the plate tick, with `(seed B)` in it |
@@ -743,7 +751,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_hot_offer_list | §W2-12 | Example plus Dave Co-signer and Heir; then Bob's seed set to W2-S-00; then every seed of Alice, Bob and Dave set to W2-S-00 | "Whose" lists Alice, Bob, Dave; Dave's parent list holds his Co-signer seed only; then "Whose" lists Alice and Dave; then no "Phone wallet" section and no `hot` block in I1 |
 | w2_hot_emergency_parent | §W2-12 | Example with an emergency key path for Alice; phone wallet Yes, Alice, her emergency key (letter E) | I1 ends `hot E 24` / `hot-holder creator-emergency` / `hot-floor none` / `hot-taken B,C,D`; `plan::parse` of the bytes succeeds (ST-PLAN-20); with a hand-back answering it, the request's `creator` role value lists `E` and ends `,hot`, and I8's `--keys` words are the emergency key's seats only |
 | w2_hot_brought_request | §W2-12 | the plan of w2_hot_brought_plan_block; a hand-back answering it whose Bob key is `key B` and whose `hot B 24 5 crash` block follows | request `hot_child "B:24"`, `hot_record ["B/24/5=crash"]`, `first_hot_child ["B"]`, Bob's role value ends `,hot`; the same plan with a hand-back with no `hot` block: W2-H-07, and Mint sends no `first_hot_child` |
-| w2_hot_mint_real | §W2-12, mr-gui | Example with every seed drawn, phone wallet Yes (Alice, her seed, 24 words); a hand-back fixture written with `handback::write` whose key B is the architect's seed B (fp 863fd901) with its `hot B 24 5 crash` block and four `hot-key` records (§W2-23 item 18.6 vectors), other keys S4's example records | Mint with the real `api::create`: code 0, a card; its stdout holds the line beginning `` `mr verify MR1_CARD ``; the I8 built from that stdout has one `arg` per seat of key B after `--keys` and no `KEY_` word |
+| w2_hot_mint_real | §W2-12, mr-gui | Example with every seed drawn and Carol's seed on letter E (child 24/5's letter is D, and `create` refuses a hot child whose letter is a seat's: mr 5c4f5966 exits 1, `hot child 24/5's letter D is seat @<j>'s on this card`), phone wallet Yes (Alice, her seed, 24 words), so the plan has `hot-taken C,E`; a hand-back fixture answering that plan (keys B, C, E), written with `handback::write`, whose key B is seed B of `design/fixtures/w2-hot-vectors.txt` (fp 863fd901, its seat record REC0) with the `hot B 24 5 crash` block, the four `HOTKEY C5` records and `hot-parent-passphrase no`, other keys S4's example records (index 5, not the 0 a sitting would find: the vectors' hot keys are child 24/5's, and mr-gui does not re-check the index) | Mint with the real `api::create`: code 0, a card; its stdout holds the line beginning `` `mr verify MR1_CARD ``; the I8 built from that stdout has one `arg` per seat of key B after `--keys` and no `KEY_` word |
 | w2_hot_request | §W2-12 | hand-back with `hot B 24 3 <word>` | request `hot_child "B:24"`, `hot_record ["B/24/3=<word>"]`, `hot_key` = I2's four, `hot_parent_fp` = key B's `fingerprint`, `first_hot_child ["B"]`, Alice's role value ends `,hot` |
 | w2_hot_missing | §W2-12 | plan with `hot`, hand-back without; and a plan with `hot ?`, hand-back without | W2-H-03 with its one action "Make the card without a phone wallet" (no action to plan another sitting); with `hot ?`: W2-H-07; "without": W2-H-05, request has no `hot_*`; plan still current |
 | w2_closing_files | §W2-12 | after a hot Mint (fake api whose stdout holds K16's line); then the closing-in folder made read-only before a hot Mint | I8 bytes equal fixture `closing-in-example.txt` (arg words in order, one `@0=` arg after `--keys` and no `KEY_` word, `SEEDS_YOU_HOLD` after `--seeds`); W2-C-02; then I9 fixtures: `result pass` W2-C-05, `result fail` W2-C-06, another plan-id W2-C-04; read-only: W2-C-07 with the path and the OS error, W2-C-01 stays, "Write the closing file again" after the folder is writable writes the same bytes and shows W2-C-02 |
@@ -815,7 +823,8 @@ text names is defined; (8) §W2-23's items are numbered 1, 2, … without a gap.
 It does NOT check: that a text reads well or is the right decision; that a row's expected
 output is achievable (the build's RED/GREEN does; `mr-sitting` and `plan::write` do not exist at
 mr 5c4f5966); that the request fields of §W2-9 and §W2-12 mint (rows `w2_mint_real`,
-`w2_hot_mint_real` at build); that `x-terminal-emulator -e` takes a command and its arguments on
+`w2_hot_mint_real` at build); that `design/fixtures/w2-hot-vectors.txt` holds what its header says (the W2 r2
+architect derived its values twice: mr-codec's probe and an independent BIP-85); that `x-terminal-emulator -e` takes a command and its arguments on
 the stick's terminal (W3, FOLLOWUPS `w2-real-terminal-e`); that a terminal which exits 0 without running its command is
 noticed; a terminal server's own environment; the K16 parentage line's exact words beyond its cited line;
 cites to the coordinator status file (rulings are cited by number); that §W2-26's test list is
@@ -890,7 +899,8 @@ spawn, 18 before phase B.
        - ST-HOT-09: `has seed <L> made a phone wallet for another card before? (y/n) n: this card records, as <person>'s word, that it never has; y: no phone wallet in this sitting`
     6. SPEC_mr_sitting §18 fixtures and rows: `plan-hotq.txt` is `hot ?` with no length or floor line; drop
        `plan-hotq15.txt` and rows `ms_sit_hot_brought_parent_warns` and `ms_sit_hot_floor15_by_letter`; new rows
-       (vectors: parent = seed B of the architect's seeds.txt, fp 863fd901): `ms_sit_hot_brought_child` (child
+       (vectors: rw `design/fixtures/w2-hot-vectors.txt`, signet test seeds, copied into mr's own fixtures: parent =
+       its SEED B, fp 863fd901; child 24/5 = C5WORDS, child 24/1 = C1WORDS, seed Z = SEED Z): `ms_sit_hot_brought_child` (child
        24/5 `crash …` gives ST-HOT-04 `child 5 … letter D` and I2 `hot B 24 5 crash`),
        `ms_sit_hot_brought_not_child` (seed Z gives ST-HOT-07), `ms_sit_hot_brought_letter_taken` (child 24/1,
        letter B, gives ST-HOT-08), `ms_sit_hot_brought_none` (an empty line gives ST-HOT-03 and no `hot` block),
