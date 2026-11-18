@@ -843,6 +843,7 @@ fn round_screens_contrast() {
             "heir" => t.get_heir(),
             "network-text" => t.get_network_text(),
             "network-ground" => t.get_network_ground(),
+            "surface-done" => t.get_surface_done(),
             _ => return None,
         })
     };
@@ -885,6 +886,8 @@ fn round_screens_contrast() {
     // the pressed button draws only its own label (`text`) on it, checked
     // below; the grounds' other pairs do not apply to it.
     let pressed_grounds = ["button-pressed"];
+    // The done step's disc (R4): it draws only its numeral and its ice border.
+    let disc_grounds = ["surface-done"];
     let mut grounds = BTreeSet::new();
     let mut texts = BTreeSet::new();
     let mut controls = BTreeSet::new();
@@ -933,6 +936,7 @@ fn round_screens_contrast() {
             && !separators.contains(&g.as_str())
             && !decorations.contains(&g.as_str())
             && !pressed_grounds.contains(&g.as_str())
+            && !disc_grounds.contains(&g.as_str())
     }) {
         for fg in texts.iter().filter(|f| !on_fill.contains(f.as_str())) {
             check("text", fg, bg, 4.5);
@@ -948,6 +952,10 @@ fn round_screens_contrast() {
     }
     for ground in pressed_grounds {
         check("text on a pressed ground", "text", ground, 4.5);
+    }
+    for ground in disc_grounds {
+        check("numeral on a done disc", "text", ground, 4.5);
+        check("border of a done disc", "ice", ground, 3.0);
     }
     for (fill, on) in fills {
         for fg in *on {

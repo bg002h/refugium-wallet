@@ -4,8 +4,8 @@
 // challenge line. Every
 // rule and text is refugium-node's (src/node_screen.rs sets NodeBridge);
 // this screen only shows it and forwards the holder's actions.
-import { Theme } from "../theme.slint";
-import { Heading, IceButton } from "../widgets.slint";
+import { Motion, Theme } from "../theme.slint";
+import { ArriveIn, Heading, IceButton } from "../widgets.slint";
 import { GuardedField, PageTitle, RoundPage, SelectableNotice, SelectableText, StepKicker } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
@@ -216,12 +216,16 @@ component ShowDetails inherits VerticalLayout {
             clicked => { NodeBridge.details-open = !NodeBridge.details-open; }
         }
     }
-    if NodeBridge.details-open: node-challenge := SelectableText {
-        text: NodeBridge.challenge;
-        font-family: Theme.body;
-        font-size: Theme.body-min;
-        color: Theme.text-muted;
-        min-width: 0px;
+    // M8: the revealed line arrives over 180 ms, by a pointer press; hiding is instant.
+    if NodeBridge.details-open: ArriveIn {
+        length: Motion.state-change;
+        node-challenge := SelectableText {
+            text: NodeBridge.challenge;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            min-width: 0px;
+        }
     }
 }
 

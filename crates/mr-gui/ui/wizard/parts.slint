@@ -115,10 +115,11 @@ export component WizButton inherits Rectangle {
     property <color> fill: root.amber ? Theme.amber-hover.mix(Theme.amber, root.hovered)
         : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
         : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
-    background: !root.enabled ? Theme.button-hover.transparentize(1)
-        : (root.amber ? Theme.amber-pressed : root.primary ? Theme.frost-pressed : Theme.button-pressed).mix(root.fill, root.pressed);
-    border-width: root.enabled && (root.primary || root.amber) ? 0px : 1px;
+    background: (root.amber ? Theme.amber-pressed : root.primary ? Theme.frost-pressed : Theme.button-pressed).mix(root.fill, root.pressed);
+    border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
+    // G3: one disabled look everywhere: the enabled look at half opacity.
+    opacity: root.enabled ? 1 : 0.5;
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: root.enabled;
@@ -151,9 +152,8 @@ export component WizButton inherits Rectangle {
             vertical-alignment: center;
             font-family: Theme.body;
             font-size: Theme.body-size;
-            font-weight: root.enabled && (root.primary || root.amber) ? 600 : 500;
-            color: !root.enabled ? Theme.text-muted
-                : root.amber ? Theme.on-amber
+            font-weight: root.primary || root.amber ? 600 : 500;
+            color: root.amber ? Theme.on-amber
                 : root.primary ? Theme.on-frost : Theme.text;
             accessible-role: none;
         }
@@ -161,7 +161,7 @@ export component WizButton inherits Rectangle {
     if focus.has-focus: FocusRing {
         x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
         radius: 10px;
-        inner-ground: root.enabled && root.primary;
+        inner-ground: root.primary;
     }
 }
 
@@ -230,7 +230,8 @@ component Disc inherits Rectangle {
     width: 36px;
     height: 36px;
     border-radius: 18px;
-    background: root.state == WizStepState.current ? Theme.frost : transparent;
+    background: root.state == WizStepState.current ? Theme.frost
+        : root.state == WizStepState.done ? Theme.surface-done : transparent;
     border-width: root.state == WizStepState.current ? 0px : 1px;
     border-color: root.state == WizStepState.locked ? Theme.control-edge : Theme.ice;
     accessible-role: none;
@@ -295,8 +296,11 @@ export component RailStep inherits Rectangle {
     property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words + root.status-words;
     min-height: Theme.min-target;
     border-radius: 10px;
-    background: root.item.state == WizStepState.current ? Theme.nav-active
-        : Theme.nav-hover.mix(Theme.nav-hover.transparentize(1), root.hovered);
+    // M14: the current step's ground eases in over 180 ms, strong ease-out, by a
+    // pointer press only (by a key: at once). `a.mix(b, f)` weighs `a` by f.
+    property <float> current: root.item.state == WizStepState.current ? 1 : 0;
+    animate current { duration: Motion.state-change; easing: Motion.strong; enabled: Motion.enabled && Motion.pointer-input; }
+    background: Theme.nav-active.mix(Theme.nav-hover.mix(Theme.nav-hover.transparentize(1), root.hovered), root.current);
     // M2: hover 120 ms ease-out. Still fallback: instant.
     property <float> hovered: root.item.visitable && touch.has-hover ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
@@ -445,6 +449,11 @@ export component PresetCard inherits Rectangle {
     background: root.preset.selected ? Theme.panel-raised : Theme.panel;
     border-width: 1px;
     border-color: root.preset.selected ? Theme.ice : Theme.control-edge;
+    // R7: every selected card glows, 24 px, ice at 25 %.
+    drop-shadow-blur: root.preset.selected ? 24px : 0px;
+    drop-shadow-color: root.preset.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 0px;
     accessible-role: radio-button;
     accessible-label: root.preset.spoken;
     accessible-checkable: true;

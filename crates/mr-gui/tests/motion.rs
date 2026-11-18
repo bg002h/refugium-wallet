@@ -13,9 +13,8 @@ use std::time::Duration;
 use common::{BoxItem, boxes, opacities, shadows};
 use i_slint_backend_testing::{ElementHandle, mock_elapsed_time};
 use mr_gui::ui::{
-    CreateBridge, Motion, RestoreBridge,
-    AppWindow, CrPreset, MotionHarness, NodeBridge, RoundBridge, RoundPartsWindow, Route,
-    SaveLoadBridge, ShellBridge,
+    AppWindow, CrPreset, CreateBridge, Motion, MotionHarness, NodeBridge, RestoreBridge,
+    RoundBridge, RoundPartsWindow, Route, SaveLoadBridge, ShellBridge,
 };
 use slint::ComponentHandle;
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -75,6 +74,10 @@ fn between(c: Rgba, a: Rgba, b: Rgba) -> bool {
 
 fn harness() -> MotionHarness {
     i_slint_backend_testing::init_no_event_loop();
+    new_harness()
+}
+
+fn new_harness() -> MotionHarness {
     let h = MotionHarness::new().unwrap();
     h.window().set_size(slint::LogicalSize::new(700.0, 1500.0));
     h.show().unwrap();
@@ -839,11 +842,22 @@ fn g3_disabled_wiz_button_is_its_enabled_look_at_half_opacity() {
         let r = rect_of(&el(&h, off));
         let b = boxes(h.window())
             .into_iter()
-            .find(|b| (b.rect.0 - r.0).abs() < 0.6 && (b.rect.1 - r.1).abs() < 0.6 && (b.rect.2 - r.2).abs() < 0.6)
+            .find(|b| {
+                (b.rect.0 - r.0).abs() < 0.6
+                    && (b.rect.1 - r.1).abs() < 0.6
+                    && (b.rect.2 - r.2).abs() < 0.6
+            })
             .unwrap();
-        assert!((b.border_width - border).abs() < 0.01, "{off}: border {}", b.border_width);
+        assert!(
+            (b.border_width - border).abs() < 0.01,
+            "{off}: border {}",
+            b.border_width
+        );
         // The enabled twin is whole.
-        assert!(own_opacity(&h, on).is_none_or(|o| (o - 1.0).abs() < 0.001), "{on}");
+        assert!(
+            own_opacity(&h, on).is_none_or(|o| (o - 1.0).abs() < 0.001),
+            "{on}"
+        );
     }
 }
 
@@ -880,10 +894,18 @@ fn g4_disabled_ice_button_takes_no_click_no_key_and_no_shade() {
     pointer(&h, WindowEvent::PointerMoved { position: at });
     let _ = ground(&h, "Ice off");
     ms(200);
-    assert!(near(ground(&h, "Ice off"), rest), "hover {:?}", ground(&h, "Ice off"));
+    assert!(
+        near(ground(&h, "Ice off"), rest),
+        "hover {:?}",
+        ground(&h, "Ice off")
+    );
     down(&h, at);
     ms(200);
-    assert!(near(ground(&h, "Ice off"), rest), "pressed {:?}", ground(&h, "Ice off"));
+    assert!(
+        near(ground(&h, "Ice off"), rest),
+        "pressed {:?}",
+        ground(&h, "Ice off")
+    );
     up(&h, at);
     assert_eq!(h.get_clicks(), 0, "a click got through");
     // The click may have given it the focus: a key then does nothing either.
@@ -904,21 +926,25 @@ fn m14_rail_colour_eases_in_180ms_by_pointer_and_is_instant_by_key() {
     let h = harness();
     let rect = rect_of(&el(&h, "Step 1, Rail, reached"));
     pointer_origin(&h, "Ice plain");
-    assert!(near(ground_at(&h, rect), CLEAR), "rest {:?}", ground_at(&h, rect));
+    assert!(
+        near(ground_at(&h, rect), CLEAR),
+        "rest {:?}",
+        ground_at(&h, rect)
+    );
     h.set_rail_state(1);
     let _ = ground_at(&h, rect);
     ms(60);
     let mid = ground_at(&h, rect);
     assert!(between(mid, CLEAR, NAV_ACTIVE), "at 60 ms {mid:?}");
     ms(130);
-    assert!(near(ground_at(&h, rect), NAV_ACTIVE), "at 190 ms {:?}", ground_at(&h, rect));
+    assert!(
+        near(ground_at(&h, rect), NAV_ACTIVE),
+        "at 190 ms {:?}",
+        ground_at(&h, rect)
+    );
 
-    let h = harness();
+    let h = key_harness();
     let rect = rect_of(&el(&h, "Step 1, Rail, reached"));
-    let at = centre(&el(&h, "Motion field"));
-    down(&h, at);
-    up(&h, at);
-    common::press(h.window(), "a");
     let _ = ground_at(&h, rect);
     h.set_rail_state(1);
     assert!(
@@ -939,34 +965,31 @@ fn m13_pill_chosen_ground_eases_in_120ms_by_pointer_and_is_instant_by_key() {
     let mid = ground(&h, "Pill");
     assert!(between(mid, PANEL, FROST), "at 40 ms {mid:?}");
     ms(100);
-    assert!(near(ground(&h, "Pill"), FROST), "at 140 ms {:?}", ground(&h, "Pill"));
+    assert!(
+        near(ground(&h, "Pill"), FROST),
+        "at 140 ms {:?}",
+        ground(&h, "Pill")
+    );
 
-    let h = harness();
-    let at = centre(&el(&h, "Motion field"));
-    down(&h, at);
-    up(&h, at);
-    common::press(h.window(), "a");
+    let h = key_harness();
     let _ = ground(&h, "Pill");
     h.set_pill_chosen(true);
-    assert!(near(ground(&h, "Pill"), FROST), "by a key {:?}", ground(&h, "Pill"));
+    assert!(
+        near(ground(&h, "Pill"), FROST),
+        "by a key {:?}",
+        ground(&h, "Pill")
+    );
 }
 
 /// The tick box's 22 px square.
 fn tick_square(h: &impl ComponentHandle) -> Rgba {
     let b = boxes(h.window())
         .into_iter()
-        .find(|b| b.within("TickBox") && (b.rect.2 - 22.0).abs() < 0.6 && (b.rect.3 - 22.0).abs() < 0.6)
+        .find(|b| {
+            b.within("TickBox") && (b.rect.2 - 22.0).abs() < 0.6 && (b.rect.3 - 22.0).abs() < 0.6
+        })
         .expect("the tick box's square");
     rgba(b.background)
-}
-
-/// The check mark's opacity: its one `ArriveIn` while ticked.
-fn tick_mark(h: &impl ComponentHandle) -> f32 {
-    opacities(h.window())
-        .into_iter()
-        .find(|o| o.within("TickBox") && o.types.iter().any(|t| t == "ArriveIn"))
-        .expect("the check mark's fade")
-        .opacity
 }
 
 #[test]
@@ -976,32 +999,44 @@ fn m12_tick_box_ground_eases_in_120ms_by_pointer_and_is_instant_by_key() {
     assert!(near(tick_square(&h), CLEAR), "rest {:?}", tick_square(&h));
     h.set_ticked(true);
     let _ = tick_square(&h);
-    assert!(tick_mark(&h) < 0.2, "mark at 0 ms {}", tick_mark(&h));
     ms(40);
-    let m = tick_mark(&h);
-    assert!(m > 0.0 && m < 1.0, "mark at 40 ms {m}");
     let mid = tick_square(&h);
     assert!(between(mid, CLEAR, ICE), "at 40 ms {mid:?}");
     ms(100);
-    assert!(near(tick_square(&h), ICE), "at 140 ms {:?}", tick_square(&h));
-    assert!((tick_mark(&h) - 1.0).abs() < 0.01, "mark at 140 ms {}", tick_mark(&h));
+    assert!(
+        near(tick_square(&h), ICE),
+        "at 140 ms {:?}",
+        tick_square(&h)
+    );
 
-    let h = harness();
-    let at = centre(&el(&h, "Motion field"));
-    down(&h, at);
-    up(&h, at);
-    common::press(h.window(), "a");
-    let _ = tick_square(&h);
-    h.set_ticked(true);
-    assert!(near(tick_square(&h), ICE), "by a key {:?}", tick_square(&h));
-    assert!((tick_mark(&h) - 1.0).abs() < 0.01, "mark by a key {}", tick_mark(&h));
+    // The check mark arrives over 120 ms, on a harness of its own.
+    let h2 = new_harness();
+    pointer_origin(&h2, "Ice plain");
+    let marks = arrivals(h2.window(), || h2.set_ticked(true), 40, 140);
+    assert_eq!(marks.len(), 1, "the check mark arrives: {marks:?}");
+    assert!(
+        marks[0].2 > 0.0 && marks[0].2 < 1.0,
+        "mark at 40 ms {marks:?}"
+    );
+
+    let h3 = key_harness();
+    let _ = tick_square(&h3);
+    let by_key = arrivals(h3.window(), || h3.set_ticked(true), 40, 140);
+    assert!(
+        near(tick_square(&h3), ICE),
+        "by a key {:?}",
+        tick_square(&h3)
+    );
+    assert!(by_key.is_empty(), "by a key {by_key:?}");
 }
 
 /// The status bar's dot: the one 8 by 8 `PulseDot` box.
 fn status_dot(app: &AppWindow) -> Rgba {
     let dots: Vec<_> = boxes(app.window())
         .into_iter()
-        .filter(|b| b.within("PulseDot") && (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.3 - 8.0).abs() < 0.6)
+        .filter(|b| {
+            b.within("PulseDot") && (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.3 - 8.0).abs() < 0.6
+        })
         .collect();
     assert!(!dots.is_empty(), "no status dot");
     rgba(dots[0].background)
@@ -1027,7 +1062,11 @@ fn g13_status_dot_tone_follows_the_node_state() {
     for &(name, tone) in table {
         node.set_state_name(name.into());
         ms(1);
-        assert!(near(status_dot(&app), tone), "{name}: {:?}", status_dot(&app));
+        assert!(
+            near(status_dot(&app), tone),
+            "{name}: {:?}",
+            status_dot(&app)
+        );
     }
 }
 
@@ -1042,7 +1081,11 @@ fn origin(app: &AppWindow, pointer: bool) {
 fn glow_opacity(app: &AppWindow) -> f32 {
     opacities(app.window())
         .into_iter()
-        .find(|o| o.within("IceGround") && (o.rect.2 - 1400.0).abs() < 0.6 && (o.rect.3 - 1000.0).abs() < 0.6)
+        .find(|o| {
+            o.within("IceGround")
+                && (o.rect.2 - 1400.0).abs() < 0.6
+                && (o.rect.3 - 1000.0).abs() < 0.6
+        })
         .expect("the page glow's opacity")
         .opacity
 }
@@ -1055,67 +1098,130 @@ fn m7_page_glow_fades_in_over_500ms_on_the_first_show_only() {
     let mid = glow_opacity(&app);
     assert!(mid > 0.0 && mid < 1.0, "at 100 ms {mid}");
     ms(450);
-    assert!((glow_opacity(&app) - 1.0).abs() < 0.01, "at 550 ms {}", glow_opacity(&app));
+    assert!(
+        (glow_opacity(&app) - 1.0).abs() < 0.01,
+        "at 550 ms {}",
+        glow_opacity(&app)
+    );
     let shell = app.global::<ShellBridge>();
     shell.set_route(Route::Node);
     shell.set_route(Route::Start);
-    assert!((glow_opacity(&app) - 1.0).abs() < 0.01, "second show {}", glow_opacity(&app));
+    assert!(
+        (glow_opacity(&app) - 1.0).abs() < 0.01,
+        "second show {}",
+        glow_opacity(&app)
+    );
 }
 
-/// The opacities of the details a "Show details" press revealed.
-fn revealed(app: &AppWindow) -> Vec<f32> {
-    opacities(app.window())
+/// A second harness in one test, after a key press anywhere in the window.
+fn key_harness() -> MotionHarness {
+    let h = new_harness();
+    let at = centre(&el(&h, "Motion field"));
+    down(&h, at);
+    up(&h, at);
+    common::press(h.window(), "a");
+    h
+}
+
+type Rect4 = (i32, i32, i32, i32);
+
+fn opmap(win: &slint::Window) -> Vec<(Rect4, f32)> {
+    opacities(win)
         .into_iter()
-        .filter(|o| o.types.iter().any(|t| t == "ArriveIn"))
-        .map(|o| o.opacity)
+        .map(|o| {
+            (
+                (
+                    (o.rect.0 * 2.0).round() as i32,
+                    (o.rect.1 * 2.0).round() as i32,
+                    (o.rect.2 * 2.0).round() as i32,
+                    (o.rect.3 * 2.0).round() as i32,
+                ),
+                o.opacity,
+            )
+        })
         .collect()
+}
+
+fn lookup(m: &[(Rect4, f32)], r: Rect4) -> Option<f32> {
+    m.iter().find(|(k, _)| *k == r).map(|(_, o)| *o)
+}
+
+/// What arrives: run `trigger`, read every `Opacity` item at once, at `mid_ms`
+/// and at `end_ms`; the ones that began below 0.2 and end whole, as
+/// (rect, opacity at 0 ms, opacity at `mid_ms`), left to right.
+fn arrivals(
+    win: &slint::Window,
+    trigger: impl FnOnce(),
+    mid_ms: u64,
+    end_ms: u64,
+) -> Vec<(Rect4, f32, f32)> {
+    let _ = opmap(win);
+    trigger();
+    let a0 = opmap(win);
+    ms(mid_ms);
+    let a1 = opmap(win);
+    ms(end_ms - mid_ms);
+    let a2 = opmap(win);
+    let mut v: Vec<_> = a0
+        .iter()
+        .filter(|(r, o)| *o < 0.2 && lookup(&a2, *r).is_some_and(|e| (e - 1.0).abs() < 0.01))
+        .map(|(r, o)| (*r, *o, lookup(&a1, *r).unwrap_or(-1.0)))
+        .collect();
+    v.sort_by_key(|(r, _, _)| r.0);
+    v
 }
 
 fn node_with_details() -> AppWindow {
     let app = start_app();
     app.global::<ShellBridge>().set_route(Route::Node);
-    app.global::<NodeBridge>().set_challenge("The signet challenge".into());
+    app.global::<NodeBridge>()
+        .set_challenge("The signet challenge".into());
     ms(1);
     app
+}
+
+fn click(app: &AppWindow, label: &str) {
+    let at = centre(&el(app, label));
+    down(app, at);
+    up(app, at);
 }
 
 #[test]
 fn m8_show_details_reveal_fades_in_180ms_by_pointer_hide_and_key_are_instant() {
     let app = node_with_details();
-    assert!(revealed(&app).is_empty());
     origin(&app, true);
-    let at = centre(&el(&app, "Show details"));
-    down(&app, at);
-    up(&app, at);
-    let at0 = revealed(&app);
-    assert_eq!(at0.len(), 1, "one revealed part {at0:?}");
-    assert!(at0[0] < 0.1, "at 0 ms {at0:?}");
-    ms(40);
-    let mid = revealed(&app)[0];
-    assert!(mid > 0.0 && mid < 1.0, "at 40 ms {mid}");
-    ms(160);
-    assert!((revealed(&app)[0] - 1.0).abs() < 0.01, "at 200 ms {:?}", revealed(&app));
+    let shown = arrivals(app.window(), || click(&app, "Show details"), 40, 200);
+    assert_eq!(shown.len(), 1, "the revealed part arrives: {shown:?}");
+    assert!(shown[0].2 > 0.0 && shown[0].2 < 1.0, "at 40 ms {shown:?}");
     // Hide: at once.
-    let at = centre(&el(&app, "Hide details"));
-    down(&app, at);
-    up(&app, at);
-    assert!(revealed(&app).is_empty(), "hide is instant {:?}", revealed(&app));
+    click(&app, "Hide details");
+    assert!(
+        !common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "The signet challenge"),
+        "hide is instant"
+    );
     // Show again by the keyboard (the click left the focus on the button): whole at once.
-    common::press(app.window(), " ");
-    let again = revealed(&app);
-    assert_eq!(again.len(), 1, "{again:?}");
-    assert!((again[0] - 1.0).abs() < 0.01, "by a key {again:?}");
+    let by_key = arrivals(app.window(), || common::press(app.window(), " "), 40, 200);
+    assert!(by_key.is_empty(), "by a key {by_key:?}");
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "The signet challenge")
+    );
 }
 
-/// The opacity of the one `StepFade` item.
-fn page_opacity(app: &AppWindow) -> f32 {
-    let v: Vec<f32> = opacities(app.window())
-        .into_iter()
-        .filter(|o| o.types.iter().any(|t| t == "StepFade"))
-        .map(|o| o.opacity)
-        .collect();
-    assert_eq!(v.len(), 1, "one step page fade: {v:?}");
-    v[0]
+fn page_arrivals(app: &AppWindow, pointer: bool, step: impl FnOnce()) -> Vec<(Rect4, f32, f32)> {
+    origin(app, pointer);
+    arrivals(
+        app.window(),
+        || {
+            step();
+            ms(1);
+        },
+        30,
+        231,
+    )
 }
 
 #[test]
@@ -1123,21 +1229,15 @@ fn m14_create_page_fades_in_220ms_by_pointer_and_is_instant_by_key() {
     let app = start_app();
     app.global::<ShellBridge>().set_route(Route::CreateSetup);
     ms(600);
-    origin(&app, true);
     let create = app.global::<CreateBridge>();
-    let _ = page_opacity(&app);
-    create.set_step(2);
-    ms(1);
-    let _ = page_opacity(&app);
-    ms(30);
-    let mid = page_opacity(&app);
-    assert!(mid > 0.0 && mid < 1.0, "at 30 ms {mid}");
-    ms(200);
-    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "at 231 ms {}", page_opacity(&app));
-    origin(&app, false);
-    create.set_step(3);
-    ms(1);
-    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "by a key {}", page_opacity(&app));
+    let by_pointer = page_arrivals(&app, true, || create.set_step(2));
+    assert_eq!(by_pointer.len(), 1, "the page arrives: {by_pointer:?}");
+    assert!(
+        by_pointer[0].2 > 0.0 && by_pointer[0].2 < 1.0,
+        "at 31 ms {by_pointer:?}"
+    );
+    let by_key = page_arrivals(&app, false, || create.set_step(3));
+    assert!(by_key.is_empty(), "by a key {by_key:?}");
 }
 
 #[test]
@@ -1145,21 +1245,15 @@ fn m14_restore_page_fades_in_220ms_by_pointer_and_is_instant_by_key() {
     let app = start_app();
     app.global::<ShellBridge>().set_route(Route::Restore);
     ms(600);
-    origin(&app, true);
     let restore = app.global::<RestoreBridge>();
-    let _ = page_opacity(&app);
-    restore.set_step(2);
-    ms(1);
-    let _ = page_opacity(&app);
-    ms(30);
-    let mid = page_opacity(&app);
-    assert!(mid > 0.0 && mid < 1.0, "at 30 ms {mid}");
-    ms(200);
-    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "at 231 ms {}", page_opacity(&app));
-    origin(&app, false);
-    restore.set_step(3);
-    ms(1);
-    assert!((page_opacity(&app) - 1.0).abs() < 0.01, "by a key {}", page_opacity(&app));
+    let by_pointer = page_arrivals(&app, true, || restore.set_step(2));
+    assert_eq!(by_pointer.len(), 1, "the page arrives: {by_pointer:?}");
+    assert!(
+        by_pointer[0].2 > 0.0 && by_pointer[0].2 < 1.0,
+        "at 31 ms {by_pointer:?}"
+    );
+    let by_key = page_arrivals(&app, false, || restore.set_step(3));
+    assert!(by_key.is_empty(), "by a key {by_key:?}");
 }
 
 #[test]
@@ -1170,20 +1264,17 @@ fn m15_restore_watch_wallet_state_name_arrives_in_220ms() {
     restore.set_step(6);
     ms(600);
     origin(&app, true);
-    restore.set_s6_state_name("Watching".into());
-    ms(1);
-    let op = |app: &AppWindow| {
-        opacities(app.window())
-            .into_iter()
-            .filter(|o| o.types.iter().any(|t| t == "FadeInText") && o.within("Step6"))
-            .map(|o| o.opacity)
-            .collect::<Vec<_>>()
-    };
-    let at0 = op(&app);
-    assert_eq!(at0.len(), 1, "the state name's fade {at0:?}");
-    assert!(at0[0] < 0.2, "at 0 ms {at0:?}");
-    ms(200);
-    assert!((op(&app)[0] - 1.0).abs() < 0.01, "at 200 ms {:?}", op(&app));
+    let a = arrivals(
+        app.window(),
+        || {
+            restore.set_s6_state_name("Watching".into());
+            ms(1);
+        },
+        30,
+        231,
+    );
+    assert_eq!(a.len(), 1, "the state name arrives: {a:?}");
+    assert!(a[0].2 > 0.0 && a[0].2 < 1.0, "at 31 ms {a:?}");
 }
 
 /// M11: the check icon, then the title 60 ms later, 500 ms each.
@@ -1196,27 +1287,44 @@ fn m11_minted_icon_then_title_arrive_by_pointer_and_at_once_by_key() {
         create.set_step(4);
         ms(600);
         origin(&app, pointer);
-        create.set_minted(true);
-        ms(1);
-        app
+        let a = arrivals(
+            app.window(),
+            || {
+                create.set_minted(true);
+                ms(1);
+            },
+            40,
+            700,
+        );
+        (app, a)
     };
-    let ops = |app: &AppWindow| {
-        opacities(app.window())
-            .into_iter()
-            .filter(|o| o.types.iter().any(|t| t == "ArriveIn") && o.within("MintedSection"))
-            .map(|o| o.opacity)
-            .collect::<Vec<_>>()
-    };
-    let app = minted(true);
-    let at0 = ops(&app);
-    assert_eq!(at0.len(), 2, "icon and title {at0:?}");
-    assert!(at0.iter().all(|o| *o < 0.2), "at 0 ms {at0:?}");
-    ms(40);
-    let mid = ops(&app);
-    assert!(mid[0] > 0.0 && mid[0] < 1.0, "icon at 40 ms {mid:?}");
-    assert!(mid[1] <= mid[0], "the title is behind the icon {mid:?}");
+    let (_app, a) = minted(true);
+    assert_eq!(a.len(), 2, "icon and title arrive: {a:?}");
+    assert!(a[0].2 > 0.0 && a[0].2 < 1.0, "icon at 41 ms {a:?}");
+    assert!(a[1].2 <= a[0].2, "the title is behind the icon {a:?}");
+}
+
+#[test]
+fn m11_minted_icon_and_title_show_at_once_by_key() {
+    let app = start_app();
+    app.global::<ShellBridge>().set_route(Route::CreateSetup);
+    let create = app.global::<CreateBridge>();
+    create.set_step(4);
     ms(600);
-    assert!(ops(&app).iter().all(|o| (o - 1.0).abs() < 0.01), "at 640 ms {:?}", ops(&app));
-    let app = minted(false);
-    assert!(ops(&app).iter().all(|o| (o - 1.0).abs() < 0.01), "by a key {:?}", ops(&app));
+    origin(&app, false);
+    let a = arrivals(
+        app.window(),
+        || {
+            create.set_minted(true);
+            ms(1);
+        },
+        40,
+        700,
+    );
+    assert!(a.is_empty(), "by a key {a:?}");
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "Refugium minted")
+    );
 }

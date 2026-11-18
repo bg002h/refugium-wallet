@@ -47,10 +47,20 @@ fn r4_done_step_disc_is_filled_surface_done_with_an_ice_border() {
     h.set_rail_state(2);
     let disc = boxes(h.window())
         .into_iter()
-        .find(|b| b.within("RailStep") && (b.rect.2 - 36.0).abs() < 0.6 && (b.rect.3 - 36.0).abs() < 0.6)
+        .find(|b| {
+            b.within("RailStep") && (b.rect.2 - 36.0).abs() < 0.6 && (b.rect.3 - 36.0).abs() < 0.6
+        })
         .expect("the rail disc");
-    assert!(near(rgba(disc.background), hex(0x16335A)), "{:?}", rgba(disc.background));
-    assert!(near(rgba(disc.border_color), hex(0x7CC4FF)), "{:?}", rgba(disc.border_color));
+    assert!(
+        near(rgba(disc.background), hex(0x16335A)),
+        "{:?}",
+        rgba(disc.background)
+    );
+    assert!(
+        near(rgba(disc.border_color), hex(0x7CC4FF)),
+        "{:?}",
+        rgba(disc.border_color)
+    );
     assert!((disc.border_width - 1.0).abs() < 0.01);
 }
 
@@ -87,7 +97,10 @@ fn r7_every_selected_card_glows_24px_ice_at_25_percent() {
     for ty in ["ShapeCard", "PresetCard", "EpochColumn"] {
         let (blur, colour) = glow_of(&h, ty).unwrap_or_else(|| panic!("{ty}: no glow"));
         assert!((blur - 24.0).abs() < 0.01, "{ty}: blur {blur}");
-        assert!(near(colour, [0x7C, 0xC4, 0xFF, 0x40]), "{ty}: colour {colour:?}");
+        assert!(
+            near(colour, [0x7C, 0xC4, 0xFF, 0x40]),
+            "{ty}: colour {colour:?}"
+        );
     }
     h.set_glow_selected(false);
     for ty in ["PresetCard", "EpochColumn"] {
@@ -105,14 +118,19 @@ fn r8_funded_bar_runs_frost_to_ice_deep() {
         .into_iter()
         .find(|b| b.within("EpochColumn") && (b.rect.2 - 36.0).abs() < 0.6 && b.rect.3 > 20.0)
         .expect("the funded bar");
-    assert!(near(rgba(bar.background), hex(0xCFE9FF)), "{:?}", rgba(bar.background));
+    assert!(
+        near(rgba(bar.background), hex(0xCFE9FF)),
+        "{:?}",
+        rgba(bar.background)
+    );
 }
 
 #[test]
 fn r17_every_heading_is_tracked_004_em() {
     let a = app();
     a.global::<ShellBridge>().set_route(Route::CreateWizard);
-    a.global::<WizardBridge>().set_heading("Create a Refugium".into());
+    a.global::<WizardBridge>()
+        .set_heading("Create a Refugium".into());
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
     let heads: Vec<_> = text_items(a.window())
         .into_iter()
@@ -121,7 +139,11 @@ fn r17_every_heading_is_tracked_004_em() {
     assert!(!heads.is_empty(), "no Heading on the stand-in wizard");
     for t in heads {
         let (size, ls) = (t.size.unwrap(), t.letter_spacing.unwrap());
-        assert!((ls - 0.04 * size).abs() < 0.01, "{:?}: {ls} at {size}", t.text);
+        assert!(
+            (ls - 0.04 * size).abs() < 0.01,
+            "{:?}: {ls} at {size}",
+            t.text
+        );
     }
 }
 
@@ -135,6 +157,10 @@ fn r18_kicker_is_12px_tracked_018_em_in_caption() {
         .find(|t| t.text == "START" && t.within("Kicker"))
         .expect("the START kicker");
     assert_eq!(k.size, Some(12.0));
-    assert!((k.letter_spacing.unwrap() - 2.16).abs() < 0.01, "{:?}", k.letter_spacing);
+    assert!(
+        (k.letter_spacing.unwrap() - 2.16).abs() < 0.01,
+        "{:?}",
+        k.letter_spacing
+    );
     assert!(near(rgba(k.color), hex(0x8FA8C8)), "{:?}", rgba(k.color));
 }
