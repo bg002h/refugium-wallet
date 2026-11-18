@@ -159,22 +159,35 @@ grown emergency key is asked its own passphrase in the sitting, like the Creator
 is `creator` for the Creator's seed and the emergency key, `cosigner` for a Co-signer seed,
 `heir` for an Heir seed. An Executor holds no seed and is not in I1.
 
-**Seat paths** come from step 3's path line (K10): seat `@j`'s path is
-`seats::seat_path(line, j)` (K11) with every `'` replaced by `h` (W1's `<path>` form,
-mr:design/SPEC_mr_sitting.md@5c4f5966:L256-257). mr-gui never computes a seat path itself
-(note §2.11: one source of seat logic).
+**Seat paths** come from mr's path line (K10): the result of step 3's path line call for steps 1
+and 2 as they are or, when there is none (the node has not been Synced since they last changed),
+the same call with mr's signet anchor in place of the tip (K28: height 0, time 1598918400),
+made by mr-gui for Export and for §W2-9 "Current", kept apart from step 3's result and shown
+nowhere (step 3's path line still waits for a Synced node). A seat's path does not depend on the
+tip (mr:crates/mr-codec/src/card.rs@5c4f5966:L253-282); before the path line, `mr create` uses
+the tip only in its tip check (mr:crates/mr-codec/src/app/create.rs@5c4f5966:L2080-2082), which
+the anchor passes, and makes the line at `seat_keys` (mr:crates/mr-codec/src/app/create.rs@5c4f5966:L2176),
+before every other use of the tip. Seat `@j`'s path is `seats::seat_path(line, j)` (K11) with every `'`
+replaced by `h` (W1's `<path>` form, mr:design/SPEC_mr_sitting.md@5c4f5966:L256-257). mr-gui
+never computes a seat path itself (note §2.11: one source of seat logic).
 
 **Export refusals** (the Export button stays enabled; pressing it shows the first that
 applies, in this order, and writes nothing):
 
-1. step 3's path line shows no paths (node not Synced, or a code 1 or 2 result): W2-X-01;
+1. mr gives no seat paths (a code 1 or 2 result, `PathLine::Other`, K10): W2-X-01, followed by
+   that result's lead lines (`Shown::lead`: mr's failure lines, or S4's usage-error text);
 2. a seed with no letter, impossible by S5-4's defaults, or a person with no role, impossible
    by S4-3's gate (W-walk-6: "a key with no role is refused at export, naming the key"):
    W2-X-02 naming the seed;
 3. the sitting folder cannot be written: W2-X-03.
 
-With no folder chosen yet, Export first opens the folder picker; cancelling it exports nothing.
-A plan with no seed cannot occur (step 3's gate needs a path, S4-6).
+With no folder chosen yet, Export checks refusals 1 and 2 first, then opens the folder picker;
+cancelling it exports nothing. A plan with no seed cannot occur (step 3's gate needs a path, S4-6).
+
+**Node not Synced** (plan STOP-P3, Brian 2026-11-18: warn and proceed). Export does not wait for
+a Synced node. While the node is not Synced and no card is minted, "The sitting" shows W2-X-05
+(warning role) under W2-SI-01, `<state>` the node's state name as step 3's wait line names it;
+it asks nothing, and Export proceeds as with a Synced node.
 
 ## W2-6 Export and start the sitting (I6)
 
@@ -540,7 +553,7 @@ today. The D-5 class table of SPEC_gui_save_load_v0 gains the rows (E-W2-5).
 - **RS C3 (taproot in Build my own)**: unchanged by W2; the sitting's seat paths are the same
   for `wsh` and `tr`. The product point stays S4's Q7 (STOP-10 records it).
 - **RS C4 (decision order)**: S4's order stands (people, paths, seeds, mint); the plan lives at
-  step 4 because seat paths come from step 3's path line (§W2-5).
+  step 4 because seat paths come from mr's path line call on steps 1 to 3 (§W2-5).
 - **RS C6 (depth)**: W2 offers depth 1 only (note §2.15: "Now (stages 1-3, built): roots and
   their walk 2b children"); no text mentions grandchildren.
 - **RS C9 (older(65535) wording)**: no W2 text; FOLLOWUPS `w2-m-c9-duration` (deferred-minor).
@@ -572,10 +585,11 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-R-02 | hint | `Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.` |
 | W2-PC-01 | body | `Blank plates for the sitting: <n> (<parts>).` (`<n>` the sum; `<parts>`: `1 root plate`, `<k> seed plate` when k = 1 else `<k> seed plates`, `up to <b> for brought seeds`, `1 phone wallet plate`, each only when non-zero, in that order, joined by `, `) |
 | W2-PC-02 | hint | `After Mint, step 6 lists the public plates of each kit; one more, optional, for root 1's label plate, engraved last.` (the clause from `; one more` only when the plan has a root) |
-| W2-X-01 | warning | `The plan needs every seat's path, which step 3 shows once your node is Synced and mr accepts the paths. Open step 3.` |
+| W2-X-01 | warning | `mr gave no seat paths for this plan, so nothing was exported:` |
 | W2-X-02 | warning | `<seed title> has no <letter or role> yet: give it one, then export.` |
 | W2-X-03 | warning | `Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.` |
 | W2-X-04 | warning | `Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.` (`<os error>`, or `<file name> holds another file` when a file of that name has other bytes) |
+| W2-X-05 | warning | `Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.` |
 | W2-SI-01 | body | `Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.` |
 | W2-SI-02 | body | `The sitting started in a terminal window. When it says the hand-back is written, come back and read it.` |
 | W2-SI-03 | warning | `The terminal could not be started (<os error>). Run this command in a terminal:` |
@@ -686,6 +700,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | K25 | mr:crates/mr-codec/src/sitting/handback.rs@5c4f5966:L85-103 | pub struct HandBack |
 | K26 | crates/refugium-view/src/create/menu/seeds.rs@b4cd8744:L186 | pub fn set(&mut self, s: SeedId, l: char) -> bool |
 | K27 | crates/refugium-view/src/balance/receive.rs@b4cd8744:L1-7 | A Receive read |
+| K28 | mr:crates/mr-codec/src/tip.rs@5c4f5966:L43-54 | pub fn anchor(network: Network) -> Option<Anchor> |
 
 ## W2-20 File keys, `mr create` fields and `mr-sitting` words this spec uses
 
@@ -729,7 +744,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_plate_count | §W2-4 | Example defaults; then Carol's seed brought; then a phone wallet with its plate | `Blank plates for the sitting: 3 (1 root plate, 2 seed plates).`; then `Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds).`; then `Blank plates for the sitting: 4 (1 root plate, 1 seed plate, up to 1 for brought seeds, 1 phone wallet plate).`; Example with an emergency key path for Alice, defaults: `Blank plates for the sitting: 3 (1 root plate, 2 seed plates).` |
 | w2_plan_bytes | §W2-5 | Example defaults, path line fixture, clock 1790985704 | I1 bytes equal fixture `plan-example.txt` (plan-id = its derivation; keys B creator, C cosigner, D heir; seat paths `m/270028h/1h/<i>h`) and `plan::parse` of them succeeds |
 | w2_plan_person_tokens | §W2-5 | Example with an emergency key path for Alice | I1 persons `creator`, `cosigner1`, `heir1`, `creator-emergency`; no step-2 name in the bytes |
-| w2_export_refusals | §W2-5 | (1) node not Synced; (2) folder read-only; (3) no folder chosen | (1) W2-X-01, no file; (2) W2-X-03 with the folder and the OS error, no file; (3) the folder picker opens; cancelled: no file |
+| w2_export_refusals | §W2-5 | Example defaults, path line fixture, clock 1790985704: (1) a node never Synced (no session tip), a folder chosen; then the node Synced; (2) the path line call giving code 2, no folder chosen; (3) folder read-only; (4) no folder chosen | (1) W2-X-05 with `(Node: <state>)` under W2-SI-01, nothing asked; the plan file's bytes equal fixture `plan-example.txt`; the one `api::create` call has height 0 and time 1598918400; step 3's path line still waits (S4's wait line); once Synced, no W2-X-05; (2) W2-X-01 then S4's usage-error text, the picker not opened, no file; (3) W2-X-03 with the folder and the OS error, no file; (4) the folder picker opens; cancelled: no file |
 | w2_export_twice | §W2-6 | Export, then Export again with no change; then a change and Export | the second Export writes no file and keeps the plan-id; the second spawn's argv names the same plan and hand-back paths; after the change a new plan file with a new plan-id |
 | w2_spawn_argv | §W2-6, mr-gui | Linux; mr-gui's `PATH` = `<dir with a space and a = >:/usr/bin:/bin` plus one relative entry `bin`, with stub `x-terminal-emulator` and `mr-sitting` in the first dir; mr-gui run with `LD_PRELOAD`, `DBUS_SESSION_BUS_ADDRESS`, `HOME`, `DISPLAY` and `XMODIFIERS` set; the stub terminal sets `TERM=stub`, replaces `PATH`, `LANG` and `XDG_RUNTIME_DIR` in its own environment with other values, adds `LD_PRELOAD`, and runs its `-e` arguments with stdin one newline; each stub records its argv and its exec-time environment (read from `/proc/<pid>/environ`, not from a shell's `env`) | stub terminal argv = `-e /bin/sh -c '<script of §W2-6>' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan> --hand-back <hand-back>`, the search path without `bin`; its environment keys ⊆ {PATH, HOME, LANG, XDG_RUNTIME_DIR, DISPLAY, WAYLAND_DISPLAY, XAUTHORITY}; the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back>` and environment exactly `PATH` = the search path, `LANG`, `XDG_RUNTIME_DIR` with mr-gui's values and `TERM=stub`; with `LANG` unset in mr-gui, no `LANG` key; W2-SI-02 with the command shown; a plan with a `hot` block: the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back> --closing-in <exported_to>/refugium-closing-in-<id>.txt --closing-out <exported_to>/refugium-closing-out-<id>.txt`, and with no `hot` block neither flag |
 | w2_spawn_holds | §W2-6, mr-gui | stubs as w2_spawn_argv; the stub `mr-sitting` exits 2 for `sit`, then 0 for `sit`, then 0 for `verify ... --hot` | the terminal's output ends `Press Enter to close this window.` and the stub terminal exits 2; then no prompt and exit 0; then the prompt and exit 0, with argv ending `--hot` |

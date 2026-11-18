@@ -70,13 +70,13 @@ closing paragraph Q1 or W2-P-02? Options: (a) W2-P-01 and W2-P-02 always ("in pl
 W2-P-02 states what the page now offers); (b) today's Q3 and Q1 when no seed is a sitting seed. Recommend (a).
 Row `w2p_page_texts` carries the case; its all-records leg is held until ruled (the other legs run).
 
-### STOP-P3: Export when no folder is chosen and step 3 shows no paths
-W2-5: "pressing it shows the first [refusal] that applies, in this order, and writes nothing" and "With no folder
-chosen yet, Export first opens the folder picker". Undecided: with no folder chosen and the node not Synced, does
-Export refuse (W2-X-01) or open the picker first? Options: (a) refusals 1 and 2 first (nothing to write, no
-reason to ask for a folder); (b) picker first, then the refusals. Recommend (a). Row `w2_export_refusals` (case 3)
-and its leg L1 use a Synced node, so neither row is blocked; the build STOPs if it must implement the combined case
-before the ruling.
+### STOP-P3: Export when no folder is chosen and step 3 shows no paths (RULED, Brian 2026-11-18; architect texts)
+Brian: "Warn and proceed, but vet the warnings as words like maybe shouldn't be there". A node that is not Synced no
+longer refuses Export. The seat paths then come from the same `mr create` path line call made at mr's signet anchor
+(`mr_codec::tip::anchor`, height 0, time 1598918400) in place of the tip; W2-X-05 warns, asks nothing, and Export
+proceeds. Refusal 1 is now only "mr gives no seat paths" (W2-X-01, new text), and refusals 1 and 2 come before the
+folder picker (option (a), architect). The W2 spec fold (§W2-5, §W2-16, W2-X-01, W2-X-05, K28, row
+`w2_export_refusals`) lands in this plan's fold commit with this coverage map; there is no mr change. Step A3 builds it.
 
 ### STOP-P4: who applies the errata E-W2-1 .. E-W2-8 to the shipped spec files
 W2-23 assigns two (E-W2-5 to item 11, E-W2-6 to item 4); W2-25 assigns none of the others. Options: (a) the step
@@ -139,6 +139,10 @@ guard and stays green.
 
 - **Clock**: step 3's clock (K8) is injected; the export time and the first Mint's `time` are the test's values
   (1790985704 in the fixture rows).
+- **mr's path line call**: the rows use the `CreateApi` seam (the path line fixture is a stub returning mr's line;
+  L15 uses `RealApi`). The anchor call is its own model call, a `PathCall` at `mr_codec::tip::anchor(Network::Signet)`
+  (K28) whose result is kept apart from `path`, dropped on the same generation change and never read by `path_line`;
+  the screens run it on a `STACK_BYTES` worker at Export and when "Current" needs the paths.
 - **Platform**: the model takes the platform as a value; `w2_not_linux_text` sets not-Linux. Rows that spawn or that
   make a folder read-only are `#[cfg(target_os = "linux")]` or `#[cfg(unix)]`; the Windows job runs the rest, and
   the read-only-folder rows have a twin whose folder does not exist (also "cannot be written", W2-X-03).
@@ -261,7 +265,7 @@ Rows of A3:
 |---|---|---|
 | w2_plan_bytes | stub writes no bytes | plan hand-written, not `plan::write`; plan-id from a wrong digest input (not with `plan-id 00000000`, or the time omitted); seat path with `'` |
 | w2_plan_person_tokens | stub gives step-2 names | `Alice` in the bytes; emergency key `creator` (a duplicate person and role) |
-| w2_export_refusals | stub writes a file in all three cases | refusal order; X-03 without the OS error; the picker skipped |
+| w2_export_refusals | stub writes a file in every case and shows no W2-X-05 | Export refused with no Synced node; a tip other than mr's signet anchor; the anchor call's result shown at step 3; the picker opened before refusal 1; X-03 without the OS error; the picker skipped |
 | w2_brought_no_pills (A3 part) | stub writes `key D` for the brought seed | provisional letter written into I1 |
 | w2_root_section (A3 part) | stub has no `root 1` block | `letters` unsorted; `person` the step-2 name |
 | w2_no_root_when_none_grown (A3 part) | stub writes a `root` line | root line with empty letters |
@@ -269,6 +273,7 @@ Rows of A3:
 | w2p_plan_absent_holders | stub writes a `key` for the record seed and the Executor | a record seed or an Executor in I1 (`mr-sitting` would refuse the plan) |
 | w2p_folder_kept | stub does not keep the folder | folder chosen after an export changes `exported_to` of the exported plan |
 | w2p_export_refusal_missing | stub exports a seed with no letter | W2-X-02 not naming the seed or not saying `letter` or `role` |
+| w2p_unsynced_warning_scope | stub shows no W2-X-05 | W2-X-05 shown with a Synced node, or after a card is minted with the node not Synced; `<state>` not the node's state name; W2-X-01 or W2-X-05 holding `may`, `maybe`, `might` or `could` (whole words) |
 
 Rows of A4:
 
@@ -356,7 +361,7 @@ Rows of A9:
 
 | Leg | Row | Fixture and command | Decisive expected output | State at RED | Mutant it catches |
 |---|---|---|---|---|---|
-| L1 | w2_export_refusals | node not Synced and a folder that cannot be written; press Export | only W2-X-01 shows; no file | fails: stub writes | folder checked first |
+| L1 | w2_export_refusals | the path line call giving code 1 with one `mr: ` failure line and no path line, the node not Synced, no folder chosen; press Export; then a folder that cannot be written; press Export | W2-X-01 then that `mr: ` line, the picker not opened, no file; then only W2-X-01 and that line, no file | fails: stub writes | the picker opened or the folder checked before refusal 1 |
 | L2 | w2_spawn_fallback | `PATH` whose only entries are relative | W2-SI-08 and its command, nothing spawned | fails: stub spawns | relative entries kept |
 | L3 | w2_spawn_argv | an earlier `PATH` directory holds a non-executable `x-terminal-emulator` and a directory named `mr-sitting`; a later one holds the stubs | the later stubs run | fails: stub resolves nothing | `exists()` instead of "executable regular file" |
 | L4 | w2_spawn_early_exit | the terminal is an executable whose `#!` interpreter does not exist | W2-SI-03 with the OS error text; W2-SI-02 not shown | fails: stub shows W2-SI-02 | a spawn error treated as started |
@@ -370,6 +375,8 @@ Rows of A9:
 | L12 | w2_plate_count | phone wallet Yes with the plate tick off | no `1 phone wallet plate` | fails: stub counts it | plate counted regardless |
 | L14 | w2_export_twice | Export, change a name that alters the plan (a person's role), Export again | the first plan file is still in the folder beside the second | fails: stub removes it | the earlier file replaced |
 | L13 | w2_hot_request | the plan `hot B 24` and a hand-back whose `hot` line says length 12 | `hot_child "B:12"` (ST-HOT-02 may change it) | fails: stub gives 24 | length taken from the plan |
+| L15 | w2_export_refusals | `RealApi`; Example defaults; a node never Synced, then the same model with a node Synced at 324700 | the two exported plans' bytes are equal, plan-id included (clock 1790985704) | fails: stub refuses with no Synced node | a tip mr refuses in place of the anchor; paths taken from anything but mr's line |
+| L16 | w2_handback_reads | `handback-example.txt` read with a node never Synced | the key fields filled and the hand-back current; Mint's reason S4's wait line naming the node's state | fails: stub fills no key field | "Current" computed only from step 3's result, so stale with no Synced node |
 
 ## Tests that change (spec W2-26)
 
@@ -505,7 +512,7 @@ FILTER A1 refugium-view w2_sitting 19 w2_page_parts w2_page_all_records w2_make_
 CHANGE A1 refugium-view create_menu 12 s5_page_parts_order s5_order_explanation s5_make_commands s5_record_command s5_letter_help s5_role_values s5_shared_letter_refused s5p_too_many_seeds s4p_seat_blocks s4_seat_derivation s4_seed_letters s5_role_seeds
 CHANGE A1 mr-gui create_menu_behaviour 3 s5_seeds_page_on_screen s5p_seed_block_on_screen s4p_seeds_on_screen
 FILTER A2 refugium-view w2_sitting 1 w2p_pin_sitting_api
-FILTER A3 refugium-view w2_sitting 7 w2_plan_bytes w2_plan_person_tokens w2_export_refusals w2p_sitting_section w2p_plan_absent_holders w2p_folder_kept w2p_export_refusal_missing
+FILTER A3 refugium-view w2_sitting 8 w2_plan_bytes w2_plan_person_tokens w2_export_refusals w2p_sitting_section w2p_plan_absent_holders w2p_folder_kept w2p_export_refusal_missing w2p_unsynced_warning_scope
 EXTEND A3 refugium-view w2_sitting 3 w2_brought_no_pills w2_root_section w2_no_root_when_none_grown
 FILTER A4 refugium-view w2_sitting 3 w2_export_twice w2_not_linux_text w2p_command_quote
 FILTER A4 mr-gui w2_sitting_behaviour 5 w2_spawn_argv w2_spawn_holds w2_spawn_early_exit w2_spawn_fallback w2p_copy_command
