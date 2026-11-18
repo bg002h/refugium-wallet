@@ -441,6 +441,12 @@ list: STOP and report, never edit the test to pass.
   must show exactly these four fail): `slp1_draft_roundtrip` (pins a written draft's `"schema": 1`),
   `slp1_draft_schema_refusals` and `slp1_t14_no_create_draft` (each takes schema 2 as the refused future schema), and
   `slp1_draft_fields_accounted` (its one key set for the Preset and Build my own drafts gains `"sitting"`, STOP-P5 (a)).
+- Added at the A8 GREEN (coordinator rulings 2026-11-18, found by the GREEN run, not the RED run; the second CHANGE
+  line names them): `save_file.rs` `slp1_draft_every_word_loads` (Q1: it edits a draft's plane and requires the
+  byte-identical draft back; the loader now gives the new emergency-key seed its default make, so the test also
+  updates `sitting.make` in its `loads_whole` input); `w2_sitting.rs` `w2p_draft_load_makes` (Q2: its A1 comment says
+  "the draft is still schema 1", but `to_draft` now writes schema 2; it builds its schema-1 draft from the schema-2
+  JSON, schema 1 and no `sitting`, as `w2_draft_schema2` does).
 - Class rule at A1 (spec W2-26): every other Build my own test in `crates/refugium-view/tests/` and
   `crates/mr-gui/tests/` that types key records starts from `records_everywhere` (one new helper per suite's
   `support`), and every test whose expected letters, seat map or role values come from S5-4's defaults reads them
@@ -580,6 +586,8 @@ FILTER A7 refugium-view w2_sitting 4 w2_verified_no_warning w2_verify_code w2_ho
 FILTER A7 mr-gui w2_sitting_behaviour 2 w2_check_plate_other_file w2_check_plate_spawns
 FILTER A8 refugium-view w2_sitting 3 w2_draft_schema2 w2_texts_unique w2p_draft_schema_above_2
 CHANGE A8 refugium-view save_file 4 slp1_draft_roundtrip slp1_draft_schema_refusals slp1_t14_no_create_draft slp1_draft_fields_accounted
+CHANGE A8 refugium-view save_file 1 slp1_draft_every_word_loads
+CHANGE A8 refugium-view w2_sitting 1 w2p_draft_load_makes
 FILTER A9 refugium-view w2_sitting 1 w2_receive_warns
 FILTER A9 mr-gui w2_sitting_behaviour 1 w2_label_offer
 FILTER A9a refugium-view w2_sitting 5 w2_brought_letter_table w2_brought_letter_moves w2_brought_letter_refused w2p_brought_answer_lasts w2p_brought_moves_onto_a
