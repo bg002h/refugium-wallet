@@ -158,11 +158,6 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
         diag!("backend selection failed: {e}");
         return ExitCode::from(START_FAILED);
     }
-    // The Sitting build (W-14 stage 4) shows its own window.
-    #[cfg(feature = "sitting")]
-    if true {
-        return crate::sitting::run();
-    }
     let app = match AppWindow::new() {
         Ok(app) => app,
         Err(e) => {

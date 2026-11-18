@@ -6861,7 +6861,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-02-phase-d-deletions
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN D2: the deletions of W2-14, row `w2_sitting_deleted` green)
 - Owning phase: W2 build (phase D)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 2; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: §W2-14's deletions, row `w2_sitting_deleted`. Closed by its GREEN commit.
