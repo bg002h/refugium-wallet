@@ -205,7 +205,7 @@ fn step1() -> StepView {
     let mut v = view(
         Step::Setup,
         "Who can spend, and when?",
-        "Pick the shape of your setup. Every preset's heir deadline moves by the same step each epoch, and every future epoch is backed up by the same plates. No plate count yet.",
+        "Pick the refuge of your setup. Every preset's heir deadline moves by the same step each epoch, and every future epoch is backed up by the same plates. No plate count yet.",
         vec![
             Section::new(
                 "Slot table",

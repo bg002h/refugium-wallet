@@ -65,7 +65,10 @@ Plan (file design/PLAN_w2_mr_gui_sitting.md):
   New: `probed before the A1 model exists: the spike run of the class rule above lists it, and the spec's rule decides it.`
 
 Printed command run (on unmodified code, archive copy /scratch/cache/r3-fix-arch, exactly as printed):
-SPIKE-RESULT-PLACEHOLDER
+`cargo nextest run --locked -p refugium-view -p mr-gui --no-fail-fast` inside `nix develop .# -c` (without `-j 8`;
+log /scratch/cache/r3-fix-arch-spike-run.txt): `Summary [ 281.283s] 1080 tests run: 1080 passed (8 slow), 20 skipped`,
+rc=0. So the command runs as printed and today's suites are green; this is the baseline the spike's failures are
+read against. The spike itself (A1's model) cannot be run before A1 exists; that is the implementer's.
 
 ## I-6: the `<what differs>` fills of W2-HB-04 and W2-L-02, and legs L5 and L9
 

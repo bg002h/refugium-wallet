@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E36 are its only changes, each marked in the text
+> Draft 24 stays frozen; D24-E1 to D24-E38 are its only changes, each marked in the text
 > with its id (D24-E31, reserved for the last signet walk 2 fix PR, is that PR's: W-38):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
@@ -609,15 +609,15 @@
 > (14) Create step 5's plate-plan tokens, kit lines and checklist lines: one block per
 > list; Create step 2's participant token (its row's label, beside the role choices)
 > and letter table (the same for every setup): not blocks.
-> (15) Balance: each member's label is one block, and its "Confirmed: <amount>" and
+> (15) Balance: each label under a title line is one block (the title line is not a block), and its "Confirmed: <amount>" and
 > "Unconfirmed: <amount>" are one block, on one line as today, three spaces between
-> them; Send's From list (tick boxes labelled "<label>: <sum>") holds control labels,
-> not blocks. That is two Tab stops per member shown; members with no funds stay
+> them; Send's From list (tick boxes labelled "<title line>: <sum>", mr's label beneath) holds control labels,
+> not blocks. That is one Tab stop per label and one per row's sums; rows with no funds stay
 > under their fold.
 > (16) the save dialog's replace question and the close question: not blocks (the
 > path the replace question names is in the dialog's own field).
 > (17) the status bar's network band and its tagline: not blocks.
-> (18) Create step 3's waiting path line and Send's "No member has confirmed funds
+> (18) Create step 3's waiting path line and Send's "No refuge has confirmed funds
 > yet.": not blocks (waiting texts).
 > (19) (OP-19): the line "Network: signet" has a note's look (Plex Sans, `body-min`,
 > `text-muted`); the first-run line is body text (Plex Sans, `body-size`, `text`),
@@ -970,6 +970,16 @@
 > 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
 >     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
 >     and that plate count not selectable blocks.
+> **Plane wordings: erratum D24-E37** (Brian 2026-11-17, plane-vocabulary walk; coordinator
+> `status/plane-vocabulary-walk.md` L95-108). D24-E37: (1) holder texts say refuge where they said
+> shape (§8.3 steps 1 and 2, the glance card, step 1's bar reason; §12.2 the Receive trailer); (2) holder
+> texts no longer say member: a Balance or Send row is an epoch of a refuge, and mr's member (0, 0)
+> is "this refuge's Origin epoch" (§12.2, §12.3); (3) restarting a wait is "refresh", never "move" (§8.3
+> heir 1's note; S4 §S4-5 and the short-wait warning); (4) D12's visual exception is withdrawn: the
+> rail disc and the step kicker show Arabic numerals ("STEP 2 OF 9", "STEP 2 OF 6", "STEP 2 OF 10"), and
+> Roman numerals mean epochs only (D9); this replaces D24-E18's Roman discs and kickers. Why: one word
+> for each thing a holder sees, and a step number that never reads as an epoch.
+> **GUI title line: erratum D24-E38** (Brian 2026-11-17, S-B; `agent-reports/architect-title-line-texts.md`). Balance rows and Send's From items show a title line, "<REFUGE> · <epoch>": <REFUGE> the refuge's name from the setup's kit notes, else its shape in words (lead path "Owner" or "<m>-of-<n>", its longest wait ", wait <N days>"; then each "<m>-of-<n>", each "a path with no key", and last its one-key paths, "heir or emergency key" / "<two> heirs or emergency keys" ("heir" / "<two> heirs" for a preset-made setup, whose one-key paths are heirs', PM-1)), a later equal one numbered " 2", " 3"; in capitals; <epoch> as §5.4 writes it. Spoken "<Refuge>, <epoch's accessible name>". mr's label stays beneath, smaller.
 > **GUI holder words: erratum D24-E36** (Brian 2026-11-16, items 11 to 13; the GUI
 > rename, `design/agent-reports/build-fix-gui-rename.md`). D24-E36: GUI holder texts follow
 > Brian 2026-11-16 items 11-13: the text blocks that `create_texts_are_the_specs`,
@@ -1307,7 +1317,7 @@ plates (§12) [B2-I9].
 | D9 | Epochs are Roman numerals. Epoch 0 is **Origin**, drawn with the shield glyph; numeral n is mr epoch n (Brian, 2026-10-04 22:12) (§5.4). |
 | D10 | Dark theme first; a light theme later. |
 | D11 | Heir cards are **sealed** by default (§9). |
-| D12 | Wizard steps are numbered in Arabic numerals (1 to 9 since draft 5), so they never read as epochs. Visual exception (Brian, 2026-10-06 16:19Z, "Recommended set"): the step kicker and the rail disc keep Roman numerals as a visual choice; all spoken text uses Arabic numbers. |
+| D12 | Wizard steps are numbered in Arabic numerals (1 to 9 since draft 5), so they never read as epochs: the rail disc, the step kicker and all spoken text alike. Roman numerals mean epochs only (D9) [D24-E37]. |
 | D13 | **No cold seed on the online computer; offline sitting for cold seeds** (Brian, 2026-10-04 22:31). The online app never accepts a cold seed, BIP-39 passphrase or ms1 string. Its **one exception is the hot wallet's seed** (Brian, 22:32): the app holds that one seed and signs the spending wallet with it (§4.6). Engraving and checking ms1 plates and mr's checks of seeds against the card run in **sittings** (§4.6, D14). Not chosen: running the whole app offline (it loses the node and dashboard), or typing seeds on the online computer. |
 | D14 | **The SeedHammer is the sitting** (Brian, 2026-10-04 22:52, 22:56 "SeedHammer + fallback"). Refugium says how many seeds the set needs; the creator makes them on a hardware wallet (Brian, 2026-10-05 00:38: "Users should be encouraged to make seeds on hardware wallets"; dice entered on a Coldcard is the alternative), with word 1 random (the seat map places each letter); the SeedHammer checks the set (count, distinct letters) before engraving any ms1 plate, and runs the closing check once the fork has it, with `mr-codec`'s test vectors (§4.6) [A6-M11]. An offline computer runs whatever the fork cannot do yet, the closing sitting included. The hot seed is one **shared** BIP-85 child (22:57), made on the parent's signer. |
 | D15 | **Cold seeds are 24 words** (Brian, 2026-10-04 23:46; 23:48: 12-word seeds allowed only via an explicit override). A 12-word cold seed only through an explicit Advanced override with mr's `--accept-12-word <n>` text; Guided never offers it. Steel plates carry QR codes against damage; on ms1 plates a Standard SeedQR of the words (2026-10-05 00:12) (§4.4). |
@@ -4347,14 +4357,13 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 | 4 Check and mint | Nothing new: Mint is a job (§4.2.1) that reads the tip from the node, then makes the call | `height`, `time`; consents (below); then the call |
 | 5 Plate plan | Nothing: it shows the minted card's kits | none |
 
-**Numerals** [D24-E18] (signet walk 2, W-37). As D12 says, the rail disc and the step
-kicker are Roman: the rail disc of step n shows I to IX (Create; steps 6 to 9 too, in
-their disabled rows) or I to VI (Restore, §12.1), and each step page starts with the
-kicker "STEP <n in Roman> OF IX" (Create) or "STEP <n in Roman> OF VI" (Restore), in
+**Numerals** [D24-E18, D24-E37] (signet walk 2, W-37). As D12 says, the rail disc and the step
+kicker are Arabic: the rail disc of step n shows 1 to 9 (Create; steps 6 to 9 too, in
+their disabled rows) or 1 to 6 (Restore, §12.1), and each step page starts with the
+kicker "STEP <n> OF 9" (Create) or "STEP <n> OF 6" (Restore), in
 capitals, spoken "Step <n> of 9" or "Step <n> of 6". Every spoken text and every other
 text uses Arabic numbers; a rail step is still spoken "Step <n>, <its title>, <its
-state>" (for example "Step 2, People and roles, current step"). (Draft 23's round screens
-drew the Arabic number in the disc, contrary to D12.) The kicker is not a selectable
+state>" (for example "Step 2, People and roles, current step"). The kicker is not a selectable
 block (§5.5: a title's part).
 
 **Each step's page** [D24-E21] (signet walk 2, W-5, W-19, W-23, W-36). Each Create step
@@ -4365,8 +4374,8 @@ title is the step's question.
 
 | Step | Page title | Intro |
 |---|---|---|
-| 1 | Who can spend, and when? | Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys). |
-| 2 | Who holds each seat? | Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate. |
+| 1 | Who can spend, and when? | Pick a ready-made refuge, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys). |
+| 2 | Who holds each seat? | Each seat of this refuge is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate. |
 | 3 | Bring each seat's public key | Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it. |
 | 4 | Check, then mint the Refugium | Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone. |
 | 5 | What each kit gets | Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version. |
@@ -4388,7 +4397,7 @@ can be pressed again, [D24-E2]); on step 5, "Save as text file…", the same sav
 Mint is disabled, its reason is shown in the bar to its left, in the hint role (§5.2), wrapping in
 the room between the two buttons; when that room is narrower than 160 px, the reason
 takes its own line across the bar above the buttons, and the bar grows to hold it. The
-reasons: step 1, "Pick a shape for this Refugium first." while no preset is chosen; step 2,
+reasons: step 1, "Pick a refuge for this Refugium first." while no preset is chosen; step 2,
 step 2's gate ("Step 2's gate", below); step 3, none (step 4 opens with step 3); step 4,
 Mint's gate ("Gating this round", below); step 5, Save's ("Gating this round") [D24-E28].
 The bar's reason is not a selectable block
@@ -4453,7 +4462,7 @@ Origin, which this round's addresses use (§12.2), where `dating` is
 at tip 327,424 / 1,792,634,352, "block 1,260,000" with no tip (run at refugium-view
 2986433). `<W>` is `format::wait_text(65_535)`, "409 days". The heir-1 line of the
 `3of5-2heirs` cards (hint role): "Heir 1's wait starts again with each deposit: the key
-holders must move each deposit within <W>, or heir 1 can spend it." No plate count is
+holders must refresh each deposit within <W> (send it to a new address of this Refugium), or heir 1 can spend it." No plate count is
 shown (§8 step 1). Under the cards, in Advanced, the slot table's pills (14 px, framed as
 step 2's role pills, below). No text of step 1 is a selectable block (§5.5: the cards'
 texts are a control's label and description, the rest titles, notes and hints).
@@ -4495,8 +4504,8 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    "nobody yet" (also while no seed is chosen). The columns are the concept's seat
    table's: "Seed" 64 px wide; "Seat", "Spends" and "Held by" share the rest of the
    card's inside, less 16 px between each two columns, as 2 : 1.4 : 2; each cell wraps in
-   its column [D24-E33 (13)]. Under the rows: "This shape has <n>
-   seats. In Guided each seat needs its own seed phrase." (Advanced: "This shape has <n>
+   its column [D24-E33 (13)]. Under the rows: "This refuge has <n>
+   seats. In Guided each seat needs its own seed phrase." (Advanced: "This refuge has <n>
    seats. One seed may fill several seats, with mr's consent at step 4."). The card
    updates at every change of step 2. Last in the card, a secondary button "Copy"
    (spoken "Copy Your Refugium at a glance") that puts the card's plain text on the
@@ -5543,8 +5552,8 @@ sets nor changes the session's setup (MD24-3). Why: Brian 2026-10-19 accepted MD
 makes no wallet), so it cannot bring back the per-wallet facts S3 removes.
 
 The flow has a step rail of six steps, each a screen; every step can be revisited.
-The rail discs show I to VI, and each step page starts with the kicker "STEP <n in Roman>
-OF VI", spoken "Step <n> of 6", then its title in the page title role: the step's rail
+The rail discs show 1 to 6, and each step page starts with the kicker "STEP <n>
+OF 6", spoken "Step <n> of 6", then its title in the page title role: the step's rail
 title ("Card", "Key plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
 form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. With
 no intro, 26 px stand under the title [D24-E33 (6)]. Restore
@@ -5997,18 +6006,17 @@ block <blocks>. Press Refresh to read again.", `<blocks>` the read's `getblockch
   below counts it.
   (`getbalances`' `mine.trusted` is not shown as Confirmed: it counts the wallet's
   own unconfirmed change, measured on Core 31.1 in review r1.)
-- One row per member, in the export's order: the member's label (the `label` of its
-  receive `WatchDescriptor`, verbatim, e.g. "member (0, 0) [card 7cd98b1f]: chain 0,
+- One row per refuge and epoch (D24-E38), in the export's order of its first member: its title line, then, smaller, the label of each of its members with funds (the `label` of its receive `WatchDescriptor`, verbatim, e.g. "member (0, 0) [card 7cd98b1f]: chain 0,
   change chain 1; @0 any time; @1 from height 1,260,000 (≈ 2042-10-04); shape 0 (id
-  4452bccb)"), and its Confirmed and Unconfirmed sums by the same split, each output
+  4452bccb)"), and its Confirmed and Unconfirmed sums, its members' added, by the same split, each output
   counted for the member whose receive or change descriptor is among its
   `parent_descs` (a `WatchDescriptor` with an empty label is the change chain of the
-  labelled one before it, API spec §3.4). Members with nothing are folded under
-  "Show members with no funds (<n>)".
+  labelled one before it, API spec §3.4). Rows with nothing are folded under
+  "Show epochs with no funds (<n>)", each with its first member's label. A member whose label names no epoch or shape keeps a row of its own, its label as its only line.
 - `getbalances` is read only as a check: when `mine.trusted` plus
   `mine.untrusted_pending`, in satoshis, differs from the members' Confirmed plus
   Unconfirmed total, the line "Bitcoin Core counts <difference> sBTC in this wallet
-  outside these members." (difference = the first minus the second; never shown when
+  outside the epochs listed above." (difference = the first minus the second; never shown when
   0).
 
 No amount read before the latest run reached Watching is ever shown: a read counts
@@ -6027,23 +6035,23 @@ Refugium:
 2. finds the index `i`: the smallest `i` from 0 to 999 for which `getreceivedbyaddress`
    with `minconf` 0, on the address `deriveaddresses` gives for R at `[i, i]`, is 0
    (MD23-8); if none, the state **No unused address**: "Every address 0 to
-   999 of member (0, 0) has received a payment. This version cannot hand out
+   999 of this refuge's Origin epoch has received a payment. This version cannot hand out
    another.";
 3. runs `api::address` with the card, keys and seat checks of §12.1, `epoch` 0,
    `slot` 0, `index` `i`, `change` false and the tip this read read (§4.2.1); every other
    `AddressRequest` field at its default;
 4. compares the call's value with the address from step 2: equal, the state
    **Address ready**; different, or no value with code 0, the state **Addresses
-   disagree**: "Refugium (mr) and Bitcoin Core derived different addresses for member
-   (0, 0), index <i>. Do not deposit to either. This is a bug in Refugium." and no
+   disagree**: "Refugium Wallet (mr) and Bitcoin Core derived different addresses for this
+   refuge's Origin epoch, address <i>. Do not deposit to either. This is a bug in Refugium Wallet." and no
    address is shown; code 1 or 2, §4.1.1's states and no address.
 
 **Address ready** shows the address in full in IBM Plex Mono, then the panel (it
 holds mr's lines, among them the `address (receive, index <i>, …): <address>` line,
 `crates/mr-cli/src/address.rs:324`, the deposit minimum and mr's warnings, such as
-"warning: key @0 alone spends now"), then, in amber, mr's trailer line verbatim:
-"before the first deposit to this shape, check this address on a signer's screen"
-(`crates/mr-codec/src/handout.rs:1285-1286`), followed by "This version cannot show
+"warning: key @0 alone spends now"), then, in amber, mr's trailer line:
+"before the first deposit to this refuge, check this address on a signer's screen"
+(mr-codec `handout::CHECK_ON_SIGNER`; Refugium Wallet's own copy until the mr fix lands), followed by "This version cannot show
 it on a signer. On signet you may use it without that check." (MD23-9).
 "Copy" copies it with the clipboard rule of §8 step 9 (excluded from clipboard
 history, cleared after 60 seconds). After a step 5 state of "Checked, not every seat
@@ -6068,9 +6076,9 @@ MD24-10).
 
 | Field | Accepts | Refusal text |
 |---|---|---|
-| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its label and confirmed sum | (none listed) "No member has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot member: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No path of this member spends at any time; this version builds PSBTs for that path only." |
+| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its title line (D24-E38) and confirmed sum, its label beneath; members of one refuge and epoch are listed apart, their labels telling them apart | (none listed) "No refuge has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot refuge: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No spending path of these coins spends at any time; this version builds PSBTs for that path only." |
 | Pay to | an address `validateaddress` calls valid (checked by Build, below) | "Bitcoin Core does not accept this as a signet address." |
-| Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum; or "Send everything from this member" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
+| Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum; or "Send everything from this epoch" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
 | Fee rate | sat/vB, the text (spaces removed at both ends) matching `^[0-9]+(\.[0-9]{1,3})?$`, from 1 to 1000 (*pending* MD23-12) | "Fee rate: from 1 to 1000 sat/vB, digits with "." as the decimal point, at most 3 decimals." |
 
 **Amounts.** Refugium holds every amount as whole satoshis (an unsigned 64-bit
@@ -6178,7 +6186,7 @@ another PSBT may spend the same coins; only one of them can confirm."
 | Pay to | pastes a mainnet address, or mistypes one | refusal | at "Build PSBT", `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node); Pay to shows its refusal text and no `getaddressinfo` call is made ("Build") |
 | Pay to | pastes a testnet address | not our concern | signet and testnet share address prefixes (bech32 `tb`, base58 111 and 196, `src/kernel/chainparams.cpp` at v31.1 L274-280, L387-393, L536-542), so it is a valid signet address and the payment goes to that script on signet (run: `tb1q…`, `n…` and `2…` addresses give `isvalid` true on a Core 31.1 signet node) |
 | From | has funds only on a taproot (`-tr` preset) member | refusal | greyed with the taproot text (MD23-17) |
-| From | has funds only on a member whose every path is locked (a `classic` lockup slot) | refusal | greyed with the "No path of this member spends at any time" text |
+| From | has funds only on a member whose every path is locked (a `classic` lockup slot) | refusal | greyed with the "No spending path of these coins spends at any time" text |
 | Pay to | pays to this setup's own address | warning | "This address belongs to this setup." |
 | Amount | asks for more than the member holds | refusal | the Amount text (against Balance's latest read when typed, and against Build's `listunspent` at Build); Core's refusal if fees push it over |
 | Fee rate | types 0.5 or 5000 | refusal | the Fee rate text (Core itself builds a PSBT at 0.05 sat/vB, which nodes would not relay) |

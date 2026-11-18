@@ -50,8 +50,12 @@ export global Theme {
     out property <color> card: #0D1A30;
     out property <color> nav-active: #102442;
     out property <color> nav-hover: #0B1A31;
-    out property <color> button-hover: #0E1E36;
-    out property <color> frost-hover: #E2F2FF;
+    out property <color> button-hover: #1C3459;
+    out property <color> button-pressed: #2C5288;
+    out property <color> frost-hover: #FFFFFF;
+    out property <color> frost-pressed: #6FB0E8;
+    out property <color> amber-hover: #FAD08E;
+    out property <color> amber-pressed: #D17F1A;
     out property <color> ice-deep: #3D8BFF;
     out property <color> empty-bar: #2A3E5E;
     out property <color> amber-pale: #FFD9A0;
@@ -76,4 +80,43 @@ export global Theme {
     out property <length> min-target: 44px;
     // Addendum §3: the narrow layout stacks the sidebar above the content (UI §6).
     out property <length> narrow-below: 960px;
+}
+
+// Motion tokens: design rules for mr-gui (`design/DESIGN_RULES_mr_gui.md` on the
+// rw branch `docs/mr-gui-design-rules`), section E2 (durations) and E3 (curves).
+// Slint 1.18.1 animates only colour, brush, opacity, lengths, numbers and angles,
+// never `bool` or `string`; no `transform-*` (the software renderer drops them);
+// a global may hold the tokens but may not hold an `animate` block.
+//
+// Reduced motion (G7): no switch, by Brian's ruling 2026-11-17. `enabled` is the
+// one place a switch would go; every `animate` below reads it. Its written still
+// fallback, were it false: every `animate` jumps to its end state, the working
+// pulse stops at full opacity, press and hover colours stay (they carry meaning).
+export global Motion {
+    out property <bool> enabled: true;
+    // Press 90 ms, release 150 ms (E4), hover and colour 120 ms, state change
+    // 180 ms, enter 220 ms, working pulse 900 ms each way.
+    out property <duration> press: 90ms;
+    out property <duration> release: 150ms;
+    out property <duration> hover: 120ms;
+    out property <duration> state-change: 180ms;
+    out property <duration> enter: 220ms;
+    // M4b: a dialog's scrim and box arrive over 440 ms (Brian 2026-11-17); `enter`
+    // stays 220 ms for the other fades.
+    out property <duration> modal-enter: 440ms;
+    out property <duration> pulse: 900ms;
+    // Strong ease-out for enters, presses and state changes; ease-out for hover;
+    // ease-in-out-sine for the working pulse only. Never linear.
+    out property <easing> strong: cubic-bezier(0.23, 1, 0.32, 1);
+    out property <easing> soft: ease-out;
+    out property <easing> sine: ease-in-out-sine;
+    // M16: the last input was a pointer's (a key press anywhere in the window clears
+    // it, `InputOrigin`; a pointer press on a control sets it), so a change it causes
+    // animates; every change a key causes is at once (Brian 2026-11-17).
+    in-out property <bool> pointer-input: false;
+    // M6: the start screen has been shown once since launch; later shows are still.
+    in-out property <bool> start-shown: false;
+    // M6: the gap between the five entrance steps' starts, and each step's length.
+    out property <duration> stagger: 100ms;
+    out property <duration> entrance: 500ms;
 }

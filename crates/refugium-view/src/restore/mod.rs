@@ -161,6 +161,12 @@ pub struct RestoreModel {
     serial: u64,
     /// Step 6 and the session facts (`watch`).
     watch: watch::Watch,
+    /// The kit notes of the finished setup that filled the inputs: where the
+    /// title line gets a refuge's name. Dropped with any change of the card.
+    kit_notes: Option<String>,
+    /// Whether the card's later one-key paths are known to be heirs': a
+    /// finished setup made from a preset (D24-E38). Dropped with the card.
+    roles_known: bool,
 }
 
 fn call_panel(call: Call, c: &check::Called) -> CallPanel {
@@ -305,7 +311,7 @@ impl RestoreModel {
         (1u8..=6)
             .map(|n| RailItem {
                 number: n,
-                numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
+                numeral: n.to_string(),
                 status: crate::create::RailStatus::None,
                 title: STEP_TITLES[usize::from(n - 1)],
                 open: self.step_open(n),
@@ -359,6 +365,8 @@ impl RestoreModel {
     /// The holder edited Card strings. Returns whether the seed rule refused
     /// it (§4.6.1: the field is then empty).
     pub fn edit_card(&mut self, raw: &str) -> bool {
+        self.kit_notes = None;
+        self.roles_known = false;
         self.edit_with(|m| m.card.edit(raw))
     }
 

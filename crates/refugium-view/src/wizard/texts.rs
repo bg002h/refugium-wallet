@@ -198,9 +198,8 @@ pub const EDIT_CONFIRM: &str = "Go on with this change";
 pub const CONSENTED: &str = "Consented: <flag>";
 /// Its withdraw button.
 pub const WITHDRAW: &str = "Withdraw";
-/// The step kicker: the approved mockup's Roman numerals (owner question 7
-/// default, kept unless Brian rules otherwise).
-pub const STEP_KICKER: &str = "STEP <n> OF IX";
+/// The step kicker, in Arabic numerals (D12, D24-E37).
+pub const STEP_KICKER: &str = "STEP <n> OF 9";
 /// The step kicker as spoken (review GUI-M1-R2-B N3): Arabic, as the rail
 /// says it.
 pub const STEP_SPOKEN: &str = "Step <n> of 9";

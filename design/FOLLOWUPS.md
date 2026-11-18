@@ -6706,6 +6706,30 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: coordinator agent-reports/triage-g8-real-eacces-close.md (walk #123 C)
 - Owed: Header Close with a Restore item open and unsaved Create input goes to Start; Create's input becomes a new item whose autosave (1 s later) fails on a read-only folder, and the failure shows only in Open saved work's T33 message line. Nothing is lost ("Create a Refugium" brings the work back). Option: Close writes the other screen's input first and asks T36 on failure. Triage: coordinator agent-reports/triage-g8-real-eacces-close.md (RED row and scratch tests /scratch/cache/triage-g8-eacces/scratch-tests.diff). Brian 2026-11-17: follow-up, not a fix now.
 
+## plane-wording-deferred-minors
+
+- Tier: mr-gui plane wording (D24-E37, D24-E38), Minor and Nit, unfixed
+- Status: deferred-minor
+- Owning phase: backlog
+- Source: coordinator `agent-reports/architect-plane-wording-texts.md` (m1, m3, n2), `architect-title-line-texts.md` (F1 to F3) and `architect-title-line-s1.md` (F2, F3)
+- Owed: (m1) on a Refugium with several refuges, Receive's "this refuge's Origin epoch" does not say which refuge (refuge 0, SPEC_ui MD23-7); the title line could name it. (m3) until the mr trailer fix lands, rv's trailer copy says "refuge" and `mr address` says "shape" (CLI only). (n2) `round_rail_roman_discs` and `ROMAN` keep their names but assert Arabic numerals. (T-F1) the title's wait reads "wait 409 days", not "wait 15 months": §5.4 never converts blocks to time; months would be a §5.4 change (Figma/wordsmith queue). (T-F2) the title parsers read mr text (`refuge k "…" (shape `, `shape k (id …)`, `member (e, s)`): the deferred mr wording pass must change them in lockstep, with an mr-codec pin bump. (T-F3) `Kept`'s titles decode the card a second time with `read_card_any_network`; a card mr exports and the reader refuses falls back to bare labels. (S-F2) the disambiguator reads "OWNER AND HEIR OR EMERGENCY KEY 2", which can be taken as "key 2". (S-F3) the title widths ignore kerning (+-2%) and line counts above 2 are width ratios, not a Slint render.
+
+## restore-people-and-roles
+
+- Tier: mr-gui Restore, feature, not started
+- Status: deferred-minor
+- Owning phase: backlog
+- Source: coordinator `agent-reports/architect-title-line-s1.md` §2 (Brian 2026-11-17: R later; full track, rw only)
+- Owed: an optional Restore step "People and roles" (after Seat checks, before Check) where the holder declares who keeps which seed and as what, so a later one-key path reads its holder's role instead of "heir or emergency key"; a new Restore draft record kind, a spec section in SPEC_ui §12.1 and SPEC_gui_save_load_v0, no mr change. W's `roles_known` hook becomes its per-path role lookup.
+
+## mr-gui-pressed-edge-contrast
+
+- Tier: mr-gui motion (button shades set C), Minor, unfixed
+- Status: deferred-minor
+- Owning phase: mr-gui-design-rules
+- Source: coordinator brief build-mrgui-motion-consolidate.md (walk M1c 2026-11-17)
+- Owed: control-edge #5F80AE on button-pressed #2C5288 is 1.94:1 (< 3:1 control floor), transient press state; Brian saw the edge (walk M1c 11-17); pick a pressed edge colour when the design rules doc settles G2
+
 ## w2-m-c9-duration
 
 - Tier: W2 spec (mr-gui side of the sitting), Minor
@@ -7361,3 +7385,175 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: mr-gui new wallet screen build (Horizon grid/wallet spec delta)
 - Source: Brian 2026-11-18 on M9 (refugium-coordinator `coordinator/agent-reports/architect-design-rules-open-points.md`, TOP 5 Q4): "Not now. But file a followup to animate and flash highlight if number changed and flash highlight if number not changed".
 - Owed: after Refresh, animate and flash-highlight each balance whose number changed, and also flash a highlight when the number did not change (so the holder sees Refresh ran). Exact durations, colours and the changed/unchanged distinction are decided in the wallet-screen spec; keyboard-triggered Refresh is instant per the 11-17 ruling unless that spec rules otherwise.
+
+## mrgui-w3d-balance-to-grid
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: the grid build brief (not yet written)
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: as Q4.
+
+## mrgui-w2-screens-page-keys
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 plan, Phases A/B
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: The W2 mr-gui sitting screens that replace `ui/sitting.slint` sit in one `PageKeys` (UI §5.5 "Paging keys" [W3a-E1]); W2 Phase D deletes the old sitting window, so the walk W3/W4 batch did not wrap it.
+
+## mrgui-w3c-scan-progress
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: its own brief, after Brian's F1
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: as Q3 (b).
+
+## mrgui-send-panel-fold
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: its own probe brief (Brian Q4 (a) 11-17)
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: Send's mr panel below the PSBT review, same rule after a measured probe.
+
+## mrgui-save-load-timing-flakes
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next rw mr-gui PR
+- Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
+- Owed: Under heavy box load two save_load_behaviour rows fail and pass alone: `slp1_gui_save_off_ui_thread` ('the field waited 563 ms on the save', build gate of rw 9461603, 2026-11-17) and `co_save_then_open` ('the reader opens the file: Missing', mutation-gate baseline on rw c853df1, 2026-11-18); each passed 3/3 alone. A timing assertion or a missing wait under load.
+
+## rw127-wd-s1-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR; product point for Brian
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: M1: `send/texts.rs:19` EVERYTHING_LABEL "Send everything from this epoch" with S-2 (a) (`send/mod.rs:286-293`, one From item per member): two members of one refuge and epoch both holding confirmed funds give two From items with the same title, and the label on either spends that member's coins only. Fails closed (sends less). Ways out: S-2 (c) (one From item per title) or a label change for the variant case.
+
+## rw127-wd-s1-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: M2: "refresh" has two holder meanings: restarting a wait (A8-A12, Create) and re-reading amounts (Balance "Refresh" button, `balance/texts.rs:10,25,36`; Receive "Refresh", SPEC_ui L6021). The glossary has no "refresh" entry. Fix: rename the button "Read again", or add a glossary entry naming both senses.
+
+## rw127-wd-s1-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR; product point for Brian
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: M3: `create/menu/path.rs:91` PrimaryHeir info "Refreshing your coins (sending them to a new address of this refuge) starts the wait again.": for a Build my own refuge k >= 1 the GUI gives no address of that refuge (Receive hands out refuge 0's member (0, 0) only, `receive.rs:62`), so the holder needs mr. The same gap existed with "Moving your coins".
+
+## rw127-wd-s1-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N1: `design/SPEC_w14s2_s4_create.md:1318` test table still reads `s4_rail_ten_steps | S4-2: titles, "STEP III OF X"`; the test asserts "STEP 3 OF 10" now.
+
+## rw127-wd-s1-n2
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N2: `send/mod.rs:126` doc `/// "Send everything from this member".` keeps the old label text.
+
+## rw127-wd-s1-n3
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N3: SPEC_ui D24-E38 block (U1) and U2 do not say what code does for a lead path with no key ("No key", `title.rs:15`) or an unreadable card (no title line, each member its own row, `watch.rs:349-352`). Faithful to the architect's printed U1/U2; a spec completeness Nit.
+
+## rw127-wd-s1-n4
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s1.md` (rw#127 whole-diff review)
+- Owed: N4: A8 says "a new address of this Refugium" and A9 "a new address of this refuge" for the same act (both as the architect printed; different screens).
+
+## rw127-wd-s2-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: triage `agent-reports/triage-mrgui-saveload-flakes.md`
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s2.md` (rw#127 whole-diff review)
+- Owed: M-1: `co_save_then_open` (`crates/mr-gui/tests/save_load_behaviour.rs:985`) and `g2_modal_keyboard_save_open_dialogs` (:140) fail on the base and head CI and in the gate baseline: a pre-existing flake, not from the fold.
+
+## rw127-wd-s2-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: next mr-gui wording PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw127-s2.md` (rw#127 whole-diff review)
+- Owed: N-1: `crates/refugium-view/src/send/texts.rs:35` `NO_ANYTIME_TEXT` is now one 140-column line (rustfmt cannot wrap a string); harmless.
+
+## mrgui-motion-1-timing-pins
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next rw mr-gui motion PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw126-motion.md` (whole-diff rw#126, 2026-11-18)
+- Owed:
+  - M-1 `theme.slint:99` press 90 ms: plant 120 ms passes every row (m1 samples 10 ms and 95 ms only).
+  - M-2 `theme.slint:100` release 150 ms: plant 90 ms passes every row (m1 samples 15 ms and 155 ms).
+  - M-3 `theme.slint:101` hover 120 ms: plant 90 ms passes every row (m2 samples 30 ms and 130 ms).
+  - M-4 `theme.slint:103` enter 220 ms: plant 180 ms passes all three m4 rows (110 ms and 230 ms).
+  - M-5 `theme.slint:110` `strong` -> `linear` passes every row.
+  - M-6 `theme.slint:111` `soft` -> `linear` passes every row.
+  - M-7 `theme.slint:112` `sine` -> `linear` passes every row (the pulse row samples the exact midpoint, where both curves agree).
+  - N-1 `design/DESIGN_RULES_mr_gui.md` at 3617b945 is stale against the rulings (M6 40/220 ms, M16 220 ms, old shades); update it when the doc lands.
+
+## mrgui-saveload-isolation-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: next rw mr-gui motion PR
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-rw133.md` (whole-diff rw#133, 2026-11-18)
+- Owed:
+  - Minor-1 (:106 and :553). The 30 s cap is a clock again, in the other direction: if the test's own pump/edit takes >30 s (a starved host), the held write proceeds and "the save ended first" fails falsely. 30 s vs the old 0.5 s margin makes this very unlikely; no fix required. Cost of the guard: a UI-blocking regression now fails only after 30 s, not in 1 s.
+  - Minor-2. A UI wait shorter than the hold on something other than the save is not detected (it was not before either: only waits >500 ms on the save were). Not a loss of the named guard.
+  - Nit-1. Stale pre-fix folders (`target/tmp/save_load_behaviour/<name>`) stay in target; harmless.
+  - Nit-2. `root_is_one_folder_per_test` compares only that two thread names give different paths; it does not exercise nextest's naming, which I checked above by directory listing.
+
+## w2-d-a1-s1-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-d-a1-s1.md` (Opus 5.5 s1)
+- Owed:
+  - M-D1 (D): `crates/mr-gui/tests/monkey.rs:1683` still prints, in its "monkey does NOT cover" line, "the Sitting
+  - M-D2 (D, brief's grading): `w2_sitting_deleted` (`w2_sitting.rs:45-58`) runs `git ls-files`, so it fails in any tree
+  - M-D3 (D): `scripts/plan-w14s4-gate.sh:118,152,186,241,243` still builds `--features sitting` and reads
+  - M-G (pre-existing, not in this diff: `scripts/plan-w2-gate.sh:108-115`, plan commit b641a38): the D4 check fails
+  - M-A1 (A1): `set_seed_letter`'s `!self.seed_pills_shown(s)` guard (`mod.rs:1905`; a brought seed's letter cannot
+  - M-A2 (A1): `edit_key` (`mod.rs:3040-3044`) returns `false` for a sitting seat. Its contract is "whether the seed
+  - M-A3 (A1): the four "How it is made" choices are `Pill`s in a `PillRow` (`create.slint:1699-1707`), so they are
+  - N-1 (A1): a brought seed's block shows the muted "Letter" label and then "Letter: read from the seed in the
+  - N-2 (A1): E-W2-2 as applied (`SPEC_ui_refugium_wallet.md:3412`) leaves "In step 2 each seat picks a seed, and one
+  - N-3 (A1): after E-W2-3 (`SPEC_ui_refugium_wallet.md:4323-4327`), the paragraph still goes on "its holder makes it
+  - N-4 (pre-existing): `w14s4-plan-r3-i1-code-docs` carries two `Status:` lines (owed-to-build and closed).
+  - N-5 (A1): "How it is made" is a `.slint` literal (`create.slint:1698`), not a `texts.rs` constant. It is not a
+  - Reword `w14s4-rw-doc-baseline` clause 'documented with `--features sitting`' (s1 D4 grading)
+  - Retarget `w14s4-r3-m3-slint-paste` and `w14s4-p3-pasted-cr` off the Sitting build to mr-gui save_dialog.slint:139 (s1 D4 grading)
+
+## w2-d-a1-s2-m3-grown-on-a-silent
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-d-a1-s2.md` M-3 (Sonnet 5.5 s2)
+- Owed:
+  - `set_seed_make` returns false (STOP-Q1 ruling: refuse) and no text says why; for a 16th seed on A there is no free
+    B-P letter to move to either. Reach needs 16 seeds, so Minor. Needs a product wording (WORDING_REVIEW) before a fix.
