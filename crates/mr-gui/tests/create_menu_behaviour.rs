@@ -1310,7 +1310,7 @@ fn s6_minted(sc: &ScriptedCore, app: &AppWindow) -> (CreateModel, refugium_view:
     s6_path(app, &mut m, v, &[bob], PathKind::PrimaryHeir, Some("26280"));
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
-    common::records_everywhere(&app);
+    common::records_everywhere(app);
     for s in m.build_seeds() {
         m.set_seed_make(s, menu::seeds::Make::Record);
     }
