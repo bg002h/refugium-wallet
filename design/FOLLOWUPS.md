@@ -7547,3 +7547,13 @@ line reads "pending" until the owning thread files the primary entry.
   - N-5 (A1): "How it is made" is a `.slint` literal (`create.slint:1698`), not a `texts.rs` constant. It is not a
   - Reword `w14s4-rw-doc-baseline` clause 'documented with `--features sitting`' (s1 D4 grading)
   - Retarget `w14s4-r3-m3-slint-paste` and `w14s4-p3-pasted-cr` off the Sitting build to mr-gui save_dialog.slint:139 (s1 D4 grading)
+
+## w2-d-a1-s2-m3-grown-on-a-silent
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-d-a1-s2.md` M-3 (Sonnet 5.5 s2)
+- Owed:
+  - `set_seed_make` returns false (STOP-Q1 ruling: refuse) and no text says why; for a 16th seed on A there is no free
+    B-P letter to move to either. Reach needs 16 seeds, so Minor. Needs a product wording (WORDING_REVIEW) before a fix.
