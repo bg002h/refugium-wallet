@@ -4573,7 +4573,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-m-cli-in-gui
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: GUI texts reused verbatim from mr (S4-T5 NONE_WARNING, S4-T14 fingerprint line, S4-T24 destroy line) name CLI flags and commands (`--letters none`, `mr child`, `mr --help`) inside a GUI; architect Q2 (d) rules verbatim reuse. Wording review may want GUI forms later.
@@ -4581,7 +4581,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-m-slint-secrets
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: w14-stage4
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: Slint string copies of the draws, passphrase and words (SharedString) are not zeroizable; the file-layer hardening item covers the files, not these UI copies.
@@ -4597,7 +4597,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r1-m2-gui-io-methods
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r1.md M-2
 - Owed: S4-8 names two of mr-codec `Io`'s seven required methods (mr crates/mr-codec/src/app/io.rs L11-L30). The build either gives the other five trivial bodies (a refusing `Failure` where the method returns a `Result`, `false` for `stdout_is_terminal`; none is called by `ask_root_passphrase`) or uses `mr_codec::app::io::ScriptedIo::new("<first>\n<second>\n")` and its `stderr()`, and says which in the plan.
@@ -4605,7 +4605,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r1-m3-core-wait
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r1.md M-3
 - Owed: S4-12 Removal "waits for any running core to return": `worker::spawn_blocking` returns no handle (crates/mr-gui/src/worker.rs L25-L41). The plan names the mechanism (a running-core count the done path lowers, or a variant returning the `JoinHandle`).
@@ -4613,7 +4613,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r1-m5-source-kept
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r1.md M-5
 - Owed: S4-11 keeps "what the holder typed in every field" but does not say the picked source is kept after a letters edit; row G-15 ("after Next three times") assumes it is. The build keeps the picked source; the next spec fold adds "and the picked source".
@@ -4629,7 +4629,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r1-n1-red-row-use
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r1.md N-1
 - Owed: S4-3's RED row "error E0432 (unresolved imports)" holds only if the test imports the items with `use`; inline paths give E0425. The test imports them with `use`.
@@ -4637,7 +4637,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r1-n2-prompt-args
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r1.md N-2
 - Owed: S4-8 `ask_root_passphrase(io, 1, …, …)` leaves the two prompt arguments unnamed; the build passes S4-X3's two lines (the GUI `Io` ignores them).
@@ -4653,7 +4653,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r2-m2-unreadable-file-delete
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r2.md M-2
 - Owed: S4-7 "A file the core cannot read" does not say whether `in/root-1.draws` is deleted (L267 says so for refusals), and S4-8 leaves `in/root-1.passphrase` unsaid. The stage 4 plan states both (recommended: deleted, as on any refusal).
@@ -4661,7 +4661,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r2-m3-race-loser-text
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r2.md M-3
 - Owed: In a double-launch race the loser gets a place failure (S4-T31, or a fallthrough to the second place so two apps run in different places) rather than S4-T32. Rare; no data risk after r2 I-1. Decide in the plan whether a second place is tried when the first failed only because another live app holds it.
@@ -4669,7 +4669,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r2-n1-removal-wording
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r2.md N-1
 - Owed: S4-12 **Removal** says "exits normally (window closed, or quit)" while the start paragraph says removal on any `run_ui_child` return (including START_FAILED). Align the wording.
@@ -4685,7 +4685,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r3-m1-io-impl
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r3.md M-1
 - Owed: S4-8's mr-gui `Io`: the other required methods return `Failure::fail` / false / no-op, or use `ScriptedIo`; the plan says which (see also w14s4-r1-m2-gui-io-methods).
@@ -4693,7 +4693,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-r3-m2-stale-core-write
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: deferred-minor
+- Status: closed (moot: Sitting build removed by W2 phase D (B5))
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r3.md M-2
 - Owed: A core checks its generation before writing `out/root-1.words`, and the part's Next stays disabled until a dropped core has returned; the plan states both.
@@ -6877,7 +6877,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-04-phase-d-followups
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (commit D4: 12 w14s4 entries closed moot; S4R superseded note, E-W2-6)
 - Owning phase: W2 build (phase D)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 4; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: the FOLLOWUPS closures of §W2-14 and S4R's superseded note (E-W2-6). Closed by its GREEN commit.
