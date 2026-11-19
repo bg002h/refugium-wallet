@@ -317,6 +317,8 @@ On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-H
   makes that seed again to fit it and types its new record. With no `hot` block the plan is
   unchanged and the hand-back stays current (record seeds are not in I1); with one, `hot-taken`
   changes, so the plan goes stale (§W2-9) and a new sitting is needed;
+- a drawn or grown seed that holds a read letter (possible only after a change since the export, so the plan is
+  stale) takes a new letter by §W2-2's Defaults rule and shows W2-S-14, as an answer moves it;
 - each sitting seed's seat key field is filled from its key block's `record` line for that seat, the text
   after `@<j>=` (a `[fp/path]xpub` record, K12's field), and becomes read-only;
 - `networked yes`: W2-HB-W1 (warning role) under W2-HB-05;
