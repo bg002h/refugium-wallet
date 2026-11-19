@@ -2365,7 +2365,7 @@ component Step4 inherits VerticalLayout {
         if CreateBridge.minted: MintedSection { }
         if CreateBridge.summary-shown: MintSummaryCard { }
         if CreateBridge.bmo: PlateBlock { }
-        LabelBlock { }
+        if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
@@ -2603,7 +2603,7 @@ component Step5 inherits VerticalLayout {
     VerticalLayout {
         spacing: 14px;
         if CreateBridge.bmo: PlateBlock { }
-        LabelBlock { }
+        if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {
             text: CreateBridge.plates-total;
             font-family: Theme.body;
