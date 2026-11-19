@@ -73,6 +73,30 @@ export struct CrSeedChoice {
     reason: string,
 }
 
+// One plate with no check yet (W2-V-01) and the id its actions take: `root` or its key letter.
+export struct CrPlate {
+    id: string,
+    warning: string,
+    // The plate was checked in this sitting: `done-text` (W2-V-02 or W2-V-05) replaces the
+    // warning and the fields.
+    done: bool,
+    done-text: string,
+    // W2-V-04 and its hint, above the holder's field.
+    holder-prompt: string,
+    holder-hint: string,
+    // What the last "Check" of each field held and showed (W2-V-03, W2-V-06).
+    code-text: string,
+    code-result: string,
+    holder-text: string,
+    holder-result: string,
+}
+
+// One line of a text list with its role (body, or warning).
+export struct CrLine {
+    text: string,
+    warning: bool,
+}
+
 // One seed block of Build my own's step 4 (S4-7): its title, its letter
 // pills and the help.
 export struct CrSeedBlock {
@@ -84,6 +108,22 @@ export struct CrSeedBlock {
     words-title: string,
     words-flip: string,
     words: [string],
+    // W2-2 item 2: the four radios ("How it is made"), item 3's warning, and
+    // item 4's line in place of a brought seed's pills.
+    makes: [CrSeedChoice],
+    warning: string,
+    show-pills: bool,
+    letter-line: string,
+    // W2-2 item 4: a brought seed's letter question (W2-S-08 to W2-S-13): its label,
+    // hint, the 17 radios (letter "" is "Not known yet"), the two warnings; and
+    // W2-S-14 under a seed whose letter an answer moved.
+    show-brought: bool,
+    brought-label: string,
+    brought-hint: string,
+    brought: [CrSeedChoice],
+    brought-warning: string,
+    brought-record-warning: string,
+    letter-notice: string,
 }
 
 // One piece of a seed's make section (S5-6): a text, or a command line with
@@ -164,6 +204,10 @@ export struct CrSeat {
     record-spoken: string,
     record-lead: string,
     record-remedy: string,
+    // W2-8: a sitting seed's seat: the key field is read-only and shows
+    // W2-K-02 until a hand-back is read.
+    key-readonly: bool,
+    key-hint: string,
 }
 
 // One seat's row of "What Mint makes" (D24-E25, P-22): its key record's
@@ -343,7 +387,78 @@ export global CreateBridge {
     callback open-path-editor(int, int);
     // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
     callback set-seed-letter(int, string);
+    // `set-seed-make`: the seed k (from 1) is made the way m (0 to 3, the radios' order).
+    callback set-seed-make(int, int);
+    // `set-brought-letter`: the brought seed k (from 1) is answered with a letter, "" for not known yet.
+    callback set-brought-letter(int, string);
     in property <[CrSeedBlock]> seed-blocks;
+    // W2-1: which sections show, their headings, the root's, the plates' texts.
+    in property <string> h-letters;
+    in property <string> h-seeds;
+    in property <string> h-make;
+    in property <string> h-root;
+    in property <string> h-plates;
+    in property <string> h-sitting;
+    in property <string> h-keys;
+    in property <bool> show-make;
+    in property <bool> show-root;
+    in property <string> root-line;
+    in property <string> root-hint;
+    in property <bool> show-plates;
+    in property <string> plates-line;
+    in property <string> plates-hint;
+    in property <bool> show-sitting;
+    // W2-6, W2-7: "The sitting" section: its body, the two buttons' labels, W2-X-05, the
+    // refusal lines, W2-HB-06, the start text with its command, and the hand-back read's
+    // notice or refusal.
+    in property <string> sitting-body;
+    in property <string> sitting-choose-label;
+    in property <string> sitting-export-label;
+    in property <string> sitting-warning;
+    in property <[string]> sitting-refusal;
+    in property <string> sitting-stale;
+    in property <[CrLine]> sitting-start;
+    in property <string> sitting-command;
+    in property <bool> sitting-exported;
+    in property <string> sitting-read-label;
+    in property <string> sitting-read-other-label;
+    in property <string> sitting-copy-label;
+    in property <[CrLine]> handback-notice;
+    in property <string> handback-refusal;
+    callback choose-sitting-folder();
+    callback export-plan();
+    callback read-handback();
+    callback read-handback-other();
+    // "Copy the command" (W2-6): puts the command shown on the clipboard.
+    callback copy-sit-command();
+    // W2-10: the plates not checked in the sitting, and "Check this plate".
+    in property <[CrPlate]> plates;
+    in property <string> plate-check-label;
+    in property <[CrLine]> plate-start;
+    in property <string> plate-command;
+    callback check-plate(string);
+    // W2-10 actions 2 and 3: the field's text, judged only on "Check" or Enter.
+    in property <string> plate-code-label;
+    in property <string> plate-holder-label;
+    in property <string> plate-field-check-label;
+    callback check-code(string, string);
+    // W2-11: the root label plate offer (W2-L-01 and its action), T24's warning with its two
+    // actions while confirming, then W2-L-03 or W2-L-02. Empty: not shown.
+    in property <string> label-offer-body;
+    in property <string> label-offer-action;
+    in property <bool> label-confirming;
+    in property <string> label-confirm-warning;
+    in property <string> label-add-label;
+    in property <string> label-cancel-label;
+    in property <string> label-added-text;
+    in property <string> label-refusal;
+    callback label-offer-open();
+    callback label-add();
+    callback label-cancel();
+    callback check-holder(string, string);
+    callback copy-plate-command();
+    // The spawn's result came back (the terminal watch ran on a worker).
+    callback sitting-launched();
     // Build my own's step 4 (S5-1, S5-2, S5-6, S5-7): the four headings, the
     // explanation's texts in order, the make section and the signer line.
     in property <[string]> s5-headings;
@@ -1694,8 +1809,39 @@ component SeedBlock inherits VerticalLayout {
     in-out property <bool> words-open: false;
     spacing: 8px;
     RowTitle { text: root.block.title; }
-    Muted { text: "Letter"; }
+    Muted { text: "How it is made"; }
     PillRow {
+        for c[m] in root.block.makes: Pill {
+            label: c.label;
+            spoken: c.spoken;
+            chosen: c.chosen;
+            enabled: c.enabled && CreateBridge.inputs-enabled;
+            reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+            picked => { CreateBridge.set-seed-make(root.index + 1, m); }
+        }
+    }
+    if root.block.warning != "": SelectableNotice { text: root.block.warning; }
+    Muted { text: "Letter"; }
+    if root.block.letter-line != "": Muted { text: root.block.letter-line; }
+    if root.block.show-brought: VerticalLayout {
+        spacing: 8px;
+        Body { text: root.block.brought-label; }
+        PillRow {
+            for c in root.block.brought: Pill {
+                label: c.label;
+                spoken: c.spoken;
+                chosen: c.chosen;
+                enabled: c.enabled && CreateBridge.inputs-enabled;
+                reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+                picked => { CreateBridge.set-brought-letter(root.index + 1, c.letter); }
+            }
+        }
+        Muted { text: root.block.brought-hint; }
+        if root.block.brought-warning != "": SelectableNotice { text: root.block.brought-warning; }
+        if root.block.brought-record-warning != "": SelectableNotice { text: root.block.brought-record-warning; }
+    }
+    if root.block.letter-notice != "": Muted { text: root.block.letter-notice; }
+    if root.block.show-pills: PillRow {
         for c in root.block.choices: Pill {
             label: c.label;
             spoken: c.spoken;
@@ -1723,6 +1869,123 @@ component SeedBlock inherits VerticalLayout {
     if root.index == 0: LetterTableDisclosure { }
 }
 
+// The command of a sitting or a check with its "Copy the command" button (W2-6, W2-10).
+component SitCommandRow inherits HorizontalLayout {
+    in property <string> command;
+    callback copy();
+    spacing: 12px;
+    SelectableText { text: root.command; horizontal-stretch: 1; }
+    IceButton {
+        label: CreateBridge.sitting-copy-label;
+        clicked => { root.copy(); }
+    }
+}
+
+// W2-10: one warning per plate the sitting left unchecked, each with "Check this plate",
+// and what the check showed. Shown at step 4, above Mint and at step 6.
+component PlateBlock inherits VerticalLayout {
+    spacing: 8px;
+    for p in CreateBridge.plates: VerticalLayout {
+        spacing: 8px;
+        if p.done: Body { text: p.done-text; }
+        if !p.done: VerticalLayout {
+            spacing: 8px;
+            SelectableNotice { text: p.warning; }
+            HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.plate-check-label;
+                    clicked => { CreateBridge.check-plate(p.id); }
+                }
+            }
+            // Nothing is judged while typing: "Check", or Enter, runs the one check.
+            HorizontalLayout {
+                spacing: 12px;
+                code-field := GuardedField {
+                    holds-name: true;
+                    label: CreateBridge.plate-code-label;
+                    font-family: Theme.mono;
+                    text: p.code-text;
+                    horizontal-stretch: 1;
+                    accepted => { CreateBridge.check-code(p.id, self.text); }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    IceButton {
+                        label: CreateBridge.plate-field-check-label;
+                        clicked => { CreateBridge.check-code(p.id, code-field.text); }
+                    }
+                }
+            }
+            if p.code-result != "": SelectableNotice { text: p.code-result; }
+            Body { text: p.holder-prompt; }
+            Muted { text: p.holder-hint; }
+            HorizontalLayout {
+                spacing: 12px;
+                holder-field := GuardedField {
+                    holds-name: true;
+                    label: CreateBridge.plate-holder-label;
+                    font-family: Theme.body;
+                    text: p.holder-text;
+                    horizontal-stretch: 1;
+                    accepted => { CreateBridge.check-holder(p.id, self.text); }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    IceButton {
+                        label: CreateBridge.plate-field-check-label;
+                        clicked => { CreateBridge.check-holder(p.id, holder-field.text); }
+                    }
+                }
+            }
+            if p.holder-result != "": SelectableNotice { text: p.holder-result; }
+        }
+    }
+    for l in CreateBridge.plate-start: VerticalLayout {
+        if !l.warning: Body { text: l.text; }
+        if l.warning: SelectableNotice { text: l.text; }
+    }
+    if CreateBridge.plate-command != "": SitCommandRow {
+        command: CreateBridge.plate-command;
+        copy => { CreateBridge.copy-plate-command(); }
+    }
+}
+
+// W2-11: the root label plate's offer on the Mint and kit pages: W2-L-01 and its action,
+// T24's warning with "Add the label plate" and "Cancel", then W2-L-02 or W2-L-03.
+component LabelBlock inherits VerticalLayout {
+    spacing: 8px;
+    if CreateBridge.label-offer-body != "": VerticalLayout {
+        spacing: 8px;
+        Body { text: CreateBridge.label-offer-body; }
+        if !CreateBridge.label-confirming: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: CreateBridge.label-offer-action;
+                clicked => { CreateBridge.label-offer-open(); }
+            }
+        }
+        if CreateBridge.label-confirming: VerticalLayout {
+            spacing: 8px;
+            SelectableNotice { text: CreateBridge.label-confirm-warning; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                IceButton {
+                    label: CreateBridge.label-add-label;
+                    clicked => { CreateBridge.label-add(); }
+                }
+                IceButton {
+                    label: CreateBridge.label-cancel-label;
+                    clicked => { CreateBridge.label-cancel(); }
+                }
+            }
+        }
+    }
+    if CreateBridge.label-refusal != "": SelectableNotice { text: CreateBridge.label-refusal; }
+    if CreateBridge.label-added-text != "": Body { text: CreateBridge.label-added-text; }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1737,15 +2000,15 @@ component Step3 inherits VerticalLayout {
         // explanation, S5-2), "Your seeds" (the seed blocks, S4-7, S5-5),
         // "Make each seed" (S5-6), then "Each seat's key" (S5-7) with the seat
         // blocks; the key-record text comes after them.
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[0]; }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-letters; }
         if CreateBridge.bmo: VerticalLayout {
             spacing: 8px;
             for e in CreateBridge.explanation: Body { text: e; }
         }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[1]; }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-seeds; }
         for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[2]; }
-        if CreateBridge.bmo: VerticalLayout {
+        if CreateBridge.show-make: SectionTitle { text: CreateBridge.h-make; }
+        if CreateBridge.show-make: VerticalLayout {
             spacing: 12px;
             Body { text: CreateBridge.make-lead; }
             VerticalLayout {
@@ -1761,8 +2024,72 @@ component Step3 inherits VerticalLayout {
                 }
             }
         }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.s5-headings[3]; }
-        if CreateBridge.bmo: Muted { text: CreateBridge.signer-line; }
+        // W2-3, W2-4, W2-5 to W2-7: the root, the plates and the sitting (its
+        // body comes with the export, step A3).
+        if CreateBridge.show-root: SectionTitle { text: CreateBridge.h-root; }
+        if CreateBridge.show-root: VerticalLayout {
+            spacing: 8px;
+            Body { text: CreateBridge.root-line; }
+            Muted { text: CreateBridge.root-hint; }
+        }
+        if CreateBridge.show-plates: SectionTitle { text: CreateBridge.h-plates; }
+        if CreateBridge.show-plates: VerticalLayout {
+            spacing: 8px;
+            Body { text: CreateBridge.plates-line; }
+            Muted { text: CreateBridge.plates-hint; }
+        }
+        if CreateBridge.show-sitting: SectionTitle { text: CreateBridge.h-sitting; }
+        if CreateBridge.show-sitting: VerticalLayout {
+            spacing: 8px;
+            Body { text: CreateBridge.sitting-body; }
+            if CreateBridge.sitting-warning != "": SelectableNotice { text: CreateBridge.sitting-warning; }
+            for l in CreateBridge.sitting-refusal: SelectableNotice { text: l; }
+            if CreateBridge.sitting-stale != "": SelectableNotice { text: CreateBridge.sitting-stale; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.sitting-choose-label;
+                    enabled: CreateBridge.inputs-enabled;
+                    clicked => { CreateBridge.choose-sitting-folder(); }
+                }
+                IceButton {
+                    label: CreateBridge.sitting-export-label;
+                    primary: true;
+                    enabled: CreateBridge.inputs-enabled;
+                    clicked => { CreateBridge.export-plan(); }
+                }
+            }
+            for l in CreateBridge.sitting-start: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+            if CreateBridge.sitting-command != "": SitCommandRow {
+                command: CreateBridge.sitting-command;
+                copy => { CreateBridge.copy-sit-command(); }
+            }
+            if CreateBridge.sitting-exported: HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.sitting-read-label;
+                    primary: true;
+                    clicked => { CreateBridge.read-handback(); }
+                }
+                IceButton {
+                    label: CreateBridge.sitting-read-other-label;
+                    clicked => { CreateBridge.read-handback-other(); }
+                }
+            }
+            if CreateBridge.handback-refusal != "": SelectableNotice { text: CreateBridge.handback-refusal; }
+            for l in CreateBridge.handback-notice: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+        }
+        if CreateBridge.bmo: PlateBlock { }
+        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-keys; }
+        if CreateBridge.signer-line != "": Muted { text: CreateBridge.signer-line; }
         // The key-record text (hint role; P-12).
         if !CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         for seat[i] in CreateBridge.seats: KeySeatBlock {
@@ -1773,12 +2100,13 @@ component Step3 inherits VerticalLayout {
             GuardedField {
                 label: seat.key-label;
                 spoken: seat.key-spoken;
-                enabled: CreateBridge.inputs-enabled;
+                enabled: CreateBridge.inputs-enabled && !seat.key-readonly;
                 multi-line: true;
                 min-height: 96px;
                 text <=> seat.key;
                 edited(t) => { CreateBridge.edit-key(i, t); }
             }
+            if seat.key-hint != "": Muted { text: seat.key-hint; }
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
             if seat.record != "": VerticalLayout {
@@ -2070,6 +2398,8 @@ component Step4 inherits VerticalLayout {
         // Mint was refused" (P-24).
         if CreateBridge.minted: MintedSection { }
         if CreateBridge.summary-shown: MintSummaryCard { }
+        if CreateBridge.bmo: PlateBlock { }
+        if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
@@ -2306,6 +2636,8 @@ component Step5 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 14px;
+        if CreateBridge.bmo: PlateBlock { }
+        if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {
             text: CreateBridge.plates-total;
             font-family: Theme.body;

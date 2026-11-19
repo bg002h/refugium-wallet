@@ -1,0 +1,1647 @@
+//! W2 phase A (design/SPEC_w2_mr_gui_sitting.md §W2-5 to §W2-7): the plan file
+//! (I1), Export and the sitting section of step 4's page.
+
+use std::path::{Path, PathBuf};
+
+use mr_codec::sitting::{handback, plan};
+use refugium_node::node::{Node, NodeState, Tip};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use super::keys::KeyField;
+use super::menu::seeds::{Make, SeedId, SeedKind};
+use super::run::{self, Called, CreateApi, PathCall, PathDone};
+use super::{
+    ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
+    W2_HB_05, W2_HB_06, W2_HB_07, W2_HB_W1, W2_L_01, W2_L_02, W2_L_03, W2_S_07, W2_SI_01, W2_SI_02,
+    W2_SI_03, W2_SI_04, W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04,
+    W2_V_04_HINT, W2_V_05, W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu,
+    seats,
+};
+use crate::mr_panel::Shown;
+use crate::wizard::texts::fill;
+
+/// The folder button's label (§W2-6).
+pub const CHOOSE_FOLDER: &str = "Choose the sitting folder…";
+/// The Export button's label (§W2-6).
+pub const EXPORT_BUTTON: &str = "Export the plan and start the sitting";
+
+/// The platform the model runs on (§W2-6: mr-sitting is Linux only).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Platform {
+    /// Linux: mr-gui may start a terminal.
+    Linux,
+    /// Any other: the command is shown for the stick or a Linux computer.
+    Other,
+}
+
+impl Platform {
+    /// The platform this build runs on.
+    pub fn current() -> Platform {
+        if cfg!(target_os = "linux") {
+            Platform::Linux
+        } else {
+            Platform::Other
+        }
+    }
+}
+
+/// A button of "The sitting" (§W2-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SittingButton {
+    /// Its label.
+    pub label: &'static str,
+    /// Whether it is the primary button.
+    pub primary: bool,
+}
+
+/// What "The sitting" shows (§W2-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SittingSection {
+    /// W2-SI-01.
+    pub body: &'static str,
+    /// The buttons, in order.
+    pub buttons: Vec<SittingButton>,
+    /// W2-X-05 while the node is not Synced and no card is minted.
+    pub warning: Option<String>,
+    /// The lines of the last refused Export, if any (W2-X-01 to W2-X-03).
+    pub refusal: Vec<String>,
+    /// W2-HB-06 once a change made the hand-back stale (§W2-9).
+    pub stale: Option<&'static str>,
+}
+
+/// What pressing Export did (§W2-5, §W2-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExportOutcome {
+    /// Refused: the lines shown, nothing written.
+    Refused(Vec<String>),
+    /// Refusals 1 and 2 passed and no folder is chosen: the screen opens the folder picker.
+    PickFolder,
+    /// The plan file written at this path; the sitting starts.
+    Written(PathBuf),
+    /// Nothing written: the plan is the exported one; the sitting starts again (the plan path).
+    Unchanged(PathBuf),
+}
+
+/// The `mr-sitting sit` arguments of the exported plan (§W2-6): absolute paths in the
+/// exported folder, named by the plan-id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SitCommand {
+    /// The plan path.
+    pub plan: PathBuf,
+    /// The hand-back path.
+    pub hand_back: PathBuf,
+    /// The closing-in and closing-out paths: a plan with a `hot` block only (phase B).
+    pub closing: Option<(PathBuf, PathBuf)>,
+}
+
+impl SitCommand {
+    /// The arguments after `mr-sitting`: `sit --plan <p> --hand-back <h>` (and the closing
+    /// pair for a plan with a `hot` block), absolute paths.
+    pub fn args(&self) -> Vec<String> {
+        let mut v = vec![
+            "sit".to_owned(),
+            "--plan".to_owned(),
+            self.plan.display().to_string(),
+            "--hand-back".to_owned(),
+            self.hand_back.display().to_string(),
+        ];
+        if let Some((i, o)) = &self.closing {
+            v.extend([
+                "--closing-in".to_owned(),
+                i.display().to_string(),
+                "--closing-out".to_owned(),
+                o.display().to_string(),
+            ]);
+        }
+        v
+    }
+
+    /// The command with each path in single quotes, a `'` inside written `'\''` (W2-SI-04).
+    pub fn quoted_text(&self) -> String {
+        let q = |a: &str| format!("'{}'", a.replace('\'', "'\\''"));
+        let mut parts = vec!["mr-sitting".to_owned()];
+        let a = self.args();
+        for x in &a {
+            parts.push(if x.starts_with("--") || x == "sit" {
+                x.clone()
+            } else {
+                q(x)
+            });
+        }
+        parts.join(" ")
+    }
+
+    /// The command with each path as `./<file name>`, to run in the exported folder (W2-SI-05).
+    pub fn relative_text(&self) -> String {
+        let name = |p: &Path| {
+            format!(
+                "./{}",
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            )
+        };
+        let mut s = format!(
+            "mr-sitting sit --plan {} --hand-back {}",
+            name(&self.plan),
+            name(&self.hand_back)
+        );
+        if let Some((i, o)) = &self.closing {
+            s.push_str(&format!(
+                " --closing-in {} --closing-out {}",
+                name(i),
+                name(o)
+            ));
+        }
+        s
+    }
+}
+
+/// Which of the two programs mr-gui found on its search path (§W2-6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Found {
+    /// `x-terminal-emulator`.
+    pub terminal: bool,
+    /// `mr-sitting`.
+    pub mr_sitting: bool,
+}
+
+/// What the sitting section shows after Export: the lead texts, then the command with its
+/// "Copy the command" button (§W2-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartText {
+    /// W2-SI-xx, in order.
+    pub lines: Vec<String>,
+    /// The command shown and copied.
+    pub command: Option<String>,
+}
+
+/// What pressing "Read the hand-back" did (§W2-7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReadOutcome {
+    /// Refused: the text shown, nothing kept.
+    Refused(String),
+    /// Read and kept.
+    Read,
+}
+
+/// The exported plan (§W2-6).
+#[derive(Clone, Debug)]
+pub(super) struct Exported {
+    pub(super) bytes: Vec<u8>,
+    pub(super) plan_id: String,
+    pub(super) exported_to: PathBuf,
+}
+
+/// A hand-back read and kept (§W2-7).
+#[derive(Clone, Debug)]
+pub(super) struct ReadBack {
+    pub(super) bytes: Vec<u8>,
+    pub(super) notice: Vec<String>,
+    /// The brought seeds' read letters.
+    pub(super) letters: Vec<(SeedId, char)>,
+}
+
+/// What of a hand-back differs from the plan, in §W2-7 item 4's order (W2-HB-04's `<what differs>`).
+fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
+    match (plan.roots.first(), hb.roots.first()) {
+        (Some(_), None) => return Some("it has no root 1".to_owned()),
+        (None, Some(_)) => return Some("it has a root 1, and the plan has none".to_owned()),
+        (Some(p), Some(h)) if p.letters != h.letters => {
+            return Some("root 1's letters differ".to_owned());
+        }
+        _ => {}
+    }
+    if plan.keys.len() != hb.keys.len() {
+        return Some(format!(
+            "its number of keys is {}, and the plan's is {}",
+            hb.keys.len(),
+            plan.keys.len()
+        ));
+    }
+    let name = |pk: &plan::Key, hk: &handback::Key| pk.letter.unwrap_or(hk.letter);
+    for (i, (pk, hk)) in plan.keys.iter().zip(&hb.keys).enumerate() {
+        let l = name(pk, hk);
+        if pk.person != hk.person {
+            return Some(format!("key {l}'s person differs"));
+        }
+        if pk.role != hk.role {
+            return Some(format!("key {l}'s role differs"));
+        }
+        match pk.letter {
+            Some(pl) if pl != hk.letter => return Some(format!("key {l}'s letter differs")),
+            None if hb
+                .keys
+                .iter()
+                .enumerate()
+                .any(|(n, o)| n != i && o.letter == hk.letter) =>
+            {
+                return Some(format!("two keys have letter {l}"));
+            }
+            _ => {}
+        }
+    }
+    let path = |p: &str| format!("m/{}", p.trim_start_matches("m/"));
+    for (pk, hk) in plan.keys.iter().zip(&hb.keys) {
+        let want: Vec<(u32, String)> = pk.seats.iter().map(|s| (s.seat, path(&s.path))).collect();
+        let got: Vec<(u32, String)> = hk.records.iter().map(|r| (r.seat, path(&r.path))).collect();
+        if want != got {
+            return Some(format!(
+                "key {}'s seats or their paths differ",
+                name(pk, hk)
+            ));
+        }
+    }
+    if hb.hot.is_some() && plan.hot.is_none() {
+        return Some("it has a phone wallet, and the plan has none".to_owned());
+    }
+    None
+}
+
+/// A plate the sitting may have left unchecked (§W2-10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Plate {
+    /// Root 1's plate (it covers the root and its grown keys).
+    Root,
+    /// A key's plate, by its letter.
+    Key(char),
+}
+
+/// One warning of W2-V-01.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlateWarning {
+    /// The plate.
+    pub plate: Plate,
+    /// W2-V-01, filled.
+    pub text: String,
+}
+
+/// What typing a verify code or a holder's word gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlateReply {
+    /// The plate's state changed.
+    pub accepted: bool,
+    /// W2-V-02 or W2-V-03 (code); W2-V-05 or W2-V-06 (word).
+    pub text: String,
+}
+
+/// W2-V-04: the sentence the holder's word must equal, with its hint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HolderPrompt {
+    /// `Type exactly: <holder> checked plate <TITLE> at their kit and it matched`.
+    pub text: String,
+    /// The hint under it.
+    pub hint: &'static str,
+}
+
+/// The `mr-sitting verify` arguments of a plate (§W2-10): absolute paths in the exported
+/// folder, as the `sit` command's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifyCommand {
+    /// The plan path.
+    pub plan: PathBuf,
+    /// The hand-back path.
+    pub hand_back: PathBuf,
+    /// The plate checked.
+    pub plate: Plate,
+}
+
+/// The model's sitting state.
+#[derive(Clone, Debug, Default)]
+pub(super) struct State {
+    pub(super) platform: Option<Platform>,
+    pub(super) folder: Option<PathBuf>,
+    pub(super) exported: Option<Exported>,
+    pub(super) anchor: Option<Called>,
+    pub(super) read: Option<ReadBack>,
+    pub(super) refusal: Vec<String>,
+    /// W2-HB-06 shows: a change made the hand-back stale (§W2-9).
+    pub(super) stale: bool,
+    /// The generation whose anchor call gave no result (a refused working file).
+    pub(super) anchor_refused: Option<u64>,
+    /// The plates' states, for the hand-back they were given for (§W2-10).
+    pub(super) plates: Plates,
+    /// The first Mint's `height`, `time` and shapes `now` (§W2-11).
+    pub(super) mint_at: Option<(u64, u64, u64)>,
+    /// Root 1's label plate was added (§W2-11).
+    pub(super) label: bool,
+    /// W2-L-02 after a label run that changed the card (not kept in the draft).
+    pub(super) label_refusal: Option<String>,
+}
+
+/// The plates' states and the hand-back bytes they belong to.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Plates {
+    pub(super) for_bytes: Vec<u8>,
+    pub(super) states: std::collections::BTreeMap<String, &'static str>,
+}
+
+/// The hand-back's standing against the plan mr-gui would export now (§W2-9).
+enum Verdict {
+    /// No path result yet: not current, W2-HB-06 not shown.
+    Window,
+    Current,
+    Stale,
+}
+
+impl VerifyCommand {
+    /// The selector arguments: `--root 1` or `--key <L>`.
+    fn selector(&self) -> Vec<String> {
+        match self.plate {
+            Plate::Root => vec!["--root".to_owned(), "1".to_owned()],
+            Plate::Key(l) => vec!["--key".to_owned(), l.to_string()],
+        }
+    }
+
+    /// The arguments after `mr-sitting`: `verify --plan <p> --hand-back <h> <selector>`,
+    /// absolute paths; never `--closing-in` or `--closing-out` (W1 §3.1).
+    pub fn args(&self) -> Vec<String> {
+        let mut v = vec![
+            "verify".to_owned(),
+            "--plan".to_owned(),
+            self.plan.display().to_string(),
+            "--hand-back".to_owned(),
+            self.hand_back.display().to_string(),
+        ];
+        v.extend(self.selector());
+        v
+    }
+
+    /// The command with each path in single quotes, a `'` inside written `'\''` (W2-SI-04, W2-SI-07).
+    pub fn quoted_text(&self) -> String {
+        let q = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+        format!(
+            "mr-sitting verify --plan {} --hand-back {} {}",
+            q(&self.plan),
+            q(&self.hand_back),
+            self.selector().join(" ")
+        )
+    }
+
+    /// The command with each path as `./<file name>`, to run in the exported folder (W2-SI-05, W2-SI-08).
+    pub fn relative_text(&self) -> String {
+        let name = |p: &Path| {
+            format!(
+                "./{}",
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            )
+        };
+        format!(
+            "mr-sitting verify --plan {} --hand-back {} {}",
+            name(&self.plan),
+            name(&self.hand_back),
+            self.selector().join(" ")
+        )
+    }
+}
+
+/// A block of the hand-back that holds a plate (§W2-10).
+struct PlateInfo {
+    plate: Plate,
+    /// The verify code's `block-id`: `root 1`, `key <L>`.
+    block: String,
+    /// The plate's engraved title.
+    title: String,
+    /// `<the keys it covers>`.
+    covers: String,
+    /// The row title of the person whose kit holds the plate.
+    holder: String,
+    /// The verify code's `fp-field`.
+    fp: String,
+}
+
+/// Case, runs of spaces and the ends folded (W1 §3.4's match rule).
+fn fold(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase()
+}
+
+impl CreateModel {
+    /// The plates whose blocks say `verified no`, root first: a root's plate covers the root
+    /// and its grown keys, so those keys have no warning of their own (§W2-10).
+    fn plate_infos(&self) -> Vec<PlateInfo> {
+        let Some(read) = &self.sitting.read else {
+            return Vec::new();
+        };
+        let Ok(hb) = handback::parse(&read.bytes) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let root_no = hb.roots.first().filter(|r| !r.verified);
+        if let Some(r) = root_no {
+            let mut covers = vec!["root 1".to_owned()];
+            covers.extend(r.letters.iter().map(|l| format!("key {l}")));
+            let holder = self
+                .people
+                .ids()
+                .into_iter()
+                .find(|p| self.people.has(*p, super::Role::Creator))
+                .map(|p| self.people.title(p))
+                .unwrap_or_default();
+            out.push(PlateInfo {
+                plate: Plate::Root,
+                block: "root 1".to_owned(),
+                title: "KEEP; DO NOT LOAD".to_owned(),
+                covers: covers.join(", "),
+                holder,
+                fp: r
+                    .children
+                    .iter()
+                    .map(|c| c.fingerprint.as_str())
+                    .collect::<Vec<_>>()
+                    .join(","),
+            });
+        }
+        for hk in &hb.keys {
+            // The key's holder: the sitting seed with its `person` and `role` (§W2-5).
+            let holder = self
+                .build_seeds()
+                .into_iter()
+                .find(|s| {
+                    self.makes.get(*s).is_some_and(Make::is_sitting)
+                        && self
+                            .plan_person(*s)
+                            .is_some_and(|(p, r)| p == hk.person && r == hk.role)
+                })
+                .map(|s| self.people.title(s.person))
+                .unwrap_or_default();
+            let covered = root_no.is_some_and(|r| r.letters.contains(&hk.letter));
+            if hk.verified || covered {
+                continue;
+            }
+            out.push(PlateInfo {
+                plate: Plate::Key(hk.letter),
+                block: format!("key {}", hk.letter),
+                title: format!("SEED {}", hk.letter),
+                covers: format!("key {}", hk.letter),
+                holder,
+                fp: hk.fingerprint.clone(),
+            });
+        }
+        out
+    }
+
+    /// The draft's `sitting` object (§W2-15); phase A writes no `hot`.
+    pub(super) fn sitting_value(&self) -> Value {
+        use super::draft::{make_word, seed_value};
+        let path = |p: &Path| Value::String(p.display().to_string());
+        let text = |b: &[u8]| Value::String(String::from_utf8_lossy(b).into_owned());
+        let make: Vec<Value> = self
+            .build_seeds()
+            .into_iter()
+            .filter_map(|s| {
+                let m = self.makes.get(s)?;
+                Some(json!({ "seed": seed_value(s), "make": make_word(m) }))
+            })
+            .collect();
+        // W2-15 `known`: the brought seeds whose letter is the holder's answer, in `make`'s order.
+        let known: Vec<Value> = self
+            .build_seeds()
+            .into_iter()
+            .filter(|s| self.brought_known.contains(s))
+            .map(seed_value)
+            .collect();
+        let plates: serde_json::Map<String, Value> = self
+            .sitting
+            .plates
+            .states
+            .iter()
+            .map(|(k, v)| (k.clone(), Value::String((*v).to_owned())))
+            .collect();
+        json!({
+            "make": make,
+            "known": known,
+            "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
+            "exported_to": self.sitting.exported.as_ref().map_or(Value::Null, |e| path(&e.exported_to)),
+            "plan": self.sitting.exported.as_ref().map_or(Value::Null, |e| text(&e.bytes)),
+            "handback": self.sitting.read.as_ref().map_or(Value::Null, |r| text(&r.bytes)),
+            "plates": plates,
+            "mint_at": self.sitting.mint_at.map_or(Value::Null, |(height, time, now)| {
+                json!({ "height": height, "time": time, "now": now })
+            }),
+            "label": self.sitting.label,
+        })
+    }
+
+    /// Restore the draft's `sitting` object (§W2-15) but its `make`, which the loader
+    /// reads; `None` for any T14 outcome. The hand-back's key fields come back with the
+    /// first path result (§W2-9's window).
+    pub(super) fn load_sitting(&mut self, v: &Value) -> Option<()> {
+        let o = v.as_object()?;
+        let text = |k: &str| -> Option<Option<String>> {
+            let x = o.get(k)?;
+            if x.is_null() {
+                Some(None)
+            } else {
+                Some(Some(x.as_str()?.to_owned()))
+            }
+        };
+        self.sitting.folder = text("folder")?.map(PathBuf::from);
+        match (text("exported_to")?, text("plan")?) {
+            (Some(to), Some(plan)) => {
+                let bytes = plan.into_bytes();
+                let plan_id = plan::parse(&bytes).ok()?.plan_id;
+                self.sitting.exported = Some(Exported {
+                    bytes,
+                    plan_id,
+                    exported_to: PathBuf::from(to),
+                });
+            }
+            (None, None) => {}
+            _ => return None,
+        }
+        if let Some(hb) = text("handback")? {
+            let e = self.sitting.exported.as_ref()?;
+            let p = plan::parse(&e.bytes).ok()?;
+            let bytes = hb.into_bytes();
+            let h = handback::parse(&bytes).ok()?;
+            let mut notice = vec![W2_HB_05.to_owned()];
+            if h.networked {
+                notice.push(W2_HB_W1.to_owned());
+            }
+            let letters = p
+                .keys
+                .iter()
+                .zip(&h.keys)
+                .filter(|(pk, _)| pk.letter.is_none())
+                .filter_map(|(pk, hk)| Some((self.brought_seed_of(pk)?, hk.letter)))
+                .collect();
+            self.sitting.plates.for_bytes.clone_from(&bytes);
+            self.sitting.read = Some(ReadBack {
+                bytes,
+                notice,
+                letters,
+            });
+        }
+        self.sitting.plates.states.clear();
+        for (k, w) in o.get("plates")?.as_object()? {
+            let state = match w.as_str()? {
+                "code" => "code",
+                "word" => "word",
+                _ => return None,
+            };
+            self.sitting.plates.states.insert(k.clone(), state);
+        }
+        self.sitting.mint_at = match o.get("mint_at")? {
+            Value::Null => None,
+            m => Some((
+                m.get("height")?.as_u64()?,
+                m.get("time")?.as_u64()?,
+                m.get("now")?.as_u64()?,
+            )),
+        };
+        self.sitting.label = o.get("label")?.as_bool()?;
+        self.refresh_handback();
+        Some(())
+    }
+
+    /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
+    /// state is not set, in step 4, step 5 and step 6.
+    pub fn plate_warnings(&self) -> Vec<PlateWarning> {
+        self.plate_infos()
+            .into_iter()
+            .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
+            .map(|i| PlateWarning {
+                plate: i.plate,
+                text: fill(
+                    W2_V_01,
+                    &[("<TITLE>", &i.title), ("<the keys it covers>", &i.covers)],
+                ),
+            })
+            .collect()
+    }
+
+    /// The states kept for the draft: `root 1` or `key <L>` to `code` or `word`.
+    pub fn plate_states(&self) -> std::collections::BTreeMap<String, &'static str> {
+        self.sitting.plates.states.clone()
+    }
+
+    /// Type a verify code (§W2-10 action 2): spaces removed and ASCII upper-cased, it must
+    /// equal `XXXX-XXXX` or `XXXXXXXX` of this plate's code.
+    pub fn type_verify_code(&mut self, plate: Plate, typed: &str) -> PlateReply {
+        let Some(i) = self.plate_infos().into_iter().find(|i| i.plate == plate) else {
+            return PlateReply {
+                accepted: false,
+                text: String::new(),
+            };
+        };
+        let sha: String = self
+            .sitting
+            .exported
+            .as_ref()
+            .map(|e| {
+                Sha256::digest(&e.bytes)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let code = mr_codec::sitting::verify_code(&sha, &i.block, &i.fp);
+        let typed: String = typed
+            .chars()
+            .filter(|c| *c != ' ')
+            .collect::<String>()
+            .to_ascii_uppercase();
+        if typed == code || typed == code.replace('-', "") {
+            self.sitting.plates.states.insert(i.block, "code");
+            PlateReply {
+                accepted: true,
+                text: fill(W2_V_02, &[("<TITLE>", &i.title)]),
+            }
+        } else {
+            PlateReply {
+                accepted: false,
+                text: fill(W2_V_03, &[("<TITLE>", &i.title)]),
+            }
+        }
+    }
+
+    /// W2-V-04 for a plate: the sentence its holder types, and its hint.
+    pub fn holder_prompt(&self, plate: Plate) -> Option<HolderPrompt> {
+        let i = self.plate_infos().into_iter().find(|i| i.plate == plate)?;
+        Some(HolderPrompt {
+            text: fill(W2_V_04, &[("<holder>", &i.holder), ("<TITLE>", &i.title)]),
+            hint: W2_V_04_HINT,
+        })
+    }
+
+    /// Type the holder's sentence (§W2-10 action 3).
+    pub fn type_holder_word(&mut self, plate: Plate, typed: &str) -> PlateReply {
+        let Some(i) = self.plate_infos().into_iter().find(|i| i.plate == plate) else {
+            return PlateReply {
+                accepted: false,
+                text: String::new(),
+            };
+        };
+        let sentence = fill(W2_V_04, &[("<holder>", &i.holder), ("<TITLE>", &i.title)]);
+        let sentence = sentence.strip_prefix("Type exactly: ").unwrap_or(&sentence);
+        if fold(typed) == fold(sentence) {
+            self.sitting.plates.states.insert(i.block, "word");
+            PlateReply {
+                accepted: true,
+                text: fill(W2_V_05, &[("<TITLE>", &i.title)]),
+            }
+        } else {
+            PlateReply {
+                accepted: false,
+                text: W2_V_06.to_owned(),
+            }
+        }
+    }
+
+    /// The `verify` command of a plate, in the exported folder.
+    pub fn verify_command(&self, plate: Plate) -> Option<VerifyCommand> {
+        self.plate_infos().iter().find(|i| i.plate == plate)?;
+        let cmd = self.sit_command()?;
+        Some(VerifyCommand {
+            plan: cmd.plan,
+            hand_back: cmd.hand_back,
+            plate,
+        })
+    }
+
+    /// Before a check spawns or shows a command (§W2-10 action 1): each of the plan and
+    /// hand-back files that is absent is written with the draft's bytes, create-new; a file
+    /// with other bytes, or a failed write, is W2-X-04 and nothing spawns. An empty `Err`:
+    /// there is nothing to check.
+    pub fn prepare_check(&self, plate: Plate) -> Result<VerifyCommand, String> {
+        let cmd = self.verify_command(plate).ok_or_else(String::new)?;
+        let (Some(e), Some(r)) = (&self.sitting.exported, &self.sitting.read) else {
+            return Err(String::new());
+        };
+        let folder = e.exported_to.display().to_string();
+        let refuse = |os: String| fill(W2_X_04, &[("<folder>", &folder), ("<os error>", &os)]);
+        for (path, bytes) in [(&cmd.plan, &e.bytes), (&cmd.hand_back, &r.bytes)] {
+            match std::fs::read(path) {
+                Ok(have) if &have == bytes => {}
+                Ok(_) => {
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    return Err(refuse(format!("{name} holds another file")));
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                    let made = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(path)
+                        .and_then(|mut f| std::io::Write::write_all(&mut f, bytes));
+                    if let Err(err) = made {
+                        let _ = std::fs::remove_file(path);
+                        return Err(refuse(err.to_string()));
+                    }
+                }
+                Err(err) => return Err(refuse(err.to_string())),
+            }
+        }
+        Ok(cmd)
+    }
+
+    /// What the section shows when `verify` is not spawned (§W2-6's forms, `verify`).
+    pub fn verify_start_text(&self, plate: Plate, found: Found) -> Option<StartText> {
+        let cmd = self.verify_command(plate)?;
+        let (lead, command) = match self.platform() {
+            Platform::Other => (W2_SI_05, cmd.relative_text()),
+            Platform::Linux if !found.mr_sitting => (W2_SI_08, cmd.relative_text()),
+            Platform::Linux if !found.terminal => (W2_SI_04, cmd.quoted_text()),
+            Platform::Linux => return None,
+        };
+        Some(StartText {
+            lines: vec![lead.to_owned()],
+            command: Some(command),
+        })
+    }
+
+    /// W2-SI-07 with the command: the check's terminal started.
+    pub fn verify_started_text(&self, plate: Plate) -> Option<StartText> {
+        Some(StartText {
+            lines: vec![W2_SI_07.to_owned()],
+            command: Some(self.verify_command(plate)?.quoted_text()),
+        })
+    }
+
+    /// W2-SI-03 with the command: the terminal could not be started for a check.
+    pub fn verify_spawn_failed_text(&self, plate: Plate, os_error: &str) -> Option<StartText> {
+        Some(StartText {
+            lines: vec![fill(W2_SI_03, &[("<os error>", os_error)])],
+            command: Some(self.verify_command(plate)?.quoted_text()),
+        })
+    }
+
+    /// Set the platform (tests; the app uses [`Platform::current`]).
+    pub fn set_platform(&mut self, p: Platform) {
+        self.sitting.platform = Some(p);
+    }
+
+    /// The platform.
+    pub fn platform(&self) -> Platform {
+        self.sitting.platform.unwrap_or_else(Platform::current)
+    }
+
+    /// The folder chosen for the sitting (W2-6).
+    pub fn sitting_folder(&self) -> Option<&Path> {
+        self.sitting.folder.as_deref()
+    }
+
+    /// Choose the sitting folder; it is used by the next export only (W2-6).
+    pub fn choose_sitting_folder(&mut self, folder: PathBuf) {
+        self.sitting.folder = Some(folder);
+    }
+
+    /// The folder the exported plan was written to.
+    pub fn exported_to(&self) -> Option<&Path> {
+        self.sitting
+            .exported
+            .as_ref()
+            .map(|e| e.exported_to.as_path())
+    }
+
+    /// The exported plan's bytes.
+    pub fn exported_plan(&self) -> Option<&[u8]> {
+        self.sitting.exported.as_ref().map(|e| e.bytes.as_slice())
+    }
+
+    /// The exported plan's `sit` arguments.
+    pub fn sit_command(&self) -> Option<SitCommand> {
+        let e = self.sitting.exported.as_ref()?;
+        Some(SitCommand {
+            plan: e
+                .exported_to
+                .join(format!("refugium-plan-{}.txt", e.plan_id)),
+            hand_back: e
+                .exported_to
+                .join(format!("refugium-handback-{}.txt", e.plan_id)),
+            closing: None,
+        })
+    }
+
+    /// What the section shows when mr-gui does not spawn a terminal (§W2-6): by platform and
+    /// by the programs found. `None` on Linux with both found (the caller spawns).
+    pub fn sitting_start_text(&self, found: Found) -> Option<StartText> {
+        let cmd = self.sit_command()?;
+        let (lead, command) = match self.platform() {
+            Platform::Other => (W2_SI_05, cmd.relative_text()),
+            Platform::Linux if !found.mr_sitting => (W2_SI_08, cmd.relative_text()),
+            Platform::Linux if !found.terminal => (W2_SI_04, cmd.quoted_text()),
+            Platform::Linux => return None,
+        };
+        Some(StartText {
+            lines: vec![lead.to_owned()],
+            command: Some(command),
+        })
+    }
+
+    /// W2-SI-02 with the command: the terminal started.
+    pub fn started_text(&self) -> Option<StartText> {
+        Some(StartText {
+            lines: vec![W2_SI_02.to_owned()],
+            command: Some(self.sit_command()?.quoted_text()),
+        })
+    }
+
+    /// W2-SI-03 with the command of W2-SI-04: the terminal could not be started.
+    pub fn spawn_failed_text(&self, os_error: &str) -> Option<StartText> {
+        Some(StartText {
+            lines: vec![fill(W2_SI_03, &[("<os error>", os_error)])],
+            command: Some(self.sit_command()?.quoted_text()),
+        })
+    }
+
+    /// Read the hand-back (§W2-7): the file at the default path, or `from`, a file the
+    /// holder chose. Never called but by the button.
+    pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
+        let Some(e) = self.sitting.exported.clone() else {
+            return ReadOutcome::Refused(String::new());
+        };
+        let Some(cmd) = self.sit_command() else {
+            return ReadOutcome::Refused(String::new());
+        };
+        let path = from.map_or(cmd.hand_back, Path::to_path_buf);
+        let shown = path.display().to_string();
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(err) => {
+                return ReadOutcome::Refused(fill(
+                    W2_HB_01,
+                    &[("<path>", &shown), ("<os error>", &err.to_string())],
+                ));
+            }
+        };
+        let hb = match handback::parse(&bytes) {
+            Ok(h) => h,
+            Err(err) => {
+                return ReadOutcome::Refused(fill(
+                    W2_HB_02,
+                    &[
+                        ("<path>", &shown),
+                        ("<n>", &err.line.to_string()),
+                        ("<reason>", &err.reason),
+                    ],
+                ));
+            }
+        };
+        let Ok(plan) = plan::parse(&e.bytes) else {
+            return ReadOutcome::Refused(String::new());
+        };
+        let sha: String = Sha256::digest(&e.bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let differs = if hb.plan_id != e.plan_id {
+            Some("plan-id")
+        } else if hb.plan_sha256 != sha {
+            Some("plan-sha256")
+        } else if hb.network != plan.network {
+            Some("network")
+        } else {
+            None
+        };
+        if let Some(what) = differs {
+            return ReadOutcome::Refused(fill(
+                W2_HB_03,
+                &[
+                    ("<path>", &shown),
+                    ("<plan-id, plan-sha256 or network>", what),
+                ],
+            ));
+        }
+        if let Some(what) = answers(&plan, &hb) {
+            return ReadOutcome::Refused(fill(
+                W2_HB_04,
+                &[("<path>", &shown), ("<what differs>", &what)],
+            ));
+        }
+        self.keep_handback(&plan, &hb, bytes);
+        ReadOutcome::Read
+    }
+
+    /// Keep a hand-back that answers the plan (§W2-7 "On success").
+    fn keep_handback(&mut self, plan: &plan::Plan, hb: &handback::HandBack, bytes: Vec<u8>) {
+        let mut notice = vec![W2_HB_05.to_owned()];
+        if hb.networked {
+            notice.push(W2_HB_W1.to_owned());
+        }
+        let mut read = Vec::new();
+        let mut clashes = Vec::new();
+        let mut moved = Vec::new();
+        for (pk, hk) in plan.keys.iter().zip(&hb.keys) {
+            if pk.letter.is_some() {
+                continue;
+            }
+            // The plan key's own seed, while it is still brought: a change since the
+            // export gives its letter to no other seed (§W2-7).
+            let Some(s) = self.brought_seed_of(pk) else {
+                continue;
+            };
+            read.push((s, hk.letter));
+            self.letters.force(s, hk.letter);
+            // A record seed with this letter loses it (§W2-7); any other seed holding it
+            // (one lettered since the export) takes a new letter by §W2-2's Defaults,
+            // as an answer moves it, so no two seeds share a letter.
+            for r in self.build_seeds() {
+                if r == s || self.letters.get(r) != Some(hk.letter) {
+                    continue;
+                }
+                if self.makes.get(r) == Some(Make::Record) {
+                    self.letters.lose(r);
+                    clashes.push((r, hk.letter, s));
+                } else {
+                    self.letters.held.retain(|(h, _)| *h != r);
+                    moved.push((r, hk.letter, s));
+                }
+            }
+        }
+        let seat_seeds = self.seat_seeds();
+        for (j, sd) in seat_seeds.iter().enumerate() {
+            if clashes.iter().any(|(r, _, _)| r == sd)
+                && let Some(k) = self.keys.get_mut(j)
+            {
+                *k = KeyField::default();
+                k.cleared = true;
+            }
+        }
+        for (r, l, b) in &clashes {
+            notice.push(fill(
+                W2_HB_07,
+                &[
+                    ("<record seed title>", &self.seed_title(*r)),
+                    ("<L>", &l.to_string()),
+                    ("<brought seed title>", &self.seed_title(*b)),
+                ],
+            ));
+        }
+        // A hand-back whose bytes differ from the kept one clears every plate's state.
+        if self.sitting.plates.for_bytes != bytes {
+            self.sitting.plates.states.clear();
+            self.sitting.plates.for_bytes.clone_from(&bytes);
+        }
+        self.sitting.read = Some(ReadBack {
+            bytes,
+            notice,
+            letters: read,
+        });
+        self.sitting.stale = false;
+        self.changed(false);
+        // W2-S-14 under a drawn or grown seed so moved (the sync above gave its new letter).
+        self.letter_moved = moved.into_iter().find_map(|(o, from, b)| {
+            matches!(self.makes.get(o), Some(Make::Draws | Make::Grown))
+                .then(|| self.letters.get(o).map(|to| (o, from, to, b)))
+                .flatten()
+        });
+    }
+
+    /// The lines under W2-HB-05 after a hand-back is read: W2-HB-05, W2-HB-W1, W2-HB-07.
+    pub fn handback_notice(&self) -> Vec<String> {
+        self.sitting
+            .read
+            .as_ref()
+            .map(|r| r.notice.clone())
+            .unwrap_or_default()
+    }
+
+    /// The bytes of the hand-back read.
+    pub fn handback_bytes(&self) -> Option<&[u8]> {
+        self.sitting.read.as_ref().map(|r| r.bytes.as_slice())
+    }
+
+    /// A seed's letter line: W2-S-06, or W2-S-07 with its read letter (§W2-2 item 4, §W2-7).
+    pub fn seed_letter_text(&self, s: SeedId) -> Option<String> {
+        let read = self
+            .sitting
+            .read
+            .as_ref()
+            .and_then(|r| r.letters.iter().find(|(x, _)| *x == s));
+        match read {
+            Some((_, l)) => Some(fill(W2_S_07, &[("<L>", &l.to_string())])),
+            None => self.seed_letter_line(s).map(str::to_owned),
+        }
+    }
+
+    /// "The sitting" (W2-6); `None` while no seed is a sitting seed.
+    pub fn sitting_section(&self, node: &Node) -> Option<SittingSection> {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+            return None;
+        }
+        let warning = (node.state() != &NodeState::Synced && self.minted.is_none())
+            .then(|| fill(W2_X_05, &[("<state>", node.state().name())]));
+        Some(SittingSection {
+            body: W2_SI_01,
+            buttons: vec![
+                SittingButton {
+                    label: CHOOSE_FOLDER,
+                    primary: false,
+                },
+                SittingButton {
+                    label: EXPORT_BUTTON,
+                    primary: true,
+                },
+            ],
+            warning,
+            refusal: self.sitting.refusal.clone(),
+            stale: self.sitting.stale.then_some(W2_HB_06),
+        })
+    }
+
+    /// The anchor call due (§W2-9 "Current while no path result exists"): a hand-back is
+    /// read and neither step 3's result nor the anchor call's is kept. The caller runs it
+    /// on a `STACK_BYTES` thread ([`run::run_path_call`]) and gives the result to
+    /// [`Self::finish_anchor_call`], and does not ask again while a call runs.
+    pub fn anchor_call_due(&self) -> Option<PathCall> {
+        if self.sitting.read.is_none()
+            || self.path.is_some()
+            || self.sitting.anchor.is_some()
+            || self.sitting.anchor_refused == Some(self.path_generation)
+            || self.step3_gate_off().is_some()
+        {
+            return None;
+        }
+        let anchor = mr_codec::tip::anchor(run::NETWORK)?;
+        Some(PathCall {
+            inputs: self.inputs(),
+            tip: Tip {
+                blocks: u64::try_from(anchor.height).unwrap_or(0),
+                mediantime: u64::try_from(anchor.time).unwrap_or(0),
+            },
+            generation: self.path_generation,
+        })
+    }
+
+    /// The anchor call's result: kept apart from step 3's, dropped when a change to steps
+    /// 1 to 3 came after the call began. The hand-back's verdict is recomputed at once.
+    pub fn finish_anchor_call(&mut self, done: PathDone) {
+        if done.generation != self.path_generation {
+            return;
+        }
+        if done.result.is_none() {
+            self.sitting.anchor_refused = Some(self.path_generation);
+        }
+        self.sitting.anchor = done.result;
+        self.refresh_handback();
+    }
+
+    /// The hand-back's verdict (§W2-9): `None` while none is read.
+    fn handback_verdict(&self) -> Option<Verdict> {
+        let (Some(e), Some(_)) = (&self.sitting.exported, &self.sitting.read) else {
+            return None;
+        };
+        let Some(called) = self.path.as_ref().or(self.sitting.anchor.as_ref()) else {
+            return Some(Verdict::Window);
+        };
+        let line = called
+            .panel
+            .top()
+            .into_iter()
+            .find(|l| l.starts_with(PATH_LINE_PREFIX))
+            .filter(|_| called.code == 1);
+        let same = line
+            .and_then(|l| self.build_plan(l, &e.plan_id).ok())
+            .is_some_and(|p| plan::write(&p) == e.bytes);
+        Some(if same {
+            Verdict::Current
+        } else {
+            Verdict::Stale
+        })
+    }
+
+    /// The seats of the sitting seeds.
+    fn sitting_seats(&self) -> Vec<usize> {
+        self.seat_seeds()
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| self.makes.get(**s).is_some_and(Make::is_sitting))
+            .map(|(j, _)| j)
+            .collect()
+    }
+
+    /// Recompute the hand-back's standing after a change or a path result: the key fields
+    /// of the sitting seats are filled while it is current, empty in the window and when
+    /// it is stale (then it is dropped and W2-HB-06 shows).
+    pub(super) fn refresh_handback(&mut self) {
+        let Some(v) = self.handback_verdict() else {
+            return;
+        };
+        let seats = self.sitting_seats();
+        for j in &seats {
+            if let Some(k) = self.keys.get_mut(*j) {
+                *k = KeyField::default();
+            }
+        }
+        match v {
+            Verdict::Window => {}
+            Verdict::Stale => {
+                self.sitting.read = None;
+                self.sitting.stale = true;
+            }
+            Verdict::Current => {
+                if let Some(r) = &self.sitting.read {
+                    let bytes = r.bytes.clone();
+                    self.fill_keys(&bytes);
+                }
+            }
+        }
+        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
+            set.retain(|s| !seats.contains(s));
+            if set.is_empty() {
+                self.cleared = None;
+            }
+        }
+    }
+
+    /// A reloaded item's key fields: the saved hand-back's records, with no anchor call
+    /// (the item was Minted from exactly these; replay and the label run need them).
+    pub(super) fn fill_keys_from_read(&mut self) {
+        if let Some(r) = &self.sitting.read {
+            let bytes = r.bytes.clone();
+            self.fill_keys(&bytes);
+        }
+    }
+
+    /// Each sitting seat's key field: the hand-back's `record` line, verbatim.
+    fn fill_keys(&mut self, bytes: &[u8]) {
+        let text = String::from_utf8_lossy(bytes).into_owned();
+        for line in text.lines() {
+            let Some(rec) = line.strip_prefix("record @") else {
+                continue;
+            };
+            let Some((j, value)) = rec.split_once('=') else {
+                continue;
+            };
+            let Ok(j) = j.parse::<usize>() else {
+                continue;
+            };
+            if let Some(k) = self.keys.get_mut(j) {
+                k.text = value.to_owned();
+                k.refusal = None;
+                k.cleared = false;
+                k.record = Some(format!("@{j}={value}"));
+            }
+        }
+    }
+
+    /// §W2-9 `root_record`: the hand-back's bytes when it has a `root` block.
+    pub(super) fn root_record_bytes(&self) -> Option<Vec<u8>> {
+        let r = self.sitting.read.as_ref()?;
+        let hb = handback::parse(&r.bytes).ok()?;
+        (!hb.roots.is_empty()).then(|| r.bytes.clone())
+    }
+
+    /// §W2-9 `accept_grown_cosigner`: a Co-signer seed is grown.
+    pub(super) fn grown_cosigner(&self) -> bool {
+        self.build_seeds()
+            .into_iter()
+            .any(|s| s.kind == SeedKind::Cosigner && self.makes.get(s) == Some(Make::Grown))
+    }
+
+    /// Step 3's seat paths for Export (§W2-5 "Seat paths"): step 3's result, else the
+    /// anchor call's, made here and kept apart from step 3's.
+    fn export_line(&mut self, node: &Node, api: &dyn CreateApi) -> Result<String, Vec<String>> {
+        let refused = |mut more: Vec<String>| {
+            more.insert(0, W2_X_01.to_owned());
+            more
+        };
+        if let Some(g) = self.step3_gate_off() {
+            return Err(refused(g.reason.into_iter().collect()));
+        }
+        if self.path.is_none() && self.sitting.anchor.is_none() {
+            let anchor = mr_codec::tip::anchor(run::NETWORK).ok_or_else(|| refused(Vec::new()))?;
+            let c = PathCall {
+                inputs: self.inputs(),
+                tip: Tip {
+                    blocks: u64::try_from(anchor.height).unwrap_or(0),
+                    mediantime: u64::try_from(anchor.time).unwrap_or(0),
+                },
+                generation: self.path_generation,
+            };
+            let done = run::run_path_call(c, api);
+            if let Some(t) = done.refusal {
+                return Err(refused(vec![t]));
+            }
+            self.sitting.anchor = done.result;
+        }
+        let _ = node;
+        if let Some(t) = &self.path_text {
+            return Err(refused(vec![t.clone()]));
+        }
+        let called = self
+            .path
+            .as_ref()
+            .or(self.sitting.anchor.as_ref())
+            .ok_or_else(|| refused(Vec::new()))?;
+        let line = called
+            .panel
+            .top()
+            .into_iter()
+            .find(|l| l.starts_with(PATH_LINE_PREFIX));
+        match (called.code, line) {
+            (1, Some(l)) => Ok(l.to_owned()),
+            (code, _) => {
+                let code = if code == 0 { 2 } else { code };
+                let shown = Shown::new(code, called.panel.clone());
+                Err(refused(shown.lead().to_vec()))
+            }
+        }
+    }
+
+    /// A seed's I1 `person` and `role` (§W2-5 "Person and role"); `None` with no role token.
+    fn plan_person(&self, s: SeedId) -> Option<(String, &'static str)> {
+        let token = menu::derive::token(&self.people, s.person)?;
+        Some(match s.kind {
+            SeedKind::Emergency => (format!("{token}-emergency"), "creator"),
+            SeedKind::Creator => (token, "creator"),
+            SeedKind::Cosigner => (token, "cosigner"),
+            SeedKind::Heir => (token, "heir"),
+        })
+    }
+
+    /// The brought seed a plan's `key ?` block is now: the seed with its `person` and
+    /// `role`, while that seed is still brought (`None` after a change since the export).
+    fn brought_seed_of(&self, pk: &plan::Key) -> Option<SeedId> {
+        self.build_seeds().into_iter().find(|s| {
+            self.makes.get(*s) == Some(Make::Existing)
+                && self
+                    .plan_person(*s)
+                    .is_some_and(|(p, r)| p == pk.person && r == pk.role)
+        })
+    }
+
+    /// The I1 plan of the sitting seeds, with plan-id `plan_id` (§W2-5); the X-02 text
+    /// when a seed has no letter or a person no role.
+    fn build_plan(&self, line: &str, plan_id: &str) -> Result<plan::Plan, Vec<String>> {
+        let seat_seeds = self.seat_seeds();
+        let mut keys = Vec::new();
+        let mut mask = Vec::new();
+        for s in self.build_seeds() {
+            let Some(make) = self.makes.get(s).filter(|m| m.is_sitting()) else {
+                continue;
+            };
+            let missing = |what: &str| {
+                vec![fill(
+                    W2_X_02,
+                    &[
+                        ("<seed title>", &self.seed_title(s)),
+                        ("<letter or role>", what),
+                    ],
+                )]
+            };
+            let letter = self.letters.get(s);
+            if letter.is_none() && make != Make::Existing {
+                return Err(missing("letter"));
+            }
+            let Some((person, role)) = self.plan_person(s) else {
+                return Err(missing("role"));
+            };
+            let mut seats_of = Vec::new();
+            for (j, sd) in seat_seeds.iter().enumerate() {
+                if *sd == s {
+                    let path = seats::seat_path(line, j)
+                        .ok_or_else(|| vec![W2_X_01.to_owned()])?
+                        .replace('\'', "h");
+                    seats_of.push(plan::Seat {
+                        seat: u32::try_from(j).unwrap_or(0),
+                        path,
+                    });
+                }
+            }
+            let make = match make {
+                Make::Draws => plan::Make::Draws,
+                Make::Existing => plan::Make::Existing,
+                _ => {
+                    mask.extend(letter);
+                    plan::Make::GrownRoot(1)
+                }
+            };
+            keys.push(plan::Key {
+                letter: if make == plan::Make::Existing {
+                    None
+                } else {
+                    letter
+                },
+                person,
+                role: role.to_owned(),
+                make,
+                seats: seats_of,
+            });
+        }
+        mask.sort_unstable();
+        let mut roots = Vec::new();
+        if !mask.is_empty() {
+            let creator = self
+                .people
+                .ids()
+                .into_iter()
+                .find(|p| self.people.has(*p, super::Role::Creator))
+                .and_then(|p| menu::derive::token(&self.people, p));
+            let Some(person) = creator else {
+                return Err(vec![fill(
+                    W2_X_02,
+                    &[("<seed title>", "Root 1"), ("<letter or role>", "role")],
+                )]);
+            };
+            roots.push(plan::Root {
+                number: 1,
+                letters: mask,
+                person,
+                role: "creator".to_owned(),
+            });
+        }
+        Ok(plan::Plan {
+            network: "signet".to_owned(),
+            plan_id: plan_id.to_owned(),
+            roots,
+            keys,
+            hot: None,
+            key_a_line: None,
+        })
+    }
+
+    /// The plan's bytes and plan-id for export time `t` (§W2-5 `plan-id`).
+    fn plan_at(&self, line: &str, t: u64) -> Result<(Vec<u8>, String), Vec<String>> {
+        let mut p = self.build_plan(line, "00000000")?;
+        let mut h = Sha256::new();
+        h.update(plan::write(&p));
+        h.update(t.to_string().as_bytes());
+        let d = h.finalize();
+        let id = d[..4]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        p.plan_id.clone_from(&id);
+        Ok((plan::write(&p), id))
+    }
+
+    /// Press Export (§W2-5, §W2-6). Makes the anchor call on this thread, which
+    /// the caller gives `STACK_BYTES` of stack, when step 3 has no result.
+    pub fn export_plan(&mut self, node: &Node, api: &dyn CreateApi) -> ExportOutcome {
+        let out = self.export_inner(node, api);
+        self.sitting.refusal = match &out {
+            ExportOutcome::Refused(l) => l.clone(),
+            _ => Vec::new(),
+        };
+        out
+    }
+
+    fn export_inner(&mut self, node: &Node, api: &dyn CreateApi) -> ExportOutcome {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+            return ExportOutcome::Refused(Vec::new());
+        }
+        let line = match self.export_line(node, api) {
+            Ok(l) => l,
+            Err(l) => return ExportOutcome::Refused(l),
+        };
+        self.refresh_handback();
+        if let Err(l) = self.build_plan(&line, "00000000") {
+            return ExportOutcome::Refused(l);
+        }
+        let Some(folder) = self.sitting.folder.clone() else {
+            return ExportOutcome::PickFolder;
+        };
+        let path_of = |id: &str| folder.join(format!("refugium-plan-{id}.txt"));
+        // The plan as it would be exported now, with the exported plan's plan-id: the
+        // same bytes in the same folder write nothing (§W2-6).
+        let unchanged = self
+            .sitting
+            .exported
+            .as_ref()
+            .filter(|e| e.exported_to == folder)
+            .and_then(|e| {
+                let mut p = self.build_plan(&line, &e.plan_id).ok()?;
+                p.plan_id.clone_from(&e.plan_id);
+                (plan::write(&p) == e.bytes).then(|| path_of(&e.plan_id))
+            });
+        if let Some(p) = unchanged {
+            return ExportOutcome::Unchanged(p);
+        }
+        for k in 0..1000 {
+            let (bytes, id) = match self.plan_at(&line, self.now + k) {
+                Ok(v) => v,
+                Err(l) => return ExportOutcome::Refused(l),
+            };
+            let path = path_of(&id);
+            let made = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes));
+            match made {
+                Ok(()) => {
+                    self.sitting.exported = Some(Exported {
+                        bytes,
+                        plan_id: id,
+                        exported_to: folder,
+                    });
+                    // A hand-back of an earlier plan is obsolete (§W2-9).
+                    self.sitting.read = None;
+                    self.sitting.stale = false;
+                    for j in self.sitting_seats() {
+                        if let Some(k) = self.keys.get_mut(j) {
+                            *k = KeyField::default();
+                        }
+                    }
+                    return ExportOutcome::Written(path);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => {
+                    let _ = std::fs::remove_file(&path);
+                    return ExportOutcome::Refused(vec![fill(
+                        W2_X_03,
+                        &[
+                            ("<folder>", &folder.display().to_string()),
+                            ("<os error>", &e.to_string()),
+                        ],
+                    )]);
+                }
+            }
+        }
+        ExportOutcome::Refused(vec![fill(
+            W2_X_03,
+            &[
+                ("<folder>", &folder.display().to_string()),
+                ("<os error>", "a file of every name is there"),
+            ],
+        )])
+    }
+}
+
+// ---- A9: Receive's plate warnings and the root label plate (§W2-10, §W2-11) --------
+
+/// The action that opens the label plate offer (§W2-11).
+pub const LABEL_OFFER_ACTION: &str = "Add root 1's label plate";
+/// T24's confirm action (§W2-11 item 1).
+pub const LABEL_ADD_ACTION: &str = "Add the label plate";
+/// T24's cancel action (§W2-11 item 1).
+pub const LABEL_CANCEL_ACTION: &str = "Cancel";
+
+/// The label plate offer on steps 5 and 6: W2-L-01 and its action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LabelOffer {
+    /// W2-L-01.
+    pub body: &'static str,
+    /// [`LABEL_OFFER_ACTION`].
+    pub action: &'static str,
+}
+
+/// T24's warning with its two actions (§W2-11 item 1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LabelConfirm {
+    /// mr's text (`t24_label_warning(1)`).
+    pub warning: String,
+    /// [`LABEL_ADD_ACTION`].
+    pub add: &'static str,
+    /// [`LABEL_CANCEL_ACTION`].
+    pub cancel: &'static str,
+}
+
+/// What "Add the label plate" gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LabelOutcome {
+    /// No offer was open (no card, no root block, or the label already added).
+    NotOffered,
+    /// The second run's kits replaced the first's (W2-L-03).
+    Added,
+    /// The run was refused or changed the card: its text (W2-L-02 or the refusal).
+    Refused(String),
+}
+
+impl CreateModel {
+    /// The label plate offer (§W2-11): a card is Minted, the hand-back has a `root`
+    /// block, the first Mint's tip and clock are kept and the label is not added.
+    pub fn label_offer(&self) -> Option<LabelOffer> {
+        (self.entry == Entry::BuildMyOwn
+            && self.minted.is_some()
+            && !self.sitting.label
+            && self.sitting.mint_at.is_some()
+            && self.root_record_bytes().is_some())
+        .then_some(LabelOffer {
+            body: W2_L_01,
+            action: LABEL_OFFER_ACTION,
+        })
+    }
+
+    /// T24's warning with "Add the label plate" and "Cancel" (§W2-11 item 1).
+    pub fn label_confirm(&self) -> Option<LabelConfirm> {
+        self.label_offer().map(|_| LabelConfirm {
+            warning: mr_codec::error::t24_label_warning(1),
+            add: LABEL_ADD_ACTION,
+            cancel: LABEL_CANCEL_ACTION,
+        })
+    }
+
+    /// The Mint's inputs with the first Mint's clock, and its tip (§W2-11 item 2).
+    pub(super) fn label_inputs(&self) -> Option<(run::Inputs, Tip)> {
+        let (blocks, mediantime, now) = self.sitting.mint_at?;
+        let mut inputs = self.inputs();
+        if let Some(s) = inputs.shapes.as_mut() {
+            s.now = now;
+        }
+        Some((inputs, Tip { blocks, mediantime }))
+    }
+
+    /// "Add the label plate" (§W2-11 items 2 to 4): the request again at the first Mint's
+    /// tip and clock with `root_label_set_id`.
+    pub fn add_label_plate(&mut self, api: &dyn CreateApi) -> LabelOutcome {
+        if self.label_offer().is_none() {
+            return LabelOutcome::NotOffered;
+        }
+        self.sitting.label_refusal = None;
+        let Some((inputs, tip)) = self.label_inputs() else {
+            return LabelOutcome::NotOffered;
+        };
+        match run::label_call(&inputs, tip, api) {
+            Err(text) => LabelOutcome::Refused(text),
+            Ok(called) => self.take_label(called),
+        }
+    }
+
+    /// W2-11 items 3 and 4 for the second run's result.
+    pub(super) fn take_label(&mut self, called: Called) -> LabelOutcome {
+        let Some(card) = called.card.as_ref().filter(|_| called.code == 0) else {
+            let top: Vec<&str> = called.panel.top();
+            return LabelOutcome::Refused(top.join("\n"));
+        };
+        let Some(first) = self.minted.as_ref().map(|m| &m.view) else {
+            return LabelOutcome::NotOffered;
+        };
+        let differs = if card.set_id != first.set_id {
+            Some("the set id differs".to_owned())
+        } else {
+            let n = first.strings.len().max(card.strings.len());
+            (0..n)
+                .find(|i| first.strings.get(*i) != card.strings.get(*i))
+                .map(|i| format!("card string {} differs", i + 1))
+        };
+        if let Some(what) = differs {
+            let text = fill(W2_L_02, &[("<what differs>", &what)]);
+            self.sitting.label_refusal = Some(text.clone());
+            return LabelOutcome::Refused(text);
+        }
+        if let Some(m) = self.minted.as_mut() {
+            m.stdout = called.stdout;
+        }
+        self.sitting.label = true;
+        LabelOutcome::Added
+    }
+
+    /// W2-L-03 while root 1's label plate is added (step 6 shows it).
+    pub fn label_added_text(&self) -> Option<&'static str> {
+        (self.sitting.label && self.minted.is_some()).then_some(W2_L_03)
+    }
+
+    /// W2-L-02 after a run that changed the card; it goes with the next run.
+    pub fn label_refusal(&self) -> Option<String> {
+        self.sitting.label_refusal.clone()
+    }
+
+    /// The warnings Receive shows for this draft's plates still `verified no` (W2-V-07),
+    /// one per plate, in step 4's order.
+    pub fn receive_plate_warnings(&self) -> Vec<String> {
+        self.plate_infos()
+            .into_iter()
+            .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
+            .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::create::Role;
+    use crate::create::menu::{Band, path::PathKind};
+
+    /// W2-X-02: a sitting seed with no letter is refused, naming the seed (row
+    /// `w2p_export_refusal_missing`'s unit leg: the model's public calls never leave a
+    /// seed with no letter while step 3's gate is on).
+    #[test]
+    fn export_refusal_missing_letter() {
+        let mut m = CreateModel::new();
+        assert!(m.choose_build_my_own());
+        let a = m.people()[0];
+        m.set_person_name(a, "Alice");
+        let b = m.add_person();
+        m.set_person_name(b, "Bob");
+        m.tick_role(b, Role::Cosigner, true);
+        let v = m.add_refuge(Band::Vault).unwrap();
+        m.open_picker(v);
+        m.picker_tick(a, true);
+        m.picker_tick(b, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+        let s = m.build_seeds()[1];
+        m.letters.held.retain(|(x, _)| *x != s);
+        let line = "mr: create needs a key for every seat: typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'";
+        let want = fill(
+            W2_X_02,
+            &[
+                ("<seed title>", &m.seed_title(s)),
+                ("<letter or role>", "letter"),
+            ],
+        );
+        assert_eq!(m.build_plan(line, "00000000").unwrap_err(), vec![want]);
+    }
+}

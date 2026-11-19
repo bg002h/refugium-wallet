@@ -68,6 +68,8 @@ export global BalanceBridge {
     in property <[string]> recv-elapsed;
     in property <string> address;
     in property <[string]> recv-lead;
+    // W2-V-07: plates of this card still not checked, above the address.
+    in property <[string]> recv-warnings;
     in property <bool> has-panel;
     in property <PanelView> panel;
     in property <[string]> amber-block;
@@ -307,6 +309,7 @@ export component ReceiveScreen inherits RoundPage {
             elapsed: BalanceBridge.recv-elapsed;
         }
         if !NodeBridge.synced: NodeActions { }
+        for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
         if BalanceBridge.address != "": VerticalLayout {
             spacing: 12px;
             receive-address := SelectableText {

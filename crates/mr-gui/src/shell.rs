@@ -89,7 +89,14 @@ pub fn install_round(
     let create = create_round::install(app, node.clone());
     let restore = restore_round::install(app, node.clone(), clock.clone());
     create.attach_restore(app, &restore);
-    balance_round::install(app, node.clone(), restore.clone(), clock);
+    let held = create.clone();
+    balance_round::install(
+        app,
+        node.clone(),
+        restore.clone(),
+        clock,
+        Rc::new(move |card| held.receive_warnings(card)),
+    );
     let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
     app.global::<ShellBridge>().on_navigate(move |r| {
         let result = v.borrow_mut().navigate(from_ui(r));

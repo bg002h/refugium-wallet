@@ -26,8 +26,10 @@ use refugium_view::wizard::texts::fill;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::node_screen::NodeHandle;
+use crate::picker::Picker;
 use crate::round_fields::panel_view;
 use crate::save_load::{self, SaveState};
+use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
@@ -36,6 +38,8 @@ use crate::ui::{
     CrSet, CrSummaryRefuge, CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
+
+mod sitting;
 
 /// What the bridge last showed of each panel, so a refresh redraws a panel
 /// only when it changed.
@@ -81,6 +85,8 @@ pub(crate) struct Ctl {
     seats: Rc<VecModel<CrSeat>>,
     seed_blocks: Rc<VecModel<CrSeedBlock>>,
     drawn: Shownd,
+    /// W2 phase A: "The sitting" section's controller state.
+    sit: sitting::SittingUi,
 }
 
 pub(crate) type Shared = Rc<RefCell<Ctl>>;
@@ -115,6 +121,34 @@ impl CreateHandle {
     /// open file (SL-10); [`install_round`](crate::shell::install_round) calls it.
     pub fn attach_restore(&self, app: &AppWindow, restore: &crate::restore_round::RestoreHandle) {
         crate::save_load::attach_restore(app, &self.ctl, restore);
+    }
+
+    /// The OS pickers "Choose the sitting folder…" and "Read a hand-back from another
+    /// file…" open: tests give a stub; the app keeps `SystemPicker`.
+    pub fn set_picker(&self, picker: Rc<dyn Picker>) {
+        self.ctl.borrow_mut().sit.set_picker(picker);
+    }
+
+    /// The environment the terminal that runs `mr-sitting` is started from: tests
+    /// give a snapshot; the app keeps the process's.
+    pub fn set_env(&self, env: EnvSnapshot) {
+        self.ctl.borrow_mut().sit.set_env(env);
+    }
+
+    /// W2-V-07 for a Receive read of `card`: the warnings of the open file's saved minted
+    /// items that hold the same card (§W2-10 "Receive"). Display only.
+    pub fn receive_warnings(&self, card: &[String]) -> Vec<String> {
+        self.ctl
+            .try_borrow()
+            .map_or_else(|_| Vec::new(), |c| c.save.receive_warnings(card))
+    }
+
+    /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
+    /// section, which set the draft up the way a holder would through steps 1 to 4.
+    pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {
+        let r = f(&mut self.ctl.borrow_mut().model);
+        refresh(app, &self.ctl);
+        r
     }
 
     /// The route changed: the header's save line reads the new screen's work.
@@ -162,6 +196,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         seats: seats.clone(),
         seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
+        sit: sitting::SittingUi::new(),
     }));
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
@@ -174,6 +209,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_axis_below(create::menu::AXIS_BELOW.into());
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
+    sitting::wire(app, &ctl);
     save_load::wire(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -466,6 +502,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             while let Ok(done) = ctl.path_rx.try_recv() {
                 ctl.model.finish_path_call(done);
                 ctl.paths_running = ctl.paths_running.saturating_sub(1);
+            }
+            while let Ok(done) = ctl.sit.anchor_rx.try_recv() {
+                ctl.model.finish_anchor_call(done);
+                ctl.sit.anchor_running = false;
             }
         }
         redraw(&w, &c);
@@ -1309,6 +1349,31 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_brought_letter(move |k, l| {
+        act(&w, &c, |m| {
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| m.build_seeds().get(k).copied());
+            if let Some(s) = seed {
+                m.set_brought_letter(s, l.chars().next());
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_seed_make(move |k, m| {
+        act(&w, &c, |model| {
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| model.build_seeds().get(k).copied());
+            let make = usize::try_from(m)
+                .ok()
+                .and_then(|m| create::menu::seeds::Make::RADIOS.get(m).copied());
+            if let (Some(s), Some(make)) = (seed, make) {
+                model.set_seed_make(s, make);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
@@ -1666,6 +1731,8 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                     .and_then(|b| b.record_remedy.clone())
                     .unwrap_or_default()
                     .into(),
+                key_readonly: block.is_some_and(|b| b.key_readonly),
+                key_hint: block.and_then(|b| b.key_hint).unwrap_or_default().into(),
             }
         })
         .collect()
@@ -1682,31 +1749,83 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
     model
         .build_seeds()
         .into_iter()
-        .map(|s| CrSeedBlock {
-            title: model.seed_title(s).into(),
-            choices: ModelRc::new(VecModel::from(
-                create::menu::seeds::LETTERS
-                    .into_iter()
-                    .map(|l| {
-                        let why = model.seed_letter_refusal(s, l);
-                        CrSeedChoice {
-                            letter: l.to_string().into(),
-                            label: l.to_string().into(),
+        .map(|s| {
+            let brought = model.brought_letter(s);
+            CrSeedBlock {
+                title: model.seed_title(s).into(),
+                choices: ModelRc::new(VecModel::from(
+                    create::menu::seeds::LETTERS
+                        .into_iter()
+                        .map(|l| {
+                            let why = model.seed_letter_refusal(s, l);
+                            CrSeedChoice {
+                                letter: l.to_string().into(),
+                                label: l.to_string().into(),
+                                spoken: SharedString::new(),
+                                chosen: model.seed_letter(s) == Some(l),
+                                enabled: why.is_none(),
+                                reason: why.unwrap_or_default().into(),
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                help: help.into(),
+                words_title: model
+                    .seed_words(s)
+                    .map_or(String::new(), |w| w.title)
+                    .into(),
+                words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
+                words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
+                makes: ModelRc::new(VecModel::from(
+                    model
+                        .seed_make_choices(s)
+                        .into_iter()
+                        .map(|c| CrSeedChoice {
+                            letter: SharedString::new(),
+                            label: c.label.into(),
                             spoken: SharedString::new(),
-                            chosen: model.seed_letter(s) == Some(l),
-                            enabled: why.is_none(),
-                            reason: why.unwrap_or_default().into(),
-                        }
-                    })
-                    .collect::<Vec<_>>(),
-            )),
-            help: help.into(),
-            words_title: model
-                .seed_words(s)
-                .map_or(String::new(), |w| w.title)
-                .into(),
-            words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
-            words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
+                            chosen: c.chosen,
+                            enabled: true,
+                            reason: SharedString::new(),
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                warning: model.seed_warning(s).unwrap_or_default().into(),
+                show_pills: model.seed_pills_shown(s),
+                letter_line: model.seed_letter_text(s).unwrap_or_default().into(),
+                show_brought: brought.is_some(),
+                brought_label: brought.as_ref().map_or("", |q| q.label).into(),
+                brought_hint: brought.as_ref().map_or("", |q| q.hint).into(),
+                brought: ModelRc::new(VecModel::from(
+                    brought
+                        .as_ref()
+                        .map(|q| {
+                            q.choices
+                                .iter()
+                                .map(|c| CrSeedChoice {
+                                    letter: c.letter.map(String::from).unwrap_or_default().into(),
+                                    label: c.label.clone().into(),
+                                    spoken: SharedString::new(),
+                                    chosen: c.chosen,
+                                    enabled: c.refusal.is_none(),
+                                    reason: c.refusal.clone().unwrap_or_default().into(),
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default(),
+                )),
+                brought_warning: brought
+                    .as_ref()
+                    .and_then(|q| q.warning.clone())
+                    .unwrap_or_default()
+                    .into(),
+                brought_record_warning: brought
+                    .as_ref()
+                    .and_then(|q| q.record_warning.clone())
+                    .unwrap_or_default()
+                    .into(),
+                letter_notice: model.seed_letter_notice(s).unwrap_or_default().into(),
+            }
         })
         .collect()
 }
@@ -1778,7 +1897,9 @@ fn draw(app: &AppWindow, c: &Shared) {
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
+    let sit = &ctl.sit;
     ctl.node.with_ref(|node: &Node| {
+        sitting::draw(&b, m, node, sit);
         let rail: Vec<CrRail> = m
             .rail()
             .into_iter()
@@ -1888,6 +2009,28 @@ fn draw(app: &AppWindow, c: &Shared) {
             v.push(e.closing.to_owned());
             v
         })));
+        {
+            use create::menu::seedpage::heading as h;
+            b.set_h_letters(h::LETTERS.into());
+            b.set_h_seeds(h::SEEDS.into());
+            b.set_h_make(h::MAKE.into());
+            b.set_h_root(h::ROOT.into());
+            b.set_h_plates(h::PLATES.into());
+            b.set_h_sitting(h::SITTING.into());
+            b.set_h_keys(h::KEYS.into());
+            let shown = b.get_s5_headings();
+            let has = |x: &str| shown.iter().any(|y| y.as_str() == x);
+            b.set_show_make(has(h::MAKE));
+            b.set_show_root(has(h::ROOT));
+            b.set_show_plates(has(h::PLATES));
+            b.set_show_sitting(has(h::SITTING));
+            let root = m.root_section();
+            b.set_root_line(root.as_ref().map_or("", |r| r.line.as_str()).into());
+            b.set_root_hint(root.as_ref().map_or("", |r| r.hint.as_str()).into());
+            let plates = m.plates_section();
+            b.set_plates_line(plates.as_ref().map_or("", |r| r.line.as_str()).into());
+            b.set_plates_hint(plates.as_ref().map_or("", |r| r.hint.as_str()).into());
+        }
         let make = m.make_section();
         b.set_make_lead(make.as_ref().map_or("", |s| s.lead).into());
         b.set_make_program(make.as_ref().map_or_else(

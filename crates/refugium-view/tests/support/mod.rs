@@ -141,3 +141,13 @@ pub fn address_restore_set_index0() -> AddressRequest {
         ..Default::default()
     }
 }
+
+/// W2-26 (class rule): make every seed of the Build my own model on the record
+/// route (W2-S-00, "Made elsewhere"), so a test that types key records keeps
+/// doing so; call it after the people and paths are in place.
+#[allow(dead_code)]
+pub fn records_everywhere(m: &mut refugium_view::create::CreateModel) {
+    for s in m.build_seeds() {
+        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
+    }
+}

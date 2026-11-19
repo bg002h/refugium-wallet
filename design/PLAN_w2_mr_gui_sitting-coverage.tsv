@@ -44,357 +44,387 @@
 97	W2-2	when a Co-signer seed is on "Grown from root 1", the line W2-S-04 (warning role) under the radios	w2_cosigner_grown_warns
 98	W2-2	Mint is not blocked; the request then sets `accept_grown_cosigner`	w2_cosigner_grown_warns
 101	W2-2	a grown seed's pill A is disabled, its reason W2-S-05	w2_grown_letter_a_disabled
-103	W2-2	a brought seed shows no pills; in their place the line W2-S-06.	w2_brought_no_pills
-103	W2-2	The model keeps a provisional letter for it (the first free one, S5-4's default rule)	w2p_brought_provisional
-105	W2-2	it is never written to I1 (§W2-5)	w2_brought_no_pills
-106	W2-2	and is replaced by the read letter (§W2-7)	w2_brought_letter_read,w2p_brought_provisional
-107	W2-2	a seed with no letter starts on the first letter from B that no other seed has	w2_letter_defaults_from_b
-109	W2-2	A drawn seed may still pick A; the sitting then prints ST-PLAN-W1 (W1's warning).	w2_grown_letter_a_disabled,NOT:mr W1 lane (ST-PLAN-W1 is printed by mr-sitting)
-111	W2-2	"Show letter <L>'s 128 words", unchanged, for a drawn, grown or record seed;	w2p_show_words
-112	W2-2	none for a brought seed.	w2p_show_words
-116	W2-3	Shown iff at least one seed is "Grown from root 1".	w2_root_section,w2_no_root_when_none_grown
-116	W2-3	There is at most one root, root 1, and it is the Creator's (STOP-2).	w2_root_section
-119	W2-3	W2-R-01: the root's line, with the letters its grown seeds take;	w2_root_section
-120	W2-3	W2-R-02: what the root plate is, once.	w2p_root_texts
-122	W2-3	In I1 the root block is `root 1`, `letters` = the grown seeds' letters ascending, comma separated	w2_root_section
-124	W2-3	`person` = the Creator's I1 name (§W2-5), `role creator`.	w2_root_section
-125	W2-3	A seed that leaves "Grown from root 1" leaves the mask; when none is left the section and the `root` block go.	w2p_root_mask_shrinks
-130	W2-4	One line, W2-PC-01, recomputed on every change	w2_plate_count
-131	W2-4	one per root; one per drawn seed	w2_plate_count
-131	W2-4	one per grown seed whose I1 `role` is not `creator`	w2_plate_count
-133	W2-4	one per brought seed "if its holder wants one" (W1 ST-PL-12 asks in the session; counted as "up to")	w2_plate_count
-134	W2-4	the phone wallet seed's plate when phase B's plate tick is on.	w2_plate_count,L12
-135	W2-4	Then W2-PC-02 for the public plates and the optional label plate	w2p_plate_hint
-136	W2-4	step 6 shows it as today's "Plates to engrave: <total>", S6-1 item 2	NOT:unchanged from S6-1 item 2 (its existing tests stay green)
-141	W2-5	mr-gui writes I1 exactly in W1's grammar	w2_plan_bytes
-142	W2-5	with `mr_codec::sitting::plan::write` (W1 build item 1), never by hand, so it parses what `mr-sitting` parses.	w2_plan_bytes
-147	W2-5	`signet` (Create is signet only, K7)	w2_plan_bytes
-148	W2-5	the first 8 lowercase hex digits of SHA-256 of the plan's bytes written with `plan-id 00000000`	w2_plan_bytes
-150	W2-5	one per sitting seed (record seeds are not in I1) in S5-3's order	w2_plan_bytes,w2p_plan_absent_holders
-150	W2-5	`key <L>` (drawn, grown) or `key ?` (brought)	w2_plan_bytes,w2_brought_no_pills
-150	W2-5	one `seat @<j> <path>` per seat the seed fills, ascending `j`	w2_plan_bytes
-151	W2-5	phase B only (§W2-12)	w2_hot_plan_block
-153	W2-5	`person` is the person's create role token	w2_plan_person_tokens
-154	W2-5	never the step-2 name, which stays in the encrypted file	w2_plan_person_tokens
-155	W2-5	The emergency key's `person` is `<token>-emergency`	w2_plan_person_tokens
-156	W2-5	A grown emergency key is asked its own passphrase in the sitting	NOT:mr W1 lane (w2-build-16-w1-st-pp-05)
-158	W2-5	`role` is `creator` for the Creator's seed and the emergency key, `cosigner` for a Co-signer seed, `heir` for an Heir seed.	w2_plan_bytes,w2_plan_person_tokens
-160	W2-5	An Executor holds no seed and is not in I1.	w2p_plan_absent_holders
-163	W2-5	when there is none (the node is not Synced, or step 3's call since they last changed has not come back), the same call with mr's signet anchor in place of the tip (K28: height 0, time 1598918400)	w2_export_refusals,L15
-165	W2-5	made by mr-gui for Export and for §W2-9 "Current", kept apart from step 3's result and shown nowhere (step 3's path line still waits for a Synced node)	w2_export_refusals,L16
-170	W2-5	Seat `@j`'s path is `seats::seat_path(line, j)` (K11) with every `'` replaced by `h`	w2_plan_bytes
-171	W2-5	mr-gui never computes a seat path itself	w2_plan_bytes
-174	W2-5	the Export button stays enabled; pressing it shows the first that applies, in this order, and writes nothing	w2_export_refusals,L1
-177	W2-5	mr gives no seat paths (a code 1 or 2 result, `PathLine::Other`, K10): W2-X-01, followed by that result's lead lines	w2_export_refusals,L1
-178	W2-5	with step 3's gate off (S4-9: no call is made), the gate's reason in their place	w2_export_refusals,L1
-179	W2-5	a seed with no letter, impossible by S5-4's defaults, or a person with no role, impossible by S4-3's gate	w2p_export_refusal_missing
-182	W2-5	the sitting folder cannot be written: W2-X-03.	w2_export_refusals
-184	W2-5	With no folder chosen yet, Export checks refusals 1 and 2 first, then opens the folder picker; cancelling it exports nothing.	w2_export_refusals,L1
-185	W2-5	A plan with no seed cannot occur (step 3's gate needs a path, S4-6).	NOT:impossible by step 3's gate (S4-6)
-187	W2-5	Export does not wait for a Synced node.	w2_export_refusals,L15
-188	W2-5	While the node is not Synced and no card is minted, "The sitting" shows W2-X-05 (warning role) under W2-SI-01	w2_export_refusals,w2p_unsynced_warning_scope
-190	W2-5	it asks nothing, and Export proceeds as with a Synced node.	w2_export_refusals,L15
-194	W2-6	shows, before any export, W2-SI-01 and two buttons:	w2p_sitting_section
-196	W2-6	(the OS folder picker; default: the last folder chosen, kept in the draft)	w2p_folder_kept
-196	W2-6	**"Choose the sitting folder…"** (the OS folder picker	w2p_sitting_section,w2p_folder_kept
-197	W2-6	the USB drive the plan and hand-back move on (note I5) or any folder on a Linux machine that runs `mr-sitting` itself.	w2p_folder_kept
-199	W2-6	**"Export the plan and start the sitting"** (primary).	w2p_sitting_section
-201	W2-6	(create-new; an existing file of that name: the next export time is taken, so the name differs)	NOT:build review (w2-m-export-next-time)
-202	W2-6	keeps the plan's bytes, its SHA-256 and the folder it was written to (`exported_to`) in the draft (§W2-15).	w2_draft_schema2,w2p_folder_kept
-204	W2-6	the **plan path** `<exported_to>/refugium-plan-<plan-id>.txt`, the **hand-back path**	w2_spawn_argv,w2_export_twice
-207	W2-6	**closing-in path** `<exported_to>/refugium-closing-in-<plan-id>.txt` and the **closing-out path**	w2_spawn_argv,w2_closing_files
-208	W2-6	A folder chosen after an export is used by the next export only.	w2p_folder_kept
-211	W2-6	Export writes nothing, keeps the plan-id, and only starts the sitting again	w2_export_twice
-213	W2-6	which "Read the hand-back" then reads.	w2_export_twice,NOT:build review (w2-m-export-again-handback-written)
-216	W2-6	the search path is mr-gui's own `PATH` with every empty or relative entry removed (none left: neither program is found)	w2_spawn_argv,w2_spawn_fallback,L2
-217	W2-6	mr-gui resolves each name on it once (the first executable regular file, as `execvp` finds it)	w2_spawn_argv,L3
-218	W2-6	spawns, with no shell of its own, argv	w2_spawn_argv
-220	W2-6	followed, for a plan with a `hot` block, by `--closing-in <closing-in path> --closing-out <closing-out path>`	w2_spawn_argv,w2_not_linux_text
-222	W2-6	`verify` takes neither, §W2-10	w2_check_plate_spawns
-222	W2-6	an unset one is passed as the empty argument, and `mr-sitting` then gets no such key	w2_spawn_argv
-223	W2-6	The terminal's environment is emptied but for `PATH` (the search path), `HOME`, `LANG`, `XDG_RUNTIME_DIR`, `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY`	w2_spawn_argv
-225	W2-6	`mr-sitting` runs with exactly `PATH` (the search path), `TERM`, and `LANG` and `XDG_RUNTIME_DIR` when mr-gui has them	w2_spawn_argv
-228	W2-6	No `DBUS_SESSION_BUS_ADDRESS`, input-method or loader variable is passed.	w2_spawn_argv
-228	W2-6	The values and paths reach the shell as positional arguments, never inside the script text	w2_spawn_argv
-230	W2-6	A terminal that hands its window to an already running server gives the shell that server's environment, which mr-gui cannot empty.	NOT:stated limit; W3 (w2-real-terminal-e)
-231	W2-6	`env` finds `mr-sitting` on the search path mr-gui searched	w2_spawn_argv
-232	W2-6	`env` gets the name, not a path	w2_spawn_argv
-233	W2-6	The shell does not `exec`.	w2_spawn_holds
-233	W2-6	the window prints W2-SI-06, `Press Enter to close this window.`, and waits for Enter, unless the subcommand was `sit` and it exited 0.	w2_spawn_holds
-235	W2-6	The shell exits with `mr-sitting`'s status.	w2_spawn_holds
-237	W2-6	The rows stub the terminal; that the stick's terminal passes `-e`'s words to `execvp` is checked by W3's image	NOT:W3 (w2-real-terminal-e)
-239	W2-6	mr-gui then watches the terminal process for 2 seconds	w2_spawn_early_exit,w2_spawn_argv
-241	W2-6	if it has ended by then with a non-zero status: W2-SI-03	w2_spawn_early_exit
-243	W2-6	otherwise: W2-SI-02, with the same command and the "Copy the command" button	w2_spawn_argv,w2p_copy_command
-243	W2-6	and mr-gui waits no longer (the session can take an hour).	w2_spawn_argv
-246	W2-6	A spawn error shows W2-SI-03.	w2_spawn_early_exit,L4
-247	W2-6	**Linux, `mr-sitting` found and `x-terminal-emulator` not found:** W2-SI-04 with the command to run	w2_spawn_fallback
-248	W2-6	(absolute paths, each in single quotes, a `'` inside written `'\''`	w2p_command_quote
-250	W2-6	and a "Copy the command" button (public text only).	w2p_copy_command
-252	W2-6	**Linux, `mr-sitting` not found** (whether or not `x-terminal-emulator` is): W2-SI-08 and W2-SI-05's command	w2_spawn_fallback
-253	W2-6	No W2-SI-04: a `mr-sitting` command run on this computer would fail as printed (command not found).	w2_spawn_fallback
-255	W2-6	**Not Linux:** W2-SI-05	w2_not_linux_text
-257	W2-6	(run in the folder; the `./` gives the hand-back a folder that exists, W1 ST-START-04	w2_not_linux_text
-262	W2-6	A later export after a change (§W2-9) writes a new plan with a new plan-id	w2_export_twice
-262	W2-6	the earlier plan and hand-back files are left where they are	L14
-267	W2-7	shows **"Read the hand-back"** (primary) and **"Read a hand-back from another file…"**	w2_handback_reads,w2p_read_other_file
-269	W2-7	Reading never happens on its own.	w2p_handback_not_automatic
-269	W2-7	mr-gui reads the file once, `mr_codec::sitting::handback::parse` (K21)	w2_handback_reads
-273	W2-7	the file cannot be read: W2-HB-01 (a missing file at the default path names the sitting as not finished);	w2_handback_refusals
-275	W2-7	it does not parse: W2-HB-02 with W1's `FileError` line and reason (K22);	w2_handback_refusals
-276	W2-7	its `plan-id`, `plan-sha256` or `network` is not the exported plan's	w2_handback_refusals
-278	W2-7	it does not answer the plan (impossible from a `mr-sitting` that read this plan; a hand-edited file): W2-HB-04	w2_handback_refusals,L5
-281	W2-7	a key whose `record` seats or paths differ from the plan's `seat` lines	L5
-282	W2-7	a `hot` block when the plan has none (phase B: §W2-12 for the reverse)	L5,w2_hot_missing
-285	W2-7	On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05	w2_handback_reads,w2_draft_schema2
-287	W2-7	each brought seed's letter becomes the key's read letter	w2_brought_letter_read
-288	W2-7	every other seed's pill for it stays disabled with S5-4's reason	w2_brought_letter_record_clash
-290	W2-7	until a hand-back with other bytes is read	w2_brought_letter_record_clash
-292	W2-7	a record seed whose letter equals a read letter loses its letter and its seats' typed records	w2_brought_letter_record_clash
-293	W2-7	and W2-HB-07 shows under W2-HB-05	w2_brought_letter_record_clash
-297	W2-7	With no `hot` block the plan is unchanged and the hand-back stays current	w2_brought_letter_record_clash
-298	W2-7	with one, `hot-taken` changes, so the plan goes stale (§W2-9) and a new sitting is needed	w2_brought_letter_record_clash
-300	W2-7	each sitting seed's seat key field is filled from its key block's `record` line for that seat	w2_handback_reads
-301	W2-7	becomes read-only;	w2_handback_reads
-302	W2-7	`networked yes`: W2-HB-W1 (warning role) under W2-HB-05;	w2_networked_warns
-303	W2-7	every key or root block with `verified no`: its warning (§W2-10).	w2_verified_no_warning
-307	W2-8	A sitting seed's seat: its key field is read-only and shows the hand-back's record under W2-K-01	w2_handback_reads
-308	W2-8	before a hand-back is read the hint W2-K-02 and no record command	w2p_sitting_seat_before_handback
-309	W2-8	A record seed's seat: today's key field and record command (S5-7).	w2p_sitting_seat_before_handback,existing:s5_record_command
-310	W2-8	The "other cards" tick and its rules stay (S4-7 item 3).	NOT:unchanged from S4-7 item 3 (its existing tests stay green)
-314	W2-9	today's gate (every key field holds a record), where a sitting seed's key fields hold a record iff a hand-back is read and is current	w2_stale_on_change,w2_mint_records_only
-315	W2-9	Its reason when a sitting seed has no current hand-back: W2-M-01, before today's reasons.	w2p_mint_gate_reason,w2_stale_on_change
-322	W2-9	a sitting seed's seat the hand-back's `record` line verbatim	w2_mint_request
-323	W2-9	the letters per seat, the brought seeds' read letters included	w2_mint_request,w2_brought_letter_read
-324	W2-9	S5-3's values with the read letters	w2_mint_request,w2_brought_letter_read
-325	W2-9	a file under the OS temporary directory holding the hand-back's bytes, written and removed as the shapes file is (K13)	w2_mint_request
-326	W2-9	true iff `root_record` is set	w2_mint_request,L7
-327	W2-9	true iff a Co-signer seed is grown	w2_cosigner_grown_warns,L7
-330	W2-9	a write failure ends Mint as S4-9's shapes-file refusal does, with W2-M-02.	w2p_mint_temp_write_failure
-333	W2-9	The hand-back is current iff the plan mr-gui would export now, written with the exported plan's `plan-id`, equals the exported plan's bytes.	w2_stale_on_change
-334	W2-9	Any change that alters it (a person, a role, a path that changes seats, a seed's way of being made, a drawn or grown seed's letter, phase B's choices) makes the plan and hand-back stale	w2_stale_on_change
-336	W2-9	the key fields empty, W2-HB-06 shows in "The sitting" and in the cleared-keys notice's place	w2_stale_on_change
-338	W2-9	A change that keeps the plan's bytes (a name, a lock value, an heir card mode) keeps the hand-back.	w2_stale_on_change,L6
-339	W2-9	A minted card is cleared by any change at steps 1 to 4, as today.	L6
-347	W2-9	the hand-back counts as not current but W2-HB-06 is not shown: the key fields are empty and Mint is disabled with S4's path wait line as its reason.	w2_stale_on_change,L16
-349	W2-9	When that result arrives the verdict is recomputed at once	w2_stale_on_change,L16
-355	W2-10	gives one **warning** per plate, not per key	w2_verified_no_warning
-356	W2-10	a root's covers the root and its grown keys (W1 §5), a key's its key, the phone wallet's `hot`	w2_verified_no_warning
-357	W2-10	Shown at step 4 (under W2-HB-05), at step 5 (above Mint, not blocking	w2_verified_no_warning
-358	W2-10	at step 6, and in Receive (below)	w2_verified_no_warning,w2_receive_warns
-358	W2-10	root 1 `KEEP; DO NOT LOAD`; key `<L>` `SEED <L>` (a brought key: its read letter)	w2_verified_no_warning,w2_receive_warns
-359	W2-10	the phone wallet seed `HOT SEED <C>`, where `<C>` is the child's own letter	w2_verified_no_warning,w2_hot_request
-361	W2-10	a root `root 1, key <L>, …` (its grown keys, ascending); a key `key <L>`	w2_verified_no_warning
-364	W2-10	spawns `mr-sitting verify --plan <plan path> --hand-back <hand-back path> --root 1 | --key <L> | --hot`	w2_check_plate_spawns
-365	W2-10	each of those two files that is absent is written with the draft's plan or hand-back bytes, create-new, so a hand-back read from another file is checked as read	w2_check_plate_other_file
-367	W2-10	a file there with other bytes, or a failed write: W2-X-04, nothing spawned	w2_check_plate_other_file
-370	W2-10	after the watch it shows W2-SI-07, with the same command and button, in place of W2-SI-02	w2_check_plate_spawns
-372	W2-10	`verify` never gets `--closing-in` or `--closing-out`, also for a plan with a `hot` block	w2_check_plate_spawns
-374	W2-10	the typed text, spaces removed and ASCII upper-cased, is accepted iff it equals `XXXX-XXXX` or `XXXXXXXX`	w2_verify_code,L8
-377	W2-10	Accepted: the plate's state becomes "checked (code)", the warning goes, W2-V-02.	w2_verify_code
-378	W2-10	Otherwise W2-V-03; the state stays.	w2_verify_code
-379	W2-10	the holder types W2-V-04's sentence exactly (match rule: trim; runs of spaces as one; ASCII case folded, as W1 §3.4)	w2_holder_word
-381	W2-10	Accepted: the plate's state becomes "checked by its holder's word" (distinct from "checked (code)", W-walk-20), the warning goes, W2-V-05.	w2_holder_word
-382	W2-10	Otherwise W2-V-06.	w2_holder_word
-382	W2-10	A failed check is not this (W-walk-21: the acknowledgement is for a passed kit check only); W2-V-04 says so.	w2_holder_word,w2_texts_unique
-385	W2-10	The states are kept in the draft and the saved minted item (§W2-15)	w2_verify_code,w2_draft_schema2
-386	W2-10	reading a hand-back whose bytes differ from the kept one clears every state	w2_verify_code,L8
-387	W2-10	I2 is never edited	w2_check_plate_other_file
-390	W2-10	a Receive read whose card's set id equals that of a saved minted Create item of the same file with a plate still `verified no` shows W2-V-07 (warning role) above the address, per such plate	w2_receive_warns,L10
-392	W2-10	W2-C-01 while that item's card was minted with a phone wallet and no closing result is kept, and W2-C-06 when the kept result is `fail`	w2_receive_warns
-395	W2-10	Funding is not blocked.	w2_receive_warns
-399	W2-11	After Mint gives a card and the hand-back has a `root` block, step 5 shows W2-L-01 with the action	w2_label_offer,L9
-400	W2-11	and keeps it there and on step 6 while the item is open and after it is reopened	w2_label_offer
-403	W2-11	shows T24's warning (mr's text, K14) with "Add the label plate" and "Cancel"	w2_label_offer,L9
-404	W2-11	runs the request again, built from the draft as Mint built it but at the first Mint's tip and clock	w2_label_offer
-406	W2-11	with `root_label_set_id` true;	w2_label_offer
-407	W2-11	requires the same set id and byte-equal card strings (AW 3); a difference: W2-L-02, the first card stays, nothing else changes;	w2_label_offer,L9
-409	W2-11	otherwise the second run's kits replace the first's at step 6, and W2-L-03 shows.	w2_label_offer
-411	W2-11	W2-PC-02 counts it as "one more, optional".	w2p_plate_hint
-416	W2-12	W2-H-01, radios "No" (default) and "Yes".	w2_hot_plan_block,w2p_hot_default_no
-419	W2-12	a select of the persons who hold a sitting seed (drawn, grown or brought) that no Heir role lists (the Creator; each Co-signer)	w2_hot_offer_list
-421	W2-12	With no such person the "Phone wallet" section is not shown and the plan has no `hot` block.	w2_hot_offer_list
-423	W2-12	a select of that person's sitting seeds (the Creator's seed, their emergency key; a Co-signer's seed). Default: the first.	w2_hot_offer_list,w2_hot_emergency_parent
-424	W2-12	A record seed is not offered	w2_hot_offer_list
-426	W2-12	24 (default, UI §4.6.4 Q10) or 12.	w2p_hot_words,L11
-427	W2-12	A brought parent has none: its holder brings the phone wallet seed (W2-H-08).	w2_hot_brought_plan_block
-428	W2-12	a tick, on by default (STOP-7), I1 `hot-plate`, with W2-H-06 beside it	w2_hot_plan_block,L11
-430	W2-12	W2-H-02 (W-walk-3's path line and "more later, in another sitting, on a new card", naming the parent). For a brought parent, W2-H-08 in its place.	w2_hot_plan_block,w2_hot_brought_plan_block
-433	W2-12	`hot <L> <len>` for a parent drawn or grown in the sitting (its letter; the Words answer), or `hot ?` for a brought parent	w2_hot_plan_block,w2_hot_brought_plan_block
-434	W2-12	`hot-holder` = the parent key's I1 `person`	w2_hot_plan_block,w2_hot_emergency_parent
-436	W2-12	no `hot-seat` (Build my own makes no hot seat	w2_hot_plan_block
-436	W2-12	`hot-floor none` for `hot <L>`	w2_hot_plan_block,w2_hot_emergency_parent
-438	W2-12	no floor line for `hot ?`	w2_hot_brought_plan_block
-439	W2-12	`hot-taken` = the letter of every seed of the card	w2_hot_plan_block,w2_hot_brought_plan_block,w2_hot_emergency_parent
-441	W2-12	`hot-plate yes|no`; the four `hot-path` lines	w2_hot_plan_block,L11
-444	W2-12	for `hot ?` it is the holder's own word, given in the sitting	NOT:mr W1 lane (ST-HOT-09)
-446	W2-12	mr-gui never makes that declaration itself.	w2_hot_brought_plan_block
-446	W2-12	Floor 15 cannot occur	NOT:unreachable (no input names a floor)
-449	W2-12	(Q2 ruling; supersedes B42)	w2_hot_brought_plan_block,w2_hot_brought_request
-450	W2-12	`mr-sitting` first asks the holder whether that seed made a phone wallet for another card before (ST-HOT-09	NOT:mr W1 lane (w2-build-18-3-w1-hot-brought-path)
-455	W2-12	The child gets no passphrase (B51).	w2_hot_brought_request
-465	W2-12	`<L>:<len>` from I2's `hot <L> <len> …` (the length used; ST-HOT-02 may have changed it)	w2_hot_request,L13
-466	W2-12	one value `<L>/<len>/<i>=<word 1>` from I2's `hot` line	w2_hot_request
-467	W2-12	I2's `hot-key` values, in order	w2_hot_request
-468	W2-12	I2's `hot-parent-passphrase`	w2_hot_request
-469	W2-12	key `<L>`'s `fingerprint` in I2 (note §2.12)	w2_hot_request
-470	W2-12	one value `<L>` (for `hot ?`, I2 has a `hot` block only after the holder's `n` at ST-HOT-09)	w2_hot_request,w2_hot_brought_request
-471	W2-12	the holder's role value whose letters include `<L>` gains `,hot`	w2_hot_request,w2_hot_emergency_parent
-473	W2-12	**No `hot` block in I2** (ST-HOT-03; the plan had one): the hand-back is kept (its cold keys are complete) and W2-H-03 shows (W2-H-07 for `hot ?`)	w2_hot_missing
-474	W2-12	Mint then sets no `hot_*` field and no `first_hot_child`; the phone wallet answers stay as they are and the plan stays current	w2_hot_missing
-476	W2-12	W2-H-05 shows in place of W2-H-03 or W2-H-07.	w2_hot_missing
-479	W2-12	step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path	w2_closing_files
-481	W2-12	`network`, that plan's `plan-id` and `plan-sha256`, and the `arg` lines	w2_closing_files
-484	W2-12	none or more than one such span: Mint's card stands, no I8 is written, W2-C-01 stays and W2-C-08 shows in place of W2-C-02, with no action	w2_closing_files
-486	W2-12	the two words `"KEY_1"` `"KEY_2"` together by the records of the parent key's seats	w2_closing_files,w2_hot_mint_real,w2_hot_emergency_parent
-490	W2-12	`"SEEDS_YOU_HOLD"` kept as the one word `SEEDS_YOU_HOLD` after `--seeds`	w2_closing_files
-490	W2-12	Then W2-C-02 (type `ready` in the sitting).	w2_closing_files
-491	W2-12	A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01 stays) with the action **"Write the closing file again"**	w2_closing_files
-493	W2-12	**"Read the closing result"** reads the closing-out path (§W2-6; W1 §7.2) with the same text rules	w2_closing_files
-495	W2-12	`result pass` W2-C-05; `result fail` W2-C-06 (make no deposit).	w2_closing_files
-496	W2-12	The result is kept in the draft; while none is read, W2-C-01 stays on steps 5 and 6.	w2_closing_files,w2p_hot_draft_keys
-497	W2-12	If the holder typed `later` in the session (ST-CL-02), W2-C-01 stays	NOT:nothing to run (W1's fallback is the checklist command)
-502	W2-13	After W2-C-05, step 5 shows W2-W-01 with two radios	w2_spend_or_watch
-503	W2-13	"Spend from this computer" is shown disabled with reason W2-W-02	w2_spend_or_watch
-505	W2-13	"Watch only": mr-gui keeps I2's `hot-key` records (public) in the item	w2_spend_or_watch
-505	W2-13	shows the four first addresses Mint printed for the phone wallet	w2_spend_or_watch
-507	W2-13	one per account, in the order BIP 86, 84, 49, 44, each `BIP <n>: <its first address>`, and W2-W-06	w2_spend_or_watch
-508	W2-13	An account: W2-W-04 with `<account>` = `BIP <n>`, and the choice and that account are kept	w2_spend_or_watch,w2p_hot_draft_keys
-509	W2-13	W2-W-06: W2-W-05; the question stays.	w2_spend_or_watch
-510	W2-13	Watching the phone wallet's balance from the node is not in W2	NOT:phase hot wallet (w2-hot-watch-balance)
-517	W2-14	`crates/mr-gui/src/sitting/` (`mod.rs`, `dir.rs`, `files.rs`, `root.rs`, `screen.rs`, `texts.rs`; K2) and `crates/mr-gui/ui/sitting.slint`;	w2_sitting_deleted
-519	W2-14	`pub mod sitting;` in `crates/mr-gui/src/lib.rs` (K17);	w2_sitting_deleted
-520	W2-14	the `[features] sitting = []` table entry in `crates/mr-gui/Cargo.toml`	w2_sitting_deleted
-522	W2-14	the `#[cfg(feature = "sitting")]` branch in `crates/mr-gui/src/child.rs` (K19) and the `CARGO_FEATURE_SITTING` entry choice in `crates/mr-gui/build.rs` (K23)	w2_sitting_deleted
-525	W2-14	tests `crates/mr-gui/tests/sitting_build.rs`, `sitting_root.rs`, `sitting_screen.rs`;	w2_sitting_deleted
-526	W2-14	`scripts/sitting-feature-check.sh` and its README row; the CI steps that run it and the `--features sitting` nextest and clippy steps	w2_sitting_deleted,GATE:phaseD-ci
-530	W2-14	`mr_codec::app::root` stays in mr (B15: "the library code stays").	NOT:mr (unchanged)
-532	W2-14	FOLLOWUPS entries closed by phase D's GREEN commit (moot: their code is gone)	GATE:phaseD-followups
-536	W2-14	S4R stays as a historical spec with a one-line superseded note (E-W2-6).	GATE:phaseD-followups
-540	W2-15	The Create draft's schema (K24, `SCHEMA` 1) becomes 2.	w2_draft_schema2
-540	W2-15	Schema 2 adds one object `sitting` (absent only in a draft loaded from schema 1	w2_draft_schema2
-546	W2-15	per seed, `"draws"`, `"grown"`, `"existing"` or `"elsewhere"` (W2-S-00)	w2_draft_schema2
-547	W2-15	the folder last chosen in the picker (string), or null	w2_draft_schema2,w2p_folder_kept
-549	W2-15	the exported plan's bytes, as a UTF-8 string, or null	w2_draft_schema2
-551	W2-15	per plate block id of the current hand-back (`root 1`, `key <L>`, `hot`): `"code"` or `"word"` (§W2-10); emptied when a hand-back with other bytes is read	w2_draft_schema2,w2_verify_code
-552	W2-15	phase B: an object with `on` (bool), `holder`	w2p_hot_draft_keys
-553	W2-15	the first Mint's `height`, `time` and shapes `now`, an object of three integers (§W2-11), or null	w2_draft_schema2,w2_label_offer
-554	W2-15	whether root 1's label plate was added	w2_draft_schema2,w2_label_offer
-556	W2-15	it loads with no `sitting` and every seed's `make` = `"elsewhere"` (W2-S-00), its letters and typed key records as saved; it is written back as schema 2.	w2_draft_schema2
-558	W2-15	A schema above 2 is refused as today's unknown schema is.	w2p_draft_schema_above_2
-558	W2-15	The `plan`, `handback` and closing texts are public (note I1, I2); the save file is encrypted as today.	w2_draft_schema2
-560	W2-15	The D-5 class table of SPEC_gui_save_load_v0 gains the rows (E-W2-5).	GATE:errata-applied
-585	W2-17	W2-P-01 | body |	w2p_page_texts,w2_texts_unique
-586	W2-17	W2-P-02 | body |	w2p_page_texts,w2_texts_unique
-587	W2-17	W2-S-00 | radio |	w2p_make_radios,w2_texts_unique
-588	W2-17	W2-S-01 | radio |	w2p_make_radios,w2_texts_unique
-589	W2-17	W2-S-02 | radio |	w2p_make_radios,w2_texts_unique
-590	W2-17	W2-S-03 | radio |	w2p_make_radios,w2_texts_unique
-591	W2-17	W2-S-04 | warning |	w2_cosigner_grown_warns,w2_texts_unique
-592	W2-17	W2-S-05 | description |	w2_grown_letter_a_disabled,w2_texts_unique
-593	W2-17	W2-S-06 | hint |	w2_brought_no_pills,w2_texts_unique
-594	W2-17	W2-S-07 | hint |	w2_brought_letter_read,w2_texts_unique
-595	W2-17	W2-R-01 | body |	w2_root_section,w2_texts_unique
-596	W2-17	W2-R-02 | hint |	w2p_root_texts,w2_texts_unique
-597	W2-17	W2-PC-01 | body |	w2_plate_count,w2_texts_unique
-598	W2-17	W2-PC-02 | hint |	w2p_plate_hint,w2_texts_unique
-599	W2-17	W2-X-01 | warning |	w2_export_refusals,w2_texts_unique
-600	W2-17	W2-X-02 | warning |	w2p_export_refusal_missing,w2_texts_unique
-601	W2-17	W2-X-03 | warning |	w2_export_refusals,w2_texts_unique
-602	W2-17	W2-X-04 | warning |	w2_check_plate_other_file,w2_texts_unique
-603	W2-17	W2-X-05 | warning |	w2_export_refusals,w2p_unsynced_warning_scope,w2_texts_unique
-604	W2-17	W2-SI-01 | body |	w2p_sitting_section,w2_texts_unique
-605	W2-17	W2-SI-02 | body |	w2_spawn_argv,w2_texts_unique
-606	W2-17	W2-SI-03 | warning |	w2_spawn_early_exit,w2_texts_unique
-607	W2-17	W2-SI-04 | body |	w2_spawn_fallback,w2_texts_unique
-608	W2-17	W2-SI-05 | body |	w2_not_linux_text,w2_texts_unique
-609	W2-17	W2-SI-06 | body |	w2_spawn_holds,w2_texts_unique
-610	W2-17	W2-SI-07 | body |	w2_check_plate_spawns,w2_texts_unique
-611	W2-17	W2-SI-08 | body |	w2_spawn_fallback,w2_texts_unique
-612	W2-17	W2-HB-01 | warning |	w2_handback_refusals,w2_texts_unique
-613	W2-17	W2-HB-02 | warning |	w2_handback_refusals,w2_texts_unique
-614	W2-17	W2-HB-03 | warning |	w2_handback_refusals,w2_texts_unique
-615	W2-17	W2-HB-04 | warning |	w2_handback_refusals,w2_texts_unique
-616	W2-17	W2-HB-05 | body |	w2_handback_reads,w2_texts_unique
-617	W2-17	W2-HB-06 | warning |	w2_stale_on_change,w2_texts_unique
-618	W2-17	W2-HB-W1 | warning |	w2_networked_warns,w2_texts_unique
-619	W2-17	W2-HB-07 | warning |	w2_brought_letter_record_clash,w2_texts_unique
-620	W2-17	W2-K-01 | hint |	w2_handback_reads,w2_texts_unique
-621	W2-17	W2-K-02 | hint |	w2p_sitting_seat_before_handback,w2_texts_unique
-622	W2-17	W2-M-01 | hint |	w2p_mint_gate_reason,w2_texts_unique
-623	W2-17	W2-M-02 | warning |	w2p_mint_temp_write_failure,w2_texts_unique
-624	W2-17	W2-V-01 | warning |	w2_verified_no_warning,w2_texts_unique
-625	W2-17	W2-V-02 | body |	w2_verify_code,w2_texts_unique
-626	W2-17	W2-V-03 | warning |	w2_verify_code,w2_texts_unique
-627	W2-17	W2-V-04 | body |	w2_holder_word,w2_texts_unique
-628	W2-17	W2-V-05 | body |	w2_holder_word,w2_texts_unique
-629	W2-17	W2-V-06 | warning |	w2_holder_word,w2_texts_unique
-630	W2-17	W2-V-07 | warning |	w2_receive_warns,w2_texts_unique
-631	W2-17	W2-L-01 | body |	w2_label_offer,w2_texts_unique
-632	W2-17	W2-L-02 | warning |	w2_label_offer,w2_texts_unique
-633	W2-17	W2-L-03 | body |	w2_label_offer,w2_texts_unique
-634	W2-17	W2-H-01 | body |	w2_hot_plan_block,w2_texts_unique
-635	W2-17	W2-H-02 | hint |	w2_hot_plan_block,w2_texts_unique
-636	W2-17	W2-H-03 | warning |	w2_hot_missing,w2_texts_unique
-637	W2-17	W2-H-05 | body |	w2_hot_missing,w2_texts_unique
-638	W2-17	W2-H-06 | hint |	w2_hot_plan_block,w2_hot_brought_plan_block,w2_texts_unique
-639	W2-17	W2-H-07 | warning |	w2_hot_missing,w2_texts_unique
-640	W2-17	W2-H-08 | hint |	w2_hot_brought_plan_block,w2_texts_unique
-641	W2-17	W2-C-01 | warning |	w2_closing_files,w2_receive_warns,w2_texts_unique
-642	W2-17	W2-C-02 | body |	w2_closing_files,w2_texts_unique
-643	W2-17	W2-C-03 | warning |	w2_closing_files,w2_texts_unique
-644	W2-17	W2-C-04 | warning |	w2_closing_files,w2_texts_unique
-645	W2-17	W2-C-05 | body |	w2_closing_files,w2_texts_unique
-646	W2-17	W2-C-06 | warning |	w2_closing_files,w2_receive_warns,w2_texts_unique
-647	W2-17	W2-C-07 | warning |	w2_closing_files,w2_texts_unique
-648	W2-17	W2-C-08 | warning |	w2_closing_files,w2_texts_unique
-649	W2-17	W2-W-01 | body |	w2_spend_or_watch,w2_texts_unique
-650	W2-17	W2-W-02 | description |	w2_spend_or_watch,w2_texts_unique
-651	W2-17	W2-W-03 | body |	w2_spend_or_watch,w2_texts_unique
-652	W2-17	W2-W-04 | body |	w2_spend_or_watch,w2_texts_unique
-653	W2-17	W2-W-05 | warning |	w2_spend_or_watch,w2_texts_unique
-654	W2-17	W2-W-06 | radio |	w2_spend_or_watch,w2_texts_unique
-737	W2-21	Rows run in the refugium-view model suite (`crates/refugium-view/tests/w2_sitting.rs`, new) unless the row names `mr-gui`	GATE:trace-file
-738	W2-21	Fixtures are fixed files in `crates/refugium-view/tests/fixtures/w2/` (signet; their keys are the W1 fixture hand-backs'	GATE:fixture
-798	W2-21	Its plan-id is SHA-256 of the bytes below with `plan-id 00000000`, then `1790985704`, first 8 hex digits (the gate recomputes it):	w2_plan_bytes,GATE:fixture
-868	W2-23	Each phase is its own PR.	NOT:this plan's step table (one PR per phase)
-872	W2-23	Pin: rw's mr-codec rev (K1) moves to the mr master commit holding	w2p_pin_sitting_api
-875	W2-23	Phase D: §W2-14's deletions, row `w2_sitting_deleted`.	w2_sitting_deleted
-876	W2-23	Phase D: the CI steps of §W2-14 (`.github/workflows/ci.yml`), said in the PR description.	GATE:phaseD-ci
-877	W2-23	Phase D: the FOLLOWUPS closures of §W2-14 and S4R's superseded note (E-W2-6).	GATE:phaseD-followups
-878	W2-23	Phase A: step 4's page (§W2-1 … §W2-4), the seed model's `make` and the letter rules	w2_page_parts,w2_make_defaults,w2_cosigner_grown_warns,w2_grown_letter_a_disabled,w2_letter_defaults_from_b,w2_brought_no_pills,w2_root_section,w2_no_root_when_none_grown,w2_plate_count
-882	W2-23	Phase A: I1 export (§W2-5), rows `w2_plan_bytes`, `w2_plan_person_tokens`,	w2_plan_bytes,w2_plan_person_tokens,w2_export_refusals
-884	W2-23	Phase A: the spawn (§W2-6) in mr-gui (process spawning lives in mr-gui, not the pure model;	w2_spawn_argv,w2_spawn_holds,w2_spawn_early_exit,w2_spawn_fallback,w2_not_linux_text
-887	W2-23	Phase A: I2 read (§W2-7, §W2-8), rows `w2_handback_*`	w2_handback_reads,w2_handback_refusals,w2_brought_letter_read,w2_networked_warns
-889	W2-23	Phase A: Mint (§W2-9), rows `w2_stale_on_change`, `w2_mint_request`	w2_stale_on_change,w2_mint_request,w2_mint_real,w2_mint_records_only
-891	W2-23	Phase A: `verified no` (§W2-10), rows `w2_verified_no_warning`	w2_verified_no_warning,w2_verify_code,w2_holder_word,w2_check_plate_spawns,w2_receive_warns,w2_label_offer
-894	W2-23	Phase A: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`; texts module, row `w2_texts_unique`; the tests of §W2-26.	w2_draft_schema2,w2_texts_unique
-896	W2-23	Phase B: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`.	w2_hot_plan_block,w2_hot_request,w2_hot_missing,w2_closing_files
-897	W2-23	Phase B: spend or watch (§W2-13), row `w2_spend_or_watch`.	w2_spend_or_watch
-898	W2-23	FOLLOWUPS `w2-hot-watch-balance` (open, phase "hot wallet")	NOT:phase hot wallet
-900	W2-23	`design/TRACE_w2_mr_gui_sitting.md` with §W2-21's rows	GATE:trace-file
-902	W2-23	Prerequisite W1 small-fix (mnemonic-refugium, ST-PP-05 plus one test row; STOP-5, §W2-25 E-W2-9)	NOT:mr W1 lane (w2-build-16-w1-st-pp-05)
-906	W2-23	W1 note erratum, §2.2 "Spawn environment (I6)" (STOP-8, B45), replacing that bullet	NOT:mr W1 lane (w2-build-17-w1-spawn-env-note)
-913	W2-23	W1 (mnemonic-refugium; spec errata plus the unbuilt `mr-sitting` and I1 parser; one FOLLOWUPS `owed-to-build` line each)	NOT:mr W1 lane (w2-build-18-*)
-944	W2-23	FOLLOWUPS `w2-real-terminal-e` (open, owed to W3)	NOT:W3 (w2-real-terminal-e)
-1023	W2-25	**E-W2-1 (UI D15, Q13; W1's E-UI-1, carried here).**	GATE:errata-applied
-1027	W2-25	**E-W2-2 (UI §4.6.3 item 3, Q14; W1's E-UI-2, its UI half).**	GATE:errata-applied
-1030	W2-25	**E-W2-3 (UI §8.3, Q15).**	GATE:errata-applied
-1035	W2-25	**E-W2-4 (S5-0, Q16; S5-2's closing paragraph, Q1).**	GATE:errata-applied
-1039	W2-25	**E-W2-5 (SPEC_gui_save_load_v0, D-5 class table).**	GATE:errata-applied
-1041	W2-25	**E-W2-6 (S4R).**	GATE:errata-applied,GATE:phaseD-followups
-1044	W2-25	**E-W2-7 (S5-4 "Defaults", Q4).**	GATE:errata-applied
-1047	W2-25	**E-W2-8 (UI §4.6.4 "Making it", Q22).**	GATE:errata-applied
-1050	W2-25	**E-W2-9 (B51; W1 ST-PP-05; STOP-5).**	NOT:mr W1 lane (w2-build-16-w1-st-pp-05)
-1055	W2-25	**E-W2-10 (B44, W1 ST-HOT-03 and its quote Q17).**	NOT:mr W1 lane (w2-build-18-5-w1-hot-texts)
-1061	W2-25	**E-W2-11 (B42, Q2 ruling; §W2-12).**	NOT:mr W1 lane (w2-build-18-7-w1-note-errata)
-1068	W2-26	Deleted with phase D: `crates/mr-gui/tests/sitting_build.rs`, `sitting_root.rs`, `sitting_screen.rs`	w2_sitting_deleted
-1070	W2-26	`s5_page_parts_order` (headings of §W2-1 with defaults), `s5_order_explanation` (W2-P-02), `s5_make_commands` and `s5_record_command` (record seeds only: their setup sets every seed to W2-S-00)	existing:s5_page_parts_order,existing:s5_order_explanation,existing:s5_make_commands,existing:s5_record_command
-1072	W2-26	`s5_letter_help`, `s5_role_values`, `s5_shared_letter_refused`, `s5p_too_many_seeds` (letters from B)	existing:s5_letter_help,existing:s5_role_values,existing:s5_shared_letter_refused,existing:s5p_too_many_seeds
-1074	W2-26	`s5_seeds_page_on_screen`, `s5p_seed_block_on_screen` (the new sections)	existing:s5_seeds_page_on_screen,existing:s5p_seed_block_on_screen
-1077	W2-26	a test that types key records keeps doing so after its setup sets every seed to W2-S-00 with one new support helper (`records_everywhere`, in `tests/support/`)	GATE:changed-tests
-1079	W2-26	a test whose expected letters, seat map or role values come from S5-4's defaults reads them shifted by E-W2-7	GATE:changed-tests
-1081	W2-26	a test that changes outside these classes is a miss of this list (STOP and report, never edit the test to pass).	GATE:changed-tests
-1083	W2-26	`crates/refugium-view/tests/save_file.rs`: a written Create draft carries `"schema": 2`.	w2_draft_schema2
-1084	W2-26	Preset entry tests: unchanged (W2 changes Build my own only).	NOT:unchanged
-1085	W2-26	Screenshot goldens: unchanged (they draw no Create round screen, S4-12).	NOT:unchanged
+103	W2-2	a brought seed shows no pills; in their place the line W2-S-06 and the letter question (below).	w2_brought_no_pills,w2_brought_letter_table
+104	W2-2	the holder's answer or, while the answer is W2-S-09, a provisional letter (the first free one, S5-4's default rule)	w2_brought_letter_table,w2p_brought_provisional
+106	W2-2	it is never written to I1 (§W2-5)	w2_brought_no_pills
+106	W2-2	S5-4's refusal (another seed's pill for it is disabled)	w2_brought_letter_table
+107	W2-2	and is replaced by the read letter (§W2-7)	w2_brought_letter_read,w2p_brought_provisional
+108	W2-2	the field label W2-S-08, then 17 radios in this order: W2-S-09, then W2-S-10 for A to P	w2_brought_letter_table
+111	W2-2	then the hint W2-S-11	w2_brought_letter_table
+111	W2-2	W2-S-09 is the answer of every seed that becomes brought.	w2_brought_letter_table,w2p_brought_answer_lasts
+113	W2-2	that holds <L> takes a new letter by the Defaults rule below, after the brought seed has left its own letter	w2_brought_letter_moves
+114	W2-2	(a grown seed that takes A this way becomes "Drawn in the sitting")	w2p_brought_moves_onto_a
+115	W2-2	a drawn or grown seed so moved shows W2-S-14 (hint) under its pills until the next change of a letter, an answer or a way of making a seed	w2_brought_letter_moves
+117	W2-2	a seed made elsewhere (W2-S-00) that holds <L> disables radio <L> with the description W2-S-16	w2_brought_letter_refused
+117	W2-2	a brought seed whose answer is <L> disables it with W2-S-15	w2_brought_letter_refused
+121	W2-2	the session ends before any draw; the holder answers that letter here and exports again	NOT:mr W1 lane (ST-BR-07; mr row ms_sit_brought_clash)
+122	W2-2	otherwise the read letter replaces the answer (§W2-7; W2-HB-07 when it is a record seed's)	w2_brought_letter_read,w2_brought_letter_record_clash
+122	W2-2	While the answer is W2-S-09, W2-S-12 (warning) names the letters a clash would hit and W2-S-13 (warning) the record seeds', each only when its list is not empty.	w2_brought_letter_table,w2_brought_letter_refused
+124	W2-2	The answer lasts while the seed stays brought (a seed that leaves W2-S-03 and comes back has W2-S-09 again, its letter kept).	w2p_brought_answer_lasts
+125	W2-2	It is not in I1: an answer that moves no seed keeps the plan's bytes and the hand-back (§W2-9).	w2_brought_letter_table
+126	W2-2	While W2-S-07 shows (§W2-7) the question is hidden.	w2_brought_letter_read
+127	W2-2	a seed with no letter starts on the first letter from B that no other seed has	w2_letter_defaults_from_b
+129	W2-2	A drawn seed may still pick A; the sitting then prints ST-PLAN-W1 (W1's warning).	w2_grown_letter_a_disabled,NOT:mr W1 lane (ST-PLAN-W1 is printed by mr-sitting)
+131	W2-2	"Show letter <L>'s 128 words", unchanged, for a drawn, grown or record seed;	w2p_show_words
+132	W2-2	none for a brought seed.	w2p_show_words
+136	W2-3	Shown iff at least one seed is "Grown from root 1".	w2_root_section,w2_no_root_when_none_grown
+136	W2-3	There is at most one root, root 1, and it is the Creator's (STOP-2).	w2_root_section
+139	W2-3	W2-R-01: the root's line, with the letters its grown seeds take;	w2_root_section
+140	W2-3	W2-R-02: what the root plate is, once.	w2p_root_texts
+142	W2-3	In I1 the root block is `root 1`, `letters` = the grown seeds' letters ascending, comma separated	w2_root_section
+144	W2-3	`person` = the Creator's I1 name (§W2-5), `role creator`.	w2_root_section
+145	W2-3	A seed that leaves "Grown from root 1" leaves the mask; when none is left the section and the `root` block go.	w2p_root_mask_shrinks
+150	W2-4	One line, W2-PC-01, recomputed on every change	w2_plate_count
+151	W2-4	one per root; one per drawn seed	w2_plate_count
+151	W2-4	one per grown seed whose I1 `role` is not `creator`	w2_plate_count
+153	W2-4	one per brought seed "if its holder wants one" (W1 ST-PL-12 asks in the session; counted as "up to")	w2_plate_count
+154	W2-4	the phone wallet seed's plate when phase B's plate tick is on.	w2_plate_count,L12
+155	W2-4	Then W2-PC-02 for the public plates and the optional label plate	w2p_plate_hint
+156	W2-4	step 6 shows it as today's "Plates to engrave: <total>", S6-1 item 2	NOT:unchanged from S6-1 item 2 (its existing tests stay green)
+161	W2-5	mr-gui writes I1 exactly in W1's grammar	w2_plan_bytes
+162	W2-5	with `mr_codec::sitting::plan::write` (W1 build item 1), never by hand, so it parses what `mr-sitting` parses.	w2_plan_bytes
+167	W2-5	`signet` (Create is signet only, K7)	w2_plan_bytes
+168	W2-5	the first 8 lowercase hex digits of SHA-256 of the plan's bytes written with `plan-id 00000000`	w2_plan_bytes
+170	W2-5	one per sitting seed (record seeds are not in I1) in S5-3's order	w2_plan_bytes,w2p_plan_absent_holders
+170	W2-5	`key <L>` (drawn, grown) or `key ?` (brought)	w2_plan_bytes,w2_brought_no_pills
+170	W2-5	one `seat @<j> <path>` per seat the seed fills, ascending `j`	w2_plan_bytes
+171	W2-5	phase B only (§W2-12)	w2_hot_plan_block
+173	W2-5	`person` is the person's create role token	w2_plan_person_tokens
+174	W2-5	never the step-2 name, which stays in the encrypted file	w2_plan_person_tokens
+175	W2-5	The emergency key's `person` is `<token>-emergency`	w2_plan_person_tokens
+176	W2-5	A grown emergency key is asked its own passphrase in the sitting	NOT:mr W1 lane (w2-build-16-w1-st-pp-05)
+178	W2-5	`role` is `creator` for the Creator's seed and the emergency key, `cosigner` for a Co-signer seed, `heir` for an Heir seed.	w2_plan_bytes,w2_plan_person_tokens
+180	W2-5	An Executor holds no seed and is not in I1.	w2p_plan_absent_holders
+183	W2-5	when there is none (the node is not Synced, or step 3's call since they last changed has not come back), the same call with mr's signet anchor in place of the tip (K28: height 0, time 1598918400)	w2_export_refusals,L15
+185	W2-5	made by mr-gui for Export and for §W2-9 "Current", kept apart from step 3's result and shown nowhere (step 3's path line still waits for a Synced node)	w2_export_refusals,L16
+190	W2-5	Seat `@j`'s path is `seats::seat_path(line, j)` (K11) with every `'` replaced by `h`	w2_plan_bytes
+191	W2-5	mr-gui never computes a seat path itself	w2_plan_bytes
+194	W2-5	the Export button stays enabled; pressing it shows the first that applies, in this order, and writes nothing	w2_export_refusals,L1
+197	W2-5	mr gives no seat paths (a code 1 or 2 result, `PathLine::Other`, K10): W2-X-01, followed by that result's lead lines	w2_export_refusals,L1
+198	W2-5	with step 3's gate off (S4-9: no call is made), the gate's reason in their place	w2_export_refusals,L1
+199	W2-5	a seed with no letter, impossible by S5-4's defaults, or a person with no role, impossible by S4-3's gate	w2p_export_refusal_missing
+202	W2-5	the sitting folder cannot be written: W2-X-03.	w2_export_refusals
+204	W2-5	With no folder chosen yet, Export checks refusals 1 and 2 first, then opens the folder picker; cancelling it exports nothing.	w2_export_refusals,L1
+205	W2-5	A plan with no seed cannot occur (step 3's gate needs a path, S4-6).	NOT:impossible by step 3's gate (S4-6)
+207	W2-5	Export does not wait for a Synced node.	w2_export_refusals,L15
+208	W2-5	While the node is not Synced and no card is minted, "The sitting" shows W2-X-05 (warning role) under W2-SI-01	w2_export_refusals,w2p_unsynced_warning_scope
+210	W2-5	it asks nothing, and Export proceeds as with a Synced node.	w2_export_refusals,L15
+214	W2-6	shows, before any export, W2-SI-01 and two buttons:	w2p_sitting_section
+216	W2-6	(the OS folder picker; default: the last folder chosen, kept in the draft)	w2p_folder_kept
+216	W2-6	**"Choose the sitting folder…"** (the OS folder picker	w2p_sitting_section,w2p_folder_kept
+217	W2-6	the USB drive the plan and hand-back move on (note I5) or any folder on a Linux machine that runs `mr-sitting` itself.	w2p_folder_kept
+219	W2-6	**"Export the plan and start the sitting"** (primary).	w2p_sitting_section
+221	W2-6	(create-new; an existing file of that name: the next export time is taken, so the name differs)	NOT:build review (w2-m-export-next-time)
+222	W2-6	keeps the plan's bytes, its SHA-256 and the folder it was written to (`exported_to`) in the draft (§W2-15).	w2_draft_schema2,w2p_folder_kept
+224	W2-6	the **plan path** `<exported_to>/refugium-plan-<plan-id>.txt`, the **hand-back path**	w2_spawn_argv,w2_export_twice
+227	W2-6	**closing-in path** `<exported_to>/refugium-closing-in-<plan-id>.txt` and the **closing-out path**	w2_spawn_argv,w2_closing_files
+228	W2-6	A folder chosen after an export is used by the next export only.	w2p_folder_kept
+231	W2-6	Export writes nothing, keeps the plan-id, and only starts the sitting again	w2_export_twice
+233	W2-6	which "Read the hand-back" then reads.	w2_export_twice,NOT:build review (w2-m-export-again-handback-written)
+236	W2-6	the search path is mr-gui's own `PATH` with every empty or relative entry removed (none left: neither program is found)	w2_spawn_argv,w2_spawn_fallback,L2
+237	W2-6	mr-gui resolves each name on it once (the first executable regular file, as `execvp` finds it)	w2_spawn_argv,L3
+238	W2-6	spawns, with no shell of its own, argv	w2_spawn_argv
+240	W2-6	followed, for a plan with a `hot` block, by `--closing-in <closing-in path> --closing-out <closing-out path>`	w2_spawn_argv,w2_not_linux_text
+242	W2-6	`verify` takes neither, §W2-10	w2_check_plate_spawns
+242	W2-6	an unset one is passed as the empty argument, and `mr-sitting` then gets no such key	w2_spawn_argv
+243	W2-6	The terminal's environment is emptied but for `PATH` (the search path), `HOME`, `LANG`, `XDG_RUNTIME_DIR`, `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY`	w2_spawn_argv
+245	W2-6	`mr-sitting` runs with exactly `PATH` (the search path), `TERM`, and `LANG` and `XDG_RUNTIME_DIR` when mr-gui has them	w2_spawn_argv
+248	W2-6	No `DBUS_SESSION_BUS_ADDRESS`, input-method or loader variable is passed.	w2_spawn_argv
+248	W2-6	The values and paths reach the shell as positional arguments, never inside the script text	w2_spawn_argv
+250	W2-6	A terminal that hands its window to an already running server gives the shell that server's environment, which mr-gui cannot empty.	NOT:stated limit; W3 (w2-real-terminal-e)
+251	W2-6	`env` finds `mr-sitting` on the search path mr-gui searched	w2_spawn_argv
+252	W2-6	`env` gets the name, not a path	w2_spawn_argv
+253	W2-6	The shell does not `exec`.	w2_spawn_holds
+253	W2-6	the window prints W2-SI-06, `Press Enter to close this window.`, and waits for Enter, unless the subcommand was `sit` and it exited 0.	w2_spawn_holds
+255	W2-6	The shell exits with `mr-sitting`'s status.	w2_spawn_holds
+257	W2-6	The rows stub the terminal; that the stick's terminal passes `-e`'s words to `execvp` is checked by W3's image	NOT:W3 (w2-real-terminal-e)
+259	W2-6	mr-gui then watches the terminal process for 2 seconds	w2_spawn_early_exit,w2_spawn_argv
+261	W2-6	if it has ended by then with a non-zero status: W2-SI-03	w2_spawn_early_exit
+263	W2-6	otherwise: W2-SI-02, with the same command and the "Copy the command" button	w2_spawn_argv,w2p_copy_command
+263	W2-6	and mr-gui waits no longer (the session can take an hour).	w2_spawn_argv
+266	W2-6	A spawn error shows W2-SI-03.	w2_spawn_early_exit,L4
+267	W2-6	**Linux, `mr-sitting` found and `x-terminal-emulator` not found:** W2-SI-04 with the command to run	w2_spawn_fallback
+268	W2-6	(absolute paths, each in single quotes, a `'` inside written `'\''`	w2p_command_quote
+270	W2-6	and a "Copy the command" button (public text only).	w2p_copy_command
+272	W2-6	**Linux, `mr-sitting` not found** (whether or not `x-terminal-emulator` is): W2-SI-08 and W2-SI-05's command	w2_spawn_fallback
+273	W2-6	No W2-SI-04: a `mr-sitting` command run on this computer would fail as printed (command not found).	w2_spawn_fallback
+275	W2-6	**Not Linux:** W2-SI-05	w2_not_linux_text
+277	W2-6	(run in the folder; the `./` gives the hand-back a folder that exists, W1 ST-START-04	w2_not_linux_text
+282	W2-6	A later export after a change (§W2-9) writes a new plan with a new plan-id	w2_export_twice
+282	W2-6	the earlier plan and hand-back files are left where they are	L14
+287	W2-7	shows **"Read the hand-back"** (primary) and **"Read a hand-back from another file…"**	w2_handback_reads,w2p_read_other_file
+289	W2-7	Reading never happens on its own.	w2p_handback_not_automatic
+289	W2-7	mr-gui reads the file once, `mr_codec::sitting::handback::parse` (K21)	w2_handback_reads
+293	W2-7	the file cannot be read: W2-HB-01 (a missing file at the default path names the sitting as not finished);	w2_handback_refusals
+295	W2-7	it does not parse: W2-HB-02 with W1's `FileError` line and reason (K22);	w2_handback_refusals
+296	W2-7	its `plan-id`, `plan-sha256` or `network` is not the exported plan's	w2_handback_refusals
+298	W2-7	it does not answer the plan (impossible from a `mr-sitting` that read this plan; a hand-edited file): W2-HB-04	w2_handback_refusals,L5
+301	W2-7	a key whose `record` seats or paths differ from the plan's `seat` lines	L5
+302	W2-7	a `hot` block when the plan has none (phase B: §W2-12 for the reverse)	L5,w2_hot_missing
+305	W2-7	On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05	w2_handback_reads,w2_draft_schema2
+307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter	w2_brought_letter_read,existing:probe_s1_read_after_change,existing:w2_read_skips_seed_no_longer_brought
+307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter and its answer (the pills and the letter question stay hidden	w2_brought_letter_read,existing:probe_s1_read_after_change,existing:w2_read_skips_seed_no_longer_brought
+308	W2-7	every other seed's pill for it stays disabled with S5-4's reason	w2_brought_letter_record_clash
+310	W2-7	until a hand-back with other bytes is read	w2_brought_letter_record_clash
+312	W2-7	a record seed whose letter equals a read letter loses its letter and its seats' typed records	w2_brought_letter_record_clash
+313	W2-7	and W2-HB-07 shows under W2-HB-05	w2_brought_letter_record_clash
+317	W2-7	With no `hot` block the plan is unchanged and the hand-back stays current	w2_brought_letter_record_clash
+318	W2-7	with one, `hot-taken` changes, so the plan goes stale (§W2-9) and a new sitting is needed	w2_brought_letter_record_clash
+320	W2-7	a drawn or grown seed that holds a read letter (possible only after a change since the export, so the plan is stale) takes a new letter by §W2-2's Defaults rule and shows W2-S-14	existing:probe_s1_read_letter_unique
+322	W2-7	each sitting seed's seat key field is filled from its key block's `record` line for that seat	w2_handback_reads
+323	W2-7	becomes read-only;	w2_handback_reads
+324	W2-7	`networked yes`: W2-HB-W1 (warning role) under W2-HB-05;	w2_networked_warns
+325	W2-7	every key or root block with `verified no`: its warning (§W2-10).	w2_verified_no_warning
+329	W2-8	A sitting seed's seat: its key field is read-only and shows the hand-back's record under W2-K-01	w2_handback_reads
+330	W2-8	before a hand-back is read the hint W2-K-02 and no record command	w2p_sitting_seat_before_handback
+331	W2-8	A record seed's seat: today's key field and record command (S5-7).	w2p_sitting_seat_before_handback,existing:s5_record_command
+332	W2-8	The "other cards" tick and its rules stay (S4-7 item 3).	NOT:unchanged from S4-7 item 3 (its existing tests stay green)
+336	W2-9	today's gate (every key field holds a record), where a sitting seed's key fields hold a record iff a hand-back is read and is current	w2_stale_on_change,w2_mint_records_only
+337	W2-9	Its reason when a sitting seed has no current hand-back: W2-M-01, before today's reasons.	w2p_mint_gate_reason,w2_stale_on_change
+344	W2-9	a sitting seed's seat the hand-back's `record` line verbatim	w2_mint_request
+345	W2-9	the letters per seat, the brought seeds' read letters included	w2_mint_request,w2_brought_letter_read
+346	W2-9	S5-3's values with the read letters	w2_mint_request,w2_brought_letter_read
+347	W2-9	a file under the OS temporary directory holding the hand-back's bytes, written and removed as the shapes file is (K13)	w2_mint_request
+348	W2-9	true iff `root_record` is set	w2_mint_request,L7
+349	W2-9	true iff a Co-signer seed is grown	w2_cosigner_grown_warns,L7
+352	W2-9	a write failure ends Mint as S4-9's shapes-file refusal does, with W2-M-02.	w2p_mint_temp_write_failure
+355	W2-9	The hand-back is current iff the plan mr-gui would export now, written with the exported plan's `plan-id`, equals the exported plan's bytes.	w2_stale_on_change
+356	W2-9	Any change that alters it (a person, a role, a path that changes seats, a seed's way of being made, a drawn or grown seed's letter, including one a brought seed's answer moves (§W2-2 item 4), phase B's choices) makes the plan and hand-back stale	w2_stale_on_change
+358	W2-9	the key fields empty, W2-HB-06 shows in "The sitting" and in the cleared-keys notice's place	w2_stale_on_change
+358	W2-9	including one a brought seed's answer moves (§W2-2 item 4)	w2_brought_letter_moves,w2_stale_on_change
+360	W2-9	A change that keeps the plan's bytes (a name, a lock value, an heir card mode) keeps the hand-back.	w2_stale_on_change,L6
+361	W2-9	A minted card is cleared by any change at steps 1 to 4, as today.	L6
+369	W2-9	the hand-back counts as not current but W2-HB-06 is not shown: the key fields are empty and Mint is disabled with S4's path wait line as its reason.	w2_stale_on_change,L16
+371	W2-9	When that result arrives the verdict is recomputed at once	w2_stale_on_change,L16
+377	W2-10	gives one **warning** per plate, not per key	w2_verified_no_warning
+378	W2-10	a root's covers the root and its grown keys (W1 §5), a key's its key, the phone wallet's `hot`	w2_verified_no_warning
+379	W2-10	Shown at step 4 (under W2-HB-05), at step 5 (above Mint, not blocking	w2_verified_no_warning
+380	W2-10	at step 6, and in Receive (below)	w2_verified_no_warning,w2_receive_warns
+380	W2-10	root 1 `KEEP; DO NOT LOAD`; key `<L>` `SEED <L>` (a brought key: its read letter)	w2_verified_no_warning,w2_receive_warns
+381	W2-10	the phone wallet seed `HOT SEED <C>`, where `<C>` is the child's own letter	w2_verified_no_warning,w2_hot_request
+383	W2-10	a root `root 1, key <L>, …` (its grown keys, ascending); a key `key <L>`	w2_verified_no_warning
+386	W2-10	spawns `mr-sitting verify --plan <plan path> --hand-back <hand-back path> --root 1 | --key <L> | --hot`	w2_check_plate_spawns
+387	W2-10	each of those two files that is absent is written with the draft's plan or hand-back bytes, create-new, so a hand-back read from another file is checked as read	w2_check_plate_other_file
+389	W2-10	a file there with other bytes, or a failed write: W2-X-04, nothing spawned	w2_check_plate_other_file
+392	W2-10	after the watch it shows W2-SI-07, with the same command and button, in place of W2-SI-02	w2_check_plate_spawns
+394	W2-10	`verify` never gets `--closing-in` or `--closing-out`, also for a plan with a `hot` block	w2_check_plate_spawns
+396	W2-10	the typed text, spaces removed and ASCII upper-cased, is accepted iff it equals `XXXX-XXXX` or `XXXXXXXX`	w2_verify_code,L8
+399	W2-10	Accepted: the plate's state becomes "checked (code)", the warning goes, W2-V-02.	w2_verify_code
+400	W2-10	Otherwise W2-V-03; the state stays.	w2_verify_code
+401	W2-10	the holder types W2-V-04's sentence exactly (match rule: trim; runs of spaces as one; ASCII case folded, as W1 §3.4)	w2_holder_word
+403	W2-10	Accepted: the plate's state becomes "checked by its holder's word" (distinct from "checked (code)", W-walk-20), the warning goes, W2-V-05.	w2_holder_word
+404	W2-10	Otherwise W2-V-06.	w2_holder_word
+404	W2-10	A failed check is not this (W-walk-21: the acknowledgement is for a passed kit check only); W2-V-04 says so.	w2_holder_word,w2_texts_unique
+407	W2-10	The states are kept in the draft and the saved minted item (§W2-15)	w2_verify_code,w2_draft_schema2
+408	W2-10	reading a hand-back whose bytes differ from the kept one clears every state	w2_verify_code,L8
+409	W2-10	I2 is never edited	w2_check_plate_other_file
+412	W2-10	a Receive read whose card's set id equals that of a saved minted Create item of the same file with a plate still `verified no` shows W2-V-07 (warning role) above the address, per such plate	w2_receive_warns,L10
+414	W2-10	W2-C-01 while that item's card was minted with a phone wallet and no closing result is kept, and W2-C-06 when the kept result is `fail`	w2_receive_warns
+417	W2-10	Funding is not blocked.	w2_receive_warns
+421	W2-11	After Mint gives a card and the hand-back has a `root` block, step 5 shows W2-L-01 with the action	w2_label_offer,L9
+422	W2-11	and keeps it there and on step 6 while the item is open and after it is reopened	w2_label_offer
+425	W2-11	shows T24's warning (mr's text, K14) with "Add the label plate" and "Cancel"	w2_label_offer,L9
+426	W2-11	runs the request again, built from the draft as Mint built it but at the tip and clock of the Mint that made the card shown	w2_label_offer
+428	W2-11	with `root_label_set_id` true;	w2_label_offer
+428	W2-11	a Mint that gives a card drops an added label plate (W2-L-03 goes, the offer returns)	existing:probe_s1_label_after_remint,existing:w2_label_added_survives_reload
+429	W2-11	requires the same set id and byte-equal card strings (AW 3); a difference: W2-L-02, the first card stays, nothing else changes;	w2_label_offer,L9
+431	W2-11	otherwise the second run's kits replace the first's at step 6, and W2-L-03 shows.	w2_label_offer
+433	W2-11	W2-PC-02 counts it as "one more, optional".	w2p_plate_hint
+438	W2-12	W2-H-01, radios "No" (default) and "Yes".	w2_hot_plan_block,w2p_hot_default_no
+441	W2-12	a select of the persons who hold a sitting seed (drawn, grown or brought) that no Heir role lists (the Creator; each Co-signer)	w2_hot_offer_list
+443	W2-12	With no such person the "Phone wallet" section is not shown and the plan has no `hot` block.	w2_hot_offer_list
+445	W2-12	a select of that person's sitting seeds (the Creator's seed, their emergency key; a Co-signer's seed). Default: the first.	w2_hot_offer_list,w2_hot_emergency_parent
+446	W2-12	A record seed is not offered	w2_hot_offer_list
+448	W2-12	24 (default, UI §4.6.4 Q10) or 12.	w2p_hot_words,L11
+449	W2-12	A brought parent has none: its holder brings the phone wallet seed (W2-H-08).	w2_hot_brought_plan_block
+450	W2-12	a tick, on by default (STOP-7), I1 `hot-plate`, with W2-H-06 beside it	w2_hot_plan_block,L11
+452	W2-12	W2-H-02 (W-walk-3's path line and "more later, in another sitting, on a new card", naming the parent). For a brought parent, W2-H-08 in its place.	w2_hot_plan_block,w2_hot_brought_plan_block
+455	W2-12	`hot <L> <len>` for a parent drawn or grown in the sitting (its letter; the Words answer), or `hot ?` for a brought parent	w2_hot_plan_block,w2_hot_brought_plan_block
+456	W2-12	`hot-holder` = the parent key's I1 `person`	w2_hot_plan_block,w2_hot_emergency_parent
+458	W2-12	no `hot-seat` (Build my own makes no hot seat	w2_hot_plan_block
+458	W2-12	`hot-floor none` for `hot <L>`	w2_hot_plan_block,w2_hot_emergency_parent
+460	W2-12	no floor line for `hot ?`	w2_hot_brought_plan_block
+461	W2-12	`hot-taken` = the letter of every seed of the card	w2_hot_plan_block,w2_hot_brought_plan_block,w2_hot_emergency_parent
+463	W2-12	`hot-plate yes|no`; the four `hot-path` lines	w2_hot_plan_block,L11
+466	W2-12	for `hot ?` it is the holder's own word, given in the sitting	NOT:mr W1 lane (ST-HOT-09)
+468	W2-12	mr-gui never makes that declaration itself.	w2_hot_brought_plan_block
+468	W2-12	Floor 15 cannot occur	NOT:unreachable (no input names a floor)
+471	W2-12	(Q2 ruling; supersedes B42)	w2_hot_brought_plan_block,w2_hot_brought_request
+472	W2-12	`mr-sitting` first asks the holder whether that seed made a phone wallet for another card before (ST-HOT-09	NOT:mr W1 lane (w2-build-18-3-w1-hot-brought-path)
+477	W2-12	The child gets no passphrase (B51).	w2_hot_brought_request
+487	W2-12	`<L>:<len>` from I2's `hot <L> <len> …` (the length used; ST-HOT-02 may have changed it)	w2_hot_request,L13
+488	W2-12	one value `<L>/<len>/<i>=<word 1>` from I2's `hot` line	w2_hot_request
+489	W2-12	I2's `hot-key` values, in order	w2_hot_request
+490	W2-12	I2's `hot-parent-passphrase`	w2_hot_request
+491	W2-12	key `<L>`'s `fingerprint` in I2 (note §2.12)	w2_hot_request
+492	W2-12	one value `<L>` (for `hot ?`, I2 has a `hot` block only after the holder's `n` at ST-HOT-09)	w2_hot_request,w2_hot_brought_request
+493	W2-12	the holder's role value whose letters include `<L>` gains `,hot`	w2_hot_request,w2_hot_emergency_parent
+495	W2-12	**No `hot` block in I2** (ST-HOT-03; the plan had one): the hand-back is kept (its cold keys are complete) and W2-H-03 shows (W2-H-07 for `hot ?`)	w2_hot_missing
+496	W2-12	Mint then sets no `hot_*` field and no `first_hot_child`; the phone wallet answers stay as they are and the plan stays current	w2_hot_missing
+498	W2-12	W2-H-05 shows in place of W2-H-03 or W2-H-07.	w2_hot_missing
+501	W2-12	step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path	w2_closing_files
+503	W2-12	`network`, that plan's `plan-id` and `plan-sha256`, and the `arg` lines	w2_closing_files
+506	W2-12	none or more than one such span: Mint's card stands, no I8 is written, W2-C-01 stays and W2-C-08 shows in place of W2-C-02, with no action	w2_closing_files
+508	W2-12	the two words `"KEY_1"` `"KEY_2"` together by the records of the parent key's seats	w2_closing_files,w2_hot_mint_real,w2_hot_emergency_parent
+512	W2-12	`"SEEDS_YOU_HOLD"` kept as the one word `SEEDS_YOU_HOLD` after `--seeds`	w2_closing_files
+512	W2-12	Then W2-C-02 (type `ready` in the sitting).	w2_closing_files
+513	W2-12	A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01 stays) with the action **"Write the closing file again"**	w2_closing_files
+515	W2-12	**"Read the closing result"** reads the closing-out path (§W2-6; W1 §7.2) with the same text rules	w2_closing_files
+517	W2-12	`result pass` W2-C-05; `result fail` W2-C-06 (make no deposit).	w2_closing_files
+518	W2-12	The result is kept in the draft; while none is read, W2-C-01 stays on steps 5 and 6.	w2_closing_files,w2p_hot_draft_keys
+519	W2-12	If the holder typed `later` in the session (ST-CL-02), W2-C-01 stays	NOT:nothing to run (W1's fallback is the checklist command)
+524	W2-13	After W2-C-05, step 5 shows W2-W-01 with two radios	w2_spend_or_watch
+525	W2-13	"Spend from this computer" is shown disabled with reason W2-W-02	w2_spend_or_watch
+527	W2-13	"Watch only": mr-gui keeps I2's `hot-key` records (public) in the item	w2_spend_or_watch
+527	W2-13	shows the four first addresses Mint printed for the phone wallet	w2_spend_or_watch
+529	W2-13	one per account, in the order BIP 86, 84, 49, 44, each `BIP <n>: <its first address>`, and W2-W-06	w2_spend_or_watch
+530	W2-13	An account: W2-W-04 with `<account>` = `BIP <n>`, and the choice and that account are kept	w2_spend_or_watch,w2p_hot_draft_keys
+531	W2-13	W2-W-06: W2-W-05; the question stays.	w2_spend_or_watch
+532	W2-13	Watching the phone wallet's balance from the node is not in W2	NOT:phase hot wallet (w2-hot-watch-balance)
+539	W2-14	`crates/mr-gui/src/sitting/` (`mod.rs`, `dir.rs`, `files.rs`, `root.rs`, `screen.rs`, `texts.rs`; K2) and `crates/mr-gui/ui/sitting.slint`;	w2_sitting_deleted
+541	W2-14	`pub mod sitting;` in `crates/mr-gui/src/lib.rs` (K17);	w2_sitting_deleted
+542	W2-14	the `[features] sitting = []` table entry in `crates/mr-gui/Cargo.toml`	w2_sitting_deleted
+544	W2-14	the `#[cfg(feature = "sitting")]` branch in `crates/mr-gui/src/child.rs` (K19) and the `CARGO_FEATURE_SITTING` entry choice in `crates/mr-gui/build.rs` (K23)	w2_sitting_deleted
+547	W2-14	tests `crates/mr-gui/tests/sitting_build.rs`, `sitting_root.rs`, `sitting_screen.rs`;	w2_sitting_deleted
+548	W2-14	`scripts/sitting-feature-check.sh` and its README row; the CI steps that run it and the `--features sitting` nextest and clippy steps	w2_sitting_deleted,GATE:phaseD-ci
+552	W2-14	`mr_codec::app::root` stays in mr (B15: "the library code stays").	NOT:mr (unchanged)
+554	W2-14	FOLLOWUPS entries closed by phase D's GREEN commit (moot: their code is gone)	GATE:phaseD-followups
+558	W2-14	S4R stays as a historical spec with a one-line superseded note (E-W2-6).	GATE:phaseD-followups
+562	W2-15	The Create draft's schema (K24, `SCHEMA` 1) becomes 2.	w2_draft_schema2
+562	W2-15	Schema 2 adds one object `sitting` (absent only in a draft loaded from schema 1	w2_draft_schema2
+568	W2-15	per seed, `"draws"`, `"grown"`, `"existing"` or `"elsewhere"` (W2-S-00)	w2_draft_schema2
+569	W2-15	the brought seeds whose letter is the holder's answer (§W2-2 item 4), keyed as `letters` keys seeds	w2_draft_schema2
+570	W2-15	the folder last chosen in the picker (string), or null	w2_draft_schema2,w2p_folder_kept
+572	W2-15	the exported plan's bytes, as a UTF-8 string, or null	w2_draft_schema2
+574	W2-15	per plate block id of the current hand-back (`root 1`, `key <L>`, `hot`): `"code"` or `"word"` (§W2-10); emptied when a hand-back with other bytes is read	w2_draft_schema2,w2_verify_code
+575	W2-15	phase B: an object with `on` (bool), `holder`	w2p_hot_draft_keys
+576	W2-15	the `height`, `time` and shapes `now` of the Mint that made the card shown (set at each Mint that gives a card), an object of three integers (§W2-11), or null	w2_draft_schema2,w2_label_offer
+577	W2-15	whether root 1's label plate was added	w2_draft_schema2,w2_label_offer
+579	W2-15	it loads with no `sitting` and every seed's `make` = `"elsewhere"` (W2-S-00), its letters and typed key records as saved; it is written back as schema 2.	w2_draft_schema2
+581	W2-15	A schema above 2 is refused as today's unknown schema is.	w2p_draft_schema_above_2
+581	W2-15	The `plan`, `handback` and closing texts are public (note I1, I2); the save file is encrypted as today.	w2_draft_schema2
+583	W2-15	The D-5 class table of SPEC_gui_save_load_v0 gains the rows (E-W2-5).	GATE:errata-applied
+608	W2-17	W2-P-01 | body |	w2p_page_texts,w2_texts_unique
+609	W2-17	W2-P-02 | body |	w2p_page_texts,w2_texts_unique
+610	W2-17	W2-S-00 | radio |	w2p_make_radios,w2_texts_unique
+611	W2-17	W2-S-01 | radio |	w2p_make_radios,w2_texts_unique
+612	W2-17	W2-S-02 | radio |	w2p_make_radios,w2_texts_unique
+613	W2-17	W2-S-03 | radio |	w2p_make_radios,w2_texts_unique
+614	W2-17	W2-S-04 | warning |	w2_cosigner_grown_warns,w2_texts_unique
+615	W2-17	W2-S-05 | description |	w2_grown_letter_a_disabled,w2_texts_unique
+616	W2-17	W2-S-06 | hint |	w2_brought_no_pills,w2_texts_unique
+617	W2-17	W2-S-07 | hint |	w2_brought_letter_read,w2_texts_unique
+618	W2-17	W2-S-08 | field label |	w2_brought_letter_table,w2_texts_unique
+619	W2-17	W2-S-09 | radio |	w2_brought_letter_table,w2_texts_unique
+620	W2-17	W2-S-10 | radio |	w2_brought_letter_table,w2_texts_unique
+621	W2-17	W2-S-11 | hint |	w2_brought_letter_table,w2_texts_unique
+622	W2-17	W2-S-12 | warning |	w2_brought_letter_table,w2_brought_letter_refused,w2_texts_unique
+623	W2-17	W2-S-13 | warning |	w2_brought_letter_refused,w2_texts_unique
+624	W2-17	W2-S-14 | hint |	w2_brought_letter_moves,w2_texts_unique
+625	W2-17	W2-S-15 | description |	w2_brought_letter_refused,w2_texts_unique
+626	W2-17	W2-S-16 | description |	w2_brought_letter_refused,w2_texts_unique
+627	W2-17	W2-R-01 | body |	w2_root_section,w2_texts_unique
+628	W2-17	W2-R-02 | hint |	w2p_root_texts,w2_texts_unique
+629	W2-17	W2-PC-01 | body |	w2_plate_count,w2_texts_unique
+630	W2-17	W2-PC-02 | hint |	w2p_plate_hint,w2_texts_unique
+631	W2-17	W2-X-01 | warning |	w2_export_refusals,w2_texts_unique
+632	W2-17	W2-X-02 | warning |	w2p_export_refusal_missing,w2_texts_unique
+633	W2-17	W2-X-03 | warning |	w2_export_refusals,w2_texts_unique
+634	W2-17	W2-X-04 | warning |	w2_check_plate_other_file,w2_texts_unique
+635	W2-17	W2-X-05 | warning |	w2_export_refusals,w2p_unsynced_warning_scope,w2_texts_unique
+636	W2-17	W2-SI-01 | body |	w2p_sitting_section,w2_texts_unique
+637	W2-17	W2-SI-02 | body |	w2_spawn_argv,w2_texts_unique
+638	W2-17	W2-SI-03 | warning |	w2_spawn_early_exit,w2_texts_unique
+639	W2-17	W2-SI-04 | body |	w2_spawn_fallback,w2_texts_unique
+640	W2-17	W2-SI-05 | body |	w2_not_linux_text,w2_texts_unique
+641	W2-17	W2-SI-06 | body |	w2_spawn_holds,w2_texts_unique
+642	W2-17	W2-SI-07 | body |	w2_check_plate_spawns,w2_texts_unique
+643	W2-17	W2-SI-08 | body |	w2_spawn_fallback,w2_texts_unique
+644	W2-17	W2-HB-01 | warning |	w2_handback_refusals,w2_texts_unique
+645	W2-17	W2-HB-02 | warning |	w2_handback_refusals,w2_texts_unique
+646	W2-17	W2-HB-03 | warning |	w2_handback_refusals,w2_texts_unique
+647	W2-17	W2-HB-04 | warning |	w2_handback_refusals,w2_texts_unique
+648	W2-17	W2-HB-05 | body |	w2_handback_reads,w2_texts_unique
+649	W2-17	W2-HB-06 | warning |	w2_stale_on_change,w2_texts_unique
+650	W2-17	W2-HB-W1 | warning |	w2_networked_warns,w2_texts_unique
+651	W2-17	W2-HB-07 | warning |	w2_brought_letter_record_clash,w2_texts_unique
+652	W2-17	W2-K-01 | hint |	w2_handback_reads,w2_texts_unique
+653	W2-17	W2-K-02 | hint |	w2p_sitting_seat_before_handback,w2_texts_unique
+654	W2-17	W2-M-01 | hint |	w2p_mint_gate_reason,w2_texts_unique
+655	W2-17	W2-M-02 | warning |	w2p_mint_temp_write_failure,w2_texts_unique
+656	W2-17	W2-V-01 | warning |	w2_verified_no_warning,w2_texts_unique
+657	W2-17	W2-V-02 | body |	w2_verify_code,w2_texts_unique
+658	W2-17	W2-V-03 | warning |	w2_verify_code,w2_texts_unique
+659	W2-17	W2-V-04 | body |	w2_holder_word,w2_texts_unique
+660	W2-17	W2-V-05 | body |	w2_holder_word,w2_texts_unique
+661	W2-17	W2-V-06 | warning |	w2_holder_word,w2_texts_unique
+662	W2-17	W2-V-07 | warning |	w2_receive_warns,w2_texts_unique
+663	W2-17	W2-L-01 | body |	w2_label_offer,w2_texts_unique
+664	W2-17	W2-L-02 | warning |	w2_label_offer,w2_texts_unique
+665	W2-17	W2-L-03 | body |	w2_label_offer,w2_texts_unique
+666	W2-17	W2-H-01 | body |	w2_hot_plan_block,w2_texts_unique
+667	W2-17	W2-H-02 | hint |	w2_hot_plan_block,w2_texts_unique
+668	W2-17	W2-H-03 | warning |	w2_hot_missing,w2_texts_unique
+669	W2-17	W2-H-05 | body |	w2_hot_missing,w2_texts_unique
+670	W2-17	W2-H-06 | hint |	w2_hot_plan_block,w2_hot_brought_plan_block,w2_texts_unique
+671	W2-17	W2-H-07 | warning |	w2_hot_missing,w2_texts_unique
+672	W2-17	W2-H-08 | hint |	w2_hot_brought_plan_block,w2_texts_unique
+673	W2-17	W2-C-01 | warning |	w2_closing_files,w2_receive_warns,w2_texts_unique
+674	W2-17	W2-C-02 | body |	w2_closing_files,w2_texts_unique
+675	W2-17	W2-C-03 | warning |	w2_closing_files,w2_texts_unique
+676	W2-17	W2-C-04 | warning |	w2_closing_files,w2_texts_unique
+677	W2-17	W2-C-05 | body |	w2_closing_files,w2_texts_unique
+678	W2-17	W2-C-06 | warning |	w2_closing_files,w2_receive_warns,w2_texts_unique
+679	W2-17	W2-C-07 | warning |	w2_closing_files,w2_texts_unique
+680	W2-17	W2-C-08 | warning |	w2_closing_files,w2_texts_unique
+681	W2-17	W2-W-01 | body |	w2_spend_or_watch,w2_texts_unique
+682	W2-17	W2-W-02 | description |	w2_spend_or_watch,w2_texts_unique
+683	W2-17	W2-W-03 | body |	w2_spend_or_watch,w2_texts_unique
+684	W2-17	W2-W-04 | body |	w2_spend_or_watch,w2_texts_unique
+685	W2-17	W2-W-05 | warning |	w2_spend_or_watch,w2_texts_unique
+686	W2-17	W2-W-06 | radio |	w2_spend_or_watch,w2_texts_unique
+769	W2-21	Rows run in the refugium-view model suite (`crates/refugium-view/tests/w2_sitting.rs`, new) unless the row names `mr-gui`	GATE:trace-file
+770	W2-21	Fixtures are fixed files in `crates/refugium-view/tests/fixtures/w2/` (signet; their keys are the W1 fixture hand-backs'	GATE:fixture
+833	W2-21	Its plan-id is SHA-256 of the bytes below with `plan-id 00000000`, then `1790985704`, first 8 hex digits (the gate recomputes it):	w2_plan_bytes,GATE:fixture
+904	W2-23	Each phase is its own PR.	NOT:this plan's step table (one PR per phase)
+908	W2-23	Pin: rw's mr-codec rev (K1) moves to the mr master commit holding	w2p_pin_sitting_api
+911	W2-23	Phase D: §W2-14's deletions, row `w2_sitting_deleted`.	w2_sitting_deleted
+912	W2-23	Phase D: the CI steps of §W2-14 (`.github/workflows/ci.yml`), said in the PR description.	GATE:phaseD-ci
+913	W2-23	Phase D: the FOLLOWUPS closures of §W2-14 and S4R's superseded note (E-W2-6).	GATE:phaseD-followups
+914	W2-23	Phase A: step 4's page (§W2-1 … §W2-4), the seed model's `make` and the letter rules	w2_page_parts,w2_make_defaults,w2_cosigner_grown_warns,w2_grown_letter_a_disabled,w2_letter_defaults_from_b,w2_brought_no_pills,w2_root_section,w2_no_root_when_none_grown,w2_plate_count
+918	W2-23	Phase A: I1 export (§W2-5), rows `w2_plan_bytes`, `w2_plan_person_tokens`,	w2_plan_bytes,w2_plan_person_tokens,w2_export_refusals
+920	W2-23	Phase A: the spawn (§W2-6) in mr-gui (process spawning lives in mr-gui, not the pure model;	w2_spawn_argv,w2_spawn_holds,w2_spawn_early_exit,w2_spawn_fallback,w2_not_linux_text
+923	W2-23	Phase A: I2 read (§W2-7, §W2-8), rows `w2_handback_*`	w2_handback_reads,w2_handback_refusals,w2_brought_letter_read,w2_networked_warns
+925	W2-23	Phase A: Mint (§W2-9), rows `w2_stale_on_change`, `w2_mint_request`	w2_stale_on_change,w2_mint_request,w2_mint_real,w2_mint_records_only
+927	W2-23	Phase A: `verified no` (§W2-10), rows `w2_verified_no_warning`	w2_verified_no_warning,w2_verify_code,w2_holder_word,w2_check_plate_spawns,w2_receive_warns,w2_label_offer
+930	W2-23	Phase A: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`; texts module, row `w2_texts_unique`; the tests of §W2-26.	w2_draft_schema2,w2_texts_unique
+932	W2-23	Phase B: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`.	w2_hot_plan_block,w2_hot_request,w2_hot_missing,w2_closing_files
+933	W2-23	Phase B: spend or watch (§W2-13), row `w2_spend_or_watch`.	w2_spend_or_watch
+934	W2-23	FOLLOWUPS `w2-hot-watch-balance` (open, phase "hot wallet")	NOT:phase hot wallet
+936	W2-23	`design/TRACE_w2_mr_gui_sitting.md` with §W2-21's rows	GATE:trace-file
+938	W2-23	Prerequisite W1 small-fix (mnemonic-refugium, ST-PP-05 plus one test row; STOP-5, §W2-25 E-W2-9)	NOT:mr W1 lane (w2-build-16-w1-st-pp-05)
+942	W2-23	W1 note erratum, §2.2 "Spawn environment (I6)" (STOP-8, B45), replacing that bullet	NOT:mr W1 lane (w2-build-17-w1-spawn-env-note)
+949	W2-23	W1 (mnemonic-refugium; spec errata plus the unbuilt `mr-sitting` and I1 parser; one FOLLOWUPS `owed-to-build` line each)	NOT:mr W1 lane (w2-build-18-*)
+980	W2-23	FOLLOWUPS `w2-real-terminal-e` (open, owed to W3)	NOT:W3 (w2-real-terminal-e)
+983	W2-23	20. Phase A: the brought seed's letter question (§W2-2 item 4, Brian 2026-11-18)	w2_brought_letter_table,w2_brought_letter_moves,w2_brought_letter_refused
+1062	W2-25	**E-W2-1 (UI D15, Q13; W1's E-UI-1, carried here).**	GATE:errata-applied
+1066	W2-25	**E-W2-2 (UI §4.6.3 item 3, Q14; W1's E-UI-2, its UI half).**	GATE:errata-applied
+1069	W2-25	**E-W2-3 (UI §8.3, Q15).**	GATE:errata-applied
+1074	W2-25	**E-W2-4 (S5-0, Q16; S5-2's closing paragraph, Q1).**	GATE:errata-applied
+1078	W2-25	**E-W2-5 (SPEC_gui_save_load_v0, D-5 class table).**	GATE:errata-applied
+1080	W2-25	**E-W2-6 (S4R).**	GATE:errata-applied,GATE:phaseD-followups
+1083	W2-25	**E-W2-7 (S5-4 "Defaults", Q4).**	GATE:errata-applied
+1086	W2-25	**E-W2-8 (UI §4.6.4 "Making it", Q22).**	GATE:errata-applied
+1089	W2-25	**E-W2-9 (B51; W1 ST-PP-05; STOP-5).**	NOT:mr W1 lane (w2-build-16-w1-st-pp-05)
+1094	W2-25	**E-W2-10 (B44, W1 ST-HOT-03 and its quote Q17).**	NOT:mr W1 lane (w2-build-18-5-w1-hot-texts)
+1100	W2-25	**E-W2-11 (B42, Q2 ruling; §W2-12).**	NOT:mr W1 lane (w2-build-18-7-w1-note-errata)
+1107	W2-26	Deleted with phase D: `crates/mr-gui/tests/sitting_build.rs`, `sitting_root.rs`, `sitting_screen.rs`	w2_sitting_deleted
+1109	W2-26	`s5_page_parts_order` (headings of §W2-1 with defaults), `s5_order_explanation` (W2-P-02), `s5_make_commands` and `s5_record_command` (record seeds only: their setup sets every seed to W2-S-00)	existing:s5_page_parts_order,existing:s5_order_explanation,existing:s5_make_commands,existing:s5_record_command
+1111	W2-26	`s5_letter_help`, `s5_role_values`, `s5_shared_letter_refused`, `s5p_too_many_seeds` (letters from B)	existing:s5_letter_help,existing:s5_role_values,existing:s5_shared_letter_refused,existing:s5p_too_many_seeds
+1113	W2-26	`s5_seeds_page_on_screen`, `s5p_seed_block_on_screen` (the new sections)	existing:s5_seeds_page_on_screen,existing:s5p_seed_block_on_screen
+1116	W2-26	a test that types key records keeps doing so after its setup sets every seed to W2-S-00 with one new support helper (`records_everywhere`, in `tests/support/`)	GATE:changed-tests
+1118	W2-26	a test whose expected letters, seat map or role values come from S5-4's defaults reads them shifted by E-W2-7	GATE:changed-tests
+1120	W2-26	a test that changes outside these classes is a miss of this list (STOP and report, never edit the test to pass).	GATE:changed-tests
+1122	W2-26	`crates/refugium-view/tests/save_file.rs`: a written Create draft carries `"schema": 2`.	w2_draft_schema2
+1123	W2-26	Preset entry tests: unchanged (W2 changes Build my own only).	NOT:unchanged
+1124	W2-26	Screenshot goldens: unchanged (they draw no Create round screen, S4-12).	NOT:unchanged

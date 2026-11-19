@@ -5,16 +5,27 @@ use super::derive::{Seats, is_sorted, seat_name};
 use super::people::People;
 use super::plane::Plane;
 
-/// The text under step 4's title (S5-1).
-pub const INTRO: &str = "Here you make every seed this Refugium needs, on this computer, and bring each seat's public key back to this page. Refugium Wallet shows the commands; it never sees a seed's words.";
+/// The text under step 4's title: W2-P-01 (W2-1, in place of S5-1's Q3).
+pub const INTRO: &str = crate::create::texts::W2_P_01;
 
-/// The four section headings, in order (S5-1).
-pub const HEADINGS: [&str; 4] = [
-    "Letters and key order",
-    "Your seeds",
-    "Make each seed",
-    "Each seat's key",
-];
+/// Step 4's section headings (W2-1; S5-1's "Letters and key order", "Your seeds",
+/// "Make each seed" and "Each seat's key", and W2's three new ones).
+pub mod heading {
+    /// Section 1.
+    pub const LETTERS: &str = "Letters and key order";
+    /// Section 2.
+    pub const SEEDS: &str = "Your seeds";
+    /// S5-6's section, shown only with a record seed.
+    pub const MAKE: &str = "Make each seed";
+    /// Section 3, shown when a seed is grown.
+    pub const ROOT: &str = "The root";
+    /// Section 5, shown with a sitting seed.
+    pub const PLATES: &str = "Plates";
+    /// Section 6, shown with a sitting seed.
+    pub const SITTING: &str = "The sitting";
+    /// The last section.
+    pub const KEYS: &str = "Each seat's key";
+}
 
 /// The explanation's three paragraphs (S5-2).
 pub const PARAGRAPHS: [&str; 3] = [
@@ -23,8 +34,8 @@ pub const PARAGRAPHS: [&str; 3] = [
     "Whether the order changes a refuge's addresses depends on the refuge:",
 ];
 
-/// The explanation's closing paragraph (S5-2).
-pub const CLOSING: &str = "In this version every seed is made on its own. Growing an heir's seed from yours, as a second backup, comes in a later version.";
+/// The explanation's closing paragraph: W2-P-02 (W2-1, in place of S5-2's Q1).
+pub const CLOSING: &str = crate::create::texts::W2_P_02;
 
 /// The explanation (S5-2).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,8 +53,8 @@ pub struct Explanation {
 pub struct Step4Page {
     /// The text under the step's title.
     pub intro: &'static str,
-    /// The four section headings, in order.
-    pub headings: [&'static str; 4],
+    /// The section headings shown now, in order (W2-1).
+    pub headings: Vec<&'static str>,
     /// The explanation under the first heading.
     pub explanation: Explanation,
 }

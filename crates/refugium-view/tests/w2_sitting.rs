@@ -5,6 +5,21 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Mutex;
+
+use mr_codec::api::{
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
+};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
+use refugium_view::create::menu::path::PathKind;
+use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
+use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
+use refugium_view::create::{CreateApi, PathLine};
+use refugium_view::create::{CreateModel, Role, RowId};
+use refugium_view::mr_panel::USAGE_TEXT;
 
 /// The workspace root (this crate's manifest is two levels below it).
 fn workspace_root() -> PathBuf {
@@ -56,5 +71,2577 @@ fn w2_sitting_deleted() {
     assert!(
         !root.join("scripts/sitting-feature-check.sh").exists(),
         "scripts/sitting-feature-check.sh still exists"
+    );
+}
+
+// ---- step 4's page (phase A, step A1) ----------------------------------------
+
+/// This computer's clock in these rows.
+const NOW: u64 = 1_790_986_000;
+
+/// The spec's text of §W2-17, verbatim, by id (the oracle of the rows).
+const P_01: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
+const P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
+const S_05: &str = "A is a root's letter: a grown seed takes a letter from B to P.";
+const S_06: &str = "Letter: read from the seed in the sitting.";
+const R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
+const PC_02_ROOT: &str = "After Mint, step 6 lists the public plates of each kit; one more, optional, for root 1's label plate, engraved last.";
+const PC_02_NO_ROOT: &str = "After Mint, step 6 lists the public plates of each kit.";
+const K_02: &str = "Filled in when the sitting's hand-back is read.";
+
+/// S4's Example: Alice Creator, Bob Co-signer, Carol Heir; one refuge with
+/// Alice and Bob's Multisig path and Carol's Primary heir path.
+struct Ex {
+    m: CreateModel,
+    a: RowId,
+    b: RowId,
+    c: RowId,
+    vault: RefugeId,
+}
+
+fn person(m: &mut CreateModel, name: &str, roles: &[Role]) -> RowId {
+    let id = m.add_person();
+    m.set_person_name(id, name);
+    for r in roles {
+        m.tick_role(id, *r, true);
+    }
+    id
+}
+
+fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) {
+    m.open_picker(r);
+    for t in ticked {
+        m.picker_tick(*t, true);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("the path is added");
+}
+
+fn example() -> Ex {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[a, b], PathKind::Multisig);
+    add_path(&mut m, vault, &[c], PathKind::PrimaryHeir);
+    Ex { m, a, b, c, vault }
+}
+
+fn seed(person: RowId, kind: SeedKind) -> SeedId {
+    SeedId { person, kind }
+}
+
+fn headings(m: &CreateModel) -> Vec<&'static str> {
+    m.step4_page().unwrap().headings
+}
+
+fn all_to(m: &mut CreateModel, make: Make) {
+    for s in m.build_seeds() {
+        m.set_seed_make(s, make);
+    }
+    for s in m.build_seeds() {
+        assert_eq!(m.seed_make(s), Some(make), "every seed is made this way");
+    }
+}
+
+#[test]
+fn w2_page_parts() {
+    let mut ex = example();
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert_eq!(
+        headings(&ex.m),
+        [
+            "Letters and key order",
+            "Your seeds",
+            "The root",
+            "Plates",
+            "The sitting",
+            "Each seat's key"
+        ]
+    );
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert_eq!(
+        headings(&ex.m),
+        [
+            "Letters and key order",
+            "Your seeds",
+            "Make each seed",
+            "The root",
+            "Plates",
+            "The sitting",
+            "Each seat's key"
+        ]
+    );
+}
+
+#[test]
+fn w2_page_all_records() {
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Record);
+    assert_eq!(
+        headings(&ex.m),
+        [
+            "Letters and key order",
+            "Your seeds",
+            "Make each seed",
+            "Each seat's key"
+        ]
+    );
+}
+
+#[test]
+fn w2_make_defaults() {
+    let mut ex = example();
+    let (a, b, c, vault) = (ex.a, ex.b, ex.c, ex.vault);
+    let d = person(&mut ex.m, "Dave", &[Role::Cosigner, Role::Heir]);
+    add_path(&mut ex.m, vault, &[a, b, d], PathKind::Multisig);
+    add_path(&mut ex.m, vault, &[d], PathKind::SecondaryHeir);
+    let m = &ex.m;
+    let make = |s| m.seed_make(s);
+    assert_eq!(make(seed(a, SeedKind::Creator)), Some(Make::Grown));
+    assert_eq!(make(seed(c, SeedKind::Heir)), Some(Make::Grown));
+    assert_eq!(make(seed(b, SeedKind::Cosigner)), Some(Make::Draws));
+    assert_eq!(make(seed(d, SeedKind::Cosigner)), Some(Make::Draws));
+    assert_eq!(make(seed(d, SeedKind::Heir)), Some(Make::Grown));
+}
+
+#[test]
+fn w2_cosigner_grown_warns() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert_eq!(ex.m.seed_warning(bob), None, "a drawn co-signer's seed");
+    assert_eq!(ex.m.seed_warning(carol), None, "a grown Heir's seed");
+    assert!(
+        !ex.m.mint_request(MINT_TIP).accept_grown_cosigner,
+        "a grown Heir seed is not a grown Co-signer"
+    );
+    assert!(ex.m.set_seed_make(bob, Make::Grown));
+    assert_eq!(
+        ex.m.seed_warning(bob).as_deref(),
+        Some(
+            "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as Bob. A co-signer's seed is usually drawn."
+        )
+    );
+    assert_eq!(ex.m.seed_warning(carol), None);
+    // A6 (§W2-9): Mint's request says a Co-signer seed is grown.
+    assert!(ex.m.mint_request(MINT_TIP).accept_grown_cosigner);
+}
+
+#[test]
+fn w2_grown_letter_a_disabled() {
+    let mut ex = example();
+    let (alice, bob) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+    );
+    // Alice's seed is grown: pill A is disabled with W2-S-05 and cannot be set.
+    assert_eq!(ex.m.seed_letter_refusal(alice, 'A').as_deref(), Some(S_05));
+    assert!(!ex.m.set_seed_letter(alice, 'A'));
+    assert_eq!(ex.m.seed_letter(alice), Some('B'));
+    // Bob's seed is drawn: pill A is enabled and can be set.
+    assert_eq!(ex.m.seed_letter_refusal(bob, 'A'), None);
+    assert!(ex.m.set_seed_letter(bob, 'A'));
+    assert_eq!(ex.m.seed_letter(bob), Some('A'));
+}
+
+#[test]
+fn w2_letter_defaults_from_b() {
+    let ex = example();
+    let l = |p, k| ex.m.seed_letter(seed(p, k));
+    assert_eq!(l(ex.a, SeedKind::Creator), Some('B'));
+    assert_eq!(l(ex.b, SeedKind::Cosigner), Some('C'));
+    assert_eq!(l(ex.c, SeedKind::Heir), Some('D'));
+}
+
+#[test]
+fn w2_brought_no_pills() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.seed_pills_shown(carol));
+    assert_eq!(ex.m.seed_letter_line(carol), None);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(!ex.m.seed_pills_shown(carol), "no pills on Carol's block");
+    assert_eq!(ex.m.seed_letter_line(carol), Some(S_06));
+    assert!(ex.m.seed_pills_shown(bob));
+    assert_eq!(ex.m.seed_letter_line(bob), None);
+    // A3: I1 has `key ?` for Carol, and no letter written for her.
+    let mut ex = example_at(EXPORT_T);
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let p = plan::parse(&bytes).unwrap();
+    let k = p.keys.iter().find(|k| k.person == "heir1").unwrap();
+    assert_eq!(k.letter, None, "key ?");
+    assert_eq!(k.make, plan::Make::Existing);
+}
+
+#[test]
+fn w2_root_section() {
+    let ex = example();
+    let root = ex.m.root_section().expect("Alice and Carol are grown");
+    assert_eq!(
+        root.line,
+        "Root 1 (Alice, Creator) grows the seeds with letters B, D."
+    );
+    // A3: I1's `root 1` block.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let p = plan::parse(&bytes).unwrap();
+    let r = &p.roots[0];
+    assert_eq!((r.number, r.letters.clone()), (1, vec!['B', 'D']));
+    assert_eq!((r.person.as_str(), r.role.as_str()), ("creator", "creator"));
+}
+
+#[test]
+fn w2_no_root_when_none_grown() {
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    assert_eq!(ex.m.root_section(), None);
+    assert!(!headings(&ex.m).contains(&"The root"));
+    // A3: no `root` line in I1.
+    ex.m.set_now(EXPORT_T);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(!plan_text(&bytes).lines().any(|l| l.starts_with("root")));
+    assert!(plan::parse(&bytes).unwrap().roots.is_empty());
+}
+
+#[test]
+fn w2_plate_count() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    let line = |m: &CreateModel| m.plates_section().unwrap().line;
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 3 (1 root plate, 2 seed plates)."
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds)."
+    );
+    // The emergency key, grown, is the root plate's, as the Creator's seed is.
+    let mut ex = example();
+    let (a, vault) = (ex.a, ex.vault);
+    let _ = bob;
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 3 (1 root plate, 2 seed plates)."
+    );
+}
+
+#[test]
+fn w2p_page_texts() {
+    let mut ex = example();
+    let page = ex.m.step4_page().unwrap();
+    assert_eq!(page.intro, P_01);
+    assert_eq!(page.explanation.closing, P_02);
+    // STOP-P2 (a): the same two texts with every seed made elsewhere.
+    all_to(&mut ex.m, Make::Record);
+    let page = ex.m.step4_page().unwrap();
+    assert_eq!(page.intro, P_01);
+    assert_eq!(page.explanation.closing, P_02);
+}
+
+#[test]
+fn w2p_make_radios() {
+    let mut ex = example();
+    let (alice, bob, carol) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+        seed(ex.c, SeedKind::Heir),
+    );
+    let labels: Vec<&str> =
+        ex.m.seed_make_choices(bob)
+            .iter()
+            .map(|c| c.label)
+            .collect();
+    assert_eq!(
+        labels,
+        [
+            "Drawn in the sitting",
+            "Grown from root 1",
+            "Brought: its holder types an existing seed in the sitting",
+            "Made elsewhere: its holder brings its key record"
+        ]
+    );
+    let chosen = |m: &CreateModel, s| -> Vec<bool> {
+        m.seed_make_choices(s).iter().map(|c| c.chosen).collect()
+    };
+    assert_eq!(chosen(&ex.m, bob), [true, false, false, false]);
+    assert_eq!(chosen(&ex.m, alice), [false, true, false, false]);
+    // A choice is kept while another seed changes, and while the page changes.
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_seed_make(carol, Make::Record));
+    assert_eq!(chosen(&ex.m, bob), [false, false, true, false]);
+    assert_eq!(chosen(&ex.m, carol), [false, false, false, true]);
+    ex.m.set_person_name(ex.b, "Robert");
+    assert_eq!(chosen(&ex.m, bob), [false, false, true, false]);
+    let (vault, a) = (ex.vault, ex.a);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    assert_eq!(chosen(&ex.m, bob), [false, false, true, false]);
+    assert_eq!(chosen(&ex.m, carol), [false, false, false, true]);
+}
+
+#[test]
+fn w2p_show_words() {
+    let mut ex = example();
+    let (alice, bob, carol) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+        seed(ex.c, SeedKind::Heir),
+    );
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    // Grown (Alice, B) and record (Bob, C) show the words; brought (Carol) none.
+    assert_eq!(
+        ex.m.seed_words(alice).map(|w| w.title).as_deref(),
+        Some("Show letter B's 128 words")
+    );
+    assert_eq!(
+        ex.m.seed_words(bob).map(|w| w.title).as_deref(),
+        Some("Show letter C's 128 words")
+    );
+    assert!(ex.m.seed_words(carol).is_none());
+    assert!(ex.m.set_seed_make(carol, Make::Draws));
+    assert!(ex.m.seed_words(carol).is_some());
+}
+
+#[test]
+fn w2p_signer_line() {
+    let mut ex = example();
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert_eq!(ex.m.signer_line(), None, "no record seed");
+    assert!(ex.m.make_section().is_none());
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.signer_line().is_some());
+    assert!(ex.m.make_section().is_some());
+}
+
+#[test]
+fn w2p_brought_provisional() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    // Carol keeps the first free letter, D; it is no other seed's.
+    assert_eq!(ex.m.seed_letter(carol), Some('D'));
+    assert_ne!(ex.m.seed_letter(carol), ex.m.seed_letter(bob));
+    // A seed that appears brought later takes the first free one.
+    let (vault, a) = (ex.vault, ex.a);
+    let e = person(&mut ex.m, "Eve", &[Role::Heir]);
+    add_path(&mut ex.m, vault, &[e], PathKind::SecondaryHeir);
+    let eve = seed(e, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(eve, Make::Existing));
+    assert_eq!(ex.m.seed_letter(eve), Some('E'));
+    let _ = a;
+}
+
+#[test]
+fn w2p_root_texts() {
+    let ex = example();
+    let root = ex.m.root_section().unwrap();
+    assert_eq!(root.hint, R_02);
+}
+
+#[test]
+fn w2p_plate_hint() {
+    let mut ex = example();
+    assert_eq!(ex.m.plates_section().unwrap().hint, PC_02_ROOT);
+    // With no root there is no "one more" clause.
+    all_to(&mut ex.m, Make::Draws);
+    assert_eq!(ex.m.plates_section().unwrap().hint, PC_02_NO_ROOT);
+}
+
+#[test]
+fn w2p_root_mask_shrinks() {
+    let mut ex = example();
+    let (alice, carol) = (seed(ex.a, SeedKind::Creator), seed(ex.c, SeedKind::Heir));
+    assert_eq!(ex.m.root_mask(), ['B', 'D']);
+    assert!(ex.m.set_seed_make(carol, Make::Draws));
+    assert_eq!(ex.m.root_mask(), ['B']);
+    assert_eq!(
+        ex.m.root_section().unwrap().line,
+        "Root 1 (Alice, Creator) grows the seeds with letters B."
+    );
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(ex.m.root_mask().is_empty());
+    assert_eq!(ex.m.root_section(), None);
+}
+
+#[test]
+fn w2p_sitting_seat_before_handback() {
+    let mut ex = example();
+    let node = Node::new(
+        Network::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    let seat = ex.m.seat_seeds().iter().position(|s| *s == bob).unwrap();
+    // Bob's seed is drawn in the sitting: hint, no record command, a read-only field.
+    let blk = &ex.m.seat_blocks(&node)[seat];
+    assert_eq!(blk.key_hint, Some(K_02));
+    assert!(blk.key_readonly);
+    assert_eq!(blk.record, None);
+    assert_eq!(blk.record_lead, None);
+    assert_eq!(blk.record_remedy, None);
+    assert!(!ex.m.edit_key(seat, "@1=[00000000/270028h/1h/1h]xpub"));
+    assert!(ex.m.key_field(seat).record().is_none());
+    // A record seed's seat: today's key field and record command.
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let blk = &ex.m.seat_blocks(&node)[seat];
+    assert_eq!(blk.key_hint, None);
+    assert!(!blk.key_readonly);
+    assert!(blk.record.is_some());
+}
+
+/// STOP-Q1 (Brian 2026-11-18: refuse): a seed that holds A is not made grown, and
+/// nothing changes.
+#[test]
+fn w2p_grown_refused_on_a() {
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(ex.m.set_seed_letter(alice, 'A'));
+    let before = headings(&ex.m);
+    assert!(
+        !ex.m.set_seed_make(alice, Make::Grown),
+        "STOP-Q1: Grown is refused while the seed holds A"
+    );
+    assert_eq!(ex.m.seed_make(alice), Some(Make::Draws));
+    assert_eq!(ex.m.seed_letter(alice), Some('A'));
+    assert_eq!(ex.m.root_mask(), ['D']);
+    assert_eq!(headings(&ex.m), before);
+}
+
+/// STOP-Q2 (Brian 2026-11-18: keep the current letter): a seed switched to Brought
+/// keeps its letter as its provisional one, even when a lower letter is free.
+#[test]
+fn w2p_brought_keeps_letter() {
+    let mut ex = example();
+    let (alice, carol) = (seed(ex.a, SeedKind::Creator), seed(ex.c, SeedKind::Heir));
+    // B is free after this, lower than Carol's D.
+    assert!(ex.m.set_seed_letter(alice, 'H'));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        ex.m.seed_letter(carol),
+        Some('D'),
+        "STOP-Q2: the brought seed keeps its letter"
+    );
+}
+
+/// W2-15's schema-1 rule: a loaded schema-1 draft (schema 1, no `sitting`, built from
+/// the schema-2 JSON as `w2_draft_schema2` does) makes every seed elsewhere, its
+/// letters as saved; its radios still work.
+#[test]
+fn w2p_draft_load_makes() {
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(ex.m.set_seed_letter(alice, 'A'));
+    let mut one = draft_json(&ex.m);
+    one["schema"] = json!(1);
+    one.as_object_mut().unwrap().remove("sitting");
+    let d = one.to_string().into_bytes();
+    let mut m = CreateModel::new();
+    assert!(m.from_draft(&d));
+    for s in m.build_seeds() {
+        assert_eq!(
+            m.seed_make(s),
+            Some(Make::Record),
+            "{s:?} is made elsewhere"
+        );
+    }
+    m.set_person_name(ex.b, "Bobby");
+    assert_eq!(m.seed_make(alice), Some(Make::Record));
+    assert_eq!(m.seed_letter(alice), Some('A'));
+    assert!(m.root_mask().is_empty(), "no grown seed holds A");
+    assert!(
+        m.set_seed_make(bob, Make::Draws),
+        "the radios work after a load"
+    );
+}
+
+/// W2-8: a seat whose seed becomes a sitting seed drops the record typed for it, so
+/// its read-only field shows W2-K-02 and no record.
+#[test]
+fn w2p_sitting_clears_typed() {
+    const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    all_to(&mut ex.m, Make::Record);
+    let seat = ex.m.seat_seeds().iter().position(|s| *s == alice).unwrap();
+    assert_eq!(seat, 0);
+    assert!(!ex.m.edit_key(0, REC0));
+    assert!(ex.m.key_field(0).record().is_some());
+    assert!(ex.m.set_seed_make(alice, Make::Draws));
+    assert!(
+        ex.m.key_field(0).record().is_none(),
+        "a sitting seed's seat holds no typed record"
+    );
+    assert!(ex.m.keys_values().is_empty());
+}
+
+/// W2-2 item 4: with 16 seeds every seed has a letter (B to P hold 15), and no grown
+/// seed holds A.
+#[test]
+fn w2p_sixteen_seeds_lettered() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for i in 0..7 {
+        let d = person(&mut m, &format!("D{i}"), &[Role::Cosigner, Role::Heir]);
+        add_path(&mut m, v, &[d], PathKind::Multisig);
+        add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
+    }
+    let h = person(&mut m, "H", &[Role::Heir]);
+    add_path(&mut m, v, &[h], PathKind::SecondaryHeir);
+    let seeds = m.build_seeds();
+    assert_eq!(seeds.len(), 16);
+    for s in &seeds {
+        let l = m.seed_letter(*s);
+        assert!(l.is_some(), "{s:?} has no letter");
+        assert!(
+            !(l == Some('A') && m.seed_make(*s) == Some(Make::Grown)),
+            "{s:?} is grown on A"
+        );
+    }
+    // The 16th seed took A and starts on "Drawn in the sitting" (W2-2 item 4 Defaults).
+    let on_a = seeds
+        .iter()
+        .find(|s| m.seed_letter(**s) == Some('A'))
+        .unwrap();
+    assert_eq!(m.seed_make(*on_a), Some(Make::Draws));
+}
+
+/// W2-4: no Plates section while no seed is made in the sitting.
+#[test]
+fn w2p_plates_none_without_sitting() {
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Record);
+    assert!(
+        ex.m.plates_section().is_none(),
+        "no sitting seed, no plates section"
+    );
+}
+
+/// W2-4: the plate count names a root plate only when a seed is grown, and a seed
+/// plate count only when a seed needs a plate of its own.
+#[test]
+fn w2p_plates_line_parts() {
+    let mut ex = example();
+    let (alice, bob, carol) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+        seed(ex.c, SeedKind::Heir),
+    );
+    all_to(&mut ex.m, Make::Draws);
+    let l = ex.m.plates_section().unwrap().line;
+    assert!(!l.contains("root plate"), "no grown seed, no root: {l}");
+    assert!(l.contains("3 seed plates"), "{l}");
+    // Only the Creator's seed grown: its plate is the root's; no seed plate at all.
+    assert!(ex.m.set_seed_make(alice, Make::Grown));
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_make(carol, Make::Record));
+    let l = ex.m.plates_section().unwrap().line;
+    assert!(l.contains("1 root plate"), "{l}");
+    assert!(!l.contains("seed plate"), "no seed plate of its own: {l}");
+}
+
+/// A radio pressed on the seed's current make changes nothing and says so.
+#[test]
+fn w2p_same_make_is_no_change() {
+    let mut ex = example();
+    let alice = seed(ex.a, SeedKind::Creator);
+    let cur = ex.m.seed_make(alice).unwrap();
+    assert!(
+        !ex.m.set_seed_make(alice, cur),
+        "the same make is no change"
+    );
+}
+
+// ---- the brought seed's letter question (step A9a; Brian 2026-11-18) ---------------
+
+const S_08: &str = "Which block holds this seed's first word?";
+const S_11: &str = "The BIP-39 word list is in alphabetical order, and each block of 128 words gives one letter: a seed's letter is the block of its first word. Refugium Wallet never asks for the words; the sitting reads the letter from them.";
+/// W2-S-10's sixteen labels, from the BIP-39 English list (bitcoin/bips bip-0039/english.txt).
+const BLOCKS: [&str; 16] = [
+    "A: abandon to avocado",
+    "B: avoid to cable",
+    "C: cactus to copper",
+    "D: copy to divide",
+    "E: divorce to exit",
+    "F: exotic to garment",
+    "G: gas to husband",
+    "H: hybrid to lend",
+    "I: length to morning",
+    "J: mosquito to paper",
+    "K: parade to quiz",
+    "L: quote to say",
+    "M: scale to soup",
+    "N: source to that",
+    "O: theme to useful",
+    "P: useless to zoo",
+];
+
+fn chosen(m: &CreateModel, s: SeedId) -> Option<char> {
+    let q = m.brought_letter(s).unwrap();
+    let c: Vec<_> = q.choices.iter().filter(|c| c.chosen).collect();
+    assert_eq!(c.len(), 1, "one radio chosen");
+    c[0].letter
+}
+
+/// Row `w2_brought_letter_table` (§W2-2 item 4): the question, its 17 radios, the
+/// not-known-yet warning; an answer becomes the seed's letter.
+#[test]
+fn w2_brought_letter_table() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let q =
+        ex.m.brought_letter(carol)
+            .expect("Carol's block asks the letter");
+    assert_eq!(q.label, S_08);
+    assert_eq!(q.hint, S_11);
+    let labels: Vec<&str> = q.choices.iter().map(|c| c.label.as_str()).collect();
+    let mut want = vec!["Not known yet"];
+    want.extend(BLOCKS);
+    assert_eq!(labels, want);
+    assert!(q.choices.iter().all(|c| c.refusal.is_none()));
+    assert_eq!(chosen(&ex.m, carol), None, "Not known yet is the default");
+    assert_eq!(
+        q.warning.as_deref(),
+        Some(
+            "Not known yet: if this seed's first word is in block B (Alice's seed) or C (Bob's seed), the sitting stops before any draw and this plan is made again with that letter."
+        )
+    );
+    assert_eq!(q.record_warning, None);
+    assert_eq!(
+        ex.m.brought_letter(bob),
+        None,
+        "a drawn seed has no question"
+    );
+    assert!(ex.m.set_brought_letter(carol, Some('K')));
+    assert_eq!(ex.m.seed_letter(carol), Some('K'));
+    assert_eq!(chosen(&ex.m, carol), Some('K'));
+    assert_eq!(ex.m.brought_letter(carol).unwrap().warning, None);
+    assert!(!ex.m.seed_pills_shown(carol), "still no pills");
+    assert!(
+        ex.m.seed_letter_refusal(bob, 'K')
+            .unwrap()
+            .starts_with("K is already Carol's seed's letter."),
+        "Bob's pill K is disabled with S5-4's reason"
+    );
+    assert!(ex.m.set_brought_letter(carol, None));
+    assert_eq!(chosen(&ex.m, carol), None);
+    assert_eq!(
+        ex.m.seed_letter(carol),
+        Some('K'),
+        "the letter stays, provisional"
+    );
+}
+
+/// Row `w2_brought_letter_moves` (§W2-2 item 4): an answer that is a drawn or grown
+/// seed's letter moves that seed to the first free letter from B, with W2-S-14.
+#[test]
+fn w2_brought_letter_moves() {
+    let mut ex = example();
+    let (alice, bob, carol) = (
+        seed(ex.a, SeedKind::Creator),
+        seed(ex.b, SeedKind::Cosigner),
+        seed(ex.c, SeedKind::Heir),
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_brought_letter(carol, Some('C')));
+    assert_eq!(ex.m.seed_letter(carol), Some('C'));
+    assert_eq!(
+        ex.m.seed_letter(bob),
+        Some('D'),
+        "Bob takes the first free letter"
+    );
+    assert_eq!(
+        ex.m.seed_letter_notice(bob).as_deref(),
+        Some("Letter moved from C to D: C is Carol's seed's letter, from its first word.")
+    );
+    assert_eq!(ex.m.seed_letter_notice(alice), None);
+    assert!(ex.m.set_brought_letter(carol, Some('B')));
+    assert_eq!(
+        ex.m.seed_letter(alice),
+        Some('C'),
+        "grown Alice takes the freed C"
+    );
+    assert_eq!(ex.m.seed_make(alice), Some(Make::Grown));
+    assert_eq!(ex.m.root_mask(), ['C']);
+    assert_eq!(
+        ex.m.seed_letter_notice(bob),
+        None,
+        "one notice: the last move"
+    );
+    assert!(ex.m.seed_letter_notice(alice).is_some());
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    assert_eq!(
+        ex.m.seed_letter_notice(alice),
+        None,
+        "a letter change clears it"
+    );
+}
+
+/// Row `w2_brought_letter_refused` (§W2-2 item 4): a record seed's letter and another
+/// brought seed's answer are disabled (W2-S-16, W2-S-15); W2-S-12 and W2-S-13 name them.
+#[test]
+fn w2_brought_letter_refused() {
+    let mut ex = example();
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let q = ex.m.brought_letter(carol).unwrap();
+    assert_eq!(
+        q.choices[11].refusal.as_deref(),
+        Some(
+            "K is Bob's seed's letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block K, choose another letter for Bob's seed first, and make that seed again to fit it."
+        )
+    );
+    assert_eq!(q.choices.iter().filter(|c| c.refusal.is_some()).count(), 1);
+    assert_eq!(
+        q.warning.as_deref(),
+        Some(
+            "Not known yet: if this seed's first word is in block B (Alice's seed), the sitting stops before any draw and this plan is made again with that letter."
+        )
+    );
+    assert_eq!(
+        q.record_warning.as_deref(),
+        Some(
+            "If it is in block K (Bob's seed), that seed, already made, must be made again after the sitting to fit another letter."
+        )
+    );
+    assert!(!ex.m.set_brought_letter(carol, Some('K')), "refused");
+    assert_eq!(chosen(&ex.m, carol), None);
+    let vault = ex.vault;
+    let e = person(&mut ex.m, "Eve", &[Role::Heir]);
+    add_path(&mut ex.m, vault, &[e], PathKind::SecondaryHeir);
+    let eve = seed(e, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(eve, Make::Existing));
+    assert!(
+        ex.m.brought_letter(eve)
+            .unwrap()
+            .warning
+            .unwrap()
+            .contains("block B (Alice's seed) or the block of Carol's seed's first word,")
+    );
+    assert!(ex.m.set_brought_letter(carol, Some('M')));
+    let q = ex.m.brought_letter(eve).unwrap();
+    assert_eq!(
+        q.choices[13].refusal.as_deref(),
+        Some(
+            "M is already Carol's seed's letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block M too, make one of the two seeds another way."
+        )
+    );
+    assert!(
+        q.warning
+            .unwrap()
+            .contains("block B (Alice's seed) or M (Carol's seed),")
+    );
+    assert!(!ex.m.set_brought_letter(eve, Some('M')), "refused");
+}
+
+/// Plan row: the answer lasts while the seed stays brought.
+#[test]
+fn w2p_brought_answer_lasts() {
+    let mut ex = example();
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_brought_letter(carol, Some('K')));
+    ex.m.set_person_name(ex.b, "Bobby");
+    assert_eq!(chosen(&ex.m, carol), Some('K'), "a name change keeps it");
+    assert!(
+        !ex.m.set_brought_letter(carol, Some('K')),
+        "the same answer is no change"
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Draws));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        chosen(&ex.m, carol),
+        None,
+        "a seed brought again is not known yet"
+    );
+    assert_eq!(ex.m.seed_letter(carol), Some('K'));
+}
+
+/// Plan row: with 16 seeds, the seed an answer moves can only take A; a grown one
+/// becomes drawn (W2-2 item 4).
+#[test]
+fn w2p_brought_moves_onto_a() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for i in 0..7 {
+        let d = person(&mut m, &format!("D{i}"), &[Role::Cosigner, Role::Heir]);
+        add_path(&mut m, v, &[d], PathKind::Multisig);
+        add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
+    }
+    let h = person(&mut m, "H", &[Role::Heir]);
+    add_path(&mut m, v, &[h], PathKind::SecondaryHeir);
+    let seeds = m.build_seeds();
+    let on_a = *seeds
+        .iter()
+        .find(|s| m.seed_letter(**s) == Some('A'))
+        .unwrap();
+    let alice = seed(a, SeedKind::Creator);
+    assert_eq!(
+        (m.seed_letter(alice), m.seed_make(alice)),
+        (Some('B'), Some(Make::Grown))
+    );
+    assert!(m.set_seed_make(on_a, Make::Existing));
+    assert!(m.set_brought_letter(on_a, Some('B')));
+    assert_eq!(m.seed_letter(alice), Some('A'));
+    assert_eq!(
+        m.seed_make(alice),
+        Some(Make::Draws),
+        "a grown seed on A becomes drawn"
+    );
+    assert!(
+        m.seed_letter_notice(alice)
+            .unwrap()
+            .starts_with("Letter moved from B to A: ")
+    );
+    assert!(!m.root_mask().contains(&'A'));
+}
+
+// ---- the pin (phase A, step A2) --------------------------------------------
+
+use mr_codec::sitting::{closing, handback, plan, verify_code};
+
+/// The spec's example plan (§W2-5), the fixture A3 keeps.
+const PLAN_EXAMPLE: &str = include_str!("fixtures/w2/plan-example.txt");
+
+/// Row `w2p_pin_sitting_api` (§W2-0, §W2-23): the pinned mr-codec holds
+/// `sitting::{plan, closing, handback}` and `verify_code`, and
+/// `CreateRequest::default().root_record` is `None`.
+#[test]
+fn w2p_pin_sitting_api() {
+    let plan = plan::parse(PLAN_EXAMPLE.as_bytes()).expect("the spec's plan parses");
+    assert_eq!(plan.plan_id, "2290d2c2");
+    assert_eq!(plan.keys.len(), 3);
+    assert!(closing::parse_i8(b"").is_err());
+    assert!(handback::parse(b"").is_err());
+    let code = verify_code("a", "b", "c");
+    assert_eq!(code.len(), 9, "XXXX-XXXX: {code}");
+    assert!(
+        mr_codec::api::CreateRequest::default()
+            .root_record
+            .is_none()
+    );
+}
+
+// ---- the plan file, Export and the sitting section (phase A, step A3) --------
+
+const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was exported:";
+const W2_X_03: &str =
+    "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
+const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
+const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const BTN_FOLDER: &str = "Choose the sitting folder…";
+const BTN_EXPORT: &str = "Export the plan and start the sitting";
+/// The export time of the fixture rows.
+const EXPORT_T: u64 = 1_790_985_704;
+/// mr's signet anchor (K28).
+const ANCHOR_TIME: u32 = 1_598_918_400;
+
+/// A folder under the OS temp directory, removed at drop.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> TempDir {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let p = std::env::temp_dir().join(format!(
+            "w2-sitting-test-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&p).unwrap();
+        TempDir(p)
+    }
+    fn path(&self) -> PathBuf {
+        self.0.clone()
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// What the stub path line call gives.
+#[derive(Clone)]
+enum Reply {
+    /// mr's path line, with `typed @0` to `@3`.
+    Line,
+    /// A usage error (code 2).
+    Usage,
+}
+
+/// A `CreateApi` that records each call's height and time and gives `reply`.
+struct PathApi {
+    calls: Mutex<Vec<(Option<u32>, Option<u32>)>>,
+    reply: Mutex<Reply>,
+}
+
+impl PathApi {
+    fn new(reply: Reply) -> PathApi {
+        PathApi {
+            calls: Mutex::new(Vec::new()),
+            reply: Mutex::new(reply),
+        }
+    }
+    fn calls(&self) -> Vec<(Option<u32>, Option<u32>)> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl CreateApi for PathApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.calls.lock().unwrap().push((req.height, req.time));
+        let failure = match *self.reply.lock().unwrap() {
+            Reply::Line => {
+                let typed: Vec<String> = (0..20)
+                    .map(|i| format!("typed @{i} at m/270028'/1'/{i}'"))
+                    .collect();
+                MrFailure::fail(format!(
+                    "create needs a key for every seat: {}; `mr` never generates a seed",
+                    typed.join(", ")
+                ))
+            }
+            Reply::Usage => MrFailure::usage("bad request"),
+        };
+        Outcome {
+            report: Report::default(),
+            result: Err(failure),
+        }
+    }
+}
+
+struct FixedClock(u64);
+
+impl Clock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+fn cookie() -> PathBuf {
+    PathBuf::from("/nonexistent/signet/.cookie")
+}
+
+/// A node that has not connected.
+fn idle_node() -> Node {
+    Node::new(Network::signet(), cookie())
+}
+
+/// A node a Connect gave Synced.
+fn synced_node() -> Node {
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 100, "headers": 100, "time": NOW,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, info);
+    let mut node = idle_node();
+    node.connect_with(&sc.factory(), &FixedClock(NOW), &cookie)
+        .unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    node
+}
+
+fn example_at(now: u64) -> Ex {
+    let mut ex = example();
+    ex.m.set_now(now);
+    ex
+}
+
+/// Export `ex` to a fresh folder; the plan bytes.
+fn export_bytes(ex: &mut Ex, node: &Node, api: &PathApi) -> (TempDir, Vec<u8>) {
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let ExportOutcome::Written(p) = ex.m.export_plan(node, api) else {
+        panic!("Export wrote no file")
+    };
+    let bytes = std::fs::read(&p).unwrap();
+    (dir, bytes)
+}
+
+const PLAN_FIXTURE: &str = include_str!("fixtures/w2/plan-example.txt");
+
+fn plan_text(bytes: &[u8]) -> String {
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
+#[test]
+fn w2_plan_bytes() {
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let (dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
+    assert_eq!(plan_text(&bytes), PLAN_FIXTURE);
+    plan::parse(&bytes).expect("mr-sitting parses what mr-gui wrote");
+    assert!(dir.path().join("refugium-plan-2290d2c2.txt").is_file());
+    assert_eq!(ex.m.exported_plan(), Some(bytes.as_slice()));
+    assert_eq!(ex.m.exported_to(), Some(dir.path().as_path()));
+}
+
+#[test]
+fn w2_plan_person_tokens() {
+    let mut ex = example_at(EXPORT_T);
+    let (a, vault) = (ex.a, ex.vault);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    let api = PathApi::new(Reply::Line);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
+    let text = plan_text(&bytes);
+    let persons: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("person "))
+        .collect();
+    assert_eq!(
+        persons,
+        [
+            "creator",
+            "creator",
+            "cosigner1",
+            "heir1",
+            "creator-emergency"
+        ],
+        "the root's person, then each key's"
+    );
+    for name in ["Alice", "Bob", "Carol"] {
+        assert!(!text.contains(name), "{name} is in the bytes");
+    }
+    let p = plan::parse(&bytes).unwrap();
+    let e = p.keys.last().unwrap();
+    assert_eq!(
+        (e.person.as_str(), e.role.as_str()),
+        ("creator-emergency", "creator")
+    );
+}
+
+#[test]
+fn w2_export_refusals() {
+    let node = idle_node();
+    let state = node.state().name();
+    // (1) A node that never synced, a folder chosen: warned, nothing asked, exported.
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let want = W2_X_05.replace("<state>", state);
+    let sec = ex.m.sitting_section(&node).expect("the sitting section");
+    assert_eq!(sec.warning.as_deref(), Some(want.as_str()));
+    let (_dir, bytes) = export_bytes(&mut ex, &node, &api);
+    assert_eq!(plan_text(&bytes), PLAN_FIXTURE);
+    assert_eq!(
+        api.calls(),
+        [(Some(0), Some(ANCHOR_TIME))],
+        "the one anchor call"
+    );
+    assert!(
+        matches!(ex.m.path_line(&node), PathLine::Waiting(_)),
+        "step 3's path line still waits"
+    );
+    assert_eq!(ex.m.sitting_section(&synced_node()).unwrap().warning, None);
+    // (2) The path line call gives code 2: W2-X-01 and the usage text; no picker, no file.
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Usage);
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Refused(vec![W2_X_01.to_owned(), USAGE_TEXT.to_owned()])
+    );
+    assert!(ex.m.exported_plan().is_none());
+    // (3) The folder cannot be written: W2-X-03 with the folder and the OS error, no file.
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let missing = TempDir::new().path().join("not-there");
+    ex.m.choose_sitting_folder(missing.clone());
+    let os = std::fs::File::create_new(missing.join("x")).unwrap_err();
+    let want = W2_X_03
+        .replace("<folder>", &missing.display().to_string())
+        .replace("<os error>", &os.to_string());
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Refused(vec![want])
+    );
+    assert!(ex.m.exported_plan().is_none());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new();
+        std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o555)).unwrap();
+        ex.m.choose_sitting_folder(dir.path());
+        let ExportOutcome::Refused(lines) = ex.m.export_plan(&node, &api) else {
+            panic!("a read-only folder is refused")
+        };
+        assert!(
+            lines[0].contains("could not write the plan to"),
+            "{lines:?}"
+        );
+        assert!(lines[0].contains("Permission denied"), "{lines:?}");
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 0);
+    }
+    // (4) No folder chosen: the picker opens; cancelled, nothing is written.
+    let mut ex = example_at(EXPORT_T);
+    assert_eq!(
+        ex.m.export_plan(&node, &PathApi::new(Reply::Line)),
+        ExportOutcome::PickFolder
+    );
+    assert!(ex.m.exported_plan().is_none());
+}
+
+#[test]
+fn w2p_sitting_section() {
+    let ex = example();
+    let sec = ex.m.sitting_section(&idle_node()).unwrap();
+    assert_eq!(sec.body, W2_SI_01);
+    let labels: Vec<(&str, bool)> = sec.buttons.iter().map(|b| (b.label, b.primary)).collect();
+    assert_eq!(labels, [(BTN_FOLDER, false), (BTN_EXPORT, true)]);
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Record);
+    assert_eq!(
+        ex.m.sitting_section(&idle_node()),
+        None,
+        "no sitting seed, no section"
+    );
+}
+
+#[test]
+fn w2p_plan_absent_holders() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let _exec = person(&mut ex.m, "Erin", &[Role::Helper]);
+    let api = PathApi::new(Reply::Line);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
+    let p = plan::parse(&bytes).expect("a plan mr-sitting accepts");
+    let persons: Vec<&str> = p.keys.iter().map(|k| k.person.as_str()).collect();
+    assert_eq!(persons, ["creator", "heir1"], "no record seed, no Executor");
+}
+
+#[test]
+fn w2p_folder_kept() {
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let (dir, _) = export_bytes(&mut ex, &idle_node(), &api);
+    let other = TempDir::new();
+    ex.m.choose_sitting_folder(other.path());
+    assert_eq!(ex.m.sitting_folder(), Some(other.path().as_path()));
+    assert_eq!(
+        ex.m.exported_to(),
+        Some(dir.path().as_path()),
+        "the exported plan stays"
+    );
+}
+
+#[test]
+fn w2p_export_refusal_missing() {
+    let mut ex = example_at(EXPORT_T);
+    let (v, a) = (ex.vault, ex.a);
+    for i in 0..14 {
+        let d = person(&mut ex.m, &format!("D{i}"), &[Role::Cosigner]);
+        add_path(&mut ex.m, v, &[a, d], PathKind::Multisig);
+    }
+    let seeds = ex.m.build_seeds();
+    assert_eq!(seeds.len(), 17, "one more seed than there are letters");
+    // Step 3's gate is off at 17 seeds, so refusal 1 comes first with the gate's reason
+    // (refusal 2, a seed with no letter, is then unreachable by the model's public
+    // calls; the crate's own unit test `export_refusal_missing_letter` covers it).
+    let api = PathApi::new(Reply::Line);
+    ex.m.choose_sitting_folder(TempDir::new().path());
+    let ExportOutcome::Refused(lines) = ex.m.export_plan(&idle_node(), &api) else {
+        panic!("17 seeds are refused")
+    };
+    assert_eq!(lines[0], W2_X_01);
+    assert!(
+        lines[1].starts_with("This Refugium needs 17 seeds"),
+        "{lines:?}"
+    );
+    assert!(ex.m.exported_plan().is_none());
+}
+
+#[test]
+fn w2p_unsynced_warning_scope() {
+    let ex = example();
+    assert_eq!(ex.m.sitting_section(&synced_node()).unwrap().warning, None);
+    let idle = idle_node();
+    let w = ex.m.sitting_section(&idle).unwrap().warning.unwrap();
+    assert_eq!(w, W2_X_05.replace("<state>", idle.state().name()));
+    for t in [W2_X_01, W2_X_05] {
+        for word in t.split(|c: char| !c.is_alphanumeric()) {
+            assert!(
+                !["may", "maybe", "might", "could"].contains(&word.to_lowercase().as_str()),
+                "`{word}` in {t}"
+            );
+        }
+    }
+}
+
+// ---- spawn and command texts (phase A, step A4) ------------------------------
+
+const W2_SI_04: &str =
+    "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+
+fn plan_id_of(p: &std::path::Path) -> String {
+    let n = p.file_name().unwrap().to_str().unwrap();
+    n.strip_prefix("refugium-plan-")
+        .unwrap()
+        .strip_suffix(".txt")
+        .unwrap()
+        .to_owned()
+}
+
+#[test]
+fn w2_export_twice() {
+    let mut ex = example_at(EXPORT_T);
+    let api = PathApi::new(Reply::Line);
+    let node = idle_node();
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let ExportOutcome::Written(p1) = ex.m.export_plan(&node, &api) else {
+        panic!("the first Export writes")
+    };
+    let cmd = ex.m.sit_command().expect("the exported plan's command");
+    assert_eq!(cmd.plan, p1);
+    assert_eq!(
+        cmd.hand_back,
+        dir.path()
+            .join(format!("refugium-handback-{}.txt", plan_id_of(&p1)))
+    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Unchanged(p1.clone())
+    );
+    assert_eq!(
+        std::fs::read_dir(dir.path()).unwrap().count(),
+        1,
+        "no second file"
+    );
+    assert_eq!(
+        ex.m.sit_command().as_ref(),
+        Some(&cmd),
+        "the same plan and hand-back paths"
+    );
+    // A change that alters the plan: a new plan file with a new plan-id.
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_letter(bob, 'F'));
+    let ExportOutcome::Written(p2) = ex.m.export_plan(&node, &api) else {
+        panic!("a changed plan is written")
+    };
+    assert_ne!(plan_id_of(&p1), plan_id_of(&p2));
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+    assert_eq!(ex.m.sit_command().unwrap().plan, p2);
+}
+
+#[test]
+fn w2_not_linux_text() {
+    let mut ex = example_at(EXPORT_T);
+    ex.m.set_platform(Platform::Other);
+    let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05]);
+    assert_eq!(
+        t.command.as_deref(),
+        Some(
+            "mr-sitting sit --plan ./refugium-plan-2290d2c2.txt \
+             --hand-back ./refugium-handback-2290d2c2.txt"
+        )
+    );
+}
+
+#[test]
+fn w2p_command_quote() {
+    let mut ex = example_at(EXPORT_T);
+    ex.m.set_platform(Platform::Linux);
+    let base = TempDir::new();
+    let folder = base.path().join("it's here");
+    std::fs::create_dir_all(&folder).unwrap();
+    ex.m.choose_sitting_folder(folder.clone());
+    let ExportOutcome::Written(plan_path) =
+        ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
+    else {
+        panic!("exports")
+    };
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: false,
+            mr_sitting: true,
+        })
+        .expect("no terminal: the command to run");
+    assert_eq!(t.lines, [W2_SI_04]);
+    let q = |p: &std::path::Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+    let hb = folder.join("refugium-handback-2290d2c2.txt");
+    assert_eq!(
+        t.command,
+        Some(format!(
+            "mr-sitting sit --plan {} --hand-back {}",
+            q(&plan_path),
+            q(&hb)
+        ))
+    );
+    assert!(
+        t.command.unwrap().contains("it'\\''s here"),
+        "the quote is escaped"
+    );
+    // Both found on Linux: nothing to show, the caller spawns.
+    assert_eq!(
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true
+        }),
+        None
+    );
+}
+
+// ---- reading the hand-back (phase A, step A5) --------------------------------
+
+const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
+const W2_HB_02: &str =
+    "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
+const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
+const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
+const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
+const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
+const W2_K_01: &str = "Filled in from the sitting's hand-back.";
+const W2_S_07: &str = "Letter: <L>, read from the seed in the sitting.";
+
+const HANDBACK_FIXTURE: &str = include_str!("fixtures/w2/handback-example.txt");
+
+fn sha_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A hand-back answering `plan_bytes`: the fixture's records by seat, brought keys given
+/// the letters in `brought` (by person).
+fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) -> String {
+    let p = plan::parse(plan_bytes).unwrap();
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let rec = |seat: u32| {
+        fx.keys
+            .iter()
+            .flat_map(|k| k.records.iter())
+            .find(|r| r.seat == seat)
+            .unwrap()
+            .clone()
+    };
+    let keys: Vec<handback::Key> = p
+        .keys
+        .iter()
+        .map(|k| {
+            let letter = k
+                .letter
+                .or_else(|| {
+                    brought
+                        .iter()
+                        .find(|(who, _)| *who == k.person)
+                        .map(|(_, l)| *l)
+                })
+                .unwrap();
+            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            handback::Key {
+                letter,
+                person: k.person.clone(),
+                role: k.role.clone(),
+                fingerprint: records[0].fingerprint.clone(),
+                records,
+                verified: true,
+            }
+        })
+        .collect();
+    let roots = p
+        .roots
+        .iter()
+        .map(|r| handback::Root {
+            number: r.number,
+            letters: r.letters.clone(),
+            children: r
+                .letters
+                .iter()
+                .map(|l| handback::Child {
+                    letter: *l,
+                    index: 274_000 + u32::from(*l),
+                    fingerprint: keys
+                        .iter()
+                        .find(|k| k.letter == *l)
+                        .unwrap()
+                        .fingerprint
+                        .clone(),
+                })
+                .collect(),
+            verified: true,
+        })
+        .collect();
+    let h = handback::HandBack {
+        network: "signet".to_owned(),
+        plan_id: p.plan_id.clone(),
+        plan_sha256: sha_hex(plan_bytes),
+        made_by_version: "0.1.0".to_owned(),
+        made_by_commit: "00000000".to_owned(),
+        networked,
+        roots,
+        keys,
+        hot: None,
+    };
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+/// Export the example to a fresh folder; the folder, the plan bytes and the default hand-back path.
+fn exported(ex: &mut Ex) -> (TempDir, Vec<u8>, PathBuf) {
+    let (dir, bytes) = export_bytes(ex, &idle_node(), &PathApi::new(Reply::Line));
+    let hb = ex.m.sit_command().unwrap().hand_back;
+    (dir, bytes, hb)
+}
+
+fn after_eq(record: &str) -> &str {
+    record.split_once('=').unwrap().1
+}
+
+fn assert_nothing_kept(m: &CreateModel) {
+    assert!(m.handback_notice().is_empty());
+    assert!(m.handback_bytes().is_none());
+    for j in 0..3 {
+        assert_eq!(m.key_field(j).record(), None, "seat {j}");
+    }
+}
+
+#[test]
+fn w2_handback_reads() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(ex.m.handback_notice(), [W2_HB_05]);
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let blocks = ex.m.seat_blocks(&idle_node());
+    for k in &fx.keys {
+        for r in &k.records {
+            let j = r.seat as usize;
+            let line = HANDBACK_FIXTURE
+                .lines()
+                .find_map(|l| {
+                    l.strip_prefix("record ")
+                        .filter(|x| x.starts_with(&format!("@{j}=")))
+                })
+                .unwrap();
+            assert_eq!(ex.m.key_field(j).text(), after_eq(line), "seat {j}");
+            assert_eq!(ex.m.key_field(j).record().as_deref(), Some(line));
+            assert!(blocks[j].key_readonly, "seat {j} is read-only");
+            assert_eq!(blocks[j].key_hint, Some(W2_K_01));
+        }
+    }
+}
+
+#[test]
+fn w2_handback_refusals() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let shown = hb.display().to_string();
+    // (1) A missing file.
+    let os = std::fs::read(&hb).unwrap_err().to_string();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_01
+                .replace("<path>", &shown)
+                .replace("<os error>", &os)
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (2) A line `bogus x`.
+    let bad = HANDBACK_FIXTURE.replacen("networked no\n", "networked no\nbogus x\n", 1);
+    let e = handback::parse(bad.as_bytes()).unwrap_err();
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_02
+                .replace("<path>", &shown)
+                .replace("<n>", &e.line.to_string())
+                .replace("<reason>", &e.reason)
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (3) plan-sha256 changed.
+    let sha = sha_hex(PLAN_FIXTURE.as_bytes());
+    let bad = HANDBACK_FIXTURE.replacen(&sha, &format!("0{}", &sha[1..]), 1);
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_03
+                .replace("<path>", &shown)
+                .replace("<plan-id, plan-sha256 or network>", "plan-sha256")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (4) Key C's role is `heir`.
+    let bad = HANDBACK_FIXTURE.replacen("role cosigner", "role heir", 1);
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_04
+                .replace("<path>", &shown)
+                .replace("<what differs>", "key C's role differs")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+}
+
+#[test]
+fn w2_brought_letter_read() {
+    let mut ex = example_at(EXPORT_T);
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(
+        ex.m.set_brought_letter(carol, Some('M')),
+        "Carol answered M"
+    );
+    assert!(
+        ex.m.brought_letter(carol).is_some(),
+        "asked before the read"
+    );
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(
+        ex.m.seed_letter_text(carol).as_deref(),
+        Some(W2_S_07.replace("<L>", "K").as_str())
+    );
+    assert_eq!(
+        ex.m.brought_letter(carol),
+        None,
+        "the question is gone after the read"
+    );
+    assert_eq!(ex.m.seed_letter(carol), Some('K'));
+    assert!(!ex.m.seed_pills_shown(carol), "the pills stay hidden");
+    assert!(
+        ex.m.seed_letter_refusal(bob, 'K').is_some(),
+        "Bob's pill for K is disabled"
+    );
+    let tip = refugium_node::node::Tip {
+        blocks: 1,
+        mediantime: 2,
+    };
+    let r = ex.m.path_request(tip);
+    assert_eq!(r.seat_map.as_deref(), Some("B,C,K"));
+    assert!(r.role.contains(&"heir1=heir:K".to_owned()), "{:?}", r.role);
+    // It stays gone while the hand-back is kept, stale or not (§W2-7).
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    assert_eq!(
+        ex.m.brought_letter(carol),
+        None,
+        "gone while the hand-back is kept"
+    );
+}
+
+#[test]
+fn w2_brought_letter_record_clash() {
+    let mut ex = example_at(EXPORT_T);
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let bob_record = format!(
+        "@1={}",
+        HANDBACK_FIXTURE
+            .lines()
+            .find_map(|l| l.strip_prefix("record @1="))
+            .unwrap()
+    );
+    assert!(!ex.m.edit_key(1, &bob_record));
+    assert!(
+        ex.m.key_field(1).record().is_some(),
+        "Bob's typed record is kept"
+    );
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let clash = W2_HB_07
+        .replace("<record seed title>", &ex.m.seed_title(bob))
+        .replace("<L>", "K")
+        .replace("<brought seed title>", &ex.m.seed_title(carol));
+    assert_eq!(ex.m.handback_notice(), [W2_HB_05.to_owned(), clash]);
+    assert_eq!(ex.m.seed_letter(bob), None, "Bob's seed lost its letter");
+    assert_eq!(ex.m.key_field(1).record(), None);
+    assert_eq!(ex.m.key_field(1).text(), "");
+    assert_eq!(
+        ex.m.key_field(1).cleared_text(),
+        Some(refugium_view::create::texts::CLEARED)
+    );
+    assert!(ex.m.handback_bytes().is_some(), "the hand-back stays kept");
+    assert_eq!(fx.keys.len(), 3);
+}
+
+#[test]
+fn w2_networked_warns() {
+    for networked in [false, true] {
+        let mut ex = example_at(EXPORT_T);
+        let (_dir, bytes, hb) = exported(&mut ex);
+        std::fs::write(&hb, handback_for(&bytes, &[], networked)).unwrap();
+        assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+        let want: Vec<&str> = if networked {
+            vec![W2_HB_05, W2_HB_W1]
+        } else {
+            vec![W2_HB_05]
+        };
+        assert_eq!(ex.m.handback_notice(), want, "networked {networked}");
+    }
+}
+
+#[test]
+fn w2p_handback_not_automatic() {
+    let mut ex = example_at(EXPORT_T);
+    let (dir, _bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    // Export again (nothing changed: nothing written): the file is not read.
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line)),
+        ExportOutcome::Unchanged(_)
+    ));
+    assert_nothing_kept(&ex.m);
+    assert!(dir.path().join("refugium-handback-2290d2c2.txt").is_file());
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Read,
+        "only the button reads it"
+    );
+}
+
+#[test]
+fn w2p_read_other_file() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    assert!(!hb.exists(), "the default path holds nothing");
+    let other = TempDir::new()
+        .path()
+        .join("brought-from-another-machine.txt");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::write(&other, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(Some(&other)), ReadOutcome::Read);
+    assert_eq!(ex.m.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
+}
+
+// ---- Mint's gate and request, the stale rule (phase A, step A6) ----------------
+
+const MINT_TIP: Tip = Tip {
+    blocks: 100,
+    mediantime: 1_790_985_000,
+};
+const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
+const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
+
+/// S4's wait line.
+fn mint_wait(state: &str) -> String {
+    format!("Mint waits for a key record for every seat and a synced node (Node: {state}).")
+}
+
+/// A node a Connect gave Synced, with its script (for a Mint's tip read).
+fn synced_pair() -> (Node, ScriptedCore) {
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 100, "headers": 100, "time": NOW,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, info.clone());
+    let mut node = idle_node();
+    node.connect_with(&sc.factory(), &FixedClock(NOW), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// Runs `f` on a thread with `STACK_BYTES` of stack.
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// The other-cards tick and every first-word check ticked: Mint's other reasons off.
+fn mint_ready(m: &mut CreateModel) {
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+}
+
+/// What one Mint's request held, with the `root_record` file's bytes read during the call.
+#[derive(Clone, Debug, Default)]
+struct Seen {
+    keys: Vec<String>,
+    seat_map: Option<String>,
+    root_record: Option<PathBuf>,
+    root_bytes: Option<Vec<u8>>,
+    root_first_card: bool,
+    accept_grown_cosigner: bool,
+}
+
+#[derive(Default)]
+struct ReqApi {
+    seen: Mutex<Vec<Seen>>,
+}
+
+impl ReqApi {
+    fn seen(&self) -> Vec<Seen> {
+        self.seen.lock().unwrap().clone()
+    }
+}
+
+impl CreateApi for ReqApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.seen.lock().unwrap().push(Seen {
+            keys: req.keys.keys.clone(),
+            seat_map: req.seat_map.clone(),
+            root_bytes: req.root_record.as_ref().and_then(|p| std::fs::read(p).ok()),
+            root_record: req.root_record.clone(),
+            root_first_card: req.root_first_card,
+            accept_grown_cosigner: req.accept_grown_cosigner,
+        });
+        Outcome {
+            report: Report::default(),
+            result: Ok((0, None)),
+        }
+    }
+}
+
+/// The fixture's `record @j=...` lines, the three key records.
+fn fixture_records() -> Vec<String> {
+    HANDBACK_FIXTURE
+        .lines()
+        .filter_map(|l| l.strip_prefix("record "))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Export, write and read the fixture hand-back.
+fn read_example(ex: &mut Ex) -> (TempDir, PathBuf) {
+    let (dir, _bytes, hb) = exported(ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    (dir, hb)
+}
+
+#[test]
+fn w2_stale_on_change() {
+    let api = PathApi::new(Reply::Line);
+    // (a) A rename keeps the plan's bytes: the window, then the kept hand-back.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let idle = idle_node();
+    for j in 0..3 {
+        assert!(ex.m.key_field(j).record().is_some(), "read: seat {j}");
+    }
+    mint_ready(&mut ex.m);
+    ex.m.set_person_name(ex.a, "Alicia");
+    for j in 0..3 {
+        assert_eq!(ex.m.key_field(j).record(), None, "window: seat {j}");
+    }
+    assert_eq!(
+        ex.m.mint_gate(&idle).reason,
+        Some(mint_wait(idle.state().name())),
+        "the window: S4's wait line"
+    );
+    assert_ne!(ex.m.cleared_notice().as_deref(), Some(W2_HB_06));
+    assert!(!ex.m.handback_notice().iter().any(|l| l == W2_HB_06));
+    assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, None);
+    let call = ex.m.anchor_call_due().expect("the anchor call is due");
+    let done = big(|| refugium_view::create::run_path_call(call, &api));
+    ex.m.finish_anchor_call(done);
+    assert_eq!(ex.m.anchor_call_due().map(|_| ()), None, "none is due now");
+    let want = fixture_records();
+    assert_eq!(want.len(), 3);
+    for (j, w) in want.iter().enumerate() {
+        assert_eq!(ex.m.key_field(j).record().as_deref(), Some(w.as_str()));
+    }
+    assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, None);
+    assert!(!ex.m.handback_notice().iter().any(|l| l == W2_HB_06));
+    let (node, _sc) = synced_pair();
+    assert!(ex.m.mint_gate(&node).enabled, "Mint is enabled again");
+    // (b) Bob's letter changes the plan: stale at once, no window.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    for j in 0..3 {
+        assert_eq!(ex.m.key_field(j).record(), None, "stale: seat {j}");
+    }
+    assert_eq!(ex.m.cleared_notice().as_deref(), Some(W2_HB_06));
+    assert_eq!(ex.m.sitting_section(&idle).unwrap().stale, Some(W2_HB_06));
+    assert_eq!(ex.m.handback_bytes(), None);
+    assert_eq!(ex.m.mint_gate(&idle).reason.as_deref(), Some(W2_M_01));
+    assert_eq!(ex.m.anchor_call_due().map(|_| ()), None, "a result is kept");
+}
+
+#[test]
+fn w2_mint_request() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    let seen = api.seen();
+    assert_eq!(seen.len(), 1, "one create call");
+    let s = &seen[0];
+    assert_eq!(s.keys, fixture_records());
+    assert_eq!(s.seat_map.as_deref(), Some("B,C,D"));
+    let path = s.root_record.as_ref().expect("a root_record file");
+    assert_eq!(s.root_bytes.as_deref(), Some(HANDBACK_FIXTURE.as_bytes()));
+    assert!(s.root_first_card);
+    assert!(!s.accept_grown_cosigner);
+    assert!(!path.exists(), "the file is gone after the call");
+}
+
+#[test]
+fn w2_mint_records_only() {
+    let mut ex = example_at(EXPORT_T);
+    refugium_view_records(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled, "no hand-back needed");
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    let seen = api.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].keys.len(), 3);
+    assert_eq!(seen[0].root_record, None, "today's request");
+    assert!(!seen[0].root_first_card);
+}
+
+/// Every seed made elsewhere, the three records typed.
+fn refugium_view_records(ex: &mut Ex) {
+    all_to(&mut ex.m, Make::Record);
+    for r in fixture_records() {
+        let j: usize = r[1..r.find('=').unwrap()].parse().unwrap();
+        assert!(!ex.m.edit_key(j, after_eq(&r)), "seat {j}");
+    }
+}
+
+#[test]
+fn w2p_mint_gate_reason() {
+    let mut ex = example_at(EXPORT_T);
+    // Today's reason is S4's wait line; W2-M-01 comes before it.
+    let idle = idle_node();
+    assert_eq!(ex.m.mint_gate(&idle).reason.as_deref(), Some(W2_M_01));
+    // Before the other reasons too: the other-cards tick unticked.
+    ex.m.set_sibling_tick(false);
+    assert_eq!(ex.m.mint_gate(&idle).reason.as_deref(), Some(W2_M_01));
+    // Exported, no hand-back read, a Synced node and the ticks.
+    let (node, _sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let _ = exported(&mut ex);
+    assert_eq!(ex.m.mint_gate(&node).reason.as_deref(), Some(W2_M_01));
+    // Records everywhere: no sitting seed, today's gate.
+    let mut ex = example_at(EXPORT_T);
+    refugium_view_records(&mut ex);
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled);
+}
+
+/// Its own process (nextest): the temporary folder cannot be written.
+#[test]
+fn w2p_mint_temp_write_failure() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    // SAFETY: nextest runs each test in its own process, and nothing else runs here.
+    unsafe {
+        std::env::set_var("TMPDIR", "/nonexistent/w2-unwritable-tmp");
+        std::env::set_var("TMP", "/nonexistent/w2-unwritable-tmp");
+        std::env::set_var("TEMP", "/nonexistent/w2-unwritable-tmp");
+    }
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    assert!(api.seen().is_empty(), "mr was not asked");
+    assert_eq!(ex.m.job_text(), Some(W2_M_02));
+    assert!(ex.m.minted().is_none());
+}
+
+// ---- plates not checked in the sitting (phase A, step A7) -------------------------
+
+use refugium_view::create::sitting::Plate;
+
+const W2_V_01: &str = "Plate <TITLE> was not checked in the sitting (<the keys it covers>). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit.";
+const W2_V_02: &str = "Plate <TITLE>: checked (verify code).";
+const W2_V_03: &str = "That is not plate <TITLE>'s verify code. The code is printed by mr-sitting verify when the plate matches.";
+const W2_V_04: &str = "Type exactly: <holder> checked plate <TITLE> at their kit and it matched";
+const W2_V_04_HINT: &str =
+    "Only for a check that passed: a plate that failed its check stays unchecked.";
+const W2_V_05: &str = "Plate <TITLE>: checked by its holder's word.";
+const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
+
+fn title_fill(t: &str, title: &str) -> String {
+    t.replace("<TITLE>", title)
+}
+
+/// The fixture hand-back with `f` applied, written again.
+fn handback_with(f: impl Fn(&mut handback::HandBack)) -> String {
+    let mut h = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    f(&mut h);
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+/// Export the example, read a hand-back with the plates `root_no` and `c_no` unchecked.
+fn read_unverified(root_no: bool, c_no: bool) -> (Ex, TempDir) {
+    let mut ex = example_at(EXPORT_T);
+    let (dir, _b, hb) = exported(&mut ex);
+    let text = handback_with(|h| {
+        h.roots[0].verified = !root_no;
+        h.keys[1].verified = !c_no;
+    });
+    std::fs::write(&hb, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    (ex, dir)
+}
+
+fn root_w() -> String {
+    title_fill(W2_V_01, "KEEP; DO NOT LOAD").replace("<the keys it covers>", "root 1, key B, key D")
+}
+
+fn c_w() -> String {
+    title_fill(W2_V_01, "SEED C").replace("<the keys it covers>", "key C")
+}
+
+#[test]
+fn w2_verified_no_warning() {
+    let (mut ex, _dir) = read_unverified(true, false);
+    let w = ex.m.plate_warnings();
+    assert_eq!(w.len(), 1, "one warning for the root and its grown keys");
+    assert_eq!(w[0].plate, Plate::Root);
+    assert_eq!(w[0].text, root_w());
+    // Not blocking: Mint is enabled.
+    let (node, _sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    assert!(ex.m.mint_gate(&node).enabled);
+    // A key's plate beside it: one warning each, the root's first.
+    let (ex, _dir) = read_unverified(true, true);
+    let w = ex.m.plate_warnings();
+    assert_eq!(
+        w.iter().map(|x| x.text.clone()).collect::<Vec<_>>(),
+        [root_w(), c_w()]
+    );
+    assert_eq!(w[1].plate, Plate::Key('C'));
+}
+
+#[test]
+fn w2p_verified_yes_silent() {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.plate_warnings().is_empty(), "no hand-back");
+    let _ = read_example(&mut ex);
+    assert!(ex.m.plate_warnings().is_empty(), "every block verified yes");
+    assert!(ex.m.plate_states().is_empty());
+}
+
+#[test]
+fn w2_verify_code() {
+    let (mut ex, _dir) = read_unverified(true, true);
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    let code = verify_code(&sha, "root 1", "9a6a2580,0586b1ce");
+    assert_eq!(code.len(), 9);
+    let typed = code.replace('-', "").to_lowercase();
+    let r = ex.m.type_verify_code(Plate::Root, &typed);
+    assert!(r.accepted);
+    assert_eq!(r.text, title_fill(W2_V_02, "KEEP; DO NOT LOAD"));
+    let w: Vec<String> = ex.m.plate_warnings().into_iter().map(|x| x.text).collect();
+    assert_eq!(w, [c_w()], "the root's warning is gone");
+    assert_eq!(
+        ex.m.plate_states().get("root 1").copied(),
+        Some("code"),
+        "the draft's state"
+    );
+    // A wrong code: W2-V-03, the warning stays, the state stays absent.
+    let r = ex.m.type_verify_code(Plate::Key('C'), "ZZZZ-ZZZZ");
+    assert!(!r.accepted);
+    assert_eq!(r.text, title_fill(W2_V_03, "SEED C"));
+    assert_eq!(ex.m.plate_warnings().len(), 1);
+    assert_eq!(ex.m.plate_states().get("key C"), None);
+    // The right code with the hyphen, in upper case, also passes.
+    let c_code = verify_code(&sha, "key C", "8c7e2500");
+    assert!(ex.m.type_verify_code(Plate::Key('C'), &c_code).accepted);
+    assert!(ex.m.plate_warnings().is_empty());
+    // A change, a new export and a new hand-back with root 1 `verified no`: the states go.
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_letter(bob, 'E'));
+    let dir2 = TempDir::new();
+    ex.m.choose_sitting_folder(dir2.path());
+    let ExportOutcome::Written(_) = ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
+    else {
+        panic!("a changed plan is written")
+    };
+    let plan2 = ex.m.exported_plan().unwrap().to_vec();
+    let text = handback_for(&plan2, &[], false);
+    let text = {
+        let mut h = handback::parse(text.as_bytes()).unwrap();
+        h.roots[0].verified = false;
+        String::from_utf8(handback::write(&h)).unwrap()
+    };
+    std::fs::write(ex.m.sit_command().unwrap().hand_back, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert!(ex.m.plate_states().is_empty(), "plates is empty");
+    let w = ex.m.plate_warnings();
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0].plate, Plate::Root);
+}
+
+#[test]
+fn w2_holder_word() {
+    let (mut ex, _dir) = read_unverified(false, true);
+    let p = ex.m.holder_prompt(Plate::Key('C')).expect("the prompt");
+    assert_eq!(
+        p.text,
+        title_fill(W2_V_04, "SEED C").replace("<holder>", "Bob")
+    );
+    assert_eq!(p.hint, W2_V_04_HINT);
+    let sentence = "Bob checked plate SEED C at their kit and it matched";
+    assert!(p.text.ends_with(sentence));
+    let typed = format!("  {}  ", sentence.to_uppercase().replace(' ', "   "));
+    let r = ex.m.type_holder_word(Plate::Key('C'), &typed);
+    assert!(r.accepted);
+    assert_eq!(r.text, title_fill(W2_V_05, "SEED C"));
+    assert!(ex.m.plate_warnings().is_empty());
+    assert_eq!(
+        ex.m.plate_states().get("key C").copied(),
+        Some("word"),
+        "distinct from code"
+    );
+    // A different sentence: W2-V-06 (a fresh model).
+    let (mut ex, _dir) = read_unverified(false, true);
+    let r = ex.m.type_holder_word(Plate::Key('C'), "it matched");
+    assert!(!r.accepted);
+    assert_eq!(r.text, W2_V_06);
+    assert_eq!(ex.m.plate_warnings().len(), 1);
+    assert!(ex.m.plate_states().is_empty());
+}
+
+// ---- the draft, schema 2, and the texts check (phase A, step A8) -------------------
+
+use refugium_view::create::texts as tx;
+use serde_json::{Value, json};
+
+fn draft_json(m: &CreateModel) -> Value {
+    serde_json::from_slice(&m.to_draft()).unwrap()
+}
+
+/// The anchor call's result, given to a model that has none (a loaded draft).
+fn give_anchor(m: &mut CreateModel) {
+    let api = PathApi::new(Reply::Line);
+    let call = m.anchor_call_due().expect("the anchor call is due");
+    let done = big(|| refugium_view::create::run_path_call(call, &api));
+    m.finish_anchor_call(done);
+}
+
+#[test]
+fn w2_draft_schema2() {
+    let mut ex = example_at(EXPORT_T);
+    let (dir, plan_bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let v = draft_json(&ex.m);
+    assert_eq!(v["schema"], json!(2));
+    let s = &v["sitting"];
+    assert_eq!(s["plan"], json!(plan_text(&plan_bytes)));
+    assert_eq!(s["handback"], json!(HANDBACK_FIXTURE));
+    assert_eq!(s["exported_to"], json!(dir.path().display().to_string()));
+    assert_eq!(s["folder"], json!(dir.path().display().to_string()));
+    assert_eq!(s["plates"], json!({}));
+    assert_eq!(s["mint_at"], Value::Null);
+    assert_eq!(s["label"], json!(false));
+    assert!(
+        s.get("hot").is_none(),
+        "phase A writes no `hot` (STOP-P1 (b))"
+    );
+    let make = s["make"].as_array().unwrap();
+    assert_eq!(make.len(), ex.m.build_seeds().len());
+    let words: Vec<&str> = make.iter().map(|e| e["make"].as_str().unwrap()).collect();
+    assert_eq!(words, ["grown", "draws", "grown"], "per seed, seed order");
+    // Reload: the hand-back and the plan come back; the key fields once a path result does.
+    let mut m2 = CreateModel::new();
+    m2.set_now(EXPORT_T);
+    assert!(m2.from_draft(&ex.m.to_draft()));
+    assert_eq!(m2.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
+    assert_eq!(m2.exported_plan(), Some(plan_bytes.as_slice()));
+    assert_eq!(m2.sit_command(), ex.m.sit_command());
+    assert_eq!(m2.sitting_folder(), Some(dir.path().as_path()));
+    give_anchor(&mut m2);
+    for (j, w) in fixture_records().iter().enumerate() {
+        assert_eq!(
+            m2.key_field(j).record().as_deref(),
+            Some(w.as_str()),
+            "seat {j}"
+        );
+    }
+    assert_eq!(m2.to_draft(), ex.m.to_draft(), "written back unchanged");
+    // The plates' states are kept.
+    let (mut ex, _dir) = read_unverified(true, true);
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    assert!(
+        ex.m.type_verify_code(Plate::Key('C'), &verify_code(&sha, "key C", "8c7e2500"))
+            .accepted
+    );
+    assert_eq!(
+        draft_json(&ex.m)["sitting"]["plates"],
+        json!({"key C": "code"})
+    );
+    let mut m3 = CreateModel::new();
+    assert!(m3.from_draft(&ex.m.to_draft()));
+    assert_eq!(m3.plate_states().get("key C").copied(), Some("code"));
+    // A schema-1 draft: every seed made elsewhere, its letters (A included) and key fields
+    // as saved, and written back as schema 2.
+    let mut rec = example_at(EXPORT_T);
+    refugium_view_records(&mut rec);
+    let alice = seed(rec.a, SeedKind::Creator);
+    assert!(rec.m.set_seed_letter(alice, 'A'));
+    let mut one = draft_json(&rec.m);
+    one["schema"] = json!(1);
+    one.as_object_mut().unwrap().remove("sitting");
+    let mut m4 = CreateModel::new();
+    assert!(m4.from_draft(one.to_string().as_bytes()));
+    for s in m4.build_seeds() {
+        assert_eq!(m4.seed_make(s), Some(Make::Record));
+    }
+    assert_eq!(m4.seed_letter(alice), Some('A'));
+    assert_eq!(m4.keys_values(), rec.m.keys_values());
+    let back = draft_json(&m4);
+    assert_eq!(back["schema"], json!(2));
+    assert!(back["sitting"]["plan"].is_null());
+    // A9a: `known` lists the brought seeds whose letter is the holder's answer.
+    let mut kx = example();
+    let (bob, carol) = (seed(kx.b, SeedKind::Cosigner), seed(kx.c, SeedKind::Heir));
+    assert!(kx.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        draft_json(&kx.m)["sitting"]["known"],
+        json!([]),
+        "not answered: not in `known`"
+    );
+    assert!(kx.m.set_brought_letter(carol, Some('K')));
+    let v = draft_json(&kx.m);
+    let carol_seed = v["sitting"]["make"].as_array().unwrap()[2]["seed"].clone();
+    assert_eq!(
+        v["sitting"]["known"],
+        json!([carol_seed]),
+        "the make entries' seed encoding"
+    );
+    let mut k2 = CreateModel::new();
+    k2.set_now(NOW);
+    assert!(k2.from_draft(&kx.m.to_draft()));
+    assert_eq!(chosen(&k2, carol), Some('K'), "after a reload K is chosen");
+    assert_eq!(k2.seed_letter(carol), Some('K'));
+    assert_eq!(k2.to_draft(), kx.m.to_draft(), "written back unchanged");
+    // A seed in `known` that is not a brought seed of the model is ignored; so is an unknown one.
+    let mut w = v.clone();
+    let bob_seed = w["sitting"]["make"].as_array().unwrap()[1]["seed"].clone();
+    w["sitting"]["known"] =
+        json!([bob_seed, {"person": 9999, "kind": "heir"}, carol_seed.clone(), carol_seed]);
+    let mut k3 = CreateModel::new();
+    assert!(k3.from_draft(w.to_string().as_bytes()));
+    assert_eq!(chosen(&k3, carol), Some('K'));
+    assert_eq!(k3.brought_letter(bob), None, "Bob is no brought seed");
+    assert_eq!(
+        draft_json(&k3)["sitting"]["known"],
+        json!([carol_seed]),
+        "no duplicates"
+    );
+    // A missing `known` means none are known; a non-array is refused.
+    let mut w = v.clone();
+    w["sitting"].as_object_mut().unwrap().remove("known");
+    let mut k4 = CreateModel::new();
+    assert!(k4.from_draft(w.to_string().as_bytes()));
+    assert_eq!(chosen(&k4, carol), None);
+    let mut w = v;
+    w["sitting"]["known"] = json!("K");
+    assert!(!CreateModel::new().from_draft(w.to_string().as_bytes()));
+}
+
+#[test]
+fn w2p_draft_schema_above_2() {
+    let ex = example_at(EXPORT_T);
+    let mut v = draft_json(&ex.m);
+    v["schema"] = json!(3);
+    let mut m = CreateModel::new();
+    let before = m.to_draft();
+    assert!(!m.from_draft(v.to_string().as_bytes()));
+    assert_eq!(m.to_draft(), before, "the model is unchanged");
+}
+
+/// §W2-17's cell of each id (the first backtick span of its row), by id.
+fn spec_cells() -> Vec<(String, String)> {
+    let spec =
+        std::fs::read_to_string(workspace_root().join("design/SPEC_w2_mr_gui_sitting.md")).unwrap();
+    spec.lines()
+        .filter_map(|l| {
+            let rest = l.strip_prefix("| W2-")?;
+            let (id, rest) = rest.split_once(" | ")?;
+            let (_role, cell) = rest.split_once(" | ")?;
+            let cell = cell.strip_prefix('`')?;
+            let end = cell.find("` |").or_else(|| cell.find("` ("))?;
+            Some((format!("W2-{id}"), cell[..end].to_owned()))
+        })
+        .collect()
+}
+
+#[test]
+fn w2_texts_unique() {
+    let cells = spec_cells();
+    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-* (W2-S-08 to
+    // W2-S-16 are A9a's, plan EXTEND A9a).
+    let phase_a: Vec<&(String, String)> = cells
+        .iter()
+        .filter(|(id, _)| {
+            !["W2-H-", "W2-C-", "W2-W-"]
+                .iter()
+                .any(|p| id.starts_with(p))
+        })
+        .collect();
+    assert_eq!(phase_a.len(), 58, "the ids of §W2-17 of phases D and A");
+    let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 58, "every id once in the spec");
+    let ours: Vec<(&str, String)> = vec![
+        ("W2-P-01", tx::W2_P_01.into()),
+        ("W2-P-02", tx::W2_P_02.into()),
+        ("W2-S-00", tx::W2_S_00.into()),
+        ("W2-S-01", tx::W2_S_01.into()),
+        ("W2-S-02", tx::W2_S_02.into()),
+        ("W2-S-03", tx::W2_S_03.into()),
+        ("W2-S-04", tx::w2_s_04("<row title>")),
+        ("W2-S-05", tx::W2_S_05.into()),
+        ("W2-S-06", tx::W2_S_06.into()),
+        ("W2-S-07", tx::W2_S_07.into()),
+        ("W2-S-08", tx::W2_S_08.into()),
+        ("W2-S-09", tx::W2_S_09.into()),
+        ("W2-S-11", tx::W2_S_11.into()),
+        ("W2-S-12", tx::w2_s_12("<list>")),
+        ("W2-S-13", tx::w2_s_13("<list>")),
+        ("W2-R-01", tx::w2_r_01("<Creator's row title>", "<letters>")),
+        ("W2-R-02", tx::W2_R_02.into()),
+        ("W2-PC-01", tx::w2_pc_01("<n>", "<parts>")),
+        ("W2-PC-02", tx::w2_pc_02(true)),
+        ("W2-X-01", tx::W2_X_01.into()),
+        ("W2-X-02", tx::W2_X_02.into()),
+        ("W2-X-03", tx::W2_X_03.into()),
+        ("W2-X-04", tx::W2_X_04.into()),
+        ("W2-X-05", tx::W2_X_05.into()),
+        ("W2-SI-01", tx::W2_SI_01.into()),
+        ("W2-SI-02", tx::W2_SI_02.into()),
+        ("W2-SI-03", tx::W2_SI_03.into()),
+        ("W2-SI-04", tx::W2_SI_04.into()),
+        ("W2-SI-05", tx::W2_SI_05.into()),
+        ("W2-SI-06", tx::W2_SI_06.into()),
+        ("W2-SI-07", tx::W2_SI_07.into()),
+        ("W2-SI-08", tx::W2_SI_08.into()),
+        ("W2-HB-01", tx::W2_HB_01.into()),
+        ("W2-HB-02", tx::W2_HB_02.into()),
+        ("W2-HB-03", tx::W2_HB_03.into()),
+        ("W2-HB-04", tx::W2_HB_04.into()),
+        ("W2-HB-05", tx::W2_HB_05.into()),
+        ("W2-HB-06", tx::W2_HB_06.into()),
+        ("W2-HB-W1", tx::W2_HB_W1.into()),
+        ("W2-HB-07", tx::W2_HB_07.into()),
+        ("W2-K-01", tx::W2_K_01.into()),
+        ("W2-K-02", tx::W2_K_02.into()),
+        ("W2-M-01", tx::W2_M_01.into()),
+        ("W2-M-02", tx::W2_M_02.into()),
+        ("W2-V-01", tx::W2_V_01.into()),
+        ("W2-V-02", tx::W2_V_02.into()),
+        ("W2-V-03", tx::W2_V_03.into()),
+        ("W2-V-04", tx::W2_V_04.into()),
+        ("W2-V-05", tx::W2_V_05.into()),
+        ("W2-V-06", tx::W2_V_06.into()),
+        ("W2-V-07", tx::W2_V_07.into()),
+        ("W2-L-01", tx::W2_L_01.into()),
+        ("W2-L-02", tx::W2_L_02.into()),
+        ("W2-L-03", tx::W2_L_03.into()),
+    ];
+    let mut seen = 0;
+    for (id, cell) in &phase_a {
+        if let Some((_, text)) = ours.iter().find(|(i, _)| i == id) {
+            assert_eq!(text, cell, "{id}");
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, ours.len(), "every text of ours has its cell");
+    // W2-S-10, -14, -15, -16 take a letter (a `char`): their cells hold `<L>` and `<M>`.
+    let cell = |id: &str| phase_a.iter().find(|(i, _)| i == id).unwrap().1.clone();
+    assert!(cell("W2-S-10").starts_with("<L>: <first word> to <last word>"));
+    assert_eq!(
+        tx::w2_s_14('A', 'B', "<brought seed title>"),
+        cell("W2-S-14").replace("<L>", "A").replace("<M>", "B")
+    );
+    assert_eq!(
+        tx::w2_s_15('A', "<other seed title>"),
+        cell("W2-S-15").replace("<L>", "A")
+    );
+    assert_eq!(
+        tx::w2_s_16('A', "<record seed title>"),
+        cell("W2-S-16").replace("<L>", "A")
+    );
+    // W2-S-10 called for A to P is the sixteen labels of `w2_brought_letter_table`.
+    let labels: Vec<String> = (0..16u8)
+        .map(|i| {
+            let (first, last) = mr_codec::seeds::block_bounds(i);
+            tx::w2_s_10((b'A' + i) as char, first, last)
+        })
+        .collect();
+    assert_eq!(labels, BLOCKS);
+    // Each text is defined once in the texts module.
+    let src =
+        std::fs::read_to_string(workspace_root().join("crates/refugium-view/src/create/texts.rs"))
+            .unwrap();
+    let mut defined: Vec<&str> = ours.iter().map(|(i, _)| *i).collect();
+    defined.extend(["W2-S-10", "W2-S-14", "W2-S-15", "W2-S-16"]);
+    for id in &defined {
+        let name = id.replace('-', "_");
+        let konst = format!("pub const {name}: &str");
+        let func = format!("pub fn {}(", name.to_lowercase());
+        let n = src.matches(&konst).count() + src.matches(&func).count();
+        assert!(n == 1, "{id}: defined {n} times");
+    }
+}
+
+// ---- A9: Receive's plate warnings (§W2-10 "Receive") -------------------------------
+
+const W2_V_07: &str =
+    "Plate <TITLE> is not yet checked; <holder> can check it with mr-sitting verify.";
+
+/// A saved minted Create item of an open file: the card's text and the Create draft.
+fn minted_item(card: &[String], draft: Vec<u8>) -> refugium_view::saveload::format::Item {
+    use refugium_view::saveload::format::{Item, KIND_CARD_TEXT, KIND_CREATE_DRAFT, Record};
+    Item {
+        id: [7; 16],
+        kind: 3,
+        saved_at: 0,
+        records: vec![
+            Record {
+                kind: KIND_CARD_TEXT,
+                tier: 2,
+                data: card.join("\n").into_bytes(),
+            },
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: draft,
+            },
+        ],
+    }
+}
+
+#[test]
+fn w2_receive_warns() {
+    use refugium_view::balance::receive_warnings;
+    use refugium_view::saveload::format::Body;
+    let card: Vec<String> = vec!["mk1 first string".into(), "mk1 second string".into()];
+    let other: Vec<String> = vec!["mk1 another set's string".into()];
+    // Key D's plate is `verified no`; the root's is checked.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _b, hb) = exported(&mut ex);
+    let text = handback_with(|h| {
+        h.roots[0].verified = true;
+        h.keys[2].verified = false;
+    });
+    std::fs::write(&hb, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let d_w = W2_V_07
+        .replace("<TITLE>", "SEED D")
+        .replace("<holder>", "Carol");
+    let body = Body {
+        items: vec![minted_item(&card, ex.m.to_draft())],
+    };
+    assert_eq!(receive_warnings(&body, &card), std::slice::from_ref(&d_w));
+    assert!(
+        receive_warnings(&body, &other).is_empty(),
+        "a card of another set"
+    );
+    // An item that is not a finished setup is no minted item.
+    let mut draft_only = body.clone();
+    draft_only.items[0].kind = 1;
+    assert!(receive_warnings(&draft_only, &card).is_empty());
+    // Another item of the file with another card adds nothing; one of this card adds its own.
+    let (verified, _d) = {
+        let mut v = example_at(EXPORT_T);
+        let (d, _b, hb) = exported(&mut v);
+        std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+        assert_eq!(v.m.read_handback(None), ReadOutcome::Read);
+        (v, d)
+    };
+    let mut two = body.clone();
+    two.items.push(minted_item(&other, verified.m.to_draft()));
+    assert_eq!(receive_warnings(&two, &card), std::slice::from_ref(&d_w));
+    // Checked by its code, the plate no longer warns (the saved state).
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    let fp = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap().keys[2]
+        .fingerprint
+        .clone();
+    let code = verify_code(&sha, "key D", &fp).replace('-', "");
+    assert!(ex.m.type_verify_code(Plate::Key('D'), &code).accepted);
+    let checked = Body {
+        items: vec![minted_item(&card, ex.m.to_draft())],
+    };
+    assert!(receive_warnings(&checked, &card).is_empty());
+    // Every plate checked in the sitting: nothing.
+    let silent = Body {
+        items: vec![minted_item(&card, verified.m.to_draft())],
+    };
+    assert!(receive_warnings(&silent, &card).is_empty());
+}
+
+/// PROBE s1 (review only): a hand-back read after a change since the export maps its
+/// brought key to the seed of the same plan key, never to whichever seed sits there now.
+#[test]
+fn probe_s1_read_after_change() {
+    let mut ex = example_at(EXPORT_T);
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    let carol_before = ex.m.seed_letter(carol);
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
+    // After the export Bob brings his key record instead (made elsewhere, letter K).
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    let bob_record = format!(
+        "@1={}",
+        HANDBACK_FIXTURE
+            .lines()
+            .find_map(|l| l.strip_prefix("record @1="))
+            .unwrap()
+    );
+    ex.m.edit_key(1, &bob_record);
+    assert!(ex.m.key_field(1).record().is_some(), "Bob's record typed");
+    let out = ex.m.read_handback(None);
+    eprintln!(
+        "PROBE out={out:?} carol {carol_before:?} -> {:?}; bob {:?}; bob record {:?}; notice {:?}",
+        ex.m.seed_letter(carol),
+        ex.m.seed_letter(bob),
+        ex.m.key_field(1).record(),
+        ex.m.handback_notice()
+    );
+    assert_eq!(
+        ex.m.seed_letter(carol),
+        carol_before,
+        "Carol's letter is her own"
+    );
+    assert_eq!(ex.m.seed_letter(bob), Some('K'), "Bob keeps his letter");
+    assert!(
+        ex.m.key_field(1).record().is_some(),
+        "Bob's typed record is kept"
+    );
+}
+
+/// PROBE s1 (review only): after a read no two seeds hold one letter.
+#[test]
+fn probe_s1_read_letter_unique() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    // After the export a new heir joins; the new seed takes the first free letter.
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::PrimaryHeir);
+    let dave = seed(d, SeedKind::Heir);
+    let l = ex.m.seed_letter(dave).expect("Dave's letter");
+    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", l)], false)).unwrap();
+    let out = ex.m.read_handback(None);
+    let all: Vec<(SeedId, Option<char>)> =
+        ex.m.build_seeds()
+            .into_iter()
+            .map(|s| (s, ex.m.seed_letter(s)))
+            .collect();
+    eprintln!("PROBE out={out:?} dave={l} letters={all:?}");
+    let mut held: Vec<char> = all.iter().filter_map(|(_, c)| *c).collect();
+    let n = held.len();
+    held.sort_unstable();
+    held.dedup();
+    assert_eq!(held.len(), n, "two seeds share a letter");
+}
+
+/// W2-HB-03 names `plan-id`, `plan-sha256` or `network`; `w2_handback_refusals` row (3) drives
+/// only `plan-sha256`. A hand-back whose `plan-id` differs (its `plan-sha256` right) is refused.
+#[test]
+fn w2_handback_refusals_plan_id() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let shown = hb.display().to_string();
+    let bad = HANDBACK_FIXTURE.replacen("plan-id 2290d2c2", "plan-id 2290d2c3", 1);
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_03
+                .replace("<path>", &shown)
+                .replace("<plan-id, plan-sha256 or network>", "plan-id")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+}
+
+/// §W2-7: a seed no longer brought since the export gets no read letter.
+#[test]
+fn w2_read_skips_seed_no_longer_brought() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
+    assert!(ex.m.set_seed_make(bob, Make::Draws));
+    let _ = ex.m.read_handback(None);
+    assert_ne!(
+        ex.m.seed_letter(bob),
+        Some('K'),
+        "a drawn seed keeps its own letter"
     );
 }

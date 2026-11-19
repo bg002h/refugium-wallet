@@ -127,7 +127,8 @@ if unmet the step stops at the preceding commit.
 | A7 | RED then GREEN: `verified no` warnings, verify code, holder's word, "Check this plate" | A7 rows | A6, A4 | w2-build-10-verified-no-label (first half) |
 | A8 | RED then GREEN: draft schema 2 (save and load), the texts check | A8 rows | A7 | w2-build-11-draft-texts-tests, w2-plate-title-fill (A texts) |
 | A9 | RED then GREEN: Receive's warnings, the root label plate | A9 rows | A8 | w2-build-10-verified-no-label (second half) |
-| A10 | the full gate of phase A, TRACE file completed, PR | | A9 | w2-build-15-trace-file |
+| A9a | RED then GREEN: the brought seed's letter question (W2-2 item 4, Brian 2026-11-18): its 17 radios, the moves, the refusals, W2-S-12 and W2-S-13, the draft's `known`, the question hidden after a read, texts W2-S-08 to W2-S-16 | A9a rows | A9 | w2-build-20-brought-letter |
+| A10 | the full gate of phase A, TRACE file completed, the repin of mr-codec to mr master, PR | | A9a | w2-build-15-trace-file, w2-repin-mr-master |
 | B1 | RED then GREEN: phone wallet question and I1 `hot` block, plate count, page heading | B1 rows | A10 merged; W1 18.1, 18.7 | w2-build-12-phone-wallet (1 of 3) |
 | B2 | RED then GREEN: hot request fields, no-hot-block route, real mint with a phone wallet | B2 rows | B1; W1 18.3-18.6 | w2-build-12-phone-wallet (2 of 3), w2-trace-brought-request-letter |
 | B3 | RED then GREEN: I8 and I9 closing check | B3 rows | B2 | w2-build-12-phone-wallet (3 of 3), w2-closing-parentage-span |
@@ -231,8 +232,9 @@ list that the spec's sentence changes, marked "list"):
 | w2_check_plate_spawns | A7: key D | B4: `hot` |
 | w2_receive_warns | A9: W2-V-07 | B3: W2-C-01, W2-C-06 |
 | w2_hot_emergency_parent | B1: the I1 part and `plan::parse` | B2: the request; B3: I8's `--keys` words |
-| w2_draft_schema2 | A8: the phase A keys, no `hot` (STOP-P1 (b)) | B1: the `hot` object written and restored; a schema-2 draft with no `hot` loads with `on` false, `words` 24, `plate` true |
-| w2_texts_unique | A8: every id of phases D and A | B4: every id (all of §W2-17) |
+| w2_draft_schema2 | A8: the phase A keys, no `hot` (STOP-P1 (b)) | A9a: `known` written and restored (Carol answered K: after a reload K is chosen; a brought seed not answered is not in `known`); B1: the `hot` object written and restored; a schema-2 draft with no `hot` loads with `on` false, `words` 24, `plate` true |
+| w2_texts_unique | A8: every id of phases D and A | A9a: W2-S-08 to W2-S-16 (W2-S-10 called for A to P equals the sixteen labels of `w2_brought_letter_table`); B4: every id (all of §W2-17) |
+| w2_brought_letter_read | A5: W2-S-07, seat map and role values | A9a: Carol answered M, a hand-back whose Carol key is `key K`: after the read the letter question is gone (`brought_letter` is none) while W2-S-07 shows K, and it stays gone while that hand-back is kept, current or stale (§W2-7) |
 | w2_mint_request | A6: no hot fields | (B2 asserts `hot_*` in `w2_hot_request`, not here) |
 
 **Texts.** Every W2 text lives in the existing `crates/refugium-view/src/create/texts.rs`, named by its id (`W2_P_01`; a text with `<...>` fills is a function, which the row calls with each fill as the literal `<name>`). A step's RED commit adds, with the value `""`, the texts its rows read; its GREEN fills them from §W2-17's cell. A8's RED adds, with `""`, every phase A text no earlier step added (the label texts W2-L-01 to W2-L-03 and W2-V-07 among them: A9 only uses them); phase A ids are all of §W2-17 except W2-H-*, W2-C-* and W2-W-*, which B1 to B4 add the same way.
@@ -371,6 +373,17 @@ Rows of A9:
 | w2_receive_warns | stub shows nothing | warning on a card of another set id |
 | w2_label_offer (gui) | stub has no offer | second run at the new tip and clock; offer after reload lost; card strings not compared |
 
+Rows of A9a (the stub: `brought_letter` returns none, `set_brought_letter` returns false, `seed_letter_notice`
+returns none; each row panics at its first `brought_letter(..).unwrap()`/`expect` or its first answer `assert!`):
+
+| Row | RED fails because | Wrong implementation it catches |
+|---|---|---|
+| w2_brought_letter_table | stub has no question (`expect("Carol's block asks the letter")` panics) | radios out of order or a block label off by one; an answer written to I1 (`key K`); W2-S-12 naming a record seed or Carol's own letter; the answer kept after W2-S-09 dropping the letter |
+| w2_brought_letter_moves | stub refuses the answer | the drawn seed refused instead of moved; the moved seed given the next letter after L rather than the first free from B; the notice kept after a later letter change |
+| w2_brought_letter_refused | stub has no question | a record seed's letter taken by the answer (two seeds on K); an answered brought seed's letter given to another brought seed; W2-S-13 missing |
+| w2p_brought_answer_lasts | stub refuses the answer | the answer lost on a name change; kept after the seed leaves W2-S-03 and comes back |
+| w2p_brought_moves_onto_a | stub refuses the answer | with 16 seeds the grown seed moved onto A and left grown (ST-PLAN-27 at the sitting), or the answer refused for want of a free letter |
+
 ### Phase B
 
 | Row | Step | RED fails because | Wrong implementation it catches |
@@ -428,6 +441,12 @@ list: STOP and report, never edit the test to pass.
   must show exactly these four fail): `slp1_draft_roundtrip` (pins a written draft's `"schema": 1`),
   `slp1_draft_schema_refusals` and `slp1_t14_no_create_draft` (each takes schema 2 as the refused future schema), and
   `slp1_draft_fields_accounted` (its one key set for the Preset and Build my own drafts gains `"sitting"`, STOP-P5 (a)).
+- Added at the A8 GREEN (coordinator rulings 2026-11-18, found by the GREEN run, not the RED run; the second CHANGE
+  line names them): `save_file.rs` `slp1_draft_every_word_loads` (Q1: it edits a draft's plane and requires the
+  byte-identical draft back; the loader now gives the new emergency-key seed its default make, so the test also
+  updates `sitting.make` in its `loads_whole` input); `w2_sitting.rs` `w2p_draft_load_makes` (Q2: its A1 comment says
+  "the draft is still schema 1", but `to_draft` now writes schema 2; it builds its schema-1 draft from the schema-2
+  JSON, schema 1 and no `sitting`, as `w2_draft_schema2` does).
 - Class rule at A1 (spec W2-26): every other Build my own test in `crates/refugium-view/tests/` and
   `crates/mr-gui/tests/` that types key records starts from `records_everywhere` (one new helper per suite's
   `support`), and every test whose expected letters, seat map or role values come from S5-4's defaults reads them
@@ -443,6 +462,20 @@ list: STOP and report, never edit the test to pass.
   the spike run and is in neither class, or fails at the A1 GREEN and is not on the list, is a STOP.
 - Unchanged by spec: Preset entry tests, screenshot goldens (no Create round screen is drawn, S4-12). Goldens are
   not re-blessed by this plan.
+
+- Rewritten at A9a-prep (coordinator ruling 2026-11-18): `crates/mr-gui/tests/round_screens.rs` `round_no_call_on_mock_time`
+  (its source-scan allow-list gains `sitting_spawn.rs` with 1 timer line: the 20 ms `try_wait` poll of the `mr sit` child, a real
+  process deadline the mock clock cannot drive).
+
+### Recorded readings of A9 (built as read; confirmed by the coordinator 2026-11-18)
+
+- A9-1: Receive's "saved minted Create item" is a finished-setup item (kind 3) of the open file with one card-text and one Create-draft record, matched to the Receive read by the card's strings (`balance::receive_warnings(&Body, &[String])`).
+- A9-2: the label offer shows only when a card is Minted, the hand-back has a root block, `mint_at` is kept and the label is not added; after the add W2-L-03 shows and the offer goes; `mint_at` is written at the first Build my own Mint.
+- A9-3: a mr refusal of the label run (code not 0, no card) returns `Refused(<the panel's failure lines>)`; the spec decides only the changed-card case (W2-L-02).
+- A9-4: on reload a seed's key fields are filled from its saved hand-back with no anchor call (`fill_keys_from_read`); an item saved with the label added runs the label run again in its replay, and if that run does not give the same card the label flag drops and the offer returns.
+- A9a-1 (reference model, architect run): `brought_letter(s) -> Option<BroughtLetter>` (label, hint, 17 `BroughtChoice` {letter, label, chosen, refusal}, `warning` W2-S-12, `record_warning` W2-S-13); `set_brought_letter(s, Option<char>) -> bool` (false: not brought, same answer, or refused; `None` is W2-S-09 and keeps the letter as provisional); `seed_letter_notice(s) -> Option<String>` (W2-S-14, the last move only). A seed brought again after leaving W2-S-03 is not known yet, its letter kept (`w2p_brought_answer_lasts`).
+- A9a-2 (built reading, confirmed by the coordinator 2026-11-18): the question is hidden while the hand-back is kept: `read` holds the seed's letter, or `stale` is set (a stale hand-back is dropped from `read` and W2-HB-06 shows).
+- A9a-3 (RULED, coordinator 2026-11-18): `sitting.known` is a JSON array of seed values in exactly the encoding of the `make` entries' `seed` field, in `make`'s seed order, no duplicates; no letters stored (the answer's letter is the seed's entry in `letters`). On load an entry naming a seed that is not a brought seed of the loaded model is ignored; a missing `known` means none known; a non-array is the malformed-draft refusal.
 
 ### Probe (letters class, run for this plan)
 
@@ -513,7 +546,7 @@ line), each row exists in the spec or in this plan, and every spec TRACE row is 
 `w2-n-text-roles`, `w2-n-v01-keys-format`, `w2-n-q18-unused`, `w2-m-hot-words-null`,
 `w2-m-hot09-other-answer-row`, `w2-m-export-again-handback-written`, `w2-m-x04-other-bytes-remedy`,
 `w2-m-closing-in-after-reload`, `w2-m-si05-verify-lead`, `w2-r3-m-1`, `w2-r3-m-2`, `w2-r3-m-3`, `w2-r3-m-4`, `w2-r3-m-5`, `w2-r3-n-1`, `w2-r3-n-2`,
-`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build); `w2-r2p-m-1`, `w2-r2p-m-2`, `w2-r2p-m-3`, `w2-r2p-n-1` (review r2 of this plan; owner: the W2 build); `w2-r3p-m-1`, `w2-r3p-m-2`, `w2-r3p-m-3`, `w2-r3p-m-4`, `w2-r3p-m-5`, `w2-r3p-n-1` (review r3 of this plan; owner: the W2 build).
+`w2-r1p-m-1`, `w2-r1p-m-2`, `w2-r1p-m-3`, `w2-r1p-m-4`, `w2-r1p-m-5`, `w2-r1p-m-6`, `w2-r1p-n-1`, `w2-r1p-n-2`, `w2-r1p-n-3`, `w2-r1p-n-4`, `w2-r1p-n-5` (review r1 of this plan; owner: the W2 build); `w2-r2p-m-1`, `w2-r2p-m-2`, `w2-r2p-m-3`, `w2-r2p-n-1` (review r2 of this plan; owner: the W2 build); `w2-r3p-m-1`, `w2-r3p-m-2`, `w2-r3p-m-3`, `w2-r3p-m-4`, `w2-r3p-m-5`, `w2-r3p-n-1` (review r3 of this plan; owner: the W2 build); `w2-d-a1-s1-minors`, `w2-d-a1-s2-m3-grown-on-a-silent` (W2 phase D whole-diff, filed on main 1826a95; owner: W2 A10, the A1 PR's review). `w2-a-s1-m1`, `w2-a-s1-n1`, `w2-a-s1-n2`, `w2-a-s1-n3`, `w2-a-s1-n4`, `w2-a-s2-m1`, `w2-a-s2-m2`, `w2-a-s2-n1`, `w2-a-s2-n2`, `w2-a-s2-n3`, `w2-a-s2-n4` (W2 phase A whole-diff s1 and s2, filed by the fold of the A1 PR's review; owner: W2 A10, the A1 PR's review). `w2-a-fs-m1`, `w2-a-fs-m2`, `w2-a-fs-m3`, `w2-a-fs-n1`, `w2-a-fs-n2` (scoped re-review of the s1 fold; owner: W2 A10, the A1 PR's review).
 The FOLLOWUPS file names the "W2 plan" as owner of `w2-r3-*` ("spec text pass before the plan goes GREEN"); the brief
 gives them to the build review, and none is a row here. If the build reaches a case one of them leaves open (for
 example the next export time when a name is taken), it STOPs for the coordinator.
@@ -567,8 +600,12 @@ FILTER A7 refugium-view w2_sitting 4 w2_verified_no_warning w2_verify_code w2_ho
 FILTER A7 mr-gui w2_sitting_behaviour 2 w2_check_plate_other_file w2_check_plate_spawns
 FILTER A8 refugium-view w2_sitting 3 w2_draft_schema2 w2_texts_unique w2p_draft_schema_above_2
 CHANGE A8 refugium-view save_file 4 slp1_draft_roundtrip slp1_draft_schema_refusals slp1_t14_no_create_draft slp1_draft_fields_accounted
+CHANGE A8 refugium-view save_file 1 slp1_draft_every_word_loads
+CHANGE A8 refugium-view w2_sitting 1 w2p_draft_load_makes
 FILTER A9 refugium-view w2_sitting 1 w2_receive_warns
 FILTER A9 mr-gui w2_sitting_behaviour 1 w2_label_offer
+FILTER A9a refugium-view w2_sitting 5 w2_brought_letter_table w2_brought_letter_moves w2_brought_letter_refused w2p_brought_answer_lasts w2p_brought_moves_onto_a
+EXTEND A9a refugium-view w2_sitting 3 w2_draft_schema2 w2_texts_unique w2_brought_letter_read
 FILTER B1 refugium-view w2_sitting 7 w2_hot_plan_block w2_hot_brought_plan_block w2_hot_offer_list w2_hot_emergency_parent w2p_hot_words w2p_hot_default_no w2p_hot_draft_keys
 EXTEND B1 refugium-view w2_sitting 4 w2_page_parts w2_plate_count w2_not_linux_text w2_draft_schema2
 EXTEND B1 mr-gui w2_sitting_behaviour 1 w2_spawn_argv

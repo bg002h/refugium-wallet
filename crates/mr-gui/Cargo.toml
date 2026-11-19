@@ -38,6 +38,10 @@ arboard = { version = "3.6.1", default-features = false }
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # G-18's PNG encoder: the same png 0.18 Slint's image loading already links.
 png = "0.18"
+# W2 phase A (spec §W2-6, coordinator ruling Q2 11-18): the OS folder and file pickers,
+# behind `picker::Picker`; the xdg-portal backend on Linux (no GTK), the native dialogs
+# elsewhere; no `wayland` feature.
+rfd = { version = "=0.17.2", default-features = false, features = ["xdg-portal"] }
 # W-14 stage 4 (B2): the `Zeroizing` buffers the Sitting cores hand mr-codec and keep
 # (S4-12); the zeroize 1.9.0 mr-codec already links, so nothing new is built.
 zeroize = "1.9.0"
@@ -84,6 +88,9 @@ skrifa = { workspace = true }
 # rows run with (the production ones take seconds); a dev-dependency only, so
 # the shipped binary never has them.
 refugium-view = { workspace = true, features = ["test-kdf"] }
+# tests/w2_sitting_wiring.rs: the plan's SHA-256 a hand-back names; the sha2 0.10.9
+# refugium-view already links (no new package).
+sha2 = { version = "0.10.9", default-features = false }
 
 # tests/atspi_state.rs (walk1 M-3): the AT-SPI states the patched
 # accesskit_atspi_common gives a disabled button. Both crates are already in the

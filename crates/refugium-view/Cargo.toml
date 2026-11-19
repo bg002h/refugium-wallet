@@ -50,6 +50,9 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # Save/load v0 phase 7 (SL-13, plan D-11): the weak-password score. No default
 # features (no builder crate); no user inputs are scored.
 zxcvbn = { version = "3.1.1", default-features = false }
+# W2 (spec W2-5): the plan-id is the first 8 hex digits of a SHA-256. sha2 0.10.9 is
+# already in Cargo.lock (bip39's), so no crate new to the graph.
+sha2 = { version = "0.10.9", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # Erratum D24-E10: `statfs` (is the config folder on a network file system?)

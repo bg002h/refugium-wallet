@@ -1,6 +1,7 @@
 # TRACE: W2, mr-gui's side of the sitting
 
-Spec: `design/SPEC_w2_mr_gui_sitting.md` §W2-21 (the 48 rows, copied from it). Plan:
+Spec: `design/SPEC_w2_mr_gui_sitting.md` §W2-21 (the 48 rows, copied from it, and the three `w2_brought_letter_` rows of the 2026-11-18
+letter-table fold). Plan:
 `design/PLAN_w2_mr_gui_sitting.md`. Created by step D1 (FOLLOWUPS `w2-build-15-trace-file`), completed at A10.
 The Phase column is the phase whose step first builds the row (D, A or B, from the plan's FILTER lines). A row's
 plan legs are appended to its Expected cell by the RED commit that writes the row. Rows run in
@@ -17,6 +18,9 @@ cell names mr-gui.
 | w2_grown_letter_a_disabled | §W2-2 item 4 | A | a grown seed | pill A disabled, description W2-S-05; a drawn seed's pill A enabled |
 | w2_letter_defaults_from_b | §W2-2 item 4 | A | Example, defaults | letters B (Alice), C (Bob), D (Carol) |
 | w2_brought_no_pills | §W2-2 item 4 | A | Carol's seed set to W2-S-03 | no pills on Carol's block; W2-S-06; I1 has `key ?` for Carol |
+| w2_brought_letter_table | §W2-2 item 4 | A | Example, Carol's seed set to W2-S-03; then the answer K; then W2-S-09 | W2-S-08, the 17 radios `Not known yet`, `A: abandon to avocado` … `P: useless to zoo`, W2-S-11; W2-S-09 chosen; W2-S-12 `Not known yet: if this seed's first word is in block B (Alice's seed) or C (Bob's seed), the sitting stops before any draw and this plan is made again with that letter.`, no W2-S-13; after K: Carol's letter K, no warning, no pills, Bob's pill K disabled with S5-4's reason naming Carol's seed, I1 bytes equal to those before the answer (`key ?` for Carol); after W2-S-09: letter K kept |
+| w2_brought_letter_moves | §W2-2 item 4 | A | Example, Carol brought; answer C; then answer B; then Bob's letter E | Bob's letter D and W2-S-14 `Letter moved from C to D: C is Carol's seed's letter, from its first word.` under Bob's; then Alice's letter C, still grown, root mask C, the notice under Alice's only; after Bob's E no notice |
+| w2_brought_letter_refused | §W2-2 item 4 | A | Bob's seed W2-S-00 with letter K, Carol brought; then Eve (Heir, second heir path) brought; Carol answers M | Carol's radio K disabled with W2-S-16 naming Bob's seed, the only disabled radio; W2-S-12 with `block B (Alice's seed)`; W2-S-13 `If it is in block K (Bob's seed), that seed, already made, must be made again after the sitting to fit another letter.`; answering K refused; Eve's W2-S-12 holds `block B (Alice's seed) or the block of Carol's seed's first word,`; after M: Eve's radio M disabled with W2-S-15 naming Carol's seed, her W2-S-12 holds `block B (Alice's seed) or M (Carol's seed),`, answering M refused |
 | w2_root_section | §W2-3 | A | Example, defaults | W2-R-01 `Root 1 (Alice, Creator) grows the seeds with letters B, D.`; I1 `root 1` / `letters B,D` / `person creator` / `role creator` |
 | w2_no_root_when_none_grown | §W2-3 | A | every seed drawn | no "The root" section; I1 has no `root` line |
 | w2_plate_count | §W2-4 | A | Example defaults; then Carol's seed brought; then a phone wallet with its plate | `Blank plates for the sitting: 3 (1 root plate, 2 seed plates).`; then `Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds).`; then `Blank plates for the sitting: 4 (1 root plate, 1 seed plate, up to 1 for brought seeds, 1 phone wallet plate).`; Example with an emergency key path for Alice, defaults: `Blank plates for the sitting: 3 (1 root plate, 2 seed plates).` |
@@ -57,3 +61,25 @@ cell names mr-gui.
 | w2_spend_or_watch | §W2-13 | B | after W2-C-05 | W2-W-01; "Spend from this computer" disabled with W2-W-02; "Watch only" shows W2-W-03 with five radios, `BIP 86: <address>` … `BIP 44: <address>` and W2-W-06; choosing `BIP 84`: W2-W-04 `Watching the phone wallet: its first address matches BIP 84.`, draft `hot.use = "watch"`, `hot.account = 84`; W2-W-06: W2-W-05 |
 | w2_draft_schema2 | §W2-15 | A | save after w2_handback_reads; load; load a schema-1 draft with typed records and a seed on letter A | the file's draft has `"schema": 2` and `sitting` with `plan` and `handback` equal to the bytes read and `exported_to` the folder; reload restores the hand-back and key fields; the schema-1 draft loads with every seed W2-S-00, its letters (A included) and key fields as saved, and saves as 2 |
 | w2_texts_unique | §W2-17 | A | the texts module | every W2 text id once; each text equals §W2-17's cell |
+
+## Wiring rows (phase A, not spec rows)
+
+These rows run in `crates/mr-gui/tests/w2_sitting_wiring.rs` (the Slint testing backend over the real
+`CreateModel`, a stub picker, stub terminal and `mr-sitting`). They check that what the spec rows above
+decide reaches the screen; they add no rule.
+
+| Row | Covers |
+|---|---|
+| w2_wire_section_shown, w2_wire_section_renders | §W2-6: the sitting section and its buttons at step 4 |
+| w2_wire_folder_picker, w2_wire_export_picker_cancel | §W2-6: the folder picker (last folder; cancel exports nothing) |
+| w2_wire_export_not_linux, w2_wire_export_spawns, w2_wire_export_refused | §W2-5, §W2-6: Export, the start text, the spawn, the refusals |
+| w2_wire_handback_reads, w2_wire_handback_missing, w2_wire_handback_other_file | §W2-7: the hand-back read, its refusals, the other-file picker |
+| w2_wire_brought_question, w2_wire_brought_letter_read | §W2-2 item 4: the brought seed's letter question |
+| w2_wire_plates_warn, w2_wire_plate_check_not_linux, w2_wire_plate_check_spawns | §W2-10 action 1: W2-V-01 and "Check this plate" |
+| w2_wire_plate_fields, w2_wire_plate_nothing_while_typing, w2_wire_plate_code_check, w2_wire_plate_holder_check, w2_wire_plate_enter_is_check, w2_wire_plate_check_button | §W2-10 actions 2 and 3 (Brian 2026-11-18): "Check" beside each field, Enter the same, the result under the field, W2-V-04 above the holder's field, nothing judged while typing |
+| w2_wire_label_offer, w2_wire_label_changed_card | §W2-11: W2-L-01 and its action, T24's warning, the second run, W2-L-03, W2-L-02 |
+
+Not driven by a row (listed, not hidden): W2-HB-06 and W2-X-05 on the screen, the anchor call after a
+read, the warning roles of W2-HB-W1 and W2-HB-07, plate warnings' placement at steps 5 and 6, and
+Receive's W2-V-07 (wired in `balance_round.rs` through `SaveSession::receive_warnings`; the model rule is
+row `w2_receive_warns`; a Restore-to-Receive walk over a saved minted item is not in the harness).

@@ -824,6 +824,14 @@ impl SaveSession {
         self.question = None;
     }
 
+    /// W2-V-07 for a Receive read of `card` (its strings): the warnings of the saved minted
+    /// Create items of the open file (none while no file is open or a save holds it).
+    pub fn receive_warnings(&self, card: &[String]) -> Vec<String> {
+        self.file.as_ref().map_or_else(Vec::new, |f| {
+            crate::balance::receive_warnings(f.body(), card)
+        })
+    }
+
     /// Whether a file is open (true while a save runs).
     pub fn is_open(&self) -> bool {
         self.file.is_some() || self.running

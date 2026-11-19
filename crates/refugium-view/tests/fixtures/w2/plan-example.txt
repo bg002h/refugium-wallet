@@ -1,0 +1,26 @@
+refugium-plan 1
+network signet
+plan-id 2290d2c2
+
+root 1
+letters B,D
+person creator
+role creator
+
+key B
+person creator
+role creator
+make grown root 1
+seat @0 m/270028h/1h/0h
+
+key C
+person cosigner1
+role cosigner
+make draws
+seat @1 m/270028h/1h/1h
+
+key D
+person heir1
+role heir
+make grown root 1
+seat @2 m/270028h/1h/2h
