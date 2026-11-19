@@ -162,8 +162,8 @@
 301	W2-7	a key whose `record` seats or paths differ from the plan's `seat` lines	L5
 302	W2-7	a `hot` block when the plan has none (phase B: §W2-12 for the reverse)	L5,w2_hot_missing
 305	W2-7	On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05	w2_handback_reads,w2_draft_schema2
-307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter	w2_brought_letter_read
-307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter and its answer (the pills and the letter question stay hidden	w2_brought_letter_read
+307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter	w2_brought_letter_read,existing:probe_s1_read_after_change,existing:w2_read_skips_seed_no_longer_brought
+307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter and its answer (the pills and the letter question stay hidden	w2_brought_letter_read,existing:probe_s1_read_after_change,existing:w2_read_skips_seed_no_longer_brought
 308	W2-7	every other seed's pill for it stays disabled with S5-4's reason	w2_brought_letter_record_clash
 310	W2-7	until a hand-back with other bytes is read	w2_brought_letter_record_clash
 312	W2-7	a record seed whose letter equals a read letter loses its letter and its seats' typed records	w2_brought_letter_record_clash
@@ -226,6 +226,7 @@
 425	W2-11	shows T24's warning (mr's text, K14) with "Add the label plate" and "Cancel"	w2_label_offer,L9
 426	W2-11	runs the request again, built from the draft as Mint built it but at the tip and clock of the Mint that made the card shown	w2_label_offer
 428	W2-11	with `root_label_set_id` true;	w2_label_offer
+428	W2-11	a Mint that gives a card drops an added label plate (W2-L-03 goes, the offer returns)	existing:probe_s1_label_after_remint,existing:w2_label_added_survives_reload
 429	W2-11	requires the same set id and byte-equal card strings (AW 3); a difference: W2-L-02, the first card stays, nothing else changes;	w2_label_offer,L9
 431	W2-11	otherwise the second run's kits replace the first's at step 6, and W2-L-03 shows.	w2_label_offer
 433	W2-11	W2-PC-02 counts it as "one more, optional".	w2p_plate_hint
