@@ -492,6 +492,13 @@ impl CreateModel {
                 Some(json!({ "seed": seed_value(s), "make": make_word(m) }))
             })
             .collect();
+        // W2-15 `known`: the brought seeds whose letter is the holder's answer, in `make`'s order.
+        let known: Vec<Value> = self
+            .build_seeds()
+            .into_iter()
+            .filter(|s| self.brought_known.contains(s))
+            .map(seed_value)
+            .collect();
         let plates: serde_json::Map<String, Value> = self
             .sitting
             .plates
@@ -501,6 +508,7 @@ impl CreateModel {
             .collect();
         json!({
             "make": make,
+            "known": known,
             "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
             "exported_to": self.sitting.exported.as_ref().map_or(Value::Null, |e| path(&e.exported_to)),
             "plan": self.sitting.exported.as_ref().map_or(Value::Null, |e| text(&e.bytes)),

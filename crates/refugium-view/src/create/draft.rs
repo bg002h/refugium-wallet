@@ -300,7 +300,7 @@ impl CreateModel {
             bmo_first_words: _,
             // W2-15: each seed's make is written in `sitting` (`sitting_value`).
             makes: _,
-            // W2-15 `known`: not written yet (its JSON shape is an open question).
+            // W2-15 `known`: written in `sitting_value`.
             brought_known: _,
             letter_moved: _,
             sitting: _,
@@ -491,6 +491,20 @@ impl CreateModel {
                 let make = make_of_word(field(e, "make")?.as_str()?)?;
                 if seeds.contains(&s) {
                     m.makes.set(s, make);
+                }
+            }
+        }
+        // W2-15 `known`: only a brought seed of this model counts; a missing key means none.
+        if schema == 2
+            && let Some(k) = top.get("sitting")?.get("known")
+        {
+            for e in k.as_array()? {
+                let s = read_seed(e)?;
+                if seeds.contains(&s)
+                    && m.makes.get(s) == Some(Make::Existing)
+                    && !m.brought_known.contains(&s)
+                {
+                    m.brought_known.push(s);
                 }
             }
         }
