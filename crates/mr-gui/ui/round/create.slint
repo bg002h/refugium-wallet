@@ -442,6 +442,19 @@ export global CreateBridge {
     in property <string> plate-holder-label;
     in property <string> plate-field-check-label;
     callback check-code(string, string);
+    // W2-11: the root label plate offer (W2-L-01 and its action), T24's warning with its two
+    // actions while confirming, then W2-L-03 or W2-L-02. Empty: not shown.
+    in property <string> label-offer-body;
+    in property <string> label-offer-action;
+    in property <bool> label-confirming;
+    in property <string> label-confirm-warning;
+    in property <string> label-add-label;
+    in property <string> label-cancel-label;
+    in property <string> label-added-text;
+    in property <string> label-refusal;
+    callback label-offer-open();
+    callback label-add();
+    callback label-cancel();
     callback check-holder(string, string);
     callback copy-plate-command();
     // The spawn's result came back (the terminal watch ran on a worker).

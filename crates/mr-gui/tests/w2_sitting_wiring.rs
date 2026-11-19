@@ -948,3 +948,149 @@ fn w2_wire_plate_check_button() {
     checks()[0].invoke_accessible_default_action();
     assert!(root_row(&r).done);
 }
+
+// ---- the root label plate offer (§W2-11, plan A9-2, L9) ---------------------------------
+
+const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";
+const W2_L_02_CARD1: &str = "Adding the label changed the card, so it was not added: card string 1 differs. The card stays as it was.";
+const W2_L_03: &str =
+    "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
+
+/// What one `create` call asked: the label flag.
+#[derive(Default)]
+struct Spy {
+    labels: std::sync::Mutex<Vec<bool>>,
+    change: bool,
+}
+
+impl refugium_view::create::CreateApi for Spy {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.labels.lock().unwrap().push(req.root_label_set_id);
+        let mut o = refugium_view::create::RealApi.create(req, network, io);
+        if self.change {
+            if let Ok((_, Some(card))) = &mut o.result {
+                if !card.strings.is_empty() && self.labels.lock().unwrap().len() > 1 {
+                    card.strings[0].push('x');
+                }
+            }
+        }
+        o
+    }
+}
+
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// The example exported, its hand-back (all `verified yes`) read, and a card Minted by the
+/// real api through the model; the window's api is `spy`.
+fn minted(spy: Arc<Spy>) -> (Rig, TempDir) {
+    use refugium_node::core::Method;
+    let (r, d) = exported();
+    r.create.set_api(spy.clone());
+    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), HANDBACK_FIXTURE).unwrap();
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_read_handback();
+    settle(&r.app);
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(1_790_986_000, Method::GetBlockchainInfo, info.clone());
+    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
+    let mut node = refugium_node::node::Node::new(refugium_node::node::Network::signet(), cookie());
+    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    r.create.with_model(&r.app, |m| {
+        m.set_sibling_tick(true);
+        for c in m.first_word_checks() {
+            m.set_first_word_tick(c.letter, true);
+        }
+        let mut core = sc.clone();
+        big(|| {
+            m.mint(
+                &mut node,
+                &mut core,
+                &FixedClock(1_790_986_000),
+                spy.as_ref(),
+            )
+        })
+        .unwrap();
+        assert!(m.minted().is_some(), "a card");
+    });
+    (r, d)
+}
+
+#[test]
+fn w2_wire_label_offer() {
+    use common::{by_label, has_label};
+    let spy = Arc::new(Spy::default());
+    let (r, _d) = minted(spy.clone());
+    let b = r.app.global::<CreateBridge>();
+    assert_eq!(
+        spy.labels.lock().unwrap().clone(),
+        [false],
+        "the Mint asks no label"
+    );
+    // The offer: W2-L-01 and its action; nothing else yet.
+    assert_eq!(b.get_label_offer_body(), W2_L_01);
+    assert_eq!(b.get_label_offer_action(), "Add root 1's label plate");
+    assert!(!b.get_label_confirming());
+    assert_eq!(b.get_label_added_text(), "");
+    // The action opens T24's warning with its two actions; Cancel runs nothing.
+    b.invoke_label_offer_open();
+    assert!(b.get_label_confirming());
+    assert_eq!(
+        b.get_label_confirm_warning(),
+        mr_codec::error::t24_label_warning(1)
+    );
+    assert_eq!(b.get_label_add_label(), "Add the label plate");
+    assert_eq!(b.get_label_cancel_label(), "Cancel");
+    b.invoke_label_cancel();
+    assert!(!b.get_label_confirming());
+    assert_eq!(spy.labels.lock().unwrap().len(), 1, "Cancel runs nothing");
+    // The offer is on the screen at step 5 and at step 6, with its action.
+    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(5), "step 5 opens");
+    assert!(has_label(&r.app, "Add root 1's label plate"));
+    assert!(b.invoke_open_step(6), "step 6 opens");
+    assert!(has_label(&r.app, "Add root 1's label plate"));
+    // Add: the second run asks the label; W2-L-03 shows and the offer goes.
+    b.invoke_label_offer_open();
+    b.invoke_label_add();
+    assert_eq!(spy.labels.lock().unwrap().clone(), [false, true]);
+    assert_eq!(b.get_label_added_text(), W2_L_03);
+    assert_eq!(b.get_label_offer_body(), "");
+    assert!(!b.get_label_confirming());
+    assert_eq!(b.get_label_refusal(), "");
+}
+
+#[test]
+fn w2_wire_label_changed_card() {
+    let spy = Arc::new(Spy {
+        change: true,
+        ..Spy::default()
+    });
+    let (r, _d) = minted(spy.clone());
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_label_offer_open();
+    b.invoke_label_add();
+    assert_eq!(b.get_label_refusal(), W2_L_02_CARD1);
+    assert_eq!(b.get_label_added_text(), "");
+    assert_eq!(b.get_label_offer_body(), W2_L_01, "the offer stays");
+    assert!(!b.get_label_confirming());
+}
