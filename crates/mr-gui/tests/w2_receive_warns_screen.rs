@@ -13,13 +13,11 @@
 
 mod common;
 
-use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use common::{by_label, has_label};
+use common::has_label;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-use mr_gui::clipboard::Clipboard;
 use mr_gui::shell;
 use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, ShellBridge};
 use refugium_node::core::Method;
@@ -136,31 +134,6 @@ fn script(a0: &str) -> ScriptedCore {
     sc
 }
 
-/// A clipboard that records what the round's widgets do with it.
-#[derive(Clone, Default)]
-struct Recording {
-    held: Rc<RefCell<Option<String>>>,
-    /// Each text put on it, and whether it was excluded from history.
-    sets: Rc<RefCell<Vec<(String, bool)>>>,
-}
-
-impl Clipboard for Recording {
-    fn text(&self) -> Option<String> {
-        self.held.borrow().clone()
-    }
-    fn set_text(&self, text: &str) {
-        *self.held.borrow_mut() = Some(text.to_owned());
-        self.sets.borrow_mut().push((text.to_owned(), false));
-    }
-    fn set_text_excluded(&self, text: &str) {
-        *self.held.borrow_mut() = Some(text.to_owned());
-        self.sets.borrow_mut().push((text.to_owned(), true));
-    }
-    fn clear(&self) {
-        *self.held.borrow_mut() = None;
-    }
-}
-
 /// A monotonic clock the test moves by hand ("Test seams", *Clocks*).
 #[derive(Clone, Default)]
 struct TestClock(Rc<std::cell::Cell<Duration>>);
@@ -198,19 +171,6 @@ fn press(app: &AppWindow, label: &str) {
     by_role(app, AccessibleRole::Button, label)
         .unwrap_or_else(|| panic!("no button {label:?}"))
         .invoke_accessible_default_action();
-}
-
-/// The restore set typed into steps 2 to 4.
-fn fill_restore_set(b: &RestoreBridge) {
-    b.invoke_edit_card(CARD.into());
-    let i = b.invoke_add_plate();
-    b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
-    let j = b.invoke_add_plate();
-    b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
-    let k = b.invoke_add_seat_check();
-    b.invoke_edit_seat_check(k, SC0.into());
-    let l = b.invoke_add_seat_check();
-    b.invoke_edit_seat_check(l, SC1.into());
 }
 
 struct FixedClock;
