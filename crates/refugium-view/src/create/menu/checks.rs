@@ -148,12 +148,12 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
             let name = people.title(h);
             v.push(if days {
                 format!(
-                    "{name} can spend alone {w} {} after each deposit or move, under the suggested 91 days (about 3 months).",
+                    "{name} can spend alone {w} {} after each deposit or refresh, under the suggested 91 days (about 3 months).",
                     if w == 1 { "day" } else { "days" }
                 )
             } else {
                 format!(
-                    "{name} can spend alone {} after each deposit or move ({} blocks), under the suggested 13,140 blocks (about 3 months).",
+                    "{name} can spend alone {} after each deposit or refresh ({} blocks), under the suggested 13,140 blocks (about 3 months).",
                     wait_text(w),
                     commas(u64::from(w))
                 )

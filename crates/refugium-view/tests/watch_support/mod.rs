@@ -512,8 +512,15 @@ pub fn watching_fast() -> (RestoreModel, Node, ScriptedCore) {
 fn watching_with(
     check: fn(&mut RestoreModel, &mut Node, &ScriptedCore),
 ) -> (RestoreModel, Node, ScriptedCore) {
+    watching_model(restore_set(), check)
+}
+
+/// [`watching`] on the constructed outcome, for the model `m`.
+pub fn watching_model(
+    mut m: RestoreModel,
+    check: fn(&mut RestoreModel, &mut Node, &ScriptedCore),
+) -> (RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
-    let mut m = restore_set();
     check(&mut m, &mut node, &sc);
     script_import_run(&sc);
     watch(&mut m, &mut node, &sc);

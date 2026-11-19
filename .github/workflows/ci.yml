@@ -250,11 +250,8 @@ jobs:
       # Debug profile at opt-level 2: debug_assertions (and the test hooks)
       # stay on. Never --release here.
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast
-      # W-14 stage 4 (S4-16): the Sitting build and its tests run on this job only.
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked -p mr-gui --features sitting --all-targets --no-fail-fast
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui --features sitting --all-targets -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
 
   windows:
@@ -376,8 +373,6 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/sitting-feature-check.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/sitting-feature-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh
       - run: bash scripts/check-unwrap-deny-plant-target-test.sh
       - name: Test the run decision (ci/run-decision.sh)

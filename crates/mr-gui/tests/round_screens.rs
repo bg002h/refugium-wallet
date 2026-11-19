@@ -812,7 +812,6 @@ fn round_screens_contrast() {
         Some(match name {
             "ground" => t.get_ground(),
             "glow" => t.get_glow(),
-            "glow-mid" => t.get_glow_mid(),
             "panel" => t.get_panel(),
             "panel-raised" => t.get_panel_raised(),
             "panel-deep" => t.get_panel_deep(),
@@ -843,6 +842,8 @@ fn round_screens_contrast() {
             "heir" => t.get_heir(),
             "network-text" => t.get_network_text(),
             "network-ground" => t.get_network_ground(),
+            "surface-done" => t.get_surface_done(),
+            "scrim" => t.get_scrim(),
             _ => return None,
         })
     };
@@ -885,6 +886,8 @@ fn round_screens_contrast() {
     // the pressed button draws only its own label (`text`) on it, checked
     // below; the grounds' other pairs do not apply to it.
     let pressed_grounds = ["button-pressed"];
+    // The done step's disc (R4): it draws only its numeral and its ice border.
+    let disc_grounds = ["surface-done"];
     let mut grounds = BTreeSet::new();
     let mut texts = BTreeSet::new();
     let mut controls = BTreeSet::new();
@@ -933,6 +936,7 @@ fn round_screens_contrast() {
             && !separators.contains(&g.as_str())
             && !decorations.contains(&g.as_str())
             && !pressed_grounds.contains(&g.as_str())
+            && !disc_grounds.contains(&g.as_str())
     }) {
         for fg in texts.iter().filter(|f| !on_fill.contains(f.as_str())) {
             check("text", fg, bg, 4.5);
@@ -948,6 +952,10 @@ fn round_screens_contrast() {
     }
     for ground in pressed_grounds {
         check("text on a pressed ground", "text", ground, 4.5);
+    }
+    for ground in disc_grounds {
+        check("numeral on a done disc", "text", ground, 4.5);
+        check("border of a done disc", "ice", ground, 3.0);
     }
     for (fill, on) in fills {
         for fg in *on {
@@ -3048,7 +3056,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
                 for m in b.get_members().iter() {
-                    out.push(("member-label", m.label.to_string()));
+                    for l in m.labels.iter() {
+                        out.push(("member-label", l.to_string()));
+                    }
                     out.push((
                         "member-amounts",
                         format!(
@@ -3706,8 +3716,8 @@ const LOOKS_S5B: &[Look] = &[
         "member-label",
         "SelectableText",
         "Theme.body",
-        "Theme.body-size",
-        "Theme.text",
+        "Theme.body-min",
+        "Theme.text-muted",
         "",
         "",
     ),
@@ -6345,7 +6355,7 @@ const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
 const SANS: &str = "IBM Plex Sans";
 const MONO: &str = "IBM Plex Mono";
 const CINZEL: &str = "Cinzel";
-const ROMAN: [&str; 9] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const ROMAN: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// The flow and step of a tour window named "Create step N…" or "Restore
 /// step N…".
@@ -6863,8 +6873,10 @@ fn round_type_roles() {
                 } else if current_title.as_deref() == Some(t.text.as_str()) {
                     look_is(t, SANS, 600, 14.0, 0.0, Some(C_TEXT))
                 } else {
+                    // A done step's title is ice (R4, Brian walk D8b 2026-11-18).
                     look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT))
                         || look_is(t, SANS, 400, 14.0, 0.0, Some(C_MUTED))
+                        || look_is(t, SANS, 400, 14.0, 0.0, Some(C_ICE))
                 };
                 if !ok {
                     fail(&mut failures, "a rail step", t);

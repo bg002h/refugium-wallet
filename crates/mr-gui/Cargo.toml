@@ -13,11 +13,6 @@ build = "build.rs"
 # `.unwrap()`. Each hand-written module carries
 # `#![deny(clippy::unwrap_used, clippy::expect_used)]` (addendum G-5a).
 
-# W-14 stage 4 (S4-4): the offline Sitting build. Off by default and never in
-# `default`; it enables nothing else in stage 4. mr-codec has no feature (MD13 (c)).
-[features]
-sitting = []
-
 [lib]
 name = "mr_gui"
 path = "src/lib.rs"

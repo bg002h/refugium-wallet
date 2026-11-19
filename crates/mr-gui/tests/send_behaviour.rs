@@ -227,7 +227,7 @@ fn fill_restore_set(b: &RestoreBridge) {
 #[test]
 fn send_screen_builds_and_saves() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
-    let (r, c, change, label) = export();
+    let (r, c, change, _label) = export();
     let sc = script(&r, &c, &change);
     let app = AppWindow::new().unwrap();
     app.window()
@@ -270,7 +270,7 @@ fn send_screen_builds_and_saves() {
     by_role(
         &app,
         AccessibleRole::Checkbox,
-        &format!("{label}: 0.00200000 sBTC"),
+        "Owner and heir or emergency key, Origin epoch: 0.00200000 sBTC",
     )
     .expect("From lists member (0, 0) with its confirmed sum")
     .invoke_accessible_default_action();
@@ -347,7 +347,7 @@ fn send_screen_builds_and_saves() {
 #[test]
 fn send_replace_writes_only_the_file_asked() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
-    let (r, c, change, label) = export();
+    let (r, c, change, _label) = export();
     let sc = script(&r, &c, &change);
     let app = AppWindow::new().unwrap();
     app.window()
@@ -383,7 +383,7 @@ fn send_replace_writes_only_the_file_asked() {
     by_role(
         &app,
         AccessibleRole::Checkbox,
-        &format!("{label}: 0.00200000 sBTC"),
+        "Owner and heir or emergency key, Origin epoch: 0.00200000 sBTC",
     )
     .unwrap()
     .invoke_accessible_default_action();
