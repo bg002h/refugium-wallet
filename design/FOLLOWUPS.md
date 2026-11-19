@@ -7557,3 +7557,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed:
   - `set_seed_make` returns false (STOP-Q1 ruling: refuse) and no text says why; for a 16th seed on A there is no free
     B-P letter to move to either. Reach needs 16 seeds, so Minor. Needs a product wording (WORDING_REVIEW) before a fix.
+
+## screens-plan-m1-no-deadline-change-epoch
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: refugium-coordinator `coordinator/agent-reports/architect-screens-plan-rulings.md` Q3 "Minor (M1): anchor-only shapes" (Claude Opus 5.5)
+- Owed:
+  - Card shapes with an epoch axis and no `after()` (anchor-only): mr hands out epoch 0, but the Send-change rule max(e, d(k)) gives 1 (and Receive's d(k) has the same gap, api.rs:294-296). Both carry the same conditions since such deadlines lock nothing; decide whether the rule or mr's hand-out is the reference when the screens-plan build reaches Send's change and Receive.
