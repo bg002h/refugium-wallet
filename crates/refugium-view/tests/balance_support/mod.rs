@@ -30,11 +30,11 @@ pub const PRESS_REFRESH: &str = "Press Refresh to read this Refugium's amounts."
 pub const BALANCE_LINE: &str =
     "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.";
 pub const RECEIVE_LINE: &str = "Refugium Wallet is finding an unused address.";
-pub const NO_UNUSED: &str = "Every address 0 to 999 of member (0, 0) has received a payment. \
+pub const NO_UNUSED: &str = "Every address 0 to 999 of this refuge's Origin epoch has received a payment. \
 This version cannot hand out another.";
-pub const NO_MEMBER: &str = "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this Refugium.";
+pub const NO_MEMBER: &str = "mr listed no receive descriptor for this refuge's Origin epoch. This version cannot hand out an address for this Refugium.";
 pub const TRAILER: &str =
-    "before the first deposit to this shape, check this address on a signer's screen";
+    "before the first deposit to this refuge, check this address on a signer's screen";
 pub const NO_SIGNER: &str =
     "This version cannot show it on a signer. On signet you may use it without that check.";
 pub const SHOWN_UNTIL: &str = "Shown until a payment to it arrives. Before you give it to a \
@@ -52,16 +52,16 @@ pub fn read_line(hhmm: &str, blocks: u64) -> String {
 }
 
 pub fn core_line(difference: &str) -> String {
-    format!("Bitcoin Core counts {difference} sBTC in this wallet outside these members.")
+    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the epochs listed above.")
 }
 
 pub fn fold(n: usize) -> String {
-    format!("Show members with no funds ({n})")
+    format!("Show epochs with no funds ({n})")
 }
 
 pub fn disagree(i: u32) -> String {
     format!(
-        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for member (0, 0), index {i}. Do not deposit to either. This is a bug in Refugium Wallet."
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for this refuge's Origin epoch, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
     )
 }
 

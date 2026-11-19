@@ -23,8 +23,8 @@ use std::sync::{Arc, Mutex};
 use chrono::Timelike;
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::balance::{
-    self, AddressApi, BalanceModel, ClockTime, MemberRow, ReadCall, ReadDone, RealAddressApi,
-    ReceiveCall, ReceiveDone,
+    self, AddressApi, BalanceModel, ClockTime, ReadCall, ReadDone, RealAddressApi, ReceiveCall,
+    ReceiveDone, TitleRow,
 };
 use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -415,7 +415,10 @@ fn froms(v: &SendView) -> ModelRc<SdFrom> {
         .iter()
         .enumerate()
         .map(|(i, f)| SdFrom {
+            title: f.title.as_str().into(),
+            spoken: f.spoken.as_str().into(),
             label: f.label.as_str().into(),
+            plain: f.plain.clone().unwrap_or_default().into(),
             sum: f.confirmed_text().into(),
             selectable: f.selectable,
             reason: f.reason.unwrap_or_default().into(),
@@ -650,11 +653,14 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
 
-fn members(rows: &[MemberRow]) -> ModelRc<BlMember> {
+fn members(rows: &[TitleRow]) -> ModelRc<BlMember> {
     let v: Vec<BlMember> = rows
         .iter()
         .map(|m| BlMember {
-            label: m.label.as_str().into(),
+            title: m.title.as_str().into(),
+            spoken: m.spoken.as_str().into(),
+            labels: strings(&m.labels),
+            plain: strings(&m.plain),
             confirmed: m.confirmed_text().into(),
             unconfirmed: m.unconfirmed_text().into(),
         })
@@ -695,8 +701,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
-                b.set_members(members(&s.members));
-                b.set_empty_members(members(&s.empty));
+                b.set_members(members(&s.rows));
+                b.set_empty_members(members(&s.empty_rows));
                 b.set_fold_label(s.fold.clone().unwrap_or_default().into());
                 b.set_core_line(s.core_line.clone().unwrap_or_default().into());
                 b.set_read_line(s.read_line.as_str().into());

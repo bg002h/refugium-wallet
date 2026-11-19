@@ -28,10 +28,10 @@ pub const NOT_CHOSEN: &str = "not chosen";
 pub const NOBODY_YET: &str = "nobody yet";
 /// The sentence under the glance card's rows, Guided.
 pub const GLANCE_GUIDED: &str =
-    "This shape has <n> seats. In Guided each seat needs its own seed phrase.";
+    "This refuge has <n> seats. In Guided each seat needs its own seed phrase.";
 /// The sentence under the glance card's rows, Advanced.
 pub const GLANCE_ADVANCED: &str =
-    "This shape has <n> seats. One seed may fill several seats, with mr's consent at step 4.";
+    "This refuge has <n> seats. One seed may fill several seats, with mr's consent at step 4.";
 /// The glance card's Copy button.
 pub const COPY_LABEL: &str = "Copy";
 /// The glance card's Copy button, spoken.
@@ -259,22 +259,22 @@ pub const PAGE_TITLES: [&str; 5] = [
 ];
 /// Each step's page intro, steps 1 to 5 (P-6).
 pub const PAGE_INTROS: [&str; 5] = [
-    "Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can \
+    "Pick a ready-made refuge, or build your own from the people who will hold keys. Refugium can \
      make a setup only while you have no other Refugium card: another card puts its keys on the \
      same paths (\"Other Refugium cards\", at Seeds and keys).",
-    "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
+    "Each seat of this refuge is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
     "Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it.",
     "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone.",
     "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version.",
 ];
-/// The step kicker (§8.3 "Numerals" [D24-E18]).
-pub const KICKER: &str = "STEP <n in Roman> OF IX";
+/// The step kicker (§8.3 "Numerals" [D24-E37]).
+pub const KICKER: &str = "STEP <n> OF 9";
 /// The step kicker, spoken.
 pub const KICKER_SPOKEN: &str = "Step <n> of 9";
 /// The rail's note (P-19).
 pub const RAIL_NOTE: &str = "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium Wallet.";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
-pub const PICK_SHAPE_FIRST: &str = "Pick a shape for this Refugium first.";
+pub const PICK_SHAPE_FIRST: &str = "Pick a refuge for this Refugium first.";
 /// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
 /// `3of5-2heirs`; P-7).
 pub const CARD_TITLES: [&str; 3] = ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"];
@@ -299,7 +299,7 @@ pub const CARD_LINES: [&[&str]; 3] = [
 pub const TAPROOT_SUFFIX: &str = " (taproot)";
 /// `3of5-2heirs`' heir-1 line (P-7).
 pub const HEIR1_NOTE: &str = "Heir 1's wait starts again with each deposit: the key holders \
-must move each deposit within <W>, or heir 1 can spend it.";
+must refresh each deposit within <W> (send it to a new address of this Refugium), or heir 1 can spend it.";
 
 /// Every walk-2 PR 2 text: (its § and name, its text), which
 /// `create_texts_are_the_specs` finds in the spec.
@@ -392,15 +392,9 @@ pub const WALK2_SPEC: &[(&str, &str)] = &[
     ("§8.3 MINT_WAITS_FIRST_WORDS", MINT_WAITS_FIRST_WORDS),
 ];
 
-/// The kicker of Create's step `n`: "STEP II OF IX".
+/// The kicker of Create's step `n`: "STEP 2 OF 9".
 pub fn kicker(n: u8) -> String {
-    crate::wizard::texts::fill(
-        KICKER,
-        &[(
-            "<n in Roman>",
-            &crate::dashboard::format::epoch_numeral(u64::from(n)),
-        )],
-    )
+    crate::wizard::texts::fill(KICKER, &[("<n>", &n.to_string())])
 }
 
 /// The kicker of Create's step `n`, spoken: "Step 2 of 9".

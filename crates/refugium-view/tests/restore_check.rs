@@ -75,7 +75,7 @@ const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmX
 
 const CHECK_LINE: &str = "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
 const CHECKED: &str = "mr checked the Refugium plate, the key plates and every seat.";
-const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 const NOTHING: &str = "mr found nothing to watch for this Refugium and these keys.";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Key plate.";
 const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";

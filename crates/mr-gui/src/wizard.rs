@@ -281,7 +281,7 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
         Step::ALL
             .iter()
             .map(|s| WizRailItem {
-                // The disc keeps the mockup's numeral; it is never spoken.
+                // The disc's Arabic numeral; the rail speaks the step.
                 numeral: s.numeral().into(),
                 title: s.title().into(),
                 state: state(m.step_state(*s)),

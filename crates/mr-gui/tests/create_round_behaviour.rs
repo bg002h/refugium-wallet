@@ -990,12 +990,12 @@ fn create_step1_cards_on_screen() {
         .find(|s| (s.rect.0 - c.1).abs() < 0.5 && (s.rect.1 - c.2).abs() < 0.5);
     match glow {
         Some(s)
-            if (s.blur - 28.0).abs() < 0.01
+            if (s.blur - 24.0).abs() < 0.01
                 && s.offset == (0.0, 0.0)
                 && s.color.red() == C_ICE.red()
                 && s.color.green() == C_ICE.green()
                 && s.color.blue() == C_ICE.blue()
-                && (f32::from(s.color.alpha()) / 255.0 - 0.22).abs() < 0.01 => {}
+                && (f32::from(s.color.alpha()) / 255.0 - 0.25).abs() < 0.01 => {}
         other => failures.push(format!("the chosen card's glow: {other:?}")),
     }
     let items = common::text_items(app.window());
@@ -3485,4 +3485,57 @@ fn create_every_step_last_control_reachable() {
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
+}
+
+/// Every button's (label, y) and the focus rings: what Page keys would move.
+type Rect = (f32, f32, f32, f32);
+
+fn paging_signature(app: &AppWindow) -> (Vec<(String, f32)>, Vec<Rect>) {
+    let mut b: Vec<(String, f32)> = common::dump(app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Button)
+        .map(|n| (n.label, n.y))
+        .collect();
+    b.sort_by(|a, c| a.0.cmp(&c.0).then(a.1.total_cmp(&c.1)));
+    (b, common::focus_rings(app))
+}
+
+fn dialog_key(app: &AppWindow, k: slint::platform::Key) {
+    use slint::platform::WindowEvent;
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+    std::thread::sleep(Duration::from_millis(16));
+    slint::quit_event_loop().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
+}
+
+/// SL-E36: with Create's save dialog open, Page Down, Page Up, Home and End
+/// leave the page under it where it is and the focus ring where it is.
+#[test]
+fn page_keys_stay_in_create_save_dialog() {
+    let app = open_create(&script());
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 400.0));
+    app.global::<CreateBridge>().set_save_open(true);
+    for _ in 0..3 {
+        std::thread::sleep(Duration::from_millis(16));
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+    }
+    let before = paging_signature(&app);
+    for k in [
+        slint::platform::Key::PageDown,
+        slint::platform::Key::PageUp,
+        slint::platform::Key::End,
+        slint::platform::Key::Home,
+    ] {
+        dialog_key(&app, k);
+        assert_eq!(
+            paging_signature(&app),
+            before,
+            "SL-E36: {k:?} in Create's save dialog pages nothing under it and keeps its focus"
+        );
+    }
 }

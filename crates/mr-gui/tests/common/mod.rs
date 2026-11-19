@@ -574,3 +574,40 @@ pub fn records_everywhere(app: &mr_gui::ui::AppWindow) {
         b.invoke_set_seed_make(k, 3);
     }
 }
+
+/// One `Opacity` item (an element whose `opacity` is not a constant 1): its
+/// place and current opacity, at the window's current (mock) time.
+#[derive(Clone, Debug)]
+pub struct OpacityItem {
+    pub rect: (f32, f32, f32, f32),
+    pub opacity: f32,
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+impl OpacityItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+/// Every `Opacity` item in the window's tree, in tree order.
+pub fn opacities(window: &slint::Window) -> Vec<OpacityItem> {
+    use i_slint_core::items::Opacity;
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        if let Some(o) = item.downcast::<Opacity>() {
+            out.push(OpacityItem {
+                rect: rect_of(item),
+                opacity: o.as_pin_ref().opacity(),
+                types: element_types(item),
+                ancestors: ancestors_of(item),
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}

@@ -4,9 +4,9 @@
 // these components show it and forward the holder's actions. Step 1 is the
 // Node screen itself (§12.1's step table: "§4.2.1").
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { CrRail } from "create.slint";
 import { BalanceBridge } from "balance.slint";
@@ -36,6 +36,12 @@ export global RestoreBridge {
     in property <string> kicker;
     in property <string> kicker-spoken;
     in property <int> step: 1;
+    // [W3a-E2] Above step 5's "Show details": verify's tie line (Checked,
+    // not every seat tied) and the panels' warning lines.
+    in property <string> s5-tie;
+    in property <[string]> s5-warnings;
+    // [W3a-E2] Step 5's "Show details", kept for the session.
+    in-out property <bool> details-open: false;
     // Steps 2 to 4's fields: disabled while a job runs, with its line
     // (§4.2.1; row E2).
     in property <bool> inputs-enabled: true;
@@ -91,6 +97,10 @@ export global RestoreBridge {
     in property <[string]> s6-elapsed;
     in property <[RsAction]> s6-actions;
     in property <bool> s6-continue;
+    // [W3b] Under Continue while it is disabled.
+    in property <string> s6-continue-reason;
+    // [W3d] At Watching: what the watch wallet holds.
+    in property <string> s6-found;
 
     // Restore is opened from the start screen.
     callback opened();
@@ -270,6 +280,8 @@ component Step5 inherits VerticalLayout {
             font-size: Theme.body-size;
         }
         for l in RestoreBridge.s5-lead: restore-s5-lead := SelectableNotice { text: l; }
+        if RestoreBridge.s5-tie != "": restore-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
+        for w in RestoreBridge.s5-warnings: restore-s5-warning := SelectableNotice { text: w; }
         if RestoreBridge.set-id != "": VerticalLayout {
             spacing: 4px;
             Muted { text: RestoreBridge.set-id-label; }
@@ -280,12 +292,7 @@ component Step5 inherits VerticalLayout {
             Muted { text: RestoreBridge.card-digest-label; }
             restore-digest := SelectableText { text: RestoreBridge.card-digest; }
         }
-        for c in RestoreBridge.panels: MrPanel { view: c.panel; }
-        if RestoreBridge.has-interrupted: VerticalLayout {
-            spacing: 8px;
-            MrPanel { view: RestoreBridge.interrupted-panel; }
-            restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
-        }
+        if RestoreBridge.has-interrupted: restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
         HorizontalLayout {
             spacing: 16px;
             alignment: start;
@@ -305,6 +312,16 @@ component Step5 inherits VerticalLayout {
                 clicked => { RestoreBridge.back(); }
             }
         }
+        // [W3a-E2] mr's panels, one press away (Brian Q1 (a), 2026-11-17).
+        if RestoreBridge.panels.length > 0 || RestoreBridge.has-interrupted: DetailsButton {
+            open: RestoreBridge.details-open;
+            toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
+        }
+        if RestoreBridge.details-open: VerticalLayout {
+            spacing: 18px;
+            for c in RestoreBridge.panels: MrPanel { view: c.panel; }
+            if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
+        }
     }
 }
 
@@ -316,10 +333,17 @@ component Step6 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
-        if RestoreBridge.s6-state-name != "": Text {
+        // M15: the state name arrives over 220 ms, by a pointer press only.
+        if RestoreBridge.s6-state-name != "": FadeInText {
             text: RestoreBridge.s6-state-name;
             font-size: Theme.body-size;
             font-weight: 600;
+            color: Theme.text;
+        }
+        if RestoreBridge.s6-found != "": restore-s6-found := SelectableText {
+            text: RestoreBridge.s6-found;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
             color: Theme.text;
         }
         // The amber first line, then the other lines as one block (R-4).
@@ -369,6 +393,7 @@ component Step6 inherits VerticalLayout {
                 }
             }
         }
+        if !RestoreBridge.s6-continue && RestoreBridge.s6-continue-reason != "": Muted { text: RestoreBridge.s6-continue-reason; }
     }
 }
 
@@ -409,8 +434,12 @@ export component RestoreScreen inherits Rectangle {
         page.content-y = -root.step-top;
         root.placed-top = root.step-top;
     }
+    public function page(k: PageKey) { page.page(k); }
+    // [W3a Q3] A step change gives the keyboard focus to the page (not on
+    // step 1, the Node form's own rule).
+    callback step-opened(int);
     init => { root.to-step-top(); }
-    changed step => { root.to-step-top(); }
+    changed step => { root.to-step-top(); root.step-opened(root.step); }
     changed narrow => { root.to-step-top(); }
     // The stacked rail is laid out a pass after those handlers run, so
     // `steps.y` settles later: a page still where `to-step-top` put it
@@ -449,7 +478,8 @@ export component RestoreScreen inherits Rectangle {
                 alignment: start;
                 if root.narrow: RestoreRail { }
                 if root.narrow: Rectangle { height: 1px; background: Theme.line; }
-                steps := VerticalLayout {
+                steps := StepFade {
+                    key: root.step;
                     padding: root.narrow ? 20px : 32px;
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {

@@ -7,7 +7,7 @@
 // through `ShellBridge.navigate(Route.overview)`. The step rail stacks above the
 // content on a narrow window (UI §6).
 import { Theme } from "../theme.slint";
-import { Heading, Kicker, Icon } from "../widgets.slint";
+import { Heading, Kicker, Icon, PageKeys, Paging } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 import {
     WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm,
@@ -369,71 +369,76 @@ export component CreateWizardScreen inherits Rectangle {
     // screen (R1 open risk). Slint scrolls this Flickable to a control that
     // takes the focus (i-slint-core 1.18.1 `publish_focus_item` ->
     // `try_scroll_into_visible`); tests/scroll.rs checks Tab and the wheel.
-    page := Flickable {
-        content-height: max(self.height, body.preferred-height);
-        body := VerticalLayout {
-            x: 0;
-            y: 0;
-            width: page.width;
-            // Its own size, not the viewport's.
-            height: self.preferred-height;
-            padding-top: 28px;
-            padding-left: root.narrow ? 20px : 40px;
-            padding-right: root.narrow ? 20px : 40px;
-            padding-bottom: 32px;
-            spacing: 20px;
-            alignment: start;
+PageKeys {
+    paged(k) => {
+        page.content-y = Paging.target(k, page.content-y, page.height, page.content-height);
+    }
+        page := Flickable {
+            content-height: max(self.height, body.preferred-height);
+            body := VerticalLayout {
+                x: 0;
+                y: 0;
+                width: page.width;
+                // Its own size, not the viewport's.
+                height: self.preferred-height;
+                padding-top: 28px;
+                padding-left: root.narrow ? 20px : 40px;
+                padding-right: root.narrow ? 20px : 40px;
+                padding-bottom: 32px;
+                spacing: 20px;
+                alignment: start;
 
-            // Header: the setup, the network, the detail-level switch (UI §8).
-            if !root.narrow: HorizontalLayout {
-                spacing: 16px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 6px;
+                // Header: the setup, the network, the detail-level switch (UI §8).
+                if !root.narrow: HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 6px;
+                        Kicker { text: WizardBridge.kicker; }
+                        Text {
+                            text: "On " + WizardBridge.network;
+                            font-size: Theme.body-min;
+                            color: Theme.text-muted;
+                        }
+                    }
+                    VerticalLayout { alignment: center; Exits { } }
+                    VerticalLayout { alignment: center; ModeSwitch { } }
+                }
+                if root.narrow: VerticalLayout {
+                    spacing: 10px;
                     Kicker { text: WizardBridge.kicker; }
                     Text {
                         text: "On " + WizardBridge.network;
                         font-size: Theme.body-min;
                         color: Theme.text-muted;
                     }
+                    HorizontalLayout { alignment: start; ModeSwitch { } }
+                    Exits { }
                 }
-                VerticalLayout { alignment: center; Exits { } }
-                VerticalLayout { alignment: center; ModeSwitch { } }
-            }
-            if root.narrow: VerticalLayout {
-                spacing: 10px;
-                Kicker { text: WizardBridge.kicker; }
-                Text {
-                    text: "On " + WizardBridge.network;
-                    font-size: Theme.body-min;
-                    color: Theme.text-muted;
+
+                for g in WizardBridge.guidance: AmberCard {
+                    lead: "WORK IN PROGRESS";
+                    body: g;
                 }
-                HorizontalLayout { alignment: start; ModeSwitch { } }
-                Exits { }
-            }
+                if WizardBridge.resume-note != "": NoteCard {
+                    lead: "RESUMED";
+                    body: WizardBridge.resume-note;
+                }
 
-            for g in WizardBridge.guidance: AmberCard {
-                lead: "WORK IN PROGRESS";
-                body: g;
-            }
-            if WizardBridge.resume-note != "": NoteCard {
-                lead: "RESUMED";
-                body: WizardBridge.resume-note;
-            }
+                if !root.narrow: HorizontalLayout {
+                    spacing: 32px;
+                    Rail { width: 230px; }
+                    StepBody { horizontal-stretch: 1; narrow: false; }
+                }
+                if root.narrow: VerticalLayout {
+                    spacing: 24px;
+                    Rail { }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    StepBody { narrow: true; }
+                }
 
-            if !root.narrow: HorizontalLayout {
-                spacing: 32px;
-                Rail { width: 230px; }
-                StepBody { horizontal-stretch: 1; narrow: false; }
             }
-            if root.narrow: VerticalLayout {
-                spacing: 24px;
-                Rail { }
-                Rectangle { height: 1px; background: Theme.line; }
-                StepBody { narrow: true; }
             }
-
-        }
-        }
+}
 }

@@ -1,8 +1,8 @@
 // The app shell (plan U1; UI §6): the start screen, then a left sidebar, the
 // routed content and the footer. On a narrow window the sidebar stacks above
 // the content.
-import { Theme } from "theme.slint";
-import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot } from "widgets.slint";
+import { Motion, Theme } from "theme.slint";
+import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PageKeys, PulseDot } from "widgets.slint";
 import { Route, ProfileItem, ShellBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
@@ -12,7 +12,7 @@ import { NodeBridge, NodeScreen } from "round/node.slint";
 import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
-import { SendScreen } from "round/send.slint";
+import { SendBridge, SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
@@ -180,7 +180,19 @@ component Footer inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 horizontal-stretch: 0;
-                Dot { y: (parent.height - self.height) / 2; }
+                // M3: pulses while a node job runs (Connect, Refresh); still otherwise.
+                // G13: ice when fine (Synced, Syncing), amber when the holder must act, the dim
+                // control edge when not connected; the state name is always beside it (A2).
+                PulseDot {
+                    running: NodeBridge.job-running;
+                    // The stand-in screens' label is a fixture's sentence, not a state name: ice.
+                    tone: !root.round || root.node-label == "Synced" || root.node-label == "Syncing" ? Theme.ice
+                        : root.node-label == "Not connected" ? Theme.control-edge : Theme.amber;
+                    // G13: the amber states draw an X (Brian walk D3b, 2026-11-18).
+                    cross: root.round && root.node-label != "Synced" && root.node-label != "Syncing"
+                        && root.node-label != "Not connected";
+                    y: (parent.height - self.height) / 2;
+                }
                 // The state's name: Plex Sans 14 px 500 on this round's
                 // screens; the stand-in shell's label keeps Plex Mono
                 // (§5.2, D24-E33 (1)).
@@ -233,7 +245,8 @@ component Footer inherits Rectangle {
                     enabled: NodeBridge.can-connect;
                     clicked => { NodeBridge.connect(); }
                 }
-                if NodeBridge.job-running: Text {
+                // M4: the line arrives over 220 ms.
+                if NodeBridge.job-running: FadeInText {
                     text: NodeBridge.job-line;
                     font-size: Theme.body-min;
                     color: Theme.text;
@@ -331,116 +344,148 @@ export component AppWindow inherits Window {
 
     property <bool> narrow: root.width < Theme.narrow-below;
 
-    IceGround {
+    ground := IceGround {
         // This round's start screen and Node screen, each with the status bar:
         // the node state's name, the "Signet" band and the tagline (UI §6
         // "This round", §4.2.1).
-        if ShellBridge.route == Route.start: VerticalLayout {
-            StartScreen {
-                vertical-stretch: 1;
-                create-setup => { ShellBridge.navigate(Route.create-setup); }
-                // D23-4: the round's Restore (UI §12.1); the stand-in flow
-                // stays at Route.open-from-plates, reached by the test hooks.
-                open-from-plates => {
-                    RestoreBridge.opened();
-                    ShellBridge.navigate(Route.restore);
+        if ShellBridge.route == Route.start: start-keys := PageKeys {
+            paged(k) => { start-screen.page(k); }
+            VerticalLayout {
+                start-screen := StartScreen {
+                    vertical-stretch: 1;
+                    create-setup => { ShellBridge.navigate(Route.create-setup); }
+                    // D23-4: the round's Restore (UI §12.1); the stand-in flow
+                    // stays at Route.open-from-plates, reached by the test hooks.
+                    open-from-plates => {
+                        RestoreBridge.opened();
+                        ShellBridge.navigate(Route.restore);
+                    }
+                    open-saved-work => { SaveLoadBridge.open-saved-work(); }
+                    open-refusal: SaveLoadBridge.open-refusal;
+                    connect-node => { ShellBridge.navigate(Route.node); }
+                    arrived => { ground.replay(); }
                 }
-                open-saved-work => { SaveLoadBridge.open-saved-work(); }
-                open-refusal: SaveLoadBridge.open-refusal;
-                connect-node => { ShellBridge.navigate(Route.node); }
-            }
-            Footer {
-                round: true;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+                Footer {
+                    round: true;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
-        if ShellBridge.route == Route.node: VerticalLayout {
-            StartFlowHeader { back => { root.switch-profile(); } }
-            NodeScreen { vertical-stretch: 1; }
-            Footer {
-                round: true;
-                name-only: true;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+        if ShellBridge.route == Route.node: node-keys := PageKeys {
+            paged(k) => { node-screen.page(k); }
+            VerticalLayout {
+                StartFlowHeader { back => { root.switch-profile(); } }
+                node-screen := NodeScreen { vertical-stretch: 1; }
+                Footer {
+                    round: true;
+                    name-only: true;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
         // The round's Create (D23-3), with the same status bar.
-        if ShellBridge.route == Route.create-setup: VerticalLayout {
-            StartFlowHeader {
-                back => { root.switch-profile(); }
-                save-shown: true;
-                save-line: SaveLoadBridge.save-line;
-                save => { SaveLoadBridge.header-save(); }
-                close-shown: SaveLoadBridge.file-open;
-                close => { SaveLoadBridge.header-close(); }
-            }
-            CreateScreen { vertical-stretch: 1; }
-            Footer {
-                round: true;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+        if ShellBridge.route == Route.create-setup: create-keys := PageKeys {
+            // SL-E36: Create's save dialog is inside CreateScreen.
+            paging: !CreateBridge.save-open;
+            paged(k) => { create-screen.page(k); }
+            VerticalLayout {
+                StartFlowHeader {
+                    back => { root.switch-profile(); }
+                    save-shown: true;
+                    save-line: SaveLoadBridge.save-line;
+                    save => { SaveLoadBridge.header-save(); }
+                    close-shown: SaveLoadBridge.file-open;
+                    close => { SaveLoadBridge.header-close(); }
+                }
+                create-screen := CreateScreen {
+                    vertical-stretch: 1;
+                    step-opened(s) => { create-keys.focus(); }
+                }
+                Footer {
+                    round: true;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
         // The round's Restore (D23-4), with the same status bar.
-        if ShellBridge.route == Route.restore: VerticalLayout {
-            StartFlowHeader {
-                back => { root.switch-profile(); }
-                save-shown: true;
-                save-line: SaveLoadBridge.save-line;
-                save => { SaveLoadBridge.header-save(); }
-                close-shown: SaveLoadBridge.file-open;
-                close => { SaveLoadBridge.header-close(); }
-            }
-            RestoreScreen { vertical-stretch: 1; }
-            Footer {
-                round: true;
-                name-only: RestoreBridge.step == 1;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+        if ShellBridge.route == Route.restore: restore-keys := PageKeys {
+            paged(k) => { restore-screen.page(k); }
+            VerticalLayout {
+                StartFlowHeader {
+                    back => { root.switch-profile(); }
+                    save-shown: true;
+                    save-line: SaveLoadBridge.save-line;
+                    save => { SaveLoadBridge.header-save(); }
+                    close-shown: SaveLoadBridge.file-open;
+                    close => { SaveLoadBridge.header-close(); }
+                }
+                restore-screen := RestoreScreen {
+                    vertical-stretch: 1;
+                    step-opened(s) => { if (s != 1) { restore-keys.focus(); } }
+                }
+                Footer {
+                    round: true;
+                    name-only: RestoreBridge.step == 1;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
         // Balance and the round's Receive (D23-6), with the same status bar.
-        if ShellBridge.route == Route.balance: VerticalLayout {
-            StartFlowHeader { back => { root.switch-profile(); } }
-            BalanceScreen { vertical-stretch: 1; }
-            Footer {
-                round: true;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+        if ShellBridge.route == Route.balance: balance-keys := PageKeys {
+            paged(k) => { balance-screen.page(k); }
+            VerticalLayout {
+                StartFlowHeader { back => { root.switch-profile(); } }
+                balance-screen := BalanceScreen { vertical-stretch: 1; }
+                Footer {
+                    round: true;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
-        if ShellBridge.route == Route.round-receive: VerticalLayout {
-            StartFlowHeader { back => { root.switch-profile(); } }
-            ReceiveScreen { vertical-stretch: 1; }
-            Footer {
-                round: true;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+        if ShellBridge.route == Route.round-receive: receive-keys := PageKeys {
+            paged(k) => { receive-screen.page(k); }
+            VerticalLayout {
+                StartFlowHeader { back => { root.switch-profile(); } }
+                receive-screen := ReceiveScreen { vertical-stretch: 1; }
+                Footer {
+                    round: true;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
         // The round's Send (D23-7), with the same status bar.
-        if ShellBridge.route == Route.round-send: VerticalLayout {
-            StartFlowHeader { back => { root.switch-profile(); } }
-            SendScreen { vertical-stretch: 1; }
-            Footer {
-                round: true;
-                node-label: NodeBridge.state-name;
-                band: NodeBridge.band;
-                tagline: root.tagline;
-                narrow: root.narrow;
+        if ShellBridge.route == Route.round-send: send-keys := PageKeys {
+            // SL-E36: Send's save dialog is inside SendScreen.
+            paging: !SendBridge.save-open;
+            paged(k) => { send-screen.page(k); }
+            VerticalLayout {
+                StartFlowHeader { back => { root.switch-profile(); } }
+                send-screen := SendScreen { vertical-stretch: 1; }
+                Footer {
+                    round: true;
+                    node-label: NodeBridge.state-name;
+                    band: NodeBridge.band;
+                    tagline: root.tagline;
+                    narrow: root.narrow;
+                }
             }
         }
         if ShellBridge.route != Route.start && ShellBridge.route != Route.node

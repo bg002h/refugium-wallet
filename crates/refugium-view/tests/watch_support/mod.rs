@@ -54,6 +54,8 @@ pub const TIP_TIME: u64 = 1_790_985_704;
 
 pub const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
 pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
+/// [W3b] The line under it.
+pub const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
 /// §12.1 item 5c: the rescan text (rescan ruling 2026-10-21).
 pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
 /// §12.1 item 5a: the rescan offer (rescan ruling 2026-10-21).
@@ -512,8 +514,15 @@ pub fn watching_fast() -> (RestoreModel, Node, ScriptedCore) {
 fn watching_with(
     check: fn(&mut RestoreModel, &mut Node, &ScriptedCore),
 ) -> (RestoreModel, Node, ScriptedCore) {
+    watching_model(restore_set(), check)
+}
+
+/// [`watching`] on the constructed outcome, for the model `m`.
+pub fn watching_model(
+    mut m: RestoreModel,
+    check: fn(&mut RestoreModel, &mut Node, &ScriptedCore),
+) -> (RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
-    let mut m = restore_set();
     check(&mut m, &mut node, &sc);
     script_import_run(&sc);
     watch(&mut m, &mut node, &sc);

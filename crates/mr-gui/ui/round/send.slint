@@ -3,9 +3,9 @@
 // component shows it and forwards the holder's actions. Send reads nothing
 // until "Build PSBT" (MD24-10), and nothing runs by itself (ruling S1).
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { ActionNotice, Heading, IceButton, PageKey } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { PageTitle } from "parts.slint";
 import { TickBox } from "create.slint";
 import { Modal } from "modal.slint";
@@ -13,9 +13,14 @@ import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 
-// One member From lists: its label and confirmed sum; greyed with its text.
+// One member From lists: its title line (D24-E38), its label and confirmed
+// sum; greyed with its text.
 export struct SdFrom {
+    title: string,
+    spoken: string,
     label: string,
+    // [W3e] Its label in plain words; empty: the label shows unfolded.
+    plain: string,
     sum: string,
     selectable: bool,
     reason: string,
@@ -121,14 +126,40 @@ component Fields inherits VerticalLayout {
     if SendBridge.from-none != "": Body { text: SendBridge.from-none; }
     for f[i] in SendBridge.from: VerticalLayout {
         spacing: 4px;
+        property <bool> details-open: false;
+        // [W4a] The tick box's label is a control's label: a press on it
+        // ticks. Its sum, plain line and mr's label are blocks under it.
         TickBox {
-            label: f.label + ": " + f.sum;
+            label: f.title != "" ? f.title : f.label;
+            spoken: f.title != "" ? f.spoken : "";
             checked: f.chosen;
             enabled: f.selectable && !SendBridge.read-only;
             reason: f.reason;
             toggled => { SendBridge.choose(i); }
         }
+        send-from-sum := SelectableText {
+            text: BalanceBridge.confirmed-label + ": " + f.sum;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+        if f.plain != "": send-from-plain := SelectableText {
+            text: f.plain;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
         if f.reason != "": Muted { text: f.reason; }
+        if f.title != "" && f.plain != "": DetailsButton {
+            open: details-open;
+            toggled => { details-open = !details-open; }
+        }
+        if f.title != "" && (f.plain == "" || details-open): send-from-label := SelectableText {
+            text: f.label;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
     }
     GuardedField {
         label: SendBridge.pay-to-label;
@@ -195,7 +226,8 @@ component Fields inherits VerticalLayout {
 }
 
 export component SendScreen inherits Rectangle {
-    RoundPage {
+    public function page(k: PageKey) { page.page(k); }
+    page := RoundPage {
         content-height: body.preferred-height;
         body := VerticalLayout {
             padding: 32px;

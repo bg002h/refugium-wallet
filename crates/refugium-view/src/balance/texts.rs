@@ -38,32 +38,31 @@ pub fn read_line(at: ClockTime, blocks: u64) -> String {
 
 /// The `getbalances` check line, `difference` with 8 decimals.
 pub fn core_line(difference: &str) -> String {
-    format!("Bitcoin Core counts {difference} sBTC in this wallet outside these members.")
+    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the epochs listed above.")
 }
 
-/// The fold of the members with nothing.
+/// The fold of the rows with nothing.
 pub fn fold_label(n: usize) -> String {
-    format!("Show members with no funds ({n})")
+    format!("Show epochs with no funds ({n})")
 }
 
 /// Item 2's state No unused address.
-pub const NO_UNUSED_TEXT: &str = "Every address 0 to 999 of member (0, 0) has received a \
+pub const NO_UNUSED_TEXT: &str = "Every address 0 to 999 of this refuge's Origin epoch has received a \
 payment. This version cannot hand out another.";
 
 /// Item 4's state Addresses disagree.
 pub fn disagree_text(i: u32) -> String {
     format!(
-        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for member (0, 0), index {i}. Do not deposit to either. This is a bug in Refugium Wallet."
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for this refuge's Origin epoch, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
     )
 }
 
 /// PMD-7b: the state No member (0, 0).
-pub const NO_MEMBER_TEXT: &str = "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this Refugium.";
+pub const NO_MEMBER_TEXT: &str = "mr listed no receive descriptor for this refuge's Origin epoch. This version cannot hand out an address for this Refugium.";
 
-/// Address ready, in amber: mr's trailer line, verbatim
-/// (`crates/mr-codec/src/handout.rs:1285-1286`).
+/// Address ready, in amber: mr's trailer line (mr-codec `handout::CHECK_ON_SIGNER`).
 pub const SIGNER_TRAILER: &str =
-    "before the first deposit to this shape, check this address on a signer's screen";
+    "before the first deposit to this refuge, check this address on a signer's screen";
 /// Address ready, in amber, after mr's trailer line (MD23-9).
 pub const NO_SIGNER_TEXT: &str =
     "This version cannot show it on a signer. On signet you may use it without that check.";

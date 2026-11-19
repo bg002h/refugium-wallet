@@ -75,9 +75,9 @@ A switch between the two entries keeps each entry's inputs separately for the se
 It clears every key field, as a step 1 change does today
 (at design/SPEC_ui_refugium_wallet.md:5144 "A change to step 1 (preset or slot table) clears every").
 
-Step 1's reason text "Pick a shape for this setup first." stays while no card is chosen.
+Step 1's reason text "Pick a refuge for this Refugium first." stays while no card is chosen.
 
-Step 1's page title stays "Who can spend, and when?". Its intro, for both entries, becomes (PROVISIONAL, Q3): "Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys)."
+Step 1's page title stays "Who can spend, and when?". Its intro, for both entries, becomes (PROVISIONAL, Q3): "Pick a ready-made refuge, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys)."
 
 ## S4-2 The rail, kickers and action bar for Build my own
 
@@ -85,18 +85,18 @@ Build my own has ten steps (PROVISIONAL, Q3):
 
 | Disc | Rail title | Page title |
 |---|---|---|
-| I | Setup | Who can spend, and when? |
-| II | People and roles | Who is in this Refugium? |
-| III | Refuges | What goes in each refuge? |
-| IV | Seeds and keys | Bring each seat's public key |
-| V | Check and mint | Check, then mint the card |
-| VI | Plate plan | What each kit gets |
-| VII | Engrave | (disabled) |
-| VIII | Closing sitting | (disabled) |
-| IX | Register signers | (disabled) |
-| X | First address | (disabled) |
+| 1 | Setup | Who can spend, and when? |
+| 2 | People and roles | Who is in this Refugium? |
+| 3 | Refuges | What goes in each refuge? |
+| 4 | Seeds and keys | Bring each seat's public key |
+| 5 | Check and mint | Check, then mint the card |
+| 6 | Plate plan | What each kit gets |
+| 7 | Engrave | (disabled) |
+| 8 | Closing sitting | (disabled) |
+| 9 | Register signers | (disabled) |
+| 10 | First address | (disabled) |
 
-**Kickers.** Each page's kicker reads "STEP <n in Roman> OF X", spoken "Step <n> of 10".
+**Kickers.** Each page's kicker reads "STEP <n> OF 10", spoken "Step <n> of 10" [D24-E37].
 
 **Disabled steps.** Steps 7 to 10 are disabled with today's reason, "Engraving, the
 closing sitting, signer registration and the first address are not part of this
@@ -299,7 +299,7 @@ Each pill's spoken description stays its reason alone.
 | Emergency key | exactly one person is ticked and their role is Creator | "For you alone: tick only <creator>." (PROVISIONAL, Q15) |
 
 **Info texts** (body role):
-- **Primary heir:** "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last moved. Moving your coins starts the wait again."
+- **Primary heir:** "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again."
 - **Secondary heir:** "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this card, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
 - **Multisig:** "These people sign together: the path needs as many of their keys as
   you choose. With one person, it is that person alone."
@@ -356,7 +356,7 @@ hint, or its refusal in amber, under it:
 
 | Field | Accepted | Refusal | Hint (hint role) |
 |---|---|---|---|
-| a wait, Blocks | 1 to 65,535 | "Enter a whole number of blocks from 1 to 65,535." | "About <wait_text(b)> after each deposit or move." |
+| a wait, Blocks | 1 to 65,535 | "Enter a whole number of blocks from 1 to 65,535." | "About <wait_text(b)> after each deposit or refresh." |
 | a wait, Days | 1 to 388 | "Enter a whole number of days from 1 to 388." | "Bitcoin counts a wait in days in steps of 512 seconds, so up to 388 days." |
 | Not before, Blocks after Mint | 1 to 525,600; 65,535 to 525,600 on a Secondary heir path (U9) | "Enter a whole number of blocks from 1 to 525,600."; Secondary heir: "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint." | "About <wait_text(o)> after Mint."; under 4,800 blocks it adds "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later." (§PM-13 A4) |
 | Not before, Date (UTC) | YYYY-MM-DD, after today's UTC date and no later than 2038-01-19; on a Secondary heir path, from today's UTC date + 457 days | "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19."; Secondary heir: "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint." | "Bitcoin's date locks end at 2038-01-19. Block heights have no such limit." |
@@ -464,10 +464,10 @@ spend alone, has a wait and no Not before, when the wait is under 13,140 blocks 
   For this path the wait tested is the second phase's.
 
 There is one warning per (heir, path), in the heirs' step 2 order.
-- Blocks text (U14, verbatim): "<name> can spend alone <wait_text(b)> after each deposit
-  or move (<b> blocks), under the suggested 13,140 blocks (about 3 months)."
+- Blocks text (U14, verbatim) [D24-E37]: "<name> can spend alone <wait_text(b)> after each deposit
+  or refresh (<b> blocks), under the suggested 13,140 blocks (about 3 months)."
 - Days text (PROVISIONAL, Q13): "<name> can spend alone <d> days after each deposit or
-  move, under the suggested 91 days (about 3 months)." At d = 1 it reads "1 day" (architect s4-build-choices-4 Q3).
+  refresh, under the suggested 91 days (about 3 months)." At d = 1 it reads "1 day" (architect s4-build-choices-4 Q3).
 
 U14's "<N> days" is `wait_text(b)`, which reads "1 day" or "less than 1 hour" for short
 waits.
