@@ -183,10 +183,11 @@ impl CreateModel {
         if card.strings.join("\n") != card_text || card.digest != digest {
             return None;
         }
+        // W2-11: whether the item had its label plate added (the Mint's result resets it).
+        let label = m.sitting.label;
         m.take_result(called, done.consents, done.creator_letters, replay.now);
-        if m.sitting.label {
+        if label {
             // W2-11: the label plate was added; its run again, or the offer again.
-            m.sitting.label = false;
             if let Some(l) = done.label {
                 let _ = m.take_label(l);
             }

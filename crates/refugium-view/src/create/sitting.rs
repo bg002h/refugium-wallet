@@ -431,11 +431,6 @@ impl CreateModel {
         let Ok(hb) = handback::parse(&read.bytes) else {
             return Vec::new();
         };
-        let sitting: Vec<SeedId> = self
-            .build_seeds()
-            .into_iter()
-            .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
-            .collect();
         let mut out = Vec::new();
         let root_no = hb.roots.first().filter(|r| !r.verified);
         if let Some(r) = root_no {
@@ -462,7 +457,19 @@ impl CreateModel {
                     .join(","),
             });
         }
-        for (hk, seed) in hb.keys.iter().zip(&sitting) {
+        for hk in &hb.keys {
+            // The key's holder: the sitting seed with its `person` and `role` (§W2-5).
+            let holder = self
+                .build_seeds()
+                .into_iter()
+                .find(|s| {
+                    self.makes.get(*s).is_some_and(Make::is_sitting)
+                        && self
+                            .plan_person(*s)
+                            .is_some_and(|(p, r)| p == hk.person && r == hk.role)
+                })
+                .map(|s| self.people.title(s.person))
+                .unwrap_or_default();
             let covered = root_no.is_some_and(|r| r.letters.contains(&hk.letter));
             if hk.verified || covered {
                 continue;
@@ -472,7 +479,7 @@ impl CreateModel {
                 block: format!("key {}", hk.letter),
                 title: format!("SEED {}", hk.letter),
                 covers: format!("key {}", hk.letter),
-                holder: self.people.title(seed.person),
+                holder,
                 fp: hk.fingerprint.clone(),
             });
         }
@@ -553,11 +560,6 @@ impl CreateModel {
             let p = plan::parse(&e.bytes).ok()?;
             let bytes = hb.into_bytes();
             let h = handback::parse(&bytes).ok()?;
-            let sitting: Vec<SeedId> = self
-                .build_seeds()
-                .into_iter()
-                .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
-                .collect();
             let mut notice = vec![W2_HB_05.to_owned()];
             if h.networked {
                 notice.push(W2_HB_W1.to_owned());
@@ -566,9 +568,8 @@ impl CreateModel {
                 .keys
                 .iter()
                 .zip(&h.keys)
-                .zip(&sitting)
-                .filter(|((pk, _), _)| pk.letter.is_none())
-                .map(|((_, hk), s)| (*s, hk.letter))
+                .filter(|(pk, _)| pk.letter.is_none())
+                .filter_map(|(pk, hk)| Some((self.brought_seed_of(pk)?, hk.letter)))
                 .collect();
             self.sitting.plates.for_bytes.clone_from(&bytes);
             self.sitting.read = Some(ReadBack {
@@ -922,31 +923,37 @@ impl CreateModel {
 
     /// Keep a hand-back that answers the plan (§W2-7 "On success").
     fn keep_handback(&mut self, plan: &plan::Plan, hb: &handback::HandBack, bytes: Vec<u8>) {
-        let sitting: Vec<SeedId> = self
-            .build_seeds()
-            .into_iter()
-            .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
-            .collect();
         let mut notice = vec![W2_HB_05.to_owned()];
         if hb.networked {
             notice.push(W2_HB_W1.to_owned());
         }
         let mut read = Vec::new();
         let mut clashes = Vec::new();
-        for ((pk, hk), s) in plan.keys.iter().zip(&hb.keys).zip(&sitting) {
+        let mut moved = Vec::new();
+        for (pk, hk) in plan.keys.iter().zip(&hb.keys) {
             if pk.letter.is_some() {
                 continue;
             }
-            read.push((*s, hk.letter));
-            self.letters.force(*s, hk.letter);
-            // A record seed with this letter loses it (§W2-7).
+            // The plan key's own seed, while it is still brought: a change since the
+            // export gives its letter to no other seed (§W2-7).
+            let Some(s) = self.brought_seed_of(pk) else {
+                continue;
+            };
+            read.push((s, hk.letter));
+            self.letters.force(s, hk.letter);
+            // A record seed with this letter loses it (§W2-7); any other seed holding it
+            // (one lettered since the export) takes a new letter by §W2-2's Defaults,
+            // as an answer moves it, so no two seeds share a letter.
             for r in self.build_seeds() {
-                if r != *s
-                    && self.makes.get(r) == Some(Make::Record)
-                    && self.letters.get(r) == Some(hk.letter)
-                {
+                if r == s || self.letters.get(r) != Some(hk.letter) {
+                    continue;
+                }
+                if self.makes.get(r) == Some(Make::Record) {
                     self.letters.lose(r);
-                    clashes.push((r, hk.letter, *s));
+                    clashes.push((r, hk.letter, s));
+                } else {
+                    self.letters.held.retain(|(h, _)| *h != r);
+                    moved.push((r, hk.letter, s));
                 }
             }
         }
@@ -981,6 +988,12 @@ impl CreateModel {
         });
         self.sitting.stale = false;
         self.changed(false);
+        // W2-S-14 under a drawn or grown seed so moved (the sync above gave its new letter).
+        self.letter_moved = moved.into_iter().find_map(|(o, from, b)| {
+            matches!(self.makes.get(o), Some(Make::Draws | Make::Grown))
+                .then(|| self.letters.get(o).map(|to| (o, from, to, b)))
+                .flatten()
+        });
     }
 
     /// The lines under W2-HB-05 after a hand-back is read: W2-HB-05, W2-HB-W1, W2-HB-07.
@@ -1235,6 +1248,28 @@ impl CreateModel {
         }
     }
 
+    /// A seed's I1 `person` and `role` (§W2-5 "Person and role"); `None` with no role token.
+    fn plan_person(&self, s: SeedId) -> Option<(String, &'static str)> {
+        let token = menu::derive::token(&self.people, s.person)?;
+        Some(match s.kind {
+            SeedKind::Emergency => (format!("{token}-emergency"), "creator"),
+            SeedKind::Creator => (token, "creator"),
+            SeedKind::Cosigner => (token, "cosigner"),
+            SeedKind::Heir => (token, "heir"),
+        })
+    }
+
+    /// The brought seed a plan's `key ?` block is now: the seed with its `person` and
+    /// `role`, while that seed is still brought (`None` after a change since the export).
+    fn brought_seed_of(&self, pk: &plan::Key) -> Option<SeedId> {
+        self.build_seeds().into_iter().find(|s| {
+            self.makes.get(*s) == Some(Make::Existing)
+                && self
+                    .plan_person(*s)
+                    .is_some_and(|(p, r)| p == pk.person && r == pk.role)
+        })
+    }
+
     /// The I1 plan of the sitting seeds, with plan-id `plan_id` (§W2-5); the X-02 text
     /// when a seed has no letter or a person no role.
     fn build_plan(&self, line: &str, plan_id: &str) -> Result<plan::Plan, Vec<String>> {
@@ -1258,14 +1293,8 @@ impl CreateModel {
             if letter.is_none() && make != Make::Existing {
                 return Err(missing("letter"));
             }
-            let Some(token) = menu::derive::token(&self.people, s.person) else {
+            let Some((person, role)) = self.plan_person(s) else {
                 return Err(missing("role"));
-            };
-            let (person, role) = match s.kind {
-                SeedKind::Emergency => (format!("{token}-emergency"), "creator"),
-                SeedKind::Creator => (token, "creator"),
-                SeedKind::Cosigner => (token, "cosigner"),
-                SeedKind::Heir => (token, "heir"),
             };
             let mut seats_of = Vec::new();
             for (j, sd) in seat_seeds.iter().enumerate() {

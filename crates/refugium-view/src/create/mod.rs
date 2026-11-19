@@ -4066,9 +4066,12 @@ impl CreateModel {
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
                 let bmo = self.entry == Entry::BuildMyOwn;
-                if bmo && self.sitting.mint_at.is_none() {
-                    // W2-11: the first Mint's tip and clock, for the label plate's run.
+                if bmo {
+                    // W2-11: this card's Mint (the label run's "first Mint"): its tip and
+                    // clock; its kits are this run's, so no label plate is added yet.
                     self.sitting.mint_at = Some((tip.blocks, tip.mediantime, now));
+                    self.sitting.label = false;
+                    self.sitting.label_refusal = None;
                 }
                 let who_can_spend = if bmo {
                     self.bmo_who_can_spend(&r.panel)
