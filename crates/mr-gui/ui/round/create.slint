@@ -1924,6 +1924,41 @@ component PlateBlock inherits VerticalLayout {
     }
 }
 
+// W2-11: the root label plate's offer on the Mint and kit pages: W2-L-01 and its action,
+// T24's warning with "Add the label plate" and "Cancel", then W2-L-02 or W2-L-03.
+component LabelBlock inherits VerticalLayout {
+    spacing: 8px;
+    if CreateBridge.label-offer-body != "": VerticalLayout {
+        spacing: 8px;
+        Body { text: CreateBridge.label-offer-body; }
+        if !CreateBridge.label-confirming: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: CreateBridge.label-offer-action;
+                clicked => { CreateBridge.label-offer-open(); }
+            }
+        }
+        if CreateBridge.label-confirming: VerticalLayout {
+            spacing: 8px;
+            SelectableNotice { text: CreateBridge.label-confirm-warning; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                IceButton {
+                    label: CreateBridge.label-add-label;
+                    clicked => { CreateBridge.label-add(); }
+                }
+                IceButton {
+                    label: CreateBridge.label-cancel-label;
+                    clicked => { CreateBridge.label-cancel(); }
+                }
+            }
+        }
+    }
+    if CreateBridge.label-refusal != "": SelectableNotice { text: CreateBridge.label-refusal; }
+    if CreateBridge.label-added-text != "": Body { text: CreateBridge.label-added-text; }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -2330,6 +2365,7 @@ component Step4 inherits VerticalLayout {
         if CreateBridge.minted: MintedSection { }
         if CreateBridge.summary-shown: MintSummaryCard { }
         if CreateBridge.bmo: PlateBlock { }
+        LabelBlock { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
@@ -2567,6 +2603,7 @@ component Step5 inherits VerticalLayout {
     VerticalLayout {
         spacing: 14px;
         if CreateBridge.bmo: PlateBlock { }
+        LabelBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {
             text: CreateBridge.plates-total;
             font-family: Theme.body;

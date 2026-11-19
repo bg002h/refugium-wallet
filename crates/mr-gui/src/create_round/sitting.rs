@@ -8,7 +8,8 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use refugium_view::create::sitting::{
-    CHOOSE_FOLDER, EXPORT_BUTTON, ExportOutcome, Found, Plate, Platform, ReadOutcome, StartText,
+    CHOOSE_FOLDER, EXPORT_BUTTON, ExportOutcome, Found, LabelOutcome, Plate, Platform, ReadOutcome,
+    StartText,
 };
 use refugium_view::create::{self, CreateModel, PathDone};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -47,6 +48,10 @@ struct PlateUi {
 
 /// What the sitting section keeps beside the model.
 pub(super) struct SittingUi {
+    /// T24's warning is open (§W2-11 item 1).
+    label_confirming: bool,
+    /// The refusal of a label run that W2-L-02 does not cover (A9-3), until the next run.
+    label_refusal: String,
     /// Per plate id (`root` or a key's letter): the fields' last results.
     plates: std::collections::BTreeMap<String, PlateUi>,
     picker: Rc<dyn Picker>,
@@ -69,6 +74,8 @@ impl SittingUi {
         let (launch_tx, launch_rx) = channel();
         let (anchor_tx, anchor_rx) = channel();
         SittingUi {
+            label_confirming: false,
+            label_refusal: String::new(),
             plates: std::collections::BTreeMap::new(),
             picker: Rc::new(SystemPicker),
             env: EnvSnapshot::from_process(),
@@ -150,6 +157,21 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         if let (Some(app), Some(text)) = (w.upgrade(), command) {
             app.global::<RoundBridge>().invoke_copy(text.into());
         }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_label_offer_open(move || {
+        c.borrow_mut().sit.label_confirming = true;
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_label_cancel(move || {
+        c.borrow_mut().sit.label_confirming = false;
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_label_add(move || {
+        add_label(&c);
+        redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_check_code(move |id, typed| {
@@ -281,6 +303,31 @@ fn plate_of(id: &str) -> Option<Plate> {
         ("root", _, _) => Some(Plate::Root),
         (_, Some(l), None) => Some(Plate::Key(l)),
         _ => None,
+    }
+}
+
+/// "Add the label plate" (§W2-11 items 2 to 4): the second run on a thread with
+/// `STACK_BYTES` of stack, as Export's; the UI waits for it.
+fn add_label(c: &Shared) {
+    let mut guard = c.borrow_mut();
+    let ctl = &mut *guard;
+    ctl.sit.label_confirming = false;
+    ctl.sit.label_refusal.clear();
+    let api = ctl.api.clone();
+    let model: &mut CreateModel = &mut ctl.model;
+    let out = std::thread::scope(|s| {
+        let h = std::thread::Builder::new()
+            .name("refugium-label".into())
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, || model.add_label_plate(api.as_ref()))
+            .ok()?;
+        h.join().ok()
+    });
+    // W2-L-02 is kept by the model; any other refusal is shown from here.
+    if let Some(LabelOutcome::Refused(t)) = out {
+        if ctl.model.label_refusal().is_none() {
+            ctl.sit.label_refusal = t;
+        }
     }
 }
 
@@ -523,6 +570,20 @@ pub(super) fn draw(
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());
     b.set_handback_refusal(sit.refusal.clone().into());
     b.set_plate_check_label(CHECK_LABEL.into());
+    let offer = m.label_offer();
+    b.set_label_offer_body(offer.as_ref().map_or("", |o| o.body).into());
+    b.set_label_offer_action(offer.as_ref().map_or("", |o| o.action).into());
+    let confirm = m.label_confirm().filter(|_| sit.label_confirming);
+    b.set_label_confirming(confirm.is_some());
+    b.set_label_confirm_warning(confirm.as_ref().map_or("", |c| c.warning.as_str()).into());
+    b.set_label_add_label(confirm.as_ref().map_or("", |c| c.add).into());
+    b.set_label_cancel_label(confirm.as_ref().map_or("", |c| c.cancel).into());
+    b.set_label_added_text(m.label_added_text().unwrap_or("").into());
+    b.set_label_refusal(
+        m.label_refusal()
+            .unwrap_or_else(|| sit.label_refusal.clone())
+            .into(),
+    );
     b.set_plate_code_label(CODE_LABEL.into());
     b.set_plate_holder_label(HOLDER_LABEL.into());
     b.set_plate_field_check_label(FIELD_CHECK_LABEL.into());
