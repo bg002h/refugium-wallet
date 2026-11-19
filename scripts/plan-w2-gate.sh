@@ -103,7 +103,7 @@ built() {
     [ ! -e scripts/sitting-feature-check.sh ] && ok "sitting-feature-check.sh removed" || fail "sitting-feature-check.sh still present"
   fi
   if in_steps D2; then
-    if git grep -nE 'crate::sitting|CARGO_FEATURE_SITTING|feature = "sitting"' -- crates Cargo.toml >"$OUT/d2.txt"; then fail "code still names the sitting feature: $(head -1 "$OUT/d2.txt")"; else ok "no code names the sitting feature"; fi
+    if git grep -nE 'crate::sitting([^_[:alnum:]]|$)|CARGO_FEATURE_SITTING|feature = "sitting"' -- crates Cargo.toml >"$OUT/d2.txt"; then fail "code still names the sitting feature: $(head -1 "$OUT/d2.txt")"; else ok "no code names the sitting feature"; fi
   fi
   if in_steps D4; then
     for e in $(grep -E '^## w14s4-' "$FOLLOWUPS" | sed 's/^## //'); do
