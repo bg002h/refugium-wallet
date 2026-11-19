@@ -2537,3 +2537,92 @@ fn w2_receive_warns() {
     };
     assert!(receive_warnings(&silent, &card).is_empty());
 }
+
+/// PROBE s1 (review only): a hand-back read after a change since the export maps its
+/// brought key to the seed of the same plan key, never to whichever seed sits there now.
+#[test]
+fn probe_s1_read_after_change() {
+    let mut ex = example_at(EXPORT_T);
+    let (bob, carol) = (seed(ex.b, SeedKind::Cosigner), seed(ex.c, SeedKind::Heir));
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    let carol_before = ex.m.seed_letter(carol);
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
+    // After the export Bob brings his key record instead (made elsewhere, letter K).
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    let bob_record = format!(
+        "@1={}",
+        HANDBACK_FIXTURE
+            .lines()
+            .find_map(|l| l.strip_prefix("record @1="))
+            .unwrap()
+    );
+    ex.m.edit_key(1, &bob_record);
+    assert!(ex.m.key_field(1).record().is_some(), "Bob's record typed");
+    let out = ex.m.read_handback(None);
+    eprintln!(
+        "PROBE out={out:?} carol {carol_before:?} -> {:?}; bob {:?}; bob record {:?}; notice {:?}",
+        ex.m.seed_letter(carol),
+        ex.m.seed_letter(bob),
+        ex.m.key_field(1).record(),
+        ex.m.handback_notice()
+    );
+    assert_eq!(
+        ex.m.seed_letter(carol),
+        carol_before,
+        "Carol's letter is her own"
+    );
+    assert_eq!(ex.m.seed_letter(bob), Some('K'), "Bob keeps his letter");
+    assert!(
+        ex.m.key_field(1).record().is_some(),
+        "Bob's typed record is kept"
+    );
+}
+
+/// PROBE s1 (review only): after a read no two seeds hold one letter.
+#[test]
+fn probe_s1_read_letter_unique() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    // After the export a new heir joins; the new seed takes the first free letter.
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::PrimaryHeir);
+    let dave = seed(d, SeedKind::Heir);
+    let l = ex.m.seed_letter(dave).expect("Dave's letter");
+    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", l)], false)).unwrap();
+    let out = ex.m.read_handback(None);
+    let all: Vec<(SeedId, Option<char>)> =
+        ex.m.build_seeds()
+            .into_iter()
+            .map(|s| (s, ex.m.seed_letter(s)))
+            .collect();
+    eprintln!("PROBE out={out:?} dave={l} letters={all:?}");
+    let mut held: Vec<char> = all.iter().filter_map(|(_, c)| *c).collect();
+    let n = held.len();
+    held.sort_unstable();
+    held.dedup();
+    assert_eq!(held.len(), n, "two seeds share a letter");
+}
+
+/// W2-HB-03 names `plan-id`, `plan-sha256` or `network`; `w2_handback_refusals` row (3) drives
+/// only `plan-sha256`. A hand-back whose `plan-id` differs (its `plan-sha256` right) is refused.
+#[test]
+fn w2_handback_refusals_plan_id() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let shown = hb.display().to_string();
+    let bad = HANDBACK_FIXTURE.replacen("plan-id 2290d2c2", "plan-id 2290d2c3", 1);
+    std::fs::write(&hb, &bad).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_03
+                .replace("<path>", &shown)
+                .replace("<plan-id, plan-sha256 or network>", "plan-id")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+}

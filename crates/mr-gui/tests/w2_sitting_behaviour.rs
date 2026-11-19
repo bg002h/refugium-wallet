@@ -758,3 +758,35 @@ fn w2_label_offer() {
     let (m4, _d4) = exported_model(Platform::Linux);
     assert!(m4.label_offer().is_none() && m4.label_confirm().is_none());
 }
+
+/// PROBE s1 (review only): W2-L-03 shows only while step 6's kits are a label run's.
+#[test]
+fn probe_s1_label_after_remint() {
+    let spy = Spy::default();
+    let (mut m, _dir) = minted_model(&spy);
+    assert_eq!(big(|| m.add_label_plate(&spy)), LabelOutcome::Added);
+    let with_label = kit_notes(&m);
+    // A change at steps 1 to 4 that keeps the plan's bytes: Alice's name.
+    let a = m.people()[0];
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none(), "the card is cleared");
+    if let Some(c) = m.anchor_call_due() {
+        let d = big(|| refugium_view::create::run_path_call(c, &spy));
+        m.finish_anchor_call(d);
+    }
+    let (mut node, sc) = synced_pair();
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), &spy)).unwrap();
+    assert!(m.minted().is_some(), "a second card");
+    let now = kit_notes(&m);
+    eprintln!(
+        "PROBE label_added_text={:?} offer={} kits_equal_label_run={}",
+        m.label_added_text(),
+        m.label_offer().is_some(),
+        now == with_label
+    );
+    assert!(
+        m.label_added_text().is_none() || now == with_label,
+        "W2-L-03 only with the label run's kits"
+    );
+}
