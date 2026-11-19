@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # spec-gate-screens-plan.sh: machine checks of the screens-plan spec (the v1 screen set in the
 # new shell; its path is the first argument, so this script names no docs file:
-# ci/code-docs-check.sh). It reads this repository at 331d9c50 and mnemonic-refugium
+# ci/code-docs-check.sh). It reads this repository at 9eb7c616 and mnemonic-refugium
 # at 3815bb4e with `git show`, so the working trees' states do not matter, and it runs `mr` built
 # at 3815bb4e in a scratch worktree for the SP-16 rows.
 #
@@ -15,7 +15,7 @@
 #
 # Checks:
 #  1. every cite FILE@COMMIT:Lnnn[-mmm] resolves: `mr:` cites at mr 3815bb4e, others at rw
-#     331d9c50; no other commit; the file exists there and the lines are inside it;
+#     9eb7c616; no other commit; the file exists there and the lines are inside it;
 #  2. every SP-15 quote row occurs, whitespace-normalised (Rust `\`-newline continuations joined,
 #     `\|` read as `|`), inside its cited lines;
 #  3. every SP-16 mr output row is a line of the mr run's output (mr built at 3815bb4e, the
@@ -33,7 +33,7 @@
 # output is achievable (the build's RED/GREEN); that the UI spec errata in SP-17 are complete
 # (only their quoted old text, via SP-15); cites to coordinator files (rulings are cited by
 # number); that SP-19's list of changing tests is complete (it was made by `git grep` at
-# 331d9c50); the boards' drawings; mr behaviour beyond the SP-16 lines.
+# 9eb7c616); the boards' drawings; mr behaviour beyond the SP-16 lines.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -103,7 +103,7 @@ import os, re, subprocess, sys
 spec_path, mr_out = sys.argv[1], sys.argv[2]
 text = open(spec_path, encoding="utf-8").read()
 RW, MR = os.environ["RW_REPO"], os.environ["MR_REPO"]
-COMMITS = {"331d9c50": RW, "3815bb4e": MR}
+COMMITS = {"9eb7c616": RW, "3815bb4e": MR}
 fails, counts = [], {}
 def fail(m): fails.append(m)
 
@@ -142,7 +142,7 @@ for m in CITE.finditer(text):
     mr, path, commit, a, b = m.group(1), m.group(2), m.group(3), int(m.group(4)), m.group(5)
     b = int(b) if b else a
     if commit not in COMMITS:
-        fail(f"cite {m.group(0)}: commit {commit} is neither rw 331d9c50 nor mr 3815bb4e"); continue
+        fail(f"cite {m.group(0)}: commit {commit} is neither rw 9eb7c616 nor mr 3815bb4e"); continue
     if bool(mr) != (commit == "3815bb4e"):
         fail(f"cite {m.group(0)}: `mr:` prefix and commit disagree"); continue
     body = show(commit, path)
