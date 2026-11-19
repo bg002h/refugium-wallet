@@ -2637,5 +2637,9 @@ fn w2_read_skips_seed_no_longer_brought() {
     std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
     assert!(ex.m.set_seed_make(bob, Make::Draws));
     let _ = ex.m.read_handback(None);
-    assert_ne!(ex.m.seed_letter(bob), Some('K'), "a drawn seed keeps its own letter");
+    assert_ne!(
+        ex.m.seed_letter(bob),
+        Some('K'),
+        "a drawn seed keeps its own letter"
+    );
 }
