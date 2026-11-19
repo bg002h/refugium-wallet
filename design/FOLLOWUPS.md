@@ -8146,3 +8146,75 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "N-2" (Claude Sonnet 5.5)
 - Owed:
   - [pre-existing] SP-7 "until the next read": a Receive read (T-RH-02) is not a Balance read and does not refresh d/o; say "until the next Recheck balance read". Fails closed (mr's deadline guard refuses a stale hand-out).
+
+## lock-kind-coin-opening
+
+- Tier: build
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
+- Owed: TRACE scp_coin_opening_oldest / _no_confirmed on signet coins from a funded preset card (3of5-2heirs: older(65535) | after(1260000)) and a Build-my-own S5 card: T-WS-07, T-WS-13 rows, T-RC-12, T-WS-34 match `testmempoolaccept` of an heir spend at the named height (RED at h + N - 1 too).
+
+## lock-kind-refresh-recompute
+
+- Tier: build
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
+- Owed: refresh the oldest signet coin; the next read's T-WS-07 names the next-oldest coin's opening (no carried value).
+
+## lock-kind-height-floor
+
+- Tier: build
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
+- Owed: S2 label; open height the later; T-WS-34, T-SD-21.
+
+## lock-kind-unordered
+
+- Tier: build
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
+- Owed: (QT (a)) B1, B2 and S4 cards; texts while unreached, the one answer after each lock is reached (signet: a date in the past at mint and a height ahead).
+
+## lock-kind-grid-coin-opening
+
+- Tier: build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
+- Owed: grid_coin_opening_oldest, grid_wait_cell_floor, grid_cell_both_dates, T-GR-116 (this entry and `lock-kind-grid-unordered` are one bullet in the report: "`lock-kind-grid-coin-opening` / `lock-kind-grid-unordered` owed-to-build, grid build").
+
+## lock-kind-grid-unordered
+
+- Tier: build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
+- Owed: grid_coin_opening_oldest, grid_wait_cell_floor, grid_cell_both_dates, T-GR-116 (shared bullet with `lock-kind-grid-coin-opening`; see that entry).
+
+## lock-kind-relative-due-off-by-one
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan spec
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5 and 4
+- Owed: P L125 / G L72 call a block wait due when h + N is at or below `blocks`, but BIP 68 L51 lets the spend into block h + N, i.e. at tip h + N - 1: rw names the opening one block late. `from height H` is consistent (nLockTime H is final in block H + 1). Owner: screens-plan build, pin on signet (section 5); the report's section 5 bullet names the owner as screens-plan spec.
+
+## lock-kind-blocks-due-boundary
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 4
+- Owed: same finding as `lock-kind-relative-due-off-by-one` (report line 119): a block wait is called due when h + N is at or below `blocks`, but BIP 68 L51 lets the spend into block h + N, i.e. at tip h + N - 1; rw names the opening one block late. Pin on signet.
+
+## lock-kind-date-reached-two-dates
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 4
+- Owed: "a date is reached" via o(k) is exact only when e's dates are one value per kind; a calendar floor beside a separate earlier date part reads "reached" at the earlier date. Build-my-own-only; QT (a) texts stay true (they name both), the floor's due test may be early.
