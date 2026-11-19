@@ -13,8 +13,11 @@ import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 
-// One member From lists: its label and confirmed sum; greyed with its text.
+// One member From lists: its title line (D24-E38), its label and confirmed
+// sum; greyed with its text.
 export struct SdFrom {
+    title: string,
+    spoken: string,
     label: string,
     sum: string,
     selectable: bool,
@@ -122,12 +125,14 @@ component Fields inherits VerticalLayout {
     for f[i] in SendBridge.from: VerticalLayout {
         spacing: 4px;
         TickBox {
-            label: f.label + ": " + f.sum;
+            label: (f.title != "" ? f.title : f.label) + ": " + f.sum;
+            spoken: f.title != "" ? f.spoken + ": " + f.sum : "";
             checked: f.chosen;
             enabled: f.selectable && !SendBridge.read-only;
             reason: f.reason;
             toggled => { SendBridge.choose(i); }
         }
+        if f.title != "": Muted { text: f.label; }
         if f.reason != "": Muted { text: f.reason; }
     }
     GuardedField {

@@ -3056,7 +3056,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
                 for m in b.get_members().iter() {
-                    out.push(("member-label", m.label.to_string()));
+                    for l in m.labels.iter() {
+                        out.push(("member-label", l.to_string()));
+                    }
                     out.push((
                         "member-amounts",
                         format!(
@@ -3714,8 +3716,8 @@ const LOOKS_S5B: &[Look] = &[
         "member-label",
         "SelectableText",
         "Theme.body",
-        "Theme.body-size",
-        "Theme.text",
+        "Theme.body-min",
+        "Theme.text-muted",
         "",
         "",
     ),
@@ -6353,7 +6355,7 @@ const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
 const SANS: &str = "IBM Plex Sans";
 const MONO: &str = "IBM Plex Mono";
 const CINZEL: &str = "Cinzel";
-const ROMAN: [&str; 9] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const ROMAN: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// The flow and step of a tour window named "Create step N…" or "Restore
 /// step N…".
@@ -6615,14 +6617,30 @@ fn create_page_heads_on_screen() {
                 if text("PageTitle").as_deref() != Some(want) {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
-                if ElementHandle::find_by_element_type_name(app, "PageIntro")
-                    .next()
-                    .is_some()
-                {
-                    return Err("an intro".to_owned());
+                if n == 4 {
+                    if text("PageIntro").as_deref()
+                        != Some(refugium_view::restore::SEAT_CHECK_INTRO)
+                    {
+                        return Err(format!("the intro {:?}", text("PageIntro")));
+                    }
+                    let intro = one(app, "PageIntro")?;
+                    near(
+                        intro.absolute_position().y - bottom(&title),
+                        8.0,
+                        "title to intro",
+                    )?;
+                    let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                    near(next - bottom(&intro), 26.0, "under the intro")?;
+                } else {
+                    if ElementHandle::find_by_element_type_name(app, "PageIntro")
+                        .next()
+                        .is_some()
+                    {
+                        return Err("an intro".to_owned());
+                    }
+                    let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                    near(next - bottom(&title), 26.0, "under the title")?;
                 }
-                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
-                near(next - bottom(&title), 26.0, "under the title")?;
             }
             let _ = STEP_TITLES;
             Ok(())

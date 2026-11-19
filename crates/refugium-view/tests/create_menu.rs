@@ -178,7 +178,7 @@ fn s4_rail_ten_steps() {
     let numerals: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
     assert_eq!(
         numerals,
-        ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
     );
     let pages: Vec<&str> = (1..=10).map(|n| m.page_title(n)).collect();
     assert_eq!(
@@ -196,8 +196,8 @@ fn s4_rail_ten_steps() {
             ""
         ]
     );
-    assert_eq!(m.kicker(3), "STEP III OF X");
-    assert_eq!(m.kicker(10), "STEP X OF X");
+    assert_eq!(m.kicker(3), "STEP 3 OF 10");
+    assert_eq!(m.kicker(10), "STEP 10 OF 10");
     assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
     // Steps 7 to 10: disabled, with today's reason.
     for r in &rail[6..] {
@@ -218,7 +218,7 @@ fn s4_rail_ten_steps() {
     // The preset entry's rail is the nine-step one.
     let p = CreateModel::new();
     assert_eq!(p.rail().len(), 9);
-    assert_eq!(p.kicker(3), "STEP III OF IX");
+    assert_eq!(p.kicker(3), "STEP 3 OF 9");
     assert_eq!(p.kicker_spoken(3), "Step 3 of 9");
 }
 
@@ -492,7 +492,7 @@ fn s4p_entry_and_step1_rules() {
     let bar = fresh.action_bar(&node);
     assert_eq!(
         bar.reason.as_deref(),
-        Some("Pick a shape for this Refugium first.")
+        Some("Pick a refuge for this Refugium first.")
     );
     assert!(!bar.primary.unwrap().enabled);
     assert!(
@@ -1058,7 +1058,7 @@ fn s4_editor_field_refusals() {
     m.set_field(p, Field::Wait, "26280");
     assert_eq!(
         m.field_hint(p, Field::Wait).as_deref(),
-        Some("About 164 days after each deposit or move.")
+        Some("About 164 days after each deposit or refresh.")
     );
     // Days: 1 to 388.
     m.set_path_unit(p, Unit::Days);
@@ -1435,6 +1435,10 @@ fn s4p_picker_parts() {
         PathKind::PrimaryHeir
             .info()
             .starts_with("A primary heir, often a spouse,")
+    );
+    assert_eq!(
+        PathKind::PrimaryHeir.info(),
+        "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again."
     );
     assert!(PathKind::Emergency.info().contains("zenHodl"));
     // Cancel closes the panel and changes nothing.
@@ -2945,7 +2949,7 @@ fn s4_short_heir_wait_warning() {
     let m = &mut w.m;
     let short = |name: &str, b: u32| {
         format!(
-            "{name} can spend alone {} after each deposit or move ({} blocks), under the suggested 13,140 blocks (about 3 months).",
+            "{name} can spend alone {} after each deposit or refresh ({} blocks), under the suggested 13,140 blocks (about 3 months).",
             wait_text(b),
             if b >= 1000 {
                 format!("{},{:03}", b / 1000, b % 1000)
@@ -2971,7 +2975,7 @@ fn s4_short_heir_wait_warning() {
     assert_eq!(
         warn(m),
         [
-            "Bob can spend alone 90 days after each deposit or move, under the suggested 91 days (about 3 months)."
+            "Bob can spend alone 90 days after each deposit or refresh, under the suggested 91 days (about 3 months)."
         ]
     );
     set_wait(m, p, "91");
@@ -3005,7 +3009,7 @@ fn s4_short_heir_wait_warning() {
     assert_eq!(
         warn(m),
         [
-            "Bob can spend alone 1 day after each deposit or move, under the suggested 91 days (about 3 months)."
+            "Bob can spend alone 1 day after each deposit or refresh, under the suggested 91 days (about 3 months)."
         ]
     );
     m.remove_path(one);
@@ -6271,8 +6275,8 @@ fn s6_page_title_intro() {
         preset.page_intro(5),
         "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version."
     );
-    // Plan leg (b): the kicker stays "STEP VI OF X".
-    assert_eq!(m.kicker(6), "STEP VI OF X");
+    // Plan leg (b): the kicker stays "STEP 6 OF 10".
+    assert_eq!(m.kicker(6), "STEP 6 OF 10");
     assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
 }
 

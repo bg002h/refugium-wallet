@@ -45,6 +45,7 @@ export global RestoreBridge {
     in property <string> digest-label;
     in property <string> plate-label;
     in property <string> seat-check-label;
+    in property <string> seat-check-intro;
     in property <string> add-another;
     in property <string> check-label;
     in property <string> watch-label;
@@ -205,6 +206,7 @@ component Step4 inherits VerticalLayout {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Seat checks";
+        intro: RestoreBridge.seat-check-intro;
     }
     VerticalLayout {
         spacing: 18px;

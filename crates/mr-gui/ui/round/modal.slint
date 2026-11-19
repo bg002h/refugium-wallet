@@ -22,6 +22,12 @@ export component Modal inherits Rectangle {
     callback focus-last();
     TouchArea { }
     start-trap := FocusScope {
+        // The dialogs sit beside `IceGround`, not in it (shell.slint): a key here clears the
+        // pointer flag as `InputOrigin` does, and goes on to the control (keyboard = instant).
+        capture-key-pressed(e) => {
+            Motion.pointer-input = false;
+            reject
+        }
         key-pressed(e) => {
             if (e.text == Key.Escape) {
                 root.cancel();

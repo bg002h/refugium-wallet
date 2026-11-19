@@ -37,6 +37,7 @@ pub use texts::*;
 
 use crate::balance::read::members;
 use crate::balance::receive::MEMBER_00_PREFIX;
+use crate::balance::title::{shape_of, title_of};
 use crate::balance::{AddressApi, BalanceModel, NO_MEMBER_TEXT, NO_UNUSED_TEXT, disagree_text};
 use crate::create::{Gate, SaveResult, save_failed};
 use crate::field_guard::GuardedText;
@@ -48,6 +49,11 @@ use crate::restore::{RestoreModel, WatchStamp};
 pub struct FromItem {
     /// The label of its receive `WatchDescriptor`, verbatim.
     pub label: String,
+    /// Its title line as shown (D24-E38); empty when its label names no refuge
+    /// and epoch, and the label is then its only line.
+    pub title: String,
+    /// Its title line as spoken.
+    pub spoken: String,
     /// Its confirmed sum from Balance's latest read, in satoshis.
     pub confirmed: u64,
     /// Whether it may be chosen.
@@ -196,12 +202,6 @@ fn any_time_parts(label: &str) -> Vec<String> {
         .collect()
 }
 
-/// The number k of the label's last part, `shape k (id ...)`.
-fn shape_of(label: &str) -> Option<usize> {
-    let part = label.rsplit("; ").next()?;
-    part.strip_prefix("shape ")?.split(' ').next()?.parse().ok()
-}
-
 /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
 fn pay_to_trimmed(text: &str) -> &str {
     text.trim_matches([' ', '\n', '\r'])
@@ -286,8 +286,11 @@ impl SendModel {
                 // From's first test with no text of its own (mr makes none).
                 (receive.starts_with("wsh("), None)
             };
+            let (title, spoken) = title_of(&counted.refuges, &row.label).unwrap_or_default();
             out.push(FromItem {
                 label: row.label.clone(),
+                title,
+                spoken,
                 confirmed: row.confirmed,
                 selectable,
                 reason,

@@ -766,7 +766,11 @@ fn m6_m7_return_to_start_by_a_pointer_press_plays_the_arrival_again() {
     shell.set_route(Route::Start);
     // Read the steps first: that builds the start screen (its init replays the glow).
     let _ = start_steps(app.window());
-    assert!(glow_opacity(&app) < 0.1, "glow at 0 ms {}", glow_opacity(&app));
+    assert!(
+        glow_opacity(&app) < 0.1,
+        "glow at 0 ms {}",
+        glow_opacity(&app)
+    );
     assert_start_entrance(&app);
     assert!(
         (glow_opacity(&app) - 1.0).abs() < 0.01,
@@ -1100,8 +1104,16 @@ fn g13_status_dot_tone_follows_the_node_state() {
     for &(name, tone) in discs {
         node.set_state_name(name.into());
         ms(1);
-        assert!(near(status_dot(&app), tone), "{name}: {:?}", status_dot(&app));
-        assert!(status_x(&app).is_empty(), "{name}: an X {:?}", status_x(&app));
+        assert!(
+            near(status_dot(&app), tone),
+            "{name}: {:?}",
+            status_dot(&app)
+        );
+        assert!(
+            status_x(&app).is_empty(),
+            "{name}: an X {:?}",
+            status_x(&app)
+        );
     }
     // Amber X, no disc: the holder must act.
     for name in [
@@ -1118,7 +1130,11 @@ fn g13_status_dot_tone_follows_the_node_state() {
         let x = status_x(&app);
         assert_eq!(x.len(), 1, "{name}: one X {x:?}");
         assert_eq!(x[0].commands, STATUS_X, "{name}");
-        assert!(near(rgba(x[0].stroke), AMBER), "{name}: {:?}", rgba(x[0].stroke));
+        assert!(
+            near(rgba(x[0].stroke), AMBER),
+            "{name}: {:?}",
+            rgba(x[0].stroke)
+        );
         assert!(
             (x[0].rect.2 - 10.0).abs() < 0.6 && (x[0].rect.3 - 10.0).abs() < 0.6,
             "{name}: 10 by 10 {:?}",
@@ -1378,5 +1394,30 @@ fn m11_minted_icon_and_title_show_at_once_by_key() {
         common::text_items(app.window())
             .iter()
             .any(|t| t.text == "Refugium minted")
+    );
+}
+
+/// Review repro (rw126 I-1): the dialogs of `AppWindow` sit outside `IceGround`,
+/// so a key pressed inside one never clears the pointer flag.
+#[test]
+fn rw126_key_inside_a_dialog_then_next_dialog_shows_at_once() {
+    let app = start_app();
+    ms(900);
+    pointer_origin(&app, "Create a Refugium");
+    let sl = app.global::<SaveLoadBridge>();
+    sl.set_mint_question("Mint it?".into());
+    let _ = boxes(app.window());
+    ms(500);
+    common::tab(app.window());
+    common::tab(app.window());
+    sl.set_delete_question("Delete it?".into());
+    let alpha = boxes(app.window())
+        .into_iter()
+        .filter(|b| b.types.iter().any(|t| t == "Modal"))
+        .map(|b| b.background.alpha())
+        .collect::<Vec<_>>();
+    assert!(
+        alpha.len() >= 2 && alpha.iter().all(|a| *a == 224),
+        "scrim alphas at 0 ms after a key: {alpha:?}"
     );
 }

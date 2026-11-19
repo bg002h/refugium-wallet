@@ -6,9 +6,11 @@
 mod common;
 
 use common::{boxes, shadows, text_items};
-use mr_gui::ui::{AppWindow, CrRail, CreateBridge, MotionHarness, Route, ShellBridge, WizardBridge};
-use slint::{ModelRc, VecModel};
+use mr_gui::ui::{
+    AppWindow, CrRail, CreateBridge, MotionHarness, Route, ShellBridge, WizardBridge,
+};
 use slint::ComponentHandle;
+use slint::{ModelRc, VecModel};
 use std::time::Duration;
 
 type Rgba = [u8; 4];
@@ -141,11 +143,12 @@ fn r4_round_create_done_step_disc_is_filled_and_its_title_ice() {
         current,
         reason: "".into(),
     };
-    a.global::<CreateBridge>().set_rail(ModelRc::new(VecModel::from(vec![
-        step(1, "Done step", 1, false),
-        step(2, "Current step", 0, true),
-        step(3, "Open step", 0, false),
-    ])));
+    a.global::<CreateBridge>()
+        .set_rail(ModelRc::new(VecModel::from(vec![
+            step(1, "Done step", 1, false),
+            step(2, "Current step", 0, true),
+            step(3, "Open step", 0, false),
+        ])));
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(400));
     let discs: Vec<_> = boxes(a.window())
         .into_iter()
@@ -154,9 +157,20 @@ fn r4_round_create_done_step_disc_is_filled_and_its_title_ice() {
         })
         .collect();
     assert_eq!(discs.len(), 3, "three discs {discs:?}");
-    assert!(near(rgba(discs[0].background), hex(0x16335A)), "done {:?}", rgba(discs[0].background));
-    assert!(near(rgba(discs[0].border_color), hex(0x7CC4FF)), "done border");
-    assert!(near(rgba(discs[1].background), hex(0xCFE9FF)), "current {:?}", rgba(discs[1].background));
+    assert!(
+        near(rgba(discs[0].background), hex(0x16335A)),
+        "done {:?}",
+        rgba(discs[0].background)
+    );
+    assert!(
+        near(rgba(discs[0].border_color), hex(0x7CC4FF)),
+        "done border"
+    );
+    assert!(
+        near(rgba(discs[1].background), hex(0xCFE9FF)),
+        "current {:?}",
+        rgba(discs[1].background)
+    );
     assert_eq!(rgba(discs[2].background)[3], 0, "open: no fill");
     let colour = |t: &str| {
         let it = text_items(a.window())
@@ -165,8 +179,16 @@ fn r4_round_create_done_step_disc_is_filled_and_its_title_ice() {
             .unwrap_or_else(|| panic!("no rail title {t:?}"));
         rgba(it.color)
     };
-    assert!(near(colour("Done step"), hex(0x7CC4FF)), "done title {:?}", colour("Done step"));
-    assert!(near(colour("Open step"), hex(0xE8F3FF)), "open title {:?}", colour("Open step"));
+    assert!(
+        near(colour("Done step"), hex(0x7CC4FF)),
+        "done title {:?}",
+        colour("Done step")
+    );
+    assert!(
+        near(colour("Open step"), hex(0xE8F3FF)),
+        "open title {:?}",
+        colour("Open step")
+    );
 }
 
 #[test]

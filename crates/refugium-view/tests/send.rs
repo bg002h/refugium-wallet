@@ -296,6 +296,25 @@ fn send_disabled_states() {
 // ---- SND-3 ---------------------------------------------------------------------------
 
 #[test]
+fn from_title_lines() {
+    let (s, b, m, node, _sc) = amounts_send();
+    let v = view(&s, &b, &m, &node);
+    // S-2 (a): two members of one refuge and epoch are listed apart, their
+    // titles equal, their labels (label(0), label(2)) telling them apart.
+    for i in 0..2 {
+        assert_eq!(
+            v.from[i].title, "OWNER AND HEIR OR EMERGENCY KEY · Origin",
+            "{i}"
+        );
+        assert_eq!(
+            v.from[i].spoken, "Owner and heir or emergency key, Origin epoch",
+            "{i}"
+        );
+    }
+    assert_ne!(v.from[0].label, v.from[1].label);
+}
+
+#[test]
 fn send_from_list() {
     let (mut s, b, m, node, sc) = amounts_send();
     let n = sc.events().len();
@@ -338,6 +357,10 @@ fn send_from_none() {
     let v = view(&s, &b, &m, &node);
     assert!(v.from.is_empty(), "{:?}", v.from);
     assert_eq!(v.from_none, Some(NO_FUNDS));
+    assert_eq!(
+        refugium_view::send::texts::EVERYTHING_LABEL,
+        "Send everything from this epoch"
+    );
     assert!(!s.build_gate(&b, &m, &node).enabled);
 }
 

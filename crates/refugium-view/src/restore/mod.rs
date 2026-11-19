@@ -161,6 +161,12 @@ pub struct RestoreModel {
     serial: u64,
     /// Step 6 and the session facts (`watch`).
     watch: watch::Watch,
+    /// The kit notes of the finished setup that filled the inputs: where the
+    /// title line gets a refuge's name. Dropped with any change of the card.
+    kit_notes: Option<String>,
+    /// Whether the card's later one-key paths are known to be heirs': a
+    /// finished setup made from a preset (D24-E38). Dropped with the card.
+    roles_known: bool,
 }
 
 fn call_panel(call: Call, c: &check::Called) -> CallPanel {
@@ -224,13 +230,27 @@ enum SeatCheckCheck {
     Refused(&'static str),
 }
 
-/// §12.1 "What each field accepts" on a seat-check entry: surrounding
-/// backticks and a leading `--seat-check ` stripped, then
-/// `seatcheck::parse`.
+/// §12.1 "What each field accepts" on a seat-check entry: an entry holding
+/// "`--seat-check " once (a kit-note line pasted whole) is cut to the text
+/// after it, up to the next backtick or to the end of the entry; more than
+/// once, or "=sc:" (either case) more than once, is refused; then surrounding
+/// backticks and a leading `--seat-check `
+/// stripped, then `seatcheck::parse`.
 fn seat_check_check(raw: &str) -> SeatCheckCheck {
+    const MARK: &str = "`--seat-check ";
     let v = field_guard::value(raw);
     if v.is_empty() {
         return SeatCheckCheck::Empty;
+    }
+    if v.matches(MARK).count() > 1 || v.to_ascii_lowercase().matches("=sc:").count() > 1 {
+        return SeatCheckCheck::Refused(SEAT_CHECK_MANY);
+    }
+    if let Some((_, after)) = v.split_once(MARK) {
+        let value = after.split('`').next().unwrap_or(after);
+        return match seatcheck::parse(value) {
+            Ok(a) => SeatCheckCheck::Value(a),
+            Err(t) => SeatCheckCheck::Refused(t),
+        };
     }
     let unquoted = v.trim_matches('`');
     let bare = unquoted.strip_prefix("--seat-check ").unwrap_or(unquoted);
@@ -291,7 +311,7 @@ impl RestoreModel {
         (1u8..=6)
             .map(|n| RailItem {
                 number: n,
-                numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
+                numeral: n.to_string(),
                 status: crate::create::RailStatus::None,
                 title: STEP_TITLES[usize::from(n - 1)],
                 open: self.step_open(n),
@@ -345,6 +365,8 @@ impl RestoreModel {
     /// The holder edited Card strings. Returns whether the seed rule refused
     /// it (§4.6.1: the field is then empty).
     pub fn edit_card(&mut self, raw: &str) -> bool {
+        self.kit_notes = None;
+        self.roles_known = false;
         self.edit_with(|m| m.card.edit(raw))
     }
 

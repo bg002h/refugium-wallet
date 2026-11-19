@@ -7,9 +7,11 @@ use refugium_node::node::Node;
 
 use super::watch::Step6State;
 use super::{Entry, RestoreModel};
+use crate::create::{CreateModel, Entry as CreateEntry};
 use crate::field_guard::GuardedText;
 use crate::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, Record,
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
+    KIND_SEAT_CHECK, KIND_STEP, Record,
 };
 
 /// A text record's text, when it is UTF-8 and the seed rule keeps it.
@@ -39,6 +41,17 @@ fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>
         entries(KIND_PLATE)?,
         entries(KIND_SEAT_CHECK)?,
     ))
+}
+
+/// Whether `records` hold exactly one Create draft that loads and was made
+/// from a preset: its one-key paths are the heirs' (SPEC_preset_multi_role PM-1).
+fn preset_made(records: &[Record]) -> bool {
+    let mut drafts = records.iter().filter(|r| r.kind == KIND_CREATE_DRAFT);
+    let (Some(draft), None) = (drafts.next(), drafts.next()) else {
+        return false;
+    };
+    let mut model = CreateModel::new();
+    model.from_draft(&draft.data) && model.entry() == CreateEntry::Preset
 }
 
 impl RestoreModel {
@@ -75,6 +88,8 @@ impl RestoreModel {
         (card, digest, plates, seat_checks): (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>),
     ) {
         self.card = card;
+        self.kit_notes = None;
+        self.roles_known = false;
         self.digest = digest;
         self.plates = plates;
         self.seat_checks = seat_checks;
@@ -117,7 +132,8 @@ impl RestoreModel {
 
     /// Load a finished setup's `records` into steps 2 to 4 and open step 5, or
     /// step 3 when it holds no plate (SL-10); `false` (T14) leaves the model
-    /// unchanged. The step and kit-notes records are not read.
+    /// unchanged. The step record is not read; the kit notes and the Create draft
+    /// decide the title line's refuge parts (D24-E38).
     #[must_use]
     pub fn from_setup(&mut self, records: &[Record]) -> bool {
         let Some(inputs) = inputs_of(records) else {
@@ -126,6 +142,11 @@ impl RestoreModel {
         let step = if inputs.2.is_empty() { 3 } else { 5 };
         self.set_inputs(inputs);
         self.current = step;
+        self.kit_notes = records
+            .iter()
+            .find(|r| r.kind == KIND_KIT_NOTES)
+            .and_then(|r| String::from_utf8(r.data.clone()).ok());
+        self.roles_known = preset_made(records);
         true
     }
 

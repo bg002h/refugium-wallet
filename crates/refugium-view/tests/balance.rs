@@ -589,7 +589,29 @@ fn balance_member_rows() {
     );
     assert_eq!(s.empty.len(), 15);
     assert_eq!(s.empty[0].label, label(2));
-    assert_eq!(s.fold, Some(fold(15)));
+    assert_eq!(s.fold, None);
+    assert_eq!(
+        s.rows
+            .iter()
+            .map(|r| (
+                r.title.clone(),
+                r.spoken.clone(),
+                r.labels.clone(),
+                r.confirmed,
+                r.unconfirmed
+            ))
+            .collect::<Vec<_>>(),
+        vec![(
+            "OWNER AND HEIR OR EMERGENCY KEY · Origin".to_owned(),
+            "Owner and heir or emergency key, Origin epoch".to_owned(),
+            vec![label(0), label(4)],
+            300_000,
+            300_000
+        )]
+    );
+    assert_eq!(s.rows[0].confirmed_text(), "0.00300000 sBTC");
+    assert_eq!(s.rows[0].unconfirmed_text(), "0.00300000 sBTC");
+    assert!(s.empty_rows.is_empty());
     assert!(
         label(0)
             .starts_with("member (0, 0) [card 688c769b]: chain 0, change chain 1; @0 any time;")
