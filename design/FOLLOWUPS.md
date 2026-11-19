@@ -7566,3 +7566,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: refugium-coordinator `coordinator/agent-reports/architect-screens-plan-rulings.md` Q3 "Minor (M1): anchor-only shapes" (Claude Opus 5.5)
 - Owed:
   - Card shapes with an epoch axis and no `after()` (anchor-only): mr hands out epoch 0, but the Send-change rule max(e, d(k)) gives 1 (and Receive's d(k) has the same gap, api.rs:294-296). Both carry the same conditions since such deadlines lock nothing; decide whether the rule or mr's hand-out is the reference when the screens-plan build reaches Send's change and Receive.
+
+## screens-plan-m2-time-axis-height-texts
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: refugium-coordinator `coordinator/agent-reports/architect-screens-plan-stops-3-5.md` "M2" (Claude Opus 5.5)
+- Owed:
+  - SP-2's <HEIGHT>/<EPOCH WHEN> come only from a `from height` label part; a time-axis epoch (Build-my-own) has none, so T-AC-18, T-AC-27, T-AC-28, T-SD-11 and T-SD-12 have no value there. Decide the text for time-axis epochs (with P1's time-axis waits) when the build reaches them.
