@@ -7880,3 +7880,84 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "N-4" (Claude Opus 5.5)
 - Owed:
   - None.
+
+## screens-plan-r2-m1-d-some-o-refused-cell
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-1" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] SP-2 line 71, kinds with d none: the cell (d Some, o none or refused) is undecided in the "Each epoch's kind" rule, and "e is open when o is refused" makes T-WS-04 "Your heirs can spend these coins now" a statement of fact on an unread o. Unreachable: o is the same call at a smaller lead, so d Some implies o Some and o none implies d none, and at lead 0 `TipLeadOverflow` cannot occur if it did not at 180. Fails closed. Fix wording: add to SP-2 "d(k) none or Some with o(k) refused cannot arise; if it does, treat it as d refused."
+
+## screens-plan-r2-m2-mixed-label-distinct-waits
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-2" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] SP-2 line 74: a mixed label with two or more distinct block waits plus a seconds wait: "each distinct wait's text (block waits as above, ...)" can mean the smallest block wait only or every distinct block wait; row scp_seconds_wait_has_no_open_height pins only one block plus one seconds. Fix wording: "when the label holds both, `<WAIT>` is the smallest block wait's text and each distinct seconds wait's text, in label order, joined by ' or '".
+
+## screens-plan-r2-m3-one-block-label-singular
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-3" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] SP-2 line 74: mr's label for one block reads "each UTXO's confirmation + 1 block" (`count_noun`, mr export.rs@3815bb4e:L951-958), but the rule names the pattern `<n> blocks`; a 1-block wait would not match and the wallet would be a date wallet or wait-less. Fix wording: "`<n> block` or `<n> blocks`" (the built plain.rs:75-78 already reads both).
+
+## screens-plan-r2-m4-picker-refused-row-no-reason
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-4" (Claude Sonnet 5.5)
+- Owed:
+  - [pre-existing T-WS-19, extended by fold 73999a1] T-WS-19 ends "mr refused, as shown below." The picker rows (SP-9, one-refuge picker) show T-WS-19 with nothing below it; the holder cannot reach mr's refusal there. Fails closed (row greyed). Fix wording: SP-9 says a greyed T-WS-19 row also shows mr's failure line under the row, or T-WS-19 loses "as shown below" and the wallet screen's panel carries it.
+
+## screens-plan-r2-m5-stale-d-vocabulary
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-5" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] Stale vocabulary after the none/refused split: SP-21 STOP-3 ruling (line 500) and P4 (line 409) say "d(k) has no value"; T-WS-19's column reads "d(k) unknown". A reader of those lines meets a third term. Fix: "d(k) none" and "d(k) refused" there.
+
+## screens-plan-r2-m6-order-cells-first-that-applies
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-6" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] Order cells: Receive row lists "e is not d(k): T-WS-16" before "d(k) none: T-SD-10" and, with d none, "e is not d(k)" is true with no <D> to print; SP-2 line 71 resolves it but the table does not. Same for Refresh: "a date wallet: T-AC-05; d(k) refused: T-WS-19" against SP-2 line 72 "Refresh the wait ... off with T-WS-19" on a date wallet. SP-11 lines 166-167 still list T-AC-19 and T-AC-20 unconditionally; only SP-2 omits them. Fix wording: add "first that applies, in this order" to the cells and "(not shown when d(k) is none, SP-2)" after T-AC-19 and T-AC-20 in SP-11.
+
+## screens-plan-r2-m7-continue-action-off-screen
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "M-7" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] SP-11 Continue (line 170): when d moves from Some to none or refused between step 1 and Continue, "Move forward's target differs" but step 1 "is drawn again for the new values" has no screen for an off action. Fix wording: "when the action is then off, step 1 is left and the wallet screen shows the action off with T-AC-33's text beside it".
+
+## screens-plan-r2-n1-w3e-forms-row-name
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "N-1" (Claude Sonnet 5.5)
+- Owed:
+  - [fold 73999a1] SP-19 w3e_forms row: "its seconds rows stay" names rows in a different test (`w3e_forms_seconds_locks`, balance_plain.rs:84); say "the seconds tests stay".
+
+## screens-plan-r2-n2-until-next-recheck-read
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "N-2" (Claude Sonnet 5.5)
+- Owed:
+  - [pre-existing] SP-7 "until the next read": a Receive read (T-RH-02) is not a Balance read and does not refresh d/o; say "until the next Recheck balance read". Fails closed (mr's deadline guard refuses a stale hand-out).
