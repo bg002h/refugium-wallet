@@ -2001,6 +2001,8 @@ fn w2p_mint_temp_write_failure() {
     // SAFETY: nextest runs each test in its own process, and nothing else runs here.
     unsafe {
         std::env::set_var("TMPDIR", "/nonexistent/w2-unwritable-tmp");
+        std::env::set_var("TMP", "/nonexistent/w2-unwritable-tmp");
+        std::env::set_var("TEMP", "/nonexistent/w2-unwritable-tmp");
     }
     let api = ReqApi::default();
     let mut core = sc.clone();
