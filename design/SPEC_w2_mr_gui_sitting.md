@@ -304,8 +304,8 @@ showing its text and keeping nothing:
 
 On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05, then:
 
-- each brought seed's letter becomes the key's read letter and its answer (the pills and the letter question
-  stay hidden; W2-S-06 then reads W2-S-07 with the letter). The read letter stays the key's, and every other seed's pill for it stays
+- each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter
+  and its answer (the pills and the letter question stay hidden; W2-S-06 then reads W2-S-07 with the letter). The read letter stays the key's, and every other seed's pill for it stays
   disabled with S5-4's reason, while the seed stays brought and its hand-back is kept, current or stale (§W2-9),
   until a hand-back with other bytes is read: a brought seed's letter is its entropy's, so a new sitting reads it
   again;
@@ -424,8 +424,8 @@ and after it is reopened (W-walk-18: "any time later"). The action:
 
 1. shows T24's warning (mr's text, K14) with "Add the label plate" and "Cancel";
 2. on "Add the label plate", runs the request again, built from the draft as Mint built it
-   but at the first Mint's tip and clock (its `height`, `time` and the shapes file's `now`, kept
-   in the draft and the saved item as `sitting.mint_at`, §W2-15), with `root_label_set_id` true;
+   but at the tip and clock of the Mint that made the card shown (its `height`, `time` and the shapes file's `now`, kept in the draft and the saved
+   item as `sitting.mint_at`, §W2-15, set at each Mint that gives a card), with `root_label_set_id` true; a Mint that gives a card drops an added label plate (W2-L-03 goes, the offer returns);
 3. requires the same set id and byte-equal card strings (AW 3); a difference: W2-L-02, the
    first card stays, nothing else changes;
 4. otherwise the second run's kits replace the first's at step 6, and W2-L-03 shows.
@@ -573,7 +573,7 @@ are null until they exist):
 | `handback` | the hand-back's bytes, or null |
 | `plates` | per plate block id of the current hand-back (`root 1`, `key <L>`, `hot`): `"code"` or `"word"` (§W2-10); emptied when a hand-back with other bytes is read |
 | `hot` | phase B: an object with `on` (bool), `holder` (the person's row id, or null), `parent` (the seed, keyed as `letters` keys seeds, or null), `words` (12 or 24), `plate` (bool), `declined` (bool), `closing` (`"pass"`, `"fail"` or null), `use` (`"watch"` or null) and `account` (86, 84, 49, 44 or null) |
-| `mint_at` | the first Mint's `height`, `time` and shapes `now`, an object of three integers (§W2-11), or null |
+| `mint_at` | the `height`, `time` and shapes `now` of the Mint that made the card shown (set at each Mint that gives a card), an object of three integers (§W2-11), or null |
 | `label` | whether root 1's label plate was added |
 
 A schema-1 draft is today's Build my own, where every seed is made elsewhere: it loads with no

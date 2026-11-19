@@ -162,8 +162,8 @@
 301	W2-7	a key whose `record` seats or paths differ from the plan's `seat` lines	L5
 302	W2-7	a `hot` block when the plan has none (phase B: §W2-12 for the reverse)	L5,w2_hot_missing
 305	W2-7	On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05	w2_handback_reads,w2_draft_schema2
-307	W2-7	each brought seed's letter becomes the key's read letter	w2_brought_letter_read
-307	W2-7	each brought seed's letter becomes the key's read letter and its answer (the pills and the letter question stay hidden	w2_brought_letter_read
+307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter	w2_brought_letter_read
+307	W2-7	each brought seed's letter (the seed whose `person` and `role` the key block carries, while it is still brought) becomes the key's read letter and its answer (the pills and the letter question stay hidden	w2_brought_letter_read
 308	W2-7	every other seed's pill for it stays disabled with S5-4's reason	w2_brought_letter_record_clash
 310	W2-7	until a hand-back with other bytes is read	w2_brought_letter_record_clash
 312	W2-7	a record seed whose letter equals a read letter loses its letter and its seats' typed records	w2_brought_letter_record_clash
@@ -224,7 +224,7 @@
 421	W2-11	After Mint gives a card and the hand-back has a `root` block, step 5 shows W2-L-01 with the action	w2_label_offer,L9
 422	W2-11	and keeps it there and on step 6 while the item is open and after it is reopened	w2_label_offer
 425	W2-11	shows T24's warning (mr's text, K14) with "Add the label plate" and "Cancel"	w2_label_offer,L9
-426	W2-11	runs the request again, built from the draft as Mint built it but at the first Mint's tip and clock	w2_label_offer
+426	W2-11	runs the request again, built from the draft as Mint built it but at the tip and clock of the Mint that made the card shown	w2_label_offer
 428	W2-11	with `root_label_set_id` true;	w2_label_offer
 429	W2-11	requires the same set id and byte-equal card strings (AW 3); a difference: W2-L-02, the first card stays, nothing else changes;	w2_label_offer,L9
 431	W2-11	otherwise the second run's kits replace the first's at step 6, and W2-L-03 shows.	w2_label_offer
@@ -297,7 +297,7 @@
 572	W2-15	the exported plan's bytes, as a UTF-8 string, or null	w2_draft_schema2
 574	W2-15	per plate block id of the current hand-back (`root 1`, `key <L>`, `hot`): `"code"` or `"word"` (§W2-10); emptied when a hand-back with other bytes is read	w2_draft_schema2,w2_verify_code
 575	W2-15	phase B: an object with `on` (bool), `holder`	w2p_hot_draft_keys
-576	W2-15	the first Mint's `height`, `time` and shapes `now`, an object of three integers (§W2-11), or null	w2_draft_schema2,w2_label_offer
+576	W2-15	the `height`, `time` and shapes `now` of the Mint that made the card shown (set at each Mint that gives a card), an object of three integers (§W2-11), or null	w2_draft_schema2,w2_label_offer
 577	W2-15	whether root 1's label plate was added	w2_draft_schema2,w2_label_offer
 579	W2-15	it loads with no `sitting` and every seed's `make` = `"elsewhere"` (W2-S-00), its letters and typed key records as saved; it is written back as schema 2.	w2_draft_schema2
 581	W2-15	A schema above 2 is refused as today's unknown schema is.	w2p_draft_schema_above_2
