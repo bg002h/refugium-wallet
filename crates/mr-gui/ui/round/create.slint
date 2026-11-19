@@ -1811,6 +1811,43 @@ component SeedBlock inherits VerticalLayout {
     if root.index == 0: LetterTableDisclosure { }
 }
 
+// The command of a sitting or a check with its "Copy the command" button (W2-6, W2-10).
+component SitCommandRow inherits HorizontalLayout {
+    in property <string> command;
+    callback copy();
+    spacing: 12px;
+    SelectableText { text: root.command; horizontal-stretch: 1; }
+    IceButton {
+        label: CreateBridge.sitting-copy-label;
+        clicked => { root.copy(); }
+    }
+}
+
+// W2-10: one warning per plate the sitting left unchecked, each with "Check this plate",
+// and what the check showed. Shown at step 4, above Mint and at step 6.
+component PlateBlock inherits VerticalLayout {
+    spacing: 8px;
+    for p in CreateBridge.plates: VerticalLayout {
+        spacing: 8px;
+        SelectableNotice { text: p.warning; }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: CreateBridge.plate-check-label;
+                clicked => { CreateBridge.check-plate(p.id); }
+            }
+        }
+    }
+    for l in CreateBridge.plate-start: VerticalLayout {
+        if !l.warning: Body { text: l.text; }
+        if l.warning: SelectableNotice { text: l.text; }
+    }
+    if CreateBridge.plate-command != "": SitCommandRow {
+        command: CreateBridge.plate-command;
+        copy => { CreateBridge.copy-plate-command(); }
+    }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1889,13 +1926,9 @@ component Step3 inherits VerticalLayout {
                 if !l.warning: Body { text: l.text; }
                 if l.warning: SelectableNotice { text: l.text; }
             }
-            if CreateBridge.sitting-command != "": HorizontalLayout {
-                spacing: 12px;
-                SelectableText { text: CreateBridge.sitting-command; horizontal-stretch: 1; }
-                IceButton {
-                    label: CreateBridge.sitting-copy-label;
-                    clicked => { CreateBridge.copy-sit-command(); }
-                }
+            if CreateBridge.sitting-command != "": SitCommandRow {
+                command: CreateBridge.sitting-command;
+                copy => { CreateBridge.copy-sit-command(); }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: 12px;
@@ -1916,6 +1949,7 @@ component Step3 inherits VerticalLayout {
                 if l.warning: SelectableNotice { text: l.text; }
             }
         }
+        if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-keys; }
         if CreateBridge.signer-line != "": Muted { text: CreateBridge.signer-line; }
         // The key-record text (hint role; P-12).
@@ -2219,6 +2253,7 @@ component Step4 inherits VerticalLayout {
         // Mint was refused" (P-24).
         if CreateBridge.minted: MintedSection { }
         if CreateBridge.summary-shown: MintSummaryCard { }
+        if CreateBridge.bmo: PlateBlock { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
@@ -2455,6 +2490,7 @@ component Step5 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 14px;
+        if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {
             text: CreateBridge.plates-total;
             font-family: Theme.body;

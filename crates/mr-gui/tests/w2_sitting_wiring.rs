@@ -706,7 +706,7 @@ fn w2_wire_plates_warn() {
     assert_eq!(plates[0].id, "root");
     assert_eq!(
         plates[0].warning,
-        "Plate KEEP; DO NOT LOAD was not checked in the sitting (root 1, key B, key D). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit and it matched."
+        "Plate KEEP; DO NOT LOAD was not checked in the sitting (root 1, key B, key D). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
     );
     assert_eq!(b.get_plate_check_label(), "Check this plate");
 }

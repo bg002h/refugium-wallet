@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use refugium_view::create::sitting::{
-    CHOOSE_FOLDER, EXPORT_BUTTON, ExportOutcome, Found, Platform, ReadOutcome, StartText,
+    CHOOSE_FOLDER, EXPORT_BUTTON, ExportOutcome, Found, Plate, Platform, ReadOutcome, StartText,
 };
 use refugium_view::create::{self, CreateModel, PathDone};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -16,7 +16,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use super::{Shared, redraw};
 use crate::picker::{Picker, SystemPicker};
 use crate::sitting_spawn::{self, EnvSnapshot, Launch};
-use crate::ui::{AppWindow, CrLine, CreateBridge, RoundBridge};
+use crate::ui::{AppWindow, CrLine, CrPlate, CreateBridge, RoundBridge};
 use crate::{diag, worker};
 
 /// "Read the hand-back" (§W2-7).
@@ -25,6 +25,8 @@ pub(super) const READ_LABEL: &str = "Read the hand-back";
 pub(super) const READ_OTHER_LABEL: &str = "Read a hand-back from another file…";
 /// "Copy the command" (§W2-6).
 pub(super) const COPY_LABEL: &str = "Copy the command";
+/// "Check this plate" (§W2-10).
+pub(super) const CHECK_LABEL: &str = "Check this plate";
 
 /// What the sitting section keeps beside the model.
 pub(super) struct SittingUi {
@@ -34,8 +36,10 @@ pub(super) struct SittingUi {
     start: Option<(StartText, bool)>,
     /// The text of the last refused read (§W2-7), shown until a read or an export.
     refusal: String,
-    launch_tx: Sender<Launch>,
-    launch_rx: Receiver<Launch>,
+    /// What the last check of a plate showed (§W2-10), as `start` for the sitting.
+    check: Option<(StartText, bool)>,
+    launch_tx: Sender<(Option<Plate>, Launch)>,
+    launch_rx: Receiver<(Option<Plate>, Launch)>,
     anchor_tx: Sender<PathDone>,
     pub(super) anchor_rx: Receiver<PathDone>,
     pub(super) anchor_running: bool,
@@ -49,6 +53,7 @@ impl SittingUi {
             picker: Rc::new(SystemPicker),
             env: EnvSnapshot::from_process(),
             start: None,
+            check: None,
             refusal: String::new(),
             launch_tx,
             launch_rx,
@@ -86,9 +91,18 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         {
             let mut guard = c.borrow_mut();
             let ctl = &mut *guard;
-            while let Ok(l) = ctl.sit.launch_rx.try_recv() {
+            while let Ok((plate, l)) = ctl.sit.launch_rx.try_recv() {
                 let warn = matches!(l, Launch::EndedEarly(_) | Launch::SpawnError(_));
-                ctl.sit.start = sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
+                match plate {
+                    None => {
+                        ctl.sit.start =
+                            sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
+                    }
+                    Some(p) => {
+                        ctl.sit.check =
+                            sitting_spawn::shown_after_check(&ctl.model, p, &l).map(|t| (t, warn));
+                    }
+                }
             }
         }
         redraw(&w, &c);
@@ -103,6 +117,24 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             .and_then(|(t, _)| t.command.clone());
         if let (Some(app), Some(text)) = (w.upgrade(), command) {
             app.global::<RoundBridge>().invoke_copy(text.into());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_copy_plate_command(move || {
+        let command = c
+            .borrow()
+            .sit
+            .check
+            .as_ref()
+            .and_then(|(t, _)| t.command.clone());
+        if let (Some(app), Some(text)) = (w.upgrade(), command) {
+            app.global::<RoundBridge>().invoke_copy(text.into());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_check_plate(move |id| {
+        if let (Some(app), Some(plate)) = (w.upgrade(), plate_of(id.as_str())) {
+            check(&app, &c, plate);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -203,12 +235,85 @@ fn start_sitting(app: &AppWindow, c: &Shared) {
         app,
         move || sitting_spawn::launch_args(&env, &args),
         move |app: &AppWindow, l| {
-            let _ = tx.send(l);
+            let _ = tx.send((None, l));
             app.global::<CreateBridge>().invoke_sitting_launched();
         },
     );
     if let Err(e) = started {
         diag!("sitting not started: {e:?}");
+    }
+}
+
+/// The plate an id of `CrPlate` names: `root`, or a key's letter.
+fn plate_of(id: &str) -> Option<Plate> {
+    let mut chars = id.chars();
+    match (id, chars.next(), chars.next()) {
+        ("root", _, _) => Some(Plate::Root),
+        (_, Some(l), None) => Some(Plate::Key(l)),
+        _ => None,
+    }
+}
+
+fn plate_id(p: Plate) -> String {
+    match p {
+        Plate::Root => "root".to_owned(),
+        Plate::Key(l) => l.to_string(),
+    }
+}
+
+/// "Check this plate" (§W2-10): the files, then `mr-sitting verify` as `sit` is started.
+fn check(app: &AppWindow, c: &Shared, plate: Plate) {
+    c.borrow_mut().sit.check = None;
+    let prepared = c.borrow().model.prepare_check(plate);
+    let cmd = match prepared {
+        Ok(cmd) => cmd,
+        Err(text) => {
+            if !text.is_empty() {
+                c.borrow_mut().sit.check = Some((
+                    StartText {
+                        lines: vec![text],
+                        command: None,
+                    },
+                    true,
+                ));
+            }
+            redraw(&app.as_weak(), c);
+            return;
+        }
+    };
+    let (platform, env, tx) = {
+        let ctl = c.borrow();
+        (
+            ctl.model.platform(),
+            ctl.sit.env.clone(),
+            ctl.sit.launch_tx.clone(),
+        )
+    };
+    if platform == Platform::Other {
+        let mut ctl = c.borrow_mut();
+        let shown = ctl.model.verify_start_text(
+            plate,
+            Found {
+                terminal: false,
+                mr_sitting: false,
+            },
+        );
+        ctl.sit.check = shown.map(|t| (t, false));
+        drop(ctl);
+        redraw(&app.as_weak(), c);
+        return;
+    }
+    let args = cmd.args();
+    let started = worker::mr_call(
+        app,
+        move || sitting_spawn::launch_args(&env, &args),
+        move |app: &AppWindow, l| {
+            let _ = tx.send((Some(plate), l));
+            app.global::<CreateBridge>().invoke_sitting_launched();
+        },
+    );
+    if let Err(e) = started {
+        diag!("check not started: {e:?}");
     }
 }
 
@@ -314,6 +419,29 @@ pub(super) fn draw(
     b.set_sitting_command(command.into());
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());
     b.set_handback_refusal(sit.refusal.clone().into());
+    b.set_plate_check_label(CHECK_LABEL.into());
+    b.set_plates(ModelRc::new(VecModel::from(
+        m.plate_warnings()
+            .into_iter()
+            .map(|w| CrPlate {
+                id: plate_id(w.plate).into(),
+                warning: w.text.into(),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    let (cstart, ccommand) = match &sit.check {
+        Some((t, warn)) => (
+            t.lines
+                .iter()
+                .enumerate()
+                .map(|(i, l)| (l.clone(), *warn && i == 0))
+                .collect(),
+            t.command.clone().unwrap_or_default(),
+        ),
+        None => (Vec::new(), String::new()),
+    };
+    b.set_plate_start(lines(cstart));
+    b.set_plate_command(ccommand.into());
     b.set_handback_notice(lines(
         m.handback_notice()
             .into_iter()

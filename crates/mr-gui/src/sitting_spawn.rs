@@ -171,10 +171,15 @@ pub fn check_plate(env: &EnvSnapshot, m: &CreateModel, plate: Plate) -> Option<S
             });
         }
     };
-    match launch_args(env, &cmd.args()) {
+    shown_after_check(m, plate, &launch_args(env, &cmd.args()))
+}
+
+/// What the section shows after a check's `launch_args` (§W2-10).
+pub fn shown_after_check(m: &CreateModel, plate: Plate, l: &Launch) -> Option<StartText> {
+    match l {
         Launch::Started => m.verify_started_text(plate),
-        Launch::EndedEarly(e) | Launch::SpawnError(e) => m.verify_spawn_failed_text(plate, &e),
-        Launch::NotFound(f) => m.verify_start_text(plate, f),
+        Launch::EndedEarly(e) | Launch::SpawnError(e) => m.verify_spawn_failed_text(plate, e),
+        Launch::NotFound(f) => m.verify_start_text(plate, *f),
     }
 }
 
