@@ -18,6 +18,7 @@ pub mod libcheck;
 pub mod message_child;
 pub mod modifiers;
 pub mod node_screen;
+pub mod picker;
 pub mod protocol;
 pub mod restore_round;
 pub mod round_fields;

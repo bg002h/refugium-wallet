@@ -26,8 +26,10 @@ use refugium_view::wizard::texts::fill;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::node_screen::NodeHandle;
+use crate::picker::Picker;
 use crate::round_fields::panel_view;
 use crate::save_load::{self, SaveState};
+use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
@@ -36,6 +38,8 @@ use crate::ui::{
     CrSet, CrSummaryRefuge, CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
+
+mod sitting;
 
 /// What the bridge last showed of each panel, so a refresh redraws a panel
 /// only when it changed.
@@ -81,6 +85,8 @@ pub(crate) struct Ctl {
     seats: Rc<VecModel<CrSeat>>,
     seed_blocks: Rc<VecModel<CrSeedBlock>>,
     drawn: Shownd,
+    /// W2 phase A: "The sitting" section's controller state.
+    sit: sitting::SittingUi,
 }
 
 pub(crate) type Shared = Rc<RefCell<Ctl>>;
@@ -115,6 +121,26 @@ impl CreateHandle {
     /// open file (SL-10); [`install_round`](crate::shell::install_round) calls it.
     pub fn attach_restore(&self, app: &AppWindow, restore: &crate::restore_round::RestoreHandle) {
         crate::save_load::attach_restore(app, &self.ctl, restore);
+    }
+
+    /// The OS pickers "Choose the sitting folder…" and "Read a hand-back from another
+    /// file…" open: tests give a stub; the app keeps `SystemPicker`.
+    pub fn set_picker(&self, picker: Rc<dyn Picker>) {
+        self.ctl.borrow_mut().sit.set_picker(picker);
+    }
+
+    /// The environment the terminal that runs `mr-sitting` is started from: tests
+    /// give a snapshot; the app keeps the process's.
+    pub fn set_env(&self, env: EnvSnapshot) {
+        self.ctl.borrow_mut().sit.set_env(env);
+    }
+
+    /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
+    /// section, which set the draft up the way a holder would through steps 1 to 4.
+    pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {
+        let r = f(&mut self.ctl.borrow_mut().model);
+        refresh(app, &self.ctl);
+        r
     }
 
     /// The route changed: the header's save line reads the new screen's work.
@@ -162,6 +188,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         seats: seats.clone(),
         seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
+        sit: sitting::SittingUi::new(),
     }));
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
@@ -1309,6 +1336,17 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_brought_letter(move |k, l| {
+        act(&w, &c, |m| {
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| m.build_seeds().get(k).copied());
+            if let Some(s) = seed {
+                m.set_brought_letter(s, l.chars().next());
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_seed_make(move |k, m| {
         act(&w, &c, |model| {
             let seed = usize::try_from(k - 1)
@@ -1740,6 +1778,13 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
             warning: model.seed_warning(s).unwrap_or_default().into(),
             show_pills: model.seed_pills_shown(s),
             letter_line: model.seed_letter_line(s).unwrap_or_default().into(),
+            show_brought: false,
+            brought_label: SharedString::new(),
+            brought_hint: SharedString::new(),
+            brought: ModelRc::default(),
+            brought_warning: SharedString::new(),
+            brought_record_warning: SharedString::new(),
+            letter_notice: SharedString::new(),
         })
         .collect()
 }

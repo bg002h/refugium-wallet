@@ -73,6 +73,12 @@ export struct CrSeedChoice {
     reason: string,
 }
 
+// One line of a text list with its role (body, or warning).
+export struct CrLine {
+    text: string,
+    warning: bool,
+}
+
 // One seed block of Build my own's step 4 (S4-7): its title, its letter
 // pills and the help.
 export struct CrSeedBlock {
@@ -90,6 +96,16 @@ export struct CrSeedBlock {
     warning: string,
     show-pills: bool,
     letter-line: string,
+    // W2-2 item 4: a brought seed's letter question (W2-S-08 to W2-S-13): its label,
+    // hint, the 17 radios (letter "" is "Not known yet"), the two warnings; and
+    // W2-S-14 under a seed whose letter an answer moved.
+    show-brought: bool,
+    brought-label: string,
+    brought-hint: string,
+    brought: [CrSeedChoice],
+    brought-warning: string,
+    brought-record-warning: string,
+    letter-notice: string,
 }
 
 // One piece of a seed's make section (S5-6): a text, or a command line with
@@ -355,6 +371,8 @@ export global CreateBridge {
     callback set-seed-letter(int, string);
     // `set-seed-make`: the seed k (from 1) is made the way m (0 to 3, the radios' order).
     callback set-seed-make(int, int);
+    // `set-brought-letter`: the brought seed k (from 1) is answered with a letter, "" for not known yet.
+    callback set-brought-letter(int, string);
     in property <[CrSeedBlock]> seed-blocks;
     // W2-1: which sections show, their headings, the root's, the plates' texts.
     in property <string> h-letters;
@@ -372,6 +390,31 @@ export global CreateBridge {
     in property <string> plates-line;
     in property <string> plates-hint;
     in property <bool> show-sitting;
+    // W2-6, W2-7: "The sitting" section: its body, the two buttons' labels, W2-X-05, the
+    // refusal lines, W2-HB-06, the start text with its command, and the hand-back read's
+    // notice or refusal.
+    in property <string> sitting-body;
+    in property <string> sitting-choose-label;
+    in property <string> sitting-export-label;
+    in property <string> sitting-warning;
+    in property <[string]> sitting-refusal;
+    in property <string> sitting-stale;
+    in property <[CrLine]> sitting-start;
+    in property <string> sitting-command;
+    in property <bool> sitting-exported;
+    in property <string> sitting-read-label;
+    in property <string> sitting-read-other-label;
+    in property <string> sitting-copy-label;
+    in property <[CrLine]> handback-notice;
+    in property <string> handback-refusal;
+    callback choose-sitting-folder();
+    callback export-plan();
+    callback read-handback();
+    callback read-handback-other();
+    // "Copy the command" (W2-6): puts the command shown on the clipboard.
+    callback copy-sit-command();
+    // The spawn's result came back (the terminal watch ran on a worker).
+    callback sitting-launched();
     // Build my own's step 4 (S5-1, S5-2, S5-6, S5-7): the four headings, the
     // explanation's texts in order, the make section and the signer line.
     in property <[string]> s5-headings;
@@ -1709,6 +1752,24 @@ component SeedBlock inherits VerticalLayout {
     if root.block.warning != "": SelectableNotice { text: root.block.warning; }
     Muted { text: "Letter"; }
     if root.block.letter-line != "": Muted { text: root.block.letter-line; }
+    if root.block.show-brought: VerticalLayout {
+        spacing: 8px;
+        Body { text: root.block.brought-label; }
+        PillRow {
+            for c in root.block.brought: Pill {
+                label: c.label;
+                spoken: c.spoken;
+                chosen: c.chosen;
+                enabled: c.enabled && CreateBridge.inputs-enabled;
+                reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+                picked => { CreateBridge.set-brought-letter(root.index + 1, c.letter); }
+            }
+        }
+        Muted { text: root.block.brought-hint; }
+        if root.block.brought-warning != "": SelectableNotice { text: root.block.brought-warning; }
+        if root.block.brought-record-warning != "": SelectableNotice { text: root.block.brought-record-warning; }
+    }
+    if root.block.letter-notice != "": Muted { text: root.block.letter-notice; }
     if root.block.show-pills: PillRow {
         for c in root.block.choices: Pill {
             label: c.label;
@@ -1790,6 +1851,58 @@ component Step3 inherits VerticalLayout {
             Muted { text: CreateBridge.plates-hint; }
         }
         if CreateBridge.show-sitting: SectionTitle { text: CreateBridge.h-sitting; }
+        if CreateBridge.show-sitting: VerticalLayout {
+            spacing: 8px;
+            Body { text: CreateBridge.sitting-body; }
+            if CreateBridge.sitting-warning != "": SelectableNotice { text: CreateBridge.sitting-warning; }
+            for l in CreateBridge.sitting-refusal: SelectableNotice { text: l; }
+            if CreateBridge.sitting-stale != "": SelectableNotice { text: CreateBridge.sitting-stale; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.sitting-choose-label;
+                    enabled: CreateBridge.inputs-enabled;
+                    clicked => { CreateBridge.choose-sitting-folder(); }
+                }
+                IceButton {
+                    label: CreateBridge.sitting-export-label;
+                    primary: true;
+                    enabled: CreateBridge.inputs-enabled;
+                    clicked => { CreateBridge.export-plan(); }
+                }
+            }
+            for l in CreateBridge.sitting-start: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+            if CreateBridge.sitting-command != "": HorizontalLayout {
+                spacing: 12px;
+                SelectableText { text: CreateBridge.sitting-command; horizontal-stretch: 1; }
+                IceButton {
+                    label: CreateBridge.sitting-copy-label;
+                    clicked => { CreateBridge.copy-sit-command(); }
+                }
+            }
+            if CreateBridge.sitting-exported: HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.sitting-read-label;
+                    primary: true;
+                    clicked => { CreateBridge.read-handback(); }
+                }
+                IceButton {
+                    label: CreateBridge.sitting-read-other-label;
+                    clicked => { CreateBridge.read-handback-other(); }
+                }
+            }
+            if CreateBridge.handback-refusal != "": SelectableNotice { text: CreateBridge.handback-refusal; }
+            for l in CreateBridge.handback-notice: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+        }
         if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-keys; }
         if CreateBridge.signer-line != "": Muted { text: CreateBridge.signer-line; }
         // The key-record text (hint role; P-12).
