@@ -64,7 +64,13 @@ struct Ctl {
     save_message: String,
     /// Send's change-step panel last drawn.
     send_drawn: Option<Panel>,
+    /// W2-V-07: the warnings of the open file's saved minted items for a card (§W2-10
+    /// "Receive"); display only.
+    warns: Warns,
 }
+
+/// The Receive warnings hook: a card's strings to W2-V-07's lines.
+pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -86,6 +92,7 @@ pub fn install(
     node: NodeHandle,
     restore: RestoreHandle,
     clock: Rc<dyn MonotonicClock>,
+    warns: Warns,
 ) {
     let (read_tx, read_rx) = channel();
     let (recv_tx, recv_rx) = channel();
@@ -110,6 +117,7 @@ pub fn install(
         asked: None,
         save_message: String::new(),
         send_drawn: None,
+        warns,
     }));
     let b = app.global::<BalanceBridge>();
     b.set_balance_title(balance::BALANCE_TITLE.into());
@@ -661,6 +669,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let now = ctl.clock.since_start();
     let (model, node, drawn) = (&ctl.model, &ctl.node, &mut ctl.drawn);
     let (send, send_drawn) = (&ctl.send, &mut ctl.send_drawn);
+    let warns = ctl.warns.clone();
     let s = app.global::<SendBridge>();
     s.set_save_open(ctl.save_open);
     s.set_save_ask_replace(ctl.ask_replace);
@@ -693,6 +702,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 b.set_read_line(s.read_line.as_str().into());
             }
 
+            let card = r.card_values();
             let r = model.receive(r, n, now);
             b.set_recv_refresh_enabled(r.refresh.enabled);
             b.set_recv_refresh_reason_shown(
@@ -703,6 +713,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_recv_amber(r.amber);
             b.set_recv_lines_rest(rest_block(&r.lines, r.amber));
             b.set_recv_elapsed(strings(&r.elapsed));
+            // W2-V-07, above the address, only while a Receive read shows one.
+            let held = if r.address.is_some() {
+                warns(&card)
+            } else {
+                Vec::new()
+            };
+            b.set_recv_warnings(strings(&held));
             b.set_address(r.address.unwrap_or_default().into());
             b.set_recv_lead(strings(
                 r.shown.as_ref().map(|s| s.lead()).unwrap_or_default(),

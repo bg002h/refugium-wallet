@@ -128,7 +128,7 @@ if unmet the step stops at the preceding commit.
 | A8 | RED then GREEN: draft schema 2 (save and load), the texts check | A8 rows | A7 | w2-build-11-draft-texts-tests, w2-plate-title-fill (A texts) |
 | A9 | RED then GREEN: Receive's warnings, the root label plate | A9 rows | A8 | w2-build-10-verified-no-label (second half) |
 | A9a | RED then GREEN: the brought seed's letter question (W2-2 item 4, Brian 2026-11-18): its 17 radios, the moves, the refusals, W2-S-12 and W2-S-13, the draft's `known`, the question hidden after a read, texts W2-S-08 to W2-S-16 | A9a rows | A9 | w2-build-20-brought-letter |
-| A10 | the full gate of phase A, TRACE file completed, PR | | A9a | w2-build-15-trace-file |
+| A10 | the full gate of phase A, TRACE file completed, the repin of mr-codec to mr master, PR | | A9a | w2-build-15-trace-file, w2-repin-mr-master |
 | B1 | RED then GREEN: phone wallet question and I1 `hot` block, plate count, page heading | B1 rows | A10 merged; W1 18.1, 18.7 | w2-build-12-phone-wallet (1 of 3) |
 | B2 | RED then GREEN: hot request fields, no-hot-block route, real mint with a phone wallet | B2 rows | B1; W1 18.3-18.6 | w2-build-12-phone-wallet (2 of 3), w2-trace-brought-request-letter |
 | B3 | RED then GREEN: I8 and I9 closing check | B3 rows | B2 | w2-build-12-phone-wallet (3 of 3), w2-closing-parentage-span |

@@ -135,6 +135,14 @@ impl CreateHandle {
         self.ctl.borrow_mut().sit.set_env(env);
     }
 
+    /// W2-V-07 for a Receive read of `card`: the warnings of the open file's saved minted
+    /// items that hold the same card (§W2-10 "Receive"). Display only.
+    pub fn receive_warnings(&self, card: &[String]) -> Vec<String> {
+        self.ctl
+            .try_borrow()
+            .map_or_else(|_| Vec::new(), |c| c.save.receive_warnings(card))
+    }
+
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
     /// section, which set the draft up the way a holder would through steps 1 to 4.
     pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {

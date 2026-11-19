@@ -61,7 +61,7 @@ static() {
 }
 
 # filters: print "<kind> <step> <pkg> <target> <count> <names>" lines of the plan
-filters() { grep -E '^(FILTER|EXTEND|CHANGE) ' "$PLAN"; }
+filters() { grep -E '^(FILTER|EXTEND|CHANGE) [A-D][0-9]+[a-z]? ' "$PLAN"; }
 
 in_steps() { [ -z "${STEPS:-}" ] || [[ " $STEPS " == *" $1 "* ]]; }
 

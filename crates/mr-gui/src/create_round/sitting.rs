@@ -324,10 +324,10 @@ fn add_label(c: &Shared) {
         h.join().ok()
     });
     // W2-L-02 is kept by the model; any other refusal is shown from here.
-    if let Some(LabelOutcome::Refused(t)) = out {
-        if ctl.model.label_refusal().is_none() {
-            ctl.sit.label_refusal = t;
-        }
+    if let Some(LabelOutcome::Refused(t)) = out
+        && ctl.model.label_refusal().is_none()
+    {
+        ctl.sit.label_refusal = t;
     }
 }
 

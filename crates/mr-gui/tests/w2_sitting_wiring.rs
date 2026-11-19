@@ -972,12 +972,12 @@ impl refugium_view::create::CreateApi for Spy {
     ) -> Outcome<Option<MintedCard>> {
         self.labels.lock().unwrap().push(req.root_label_set_id);
         let mut o = refugium_view::create::RealApi.create(req, network, io);
-        if self.change {
-            if let Ok((_, Some(card))) = &mut o.result {
-                if !card.strings.is_empty() && self.labels.lock().unwrap().len() > 1 {
-                    card.strings[0].push('x');
-                }
-            }
+        if self.change
+            && self.labels.lock().unwrap().len() > 1
+            && let Ok((_, Some(card))) = &mut o.result
+            && !card.strings.is_empty()
+        {
+            card.strings[0].push('x');
         }
         o
     }
