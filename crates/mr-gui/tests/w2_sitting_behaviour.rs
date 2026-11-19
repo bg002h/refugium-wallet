@@ -790,3 +790,23 @@ fn probe_s1_label_after_remint() {
         "W2-L-03 only with the label run's kits"
     );
 }
+
+/// W2-11: an item reopened with its label plate added shows W2-L-03 and no offer.
+#[test]
+fn w2_label_added_survives_reload() {
+    let spy = Spy::default();
+    let (mut m, _dir) = minted_model(&spy);
+    assert_eq!(big(|| m.add_label_plate(&spy)), LabelOutcome::Added);
+    assert_eq!(m.label_added_text(), Some(W2_L_03));
+    let card = m.minted().unwrap().clone();
+    let draft = m.to_draft();
+    let replay = m.mint_replay().unwrap();
+    let kit_notes_text = m.save_text().unwrap();
+    let call = CreateModel::replay_call(&draft, &replay).unwrap();
+    let done = big(|| refugium_view::create::run_replay(call, &spy));
+    let m2 = CreateModel::new()
+        .replayed(&draft, &replay, done, &card.strings.join("\n"), &card.digest, &kit_notes_text)
+        .expect("the reloaded item");
+    assert_eq!(m2.label_added_text(), Some(W2_L_03), "the label plate is added after the reload");
+    assert!(m2.label_offer().is_none(), "added: no offer");
+}

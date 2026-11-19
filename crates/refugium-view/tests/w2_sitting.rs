@@ -2626,3 +2626,16 @@ fn w2_handback_refusals_plan_id() {
     );
     assert_nothing_kept(&ex.m);
 }
+
+/// §W2-7: a seed no longer brought since the export gets no read letter.
+#[test]
+fn w2_read_skips_seed_no_longer_brought() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
+    assert!(ex.m.set_seed_make(bob, Make::Draws));
+    let _ = ex.m.read_handback(None);
+    assert_ne!(ex.m.seed_letter(bob), Some('K'), "a drawn seed keeps its own letter");
+}
