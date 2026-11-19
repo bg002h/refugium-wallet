@@ -7988,3 +7988,11 @@ line reads "pending" until the owning thread files the primary entry.
   - [pre-existing] author M-1: the brief addendum's line cites into the rulings file are off by one to four lines against 28f29cbb0 (:248 is :247; :226 is :222; :196-198 is :197-198; :208-214 is :207-213; :219-221 is :218-221); the spec cites the file's own lines.
   - [pre-existing] author M-2: D1's aria labels gloss "Epoch I (epoch 1 in mr)" for the second epoch (the off-by-one pass 2 I1 found); the spec's names use `epoch_a11y` and SP-2's gloss. Retire the board's old gloss when the boards are next touched.
   - [pre-existing] author M-4, follow-up `grid-amount-fit` (GR-26): measure the 14 px amount value, the 12 px unit and the tag lines in 124 px cells at scale 1, 1.5 and 2 (DR R14's build check); its GREEN commit closes this line.
+
+## grid-spec-wording-review-rows-owed
+
+- Tier: Minor
+- Status: owed-to-coordinator
+- Owning phase: coordinator (WORDING_REVIEW is a direct-to-master record: `coordinator/scripts/direct-push.sh`)
+- Source: `design/agent-reports/grid-spec-fold-2.md` (Claude Sonnet 5.5, claude-sonnet-5-5); fold 1 left the T-GR-80 and T-GR-81 line in `grid-spec-faithfulness-deferred-minors` (faithfulness I-2).
+- Owed: WORDING_REVIEW rows for T-GR-80 and T-GR-81 (reworded for the ring and the rail marks), and for the fold 2 texts: T-GR-86 (key line for the variant marks, with its future-version sentence), T-GR-94 (key line for the ticks, now with the thinning and spacing sentences), T-GR-97 (hover, "Variant wallets holding coins in this epoch: <COUNT>") and T-GR-98 (hover explainer, "A future version of Refugium Wallet will show variants."). Brian did not understand the word "hidden": none of these holder texts uses it.

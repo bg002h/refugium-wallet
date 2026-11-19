@@ -2,7 +2,7 @@
 # spec-gate-grid.sh: machine checks of the grid spec (the dashboard's grid body; its path is
 # the first argument, so this script names no docs file: ci/code-docs-check.sh). It reads this
 # repository at 38ad064 (and the mr-gui rules branch at 3617b94), mnemonic-refugium at
-# 3815bb4e and the coordinator at 28f29cbb0 and 0bf321ec6 with `git show`, so working trees do not matter.
+# 3815bb4e and the coordinator at 28f29cbb0, 0bf321ec6 and 6083f2c5f with `git show`, so working trees do not matter.
 #
 # usage: scripts/spec-gate-grid.sh SPEC              exit 0 = every check passed, 1 = a miss
 #        scripts/spec-gate-grid.sh --self-test SPEC  plants one fault per check in a copy;
@@ -15,7 +15,7 @@
 #
 # Checks:
 #  1. every cite FILE@COMMIT:Lnnn[-mmm] resolves: rw cites at 38ad064 or 3617b94, `mr:` cites at
-#     3815bb4e, `C:` cites at 28f29cbb0 or 0bf321ec6; no other commit; the file exists there and the lines are
+#     3815bb4e, `C:` cites at 28f29cbb0, 0bf321ec6 or 6083f2c5f; no other commit; the file exists there and the lines are
 #     inside it; every `I:` board path exists under INPUTS;
 #  2. every GR-19 quote row occurs, whitespace-normalised (`\|` read as `|`), inside its cited
 #     lines; and every rw quote at 38ad064 still occurs in the same file at origin/main;
@@ -28,7 +28,7 @@
 #  5. STOP-G1 … STOP-Gn are each defined once (### heading in GR-25), numbered without a gap,
 #     every STOP-G the text names is defined, every defined one is named outside its section;
 #  5b. every STOP section opens with RULED or OPEN; a RULED one cites its ruling
-#     (C:...@0bf321ec6:Lnn);
+#     (C:...@0bf321ec6:Lnn or @6083f2c5f:Lnn);
 #  6. errata E-G1 … E-Gn are defined once in GR-20, without a gap, and every E-G named is defined;
 #  7. the spec has no fenced code block, and no GR-18 text holds a hedge word
 #     (may, maybe, might, could);
@@ -57,7 +57,7 @@ text = open(spec_path, encoding="utf-8").read()
 lines = text.split("\n")
 RW, MR, CO, INP = (os.environ[k] for k in ("RW_REPO", "MR_REPO", "COORD_REPO", "INPUTS"))
 RW_COMMITS = {"38ad064", "3617b94"}
-CO_COMMITS = {"28f29cbb0", "0bf321ec6"}  # rulings; Brian's 2026-11-19 STOP rulings
+CO_COMMITS = {"28f29cbb0", "0bf321ec6", "6083f2c5f"}  # rulings; Brian's 2026-11-19 STOP rulings; fold 2 rulings (STOP-G11, variant marks, rings)
 fails = []
 cache = {}
 
@@ -199,7 +199,7 @@ for m in re.finditer(r"^### (STOP-G\d+)\b[^\n]*\n(.*?)(?=^### |^## |\Z)", stops_
     body = m.group(2).strip()
     if not re.match(r"(RULED|OPEN)\b", body):
         fails.append(f"5b {m.group(1)} does not open with RULED or OPEN")
-    elif body.startswith("RULED") and not re.search(r"@0bf321ec6:L\d+", body.split("\n")[0]):
+    elif body.startswith("RULED") and not re.search(r"@(0bf321ec6|6083f2c5f):L\d+", body.split("\n")[0]):
         fails.append(f"5b {m.group(1)} is RULED without a ruling cite on its first line")
 
 # 6. errata
@@ -255,6 +255,7 @@ if [ "${1:-}" = "--self-test" ]; then
   plant stop-ref "s + '\nSee STOP-G99.\n'" || bad=1
   plant stop-state "s.replace('RULED (b) (', 'DECIDED (b) (', 1)" || bad=1
   plant stop-ruling-cite "s.replace('@0bf321ec6:L52)', '@28f29cbb0:L52)', 1)" || bad=1
+  plant stop-ruling-cite-g11 "s.replace('@6083f2c5f:L62)', '@28f29cbb0:L62)', 1)" || bad=1
   plant cite-commit-coordinator "s.replace('@0bf321ec6:L50)', '@0000000:L50)', 1)" || bad=1
   plant errata-ref "s + '\nSee E-G99.\n'" || bad=1
   plant fence "s + '\n\`\`\`\nx\n\`\`\`\n'" || bad=1
