@@ -7574,6 +7574,105 @@ line reads "pending" until the owning thread files the primary entry.
   - `set_seed_make` returns false (STOP-Q1 ruling: refuse) and no text says why; for a 16th seed on A there is no free
     B-P letter to move to either. Reach needs 16 seeds, so Minor. Needs a product wording (WORDING_REVIEW) before a fix.
 
+## w2-a-s1-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, M-1)
+- Owed:
+  - M-1 (builder wiring bba7004): `crates/mr-gui/src/create_round/sitting.rs:440` starts the anchor call only after a read; §W2-9 says a change at steps 1 to 3 that drops the path result starts it too, and a reloaded draft's window (load_sitting's `refresh_handback`) has none either. With a node not Synced the sitting seats' key fields stay empty and neither "current" nor W2-HB-06 is decided until the node syncs and step 3's call ends the window. Likelihood: fails closed (Mint needs Synced, mod.rs:3898); no printed command; two unusual conditions (node not Synced; a step 1-3 change after a read, or a reload with a kept hand-back). Fix: call `sitting::start_anchor_call(app, c)` wherever a change can drop the path result (the redraw after a step 1-3 edit) and after a draft open.
+
+## w2-a-s1-n1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-1)
+- Owed:
+  - N-1 (merge 8344967): the commit and merge-w2-main.md say W2's duplicate `accepted` handler was dropped; the line removed is main's (after `edited`), W2's (before `edited`, parts.slint:443) stays. Same text, no behaviour change.
+
+## w2-a-s1-n2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-2)
+- Owed:
+  - N-2 (A10 b79852f era, sitting.rs:1153 `fill_keys`): take `handback::parse`'s `Record`s, not the raw `record @` lines (one parser; equal today).
+
+## w2-a-s1-n3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-3)
+- Owed:
+  - N-3 (PR #137 body): its gate block (1257 tests, head 7b032ca) predates the merge; head 75d4fc93's gate is 1351/1351 (merge-w2-main.md), and the merge is not mentioned.
+
+## w2-a-s1-n4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-4)
+- Owed:
+  - N-4 (wiring): `CreateHandle::with_model` is public API on a production type used only by rows; mark it `#[doc(hidden)]` or gate it.
+
+## w2-a-s2-m1
+
+- Tier: Minor
+- Status: closed
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, M1)
+- Owed:
+  - closed by 437ba58 (row `w2_handback_refusals_plan_id` added): **M1 (Minor) W2-HB-03 `plan-id` leg untested.** `crates/refugium-view/src/create/sitting.rs` `hb.plan_id != e.plan_id` replaced by `false`: every row passes (w2_handback_refusals row 3 drives `plan-sha256` only; the spec/TRACE names three). Fails closed today, no printed command involved; conditions: the sha check passes while the id differs (a hand-edited hand-back). RED row `w2_handback_refusals_plan_id` (in the fix diff): GREEN passes; with the plant `left: Read`, `right: Refused(... its plan-id differs.)` (run).
+
+## w2-a-s2-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, M2)
+- Owed:
+  - **M2 (Minor) Receive's address guard unpinned.** `balance_round.rs` `if r.address.is_some() { warns(&card) }` -> `if true`: my on-screen row still passes (plant run). The "only while a Receive read shows one" rule (the comment) is unpinned; consequence is a warning line shown above no address during a refresh. Add a row asserting no warning before the read finishes if wanted.
+
+## w2-a-s2-n1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N1)
+- Owed:
+  - **N1** the `network` leg of W2-HB-03 cannot be driven by editing `network`: a `network main` hand-back is refused earlier by `handback::parse` at its signet `tpub` records (line 18, W2-HB-02), so `hb.network != plan.network` is effectively unreachable and its plant passes by construction.
+
+## w2-a-s2-n2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N2)
+- Owed:
+  - **N2** `w2_plate_count` does not fail when the root plate is always counted (`root = 1`); only `w2p_*` rows do.
+
+## w2-a-s2-n3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N3)
+- Owed:
+  - **N3** `w2_letter_defaults_from_b` does not fail when the trailing 'A' is dropped (only w2p_ rows with 16 seeds do).
+
+## w2-a-s2-n4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N4)
+- Owed:
+  - **N4** Judgement-6 text in build-w2-a10.md should be marked superseded once the row lands.
+
 ## mrgui-batch-review-m1
 
 - Tier: mrgui batch review (Minor, deferred)
