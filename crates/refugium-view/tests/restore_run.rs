@@ -221,7 +221,7 @@ fn run_e02_open_step_during_job_disabled() {
     assert!(m.open_step(6));
     let s = m.step6(&node, Z);
     assert_eq!(s.state, Step6State::WalletFile, "the screen again");
-    assert_eq!(s.lines, [WALLET_FILE]);
+    assert_eq!(s.lines, [WALLET_FILE, WALLET_FILE_NEXT]);
     assert_eq!(sc.calls().len(), calls, "no call while it waits");
     // Violated: no job runs (row E3): the fields are enabled.
     assert!(m.back_at_wallet_file(&mut node));

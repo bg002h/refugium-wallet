@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { DetailsButton, MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { PageTitle, TitleLine } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
@@ -17,6 +17,8 @@ export struct BlMember {
     title: string,
     spoken: string,
     labels: [string],
+    // [W3e] Its labels in plain words; empty: the labels show unfolded.
+    plain: [string],
     confirmed: string,
     unconfirmed: string,
 }
@@ -154,11 +156,12 @@ component MemberRow inherits VerticalLayout {
         text: root.m.title;
         spoken: root.m.spoken;
     }
-    for l in root.m.labels: member-label := SelectableText {
-        text: l;
+    // [W3e] The spending conditions in plain words, under the title.
+    for p in root.m.plain: member-plain := SelectableText {
+        text: p;
         font-family: Theme.body;
-        font-size: Theme.body-min;
-        color: Theme.text-muted;
+        font-size: Theme.body-size;
+        color: Theme.text;
     }
     // Its two amounts, one block on one line, three spaces between
     // (D24-E32 (15)).
@@ -167,6 +170,21 @@ component MemberRow inherits VerticalLayout {
         font-family: Theme.body;
         font-size: Theme.body-min;
         color: Theme.text-muted;
+    }
+    // [W3e] mr's labels: under "Show details" when the plain line shows.
+    property <bool> details-open: false;
+    if root.m.plain.length > 0: DetailsButton {
+        open: root.details-open;
+        toggled => { root.details-open = !root.details-open; }
+    }
+    if root.m.plain.length == 0 || root.details-open: VerticalLayout {
+        spacing: 4px;
+        for l in root.m.labels: member-label := SelectableText {
+            text: l;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
     }
 }
 

@@ -73,7 +73,7 @@ pub const CHECKED_TEXT: &str = "mr checked the Refugium plate, the key plates an
 /// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber;
 /// erratum D24-E8, amended by ratification batch item 36: it warns before
 /// Watch that Receive can refuse).
-pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";
 
@@ -97,6 +97,23 @@ pub const VERIFY_PASSED_BUT: &str = "verify: passed, but ";
 
 /// §12.1 item 3: the wallet-file screen, before the session's first creation.
 pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
+/// §12.1 item 3 [W3b]: the wallet-file screen's next step.
+pub const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
+/// §12.1 step 6 [W3b]: under Continue while it is disabled.
+pub const CONTINUE_WAITS: &str =
+    "Continue opens Balance once Bitcoin Core is watching this Refugium.";
+/// §12.1 item 8 [W3d]: what the watch wallet holds, `n` the run's last
+/// `getwalletinfo` `txcount`.
+pub fn holds_text(n: u64) -> String {
+    match n {
+        0 => "This Refugium's watch wallet in Bitcoin Core holds no transactions.".to_owned(),
+        1 => "This Refugium's watch wallet in Bitcoin Core holds 1 transaction.".to_owned(),
+        _ => format!(
+            "This Refugium's watch wallet in Bitcoin Core holds {} transactions.",
+            mr_codec::tip::fmt_int(i128::from(n))
+        ),
+    }
+}
 /// §12.1 item 3 (row E7).
 pub const CREATE_WALLET_LABEL: &str = "Create the wallet";
 /// §12.1 item 3 (row E8).

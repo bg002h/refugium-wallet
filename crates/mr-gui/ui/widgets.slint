@@ -207,6 +207,8 @@ export component IceButton inherits Rectangle {
     in property <bool> expanded: false;
     // Plan lane D23 (D23-2): a disabled button draws dimmed and does nothing.
     in property <bool> enabled: true;
+    // Whether the keyboard focus is on this button (the start screen's arrow keys, X1c).
+    out property <bool> focused: focus.has-focus;
     callback clicked;
     min-height: Theme.min-target;
     min-width: Theme.min-target;
@@ -465,5 +467,49 @@ export component Brand inherits HorizontalLayout {
             letter-spacing: 1.8px;
             color: Theme.text-muted;
         }
+    }
+}
+
+// UI §5.5 "Paging keys" [W3a-E1].
+export enum PageKey { up, down, top, bottom }
+
+export global Paging {
+    // A page is the visible height less 40 px, at least half of it.
+    public pure function target(k: PageKey, y: length, view: length, content: length) -> length {
+        let lowest = min(0px, view - content);
+        let step = max(view / 2, view - 40px);
+        if (k == PageKey.up) { return min(0px, y + step); }
+        if (k == PageKey.down) { return max(lowest, y - step); }
+        if (k == PageKey.top) { return 0px; }
+        return lowest;
+    }
+}
+
+// One per screen, around everything on it. Not a Tab stop and not focused by
+// a click; it takes the focus when it pages, since Slint 1.18.1 drops the focus
+// of a control scrolled out of view at the next key (window.rs L1305-1309).
+export component PageKeys inherits FocusScope {
+    callback paged(PageKey);
+    // False while a modal inside this screen is open (SL-E36): its keys
+    // page nothing under it and leave its focus where it is.
+    in property <bool> paging: true;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    // Before the focused element: no text input here sets `page-height`, so
+    // Slint's TextInput moves nothing on these keys yet accepts them.
+    capture-key-pressed(e) => {
+        if (!root.paging) { return reject; }
+        if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) { return reject; }
+        if (e.text == Key.PageUp) { root.paged(PageKey.up); root.focus(); return accept; }
+        if (e.text == Key.PageDown) { root.paged(PageKey.down); root.focus(); return accept; }
+        reject
+    }
+    // After it: a text input keeps Home and End for its cursor.
+    key-pressed(e) => {
+        if (!root.paging) { return reject; }
+        if (e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
+        if (e.text == Key.Home) { root.paged(PageKey.top); root.focus(); return accept; }
+        if (e.text == Key.End) { root.paged(PageKey.bottom); root.focus(); return accept; }
+        reject
     }
 }

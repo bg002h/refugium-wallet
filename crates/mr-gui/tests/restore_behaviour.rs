@@ -225,10 +225,16 @@ fn restore_screens_render_model() {
         SET_ID,
         "Refugium digest",
         DIGEST,
-        "What mr printed",
-        "card digest: matches",
-        "verify: passed",
     ] {
+        assert!(common::shows_line(&app, t), "{t}");
+    }
+    // [W3a-E2] mr's panels are under "Show details", closed.
+    for t in ["What mr printed", "card digest: matches", "verify: passed"] {
+        assert!(!common::shows_line(&app, t), "{t} folded");
+    }
+    press(&app, "Show details");
+    settle(&app);
+    for t in ["What mr printed", "card digest: matches", "verify: passed"] {
         assert!(common::shows_line(&app, t), "{t}");
     }
     assert_eq!(
@@ -337,7 +343,10 @@ fn restore_rail_six_steps() {
     press(&app, "Watch this Refugium");
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     assert_eq!(b.get_step(), 6, "Watch this Refugium opens step 6");
-    assert!(has_label(&app, WALLET_FILE), "the wallet-file screen");
+    assert!(
+        common::shows_line(&app, WALLET_FILE),
+        "the wallet-file screen"
+    );
     assert!(by_role(&app, AccessibleRole::Button, "Create the wallet").is_some());
     assert!(by_role(&app, AccessibleRole::Button, "Back").is_some());
     press(&app, "Create the wallet");
@@ -882,7 +891,7 @@ fn ratify_item_29_check_waits_for_card() {
 /// an address until the seat checks are added.
 #[test]
 fn ratify_item_36_not_tied_warns_receive() {
-    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
     let sc = script();
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
@@ -953,6 +962,185 @@ fn restore_every_step_last_control_reachable() {
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 6 Watching", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
+}
+
+// ---- W3b and W3d (walk 2026-11-17): step 6 says what comes next and what
+// the watch wallet holds ----------------------------------------------------------
+
+const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
+const CONTINUE_WAITS: &str = "Continue opens Balance once Bitcoin Core is watching this Refugium.";
+const HOLDS_NONE: &str = "This Refugium's watch wallet in Bitcoin Core holds no transactions.";
+
+#[test]
+fn w3b_w3d_step6_says_what_next() {
+    let sc = script();
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(
+            (0..DESCRIPTORS)
+                .map(|_| json!({ "success": true }))
+                .collect(),
+        ),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
+    // W3b: the wallet-file screen says what to press, and why Continue is off.
+    assert!(
+        common::shows_line(&app, WALLET_FILE),
+        "the wallet-file screen"
+    );
+    assert!(
+        common::shows_line(&app, WALLET_FILE_NEXT),
+        "W3b: the screen says what comes next"
+    );
+    assert!(
+        common::shows_line(&app, CONTINUE_WAITS),
+        "W3b: why Continue is disabled"
+    );
+    press(&app, "Create the wallet");
+    settle(&app);
+    assert!(has_label(&app, "Watching"), "the state Watching");
+    // W3d: Watching says what the watch wallet holds; Continue's reason goes.
+    assert!(
+        common::shows_line(&app, HOLDS_NONE),
+        "W3d: what the wallet holds"
+    );
+    assert!(
+        !common::shows_line(&app, CONTINUE_WAITS),
+        "no reason once enabled"
+    );
+}
+
+// ---- W3a (walk 2026-11-17; Brian Q1 (a), Q2 (a)): step 5 above its fold -----
+
+/// The read-only text elements whose label is exactly `line` (a block of its
+/// own, not one line of a panel's text).
+fn blocks_of(app: &AppWindow, line: &str) -> Vec<ElementHandle> {
+    let mut found = Vec::new();
+    use i_slint_backend_testing::ElementRoot;
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_read_only() == Some(true) && e.accessible_label().is_some_and(|l| l == line)
+        {
+            found.push(e);
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    found
+}
+
+/// Every line of every multi-line read-only text on the screen that begins
+/// with `prefix` (the lines of mr's panels, wherever they are shown).
+fn panel_lines_with(app: &AppWindow, prefix: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    use i_slint_backend_testing::ElementRoot;
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_read_only() == Some(true) {
+            for l in e.accessible_label().unwrap_or_default().split('\n') {
+                if l.starts_with(prefix) && !found.iter().any(|f| f == l) {
+                    found.push(l.to_owned());
+                }
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    found
+}
+
+/// R11: in Checked, not every seat tied, with "Show details" closed, verify's
+/// `verify: passed, but ` line stands above it as its own block
+/// (`restore-s5-tie`).
+#[test]
+fn restore_not_tied_line_above_the_fold() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(CARD.into());
+    let i = b.invoke_add_plate();
+    b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
+    let j = b.invoke_add_plate();
+    b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    // The line, read from the panels (opened if there is a fold).
+    if by_role(&app, AccessibleRole::Button, "Show details").is_some() {
+        press(&app, "Show details");
+    }
+    let tie = panel_lines_with(&app, "verify: passed, but ");
+    assert_eq!(tie.len(), 1, "precondition: verify's tie line: {tie:?}");
+    if by_role(&app, AccessibleRole::Button, "Hide details").is_some() {
+        press(&app, "Hide details");
+    }
+    let blocks = blocks_of(&app, &tie[0]);
+    assert_eq!(
+        blocks.len(),
+        1,
+        "W3a Q2: the tie line is a block above the fold"
+    );
+    let details = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
+    assert!(
+        blocks[0].absolute_position().y < details.absolute_position().y,
+        "the tie line stands above \"Show details\""
+    );
+}
+
+/// R12: the warning lines of mr's panels each stand above "Show details" as
+/// a block of their own, after the state and lead lines and before Set id;
+/// Restore adds no tip note (the tip is the node's).
+#[test]
+fn restore_warning_lines_above_the_fold() {
+    // A tip whose height and time disagree: mr's tip warnings print.
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 100, "time": now(),
+            "mediantime": 1_622_505_600u64, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    if by_role(&app, AccessibleRole::Button, "Show details").is_some() {
+        press(&app, "Show details");
+    }
+    let warnings = panel_lines_with(&app, "warning: ");
+    assert!(
+        !warnings.is_empty(),
+        "precondition: mr prints a warning line here"
+    );
+    if by_role(&app, AccessibleRole::Button, "Hide details").is_some() {
+        press(&app, "Hide details");
+    }
+    for w in &warnings {
+        let blocks = blocks_of(&app, w);
+        assert_eq!(blocks.len(), 1, "W3a: {w:?} is a block above the fold");
+        let details = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
+        assert!(
+            blocks[0].absolute_position().y < details.absolute_position().y,
+            "{w:?} stands above \"Show details\""
+        );
+    }
 }
 
 #[test]

@@ -1,0 +1,212 @@
+//! The plain spending-conditions line of a Balance row and a Send From item
+//! (UI §12.2 and §12.3 [W3e]; walk W3e, Brian 2026-11-17 "Plain words +
+//! details"): mr's member label in words, one "<who>: <when>" per spending
+//! path, " · " between them. `None` when the label is not a form this rule
+//! reads: the screen then shows mr's label itself, unfolded.
+
+use super::title::{HEIR, LEAD_ONE, NO_KEY, ONE_KEY};
+
+/// Between two paths.
+pub const PLAIN_SEP: &str = " · ";
+/// A path with no lock, or one already open when mr wrote the label.
+pub const ANY_TIME: &str = "any time";
+
+/// A lock's seconds per block, as the title line's waits (540 s).
+const BLOCK_SECONDS: i128 = 540;
+
+/// `"@3"` -> 1 key; `"@0, @1"` -> 2 of 2; `"2 of @0, @1, @2"` -> 2 of 3;
+/// `"no key"` -> 0. Any other form (a mandatory key plus a group, "one of
+/// ... or ...") -> `None`.
+fn keys_of(keys: &str) -> Option<(usize, usize)> {
+    let seats = |t: &str| -> Option<usize> {
+        let v: Vec<&str> = t.split(", ").collect();
+        v.iter()
+            .all(|s| {
+                s.strip_prefix('@')
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            })
+            .then_some(v.len())
+    };
+    if keys == "no key" {
+        return Some((0, 0));
+    }
+    if let Some((m, rest)) = keys.split_once(" of ") {
+        let m: usize = m.parse().ok()?;
+        let n = seats(rest)?;
+        return (m >= 1 && m <= n).then_some((m, n));
+    }
+    let n = seats(keys)?;
+    Some((n, n))
+}
+
+/// The year of a `YYYY-MM-DD` date.
+fn year(d: &str) -> Option<&str> {
+    let b = d.as_bytes();
+    (b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && d.bytes().filter(u8::is_ascii_digit).count() == 8)
+        .then(|| &d[..4])
+}
+
+fn whole(t: &str) -> Option<i128> {
+    let digits: String = t.chars().filter(|c| *c != ',').collect();
+    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| digits.parse().ok())?
+}
+
+/// A relative wait in words: "about 30 days after each deposit", or under a
+/// day "<n> blocks after each deposit" / "<n> seconds after each deposit".
+fn after_deposit(n: i128, unit: &str, seconds: i128) -> String {
+    if seconds >= 86_400 {
+        format!(
+            "about {} after each deposit",
+            mr_codec::hot::days_text(seconds)
+        )
+    } else {
+        format!(
+            "{} {unit}{} after each deposit",
+            n,
+            if n == 1 { "" } else { "s" }
+        )
+    }
+}
+
+/// One lock of mr's (`member_unlocks`, mr-codec export.rs) in words.
+fn lock_words(w: &str) -> Option<String> {
+    if w == "any time" {
+        return Some(ANY_TIME.to_owned());
+    }
+    if let Some(rest) = w.strip_prefix("each UTXO's confirmation + ") {
+        let (n, unit) = rest.rsplit_once(' ')?;
+        let n = whole(n)?;
+        return match unit {
+            "block" | "blocks" => Some(after_deposit(n, "block", n * BLOCK_SECONDS)),
+            "second" | "seconds" => Some(after_deposit(n, "second", n)),
+            _ => None,
+        };
+    }
+    let rest = w.strip_prefix("from ")?;
+    if let Some(h) = rest.strip_prefix("height ") {
+        let (h, note) = match h.split_once(" (") {
+            Some((h, n)) => (h, Some(n.strip_suffix(')')?)),
+            None => (h, None),
+        };
+        whole(h)?;
+        return match note {
+            None => Some(format!("from block {h}")),
+            Some("reached") | Some("any time, an open row") => Some(ANY_TIME.to_owned()),
+            Some("estimated after the year 9999") => Some("after the year 9999".to_owned()),
+            Some(n) => {
+                let (a, b) = n.strip_prefix("estimated between ")?.split_once(" and ")?;
+                let (a, b) = (year(a)?, year(b)?);
+                Some(if a == b {
+                    format!("from about {a}")
+                } else {
+                    format!("from about {a}-{b}")
+                })
+            }
+        };
+    }
+    year(rest)?;
+    Some(format!("from {rest}"))
+}
+
+/// mr's locks of one path, split at each " and " outside parentheses (a
+/// height's band, "estimated between A and B", holds one).
+fn locks(w: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut depth, mut start, b) = (0i32, 0usize, w.as_bytes());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            b' ' if depth == 0 && w[i..].starts_with(" and ") => {
+                out.push(&w[start..i]);
+                i += 5;
+                start = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(&w[start..]);
+    out
+}
+
+/// One path part, `<keys> <when>`: its keys (count, quorum) and its words.
+fn path_part(p: &str) -> Option<((usize, usize), String)> {
+    let cut = p.match_indices(' ').map(|(i, _)| i).find(|&i| {
+        let r = &p[i + 1..];
+        r == "any time" || r.starts_with("from ") || r.starts_with("each UTXO's confirmation + ")
+    })?;
+    let keys = keys_of(&p[..cut])?;
+    let when: Option<Vec<String>> = locks(&p[cut + 1..]).into_iter().map(lock_words).collect();
+    Some((keys, when?.join(" and ")))
+}
+
+/// mr's member label in plain words (see the module's doc). `roles_known`:
+/// a later one-key path is an heir's (as the title line's words).
+pub fn plain_conditions(label: &str, roles_known: bool) -> Option<String> {
+    let parts: Vec<&str> = label.split("; ").collect();
+    let (head, rest) = parts.split_first()?;
+    let (shape, paths) = rest.split_last()?;
+    if !head.starts_with("member (") || !head.contains(": chain ") || !shape.starts_with("shape ") {
+        return None;
+    }
+    if paths.is_empty() {
+        return None;
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (i, p) in paths.iter().enumerate() {
+        let ((m, n), when) = path_part(p)?;
+        let who = match (i, n) {
+            (_, 0) => NO_KEY.to_owned(),
+            (0, 1) => LEAD_ONE.to_owned(),
+            (_, 1) if roles_known => capital(HEIR),
+            (_, 1) => capital(ONE_KEY),
+            _ => format!("{m}-of-{n}"),
+        };
+        out.push((who, when));
+    }
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for (w, _) in &out {
+        match seen.iter_mut().find(|(x, _)| x == w) {
+            Some((_, c)) => *c += 1,
+            None => seen.push((w.clone(), 1)),
+        }
+    }
+    let mut nth: Vec<(String, usize)> = Vec::new();
+    let lines: Vec<String> = out
+        .into_iter()
+        .map(|(w, when)| {
+            let total = seen.iter().find(|(x, _)| *x == w).map_or(1, |(_, c)| *c);
+            let who = if total > 1 {
+                let k = match nth.iter_mut().find(|(x, _)| *x == w) {
+                    Some((_, c)) => {
+                        *c += 1;
+                        *c
+                    }
+                    None => {
+                        nth.push((w.clone(), 1));
+                        1
+                    }
+                };
+                format!("{w} {k}")
+            } else {
+                w
+            };
+            format!("{who}: {when}")
+        })
+        .collect();
+    Some(lines.join(PLAIN_SEP))
+}
+
+fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
+}

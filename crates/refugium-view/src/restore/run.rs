@@ -121,7 +121,12 @@ pub(crate) enum Outcome {
     /// pending line kept (whole-diff r1 C1). `recent`: item 5 found an earlier
     /// session's scan end within 24 hours (erratum D24-E6), which also sets
     /// "scanned".
-    Watching { completed: bool, recent: bool },
+    Watching {
+        completed: bool,
+        recent: bool,
+        /// [W3d] The run's last `getwalletinfo` `txcount`.
+        txcount: Option<u64>,
+    },
     /// Rows E38 (`rescan`: item 5c) and E39 (item 6): N's pending line
     /// could not be written or read back, so no scan started and nothing
     /// changed (whole-diff r2 I1).
@@ -226,6 +231,8 @@ struct Steps<'a, 'r> {
     call: &'r RunCall,
     report: &'r mut dyn FnMut(Progress),
     clock: &'a dyn Clock,
+    /// [W3d] The last `getwalletinfo` `txcount` this run read.
+    txcount_seen: Option<u64>,
 }
 
 /// A scan record write's wait for the lock, told to the model as
@@ -272,7 +279,16 @@ impl Steps<'_, '_> {
     /// `getwalletinfo` on N, its members.
     fn walletinfo(&mut self) -> Step<HashMap<String, Box<RawValue>>> {
         let raw = self.call(true, Method::GetWalletInfo, vec![])?;
-        members(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))
+        let info =
+            members(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))?;
+        if let Some(n) = info
+            .get("txcount")
+            .and_then(|r| value(r))
+            .and_then(|v| v.as_u64())
+        {
+            self.txcount_seen = Some(n);
+        }
+        Ok(info)
     }
 
     /// `getwalletinfo`'s `txcount` (item 7's reads).
@@ -501,6 +517,7 @@ impl Steps<'_, '_> {
         Outcome::Watching {
             completed: evidence,
             recent: false,
+            txcount: self.txcount_seen,
         }
     }
 
@@ -517,6 +534,7 @@ impl Steps<'_, '_> {
                 return Ok(Outcome::Watching {
                     completed: false,
                     recent,
+                    txcount: self.txcount_seen,
                 });
             }
             // 5c (row E36): "Rescan the chain" was pressed.
@@ -550,6 +568,7 @@ pub fn run_watch(
             call: &call,
             report,
             clock,
+            txcount_seen: None,
         };
         let outcome = match steps.all() {
             Ok(o) | Err(Stop::Outcome(o)) => o,

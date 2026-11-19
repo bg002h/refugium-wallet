@@ -3485,3 +3485,56 @@ fn create_every_step_last_control_reachable() {
     errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
 }
+
+/// Every button's (label, y) and the focus rings: what Page keys would move.
+type Rect = (f32, f32, f32, f32);
+
+fn paging_signature(app: &AppWindow) -> (Vec<(String, f32)>, Vec<Rect>) {
+    let mut b: Vec<(String, f32)> = common::dump(app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Button)
+        .map(|n| (n.label, n.y))
+        .collect();
+    b.sort_by(|a, c| a.0.cmp(&c.0).then(a.1.total_cmp(&c.1)));
+    (b, common::focus_rings(app))
+}
+
+fn dialog_key(app: &AppWindow, k: slint::platform::Key) {
+    use slint::platform::WindowEvent;
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+    std::thread::sleep(Duration::from_millis(16));
+    slint::quit_event_loop().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
+}
+
+/// SL-E36: with Create's save dialog open, Page Down, Page Up, Home and End
+/// leave the page under it where it is and the focus ring where it is.
+#[test]
+fn page_keys_stay_in_create_save_dialog() {
+    let app = open_create(&script());
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 400.0));
+    app.global::<CreateBridge>().set_save_open(true);
+    for _ in 0..3 {
+        std::thread::sleep(Duration::from_millis(16));
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+    }
+    let before = paging_signature(&app);
+    for k in [
+        slint::platform::Key::PageDown,
+        slint::platform::Key::PageUp,
+        slint::platform::Key::End,
+        slint::platform::Key::Home,
+    ] {
+        dialog_key(&app, k);
+        assert_eq!(
+            paging_signature(&app),
+            before,
+            "SL-E36: {k:?} in Create's save dialog pages nothing under it and keeps its focus"
+        );
+    }
+}
