@@ -2257,6 +2257,52 @@ fn w2_draft_schema2() {
     let back = draft_json(&m4);
     assert_eq!(back["schema"], json!(2));
     assert!(back["sitting"]["plan"].is_null());
+    // A9a: `known` lists the brought seeds whose letter is the holder's answer.
+    let mut kx = example();
+    let (bob, carol) = (seed(kx.b, SeedKind::Cosigner), seed(kx.c, SeedKind::Heir));
+    assert!(kx.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        draft_json(&kx.m)["sitting"]["known"],
+        json!([]),
+        "not answered: not in `known`"
+    );
+    assert!(kx.m.set_brought_letter(carol, Some('K')));
+    let v = draft_json(&kx.m);
+    let carol_seed = v["sitting"]["make"].as_array().unwrap()[2]["seed"].clone();
+    assert_eq!(
+        v["sitting"]["known"],
+        json!([carol_seed]),
+        "the make entries' seed encoding"
+    );
+    let mut k2 = CreateModel::new();
+    k2.set_now(NOW);
+    assert!(k2.from_draft(&kx.m.to_draft()));
+    assert_eq!(chosen(&k2, carol), Some('K'), "after a reload K is chosen");
+    assert_eq!(k2.seed_letter(carol), Some('K'));
+    assert_eq!(k2.to_draft(), kx.m.to_draft(), "written back unchanged");
+    // A seed in `known` that is not a brought seed of the model is ignored; so is an unknown one.
+    let mut w = v.clone();
+    let bob_seed = w["sitting"]["make"].as_array().unwrap()[1]["seed"].clone();
+    w["sitting"]["known"] =
+        json!([bob_seed, {"person": 9999, "kind": "heir"}, carol_seed.clone(), carol_seed]);
+    let mut k3 = CreateModel::new();
+    assert!(k3.from_draft(w.to_string().as_bytes()));
+    assert_eq!(chosen(&k3, carol), Some('K'));
+    assert_eq!(k3.brought_letter(bob), None, "Bob is no brought seed");
+    assert_eq!(
+        draft_json(&k3)["sitting"]["known"],
+        json!([carol_seed]),
+        "no duplicates"
+    );
+    // A missing `known` means none are known; a non-array is refused.
+    let mut w = v.clone();
+    w["sitting"].as_object_mut().unwrap().remove("known");
+    let mut k4 = CreateModel::new();
+    assert!(k4.from_draft(w.to_string().as_bytes()));
+    assert_eq!(chosen(&k4, carol), None);
+    let mut w = v;
+    w["sitting"]["known"] = json!("K");
+    assert!(!CreateModel::new().from_draft(w.to_string().as_bytes()));
 }
 
 #[test]
