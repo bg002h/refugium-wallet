@@ -77,6 +77,18 @@ export struct CrSeedChoice {
 export struct CrPlate {
     id: string,
     warning: string,
+    // The plate was checked in this sitting: `done-text` (W2-V-02 or W2-V-05) replaces the
+    // warning and the fields.
+    done: bool,
+    done-text: string,
+    // W2-V-04 and its hint, above the holder's field.
+    holder-prompt: string,
+    holder-hint: string,
+    // What the last "Check" of each field held and showed (W2-V-03, W2-V-06).
+    code-text: string,
+    code-result: string,
+    holder-text: string,
+    holder-result: string,
 }
 
 // One line of a text list with its role (body, or warning).
@@ -425,6 +437,12 @@ export global CreateBridge {
     in property <[CrLine]> plate-start;
     in property <string> plate-command;
     callback check-plate(string);
+    // W2-10 actions 2 and 3: the field's text, judged only on "Check" or Enter.
+    in property <string> plate-code-label;
+    in property <string> plate-holder-label;
+    in property <string> plate-field-check-label;
+    callback check-code(string, string);
+    callback check-holder(string, string);
     callback copy-plate-command();
     // The spawn's result came back (the terminal watch ran on a worker).
     callback sitting-launched();

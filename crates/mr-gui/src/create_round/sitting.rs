@@ -426,6 +426,7 @@ pub(super) fn draw(
             .map(|w| CrPlate {
                 id: plate_id(w.plate).into(),
                 warning: w.text.into(),
+                ..CrPlate::default()
             })
             .collect::<Vec<_>>(),
     )));

@@ -763,3 +763,188 @@ fn w2_wire_section_renders() {
         "before any export"
     );
 }
+
+const ROOT_FP: &str = "9a6a2580,0586b1ce";
+const W2_V_02_ROOT: &str = "Plate KEEP; DO NOT LOAD: checked (verify code).";
+const W2_V_03_ROOT: &str = "That is not plate KEEP; DO NOT LOAD's verify code. The code is printed by mr-sitting verify when the plate matches.";
+const W2_V_04_HINT: &str =
+    "Only for a check that passed: a plate that failed its check stays unchecked.";
+const W2_V_05_ROOT: &str = "Plate KEEP; DO NOT LOAD: checked by its holder's word.";
+const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
+
+/// The root plate's verify code for the exported plan in `d`.
+fn root_code(d: &TempDir) -> String {
+    let plan = std::fs::read(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
+    mr_codec::sitting::verify_code(&sha_hex(&plan), "root 1", ROOT_FP)
+}
+
+/// The root plate's row after a read with root 1 `verified no`.
+fn root_row(r: &Rig) -> mr_gui::ui::CrPlate {
+    r.app
+        .global::<CreateBridge>()
+        .get_plates()
+        .row_data(0)
+        .expect("the root plate's row")
+}
+
+#[test]
+fn w2_wire_plate_fields() {
+    use common::has_label;
+    let (r, _d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    assert_eq!(b.get_plate_code_label(), "Verify code");
+    assert_eq!(b.get_plate_holder_label(), "Holder's check");
+    assert_eq!(b.get_plate_field_check_label(), "Check");
+    // W2-V-04 and its hint show before anything is typed; no result yet.
+    let row = root_row(&r);
+    assert!(
+        row.holder_prompt.starts_with("Type exactly: ")
+            && row
+                .holder_prompt
+                .ends_with("checked plate KEEP; DO NOT LOAD at their kit and it matched"),
+        "{}",
+        row.holder_prompt
+    );
+    assert_eq!(row.holder_hint, W2_V_04_HINT);
+    assert_eq!(row.code_result, "");
+    assert_eq!(row.holder_result, "");
+    assert!(!row.done);
+    // The two fields, each with its Check button, are on the screen at step 4.
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(4), "step 4 opens");
+    assert!(has_label(&r.app, "Verify code"));
+    assert!(has_label(&r.app, "Holder's check"));
+    assert!(has_label(&r.app, "Check"));
+}
+
+#[test]
+fn w2_wire_plate_nothing_while_typing() {
+    use common::by_label;
+    let (r, _d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(4));
+    by_label(&r.app, "Verify code").set_accessible_value("9A6A");
+    by_label(&r.app, "Holder's check").set_accessible_value("Creator checked");
+    settle(&r.app);
+    let row = root_row(&r);
+    assert_eq!(row.code_result, "", "no result for a partial code");
+    assert_eq!(row.holder_result, "", "no result for a partial sentence");
+    assert!(!row.done);
+    assert!(
+        row.warning
+            .starts_with("Plate KEEP; DO NOT LOAD was not checked")
+    );
+}
+
+#[test]
+fn w2_wire_plate_code_check() {
+    let (r, d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    // A wrong code: W2-V-03 under the field, the warning stays.
+    b.invoke_check_code("root".into(), "ZZZZ-ZZZZ".into());
+    let row = root_row(&r);
+    assert_eq!(row.code_result, W2_V_03_ROOT);
+    assert!(!row.done);
+    assert!(
+        row.warning
+            .starts_with("Plate KEEP; DO NOT LOAD was not checked")
+    );
+    assert_eq!(row.code_text, "ZZZZ-ZZZZ", "the typed text is kept");
+    // The right code, lower case without the hyphen: W2-V-02, the warning goes.
+    let typed = root_code(&d).replace('-', "").to_lowercase();
+    b.invoke_check_code("root".into(), typed.into());
+    let row = root_row(&r);
+    assert!(row.done);
+    assert_eq!(row.done_text, W2_V_02_ROOT);
+    assert_eq!(row.warning, "");
+    assert_eq!(b.get_plates().row_count(), 1, "the sentence stays shown");
+}
+
+#[test]
+fn w2_wire_plate_holder_check() {
+    let (r, _d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_check_holder("root".into(), "it matched".into());
+    let row = root_row(&r);
+    assert_eq!(row.holder_result, W2_V_06);
+    assert!(!row.done);
+    let sentence = row.holder_prompt.strip_prefix("Type exactly: ").unwrap();
+    let typed = format!("  {}  ", sentence.to_uppercase().replace(' ', "   "));
+    b.invoke_check_holder("root".into(), typed.into());
+    let row = root_row(&r);
+    assert!(row.done);
+    assert_eq!(row.done_text, W2_V_05_ROOT);
+    assert_eq!(row.warning, "");
+}
+
+#[test]
+fn w2_wire_plate_enter_is_check() {
+    use common::by_label;
+    let (r, d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(4));
+    let field = by_label(&r.app, "Verify code");
+    // Focus the field with a click, type a wrong code, press Enter.
+    let (p, s) = (field.absolute_position(), field.size());
+    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    let w = r.app.window();
+    w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
+        position,
+        button: slint::platform::PointerEventButton::Left,
+    });
+    w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
+        position,
+        button: slint::platform::PointerEventButton::Left,
+    });
+    field.set_accessible_value("ZZZZ-ZZZZ");
+    common::enter(w);
+    assert_eq!(
+        root_row(&r).code_result,
+        W2_V_03_ROOT,
+        "Enter judges the code"
+    );
+    // The right code through Enter, as "Check" would take it.
+    let field = by_label(&r.app, "Verify code");
+    field.set_accessible_value(root_code(&d));
+    let (p, s) = (field.absolute_position(), field.size());
+    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
+        position,
+        button: slint::platform::PointerEventButton::Left,
+    });
+    w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
+        position,
+        button: slint::platform::PointerEventButton::Left,
+    });
+    common::enter(w);
+    let row = root_row(&r);
+    assert!(row.done, "Enter accepted the right code");
+    assert_eq!(row.done_text, W2_V_02_ROOT);
+}
+
+#[test]
+fn w2_wire_plate_check_button() {
+    use common::by_label;
+    use i_slint_backend_testing::ElementHandle;
+    let (r, d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(4));
+    let checks = || -> Vec<ElementHandle> {
+        ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
+    };
+    assert_eq!(checks().len(), 2, "one Check beside each field");
+    // The first Check is the code field's; it judges what the field holds.
+    by_label(&r.app, "Verify code").set_accessible_value("ZZZZ-ZZZZ");
+    checks()[0].invoke_accessible_default_action();
+    assert_eq!(root_row(&r).code_result, W2_V_03_ROOT);
+    // The second is the holder's field's.
+    by_label(&r.app, "Holder's check").set_accessible_value("it matched");
+    checks()[1].invoke_accessible_default_action();
+    assert_eq!(root_row(&r).holder_result, W2_V_06);
+    by_label(&r.app, "Verify code").set_accessible_value(root_code(&d));
+    checks()[0].invoke_accessible_default_action();
+    assert!(root_row(&r).done);
+}
