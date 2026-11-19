@@ -2,8 +2,12 @@
 // no round screen exists yet, so the parts' tests run here. Reached only by
 // tests; the app never opens it.
 import { Theme } from "../theme.slint";
-import { IceButton, IceGround, PageKeys } from "../widgets.slint";
-import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { ActionNotice, IceButton, IceGround, NavItem, PageKeys } from "../widgets.slint";
+import { ModeTab, PresetCard, RailStep, WizButton, WizRailItem, WizRailStatus, WizStepState } from "../wizard/parts.slint";
+import { DashButton, DashIcon, DashTone, EpochColumn, EpochTag, SetupTab } from "../dashboard/dashboard.slint";
+import { QuietButton, ShapeCard, CrPreset, TickBox } from "create.slint";
+import { Modal } from "modal.slint";
+import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, Pill, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 
 export component RoundPartsWindow inherits Window {
     in-out property <string> field-text <=> field.text;
@@ -60,6 +64,83 @@ export component SelectableHarness inherits Window {
                     PanelLines { lines: []; text: root.value; }
                 }
             }
+        }
+    }
+}
+
+// The motion moments' controls, one of each, on a window of their own
+// (mr-gui motion, first batch). Reached only by tests; the app never opens it.
+export component MotionHarness inherits Window {
+    in property <string> notice;
+    in property <bool> modal-open: false;
+    in property <CrPreset> card;
+    // G4: how many times a disabled button's click got through (it must stay 0).
+    in-out property <int> clicks;
+    // M14: the harness rail step's state: 0 reached, 1 current, 2 done, 3 not reached.
+    in property <int> rail-state: 0;
+    // M13, M12: a pill chosen, a tick box ticked.
+    in property <bool> pill-chosen: false;
+    in property <bool> ticked: false;
+    // R7: a preset card and an epoch column selected.
+    in property <bool> glow-selected: false;
+    title: "Refugium";
+    background: Theme.ground;
+    preferred-width: 700px;
+    preferred-height: 1500px;
+    IceGround {
+        VerticalLayout {
+            padding: 20px;
+            spacing: 8px;
+            alignment: start;
+            HorizontalLayout { alignment: start; IceButton { label: "Ice plain"; } }
+            HorizontalLayout { alignment: start; IceButton { label: "Ice frost"; primary: true; } }
+            HorizontalLayout { alignment: start; IceButton { label: "Ice amber"; amber: true; } }
+            HorizontalLayout { alignment: start; IceButton { label: "Ice off"; enabled: false; clicked => { root.clicks += 1; } } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz plain"; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz frost"; primary: true; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz amber"; amber: true; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz off plain"; enabled: false; clicked => { root.clicks += 1; } } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz off frost"; primary: true; enabled: false; } }
+            HorizontalLayout { alignment: start; WizButton { label: "Wiz off amber"; amber: true; enabled: false; } }
+            HorizontalLayout { alignment: start; DashButton { label: "Dash plain"; } }
+            HorizontalLayout { alignment: start; DashButton { label: "Dash frost"; primary: true; } }
+            HorizontalLayout { alignment: start; DashButton { label: "Dash amber"; amber: true; } }
+            HorizontalLayout { alignment: start; QuietButton { label: "Quiet"; } }
+            HorizontalLayout { alignment: start; NavItem { label: "Nav"; } }
+            HorizontalLayout { alignment: start; ModeTab { label: "Mode"; } }
+            HorizontalLayout { alignment: start; Pill { label: "Pill"; chosen: root.pill-chosen; } }
+            HorizontalLayout { alignment: start; SetupTab { label: "Setup"; } }
+            HorizontalLayout {
+                alignment: start;
+                RailStep {
+                    width: 200px;
+                    item: { numeral: "1", title: "Rail", state: root.rail-state == 1 ? WizStepState.current : root.rail-state == 2 ? WizStepState.done : root.rail-state == 3 ? WizStepState.locked : WizStepState.open, visitable: root.rail-state == 0, refusal: "", status: WizRailStatus.none };
+                    number: 1;
+                }
+            }
+            ShapeCard { card: root.card; }
+            HorizontalLayout { alignment: start; TickBox { label: "Tick"; checked: root.ticked; } }
+            PresetCard {
+                preset: { name: "owner-heir", spoken: "Preset card", title: "Preset", blurb: "", paths: [], selected: root.glow-selected };
+            }
+            EpochColumn {
+                epoch: { title: "", numeral: "I", name: "Epoch column", origin: false, a11y: "Epoch column", tag: EpochTag.funded, tag-label: "Funded", icon: DashIcon.check, hatched: false, amount: "0", date: "", height: "", bar: 0.5, paths: [], plan-move: false };
+                selected: root.glow-selected;
+            }
+            // A place a key can land that is no button (M16, keyboard = instant).
+            Rectangle {
+                height: 30px;
+                TextInput {
+                    width: parent.width;
+                    height: parent.height;
+                    color: Theme.text;
+                    accessible-label: "Motion field";
+                }
+            }
+            if root.notice != "": ActionNotice { text: root.notice; }
+        }
+        if root.modal-open: Modal {
+            Text { text: "Dialog body"; color: Theme.text; }
         }
     }
 }

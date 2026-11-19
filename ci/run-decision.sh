@@ -96,6 +96,8 @@ CODE_DOCS=(
   # Cited by scripts/spec-saveload-gate.sh (not run by CI).
   design/IMPLEMENTATION_PLAN_mr_gui_v1.md
   design/SPEC_framework_slint.md
+  # Cited by scripts/spec-gate-w2.sh (not run by CI).
+  design/SPEC_w2_mr_gui_sitting.md
   # Read by scripts/s4-spec-gate.sh (not run by CI).
   design/SPEC_w14s2_s4_create.md
   # Read by scripts/s5-spec-gate.sh (not run by CI).

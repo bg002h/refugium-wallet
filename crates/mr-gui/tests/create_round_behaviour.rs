@@ -990,12 +990,12 @@ fn create_step1_cards_on_screen() {
         .find(|s| (s.rect.0 - c.1).abs() < 0.5 && (s.rect.1 - c.2).abs() < 0.5);
     match glow {
         Some(s)
-            if (s.blur - 28.0).abs() < 0.01
+            if (s.blur - 24.0).abs() < 0.01
                 && s.offset == (0.0, 0.0)
                 && s.color.red() == C_ICE.red()
                 && s.color.green() == C_ICE.green()
                 && s.color.blue() == C_ICE.blue()
-                && (f32::from(s.color.alpha()) / 255.0 - 0.22).abs() < 0.01 => {}
+                && (f32::from(s.color.alpha()) / 255.0 - 0.25).abs() < 0.01 => {}
         other => failures.push(format!("the chosen card's glow: {other:?}")),
     }
     let items = common::text_items(app.window());

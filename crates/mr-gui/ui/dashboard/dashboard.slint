@@ -9,7 +9,7 @@
 //
 // Stand-in data (plan U2 decided scope): until plan A2 and A4 exist the model is
 // fed from fixtures, and no address is handed out, nothing is signed or sent.
-import { Theme } from "../theme.slint";
+import { Motion, Theme } from "../theme.slint";
 import { Heading, Kicker, Icon, Dot, Panel, FocusRing, PageKeys, Paging } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 
@@ -148,7 +148,7 @@ global DashFocus {
 
 // A button like the shell's IceButton, with an accessible label that can say
 // more than the visible text (two "Plan the move" buttons must be told apart).
-component DashButton inherits Rectangle {
+export component DashButton inherits Rectangle {
     in property <string> label;
     in property <string> a11y: root.label;
     in property <bool> primary: false;
@@ -160,9 +160,17 @@ component DashButton inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 10px;
-    background: root.amber ? Theme.amber
-        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
-        : (touch.has-hover ? Theme.button-hover : transparent);
+    // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
+    // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    property <float> pressed: touch.pressed ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    animate pressed { duration: touch.pressed ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
+    // `a.mix(b, f)` weighs `a` by f: each pair below reads "toward the first".
+    property <color> fill: root.amber ? Theme.amber-hover.mix(Theme.amber, root.hovered)
+        : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
+        : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
+    background: (root.amber ? Theme.amber-pressed : root.primary ? Theme.frost-pressed : Theme.button-pressed).mix(root.fill, root.pressed);
     border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
     accessible-role: button;
@@ -192,6 +200,7 @@ component DashButton inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.clicked(); }
         mouse-cursor: pointer;
     }
@@ -280,7 +289,7 @@ component OriginGlyph inherits Rectangle {
 }
 
 // One epoch column (UI §5.3, §7 D-3): one of N, so selection semantics.
-component EpochColumn inherits Rectangle {
+export component EpochColumn inherits Rectangle {
     in property <EpochItem> epoch;
     in property <bool> selected;
     callback picked;
@@ -292,6 +301,11 @@ component EpochColumn inherits Rectangle {
     background: root.selected ? Theme.panel-raised : Theme.card;
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.line-soft;
+    // R7: every selected card glows, 24 px, ice at 25 %.
+    drop-shadow-blur: root.selected ? 24px : 0px;
+    drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 0px;
     accessible-role: list-item;
     accessible-label: root.epoch.a11y;
     accessible-item-selectable: true;
@@ -321,6 +335,7 @@ component EpochColumn inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.picked(); }
         mouse-cursor: pointer;
     }
@@ -356,7 +371,7 @@ component EpochColumn inherits Rectangle {
                 border-top-right-radius: 6px;
                 clip: true;
                 background: root.amber ? @linear-gradient(180deg, Theme.amber-pale 0%, Theme.amber 100%)
-                    : root.epoch.tag == EpochTag.funded ? @linear-gradient(180deg, Theme.ice-light 0%, Theme.ice-deep 100%)
+                    : root.epoch.tag == EpochTag.funded ? @linear-gradient(180deg, Theme.frost 0%, Theme.ice-deep 100%)
                     : Theme.empty-bar;
                 // UI §5.1: on bars, amber states other than Open are hatched.
                 if root.epoch.hatched: Path {
@@ -411,7 +426,7 @@ component EpochColumn inherits Rectangle {
 }
 
 // A setup picker entry (several setups, UI §12): one of N.
-component SetupTab inherits Rectangle {
+export component SetupTab inherits Rectangle {
     in property <string> label;
     in property <bool> selected;
     callback picked;
@@ -420,7 +435,10 @@ component SetupTab inherits Rectangle {
     min-width: Theme.min-target;
     horizontal-stretch: 0;
     border-radius: 10px;
-    background: root.selected ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
+    // M2: hover 120 ms ease-out. Still fallback: instant.
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    background: root.selected ? Theme.nav-active : Theme.nav-hover.mix(Theme.nav-hover.transparentize(1), root.hovered);
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.control-edge;
     accessible-role: list-item;
@@ -452,6 +470,7 @@ component SetupTab inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.picked(); }
         mouse-cursor: pointer;
     }

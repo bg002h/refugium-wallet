@@ -1,8 +1,8 @@
 // The app shell (plan U1; UI §6): the start screen, then a left sidebar, the
 // routed content and the footer. On a narrow window the sidebar stacks above
 // the content.
-import { Theme } from "theme.slint";
-import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, PageKeys } from "widgets.slint";
+import { Motion, Theme } from "theme.slint";
+import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PageKeys, PulseDot } from "widgets.slint";
 import { Route, ProfileItem, ShellBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
@@ -180,7 +180,19 @@ component Footer inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 horizontal-stretch: 0;
-                Dot { y: (parent.height - self.height) / 2; }
+                // M3: pulses while a node job runs (Connect, Refresh); still otherwise.
+                // G13: ice when fine (Synced, Syncing), amber when the holder must act, the dim
+                // control edge when not connected; the state name is always beside it (A2).
+                PulseDot {
+                    running: NodeBridge.job-running;
+                    // The stand-in screens' label is a fixture's sentence, not a state name: ice.
+                    tone: !root.round || root.node-label == "Synced" || root.node-label == "Syncing" ? Theme.ice
+                        : root.node-label == "Not connected" ? Theme.control-edge : Theme.amber;
+                    // G13: the amber states draw an X (Brian walk D3b, 2026-11-18).
+                    cross: root.round && root.node-label != "Synced" && root.node-label != "Syncing"
+                        && root.node-label != "Not connected";
+                    y: (parent.height - self.height) / 2;
+                }
                 // The state's name: Plex Sans 14 px 500 on this round's
                 // screens; the stand-in shell's label keeps Plex Mono
                 // (§5.2, D24-E33 (1)).
@@ -233,7 +245,8 @@ component Footer inherits Rectangle {
                     enabled: NodeBridge.can-connect;
                     clicked => { NodeBridge.connect(); }
                 }
-                if NodeBridge.job-running: Text {
+                // M4: the line arrives over 220 ms.
+                if NodeBridge.job-running: FadeInText {
                     text: NodeBridge.job-line;
                     font-size: Theme.body-min;
                     color: Theme.text;
@@ -331,7 +344,7 @@ export component AppWindow inherits Window {
 
     property <bool> narrow: root.width < Theme.narrow-below;
 
-    IceGround {
+    ground := IceGround {
         // This round's start screen and Node screen, each with the status bar:
         // the node state's name, the "Signet" band and the tagline (UI §6
         // "This round", §4.2.1).
@@ -350,6 +363,7 @@ export component AppWindow inherits Window {
                     open-saved-work => { SaveLoadBridge.open-saved-work(); }
                     open-refusal: SaveLoadBridge.open-refusal;
                     connect-node => { ShellBridge.navigate(Route.node); }
+                    arrived => { ground.replay(); }
                 }
                 Footer {
                     round: true;

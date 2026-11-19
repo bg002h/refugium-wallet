@@ -4,7 +4,7 @@
 // these components show it and forward the holder's actions. Step 1 is the
 // Node screen itself (§12.1's step table: "§4.2.1").
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton, PageKey } from "../widgets.slint";
+import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
 import { DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
@@ -51,6 +51,7 @@ export global RestoreBridge {
     in property <string> digest-label;
     in property <string> plate-label;
     in property <string> seat-check-label;
+    in property <string> seat-check-intro;
     in property <string> add-another;
     in property <string> check-label;
     in property <string> watch-label;
@@ -215,6 +216,7 @@ component Step4 inherits VerticalLayout {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Seat checks";
+        intro: RestoreBridge.seat-check-intro;
     }
     VerticalLayout {
         spacing: 18px;
@@ -331,7 +333,8 @@ component Step6 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
-        if RestoreBridge.s6-state-name != "": Text {
+        // M15: the state name arrives over 220 ms, by a pointer press only.
+        if RestoreBridge.s6-state-name != "": FadeInText {
             text: RestoreBridge.s6-state-name;
             font-size: Theme.body-size;
             font-weight: 600;
@@ -475,7 +478,8 @@ export component RestoreScreen inherits Rectangle {
                 alignment: start;
                 if root.narrow: RestoreRail { }
                 if root.narrow: Rectangle { height: 1px; background: Theme.line; }
-                steps := VerticalLayout {
+                steps := StepFade {
+                    key: root.step;
                     padding: root.narrow ? 20px : 32px;
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {

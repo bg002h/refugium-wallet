@@ -2,7 +2,7 @@
 // FocusScope with an accessible role, a label, a default action and the shell's
 // visible focus ring (UI §5.5; addendum §3). One-of-N choices use selection
 // semantics, never checkboxes (addendum §3).
-import { Theme } from "../theme.slint";
+import { Motion, Theme } from "../theme.slint";
 import { FocusRing, Icon, Heading } from "../widgets.slint";
 
 // How a line is drawn (refugium_view::wizard::Tone). Colour never carries
@@ -105,12 +105,21 @@ export component WizButton inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 10px;
-    background: !root.enabled ? transparent
-        : root.amber ? Theme.amber
-        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
-        : (touch.has-hover ? Theme.button-hover : transparent);
-    border-width: root.enabled && (root.primary || root.amber) ? 0px : 1px;
+    // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
+    // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
+    property <float> hovered: touch.has-hover && root.enabled ? 1 : 0;
+    property <float> pressed: touch.pressed && root.enabled ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    animate pressed { duration: touch.pressed && root.enabled ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
+    // `a.mix(b, f)` weighs `a` by f: each pair below reads "toward the first".
+    property <color> fill: root.amber ? Theme.amber-hover.mix(Theme.amber, root.hovered)
+        : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
+        : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
+    background: (root.amber ? Theme.amber-pressed : root.primary ? Theme.frost-pressed : Theme.button-pressed).mix(root.fill, root.pressed);
+    border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
+    // G3: one disabled look everywhere: the enabled look at half opacity.
+    opacity: root.enabled ? 1 : 0.5;
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: root.enabled;
@@ -130,6 +139,7 @@ export component WizButton inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -142,9 +152,8 @@ export component WizButton inherits Rectangle {
             vertical-alignment: center;
             font-family: Theme.body;
             font-size: Theme.body-size;
-            font-weight: root.enabled && (root.primary || root.amber) ? 600 : 500;
-            color: !root.enabled ? Theme.text-muted
-                : root.amber ? Theme.on-amber
+            font-weight: root.primary || root.amber ? 600 : 500;
+            color: root.amber ? Theme.on-amber
                 : root.primary ? Theme.on-frost : Theme.text;
             accessible-role: none;
         }
@@ -152,7 +161,7 @@ export component WizButton inherits Rectangle {
     if focus.has-focus: FocusRing {
         x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
         radius: 10px;
-        inner-ground: root.enabled && root.primary;
+        inner-ground: root.primary;
     }
 }
 
@@ -166,7 +175,10 @@ export component ModeTab inherits Rectangle {
     min-height: Theme.min-target;
     min-width: Theme.min-target;
     border-radius: 9px;
-    background: root.active ? Theme.frost : touch.has-hover ? Theme.button-hover : transparent;
+    // M2: hover 120 ms ease-out. Still fallback: instant.
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    background: root.active ? Theme.frost : Theme.button-hover.mix(Theme.button-hover.transparentize(1), root.hovered);
     accessible-role: tab;
     accessible-label: root.label;
     accessible-item-selectable: true;
@@ -188,6 +200,7 @@ export component ModeTab inherits Rectangle {
         }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
@@ -214,10 +227,13 @@ export component ModeTab inherits Rectangle {
 component Disc inherits Rectangle {
     in property <string> numeral;
     in property <WizStepState> state;
+    // R4: a done step (the stand-in's state, or the round rails' done status).
+    in property <bool> done: root.state == WizStepState.done;
     width: 36px;
     height: 36px;
     border-radius: 18px;
-    background: root.state == WizStepState.current ? Theme.frost : transparent;
+    background: root.state == WizStepState.current ? Theme.frost
+        : root.done ? Theme.surface-done : transparent;
     border-width: root.state == WizStepState.current ? 0px : 1px;
     border-color: root.state == WizStepState.locked ? Theme.control-edge : Theme.ice;
     accessible-role: none;
@@ -241,6 +257,7 @@ component RailBody inherits HorizontalLayout {
     Disc {
         numeral: root.item.numeral;
         state: root.item.state;
+        done: root.item.state == WizStepState.done || root.item.status == WizRailStatus.done;
         y: (parent.height - self.height) / 2;
     }
     Text {
@@ -248,7 +265,12 @@ component RailBody inherits HorizontalLayout {
         vertical-alignment: center;
         font-size: Theme.body-min;
         font-weight: root.item.state == WizStepState.current ? 600 : 400;
-        color: root.item.state == WizStepState.locked ? Theme.text-muted : Theme.text;
+        // R4: a done step's title is ice (Brian walk D8b, 2026-11-18: "the text next to
+        // the disc should change"); the current step keeps its weight and colour.
+        color: root.item.state == WizStepState.locked ? Theme.text-muted
+            : root.item.state != WizStepState.current
+                && (root.item.state == WizStepState.done || root.item.status == WizRailStatus.done) ? Theme.ice
+            : Theme.text;
         accessible-role: none;
     }
     if root.item.state == WizStepState.done || root.item.status == WizRailStatus.done: Icon {
@@ -282,8 +304,14 @@ export component RailStep inherits Rectangle {
     property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words + root.status-words;
     min-height: Theme.min-target;
     border-radius: 10px;
-    background: root.item.state == WizStepState.current ? Theme.nav-active
-        : root.item.visitable && touch.has-hover ? Theme.nav-hover : transparent;
+    // M14: the current step's ground eases in over 180 ms, strong ease-out, by a
+    // pointer press only (by a key: at once). `a.mix(b, f)` weighs `a` by f.
+    property <float> current: root.item.state == WizStepState.current ? 1 : 0;
+    animate current { duration: Motion.state-change; easing: Motion.strong; enabled: Motion.enabled && Motion.pointer-input; }
+    background: Theme.nav-active.mix(Theme.nav-hover.mix(Theme.nav-hover.transparentize(1), root.hovered), root.current);
+    // M2: hover 120 ms ease-out. Still fallback: instant.
+    property <float> hovered: root.item.visitable && touch.has-hover ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
     if root.item.visitable || root.item.state == WizStepState.current: Rectangle {
         accessible-role: tab;
         accessible-label: root.spoken;
@@ -316,6 +344,7 @@ export component RailStep inherits Rectangle {
         RailBody { item: root.item; }
     }
     touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         enabled: root.item.visitable;
         clicked => { root.picked(); }
         mouse-cursor: root.item.visitable ? pointer : default;
@@ -428,6 +457,11 @@ export component PresetCard inherits Rectangle {
     background: root.preset.selected ? Theme.panel-raised : Theme.panel;
     border-width: 1px;
     border-color: root.preset.selected ? Theme.ice : Theme.control-edge;
+    // R7: every selected card glows, 24 px, ice at 25 %.
+    drop-shadow-blur: root.preset.selected ? 24px : 0px;
+    drop-shadow-color: root.preset.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 0px;
     accessible-role: radio-button;
     accessible-label: root.preset.spoken;
     accessible-checkable: true;
@@ -447,6 +481,7 @@ export component PresetCard inherits Rectangle {
         }
     }
     TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
         clicked => { focus.focus(); root.picked(); }
         mouse-cursor: pointer;
     }

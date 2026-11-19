@@ -553,9 +553,10 @@ fn restore_plate_entries() {
     );
     let record = |n: usize| {
         format!(
-            "Entry {n} is a key record. Restore needs each seat's mk1 plate: mr's export and \
-             address take plates only. Your kit notes print, for each seat, a `kit mk1 plate for \
-             seat @<i>` line with the `mk encode` command that makes it offline."
+            "Entry {n} is a key record, not an mk1 plate: mr's export and address take mk1 \
+             plates only. Type the mk1 strings engraved on the same key plate in its place. \
+             Without that plate, your kit notes print, for each seat, a `kit mk1 plate for seat \
+             @<i>` line with the `mk encode` command that makes it offline."
         )
     };
     let not_plate = |n: usize| format!("Entry {n} is not an mk1 plate (it begins mk1).");
@@ -586,6 +587,13 @@ fn restore_seat_check_entries() {
         format!("--seat-check {SC0}"),
         format!("`{SC0}`"),
         format!("  `--seat-check   {SC0}`  "),
+        format!(
+            "set 2137a84b584e5429, seat @0's seat check: `--seat-check {SC0}` (give it to every \
+             `mr member`, `mr address`, `mr verify` and `mr export`; compare it with the seat \
+             holder's before the first deposit)"
+        ),
+        format!("`--seat-check {SC0}"),
+        format!("set 2137a84b584e5429, seat @0's seat check: `--seat-check {SC0}"),
     ] {
         let m = model("", &[], &[&typed]);
         assert_eq!(m.seat_check_refusal(0), None, "{typed:?}");
@@ -615,6 +623,42 @@ fn restore_seat_check_entries() {
         // Corrected: Continue enabled again.
         m.edit_seat_check(i, SC0);
         assert!(m.continue_enabled(4));
+    }
+}
+
+#[test]
+fn restore_seat_check_many() {
+    let line = |i: u8| {
+        format!(
+            "set 2137a84b584e5429, seat @{i}'s seat check: `--seat-check {SC0}` (give it to every \
+             `mr member`, `mr address`, `mr verify` and `mr export`; compare it with the seat \
+             holder's before the first deposit)"
+        )
+    };
+    let two = format!("{} {}", line(0), line(1));
+    let m = model("", &[], &[&two]);
+    assert_eq!(
+        m.seat_check_refusal(0),
+        Some(
+            "This entry holds more than one seat check: give one per entry, with Add another."
+                .to_owned()
+        )
+    );
+    assert!(!m.continue_enabled(4));
+    for mixed in [
+        format!("{SC1} {}", line(0)),
+        format!("{} --seat-check {SC1}", line(0)),
+        format!("--seat-check {SC0} --seat-check {SC1}"),
+    ] {
+        let m = model("", &[], &[&mixed]);
+        assert_eq!(
+            m.seat_check_refusal(0).as_deref(),
+            Some(
+                "This entry holds more than one seat check: give one per entry, with Add another."
+            ),
+            "{mixed:?}"
+        );
+        assert!(!m.continue_enabled(4), "{mixed:?}");
     }
 }
 

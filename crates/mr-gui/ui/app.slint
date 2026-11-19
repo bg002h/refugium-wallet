@@ -1,6 +1,6 @@
 // Everything Rust reaches. Each screen's bridge global is exported here once, so
 // the dashboard (U2) and create-wizard (U3) work never edit this file again.
-export { Theme } from "theme.slint";
+export { Motion, Theme } from "theme.slint";
 export { Route, ProfileItem, ShellBridge } from "bridge.slint";
 export { AppWindow } from "shell.slint";
 export { MessageWindow } from "message.slint";
@@ -8,7 +8,7 @@ export { DashboardBridge } from "dashboard/dashboard.slint";
 export { WizardBridge } from "wizard/create.slint";
 // Lane D23's shared parts (D23-1), and their own window for the parts' tests.
 export { FieldEdit, PanelLine, PanelView, RoundBridge } from "round/parts.slint";
-export { RoundPartsWindow, SelectableHarness } from "round/harness.slint";
+export { MotionHarness, RoundPartsWindow, SelectableHarness } from "round/harness.slint";
 // D23-2: the Node screen's bridge.
 export { NodeBridge } from "round/node.slint";
 // D23-3: the round's Create.
