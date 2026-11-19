@@ -70,13 +70,14 @@ pub fn capture(window: &MinimalSoftwareWindow, logical: (u32, u32), scale: f32) 
     slint::platform::update_timers_and_animations();
     let mut buf = vec![Rgb8Pixel::new(0, 0, 0); (w as usize) * (h as usize)];
     // A first draw starts every animation the screen has (a Slint animation
-    // starts at its first read); a second, a second later on this platform's
-    // clock, is the settled screen the golden shows.
+    // starts at its first read); a second, two seconds later on this platform's
+    // clock (past the start screen's 1350 ms arrival, M6), is the settled screen
+    // the golden shows.
     window.request_redraw();
     window.draw_if_needed(|r| {
         r.render(&mut buf, w as usize);
     });
-    CLOCK.with(|c| c.set(c.get() + std::time::Duration::from_secs(1)));
+    CLOCK.with(|c| c.set(c.get() + std::time::Duration::from_secs(2)));
     slint::platform::update_timers_and_animations();
     window.request_redraw();
     window.draw_if_needed(|r| {

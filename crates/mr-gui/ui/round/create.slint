@@ -3,7 +3,7 @@
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
 import { Motion, Theme } from "../theme.slint";
-import { ActionNotice, FocusRing, Heading, IceButton, Icon } from "../widgets.slint";
+import { ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, StepFade } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
@@ -621,14 +621,20 @@ export component TickBox inherits Rectangle {
             border-radius: 5px;
             border-width: 1px;
             border-color: Theme.control-edge;
-            background: root.checked ? Theme.ice : transparent;
-            if root.checked: Text {
-                text: "✓";
-                color: Theme.on-frost;
-                font-size: 14px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
+            // M12: the ground eases over 120 ms and the mark arrives over 120 ms, by a
+            // pointer press only (by a key: at once).
+            background: root.checked ? Theme.ice : Theme.ice.transparentize(1);
+            animate background { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled && Motion.pointer-input; }
+            if root.checked: ArriveIn {
+                length: Motion.hover;
+                Text {
+                    text: "✓";
+                    color: Theme.on-frost;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
             }
         }
         Text {
@@ -672,9 +678,9 @@ export component ShapeCard inherits Rectangle {
     background: root.card.selected ? Theme.panel-raised : Theme.panel;
     border-width: 1px;
     border-color: root.card.selected ? Theme.ice : Theme.control-edge;
-    // `ice` at 22 % (0x38 of 0xFF), no offset, 28 px blur.
-    drop-shadow-blur: root.card.selected ? 28px : 0px;
-    drop-shadow-color: root.card.selected ? #7CC4FF38 : #7CC4FF00;
+    // R7: `ice` at 25 % (`glow-selected`), no offset, 24 px blur.
+    drop-shadow-blur: root.card.selected ? 24px : 0px;
+    drop-shadow-color: root.card.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
     // M10: a pick moves ground, border and glow over 180 ms, strong ease-out.
     // Still fallback, and a pick by a key: instant.
     animate background, border-color, drop-shadow-blur, drop-shadow-color {
@@ -891,9 +897,12 @@ component Step1 inherits VerticalLayout {
             open: CreateBridge.step1-details-open;
             toggled => { CreateBridge.toggle-details("step1"); }
         }
-        if CreateBridge.step1-details-open: VerticalLayout {
-            spacing: 8px;
-            for l in CreateBridge.step1-details: Muted { text: l; }
+        if CreateBridge.step1-details-open: ArriveIn {
+            length: Motion.reveal;
+            VerticalLayout {
+                spacing: 8px;
+                for l in CreateBridge.step1-details: Muted { text: l; }
+            }
         }
     }
 }
@@ -1805,7 +1814,7 @@ component Step3 inherits VerticalLayout {
                 open: CreateBridge.step3-details-open;
                 toggled => { CreateBridge.toggle-details("step3"); }
             }
-            if CreateBridge.step3-details-open: MrPanel { view: CreateBridge.path-panel; }
+            if CreateBridge.step3-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.path-panel; } }
         }
         if !NodeBridge.synced: NodeOpener { }
         OtherCards { }
@@ -1947,11 +1956,15 @@ component MintedSection inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
         alignment: start;
-        VerticalLayout {
+        // M11: the icon, then the title 60 ms later, 500 ms each, by a pointer press.
+        ArriveIn {
             alignment: center;
             Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
         }
-        SectionTitle { text: "Refugium minted"; }
+        ArriveIn {
+            delay: 60ms;
+            SectionTitle { text: "Refugium minted"; }
+        }
     }
     create-set-line := SelectableText {
         text: CreateBridge.set-line;
@@ -2031,10 +2044,13 @@ component MintedSection inherits VerticalLayout {
         open: CreateBridge.minted-details-open;
         toggled => { CreateBridge.toggle-details("minted"); }
     }
-    if CreateBridge.minted-details-open: VerticalLayout {
-        spacing: 10px;
-        MrPanel { view: CreateBridge.minted-panel; }
-        for l in CreateBridge.placeholder-legend: Muted { text: l; }
+    if CreateBridge.minted-details-open: ArriveIn {
+        length: Motion.reveal;
+        VerticalLayout {
+            spacing: 10px;
+            MrPanel { view: CreateBridge.minted-panel; }
+            for l in CreateBridge.placeholder-legend: Muted { text: l; }
+        }
     }
 }
 
@@ -2083,7 +2099,7 @@ component Step4 inherits VerticalLayout {
                 open: CreateBridge.result-details-open;
                 toggled => { CreateBridge.toggle-details("result"); }
             }
-            if CreateBridge.result-details-open: MrPanel { view: CreateBridge.shown-panel; }
+            if CreateBridge.result-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.shown-panel; } }
         }
         // A re-Mint refused below a kept card [D24-E2]: its own lead,
         // failure lines, reason and "Show details" (R-5).
@@ -2103,7 +2119,7 @@ component Step4 inherits VerticalLayout {
                 open: CreateBridge.refused-details-open;
                 toggled => { CreateBridge.toggle-details("refused"); }
             }
-            if CreateBridge.refused-details-open: MrPanel { view: CreateBridge.refused-panel; }
+            if CreateBridge.refused-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.refused-panel; } }
         }
     }
 }
@@ -2259,7 +2275,7 @@ component KitCardView inherits Rectangle {
             color: Theme.text;
             font-size: Theme.body-size;
         }
-        if !root.kit.plain && root.kit.notes-open: create-kit-notes := SelectableText { text: root.kit.notes; }
+        if !root.kit.plain && root.kit.notes-open: ArriveIn { length: Motion.reveal; create-kit-notes := SelectableText { text: root.kit.notes; } }
         // A kit that does not read so: its lines, verbatim, one block.
         if root.kit.plain: create-plain-kit := SelectableText { text: root.kit.notes; }
         if root.kit.plain && root.kit.can-save: HorizontalLayout {
@@ -2337,14 +2353,14 @@ component Step5 inherits VerticalLayout {
             hide-label: "Hide the closing checklist";
             toggled => { CreateBridge.toggle-details("checklist"); }
         }
-        if CreateBridge.checklist-open && CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+        if CreateBridge.checklist-open && CreateBridge.checklist-text != "": ArriveIn { length: Motion.reveal; create-checklist := SelectableText { text: CreateBridge.checklist-text; } }
         if CreateBridge.has-other-lines: DetailsButton {
             open: CreateBridge.other-lines-open;
             show-label: "Show mr's other plate lines";
             hide-label: "Hide mr's other plate lines";
             toggled => { CreateBridge.toggle-details("other"); }
         }
-        if CreateBridge.has-other-lines && CreateBridge.other-lines-open: create-other-lines := SelectableText { text: CreateBridge.other-lines-text; }
+        if CreateBridge.has-other-lines && CreateBridge.other-lines-open: ArriveIn { length: Motion.reveal; create-other-lines := SelectableText { text: CreateBridge.other-lines-text; } }
         Muted { text: CreateBridge.end-note; }
         if CreateBridge.closing-line != "": Text {
             text: CreateBridge.closing-line;
@@ -2558,7 +2574,8 @@ export component CreateScreen inherits Rectangle {
                         alignment: start;
                         if root.narrow: CreateRail { }
                         if root.narrow: Rectangle { height: 1px; background: Theme.line; }
-                        steps := VerticalLayout {
+                        steps := StepFade {
+                            key: root.step;
                             padding: root.narrow ? 20px : 32px;
                             alignment: start;
                             if CreateBridge.step == 1: Step1 { }

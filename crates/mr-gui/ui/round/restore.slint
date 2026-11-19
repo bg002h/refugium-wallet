@@ -4,7 +4,7 @@
 // these components show it and forward the holder's actions. Step 1 is the
 // Node screen itself (§12.1's step table: "§4.2.1").
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { ActionNotice, FadeInText, Heading, IceButton, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
@@ -316,7 +316,8 @@ component Step6 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
-        if RestoreBridge.s6-state-name != "": Text {
+        // M15: the state name arrives over 220 ms, by a pointer press only.
+        if RestoreBridge.s6-state-name != "": FadeInText {
             text: RestoreBridge.s6-state-name;
             font-size: Theme.body-size;
             font-weight: 600;
@@ -449,7 +450,8 @@ export component RestoreScreen inherits Rectangle {
                 alignment: start;
                 if root.narrow: RestoreRail { }
                 if root.narrow: Rectangle { height: 1px; background: Theme.line; }
-                steps := VerticalLayout {
+                steps := StepFade {
+                    key: root.step;
                     padding: root.narrow ? 20px : 32px;
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {

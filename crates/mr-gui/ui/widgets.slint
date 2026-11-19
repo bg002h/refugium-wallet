@@ -29,14 +29,16 @@ export component FocusRing inherits Rectangle {
 export component Kicker inherits Text {
     font-family: Theme.body;
     font-size: Theme.tag-min;
-    letter-spacing: 2px;
-    color: Theme.text-muted;
+    // R18: 0.18 em, the caption colour (as StepKicker).
+    letter-spacing: 2.16px;
+    color: Theme.caption;
 }
 
 export component Heading inherits Text {
     font-family: Theme.display;
     font-weight: 600;
-    letter-spacing: 0.8px;
+    // R17: 0.04 em at any size.
+    letter-spacing: self.font-size * 0.04;
     color: Theme.text;
 }
 
@@ -95,10 +97,21 @@ export component ActionNotice inherits Rectangle {
 
 export component Dot inherits Rectangle {
     in property <color> tone: Theme.ice;
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
-    background: tone;
+    // G13: an X, not a disc, when the holder must act (Brian walk D3b, 2026-11-18:
+    // to a colour-blind holder the amber disc reads as success; UI §5.1: colour
+    // never carries meaning alone).
+    in property <bool> cross: false;
+    width: root.cross ? 10px : 8px;
+    height: root.cross ? 10px : 8px;
+    border-radius: root.cross ? 0px : 4px;
+    background: root.cross ? transparent : root.tone;
+    if root.cross: Icon {
+        d: "M5 5 L19 19 M19 5 L5 19";
+        stroke: root.tone;
+        stroke-width: 2px;
+        width: 10px;
+        height: 10px;
+    }
 }
 
 // A Dot that pulses while work runs (M3, M5): opacity 1 to 0.45 and back, 900 ms
@@ -130,10 +143,10 @@ export component FadeInText inherits Text {
     init => { if (root.shown < 1) { root.shown = 1; } }
 }
 
-// One step of the start screen's entrance (M6): opacity 0 to 1 over 500 ms, strong
-// ease-out, starting `step` x 100 ms after the first. `play` is false only on the
-// first show since launch (the StartScreen decides it in its own init, which runs
-// before its children's). A step reads its start, then goes.
+// One step of the start screen's entrance (M6): opacity 0 to 1 over 750 ms, strong
+// ease-out, starting `step` x 150 ms after the first. `play` is true on launch and on
+// a show a pointer press brought (the StartScreen decides it in its own init, which
+// runs before its children's). A step reads its start, then goes.
 // Opacity only, no transform. Still fallback: shown whole.
 export component EntranceStep inherits VerticalLayout {
     in property <int> step;
@@ -141,9 +154,42 @@ export component EntranceStep inherits VerticalLayout {
     property <bool> go: false;
     property <float> shown: (root.play && Motion.enabled && !root.go) ? 0 : 1;
     opacity: root.shown;
-    animate shown { duration: Motion.entrance; delay: root.step * Motion.stagger; easing: Motion.strong; enabled: Motion.enabled; }
+    animate shown { duration: Motion.arrival; delay: root.step * Motion.stagger; easing: Motion.strong; enabled: Motion.enabled; }
     // Slint animates from the value last read: decide, read the start, then go.
     init => { let _start = root.opacity; root.go = true; }
+}
+
+// A part that arrives (M8, M11, M12): opacity 0 to 1 over `length`, strong ease-out,
+// `delay` after it shows, by a pointer press only (a key anywhere shows it whole,
+// Brian 2026-11-17). Opacity only. Still fallback: shown whole.
+export component ArriveIn inherits VerticalLayout {
+    in property <duration> delay: 0ms;
+    in property <duration> length: Motion.entrance;
+    property <bool> go: false;
+    property <float> shown: (Motion.enabled && Motion.pointer-input && !root.go) ? 0 : 1;
+    opacity: root.shown;
+    animate shown { duration: root.length; delay: root.delay; easing: Motion.strong; enabled: Motion.enabled; }
+    // Slint animates from the value last read: decide, read the start, then go.
+    init => { let _start = root.opacity; root.go = true; }
+}
+
+// A step page that changes (M14): when `key` changes by a pointer press, the page
+// is at opacity 0 and fades in over 220 ms, strong ease-out; by a key, at once.
+export component StepFade inherits VerticalLayout {
+    in property <int> key;
+    property <bool> arm: false;
+    property <float> shown: 1;
+    opacity: root.shown;
+    animate shown { duration: Motion.enter; easing: Motion.strong; enabled: root.arm; }
+    changed key => {
+        if (Motion.enabled && Motion.pointer-input) {
+            root.arm = false;
+            root.shown = 0;
+            let _start = root.opacity;
+            root.arm = true;
+            root.shown = 1;
+        }
+    }
 }
 
 // A real button: role, label, default action, keyboard focus and focus ring.
@@ -169,10 +215,12 @@ export component IceButton inherits Rectangle {
     border-radius: 10px;
     // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
     // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
-    property <float> hovered: touch.has-hover ? 1 : 0;
-    property <float> pressed: touch.pressed ? 1 : 0;
+    // G4: the TouchArea stays on while disabled (Slint sets no cursor on a
+    // disabled one), so no hover or pressed shade without `enabled`.
+    property <float> hovered: touch.has-hover && root.enabled ? 1 : 0;
+    property <float> pressed: touch.pressed && root.enabled ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
-    animate pressed { duration: touch.pressed ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
+    animate pressed { duration: touch.pressed && root.enabled ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
     // `a.mix(b, f)` weighs `a` by f: each pair below reads "toward the first".
     property <color> fill: root.amber ? Theme.amber-hover.mix(Theme.amber, root.hovered)
         : root.primary ? Theme.frost-hover.mix(Theme.frost, root.hovered)
@@ -202,9 +250,8 @@ export component IceButton inherits Rectangle {
     }
     touch := TouchArea {
         pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
-        enabled: root.enabled;
-        clicked => { focus.focus(); root.clicked(); }
-        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
         padding-left: root.icon-only ? 13px : 18px;
@@ -348,14 +395,30 @@ export component InputOrigin inherits FocusScope {
 // The background used by every screen: deep night blue with an icy glow.
 export component IceGround inherits Rectangle {
     in property <length> glow-x: 0.7 * self.width;
+    // M7: the glow arrives with the start screen's entrance (M6): opacity 0 to 1
+    // over 750 ms, strong ease-out, each time `replay()` runs (the shell runs it when
+    // the StartScreen's arrival plays); whole otherwise.
+    property <bool> glow-go: true;
+    property <bool> glow-still: false;
+    property <float> glow-shown: (Motion.enabled && !root.glow-go) ? 0 : 1;
+    animate glow-shown { duration: Motion.arrival; easing: Motion.strong; enabled: Motion.enabled && !root.glow-still; }
+    // Jump to 0 with the animation off, read it, then animate to 1.
+    public function replay() {
+        root.glow-still = true;
+        root.glow-go = false;
+        let _start = root.glow-shown;
+        root.glow-still = false;
+        root.glow-go = true;
+    }
     background: Theme.ground;
     clip: true;
     Rectangle {
+        opacity: root.glow-shown;
         x: root.glow-x - 700px;
         y: -520px;
         width: 1400px;
         height: 1000px;
-        background: @radial-gradient(circle, Theme.glow 0%, Theme.glow-mid 30%, Theme.ground 70%);
+        background: @radial-gradient(circle, Theme.glow 0%, Theme.ground 60%);
     }
     InputOrigin {
         @children

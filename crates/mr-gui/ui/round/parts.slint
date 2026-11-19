@@ -292,8 +292,11 @@ export component Pill inherits Rectangle {
     // M2: hover 120 ms ease-out. Still fallback: instant.
     property <float> hovered: touch.has-hover && root.enabled ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
-    background: root.chosen ? Theme.frost
-        : Theme.button-hover.mix(root.framed ? Theme.panel : Theme.button-hover.transparentize(1), root.hovered);
+    // M13: the chosen ground eases over 120 ms, by a pointer press only (by a key:
+    // at once). `a.mix(b, f)` weighs `a` by f.
+    property <float> pick: root.chosen ? 1 : 0;
+    animate pick { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled && Motion.pointer-input; }
+    background: Theme.frost.mix(Theme.button-hover.mix(root.framed ? Theme.panel : Theme.button-hover.transparentize(1), root.hovered), root.pick);
     border-width: root.framed && !root.chosen ? 1px : 0px;
     border-color: Theme.control-edge;
     accessible-role: tab;

@@ -289,7 +289,7 @@ component OriginGlyph inherits Rectangle {
 }
 
 // One epoch column (UI §5.3, §7 D-3): one of N, so selection semantics.
-component EpochColumn inherits Rectangle {
+export component EpochColumn inherits Rectangle {
     in property <EpochItem> epoch;
     in property <bool> selected;
     callback picked;
@@ -301,6 +301,11 @@ component EpochColumn inherits Rectangle {
     background: root.selected ? Theme.panel-raised : Theme.card;
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.line-soft;
+    // R7: every selected card glows, 24 px, ice at 25 %.
+    drop-shadow-blur: root.selected ? 24px : 0px;
+    drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 0px;
     accessible-role: list-item;
     accessible-label: root.epoch.a11y;
     accessible-item-selectable: true;
@@ -366,7 +371,7 @@ component EpochColumn inherits Rectangle {
                 border-top-right-radius: 6px;
                 clip: true;
                 background: root.amber ? @linear-gradient(180deg, Theme.amber-pale 0%, Theme.amber 100%)
-                    : root.epoch.tag == EpochTag.funded ? @linear-gradient(180deg, Theme.ice-light 0%, Theme.ice-deep 100%)
+                    : root.epoch.tag == EpochTag.funded ? @linear-gradient(180deg, Theme.frost 0%, Theme.ice-deep 100%)
                     : Theme.empty-bar;
                 // UI §5.1: on bars, amber states other than Open are hatched.
                 if root.epoch.hatched: Path {

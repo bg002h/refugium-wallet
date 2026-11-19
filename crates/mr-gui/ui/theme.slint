@@ -45,7 +45,6 @@ export global Theme {
     out property <color> network-ground: #0E3A31;
 
     // --- Decorative shades from the approved mockup (the Slint spike) ---
-    out property <color> glow-mid: #0B1F3C;
     out property <color> panel-deep: #081121;
     out property <color> card: #0D1A30;
     out property <color> nav-active: #102442;
@@ -63,6 +62,11 @@ export global Theme {
     out property <color> amber-ground: #1E1608;
     out property <color> amber-line: #6B4A1A;
     out property <color> on-amber: #2A1A04;
+    // R4: the done step's disc. R7: the glow of a selected card (ice at 25 %).
+    out property <color> surface-done: #16335A;
+    out property <color> glow-selected: #7CC4FF40;
+    // R11: the modal scrim, ground at 88 %.
+    out property <color> scrim: #050B17E0;
 
     // --- UI §5.2 type ---
     // Display headings and every epoch numeral (no lowercase: small caps by design).
@@ -114,9 +118,16 @@ export global Motion {
     // it, `InputOrigin`; a pointer press on a control sets it), so a change it causes
     // animates; every change a key causes is at once (Brian 2026-11-17).
     in-out property <bool> pointer-input: false;
-    // M6: the start screen has been shown once since launch; later shows are still.
+    // M6: the start screen has been shown once since launch; a later show plays the
+    // arrival only when a pointer press brought it (Brian walk D7b/D7c, 2026-11-18).
     in-out property <bool> start-shown: false;
-    // M6: the gap between the five entrance steps' starts, and each step's length.
-    out property <duration> stagger: 100ms;
+    // M6, M7: the start screen's arrival, 50 % longer than first built (Brian walk D7b,
+    // 2026-11-18): each of the five steps 750 ms, their starts 150 ms apart (1350 ms in
+    // all); the page glow 750 ms.
+    out property <duration> stagger: 150ms;
+    out property <duration> arrival: 750ms;
+    // M11 and other arrivals.
     out property <duration> entrance: 500ms;
+    // M8: a "Show details" reveal, 380 ms (Brian walk D5a, 2026-11-18).
+    out property <duration> reveal: 380ms;
 }
