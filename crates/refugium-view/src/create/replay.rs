@@ -75,6 +75,8 @@ impl MintReplay {
 pub struct ReplayCall {
     pub(crate) inputs: Inputs,
     pub(crate) tip: Tip,
+    /// W2-11: the item had root 1's label plate added: its run's inputs and tip.
+    pub(crate) label: Option<(Inputs, Tip)>,
 }
 
 /// The replay call, ended, for [`CreateModel::replayed`].
@@ -84,12 +86,15 @@ pub struct ReplayDone {
     pub(crate) result: Option<Called>,
     pub(crate) consents: [bool; 5],
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
+    /// W2-11: the label plate's run, when the item had it added (`None` too when it was
+    /// not made).
+    pub(crate) label: Option<Called>,
 }
 
 /// Run the replay call (on a `STACK_BYTES` thread): `api::create` at the stored tip, the
 /// request the Mint built, and no Core call.
 pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
-    let ReplayCall { inputs, tip } = c;
+    let ReplayCall { inputs, tip, label } = c;
     let consents = inputs.consents;
     let creator_letters = inputs.creator_letters;
     let result = if inputs.secondary_date_refusal(tip).is_some() {
@@ -102,10 +107,12 @@ pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
             Some(run::call(api, req, Some(tip)))
         }
     };
+    let label = label.and_then(|(i, t)| run::label_call(&i, t, api).ok());
     ReplayDone {
         result,
         consents,
         creator_letters,
+        label,
     }
 }
 
@@ -138,9 +145,16 @@ impl CreateModel {
             return None;
         }
         m.consents = replay.consents;
+        m.fill_keys_from_read();
+        let label = if m.sitting.label {
+            m.label_inputs()
+        } else {
+            None
+        };
         Some(ReplayCall {
             inputs: m.inputs(),
             tip: replay.tip,
+            label,
         })
     }
 
@@ -163,12 +177,21 @@ impl CreateModel {
             return None;
         }
         m.consents = replay.consents;
+        m.fill_keys_from_read();
         let called = done.result?;
         let card = called.card.as_ref().filter(|_| called.code == 0)?;
         if card.strings.join("\n") != card_text || card.digest != digest {
             return None;
         }
+        // W2-11: whether the item had its label plate added (the Mint's result resets it).
+        let label = m.sitting.label;
         m.take_result(called, done.consents, done.creator_letters, replay.now);
+        if label {
+            // W2-11: the label plate was added; its run again, or the offer again.
+            if let Some(l) = done.label {
+                let _ = m.take_label(l);
+            }
+        }
         if m.save_text().as_deref() != Some(kit_notes) {
             return None;
         }

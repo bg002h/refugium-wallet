@@ -40,10 +40,10 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
-# Pinned by git rev to mnemonic-refugium master 3815bb4e (PR 179).
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "3815bb4e16cdbb6e662752ce10f711004bf3d417", default-features = false }
+# Pinned by git rev to mnemonic-refugium master f2ec1a65 (the merge of mr#193, W1 phases 1-3).
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "f2ec1a65e212bb233834464d34a681cef3f51cbb", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (3815bb4e): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (f2ec1a65, master): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop

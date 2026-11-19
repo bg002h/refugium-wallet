@@ -140,10 +140,13 @@ pub fn join_titles(people: &People, plane: &Plane, ids: &[SeedId]) -> String {
 }
 
 /// The letters of the seeds: kept while a seed lasts; a seed with none takes
-/// the first letter, from A, that no other seed has (S4-7 "Letter defaults").
+/// the first letter, from B, that no other seed has (S4-7 "Letter defaults" read
+/// with E-W2-7: A is a root's letter).
 #[derive(Clone, Debug, Default)]
 pub struct Letters {
     pub(in crate::create) held: Vec<(SeedId, char)>,
+    /// Seeds that lost their letter to a brought seed's (§W2-7): none until their holder picks one.
+    pub(in crate::create) lost: Vec<SeedId>,
 }
 
 impl Letters {
@@ -156,15 +159,34 @@ impl Letters {
             .filter_map(|(s, l)| carry(&old, now, *s).map(|n| (n, *l)))
             .collect();
         for s in now {
-            if self.held.iter().any(|(h, _)| h == s) {
+            if self.held.iter().any(|(h, _)| h == s) || self.lost.contains(s) {
                 continue;
             }
+            // W2-2 item 4 (E-W2-7): the first free letter from B; A is a root's,
+            // so it comes last, when B to P are all taken (a 16th seed).
             if let Some(l) = LETTERS
                 .into_iter()
+                .skip(1)
+                .chain(std::iter::once('A'))
                 .find(|l| !self.held.iter().any(|(_, x)| x == l))
             {
                 self.held.push((*s, l));
             }
+        }
+    }
+
+    /// Give `s` the letter `l`, whoever had it (a brought seed's read letter, §W2-7).
+    pub(in crate::create) fn force(&mut self, s: SeedId, l: char) {
+        self.lost.retain(|x| *x != s);
+        self.held.retain(|(h, _)| *h != s);
+        self.held.push((s, l));
+    }
+
+    /// `s` loses its letter and takes none until its holder picks one (§W2-7).
+    pub(in crate::create) fn lose(&mut self, s: SeedId) {
+        self.held.retain(|(h, _)| *h != s);
+        if !self.lost.contains(&s) {
+            self.lost.push(s);
         }
     }
 
@@ -187,9 +209,96 @@ impl Letters {
         if !LETTERS.contains(&l) || self.other_with(s, l).is_some() {
             return false;
         }
+        if self.lost.contains(&s) {
+            self.lost.retain(|x| *x != s);
+            self.held.push((s, l));
+            return true;
+        }
         match self.held.iter_mut().find(|(h, _)| *h == s) {
             Some((_, x)) if *x != l => {
                 *x = l;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+/// How a seed is made (W2-2 item 2): the four radio choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Make {
+    /// Drawn in the sitting (`make draws`).
+    Draws,
+    /// Grown from root 1 (`make grown root 1`).
+    Grown,
+    /// Brought: its holder types an existing seed in the sitting (`make existing`).
+    Existing,
+    /// Made elsewhere: its holder brings its key record (a record seed).
+    Record,
+}
+
+impl Make {
+    /// The radio choices in their fixed order (W2-S-01, -02, -03, -00).
+    pub const RADIOS: [Make; 4] = [Make::Draws, Make::Grown, Make::Existing, Make::Record];
+
+    /// The radio's label (W2-S-01, -02, -03, -00).
+    pub fn label(self) -> &'static str {
+        use crate::create::texts as t;
+        match self {
+            Make::Draws => t::W2_S_01,
+            Make::Grown => t::W2_S_02,
+            Make::Existing => t::W2_S_03,
+            Make::Record => t::W2_S_00,
+        }
+    }
+
+    /// Whether a seed made this way is a sitting seed (every choice but the record route).
+    pub fn is_sitting(self) -> bool {
+        self != Make::Record
+    }
+
+    /// A new seed's choice (W2-2 item 2, STOP-3): the Creator's seed, the emergency
+    /// key and an Heir seed start grown; a Co-signer seed starts drawn.
+    pub fn default_for(kind: SeedKind) -> Make {
+        match kind {
+            SeedKind::Cosigner => Make::Draws,
+            SeedKind::Creator | SeedKind::Emergency | SeedKind::Heir => Make::Grown,
+        }
+    }
+}
+
+/// Each seed's choice, kept while the seed lasts (S5-3's Identity).
+#[derive(Clone, Debug, Default)]
+pub struct Makes {
+    held: Vec<(SeedId, Make)>,
+}
+
+impl Makes {
+    /// Drop the choices of seeds that went; give each new seed its default.
+    pub fn sync(&mut self, now: &[SeedId]) {
+        let old: Vec<SeedId> = self.held.iter().map(|(s, _)| *s).collect();
+        self.held = self
+            .held
+            .iter()
+            .filter_map(|(s, m)| carry(&old, now, *s).map(|n| (n, *m)))
+            .collect();
+        for s in now {
+            if !self.held.iter().any(|(h, _)| h == s) {
+                self.held.push((*s, Make::default_for(s.kind)));
+            }
+        }
+    }
+
+    /// A seed's choice.
+    pub fn get(&self, s: SeedId) -> Option<Make> {
+        self.held.iter().find(|(h, _)| *h == s).map(|(_, m)| *m)
+    }
+
+    /// Set `s`'s choice; whether it changed.
+    pub fn set(&mut self, s: SeedId, m: Make) -> bool {
+        match self.held.iter_mut().find(|(h, _)| *h == s) {
+            Some((_, x)) if *x != m => {
+                *x = m;
                 true
             }
             _ => false,

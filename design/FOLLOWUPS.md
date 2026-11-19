@@ -6877,7 +6877,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-01-pin
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A2: pinned to mr rev 1131b2792 of build/w1-sitting by Brian's speed-up ruling 2, 2026-11-18; the repin to mr master is w2-repin-mr-master)
 - Owning phase: W2 build (pin, after phase D)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 1; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: rw's mr-codec rev (K1) moves to the mr master commit holding `mr_codec::sitting::{plan, closing}` and `verify_code`, with `Cargo.lock`; the miniscript patch stays equal to mr's. Closed by its GREEN commit.
@@ -6909,7 +6909,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-05-step4-page
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A1: step 4's page model and screen, W2-1 to W2-4; errata E-W2-2, -3, -4 and -7 applied)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 5; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: step 4's page (§W2-1 to §W2-4), the seed model's `make` and the letter rules; rows `w2_page_*`, `w2_make_defaults`, `w2_cosigner_grown_warns`, `w2_grown_letter_a_disabled`, `w2_letter_defaults_from_b`, `w2_brought_no_pills`, `w2_root_section`, `w2_no_root_when_none_grown`, `w2_plate_count`. Closed by its GREEN commit.
@@ -6917,7 +6917,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-06-i1-export
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A3: I1 export, the sitting section's texts and buttons; the Slint wiring and the OS folder picker wait on the report's Q2)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 6; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: I1 export (§W2-5); rows `w2_plan_bytes`, `w2_plan_person_tokens`, `w2_export_refusals`. Closed by its GREEN commit.
@@ -6925,7 +6925,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-07-spawn
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A4: spawn and command texts; closed here, in the A5 GREEN commit, by oversight at A4; the holder test of W1 17 is not a row of this build)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 7; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: the spawn (§W2-6) in mr-gui, the model holding the command text; rows `w2_spawn_argv`, `w2_spawn_holds`, `w2_spawn_early_exit`, `w2_spawn_fallback`, `w2_not_linux_text`. Closed by its GREEN commit.
@@ -6933,15 +6933,23 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-08-i2-read
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A5: reading the hand-back, seat keys, brought letters, the clash notice)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 8; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: I2 read (§W2-7, §W2-8); rows `w2_handback_*`, `w2_brought_letter_read`, `w2_networked_warns`. Closed by its GREEN commit.
 
+## w2-build-20-brought-letter
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: closed (GREEN A9a: the question, answers, moves, refusals, W2-S-08..16, the draft's `known`, hidden after a read)
+- Owning phase: W2 build (phase A, step A9a)
+- Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 20; coordinator memory brought-seed-letter-table (Brian 2026-11-18); coordinator agent-reports/architect-w2-letter-table.md
+- Owed: the brought seed's letter question (§W2-2 item 4), the draft's `known` (§W2-15), the question hidden after a read (§W2-7); rows `w2_brought_letter_table`, `w2_brought_letter_moves`, `w2_brought_letter_refused`, `w2p_brought_answer_lasts`, `w2p_brought_moves_onto_a`, and the A9a extensions of `w2_draft_schema2`, `w2_texts_unique`, `w2_brought_letter_read`. Closed by its GREEN commit.
+
 ## w2-build-09-mint
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A6: Mint's gate and request, stale rule, root_record file)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 9; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: Mint (§W2-9); rows `w2_stale_on_change`, `w2_mint_request`, `w2_mint_real`, `w2_mint_records_only`. Closed by its GREEN commit.
@@ -6949,7 +6957,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-10-verified-no-label
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A7: plate warnings, verify code, holder's word, Check this plate; GREEN A9: Receive's W2-V-07 warnings and the root label plate; Receive's W2-C-01 and W2-C-06 are B3's)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 10; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: `verified no` (§W2-10), rows `w2_verified_no_warning`, `w2_verify_code`, `w2_holder_word`, `w2_check_plate_spawns`, `w2_receive_warns`; label (§W2-11), row `w2_label_offer`. Closed by its GREEN commit.
@@ -6957,7 +6965,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-11-draft-texts-tests
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A8: draft schema 2, the phase D and A texts check; two tests off the first list, slp1_draft_every_word_loads and w2p_draft_load_makes, added by rulings Q1, Q2)
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 11; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: the draft schema 2 (§W2-15, E-W2-5), row `w2_draft_schema2`, every schema-2 draft carrying `sitting` and phase A writing no `hot` (plan STOP-P5 (a), STOP-P1 (b)); texts module, row `w2_texts_unique`; the tests of §W2-26, with the four `save_file.rs` tests of the plan's CHANGE A8 line. Closed by its GREEN commit.
@@ -6997,7 +7005,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-15-trace-file
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A10: the TRACE file is complete (every spec row, the wiring rows listed))
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 15; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: `design/TRACE_w2_mr_gui_sitting.md` with §W2-21's rows (the build's index of its rows). Closed by its GREEN commit.
@@ -7101,7 +7109,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-plate-title-fill
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: owed-to-build (A texts closed by GREEN A8; the hot case at B4)
 - Owning phase: W2 build (phase A texts, hot case phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-10 and §W2-21 rows w2_verified_no_warning, w2_hot_mint_real; design/agent-reports/review-w2-spec-r3.md I-3; design/agent-reports/architect-w2-r3.md Point 2
 - Owed: RED row w2_verified_no_warning's new hot case. Closed by its GREEN commit.
@@ -7386,6 +7394,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: Brian 2026-11-18 on M9 (refugium-coordinator `coordinator/agent-reports/architect-design-rules-open-points.md`, TOP 5 Q4): "Not now. But file a followup to animate and flash highlight if number changed and flash highlight if number not changed".
 - Owed: after Refresh, animate and flash-highlight each balance whose number changed, and also flash a highlight when the number did not change (so the holder sees Refresh ran). Exact durations, colours and the changed/unchanged distinction are decided in the wallet-screen spec; keyboard-triggered Refresh is instant per the 11-17 ruling unless that spec rules otherwise.
 
+## w2-repin-mr-master
+
+- Tier: W2 build (mr-gui side of the sitting)
+- Status: closed (GREEN A10: mr-codec pinned to mr master f2ec1a65 (the merge of mr#193), Cargo.toml comments fixed, codec-check green)
+- Owning phase: W2 phase A (before A10's PR merges)
+- Source: Brian's go 2026-11-18 (speed-up ruling 2); coordinator agent-reports/recon-w2-stack-on-w1.md
+- Owed: repin mr-codec from mr rev 1131b2792 (build/w1-sitting, mr#193 unmerged) to mr#193's merge commit on mr master (40-hex rev), fix the two Cargo.toml comments (the pin comment and the miniscript patch comment), rerun `scripts/codec-check.sh`, `plan-w2-gate.sh`, the suites and G-13.
+
 ## mrgui-w3d-balance-to-grid
 
 - Tier: Minor
@@ -7557,6 +7573,175 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed:
   - `set_seed_make` returns false (STOP-Q1 ruling: refuse) and no text says why; for a 16th seed on A there is no free
     B-P letter to move to either. Reach needs 16 seeds, so Minor. Needs a product wording (WORDING_REVIEW) before a fix.
+
+## w2-a-s1-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, M-1)
+- Owed:
+  - M-1 (builder wiring bba7004): `crates/mr-gui/src/create_round/sitting.rs:440` starts the anchor call only after a read; §W2-9 says a change at steps 1 to 3 that drops the path result starts it too, and a reloaded draft's window (load_sitting's `refresh_handback`) has none either. With a node not Synced the sitting seats' key fields stay empty and neither "current" nor W2-HB-06 is decided until the node syncs and step 3's call ends the window. Likelihood: fails closed (Mint needs Synced, mod.rs:3898); no printed command; two unusual conditions (node not Synced; a step 1-3 change after a read, or a reload with a kept hand-back). Fix: call `sitting::start_anchor_call(app, c)` wherever a change can drop the path result (the redraw after a step 1-3 edit) and after a draft open.
+
+## w2-a-s1-n1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-1)
+- Owed:
+  - N-1 (merge 8344967): the commit and merge-w2-main.md say W2's duplicate `accepted` handler was dropped; the line removed is main's (after `edited`), W2's (before `edited`, parts.slint:443) stays. Same text, no behaviour change.
+
+## w2-a-s1-n2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-2)
+- Owed:
+  - N-2 (A10 b79852f era, sitting.rs:1153 `fill_keys`): take `handback::parse`'s `Record`s, not the raw `record @` lines (one parser; equal today).
+
+## w2-a-s1-n3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-3)
+- Owed:
+  - N-3 (PR #137 body): its gate block (1257 tests, head 7b032ca) predates the merge; head 75d4fc93's gate is 1351/1351 (merge-w2-main.md), and the merge is not mentioned.
+
+## w2-a-s1-n4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s1.md` (W2 phase A whole-diff s1, Opus 5.5, N-4)
+- Owed:
+  - N-4 (wiring): `CreateHandle::with_model` is public API on a production type used only by rows; mark it `#[doc(hidden)]` or gate it.
+
+## w2-a-s2-m1
+
+- Tier: Minor
+- Status: closed
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, M1)
+- Owed:
+  - closed by 437ba58 (row `w2_handback_refusals_plan_id` added): **M1 (Minor) W2-HB-03 `plan-id` leg untested.** `crates/refugium-view/src/create/sitting.rs` `hb.plan_id != e.plan_id` replaced by `false`: every row passes (w2_handback_refusals row 3 drives `plan-sha256` only; the spec/TRACE names three). Fails closed today, no printed command involved; conditions: the sha check passes while the id differs (a hand-edited hand-back). RED row `w2_handback_refusals_plan_id` (in the fix diff): GREEN passes; with the plant `left: Read`, `right: Refused(... its plan-id differs.)` (run).
+
+## w2-a-s2-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, M2)
+- Owed:
+  - **M2 (Minor) Receive's address guard unpinned.** `balance_round.rs` `if r.address.is_some() { warns(&card) }` -> `if true`: my on-screen row still passes (plant run). The "only while a Receive read shows one" rule (the comment) is unpinned; consequence is a warning line shown above no address during a refresh. Add a row asserting no warning before the read finishes if wanted.
+
+## w2-a-s2-n1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N1)
+- Owed:
+  - **N1** the `network` leg of W2-HB-03 cannot be driven by editing `network`: a `network main` hand-back is refused earlier by `handback::parse` at its signet `tpub` records (line 18, W2-HB-02), so `hb.network != plan.network` is effectively unreachable and its plant passes by construction.
+
+## w2-a-s2-n2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N2)
+- Owed:
+  - **N2** `w2_plate_count` does not fail when the root plate is always counted (`root = 1`); only `w2p_*` rows do.
+
+## w2-a-s2-n3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N3)
+- Owed:
+  - **N3** `w2_letter_defaults_from_b` does not fail when the trailing 'A' is dropped (only w2p_ rows with 16 seeds do).
+
+## w2-a-s2-n4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/whole-diff-w2-a-s2.md` (W2 phase A whole-diff s2, Sonnet 5.5, N4)
+- Owed:
+  - **N4** Judgement-6 text in build-w2-a10.md should be marked superseded once the row lands.
+
+## w2-a-fs-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, M1)
+- Owed:
+  - M1 (Minor, c18d206 mod.rs) `label_refusal = None` at mod.rs:4074 unpinned
+    Plant B2 passes the two targeted rows and the earlier whole-suite plant is not run for it. Conditions: a refused label run (AW 3 mismatch) then a re-Mint that gives a card (two). Fix: in `probe_s1_label_after_remint` after the first `add_label_plate`, nothing; instead add to the new reload row or a row using `Changing` (w2_sitting_behaviour.rs) then re-Mint and `assert_eq!(m.label_refusal(), None)`. Not run.
+
+## w2-a-fs-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, M2)
+- Owed:
+  - M2 (Minor, c18d206 sitting.rs `letter_moved`) W2-S-14 on the I-2 path unpinned though the coverage line :320 claims it
+    Plant F passes the full 1276. Conditions: a person added after the export, whose default letter the hand-back reads (two). Row proven (PASS at 0e84943, FAIL under F; `-E 'test(w2_read_moves_drawn_seed_letter_notice)'`); append to crates/refugium-view/tests/w2_sitting.rs and map :320 to it instead of `probe_s1_read_letter_unique`:
+    ```
+    /// §W2-7 / W2-S-14: a drawn seed whose letter a read takes shows the move.
+    #[test]
+    fn w2_read_moves_drawn_seed_letter_notice() {
+        let mut ex = example_at(EXPORT_T);
+        let bob = seed(ex.b, SeedKind::Cosigner);
+        assert!(ex.m.set_seed_make(bob, Make::Existing));
+        let (_dir, bytes, hb) = exported(&mut ex);
+        let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+        add_path(&mut ex.m, ex.vault, &[d], PathKind::PrimaryHeir);
+        let dave = seed(d, SeedKind::Heir);
+        let l = ex.m.seed_letter(dave).expect("Dave's letter");
+        std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", l)], false)).unwrap();
+        let _ = ex.m.read_handback(None);
+        assert_ne!(ex.m.seed_letter(dave), Some(l));
+        let n = ex.m.seed_letter_notice(dave).expect("W2-S-14 under Dave");
+        assert!(n.contains(&l.to_string()), "{n}");
+    }
+    ```
+    The fold's STOP 1 (coverage tag `existing:probe_s1_read_letter_unique`): acceptable as a tag, but it covers only "no two seeds share a letter", not "shows W2-S-14"; use the row above.
+
+## w2-a-fs-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, M3)
+- Owed:
+  - M3 (Minor, c18d206 sitting.rs:570) `load_sitting` brought mapping unpinned
+    Plant G (positional zip back in `load_sitting`) passes 1259/1259 (all but monkey, walk1, screenshots, which the box's load timed out). Conditions: a change since the export and a save and reopen (two). No fix text run; a row would reload `probe_s1_read_after_change`'s model through `to_draft`/`from_draft` and assert `seed_letter(carol)` and that the question stays hidden for Bob only.
+
+## w2-a-fs-n1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, N1)
+- Owed:
+  - N1 (Nit, c18d206) stale "first Mint" doc comments
+    sitting.rs:325, 1513, 1535, 1545 and the :1545 doc "the request again at the first Mint's tip and clock" still say "first Mint"; the code now means the Mint that made the card shown.
+
+## w2-a-fs-n2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, N2)
+- Owed:
+  - N2 (Nit, 437ba58) the three `probe_s1_*` rows keep "PROBE ... (review only)" doc lines and `eprintln!` PROBE output in the permanent suite
+    w2_sitting.rs:2540, 2584; w2_sitting_behaviour.rs `probe_s1_label_after_remint`.
 
 ## screens-plan-m1-no-deadline-change-epoch
 

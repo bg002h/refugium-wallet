@@ -12,12 +12,12 @@ use super::keys::KeyField;
 use super::menu::path::{NbMode, Path, PathId, PathKind, Unit};
 use super::menu::people::{People, Person};
 use super::menu::plane::{Plane, Refuge};
-use super::menu::seeds::{Letters, SeedId, SeedKind};
+use super::menu::seeds::{Letters, Make, SeedId, SeedKind};
 use super::menu::{Band, RefugeId};
 use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_entry};
 
 /// The schema this build writes (D-6).
-const SCHEMA: u64 = 1;
+const SCHEMA: u64 = 2;
 
 // ---- writing ---------------------------------------------------------------
 
@@ -48,6 +48,26 @@ fn slot_word(s: SlotTable) -> &'static str {
         SlotTable::None => "none",
         SlotTable::Classic => "classic",
     }
+}
+
+/// A seed's make as the draft words it (W2-15).
+pub(super) fn make_word(m: Make) -> &'static str {
+    match m {
+        Make::Draws => "draws",
+        Make::Grown => "grown",
+        Make::Existing => "existing",
+        Make::Record => "elsewhere",
+    }
+}
+
+fn make_of_word(w: &str) -> Option<Make> {
+    Some(match w {
+        "draws" => Make::Draws,
+        "grown" => Make::Grown,
+        "existing" => Make::Existing,
+        "elsewhere" => Make::Record,
+        _ => return None,
+    })
 }
 
 fn kind_word(k: SeedKind) -> &'static str {
@@ -99,7 +119,7 @@ fn heir_card_value(h: HeirCard) -> Value {
     }
 }
 
-fn seed_value(s: SeedId) -> Value {
+pub(super) fn seed_value(s: SeedId) -> Value {
     let SeedId { person, kind } = s;
     json!({ "person": person.0, "kind": kind_word(kind) })
 }
@@ -217,7 +237,9 @@ fn plane_value(p: &Plane) -> Value {
 }
 
 fn letters_value(l: &Letters) -> Value {
-    let Letters { held } = l;
+    // W2-15: `lost` (a record seed that lost its letter to a brought seed's) is derived on
+    // load: a record seed holding no letter (the loader).
+    let Letters { held, lost: _ } = l;
     json!({
         "held": held.iter().map(|(s, c)| tagged(*s, letter(*c))).collect::<Vec<_>>(),
     })
@@ -276,6 +298,12 @@ impl CreateModel {
             cards_minted: _,
             preset_kept: _,
             bmo_first_words: _,
+            // W2-15: each seed's make is written in `sitting` (`sitting_value`).
+            makes: _,
+            // W2-15 `known`: written in `sitting_value`.
+            brought_known: _,
+            letter_moved: _,
+            sitting: _,
         } = self;
         let v = json!({
             "schema": SCHEMA,
@@ -295,6 +323,7 @@ impl CreateModel {
             "letters": letters_value(letters),
             "keys": keys.iter().map(key_text).collect::<Vec<_>>(),
             "key_ids": key_ids.iter().map(|(s, c)| tagged(*s, opt_letter(*c))).collect::<Vec<_>>(),
+            "sitting": self.sitting_value(),
         });
         v.to_string().into_bytes()
     }
@@ -321,7 +350,8 @@ impl CreateModel {
         let text = std::str::from_utf8(draft).ok()?;
         let v: Value = serde_json::from_str(text).ok()?;
         let top = v.as_object()?;
-        if top.get("schema")?.as_u64()? != SCHEMA || top.get("network")?.as_str()? != "signet" {
+        let schema = top.get("schema")?.as_u64()?;
+        if !(1..=SCHEMA).contains(&schema) || top.get("network")?.as_str()? != "signet" {
             return None;
         }
         let mut m = CreateModel::new();
@@ -395,6 +425,7 @@ impl CreateModel {
                         ))
                     })
                     .collect::<Option<_>>()?,
+                lost: Vec::new(),
             };
         }
         if let Some(x) = top.get("keys") {
@@ -445,14 +476,55 @@ impl CreateModel {
                 .filter(|n| (1..=6).contains(n))?;
             m.current = n;
         }
+        // W2-15: a schema-1 draft is today's Build my own, where every seed is made
+        // elsewhere (W2-S-00); its letters and key fields stay as saved. Schema 2 keeps
+        // each seed's make in `sitting`.
+        let seeds = m.build_seeds();
+        m.makes.sync(&seeds);
+        if schema == 1 {
+            for s in &seeds {
+                m.makes.set(*s, Make::Record);
+            }
+        } else {
+            for e in field(top.get("sitting")?, "make")?.as_array()? {
+                let s = read_seed(field(e, "seed")?)?;
+                let make = make_of_word(field(e, "make")?.as_str()?)?;
+                if seeds.contains(&s) {
+                    m.makes.set(s, make);
+                }
+            }
+        }
+        // W2-15 `known`: only a brought seed of this model counts; a missing key means none.
+        if schema == 2
+            && let Some(k) = top.get("sitting")?.get("known")
+        {
+            for e in k.as_array()? {
+                let s = read_seed(e)?;
+                if seeds.contains(&s)
+                    && m.makes.get(s) == Some(Make::Existing)
+                    && !m.brought_known.contains(&s)
+                {
+                    m.brought_known.push(s);
+                }
+            }
+        }
+        // A record seed holding no letter lost it to a brought seed's (§W2-7).
+        for s in &seeds {
+            if m.makes.get(*s) == Some(Make::Record) && m.letters.get(*s).is_none() {
+                m.letters.lose(*s);
+            }
+        }
         m.fall_back();
+        if schema == 2 {
+            m.load_sitting(top.get("sitting")?)?;
+        }
         Some(m)
     }
 }
 
 // ---- reading ---------------------------------------------------------------
 
-fn field<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
+pub(super) fn field<'a>(v: &'a Value, name: &str) -> Option<&'a Value> {
     v.as_object()?.get(name)
 }
 
@@ -498,7 +570,7 @@ fn read_heir_card(v: &Value) -> Option<HeirCard> {
     }))
 }
 
-fn read_seed(v: &Value) -> Option<SeedId> {
+pub(super) fn read_seed(v: &Value) -> Option<SeedId> {
     let kind = match field(v, "kind")?.as_str()? {
         "creator" => SeedKind::Creator,
         "cosigner" => SeedKind::Cosigner,

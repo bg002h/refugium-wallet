@@ -96,6 +96,11 @@ pub(crate) struct SaveState {
 }
 
 impl SaveState {
+    /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
+    pub(crate) fn receive_warnings(&self, card: &[String]) -> Vec<String> {
+        self.session.receive_warnings(card)
+    }
+
     pub(crate) fn new() -> Self {
         let (tx, rx) = channel();
         SaveState {

@@ -19,7 +19,7 @@ letter is and when key order matters (Q3b), gives each seed its letter and its 1
 block (W17, U6), prints the exact commands that make the seed and export each seat's key
 record, with seed words kept in files (s5-direction pt 3), and takes each seat's public
 key record as today. The GUI machine is the offline computer (Q12). One seed per role
-(Q14). Every seed is independent: grown seeds come in a later stage (architect Q-A). A
+(Q14). A seed is independent unless step 4 grows it from root 1 (W2) (E-W2-4; architect Q-A). A
 sole-path, lock-free multisig refuge of 2 to 15 keys is minted sorted (Brian's ruling,
 architect Q-B).
 
@@ -98,8 +98,12 @@ changes whenever the plane changes, as the template does.
 
 After the lines, one more paragraph (body role):
 
-4. "In this version every seed is made on its own. Growing an heir's seed from yours, as a
-   second backup, comes in a later version." (Architect Q-A, verbatim.)
+4. W2-P-02 (design/SPEC_w2_mr_gui_sitting.md §W2-17; E-W2-4, in place of the architect's Q-A
+   sentence "In this version every seed is made on its own. Growing an heir's seed from yours,
+   as a second backup, comes in a later version."): "A seed can be drawn in the sitting from
+   dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root
+   1's plate and passphrase can make every seed grown from it again, as a second backup of an
+   heir's seed."
 
 Fact behind the rows (walk Q7, fact-check Q4): the minted template keeps `multi`/`thresh`
 order everywhere except the sorted shape, so the line for every other shape is true; mr
@@ -168,7 +172,7 @@ refuge) for each seed the refuge's paths name.
 **The story** (walk Q2). No seed exists yet. Each seed gets a proposed letter, and the
 holder makes the seed to fit it. The page never asks "what letter is your seed".
 
-**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_create.md:554 "**Letter defaults.**"): a seed with no letter starts on the first letter, from A, that no other seed has; a seed keeps its letter while it lasts (which seed is the same seed: §S5-3's Identity). A is
+**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_create.md:554 "**Letter defaults.**"): a seed with no letter starts on the first letter, from B (E-W2-7: A is a root's letter), that no other seed has; a seed keeps its letter while it lasts (which seed is the same seed: §S5-3's Identity). A is
 offered: every S5 seed is independent (architect Q-A), and mr mints an independent seed
 of letter A (row S5-M05); A is a root's letter only when roots come (the W-14 note's
 "ordinary seeds skip A" belongs to the stage with roots, FOLLOWUPS §S5-13 item 4).

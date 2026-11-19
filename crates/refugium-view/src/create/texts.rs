@@ -704,3 +704,175 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 TILE_KINDS[2]", TILE_KINDS[2]),
     ("§8.3 CARD_MARK", CARD_MARK),
 ];
+
+// ---- W2 (design/SPEC_w2_mr_gui_sitting.md §W2-17): step 4's sitting page. Each
+// constant is the text of the id in its name; a text with `<...>` fills is a
+// function that takes each fill. Phase A step A1 uses these.
+
+/// W2-P-01 (body): the text under step 4's title.
+pub const W2_P_01: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
+/// W2-P-02 (body): the explanation's closing paragraph.
+pub const W2_P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
+/// W2-S-00 (radio): the record route.
+pub const W2_S_00: &str = "Made elsewhere: its holder brings its key record";
+/// W2-S-01 (radio): drawn in the sitting.
+pub const W2_S_01: &str = "Drawn in the sitting";
+/// W2-S-02 (radio): grown from root 1.
+pub const W2_S_02: &str = "Grown from root 1";
+/// W2-S-03 (radio): brought.
+pub const W2_S_03: &str = "Brought: its holder types an existing seed in the sitting";
+/// W2-S-04 (warning): a Co-signer seed grown from root 1; `row_title` is `<row title>`.
+pub fn w2_s_04(row_title: &str) -> String {
+    "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as <row title>. A co-signer's seed is usually drawn.".replace("<row title>", row_title)
+}
+/// W2-S-05 (description): why a grown seed's pill A is disabled.
+pub const W2_S_05: &str = "A is a root's letter: a grown seed takes a letter from B to P.";
+/// W2-S-06 (hint): a brought seed's letter line.
+pub const W2_S_06: &str = "Letter: read from the seed in the sitting.";
+/// W2-S-08 (field label): a brought seed's letter question.
+pub const W2_S_08: &str = "Which block holds this seed's first word?";
+/// W2-S-09 (radio): the brought seed's letter is not known yet.
+pub const W2_S_09: &str = "Not known yet";
+/// W2-S-10 (radio): one block of the BIP-39 English list.
+pub fn w2_s_10(l: char, first: &str, last: &str) -> String {
+    "<L>: <first word> to <last word>"
+        .replace("<L>", &l.to_string())
+        .replace("<first word>", first)
+        .replace("<last word>", last)
+}
+/// W2-S-11 (hint): under the letter question.
+pub const W2_S_11: &str = "The BIP-39 word list is in alphabetical order, and each block of 128 words gives one letter: a seed's letter is the block of its first word. Refugium Wallet never asks for the words; the sitting reads the letter from them.";
+/// W2-S-12 (warning): a brought seed not known yet; `list` is `<list>`.
+pub fn w2_s_12(list: &str) -> String {
+    "Not known yet: if this seed's first word is in <list>, the sitting stops before any draw and this plan is made again with that letter.".replace("<list>", list)
+}
+/// W2-S-13 (warning): a brought seed not known yet, with record seeds; `list` is `<list>`.
+pub fn w2_s_13(list: &str) -> String {
+    "If it is in <list>, that seed, already made, must be made again after the sitting to fit another letter.".replace("<list>", list)
+}
+/// W2-S-14 (hint): a seed's letter moved for a brought seed's answer.
+pub fn w2_s_14(from: char, to: char, brought: &str) -> String {
+    "Letter moved from <L> to <M>: <L> is <brought seed title>'s letter, from its first word."
+        .replace("<L>", &from.to_string())
+        .replace("<M>", &to.to_string())
+        .replace("<brought seed title>", brought)
+}
+/// W2-S-15 (description): a letter another brought seed's answer holds.
+pub fn w2_s_15(l: char, other: &str) -> String {
+    "<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.".replace("<L>", &l.to_string()).replace("<other seed title>", other)
+}
+/// W2-S-16 (description): a letter a seed made elsewhere holds.
+pub fn w2_s_16(l: char, record: &str) -> String {
+    "<L> is <record seed title>'s letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block <L>, choose another letter for <record seed title> first, and make that seed again to fit it.".replace("<L>", &l.to_string()).replace("<record seed title>", record)
+}
+/// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
+pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
+    "Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>."
+        .replace("<Creator's row title>", creator_title)
+        .replace("<letters>", letters)
+}
+/// W2-R-02 (hint): what the root plate is.
+pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
+/// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
+pub fn w2_pc_01(n: &str, parts: &str) -> String {
+    "Blank plates for the sitting: <n> (<parts>)."
+        .replace("<n>", n)
+        .replace("<parts>", parts)
+}
+/// W2-PC-02 (hint): the public plates; the clause from `; one more` only when the plan has a root.
+pub fn w2_pc_02(root: bool) -> String {
+    if root {
+        "After Mint, step 6 lists the public plates of each kit; one more, optional, for root 1's label plate, engraved last.".to_owned()
+    } else {
+        "After Mint, step 6 lists the public plates of each kit.".to_owned()
+    }
+}
+/// W2-K-02 (hint): a sitting seed's key field before the hand-back is read.
+pub const W2_K_02: &str = "Filled in when the sitting's hand-back is read.";
+
+// ---- W2 phase A, steps A3 to A6: the sitting's texts (§W2-17), verbatim; a `<...>` is filled by the caller.
+/// W2-X-01 (warning).
+pub const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was exported:";
+/// W2-X-02 (warning).
+pub const W2_X_02: &str = "<seed title> has no <letter or role> yet: give it one, then export.";
+/// W2-X-03 (warning).
+pub const W2_X_03: &str =
+    "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
+/// W2-X-04 (warning).
+pub const W2_X_04: &str = "Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.";
+/// W2-X-05 (warning).
+pub const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
+/// W2-SI-01 (body).
+pub const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+/// W2-SI-02 (body).
+pub const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+/// W2-SI-03 (warning).
+pub const W2_SI_03: &str =
+    "The terminal could not be started (<os error>). Run this command in a terminal:";
+/// W2-SI-04 (body).
+pub const W2_SI_04: &str =
+    "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
+/// W2-SI-05 (body).
+pub const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+/// W2-SI-06 (body).
+pub const W2_SI_06: &str = "Press Enter to close this window.";
+/// W2-SI-07 (body).
+pub const W2_SI_07: &str =
+    "The check started in a terminal window. Type its verify code here when it shows one.";
+/// W2-SI-08 (body).
+pub const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:";
+/// W2-HB-01 (warning).
+pub const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
+/// W2-HB-02 (warning).
+pub const W2_HB_02: &str =
+    "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
+/// W2-HB-03 (warning).
+pub const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
+/// W2-HB-04 (warning).
+pub const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
+/// W2-HB-05 (body).
+pub const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+/// W2-HB-06 (warning).
+pub const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
+/// W2-HB-W1 (warning).
+pub const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
+/// W2-HB-07 (warning).
+pub const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
+/// W2-K-01 (hint).
+pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
+/// W2-M-01 (hint).
+pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+/// W2-M-02 (warning).
+pub const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
+/// W2-S-07 (hint): a brought seed's letter, read in the sitting.
+pub const W2_S_07: &str = "Letter: <L>, read from the seed in the sitting.";
+
+// ---- W2 phase A, step A7: plates not checked in the sitting (§W2-10, §W2-17).
+/// W2-V-01 (warning).
+pub const W2_V_01: &str = "Plate <TITLE> was not checked in the sitting (<the keys it covers>). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit.";
+/// W2-V-02 (body).
+pub const W2_V_02: &str = "Plate <TITLE>: checked (verify code).";
+/// W2-V-03 (warning).
+pub const W2_V_03: &str = "That is not plate <TITLE>'s verify code. The code is printed by mr-sitting verify when the plate matches.";
+/// W2-V-04 (body).
+pub const W2_V_04: &str =
+    "Type exactly: <holder> checked plate <TITLE> at their kit and it matched";
+/// W2-V-04's hint.
+pub const W2_V_04_HINT: &str =
+    "Only for a check that passed: a plate that failed its check stays unchecked.";
+/// W2-V-05 (body).
+pub const W2_V_05: &str = "Plate <TITLE>: checked by its holder's word.";
+/// W2-V-06 (warning).
+pub const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
+/// W2-V-07 (warning).
+pub const W2_V_07: &str =
+    "Plate <TITLE> is not yet checked; <holder> can check it with mr-sitting verify.";
+
+// ---- W2 phase A, step A8: the label texts (§W2-11, §W2-17); A9 uses them.
+/// W2-L-01 (body).
+pub const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";
+/// W2-L-02 (warning); `<what differs>` is filled by the caller.
+pub const W2_L_02: &str = "Adding the label changed the card, so it was not added: <what differs>. The card stays as it was.";
+/// W2-L-03 (body).
+pub const W2_L_03: &str =
+    "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";

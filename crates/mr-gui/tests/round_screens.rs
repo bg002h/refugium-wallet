@@ -5029,12 +5029,16 @@ fn round_no_call_on_mock_time() {
             found_wide.push((name, nw));
         }
     }
+    // `sitting_spawn.rs` 1 (W2 A4): the 20 ms poll of the `mr sit` child's `try_wait`
+    // in its start watch; a real process deadline the mock clock cannot drive.
     let base = |found: &[(String, usize)], child: usize, launcher: usize| -> Vec<String> {
         found
             .iter()
             .filter(|(f, _)| f != "round_timers.rs")
             .filter(|(f, n)| {
-                !((f == "child.rs" && *n == child) || (f == "launcher.rs" && *n == launcher))
+                !((f == "child.rs" && *n == child)
+                    || (f == "launcher.rs" && *n == launcher)
+                    || (f == "sitting_spawn.rs" && *n == 1))
             })
             .map(|(f, n)| format!("{f}: {n} timer lines"))
             .collect()
