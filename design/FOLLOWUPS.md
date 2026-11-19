@@ -7996,3 +7996,33 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: coordinator (WORDING_REVIEW is a direct-to-master record: `coordinator/scripts/direct-push.sh`)
 - Source: `design/agent-reports/grid-spec-fold-2.md` (Claude Sonnet 5.5, claude-sonnet-5-5); fold 1 left the T-GR-80 and T-GR-81 line in `grid-spec-faithfulness-deferred-minors` (faithfulness I-2).
 - Owed: WORDING_REVIEW rows for T-GR-80 and T-GR-81 (reworded for the ring and the rail marks), and for the fold 2 texts: T-GR-86 (key line for the variant marks, with its future-version sentence), T-GR-94 (key line for the ticks, now with the thinning and spacing sentences), T-GR-97 (hover, "Variant wallets holding coins in this epoch: <COUNT>") and T-GR-98 (hover explainer, "A future version of Refugium Wallet will show variants."). Brian did not understand the word "hidden": none of these holder texts uses it.
+
+## grid-spec-r1-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r1.md` Minors and Nits (Claude Opus 5.5, claude-opus-5-5); filed unfixed by `design/agent-reports/grid-spec-fold-3.md` (Claude Sonnet 5.5, claude-sonnet-5-5).
+- Owed:
+  - `grid-spec-r1-m1`: GR-2 Due is one block late on the wait path (BIP-68: valid at height >= coin height + N). Fix: "Due: L at most 0 on the date path, at most 1 on the wait path" (or open height (blocks - c + 1) + N - 1 in the parent).
+  - `grid-spec-r1-m2`: GR-8.4 Open-to-heir state lines miss a date-path cell at L = 0 (mr's o counts e unopened). Fix: "Open to heir, first coins due on the date path: T-GR-39 then T-GR-40."
+  - `grid-spec-r1-m3`: GR-3.4 P unclamped: above P = 5,062,765 blocks no k reaches 68 px; tiny P passes f32's exact range. Fix: "with k = 50 still under 68 px, label only ticks at least 68 px from the last label; tick marks are not drawn closer than 2 px".
+  - `grid-spec-r1-m4`: GR-17.3 the 12 px under the cell holds only 5 px of the 10 px stack line. Fix: "a row with a cell carrying two stack lines is 5 px taller (227 px, or its tallest cell plus 37 px)".
+  - `grid-spec-r1-m5`: GR-14.4 "7.6 at 1440 px (996 px / 131 px)" is not derivable (1440 gives 1036 px, 7.9 epochs). Fix: state the column rule or the figure.
+  - `grid-spec-r1-m6`: T-GR-56 with no tag reads "<R>, Epoch 3: , 0.1 sBTC"; <TAG> covers only d(k) refused. Fix: "with no tag, T-GR-56 reads <R>, <EPOCH A11Y>: <AMOUNT>".
+  - `grid-spec-r1-m7`: T-GR-80 "amber when nearly empty" is wrong for waits of 25,920 blocks or less and a clamped date-path ring. Fix: "amber when it opens within 25,920 blocks (mr's 180-day lead)".
+  - `grid-spec-r1-m8`: T-GR-33 and T-GR-35 on an empty cell of an open epoch print "open at block ..., reached". Fix: an empty cell of an open epoch shows "This wallet holds no coins. Coins sent here are open to your heirs at once." in place of T-GR-33 or T-GR-34 + T-GR-35.
+  - `grid-spec-r1-m9`: an amount of 14 or more characters is wider than the 112 px inside a cell (GR-5.2). Fix: "a value wider than the cell widens that cell (the placement rule uses its real width)".
+  - `grid-spec-r1-m10`: GR-6 N is undecided when two wallets tie at F with different N. Fix: "the smallest N among them".
+  - `grid-spec-r1-m11`: GR-5.4 handles d(k) refused only, not o(k) refused with d(k) Ok. Fix: "with o(k) refused, cells follow the d(k)-refused rule".
+  - `grid-spec-r1-m12`: GR-10.6 back from a wallet whose cell is no longer drawn is undecided. Fix: "focus goes to the row's last drawn cell".
+  - `grid-spec-r1-m13`: no TRACE row pins GR-5.1 placement and leaders, GR-5.5 rail marks, GR-5.2 bar heights, T-GR-69, GR-8.2's horizontal shift or T-GR-05's hide. Fix: add rows.
+  - `grid-spec-r1-m14`: d(k) refused plus a seconds-only cell: T-GR-42 or T-GR-88 undecided. Fix: "T-GR-42 wins".
+  - `grid-spec-r1-m15`: a press-and-drag starting on a cell or an arrow (pan, row drag, or activation) is undecided (GR-14.2, GR-9.6). Fix: "a press on a cell or arrow that moves more than 4 px pans the track (cell) or drags the row (arrow) and does not activate it".
+  - `grid-spec-r1-m16`: GR-6 "ring, rail mark and tag agree" holds only when the header has a height kind alone (mr's d can come from a time deadline). Fix: say so, or derive the date-path amber from the tag.
+  - `grid-spec-r1-m17`: TRACE `grid_esc_from_wallet_focuses_its_cell` last clause holds only when the wallet's cell is among the earlier epochs. Fix: "a wallet among the earlier epochs".
+  - `grid-spec-r1-n1`: GR-22 "`git grep -i grid -- crates` finds only ..." also finds crates/refugium-view/tests/create_menu.rs:2675 and :2724 (unrelated). Fix: name them.
+  - `grid-spec-r1-n2`: GR-17.3 "99+" is unreachable (a cell has 1 to 32 wallets); harmless.
+  - `grid-spec-r1-n3`: T-GR-96 ("no tip") cannot show under a read with amounts (SP-7); harmless.
+  - `grid-spec-r1-n4`: GR-8.4's T-WS-08 branch on the wait path is dead (every coin opens at or before H, GR-2); harmless.
+  - `grid-spec-r1-n5`: GR-21 item 20's "card count min(n, 2)" holds only when the Main wallet holds coins; the decision itself is sound for v1.
