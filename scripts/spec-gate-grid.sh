@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # spec-gate-grid.sh: machine checks of the grid spec (the dashboard's grid body; its path is
 # the first argument, so this script names no docs file: ci/code-docs-check.sh). It reads this
-# repository at 38ad064 (and the mr-gui rules branch at 3617b94), mnemonic-refugium at
+# repository at 38ad064 and 5ce5f3a7 (rw#140's erratum; and the mr-gui rules branch at 3617b94), mnemonic-refugium at
 # 3815bb4e and the coordinator at 28f29cbb0, 0bf321ec6, 6083f2c5f, 12908cad5, d36049a80, d54ac039a, 3e77615a1 and 7d86a96dd with `git show`, so working trees do not matter.
 #
 # usage: scripts/spec-gate-grid.sh SPEC              exit 0 = every check passed, 1 = a miss
@@ -14,11 +14,11 @@
 #        INPUTS       the board copies the `I:` cites name (default /scratch/cache/grid-spec-inputs)
 #
 # Checks:
-#  1. every cite FILE@COMMIT:Lnnn[-mmm] resolves: rw cites at 38ad064 or 3617b94, `mr:` cites at
+#  1. every cite FILE@COMMIT:Lnnn[-mmm] resolves: rw cites at 38ad064, 5ce5f3a7 or 3617b94, `mr:` cites at
 #     3815bb4e, `C:` cites at 28f29cbb0, 0bf321ec6, 6083f2c5f, 12908cad5, d36049a80, d54ac039a, 3e77615a1 or 7d86a96dd; no other commit; the file exists there and the lines are
 #     inside it; every `I:` board path exists under INPUTS;
 #  2. every GR-19 quote row occurs, whitespace-normalised (`\|` read as `|`), inside its cited
-#     lines; and every rw quote at 38ad064 still occurs in the same file at origin/main;
+#     lines; and every rw quote at 38ad064 or 5ce5f3a7 still occurs in the same file at origin/main;
 #  3. every T-GR id is defined once in GR-18's table, every T-GR id the text names is defined,
 #     every defined T-GR id is named outside the table; every parent id (T-DB-, T-WS-, T-RC-,
 #     T-NV-, ...) the spec names is defined in the parent spec (GR-0's Parent line) at 38ad064;
@@ -56,7 +56,7 @@ spec_path = sys.argv[1]
 text = open(spec_path, encoding="utf-8").read()
 lines = text.split("\n")
 RW, MR, CO, INP = (os.environ[k] for k in ("RW_REPO", "MR_REPO", "COORD_REPO", "INPUTS"))
-RW_COMMITS = {"38ad064", "3617b94"}
+RW_COMMITS = {"38ad064", "3617b94", "5ce5f3a7"}
 CO_COMMITS = {"28f29cbb0", "0bf321ec6", "6083f2c5f", "12908cad5", "d36049a80", "d54ac039a", "3e77615a1", "7d86a96dd"}  # rulings; Brian's 2026-11-19 STOP rulings; fold 2 rulings (STOP-G11, variant marks, rings); fold 3 rulings (canvas review, grid keys); fold 4 rulings (STOP-G12, drag and scroll texts, time format); fold 6 rulings (review r3 I-2: tags by kind, Move now); erratum fold (V3 shelves, drop the 2nd pill: ruled in the coordinator brief)
 fails = []
 cache = {}
@@ -127,7 +127,7 @@ for r in qrows:
     got = norm(" ".join(body[a - 1:b]))
     if norm(quote) not in got:
         fails.append(f"2 {qid}: quote not in {cite}: {quote!r}")
-    if pre is None and commit == "38ad064":
+    if pre is None and commit in ("38ad064", "5ce5f3a7"):
         main = show(RW, "origin/main", path)
         if main is None or norm(quote) not in norm(" ".join(main)):
             fails.append(f"2 {qid}: quote no longer in {path} at origin/main")
@@ -248,6 +248,7 @@ if [ "${1:-}" = "--self-test" ]; then
   plant cite-range "s.replace('format.rs@38ad064:L147', 'format.rs@38ad064:L99147', 1)" || bad=1
   plant cite-commit "s.replace('theme.slint@38ad064:L32', 'theme.slint@0000000:L32', 1)" || bad=1
   plant board-path "s.replace('I:canvas-DSKMYG9xNuziAEyHxrMJro/project/RingAlign.dc.html', 'I:canvas-DSKMYG9xNuziAEyHxrMJro/project/RingAlignX.dc.html', 1)" || bad=1
+  plant cite-line-5ce5f3a7 "s.replace('SPEC_screens_plan.md@5ce5f3a7:L78 |', 'SPEC_screens_plan.md@5ce5f3a7:L79 |', 1)" || bad=1
   plant quote "s.replace('| opens <EPOCH WHEN> at the latest |', '| opens <EPOCH WHEN> at the earliest |', 1)" || bad=1
   plant text-id "s.replace('Hover look', 'Hover look', 1) + '\nSee T-GR-199.\n'" || bad=1
   plant parent-id "s + '\nSee T-DB-99.\n'" || bad=1
