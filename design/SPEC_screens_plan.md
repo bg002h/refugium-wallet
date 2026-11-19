@@ -4,9 +4,9 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 
 ## SP-0 Status, base and scope
 
-- Base: refugium-wallet `331d9c50` (origin/main, PR #135). mr-codec pin `3815bb4e` (Cargo.lock). Every rw cite is `path@331d9c50:Lnnn[-mmm]`; every mr cite is `mr:path@3815bb4e:Lnnn[-mmm]`. `scripts/spec-gate-screens-plan.sh design/SPEC_screens_plan.md` (and `--self-test design/SPEC_screens_plan.md`) resolves every cite, checks every quote row (SP-15) against its cited lines, runs `mr` at the pin for every mr output row (SP-16), and checks this document's ids, rows and STOPs.
-- Status: DRAFT with 2 STOPs open (SP-21). Text marked "STOP-n" is not built until Brian answers.
-- Inputs (binding, newest wins): coordinator `status/screens-designer-qs.md` (pass 1 Q1-Q20, Q5 RULED, pass 2 Q1-Q13, I1 withdrawn); `status/design-pre-brainstorm-visual.md` GRID WALK Q1-Q9 (Q9 reopened, then pass 2 Q13); boards pass 1 (D1-D9) and pass 2 (R1-R5), which are drafts that rulings beat; `agent-reports/recon-screens-epoch-rules.md`. Rulings are cited by their number in those files (the gate does not read them).
+- Base: refugium-wallet `331d9c50` (origin/main, PR #135). mr-codec pin `3815bb4e` (Cargo.lock); the build needs a later mr pin that carries `hot::blocks_wait_text` (SP-23), and every mr cite here stays at `3815bb4e`. Every rw cite is `path@331d9c50:Lnnn[-mmm]`; every mr cite is `mr:path@3815bb4e:Lnnn[-mmm]`. `scripts/spec-gate-screens-plan.sh design/SPEC_screens_plan.md` (and `--self-test design/SPEC_screens_plan.md`) resolves every cite, checks every quote row (SP-15) against its cited lines, runs `mr` at the pin for every mr output row (SP-16), and checks this document's ids, rows and STOPs.
+- Status: DRAFT. STOP-1 and STOP-2 answered by Brian 2026-11-18 (SP-21); the five product points P1 to P5 are ruled by the architect under Brian's overnight grant of 2026-11-18 (SP-18 items 13 to 17); STOP-3, STOP-4 and STOP-5 are open (SP-21). Text marked "STOP-n" is not built until Brian answers.
+- Inputs (binding, newest wins): coordinator `status/screens-designer-qs.md` (pass 1 Q1-Q20, Q5 RULED, pass 2 Q1-Q13, I1 withdrawn); `status/design-pre-brainstorm-visual.md` GRID WALK Q1-Q9 (Q9 reopened, then pass 2 Q13); boards pass 1 (D1-D9) and pass 2 (R1-R5), which are drafts that rulings beat; `agent-reports/recon-screens-epoch-rules.md`; `status/screens-designer-qs.md` last two bullets (SEND CHANGE RULED; SCREENS-PLAN STOPs + I1 RULED); `agent-reports/architect-screens-plan-rulings.md` (commit 3fc252bd0: Q1 wait text, Q2 note record, Q3 Send change, Q4 unbuilt pages, P1 to P5). Rulings are cited by their number in those files (the gate does not read them).
 - Naming: mr epoch 0 is "Origin", mr epoch n is "Epoch <Roman n>" (built `epoch_title`, Q-01; UI §5.4). The boards' "Epoch I" for the first epoch is a board defect (pass 2 I1 withdrawn): this spec says Origin, and every other epoch carries mr's own n.
 - In this spec: the shell (icon rail, top bar, window minimum), the ways into the dashboard, breadcrumb and Esc, the dashboard as home (its header, its no-sums panel, cell clicks, the Rainy-day date texts), Recheck balance, the wallet screen (header, notes, cards' texts, actions, Receive here), Receive (dashboard header and wallet), Send in the new shell and its change, Refresh the wait and Move forward (confirm step 1, the acknowledgements, step 2 save), the saved-PSBT note, the "Finding your way" page, and where the Recovery manual and the glossary are reached.
 - Not in this spec (owner in SP-22): the grid body (cell faces, rings, bars, tags, hover card, order menu and reorder, arrival banner, key, footer totals), the variant stack and "Move them into this wallet", the contents of Plates, Signers and Settings, the "How Refugium works" tour panels, the Recovery manual pages, the glossary, Create steps 6-9, the narrow-window details beyond SP-3.
@@ -30,7 +30,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 | pass 1 Q6 (Move forward goes to the epoch that takes deposits now) | SP-11 | no spec text affected |
 | pass 1 Q7 (action screens add a fourth crumb part; rail screens none) | SP-5 | no spec text affected |
 | pass 1 Q8 (move-in registration line) | not this spec's (SP-22, move-in) | none here |
-| pass 1 Q9 (saved-PSBT note kept until its coins move or dismissed) | SP-12 | E9 (pending STOP-1) |
+| pass 1 Q9 (saved-PSBT note kept until its coins move or dismissed) | SP-12 | E9 |
 | pass 1 Q10 (Restore step 6 last button "Open your Refugium") | SP-4 | E3 |
 | pass 1 Q11 (Create's finish runs the watch step, opens the grid) | SP-4 (recorded for Create step 9) | no spec text affected here |
 | pass 1 Q12 (Recovery manual from Plates, Settings, How Refugium works; glossary from Settings and How Refugium works) | SP-13 | no spec text affected |
@@ -41,7 +41,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 | pass 1 Q20 (Send in the new shell; a navigation overview) | SP-10, SP-13 | E7 |
 | pass 2 Q1 (gloss keeps the Roman value) | SP-8 | E1 |
 | pass 2 Q3 ("Send everything from this wallet" and a stays line) | SP-10 | E7 |
-| pass 2 Q4 (Send's change stays in its refuge, earliest epoch mr still hands out; built epoch-0 change is a defect) | SP-10 | E7 |
+| pass 2 Q4 (Send's change stays in its refuge; built epoch-0 change is a defect), SUPERSEDED by SEND CHANGE RULED below | SP-10 | E7 |
 | pass 2 Q5 (Move forward on the deposit epoch goes to the next later epoch) | SP-11 | no spec text affected |
 | pass 2 Q6 (typed match: ignore letter case and extra spaces, paste allowed, every refresh) | SP-11 | no spec text affected |
 | pass 2 Q7 (sentence keeps "my heir"; warnings keep "your heirs") | SP-11 | no spec text affected |
@@ -51,6 +51,10 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 | pass 2 Q11 (Activity's Opens column kept at 960 px) | not this spec's (wallet visuals, SP-22) | none here |
 | pass 2 Q12 ("Finding your way" page from How Refugium works) | SP-13 | no spec text affected |
 | pass 2 Q13 (top bar below 1200 px, window minimum 960 px, never auto-hides) | SP-3 | E2 |
+| SEND CHANGE RULED (Brian 2026-11-18, typed: change goes to the earliest epoch at or after the epoch spent from that mr still hands out; supersedes pass 2 Q4's line) | SP-10 | E7 |
+| SCREENS-PLAN STOP-1 (a) (the note is kept in the encrypted save file, and the holder is told notes are not part of the plate backup; capacity design owed) | SP-12, SP-21 | E9, E11 |
+| SCREENS-PLAN STOP-2 (a) (each unbuilt control opens a page saying only "Not in this version yet.") | SP-3, SP-5, SP-6, SP-13, SP-21 | no spec text affected |
+| I1 RULED (every wait shows blocks and a day range, 9 and 11 minutes a block, in mr and rw) | SP-2, SP-14, SP-18 item 4, SP-23 | E10 |
 | walk-1118 Q5 (a button dims while its own short job runs) | SP-7 | no spec text affected |
 | warn-not-refuse, definite words | SP-11, SP-14 | no spec text affected |
 
@@ -62,9 +66,9 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 - **The deposit epoch d(k)**: `api::first_receivable_epoch` with refuge k's `shape` (`None` for shape 0), the read's tip and `min_lead` 180 (mr:crates/mr-codec/src/api.rs@3815bb4e:L291-305; mr:crates/mr-codec/src/eval.rs@3815bb4e:L963-968): the smallest e whose every deadline is at least L after the tip. This is mr's current rule, `mr current --lead 180d` (recon Q19; run M-07). It is "the earliest epoch mr still hands out" at the lead.
 - **The first unopened epoch o(k)**: the same call with `min_lead` 0. An epoch e below o(k) has a deadline the tip has passed (mr's "already past", mr:crates/mr-codec/src/guard.rs@3815bb4e:L2386-2390). On the SP-16 run, `address` refuses Origin with M-01 and names the override M-02, and refuses Epoch I at a 180-day min-lead with M-05: so o = 1 and d = 2 there.
 - **Each epoch's kind** (from o and d only; the GUI never compares heights itself): **open** when e < o; **inside the lead** when o <= e < d; **takes deposits** when e = d; **later** when e > d.
-- **A wait wallet**: its receive label has a part containing `each UTXO's confirmation + ` (mr's relative lock text, mr:crates/mr-codec/src/export.rs@3815bb4e:L951-958). Its **wait** N is that part's block count; `<WAIT>` is the built `wait_text(N)` ("328 days" for 52,560 blocks, Q-22). A wallet with no such part is a **date wallet**.
+- **A wait wallet**: its receive label has a part containing `each UTXO's confirmation + ` (mr's relative lock text, mr:crates/mr-codec/src/export.rs@3815bb4e:L951-958). Its **wait** N is that part's block count; `<WAIT>` is the built `wait_text(N)`, which returns mr's `hot::blocks_wait_text` ("52,560 blocks (328 to 402 days)" for 52,560 blocks; Q-22 quotes today's built test, whose new value is SP-19's). A wait that is a time-axis delay (an `older()` in 512-second units, or a time-lock delay) has no block count: its text stays the built "N days" form, as no block count exists and inventing one is the conversion UI §5.4 forbids (P1 (a), architect ruling 11-18 under Brian's overnight grant). A wallet with no such part is a **date wallet**.
 - **The epoch date**: the smallest `from height H` value among the receive label's parts (mr:crates/mr-codec/src/export.rs@3815bb4e:L940-949). `<EPOCH WHEN>` is the built `when(H, dating)` with the latest read's tip ("block 1,312,560, estimated between 2036-02-21 and 2036-02-28", Q-23). A label with no `from height` part has **no epoch date**. `<HEIGHT>` is `block(H)` ("block 1,260,000").
-- **`<DAYS TO DATE>`**: `wait_text(H - blocks)`, blocks from the latest read: the same library rule mr uses for its lead (9 minutes a block), never the UI's own conversion.
+- **`<DAYS TO DATE>`**: `wait_text(H - blocks)`, blocks from the latest read, in mr's block-wait form (SP-18 item 4), never the UI's own conversion.
 - **`<E>`**: the built `epoch_title(e)` ("Origin", "Epoch II"). **`<GLOSS e>`**: "<E> (epoch e in mr)", for example "Epoch II (epoch 2 in mr)" and "Origin (epoch 0 in mr)". **`<R>`**: refuge k's built title part (its kit-note name, else its shape words, Q-24), as written, not in capitals. **`<W>`**: "<R>, <E>".
 - **Amounts**: the built `sbtc` form, 8 decimals and "sBTC" (UI §5.4). `<CONFIRMED>` is the sum of wallet (k, e)'s counted outputs with 1 or more confirmations in the latest read; `<UNCONFIRMED>` the sum with 0.
 - **A read with amounts**: a Balance read that UI §12.2 "What Balance shows" lets show amounts (renamed Recheck balance read, SP-7).
@@ -72,7 +76,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 ## SP-3 The shell
 
 - An opened Refugium (the dashboard, every wallet screen, every action screen, Plates, Signers, Node and Settings reached from the rail) shows the **icon rail**: five items, top to bottom, with these captions under the icons: T-SH-01. Each caption is 13 px; the rail is 88 px wide. The node mark sits at the rail's foot: the built node state name (§4.2.1) beside an ice dot (Synced), an amber X (any state that needs the holder) or a dim dot (Not connected) (design rules Q1, walk Q2).
-- Rail targets: Dashboard -> the dashboard (SP-6); Plates, Signers, Settings -> their screens (contents not this spec's, STOP-2); Node -> the built Node screen, whose "Continue" returns to the screen the rail left.
+- Rail targets: Dashboard -> the dashboard (SP-6); Plates, Signers, Settings -> their screens (each opens the T-NV-01 page until its spec is built, SP-13); Node -> the built Node screen, whose "Continue" returns to the screen the rail left.
 - The item of the screen shown is marked selected (bright border, `accessible-checked`); wallet and action screens mark Dashboard.
 - **Width.** At 1200 px and wider the rail is on the left. Below 1200 px the same five items and the node mark move into a top bar, icon and caption side by side, the node mark at its right end. The rail never hides. The window's minimum width is 960 px (pass 2 Q13).
 - Start, Create (its 1-9 step rail) and Restore (its 1-6 step rail) keep their own rails and never show the icon rail (GRID WALK Q5).
@@ -88,7 +92,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 
 - Every wallet screen shows the crumb "All refuges › <R> › <E>" (T-SH-02) at the top left, with T-SH-03 beside it. Every action screen (Send, Refresh the wait, Move forward) adds a fourth part: its title (T-SD-01, T-AC-01 or T-AC-02). The dashboard and the rail screens carry no crumb (pass 1 Q7).
 - Every part except the last is a button: "All refuges" opens the dashboard; "<R>" opens the dashboard with refuge k's row focused (its first cell given keyboard focus and scrolled into view, pass 1 Q3); "<E>" (on an action screen) opens wallet (k, e).
-- **Esc** goes up one level: action screen -> its wallet screen (as Cancel, SP-10 and SP-11); wallet screen -> dashboard; Plates, Signers, Node and Settings reached from the rail -> dashboard (pass 2 Q10); on the dashboard Esc does nothing. While a modal (the picker, a save dialog, a close question) is open, Esc closes that modal only. Esc on an action screen drops what the screen built and anything typed (a PSBT not yet saved is dropped, as a field change does today, UI §12.3).
+- **Esc** goes up one level: action screen -> its wallet screen (as Cancel, SP-10 and SP-11); wallet screen -> dashboard; Plates, Signers, Node and Settings reached from the rail -> dashboard (pass 2 Q10); on the dashboard Esc does nothing. On a T-NV-01 page (SP-13) Esc does what its Close button (T-NV-02) does. While a modal (the picker, a save dialog, a close question) is open, Esc closes that modal only. Esc on an action screen drops what the screen built and anything typed (a PSBT not yet saved is dropped, as a field change does today, UI §12.3).
 
 ## SP-6 The dashboard (home)
 
@@ -96,7 +100,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 - **Without a read with amounts**, the total line reads T-DB-03, the read line is not shown, and the grid panel shows, in place of the grid, the first applicable text of UI §12.2 "What Balance shows" items 1 to 8 (texts as SP-7 renames them), with the elapsed-time display where that item has one. "Receive" is then disabled with that same text as its reason. Recheck balance is enabled exactly when Balance's built Refresh was. With no kept results the panel adds the button T-EN-02 (SP-4). Nothing else is drawn in the panel (pass 1 Q17).
 - **With amounts**, the panel shows the grid (body not this spec's). A click, Enter or Space on any cell, empty or funded, opens wallet (k, e) (GRID WALK Q4).
 - **The Rainy-day date texts (pass 2 Q9)**, for a wait wallet that has an epoch date: its cell adds the line T-DB-04; the key's line for wait wallets reads T-DB-05 when any wait wallet on the grid has an epoch date, else T-DB-06; the picker row is T-RC-04 (SP-9).
-- **"How Refugium works"** opens the tour (not this spec's) and is the way to "Finding your way" (SP-13).
+- **"How Refugium works"** opens the page of SP-13: until the tour is built it carries T-NV-01 for the tour and the entry "Finding your way" (P5 (a), architect ruling 11-18 under Brian's overnight grant).
 - The getbalances check line (Q-07) shows under the grid, as on Balance.
 
 ## SP-7 Recheck balance
@@ -112,7 +116,7 @@ Opened from a cell, the picker (SP-9), the crumb, or after an action (SP-10, SP-
 
 1. **Header.** Title: <R>. Subtitle: "<GLOSS e> · Main wallet · <KIND>", where <KIND> is T-WS-01 (wait wallet with an epoch date), T-WS-02 (wait wallet without), T-WS-03 (date wallet with an epoch date), or nothing (and its " · " goes) for a wallet with neither. Right: Recheck balance and its read line (SP-7).
 2. **Notes**, only one, by the epoch's kind: open: T-WS-04 (heading) and T-WS-05, amber, solid; inside the lead: T-WS-06, amber, outlined. Takes deposits and later: none.
-3. **Saved-PSBT notes** of this wallet (SP-12).
+3. **Saved-PSBT notes** of this wallet, then T-PN-06 under them when one or more notes show (SP-12).
 4. **The wait or date card.** A wait wallet with counted confirmed outputs: T-WS-07, then T-WS-08 only when the epoch date's H is below the oldest coin's open height. A date wallet with coins and an epoch date: T-WS-09. Any wallet with no counted output: T-WS-10. The oldest coin is the confirmed counted output with the most confirmations c; its open height is (blocks - c + 1) + N.
 5. **Deposits** (wait wallets only): the lead T-WS-11, then T-WS-12 only when the wallet has an epoch date; then one row per counted output, newest first: T-WS-13 (confirmed) or T-WS-14 (unconfirmed).
 6. **Actions card**: the buttons "Receive", "Send", "Refresh the wait", "Move forward", each with its line or its off reason beside it (below), then the foot T-WS-15.
@@ -140,7 +144,8 @@ Action lines and states (every off control is shown at 0.5 with its reason besid
 - Opened from wallet (k, e)'s "Send" (SP-8). The crumb's fourth part is T-SD-01. The lead T-SD-02 heads the screen.
 - **From** is fixed, a card, not a list: T-SD-03, then T-SD-04. When refuge k's members (e, s), s above 0, hold counted coins, one line per such member: T-SD-05.
 - The fields Pay to, Amount, the everything choice and Fee rate, Build, Review, Save and every refusal are the built ones (UI §12.3) with: the everything label T-SD-06 (was Q-19); the same-coins line T-SD-07 (was Q-25); the coins-gone text T-SD-08 (was Q-26).
-- **Change** (pass 2 Q4; fixes the built epoch-0 change, Q-20): as UI §12.3 "Change address", on the change descriptor of wallet (k, d(k)) (d read by Build after its tip call, with that tip), with `api::address` given `epoch` d(k), `change` true, `shape` k (`None` for 0), `guards.min_lead` 180, `guards.accept_deadline` false and Build's tip. Its refusals and states stop Build as today, with T-RH-04 to T-RH-06 naming wallet (k, d(k)). The change mark stays the built "Change, back to this Refugium".
+- **Change** (SEND CHANGE RULED 2026-11-18; fixes the built epoch-0 change, Q-20): the change goes to wallet (k, c), c = max(e, d(k)): the From wallet's own epoch while it still takes deposits, else the epoch that takes deposits now (d read by Build after its tip call, with that tip). As UI §12.3 "Change address", on the change descriptor of wallet (k, c), with `api::address` given `epoch` c, `change` true, `shape` k (`None` for 0), `guards.min_lead` 180, `guards.accept_deadline` false and Build's tip. Its refusals and states stop Build as today, with T-RH-04 to T-RH-06 naming wallet (k, c). When d(k) has no value, or mr refuses epoch c, see the change fallback below. The change mark stays the built "Change, back to this Refugium".
+- **Change fallback** (no epoch at or after the From wallet's is handed out: d(k) has no value, `NoReceivableEpoch`, or mr refuses epoch c as beyond the heir's default scan; P4 (a), architect ruling 11-18 under Brian's overnight grant): the change goes back to the From wallet (k, e) with `guards.accept_deadline` true, after an acknowledgement, and Build shows the heading T-SD-09 first. The acknowledgement is the typed sentence (as SP-11) when e is open to the heir, and the tick box naming the date when e is inside the lead. Funds stay in the holder's refuge and the holder is told exactly what opens. The acknowledgement's texts, its place on the screen, and the case where e is neither open nor inside the lead (or o and d cannot be read) are STOP-3.
 - "Back" (built) and "Cancel" are one button, "Back", which returns to wallet (k, e) (GRID WALK Q3); Esc does the same (SP-5). After a save, the same button returns there and the wallet shows the saved-PSBT note (SP-12).
 
 ## SP-11 Refresh the wait and Move forward
@@ -163,14 +168,17 @@ Action lines and states (every off control is shown at 0.5 with its reason besid
 
 ## SP-12 The saved-PSBT note
 
-- A save (Send, Refresh the wait, Move forward) adds a note to the From wallet's screen, newest first: heading T-PN-01 (Send), T-PN-02 (refresh) or T-PN-03 (move), the body T-PN-04 (Send, refresh) or T-PN-05 (move), and "Dismiss".
+- A save (Send, Refresh the wait, Move forward) adds a note to the From wallet's screen, newest first: heading T-PN-01 (Send), T-PN-02 (refresh) or T-PN-03 (move), the body T-PN-04 (Send, refresh) or T-PN-05 (move), and "Dismiss". When one or more notes show, T-PN-06 shows once under them (P3 (a), architect ruling 11-18 under Brian's overnight grant).
 - It goes when the holder presses Dismiss, or when a read with amounts lists none of the PSBT's inputs (its coins moved). Nothing else removes it; a later save of another PSBT adds a second note.
-- Where it is kept between sessions: STOP-1.
+- **Where it is kept** (STOP-1 (a), Brian 2026-11-18): in this Refugium's save item (encrypted), written at the holder's next Save (UI §10.3). Notes are not on the plates; T-PN-06 says so.
+- **The record** (Q2, architect ruling 11-18): one record per note, of a new kind, home tier 2 (it names the holder's coins and amounts), inside this Refugium's item. Its bytes, in order: refuge k (u16), epoch e (u64), action (u8: 1 Send, 2 refresh, 3 move), move target epoch (u64, 0 otherwise), amount (u64, satoshis), saved at (u64, Unix seconds), input count (u16), then each input (36 bytes: txid, then vout). Auto-removal needs every input, so a digest of the inputs is not enough. The kind's number is the next one free in the save-load spec's kinds table at the build (E11): the architect's 0x0009 is taken by the kit notes and 0x000A by the Mint replay (design/SPEC_gui_save_load_v0.md SL-10 and SL-11).
+- **The size bound** (P2 (a), architect ruling 11-18 under Brian's overnight grant): the fixed fields are 37 bytes, the record header 7, so a note is 44 + 36 per input bytes. A standard transaction weighs at most 400,000 WU and an input at least 165 WU, so at most 2,424 inputs: one note is at most 87,308 bytes. All note records of a file together stay within 131,072 bytes (128 KiB): any one standard PSBT's note therefore fits an empty list, and 917,296 bytes of slot 0's body plaintext (1,048,368 bytes) stay for everything else. A save whose note would pass the budget still saves the PSBT file; the note is not kept, and the save shows T-PN-07 (its place: STOP-4). Nothing is dropped silently; Dismiss, or the coins moving, frees room. The budget stops notes from making the save-load spec's T21 refuse a Refugium item whole.
 
 ## SP-13 Finding your way, the Recovery manual and the glossary
 
-- **"Finding your way"** is a page reached from "How Refugium works" (pass 2 Q12): title T-FW-01, lead T-FW-02, then thirteen items, each a bold name and a line, in this order: T-FW-03, T-FW-04, T-FW-05, T-FW-06, T-FW-07, T-FW-08, T-FW-09, T-FW-10, T-FW-11, T-FW-12, T-FW-13, T-FW-14, T-FW-15. It carries no crumb; Esc and its "Close" return to where it was opened from.
-- **The Recovery manual** is reached from a "Recovery manual" button in the Plates header, a "Recovery manual" row in Settings, and a "Recovery manual" entry in "How Refugium works" (pass 1 Q12). **The glossary** is reached from a "Glossary" row in Settings and a "Glossary" entry in "How Refugium works". None of these targets is built (STOP-2).
+- **"Finding your way"** is a page reached from the entry "Finding your way" on the "How Refugium works" page (pass 2 Q12, P5 (a)): title T-FW-01, lead T-FW-02, then thirteen items, each a bold name and a line, in this order: T-FW-03, T-FW-04, T-FW-05, T-FW-06, T-FW-07, T-FW-08, T-FW-09, T-FW-10, T-FW-11, T-FW-12, T-FW-13, T-FW-14, T-FW-15. It carries no crumb; Esc and its "Close" return to where it was opened from (the "How Refugium works" page).
+- **The Recovery manual** is reached from a "Recovery manual" button in the Plates header, a "Recovery manual" row in Settings, and a "Recovery manual" entry in "How Refugium works" (pass 1 Q12). **The glossary** is reached from a "Glossary" row in Settings and a "Glossary" entry in "How Refugium works". Neither is built, and their entry points sit on screens that are themselves not built (STOP-5).
+- **Unbuilt targets** (STOP-2 (a), Brian 2026-11-18). Each of the rail's Plates, Signers and Settings, and the dashboard's "How Refugium works", opens a page that has no crumb (rail screens carry none, SP-5) and says only T-NV-01, with the button T-NV-02. "How Refugium works" adds one entry, "Finding your way", which opens the page above (P5 (a), architect ruling 11-18 under Brian's overnight grant). Close and Esc return to the dashboard from a rail target and from "How Refugium works", and to the screen the page was opened from otherwise. Each is replaced by its own content when its spec is built.
 
 ## SP-14 Texts (every new or changed holder-visible text)
 
@@ -206,7 +214,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-WS-03 | subtitle kind | opens on a date | pass 1 board D4 |
 | T-WS-04 | open note heading | Your heirs can spend these coins now | pass 2 W-R5-2 |
 | T-WS-05 | open note body | <E> opened to your heirs at <HEIGHT>, and it stays open: coins sent here later are open to your heirs at once. Move them forward to put them back under a later date. | pass 1 W-D4-1, pass 2 W-R5-2 |
-| T-WS-06 | inside-the-lead note | <E> opens to your heirs at <EPOCH WHEN>, about <DAYS TO DATE> from now, inside your lead time. Move these coins forward before then. | author, from pass 1 W-D5-2 |
+| T-WS-06 | inside-the-lead note | <E> opens to your heirs at <EPOCH WHEN>, <DAYS TO DATE> from now, inside your lead time. Move these coins forward before then. | author, from pass 1 W-D5-2; I1 form (architect Q1) |
 | T-WS-07 | wait card | The oldest coins here open to your heirs at <OLDEST WHEN>. | author, from pass 2 W-R5-3 |
 | T-WS-08 | wait card, epoch date first | <E> itself opens to your heirs at <EPOCH WHEN>, before that. | author, from pass 2 W-R5-3 |
 | T-WS-09 | date card | Every coin in this wallet opens to your heirs at <EPOCH WHEN>. | pass 1 board D4 |
@@ -235,6 +243,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-SD-06 | the everything choice | Send everything from this wallet | pass 2 Q3 |
 | T-SD-07 | after a save | A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | pass 1 Q18 (a) |
 | T-SD-08 | coins gone | Balance's latest read no longer shows every coin this PSBT spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, is refused by Bitcoin Core; build a new one. | pass 1 Q18 (a) |
+| T-SD-09 | change fallback heading | No later epoch of <R> takes deposits, so the change goes back to <E> | architect P4 (a), 11-18 |
 | T-AC-01 | refresh crumb part and title | Refresh the wait | P14 |
 | T-AC-02 | move crumb part and title | Move forward | built boards |
 | T-AC-03 | Refresh line | Your coins stay in <E>, and each coin's wait starts again when the refresh confirms. | author, from pass 2 W-R5-4 |
@@ -261,8 +270,8 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-AC-24 | under the field, match | The sentence matches. | pass 2 W-R5-7 |
 | T-AC-25 | beside Continue, open | Continue turns on when the sentence matches. | pass 2 W-R5-7 |
 | T-AC-26 | inside-lead heading | <E> opens to your heirs at <EPOCH WHEN>, before this new wait ends | pass 2 W-R5-9 |
-| T-AC-27 | inside-lead body | <E> opens to your heirs at <EPOCH WHEN>, about <DAYS TO DATE> from now, whatever the wait. A refresh starts each coin's <WAIT> wait again, but from <HEIGHT> your heirs can spend these coins, before that wait ends. | pass 2 W-R5-9, Q8 |
-| T-AC-28 | the tick box | I know my heir can spend this from <HEIGHT>, about <DAYS TO DATE> from now. | author, pass 2 Q8 |
+| T-AC-27 | inside-lead body | <E> opens to your heirs at <EPOCH WHEN>, <DAYS TO DATE> from now, whatever the wait. A refresh starts each coin's wait of <WAIT> again, but from <HEIGHT> your heirs can spend these coins, before that wait ends. | pass 2 W-R5-9, Q8; I1 form (architect Q1) |
+| T-AC-28 | the tick box | I know my heir can spend this from <HEIGHT>, <DAYS TO DATE> from now. | author, pass 2 Q8; I1 form (architect Q1) |
 | T-AC-29 | beside Continue, inside lead | Continue turns on when the box is ticked. | author |
 | T-AC-30 | step 2 output mark | (<W>) | pass 1 W-D6-2 |
 | T-AC-31 | after a save | Back to <E> | pass 1 W-D6-4 |
@@ -272,6 +281,8 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-PN-03 | note heading, move | You saved a PSBT that moves <AMOUNT> to <T> | pass 1 W-D6-5 |
 | T-PN-04 | note body, Send and refresh | Until it is signed and sent, and its transaction confirms, its coins stay in this wallet. A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | pass 2 W-R1-5 |
 | T-PN-05 | note body, move | Until it is signed and sent, and its transaction confirms, these coins stay here. Once it confirms, they show in <T>. A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | pass 1 W-D6-5 |
+| T-PN-06 | under the notes, when one or more show | Notes are not on your plates. They are kept in your save file when you save, so a Restore from plates does not bring them back. | Brian STOP-1 typed words; architect P3 (a), 11-18 |
+| T-PN-07 | save line, note budget full | Saved. This PSBT has no note: your save file has no room for more notes. Dismiss the notes you no longer need. | architect P2 (a), 11-18 |
 | T-FW-01 | page title | Finding your way in Refugium Wallet | pass 2 W-R2-1 |
 | T-FW-02 | page lead | Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up. | pass 2 W-R2-1 |
 | T-FW-03 | item 1 | Dashboard: home. Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next. | pass 2 W-R2-2 |
@@ -287,6 +298,8 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-FW-13 | item 11 | Esc goes up one level. From an action to its wallet, from a wallet to the dashboard. | pass 2 W-R2-2 |
 | T-FW-14 | item 12 | This wallet's actions. Refresh the wait and Move forward each open a screen of two steps: what changes, then save for signing. When you finish, you come back to this wallet. | pass 2 W-R2-2 |
 | T-FW-15 | item 13 | Send. Sends from this wallet only, the same way: build, save for signing, then back here. | pass 2 W-R2-2 |
+| T-NV-01 | every unbuilt page | Not in this version yet. | Brian STOP-2 (a) |
+| T-NV-02 | the button on an unbuilt page | Close | architect Q4 |
 
 Further placeholders: `<TOTAL>` the confirmed plus unconfirmed sum of every counted output; `<AMOUNT>` an amount in the sbtc form; `<OLDEST WHEN>` and `<OPEN WHEN>` are `when()` of the oldest coin's and that output's open height (SP-8 item 4); `<D>` is `epoch_title(d(k))`; `<T>` and `<GLOSS t>` name the target wallet's epoch; `<PATHS>` is the built not_signed list (the From label's parts ending ` any time`, joined " or ").
 
@@ -332,6 +345,7 @@ Further placeholders: `<TOTAL>` the confirmed plus unconfirmed sum of every coun
 | Q-36 | mr:crates/mr-codec/src/app/request.rs@3815bb4e:L653-654 | /// Accept a deadline already past or closer than --min-lead. pub accept_deadline: bool, |
 | Q-37 | mr:crates/mr-codec/src/app/request.rs@3815bb4e:L657-658 | /// The minimum lead, in days (default 30). pub min_lead: u32, |
 | Q-38 | mr:crates/mr-codec/src/hot.rs@3815bb4e:L661 | pub fn days_text(seconds: i128) -> String { |
+| Q-39 | design/SPEC_ui_refugium_wallet.md@331d9c50:L3929-3931 | Every date, duration and block-to-time conversion comes from the library, with mr's rules (durations rounded down in the "after N days" family). The height is shown beside every date. The UI never converts blocks to time. |
 
 ## SP-16 mr output rows (the gate runs mr at 3815bb4e and finds each line)
 
@@ -356,16 +370,18 @@ The run: card template `wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))` on te
 - **E4 (§12.2 "Receive", Q-30).** Replace the quoted sentence with: "Receive hands out wallet (k, d(k)): epoch d(k), the first receivable epoch at the 180-day lead, slot 0, shape k (screens plan SP-2, SP-9)." Steps 1 to 3 take that wallet's descriptor and epoch; the state texts become T-RH-04 to T-RH-06. Why: GRID WALK Q2, pass 1 Q1, Q2, Q19.
 - **E5 (§12.2 items 6 and 8, "Reads", Q-31).** "Refresh" reads "Recheck balance" in item 6, item 8 (Q-31) and the read line. Why: pass 1 Q4.
 - **E6 (§4.2.1 row R14).** The job buttons list reads "(Check, Mint, Recheck balance, Show the next address, Build PSBT, Continue)". Why: pass 1 Q4 and SP-9, SP-11.
-- **E7 (§12.3, Q-32, Q-33).** Q-32 becomes: ""Send" (on the wallet screen, screens plan SP-10) builds one unsigned PSBT from that wallet's Main wallet member and saves it to a file. Signing and broadcasting are not part of this round." The everything label becomes T-SD-06; Save's line becomes T-SD-07; the coins-gone text becomes T-SD-08. After Q-33 add: "Its epoch is d(k), the first receivable epoch of that shape at the 180-day lead (screens plan SP-10)." Why: pass 2 Q3, Q4; pass 1 Q18 (a), Q20.
+- **E7 (§12.3, Q-32, Q-33).** Q-32 becomes: ""Send" (on the wallet screen, screens plan SP-10) builds one unsigned PSBT from that wallet's Main wallet member and saves it to a file. Signing and broadcasting are not part of this round." The everything label becomes T-SD-06; Save's line becomes T-SD-07; the coins-gone text becomes T-SD-08. After Q-33 add: "Its epoch is max(e, d(k)), e the From wallet's epoch and d(k) the first receivable epoch of that shape at the 180-day lead (screens plan SP-10)." Why: pass 2 Q3; SEND CHANGE RULED; pass 1 Q18 (a), Q20.
 - **E8 (§7 "Move coins", Q-35; §13, Q-34).** Q-35 becomes "Refresh the wait and Move forward (screens plan SP-11) build and save the move's PSBT; signing it in the app is later." In Q-34, "a guided move-coins flow" becomes "signing a move in the app". Why: GRID WALK Q7.
-- **E9 (§10.3).** Pending STOP-1.
+- **E9 (§10.3).** Add: "A saved-PSBT note (screens plan SP-12) is kept in the save item, not on the plates." Why: STOP-1 (a), P3.
+- **E10 (§5.4, Q-39).** Replace the first bullet with: "Every date, duration and block-to-time conversion comes from the library, with mr's rules. A wait of N blocks always shows the block count and a range at 9 and 11 minutes a block, mr's `hot::blocks_wait_text` verbatim: "52,560 blocks (328 to 402 days)" (low end rounded down, high end rounded up; hours, then minutes, when the low end is under a day, then under an hour). The height is shown beside every date. The UI never converts blocks to time." Why: I1 RULED. (A time-axis wait with no block count keeps its "N days" text, SP-2.)
+- **E11 (save-load spec, design/SPEC_gui_save_load_v0.md kinds table, SL-3 "Body").** Add the saved-PSBT note record of SP-12: its kind (the next one free), home tier 2, its bytes in SP-12's order; the 131,072-byte budget for all note records of a file; and that a save that would pass the budget keeps the PSBT file and drops the note (T-PN-07). Owner: the screens-plan build. Why: STOP-1 (a), P2.
 
 ## SP-18 Decided by the author (technical mapping, each with its reason)
 
 1. GUI lead -> mr: the deposit epoch is `api::first_receivable_epoch` at `min_lead` 180 (the UI lead, Q-21), and every hand-out passes `guards.min_lead` 180 (Q-37). So mr's deadline guard and the GUI's "inside the lead" test agree (pass 2 architect 1; recon pitfall: `address` alone checks at 30 days).
 2. Open versus inside the lead comes from a second `first_receivable_epoch` call at `min_lead` 0 (o), never from parsing a refusal text, and never from the GUI's own height arithmetic (mr's `try_first_receivable_epoch`, mr:crates/mr-codec/src/eval.rs@3815bb4e:L963-968).
 3. `--accept-deadline` is the library's `guards.accept_deadline` (Q-36); it is set only on the refresh hand-out of an open or inside-the-lead epoch, after the acknowledgement, at Continue, for that one call. Nothing is stored (the flag is per run).
-4. Lengths of waits use the built `wait_text` (mr's `days_text` at 9 minutes a block, Q-22, Q-38), not "12-month": UI §5.4 forbids the UI's own block-to-time conversion, and the boards' "12 months" was example data.
+4. Lengths of waits use the built `wait_text`, which returns mr's `hot::blocks_wait_text` (the block count and a day range at 9 and 11 minutes a block, I1 ruled 2026-11-18): "52,560 blocks (328 to 402 days)" (Q-22, Q-38). UI §5.4 (E10) forbids the UI's own block-to-time conversion; the boards' "12 months" was example data.
 5. Dates use the built `when()` (Q-23): "block H, estimated between A and B".
 6. Send's change, the refresh target and the move target are each Receive's steps 1 to 4 on the target wallet's descriptor, so Core's address check (Addresses disagree) guards every output this spec adds.
 7. Recheck balance on a wallet screen that shows an address also re-runs the Receive read (SP-7), so the Shown-until text (T-RB-06) is true where it is shown.
@@ -374,6 +390,11 @@ The run: card template `wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))` on te
 10. Move forward's target for e > d(k) is e + 1, so a move never goes to an earlier date (pass 2 Q5's rule, extended from e = d to e > d).
 11. Route names (code, not holder-visible): `Route::Dashboard` replaces `Route::Balance`; `Route::Wallet` is new; `Route::RoundReceive` is removed (Receive here lives on the wallet screen); `Route::RoundSend` stays; `Route::Action` is new for Refresh the wait and Move forward.
 12. The typed match uses Unicode lower case and splits white space as Rust's `split_whitespace` does.
+13. **P1, time-axis waits** (architect ruling 11-18 under Brian's overnight grant): an `older()` in 512-second units or a time-lock delay has no block count, so it keeps today's "N days" text; inventing a block count is the conversion UI §5.4 forbids. Every Refugium preset is height-axis; this reaches only Build-my-own cards.
+14. **P2, a full note list** (architect ruling 11-18 under Brian's overnight grant): all note records of a file stay within 131,072 bytes; a save whose note would pass it still saves the PSBT file, keeps no note and shows T-PN-07. Rejected: dropping the oldest notes (a dropped note is the only reminder that coins are committed to an unsent PSBT), no budget (notes would then block saving the Refugium item), a per-note cap alone (does not bound the list).
+15. **P3, where "not part of the plates" shows** (architect ruling 11-18 under Brian's overnight grant): T-PN-06 once under the notes, whenever one or more notes show. Rejected: repeating it in every note body, or once in the save line (missed on later visits).
+16. **P4, no epoch at or after the From wallet's is handed out** (architect ruling 11-18 under Brian's overnight grant): the change goes back to the From wallet with `accept_deadline` after an acknowledgement (SP-10). Rejected: stopping Build with a line naming "Send everything from this wallet"; sending the change to the card's last epoch (farther date, and a closed epoch outside Brian's rule).
+17. **P5, the way to "Finding your way"** (architect ruling 11-18 under Brian's overnight grant): the "How Refugium works" page, until the tour is built, carries T-NV-01 for the tour and the entry "Finding your way". Rejected: opening "Finding your way" directly from the button; leaving it unbuilt.
 
 ## SP-19 Tests that change (with their new expected values)
 
@@ -395,7 +416,10 @@ Each listed test is rewritten in the RED commit of the phase that changes its be
 | crates/refugium-view/tests/send_support/mod.rs:45 | Q-26's sentence | T-SD-08 |
 | crates/mr-gui/tests/balance_behaviour.rs:239; restore_behaviour.rs:347, :624, :655; round_screens.rs:480, :1278; monkey.rs:1171 | press or find step 6's "Continue" | "Open your Refugium" |
 | crates/mr-gui/tests/restore_behaviour.rs:656; round_screens.rs:481 | `Route::Balance` after step 6 | `Route::Dashboard` |
-| crates/refugium-view/tests/send.rs, regtest_send.rs (every change-address row) | change request `epoch` 0 | `epoch` d(k) of the fixture: unchanged values where the fixture's d is 0; a fake `first_receivable_epoch` answers d |
+| crates/refugium-view/tests/send.rs, regtest_send.rs (every change-address row) | change request `epoch` 0 | `epoch` max(e, d(k)) of the fixture, e the From wallet's epoch: unchanged values where both are 0; a fake `first_receivable_epoch` answers d |
+| crates/refugium-view/tests/dashboard_format.rs:116 (`relative_waits_are_the_librarys_after_n_days_family`, which holds Q-22) | `assert_eq!(wait_text(52_560), "328 days");` | `assert_eq!(wait_text(52_560), "52,560 blocks (328 to 402 days)");` and every other wait asserted there in the I1 form (65,535, 160, 144 blocks) |
+| crates/refugium-view/tests/dashboard_format.rs:226 `paths_are_listed_in_words_with_their_own_opening`; dashboard_model.rs:105 `mainnet_shows_balances_ceiling_and_several_setups`, :71 `signet_banner_is_the_specs_d2_example`; create_menu.rs:1031 `s4_editor_field_refusals`, :1281 `s4_path_summaries`, :3925 `s4_what_mint_makes`; create_round.rs:3015 `step1_details_lines`, :2890 `step1_preset_cards`, :1050 `step2_seat_names_and_spends`, :3818 `minted_who_can_spend_rule`; wizard_texts.rs:95 `mrs_preset_notes_and_alternative_are_verbatim`; balance_title.rs:67 `shape_words_table` (13 tests, all under crates/refugium-view/tests/) | a wait as "<N> days" (or mr's preset text with it) | the I1 form of SP-18 item 4 (mr's `hot::blocks_wait_text`); the wizard_texts test follows the verbatim text of the mr build that carries the function |
+| crates/mr-gui/tests/dashboard_behaviour.rs:114 `selecting_a_column_shows_its_paths`, :219 `receive_renders_every_state`; create_round_behaviour.rs:2327 `create_step1_details_on_screen`; screenshots.rs:128 `screens_match_their_goldens_at_scale_1`, :133 `_at_scale_1_5`, :138 `_at_scale_2` (6 tests) | a wait as "<N> days" on screen | the I1 form; the goldens are regenerated |
 
 ## SP-20 TRACE rows (new tests; the test function carries the row name)
 
@@ -405,7 +429,7 @@ Each listed test is rewritten in the RED commit of the phase that changes its be
 | scp_epoch_kinds_from_o_and_d | SP-2 | fakes o = 1, d = 2: epoch 0 open, 1 inside the lead, 2 takes deposits, 3 later |
 | scp_receive_hands_out_deposit_epoch | SP-9 | on wallet (0, 2) with d = 2, T-RH-02 sends AddressRequest epoch 2, slot 0, change false, guards.min_lead 180, guards.accept_deadline false |
 | scp_receive_off_outside_deposit_epoch | SP-8 | on wallet (0, 1) with d = 2, Receive is off with T-WS-16 "…takes deposits in Epoch II now, not here." and T-WS-17 "Open Epoch II" opens wallet (0, 2) |
-| scp_send_change_in_deposit_epoch | SP-10 | Build from wallet (0, 0) with d = 2: the change AddressRequest has epoch 2, change true, guards.min_lead 180 (fails on 331d9c50: epoch 0, Q-20) |
+| scp_send_change_in_deposit_epoch | SP-10 (SEND CHANGE RULED) | Build from wallet (0, 0) with d = 2: the change AddressRequest has epoch 2, change true, guards.min_lead 180 (fails on 331d9c50: epoch 0, Q-20); from wallet (0, 1) with d = 2: epoch 2; from wallet (0, 4) with d = 2: epoch 4; from wallet (0, 2) with d = 2: epoch 2 |
 | scp_refresh_open_needs_sentence | SP-11 | refresh of wallet (0, 0) with o = 1: Continue off with T-AC-25; text "I know my heir can spend this" keeps it off; "  i KNOW my heir   can spend this immediately " turns it on and shows T-AC-24 |
 | scp_refresh_inside_lead_needs_tick | SP-11 | refresh of wallet (0, 1) with o = 1, d = 2: no text field; Continue off with T-AC-29 until the tick box is ticked |
 | scp_refresh_accept_deadline_only_when_acknowledged | SP-11, SP-18 item 3 | the hand-out at Continue has accept_deadline true for epochs 0 and 1, false for epoch 2; no hand-out before Continue |
@@ -418,6 +442,10 @@ Each listed test is rewritten in the RED commit of the phase that changes its be
 | scp_header_receive_picker | SP-9 | two refuges: the picker lists both with T-RC rows; one refuge: Receive opens wallet (0, d) with the hand-out started |
 | scp_window_min_and_top_bar | SP-3 | window minimum width 960 px; at 1199 px the five items are in the top bar, at 1200 px in the left rail |
 | scp_saved_note_lifecycle | SP-12 | a save adds T-PN-01 on the From wallet; a read listing the inputs keeps it; a read listing none removes it; Dismiss removes it |
+| scp_saved_note_record | SP-12 | a saved note written with Save and the file reopened shows the same note (action, amount, target, inputs, saved at); its record has home tier 2 and the fields of SP-12 in that order; a record of an unknown kind beside it is kept byte for byte |
+| scp_saved_note_not_on_plates | SP-12 (P3) | with no note on a wallet screen T-PN-06 is not shown; with one or more it shows once, under the notes, with exactly the text of T-PN-06 |
+| scp_saved_note_budget | SP-12 (P2) | a save whose note would take the file's note records past 131,072 bytes: the PSBT file is saved, no note record is added, and T-PN-07 is shown (its place: STOP-4); a note that brings the total to exactly 131,072 bytes is kept; Dismiss frees the note's bytes |
+| scp_unbuilt_target_page | SP-3, SP-6, SP-13 (STOP-2 (a)) | the rail's Plates, Signers and Settings each open a page with no crumb whose texts are exactly T-NV-01 and T-NV-02; the dashboard's "How Refugium works" opens a page with T-NV-01, the entry "Finding your way" (which opens the T-FW page) and T-NV-02; Close and Esc return to the dashboard, and from the T-FW page to the "How Refugium works" page |
 | scp_texts_q18 | SP-10 | SAME_COINS_TEXT = T-SD-07; COINS_GONE_TEXT = T-SD-08; neither contains "may" |
 
 ## SP-21 STOPs (questions for Brian; nothing marked with them is built until answered)
@@ -428,6 +456,7 @@ Pass 1 Q9 (c) says "local settings". UI §10.3 says everything the app stores is
 - (b) In a plain file in the app's config folder, beside the scan record, written at once; anyone with the computer can read which coins it names.
 - (c) This session only (pass 1 Q9 (b)).
 - Recommendation (a): it keeps §10.3's rule and needs no new file; Save is already the holder's way to keep work.
+- **Ruled (a), Brian 2026-11-18 (AskUserQuestion), with his typed addition:** "tell user that these notes are not part of the backup plate system. Also, we will have to think carefully about how to incorporate an ever-growing list of notes in our fixed size save files." The first is T-PN-06; the second is the budget of SP-12 (P2, P3).
 
 ### STOP-2 Controls whose targets are not built
 The rail's Plates, Signers and Settings screens, the Recovery manual, the glossary, and the "How Refugium works" tour (and so the way to "Finding your way") have no built content and no content spec.
@@ -435,6 +464,19 @@ The rail's Plates, Signers and Settings screens, the Recovery manual, the glossa
 - (b) Hide each control until its target is built; the rail shows Dashboard and Node only until then.
 - (c) Build this spec only after those content specs exist.
 - Recommendation (a): the shell and its five places match the rulings now, and the holder sees plainly what is missing.
+- **Ruled (a), Brian 2026-11-18 (AskUserQuestion):** SP-13's unbuilt targets; the texts are T-NV-01 and T-NV-02.
+
+### STOP-3 Send's change fallback: the acknowledgement's texts and its place
+SP-10's change fallback (P4 (a), ruled) names the heading T-SD-09 and says the acknowledgement is the typed sentence when the From wallet's epoch e is open to the heir, and a tick box naming the date when e is inside the lead. The architect's report gives no other text and no place, and SP-11's acknowledgement texts speak of "this refresh". Open, with no recommendation of this spec:
+- the body text under T-SD-09, the field label and the sentence for the typed case, the tick box's label, and the text beside Build while it is off (SP-11's T-AC-17 to T-AC-29 are written for a refresh, so none can be reused word for word);
+- where on the Send screen the block appears (before Build, or after Build reports that no later epoch takes deposits);
+- what Build does when e is neither open nor inside the lead (for example the case where mr refuses e as beyond the heir's default scan), or when o and d cannot be read.
+
+### STOP-4 Where T-PN-07 shows, and whether a note that was not kept shows this session
+P2 (a) says the save line says T-PN-07 and the note is not kept. Open: (a) T-PN-07 replaces the built "Saved to <path>." line (the holder then loses the path), or (b) T-PN-07 shows as a second line under "Saved to <path>."; and (a) the unkept note shows on the wallet screen for the session and is lost at the next save, or (b) it never shows.
+
+### STOP-5 Entry points for the Recovery manual and the glossary while their host screens are unbuilt
+Brian (pass 1 Q12) ruled the Recovery manual is reached from the Plates header, a Settings row and "How Refugium works", and the glossary from a Settings row and "How Refugium works". Under STOP-2 (a) and P5 (a), Plates and Settings are bare T-NV-01 pages and "How Refugium works" carries only the "Finding your way" entry, so in this build none of those controls exists, and T-FW-04, T-FW-07 and T-FW-11 name them. Open: (a) each of those three pages also carries a "Recovery manual" and a "Glossary" button, each opening a T-NV-01 page; (b) none is built until its host is, and T-FW-04, T-FW-07 and T-FW-11 lose the sentences that name them until then.
 
 ## SP-22 Not in this spec, and follow-ups owed
 
@@ -445,3 +487,10 @@ The rail's Plates, Signers and Settings screens, the Recovery manual, the glossa
 - Wallet screen visuals (ring geometry, deposit lanes, Activity and its Opens column, pass 2 Q11): the wallet visual spec.
 - Follow-up `screens-deposit-epoch-choice` (pass 1 Q19, owner: mr-gui test of the built screens): test mr's deposit-epoch choice once the binary is built.
 - Follow-up `screens-coin-selection` (pass 2 architect 7): whether Send should spend the oldest coins first.
+- Follow-up `screens-save-note-kind`: the save-load spec's kinds table gains the saved-PSBT note record (E11); owner: the screens-plan build.
+
+## SP-23 Build impact
+
+- **mr, a separate full-track change** (architect ruling 11-18, Q1): the printed wait format of SP-18 item 4 and E10 is one mr-codec function, `hot::blocks_wait_text(blocks)`, used by mr and by Refugium Wallet. Its printed form: `<N> blocks (<A> to <B> <unit>)`, N with comma separators ("1 block" for 1); A is N times 540 seconds rounded down, B is N times 660 seconds rounded up; the unit is days when A is at least one day, else hours when A is at least one hour, else minutes, both bounds in that unit, always plural. A is below B for every N of 1 or more. Examples the architect ran: 1 gives "1 block (9 to 11 minutes)"; 7 gives "7 blocks (1 to 2 hours)"; 160 gives "160 blocks (1 to 2 days)"; 52,560 gives "52,560 blocks (328 to 402 days)"; 65,535 gives "65,535 blocks (409 to 501 days)". A lead typed in days (`--lead 180d`) is not a block wait and keeps its days text; dates keep their "estimated between" form. This spec does not specify mr's internals beyond that printed form.
+- **Why a separate change:** 55 of mr's 5,030 tests change (including both corpus gates, so vectors are regenerated), the mr spec names the "after N days" family in 27 places (E33's paragraph is replaced by an E-entry), and the toolkit manual (mnemonic-toolkit docs/manual/src/40-cli-reference/) changes in lockstep. Order: mr spec change, then mr build with the manual, then the rw pin bump inside the screens-plan build. The list of the 55 tests is in the architect's report (agent-reports/architect-screens-plan-rulings.md, Q1).
+- **rw build dependency:** the screens-plan build cannot reach its RED rows for SP-18 item 4 until rw's pin carries `hot::blocks_wait_text`. rw sites that change: `dashboard/format.rs` `wait_text` (returns the block-wait form) and `balance/title.rs` (routes block locks through it instead of `days_text`). The 19 rw tests that change with it are in SP-19.
