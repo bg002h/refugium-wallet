@@ -201,6 +201,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_axis_below(create::menu::AXIS_BELOW.into());
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
+    sitting::wire(app, &ctl);
     save_load::wire(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -493,6 +494,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             while let Ok(done) = ctl.path_rx.try_recv() {
                 ctl.model.finish_path_call(done);
                 ctl.paths_running = ctl.paths_running.saturating_sub(1);
+            }
+            while let Ok(done) = ctl.sit.anchor_rx.try_recv() {
+                ctl.model.finish_anchor_call(done);
+                ctl.sit.anchor_running = false;
             }
         }
         redraw(&w, &c);
@@ -1736,55 +1741,83 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
     model
         .build_seeds()
         .into_iter()
-        .map(|s| CrSeedBlock {
-            title: model.seed_title(s).into(),
-            choices: ModelRc::new(VecModel::from(
-                create::menu::seeds::LETTERS
-                    .into_iter()
-                    .map(|l| {
-                        let why = model.seed_letter_refusal(s, l);
-                        CrSeedChoice {
-                            letter: l.to_string().into(),
-                            label: l.to_string().into(),
+        .map(|s| {
+            let brought: Option<create::BroughtLetter> = None;
+            CrSeedBlock {
+                title: model.seed_title(s).into(),
+                choices: ModelRc::new(VecModel::from(
+                    create::menu::seeds::LETTERS
+                        .into_iter()
+                        .map(|l| {
+                            let why = model.seed_letter_refusal(s, l);
+                            CrSeedChoice {
+                                letter: l.to_string().into(),
+                                label: l.to_string().into(),
+                                spoken: SharedString::new(),
+                                chosen: model.seed_letter(s) == Some(l),
+                                enabled: why.is_none(),
+                                reason: why.unwrap_or_default().into(),
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                help: help.into(),
+                words_title: model
+                    .seed_words(s)
+                    .map_or(String::new(), |w| w.title)
+                    .into(),
+                words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
+                words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
+                makes: ModelRc::new(VecModel::from(
+                    model
+                        .seed_make_choices(s)
+                        .into_iter()
+                        .map(|c| CrSeedChoice {
+                            letter: SharedString::new(),
+                            label: c.label.into(),
                             spoken: SharedString::new(),
-                            chosen: model.seed_letter(s) == Some(l),
-                            enabled: why.is_none(),
-                            reason: why.unwrap_or_default().into(),
-                        }
-                    })
-                    .collect::<Vec<_>>(),
-            )),
-            help: help.into(),
-            words_title: model
-                .seed_words(s)
-                .map_or(String::new(), |w| w.title)
-                .into(),
-            words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
-            words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
-            makes: ModelRc::new(VecModel::from(
-                model
-                    .seed_make_choices(s)
-                    .into_iter()
-                    .map(|c| CrSeedChoice {
-                        letter: SharedString::new(),
-                        label: c.label.into(),
-                        spoken: SharedString::new(),
-                        chosen: c.chosen,
-                        enabled: true,
-                        reason: SharedString::new(),
-                    })
-                    .collect::<Vec<_>>(),
-            )),
-            warning: model.seed_warning(s).unwrap_or_default().into(),
-            show_pills: model.seed_pills_shown(s),
-            letter_line: model.seed_letter_line(s).unwrap_or_default().into(),
-            show_brought: false,
-            brought_label: SharedString::new(),
-            brought_hint: SharedString::new(),
-            brought: ModelRc::default(),
-            brought_warning: SharedString::new(),
-            brought_record_warning: SharedString::new(),
-            letter_notice: SharedString::new(),
+                            chosen: c.chosen,
+                            enabled: true,
+                            reason: SharedString::new(),
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                warning: model.seed_warning(s).unwrap_or_default().into(),
+                show_pills: model.seed_pills_shown(s),
+                letter_line: model.seed_letter_line(s).unwrap_or_default().into(),
+                show_brought: brought.is_some(),
+                brought_label: brought.as_ref().map_or("", |q| q.label).into(),
+                brought_hint: brought.as_ref().map_or("", |q| q.hint).into(),
+                brought: ModelRc::new(VecModel::from(
+                    brought
+                        .as_ref()
+                        .map(|q| {
+                            q.choices
+                                .iter()
+                                .map(|c| CrSeedChoice {
+                                    letter: c.letter.map(String::from).unwrap_or_default().into(),
+                                    label: c.label.clone().into(),
+                                    spoken: SharedString::new(),
+                                    chosen: c.chosen,
+                                    enabled: c.refusal.is_none(),
+                                    reason: c.refusal.clone().unwrap_or_default().into(),
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default(),
+                )),
+                brought_warning: brought
+                    .as_ref()
+                    .and_then(|q| q.warning.clone())
+                    .unwrap_or_default()
+                    .into(),
+                brought_record_warning: brought
+                    .as_ref()
+                    .and_then(|q| q.record_warning.clone())
+                    .unwrap_or_default()
+                    .into(),
+                letter_notice: SharedString::new(),
+            }
         })
         .collect()
 }
@@ -1856,7 +1889,9 @@ fn draw(app: &AppWindow, c: &Shared) {
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
+    let sit = &ctl.sit;
     ctl.node.with_ref(|node: &Node| {
+        sitting::draw(&b, m, node, sit);
         let rail: Vec<CrRail> = m
             .rail()
             .into_iter()
