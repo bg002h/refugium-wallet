@@ -1,0 +1,102 @@
+//! Enter in a dialog's text field presses the dialog's default button, when it
+//! is enabled (Brian walk M4f, 2026-11-18: "Enter while in a password field
+//! should click open but it doesn't"; verdict: "default button should be
+//! pressed with enter key").
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use i_slint_backend_testing::ElementHandle;
+use mr_gui::ui::{AppWindow, SaveLoadBridge};
+use slint::ComponentHandle;
+use slint::platform::{PointerEventButton, WindowEvent};
+
+fn app(names_a_file: bool) -> AppWindow {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_no_event_loop);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    app.global::<SaveLoadBridge>()
+        .on_names_a_file(move |_| names_a_file);
+    app
+}
+
+/// A pointer press and release at the middle of the field labelled `label`.
+fn click_field(app: &AppWindow, label: &str) {
+    let e = ElementHandle::find_by_accessible_label(app, label)
+        .next()
+        .unwrap_or_else(|| panic!("no field {label:?}"));
+    let (p, s) = (e.absolute_position(), e.size());
+    let at = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    let w = app.window();
+    w.dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    w.dispatch_event(WindowEvent::PointerReleased {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+}
+
+fn counter() -> (Rc<Cell<u32>>, impl Fn() + 'static) {
+    let n = Rc::new(Cell::new(0));
+    let m = n.clone();
+    (n, move || m.set(m.get() + 1))
+}
+
+#[test]
+fn enter_in_the_open_dialogs_fields_presses_open() {
+    for field in ["Open from", "Password, hidden"] {
+        let app = app(true);
+        let sl = app.global::<SaveLoadBridge>();
+        let (open, f) = counter();
+        sl.on_open_press(f);
+        let (back, g) = counter();
+        sl.on_open_cancel(g);
+        sl.set_open_from("/home/holder/work.refugium".into());
+        sl.set_open_open(true);
+        click_field(&app, field);
+        common::enter(app.window());
+        assert_eq!((open.get(), back.get()), (1, 0), "Enter in {field:?}");
+    }
+}
+
+#[test]
+fn enter_in_the_save_dialogs_fields_presses_save() {
+    for field in ["Save to", "Password, hidden", "Password again, hidden"] {
+        let app = app(true);
+        let sl = app.global::<SaveLoadBridge>();
+        let (save, f) = counter();
+        sl.on_save_press(f);
+        sl.set_save_to("/home/holder/work.refugium".into());
+        sl.set_save_open(true);
+        click_field(&app, field);
+        common::enter(app.window());
+        assert_eq!(save.get(), 1, "Enter in {field:?}");
+    }
+}
+
+#[test]
+fn enter_in_a_field_presses_nothing_while_the_default_is_disabled() {
+    let app = app(false);
+    let sl = app.global::<SaveLoadBridge>();
+    let (open, f) = counter();
+    sl.on_open_press(f);
+    sl.set_open_open(true);
+    click_field(&app, "Password, hidden");
+    common::enter(app.window());
+    assert_eq!(open.get(), 0, "Open is disabled: Enter presses nothing");
+    let (save, g) = counter();
+    sl.on_save_press(g);
+    sl.set_open_open(false);
+    sl.set_save_open(true);
+    click_field(&app, "Password again, hidden");
+    common::enter(app.window());
+    assert_eq!(save.get(), 0, "Save is disabled: Enter presses nothing");
+}

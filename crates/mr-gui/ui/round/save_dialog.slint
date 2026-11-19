@@ -114,6 +114,8 @@ component SecretField inherits VerticalLayout {
     in-out property <string> text;
     // The length rule's text after a refusal, else empty.
     out property <string> message;
+    // Enter in the field (the dialog presses its default button, M4f).
+    callback accepted();
     spacing: 6px;
     Text {
         text: root.label;
@@ -152,6 +154,7 @@ component SecretField inherits VerticalLayout {
                     self.text = r.text;
                 }
             }
+            accepted => { root.accepted(); }
         }
         if input.has-focus: FocusRing {
             x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
@@ -163,6 +166,9 @@ component SecretField inherits VerticalLayout {
 
 // The first Save (SL-4): a modal over the screen.
 export component SlSaveDialog inherits Modal {
+    // Enter in any of its fields presses "Save" when it is enabled (Brian walk M4f, 2026-11-18).
+    property <bool> can-save: !SaveLoadBridge.save-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.save-to);
+    function press-default() { if (root.can-save) { SaveLoadBridge.save-press(); } }
     init => { save-button.focus(); }
     focus-first => { save-path.focus(); }
     focus-last => { save-go-back.focus(); }
@@ -174,6 +180,7 @@ export component SlSaveDialog inherits Modal {
             in-page: false;
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-to;
+            accepted => { root.press-default(); }
         }
         if SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to) != "": synced-line := Text {
             text: SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to);
@@ -185,11 +192,13 @@ export component SlSaveDialog inherits Modal {
             label: "Password";
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-password;
+            accepted => { root.press-default(); }
         }
         SecretField {
             label: "Password again";
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-again;
+            accepted => { root.press-default(); }
         }
         if SaveLoadBridge.password-warning(SaveLoadBridge.save-password) != "": weak-line := Text {
             text: SaveLoadBridge.password-warning(SaveLoadBridge.save-password);
@@ -216,7 +225,7 @@ export component SlSaveDialog inherits Modal {
             save-button := IceButton {
                 label: "Save";
                 primary: true;
-                enabled: !SaveLoadBridge.save-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.save-to);
+                enabled: root.can-save;
                 clicked => { SaveLoadBridge.save-press(); }
             }
             save-go-back := IceButton {
@@ -230,6 +239,9 @@ export component SlSaveDialog inherits Modal {
 
 // Open saved work (SL-5): a modal over the start screen.
 export component SlOpenDialog inherits Modal {
+    // Enter in either field presses "Open" when it is enabled (Brian walk M4f, 2026-11-18).
+    property <bool> can-open: !SaveLoadBridge.open-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.open-from);
+    function press-default() { if (root.can-open) { SaveLoadBridge.open-press(); } }
     init => { open-button.focus(); }
     focus-first => { open-path.focus(); }
     focus-last => { open-go-back.focus(); }
@@ -241,11 +253,13 @@ export component SlOpenDialog inherits Modal {
             in-page: false;
             enabled: !SaveLoadBridge.open-busy;
             text <=> SaveLoadBridge.open-from;
+            accepted => { root.press-default(); }
         }
         SecretField {
             label: "Password";
             enabled: !SaveLoadBridge.open-busy;
             text <=> SaveLoadBridge.open-password;
+            accepted => { root.press-default(); }
         }
         if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
         if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
@@ -260,7 +274,7 @@ export component SlOpenDialog inherits Modal {
             open-button := IceButton {
                 label: "Open";
                 primary: true;
-                enabled: !SaveLoadBridge.open-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.open-from);
+                enabled: root.can-open;
                 clicked => { SaveLoadBridge.open-press(); }
             }
             open-go-back := IceButton {
