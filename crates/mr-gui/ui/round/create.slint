@@ -73,6 +73,12 @@ export struct CrSeedChoice {
     reason: string,
 }
 
+// One plate with no check yet (W2-V-01) and the id its actions take: `root` or its key letter.
+export struct CrPlate {
+    id: string,
+    warning: string,
+}
+
 // One line of a text list with its role (body, or warning).
 export struct CrLine {
     text: string,
@@ -413,6 +419,13 @@ export global CreateBridge {
     callback read-handback-other();
     // "Copy the command" (W2-6): puts the command shown on the clipboard.
     callback copy-sit-command();
+    // W2-10: the plates not checked in the sitting, and "Check this plate".
+    in property <[CrPlate]> plates;
+    in property <string> plate-check-label;
+    in property <[CrLine]> plate-start;
+    in property <string> plate-command;
+    callback check-plate(string);
+    callback copy-plate-command();
     // The spawn's result came back (the terminal watch ran on a worker).
     callback sitting-launched();
     // Build my own's step 4 (S5-1, S5-2, S5-6, S5-7): the four headings, the

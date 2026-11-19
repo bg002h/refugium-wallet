@@ -672,3 +672,78 @@ fn w2_wire_brought_letter_read() {
         "while the read letter shows the question is hidden"
     );
 }
+
+// ---- plates not checked in the sitting (§W2-10): the warning and "Check this plate" ------
+
+const W2_SI_07: &str =
+    "The check started in a terminal window. Type its verify code here when it shows one.";
+
+/// The example exported (Carol's seed drawn) and its hand-back read with root 1 `verified no`.
+fn read_unchecked(platform: Platform) -> (Rig, TempDir) {
+    let r = rig_with_example(platform);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    settle(&r.app);
+    std::fs::write(
+        d.0.join("refugium-handback-2290d2c2.txt"),
+        HANDBACK_FIXTURE.replacen("verified yes", "verified no", 1),
+    )
+    .unwrap();
+    b.invoke_read_handback();
+    settle(&r.app);
+    assert_eq!(b.get_handback_refusal(), "");
+    (r, d)
+}
+
+#[test]
+fn w2_wire_plates_warn() {
+    let (r, _d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    let plates: Vec<_> = b.get_plates().iter().collect();
+    assert_eq!(plates.len(), 1, "one warning per plate, not per key");
+    assert_eq!(plates[0].id, "root");
+    assert_eq!(
+        plates[0].warning,
+        "Plate KEEP; DO NOT LOAD was not checked in the sitting (root 1, key B, key D). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit and it matched."
+    );
+    assert_eq!(b.get_plate_check_label(), "Check this plate");
+}
+
+#[test]
+fn w2_wire_plate_check_not_linux() {
+    let (r, d) = read_unchecked(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_check_plate("root".into());
+    assert_eq!(texts(b.get_plate_start()), [(W2_SI_05.to_owned(), false)]);
+    let cmd = b.get_plate_command().to_string();
+    assert!(
+        cmd.starts_with("mr-sitting verify --plan ./refugium-plan-2290d2c2.txt"),
+        "{cmd}"
+    );
+    assert!(cmd.ends_with("--root 1"), "{cmd}");
+    assert!(d.0.join("refugium-handback-2290d2c2.txt").is_file());
+    b.invoke_copy_plate_command();
+    assert_eq!(r.clip.0.borrow().last(), Some(&cmd));
+}
+
+#[test]
+fn w2_wire_plate_check_spawns() {
+    let (r, d) = read_unchecked(Platform::Linux);
+    let stubs = TempDir::new();
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(EnvSnapshot::from_pairs([(
+        "PATH".to_owned(),
+        OsString::from(format!("{}:/usr/bin:/bin", stubs.0.display())),
+    )]));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_check_plate("root".into());
+    settle(&r.app);
+    assert_eq!(texts(b.get_plate_start()), [(W2_SI_07.to_owned(), false)]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    assert!(argv.starts_with("verify\n--plan\n"), "{argv}");
+    assert!(argv.contains(&d.0.display().to_string()), "{argv}");
+    assert!(argv.trim_end().ends_with("--root\n1"), "{argv}");
+}
