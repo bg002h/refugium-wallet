@@ -1,0 +1,464 @@
+# SPEC: the grid, the dashboard's body (mr-gui)
+
+Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-19. Workstream "screens-plan", its next spec (SP-22 first bullet of design/SPEC_screens_plan.md).
+
+## GR-0 Status, base and scope
+
+- Base: refugium-wallet `38ad064` (origin/main, the merge of rw#138, which landed design/SPEC_screens_plan.md). mr-codec cites stay at `3815bb4e` (the pin the parent spec cites). The design-rules document is cited on its own branch at `3617b94` (rw `docs/mr-gui-design-rules`). Coordinator rulings are cited at coordinator `28f29cbb0`; board copies by their path under /scratch/cache/grid-spec-inputs (prefix `I:`).
+- Cite forms: rw `path@38ad064:Lnnn[-mmm]`; design rules `design/DESIGN_RULES_mr_gui.md@3617b94:Lnnn`; mr `mr:path@3815bb4e:Lnnn[-mmm]`; coordinator `C:path@28f29cbb0:Lnnn[-mmm]`; boards `I:path`. `scripts/spec-gate-grid.sh design/SPEC_grid.md` resolves every cite, checks every quote row (GR-19) against its cited lines, and checks this document's ids, rows and STOPs; `--self-test` plants one fault per check.
+- Status: DRAFT. Text marked "STOP-Gn" is not built until Brian answers that STOP (GR-25).
+- Parent: design/SPEC_screens_plan.md binds: the shell (SP-3), the crumb's row focus (SP-5), the dashboard header, the no-sums panel and the cell click (SP-6), Recheck balance and the read's o(k) and d(k) (SP-7), and the terms and placeholders of SP-2, which this spec uses unchanged. Nothing here changes a parent text; where a parent text is used it is quoted (GR-19).
+- Boards: built only from the CHOSEN line (brief addendum, Brian 2026-11-19): SynthGrid (the combination board), row connection B as ruled (I:canvas-W2PA3Xy4LikEyE93VHZnPt/project/SynthGridRowB-ruled.dc.html), ring option B at the top of the cell (I:canvas-DSKMYG9xNuziAEyHxrMJro/project/RingAlign.dc.html, left panel), HoverDefsRuledV2 (I:canvas-W2PA3Xy4LikEyE93VHZnPt/project/HoverDefsRuledV2.dc.html), the v1 shell board D1 (I:canvas-W2PA3Xy4LikEyE93VHZnPt/project/D1-grid.dc.html) as a draft the rulings beat, and VariantHiddenRuled for what a v1 cell shows of hidden variants (I:canvas-W2PA3Xy4LikEyE93VHZnPt/project/VariantHiddenRuled.dc.html). Boards write "Epoch I" for the first epoch, "[DATE]" and "12 months": this spec says Origin, mr's own n and mr's block waits (SP-2; SP-18 item 4).
+- In this spec: the grid panel inside the dashboard (heading, earlier epochs, the axis row, the time line, rows, label cards and the row rail, cells and their states, the wait ring, rail marks, leaders, bars, tags, the hover card, the order button and menu, drag and the arrows, the arrival banner, the key, the footer totals), keyboard and focus, screen-reader names, narrow width and sideways scroll, motion and disabled looks; what the grid shows of hidden variants (v1 hidden-variants version only).
+- Not in this spec (GR-26): variant screens and stacks, the wallet screen's visuals, Plates, Signers, Settings, the definitions setting and its modal, the "How Refugium works" tour panels.
+
+## GR-1 Rulings applied, and the UI spec text each one affects
+
+Rulings file: C:status/design-pre-brainstorm-visual.md@28f29cbb0 (lines below). Report design/agent-reports/author-grid-spec.md carries the full ledger (every grid ruling, with its section or "superseded by").
+
+| ruling (line) | applied in | UI spec text affected |
+|---|---|---|
+| 11-17 Q2 Open to heir solid amber pill, soons outlined (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L167) | GR-5 tags | E-G2 |
+| 11-17 Q3 option B, Q3b ring at the top of the cell, aligned across the row, amber when nearly over (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L170-172) | GR-6 | E-G1 |
+| 11-17 Q5 Roman on grid, gloss in hover text (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L174) | GR-5, GR-8 | no spec text affected |
+| 11-17 Q6 Open cell: solid tag only; stays-open sentence in its hover text; arrival warning separate (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L175) | GR-5, GR-8, GR-12 | no spec text affected |
+| GRID DIRECTIONS (1) rings deplete, (2) Horizon grid with its timeline header row and bottom key, Instrument cells, (3) footer row (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L177) | GR-3, GR-5, GR-6, GR-13 | E-G1, E-G3 (STOP-G1) |
+| synthesis Q1-Q5 (footer epoch totals, open-to-heir line, scopes, total three times, ring drain) (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L179) | GR-3, GR-6, GR-13 | no spec text affected |
+| synthesis Q6-Q9 (creation order, drag, sorts; hover card below, above in the last row, bubble; rail dots by tag; scroll accepted) (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L180) | GR-4, GR-8, GR-9 | no spec text affected |
+| Ledger key below the panel (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L181) | GR-13 | no spec text affected |
+| r2 Q1, Q2, Q4-Q7 (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L182-184) | GR-3, GR-9, GR-13 | no spec text affected |
+| reorder r3 Q1-Q9 (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L185-193) | GR-9, GR-10, GR-11 | E-G4 (STOP-G4) |
+| RC-Q0, RC-Q2 row link B, folded-row drag, rail #8FA8C8 (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L197-198) | GR-4, GR-9 | no spec text affected |
+| backlog 2 Q1 (cell follows the coins that open first, hidden variants included) (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L200) | GR-2, GR-5, GR-6 | no spec text affected |
+| backlog 2 AGREED (i) most urgent tag, (iii) hover card names the hidden share (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L205) | GR-5, GR-8, GR-17 | no spec text affected |
+| backlog 6 Q5, Q7, Q12 (definitions default on, first occurrence only, glossary pass before any underline) (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L207-213) | GR-8.3 | no spec text affected |
+| REFUGE HOLDER DEFINITION RULED (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L218-221) | GR-8.3 | no spec text affected |
+| V2-Q2 last-row card above (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L232) | GR-8 | no spec text affected |
+| hidden-variants v1 (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L235) | GR-17 | no spec text affected |
+| GRID WALK Q1 grid is home (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L238) | GR-24 (closes mrgui-w3d-balance-to-grid) | E-G5 (and the parent's E2, E3) |
+| GRID WALK Q4 an empty cell opens its wallet (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L241) | GR-5 (the parent's SP-6 rule) | no spec text affected |
+| GRID WALK Q8 (b) Dismiss holds until new coins arrive in an open epoch, per Refugium, this computer only; (d) hover glossary line plain text (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L245) | GR-12, GR-8 | E-G4 (STOP-G4) |
+| GRID WALK Q9 REOPENED and pass 2 Q13 (rail to a top bar below 1200 px, window minimum 960 px, grid 884 px) (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L247; C:status/screens-designer-qs.md@28f29cbb0:L42) | GR-14 | parent's E2 |
+| pass 1 Q15 (a) sticky refuge column (C:status/screens-designer-qs.md@28f29cbb0:L19) | GR-14 | no spec text affected |
+| pass 1 Q3 crumb refuge part: grid with that row focused (C:status/screens-designer-qs.md@28f29cbb0:L7) | GR-10 | no spec text affected |
+| pass 1 Q14 signer gaps as a banner cause (C:status/screens-designer-qs.md@28f29cbb0:L18) | GR-12 (STOP-G5) | none until answered |
+| pass 1 Q17 grid with no sums (C:status/screens-designer-qs.md@28f29cbb0:L21) | GR-3 | no spec text affected |
+| pass 2 Q9 Rainy-day date on cells (C:status/screens-designer-qs.md@28f29cbb0:L38) | GR-7 | no spec text affected |
+| plane walk P10 (arrival warning and stays-open sentence) (C:status/plane-vocabulary-walk.md@28f29cbb0:L48) | GR-8, GR-12 | no spec text affected |
+| plane walk P12 (no grid-level move button) (C:status/plane-vocabulary-walk.md@28f29cbb0:L59) | GR-5 | no spec text affected |
+| plane walk Q1 variants hidden but counted (C:status/plane-vocabulary-walk.md@28f29cbb0:L79) | GR-17 | no spec text affected |
+| plane walk Q4 (3-6 epochs by width, scroll; window starts at the oldest epoch holding coins; must-decide off-screen signal) (C:status/plane-vocabulary-walk.md@28f29cbb0:L88-92) | GR-3 (STOP-G3) | E-G3 |
+| walk-1118 Q2 rail dots are the amber X (C:memory/walk-1118-q2-q5-rulings.md@28f29cbb0:L8) | GR-5 | no spec text affected |
+| walk-1118 Q4 arrow keys on Start only (C:memory/walk-1118-q2-q5-rulings.md@28f29cbb0:L11) | GR-10 (STOP-G6) | none until answered |
+| G3 one disabled look, 0.5 opacity (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L71) | GR-16 | no spec text affected |
+| DESIGN-RULES OPEN POINTS Q1-Q5 (dot by state, sizes 15/15/19, #5F80AE on clickable borders, M9 not now, M14) (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L72) | GR-3, GR-5, GR-15 | no spec text affected |
+| KEYBOARD = INSTANT (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L73) | GR-15 | no spec text affected |
+| I1 RULED (every wait in blocks and a day range) and SP-18 item 4 (C:status/screens-designer-qs.md@28f29cbb0:L44) | GR-4, GR-5, GR-8 (STOP-G1, STOP-G2) | parent's E10 |
+
+## GR-2 Terms (SP-2's terms hold; these are added)
+
+- **Cell (k, e)**: refuge k's place for epoch e. Its **wallets** are mr members (e, s) of shape k for every slot s: (e, 0) is wallet (k, e) (SP-2), s above 0 are its hidden variants. Its **amount** is the sum of all its wallets' counted outputs (confirmed and unconfirmed) in the latest read. It is **empty** when that amount is 0, else **funded**.
+- **A coin's opening height**: for a confirmed counted output of a wait member with wait N (SP-2, that member's own label), `(blocks - c + 1) + N` (the parent's oldest-coin rule, design/SPEC_screens_plan.md@38ad064:L125); for any counted output of a member with an epoch date H, H. A coin with both has the smaller. An unconfirmed output of a wait member with no epoch date has none yet. A member whose relative locks count seconds gives its coins no wait opening (SP-2: no N).
+- **The cell's first opening F(k, e)**: the smallest opening height over every coin of every wallet of the cell (backlog 2 Q1: hidden variants included). The **first coins** are the coins with that height. An empty cell has none.
+- **Left L(k, e)**: F - blocks, the blocks from the read's tip to F. **Due**: L at most 0. **Soon**: 0 < L < S, with S = `Lead::from_days(180).blocks` = 25,920, mr's own conversion of the 180-day lead to blocks (mr:crates/mr-codec/src/guard.rs@3815bb4e:L104-110). The wait counts, the GUI's height arithmetic here is a subtraction of heights mr printed, and no block is converted to time (UI §5.4).
+- **A cell's opening path**: **date** when F comes from an epoch date, **wait** when it comes from a wait (on a tie, date).
+- **Window**: the part of the time line the grid draws (GR-3).
+- **The refuge order**: the order of the grid's rows (GR-9).
+
+## GR-3 The panel, the axis row and the time line
+
+1. **Where.** With a read with amounts, SP-6's grid panel (`surface-200`, radius `radius-3xl`, padding `space-6`) holds, top to bottom: the heading row, the axis row, one row per refuge (K rows, 1 to 8, refuge order), the footer row. The key sits below the panel (GR-13). Without a read with amounts none of this is drawn (SP-6: "Nothing else is drawn in the panel", design/SPEC_screens_plan.md@38ad064:L105).
+2. **Heading row.** Left: T-GR-01 (Cinzel, the app's 19 px section title, R17 tracking, DR Q2). Right: T-GR-02 (15 px, `ink-caption`), then the button T-GR-03 (T-GR-27 when the count is 1) when at least one epoch lies before the window, else nothing. With no funded cell at all, T-GR-02 reads T-GR-04.
+3. **Window start.** The window's left edge sits 0.875 of a year-tick spacing before the opening height of the oldest funded epoch: the funded cell (k, e) with the smallest epoch date over all refuges, or, when no funded cell has an epoch date, the smallest F; with no funded cell, the tip. (plane walk Q4 RULED; SynthGrid r3 geometry: the window "-0.875 to 5.57 years".) A cell whose epoch date lies left of the window edge is not drawn; T-GR-03's N is the number of epoch indices e such that some refuge's cell (k, e) is not drawn for that reason. T-GR-03 moves the left edge to Origin's date of the refuge with the earliest Origin and becomes T-GR-05; T-GR-05 moves it back. The choice is not remembered (each dashboard opening starts at the ruled default).
+4. **The time line (STOP-G1).** x grows with block height from the left edge, at 131 px per 52,560 blocks (the board's year spacing, SynthGrid r3 "cells 131px apart"; 52,560 blocks = 365 days at mr's 600-second anchor rate, mr:crates/mr-codec/src/tip.rs@3815bb4e:L35). The **past zone** is a band of `surface-100` from the left edge to the today line, the full height of the rows (G10/R26: a band, never reduced opacity). The **today line** is 2 px `ice-300` at the tip's x, the full height of the axis row and the rows.
+5. **Axis row** (70 px). Left, over the label column: T-GR-06 (eyebrow: 12 px, 0.18em, `ink-caption`, R18) and under it the order button (GR-9). Over the track: at the today line T-GR-07 with T-GR-08 under it; then a tick every 52,560 blocks after the tip, each labelled T-GR-09 (STOP-G1), 12 px `ink-caption`, the number in Plex Mono. At the right end, above the last column: the total chip T-GR-10 (eyebrow word, value in 15 px Plex Mono, `surface-100` fill, `line-strong` 1 px border, `radius-md`; synthesis Q4 and r2 Q4).
+6. **Track width and extent (STOP-G3).** The track starts at the left edge and ends 16 px right of the rightmost drawn cell. Which later epochs each row draws is STOP-G3; until it is answered, the build draws, per refuge, every epoch from the window's left edge to max(d(k), the last funded e) + 1, never past mr's last valid epoch of slot 0. A refuge with no epoch axis draws its one cell (Origin).
+7. **Sizes and type.** Body 15 px, captions 12 px or more, the section title 19 px (DR Q2, design rules Q2); numbers and amounts in Plex Mono; epoch numerals in Cinzel; clickable borders `control-edge` (#5F80AE, theme.slint name, DR Q3: crates/mr-gui/ui/theme.slint@38ad064:L26); decorative lines `line` or `line-strong`.
+
+## GR-4 Rows: the label card and the row rail (row connection B as ruled)
+
+1. **Row.** Each row is 222 px tall (or its tallest cell plus 32 px), with a 16 px gap between the label column (224 px) and the track (SynthGridRowB-ruled geometry).
+2. **The row rail.** A 2 px line in `caption` (#8FA8C8, theme.slint `caption`, crates/mr-gui/ui/theme.slint@38ad064:L32; RC-Q2) runs from the label card's top-left corner across the whole track, 7 px below the row's top. It is the card's top edge: the card has no other top border, its top-right corner is square, its other corners `radius-xl` (14 px) (RC-Q0, board B: "the card's top edge is the rail"). The row's rail marks and leaders sit on it (GR-5).
+3. **The label card** (224 x 203 px, `surface-300` fill, left, right and bottom borders 1 px `control-edge`, DR Q3). Left: the handle strip (GR-9). Right, padding 0 8px 0 12px, centred vertically, top to bottom:
+   - the refuge glyph (calendar for a date refuge, stopwatch for a wait refuge, NwJE metaphor: a refuge is a **wait refuge** when wallet (k, d(k)) or, without d(k), wallet (k, 0) is a wait wallet, else a **date refuge**) and the name <R> (15 px, weight 500, `ink`);
+   - the rule line (14 px, `ink-caption`): a date refuge with an epoch axis reads T-GR-11; a wait refuge reads the parent's T-DB-05 when its wallets have an epoch date, else T-DB-06 (pass 2 Q9 (a)'s label, in I1's words: design/SPEC_screens_plan.md@38ad064:L203-204); a refuge with no lock reads T-GR-12; a refuge whose d(k) or o(k) is refused reads T-GR-13 in place of the rule line;
+   - the row total <ROW TOTAL>: the sum of the row's cell amounts over every epoch, drawn or not (14 px Plex Mono, `ink`).
+4. The card is not a selectable block: it is the drag handle, and a press-and-drag on it drags the row (UI §5.5 "a row's label beside its controls" is not a block). Its accessible name is T-GR-14; its role is `groupbox`, holding the arrows and the row's cells in Tab order (GR-10).
+
+## GR-5 Cells
+
+1. **Place.** Each drawn cell is a button 124 x 190 px (taller when its texts wrap: every cell of a row takes the row's tallest cell's height), radius `radius-xl`, hanging 20 px below the row rail. Its **ideal x** is its epoch date's x (date cells), else its F's x, else, for an empty wait cell with no epoch date, the x of tip + N. Cells are placed in epoch order, each at the larger of its ideal x minus 62 px (centred on it) and the previous cell's right edge plus 8 px. A **leader** (1 px `line-strong`) joins the cell's top centre to its rail mark when the two differ by more than 1 px (Horizon's "fixed spacing plus leaders", SynthGrid; synthesis R2).
+2. **Faces** (top to bottom, `space-1` gaps, padding 8 px 6 px; Instrument cells, GRID DIRECTIONS (2)):
+   - **instrument** (48 x 48): a date cell draws a calendar page with the numeral; a wait cell (opening path wait, or an empty wait wallet) draws the stopwatch with the wait ring (GR-6) and the numeral in its dial. The numeral is the built `epoch_numeral(e)` in Cinzel 700 12 px `ink`; Origin draws the shield glyph in its place (UI §5.4: crates/refugium-view/src/dashboard/format.rs@38ad064:L145-151);
+   - **reading line** (12 px Plex Mono, `ink-caption`, wraps, never truncated): STOP-G2. Until it is answered, the build shows: a date cell T-GR-15 (F after the tip) or T-GR-16 (due); a wait cell T-GR-17 (soon or later), T-GR-18 (due), T-GR-19 (only unconfirmed wait coins), T-GR-20 (empty); a wait wallet with an epoch date adds the parent's T-DB-04 as a second line (design/SPEC_screens_plan.md@38ad064:L107, L202);
+   - **bar well** (58 px, bottom border 1 px `line-strong`): the bar's height is the cell's amount over the largest drawn cell amount, times 58 px, at least 3 px; an empty cell draws a 3 px stub in `line-muted` (synthesis R4). Funded bar: a gradient `ice-100` to `ice-500` (R8; enforced by `r8_funded_bar_runs_frost_to_ice_deep`); Open to heir: solid `amber-500`; Move soon and Refresh soon: `amber-500` hatched (UI §7 tags table, design/SPEC_ui_refugium_wallet.md@38ad064:L4158-4160);
+   - **amount**: the built `sbtc` form (SP-2 "Amounts", design/SPEC_screens_plan.md@38ad064:L78), 12 px Plex Mono, `ink`; 0 draws "0.00000000 sBTC" in `caption`. The value never breaks; the unit wraps to a second line when the line passes the cell. When any of the cell's coins sit in a hidden variant, the layers mark (12 px, `ice-200`) follows the amount (GR-17);
+   - **tag** (GR-5.4).
+3. **Look by state.** Rest: `surface-300` fill, 1 px `control-edge` border (DR Q3). Pointer on it: `surface-active` (the hover shade only, DR "Hover", design/DESIGN_RULES_mr_gui.md@3617b94:L156). Keyboard focus: the 2 px `line-focus` ring 2 px outside (DR "Focus", design/DESIGN_RULES_mr_gui.md@3617b94:L158). The cell whose hover card is open (pointer or focus): `surface-selected` fill, `line-focus` border, `glow-selected` (R7). A click, Enter or Space opens wallet (k, e), empty or funded (parent SP-6, design/SPEC_screens_plan.md@38ad064:L106). The grid has no move, refresh or bulk button (plane walk P12; synthesis R9).
+4. **Tags** (each a pill, 12 px weight 600 Plex Sans, 0.06em, `radius-pill`, padding 3 px 8 px; the word always shown, A2). The tag follows the first coins (backlog 2 Q1; AGREED (i): with wallets in different states the face shows the most urgent, which is the first coins' state):
+   - T-GR-21 **Empty**: the cell is empty. Outline 1 px `line-muted`, text `caption`.
+   - T-GR-22 **Open to heir**: funded, and either epoch e is open (SP-2 kind) or the first coins are due. Solid `amber-500` fill, `on-amber` text, warning icon (11-17 Q2).
+   - T-GR-23 **Move soon**: funded, not Open to heir, the opening path is date and e is inside the lead (SP-2 kind). Outline 1 px `amber-500`, `amber-500` text, arrow icon.
+   - T-GR-24 **Refresh soon**: funded, not Open to heir, the opening path is wait and the first coins are soon. Outline 1 px `amber-500`, `amber-500` text, clock icon.
+   - T-GR-25 **Funded**: funded and none of the above. `ice-200` fill, `on-ice` text, check icon.
+   With d(k) refused (SP-2 "Kinds when d(k) is refused") a cell shows no tag, no rail mark and no ring arc, and its reading line is T-GR-26: the GUI cannot tell its kind. With d(k) none, kinds follow SP-2 "Kinds when d(k) is none".
+5. **Rail marks** (on the row rail, at F's x; walk-1118 Q2, synthesis Q8 as amended): Open to heir, Move soon, Refresh soon: the amber X (10 px, `amber-500` strokes, as the node mark's X of SP-3); Funded: a 10 px `ice-300` dot; Empty date cell: a 10 px `line-muted` dot at its epoch date's x; the dashed dot (10 px, `caption` 1.5 px dashed ring on `surface-200`) at tip + N on a wait refuge's row for wallet (k, d(k)) when that cell is empty: where a deposit made now would open by its wait. An empty wait cell with no d(k) has no mark.
+
+## GR-6 The wait ring
+
+- On every wait cell, in the stopwatch at the top of the cell, so the rings of a row stand on one line across it (11-17 Q3b; RingAlign "Top of the cell"). Bezel: circle r 18.7 px, `surface-100` fill, 1.2 px `line-strong`; crown above. Track: circle r 14.28 px, 4 px `line`. Arc: 4 px, round caps, starting at 12 o'clock and running clockwise for the fraction L / N of the first coins' wait N, clamped to 0..1; as blocks pass its far end shrinks back toward 12 o'clock (GRID DIRECTIONS (1); synthesis Q5). Full when the wait starts; no arc once due.
+- Colour: `amber-500` while the cell is Refresh soon (soon), else `ice-300` (11-17 Q3b).
+- An empty wait cell draws the bezel and track and no arc. A wait cell whose first coins come from an epoch date (date path) draws its arc for its own oldest wait coin, if any, in `ice-300`, and the tag follows the date path.
+- The ring is decorative inside the cell's button (no own accessible name): its meaning is in the cell's name (GR-11) and reading line.
+
+## GR-7 The Rainy-day date lines (parent SP-6, quoted, not redone)
+
+The parent decides these texts (design/SPEC_screens_plan.md@38ad064:L107): a wait wallet with an epoch date adds T-DB-04 to its cell ("opens <EPOCH WHEN> at the latest"), and the key's line for wait wallets reads T-DB-05 when any wait wallet on the grid has an epoch date, else T-DB-06. This spec places them: T-DB-04 is the cell's second reading line (GR-5.2); T-DB-05 or T-DB-06 is also the wait refuge's rule line on its label card (GR-4.3) and the key's stopwatch line (GR-13). Their length in a 124 px cell is part of STOP-G2.
+
+## GR-8 The hover card
+
+1. **When.** A cell's card opens while the pointer is on the cell and while the cell has keyboard focus. It stays open while the pointer is on the cell or on the card, and closes on Esc (focus stays on the cell), when focus leaves the cell, or when the pointer leaves both (the WCAG 2.2 SC 1.4.13 pattern the definitions board follows). It opens and closes at once, with no animation (GR-15). At most one card shows.
+2. **Look and place** (synthesis Q7; V2-Q2): a 320 px wide bubble, `surface-300` fill, 1 px `line-strong` border, `radius-lg`, the board's shadow (0 12px 32px at 55 % ground), padding 10 px 12 px, 15 px body text with 1.45 line height; a 12 px point on its edge aimed at the cell's centre. It opens below the cell, its point on its top edge; in the last row it opens above, its point on its bottom edge. It keeps inside the panel horizontally (it shifts left or right; the point stays on the cell's centre). It covers cells; it is a tooltip (role `tooltip`), not focusable.
+3. **Definitions on the grid** (backlog 6 Q5, Q7, Q12; HoverDefsRuledV2): the first occurrence of a defined word in the grid panel, the word "refuges" in T-GR-01, carries the dotted underline and the definition card with T-GR-60 and its More text T-GR-61, the More button T-GR-62 (reading T-GR-63 when open), the plain glossary line T-GR-64 (GRID WALK Q8 (d)) and the link T-GR-65. Not built with this spec: the ruling puts the glossary holder-sentence pass before any underline ships (C:status/design-pre-brainstorm-visual.md@28f29cbb0:L213) and the Settings switch the link opens is unbuilt (parent SP-13, T-NV-01). The definitions build adds it with these texts; no cell, tag, button or other card carries an underline.
+4. **Contents**, top to bottom (each a line of its own):
+   1. T-GR-30 (heading, bold): the gloss <GLOSS e> (11-17 Q5).
+   2. T-GR-31, with T-GR-32 appended when the cell has unconfirmed coins.
+   3. By state:
+      - Empty date cell: T-GR-33. Empty wait cell: T-GR-34, with T-GR-35 appended when its wallet has an epoch date.
+      - Funded, date path, not Open to heir: the parent's T-WS-09 (design/SPEC_screens_plan.md@38ad064:L225); Move soon adds T-GR-36.
+      - Funded, wait path, not Open to heir: the parent's T-WS-07 (design/SPEC_screens_plan.md@38ad064:L223) with <OLDEST WHEN> = `when(F)`, then T-WS-08 when the epoch date is below F (design/SPEC_screens_plan.md@38ad064:L224); Refresh soon adds T-GR-37.
+      - Only unconfirmed wait coins: T-GR-38.
+      - Open to heir, epoch e open: T-GR-39 then T-GR-40 (the stays-open sentence, 11-17 Q6, plane walk P10 (b)).
+      - Open to heir, wait coins due: T-GR-39 then T-GR-41.
+      - d(k) refused: T-GR-42.
+   4. Hidden share (only when a variant holds coins; AGREED (iii)): T-GR-43; then T-GR-44 when the first coins are in a variant.
+   5. T-GR-45.
+
+## GR-9 Order: the order button, the menu, drag and the arrows
+
+1. **Orders** (synthesis Q6; r2 Q1; r3 Q3, Q5): T-GR-46 Creation order (shape order k = 0..K-1, the default); T-GR-47 Your order (the holder's; before the first move it equals Creation order); T-GR-48 Soonest to open (each refuge's smallest F over its funded cells, a due F counting as the tip; ties keep creation order; a refuge with no coins last); T-GR-49 Largest balance (by <ROW TOTAL>, largest first; ties keep creation order; a refuge with no coins last). The computed orders are recomputed at every read.
+2. **The order button** (r3 Q1): in the axis row under T-GR-06, 224 x 44 px, transparent, 1 px `control-edge`, `radius-md`, a sort icon in `ice-200`, the active order's name (15 px weight 500, `ink`) and a chevron. Its accessible name is T-GR-50; role `button`. Click, Space or Enter opens the menu below it.
+3. **The menu** (r3 Q1, Q3, Q7): heading T-GR-51 (12 px eyebrow, not an item), then T-GR-46 and T-GR-47, a 1 px `line` separator, then T-GR-48 and T-GR-49. 196 px wide, `surface-300`, 1 px `line-strong`, `radius-lg`, the card shadow. Each item 44 px, 15 px `ink`, an 18 px check column at the left showing a check in `ice-300` on the active order; each item has role `list-item` with `accessible-checked` true on the active one. Choosing an item makes it the active order at once (rows reorder in place, no animation) and closes the menu; focus returns to where it was. A right-click anywhere in the first column, from T-GR-06's cell to the footer's "All refuges" cell, gaps included, opens it with its top-left corner at the pointer, turning up or left only where the window has no room (r3 Q7). A right-click on a cell does nothing. Esc closes it, focus returning to where it was; a click outside closes it.
+4. **The handle strip** (r3 Q2): 44 px wide down the label card's left edge, `surface-active` fill, 1 px `line-strong` divider on its right. Top to bottom: Move up (44 x 44, chevron, `ice-200`), the grip mark (six 4 px dots, 14 x 22, `ice-200`), Move down (44 x 44). Accessible names T-GR-52 and T-GR-53. Move up on the top row and Move down on the bottom row are disabled (GR-16) with descriptions T-GR-54 and T-GR-55.
+5. **Arrows.** Space, Enter or a click on Move up or Move down moves the row one place at once. Focus stays on the same arrow of the moved row; when that arrow becomes disabled at an end, focus moves to the row's other arrow (r3 report §3, ruled with r3 Q9; STOP-G7).
+6. **Drag** (r3 report §2; RC-Q0 drag style). A press anywhere on the label card (cursor `grab`) and a move of more than 4 px picks the row up (a press without movement does nothing). While held: the source card and its rail turn to a 1 px dashed `line-focus` outline (the rail dashed `line-focus`) on `surface-100`; every row stays still; a ghost of the whole row folded to 56 px follows the pointer (cursor `grabbing`): the strip, the glyph and name, and one chip per drawn cell at its x (numeral and tag colour), on `surface-selected` with a 1 px `line-focus` border and the card shadow; a 2 px `line-focus` drop line with a 10 px ring at its left end marks the gap where the row will land (only between rows or at either end). On release over the grid the rows take the new order at once, with no animation. Esc while held, or a release outside the grid panel, puts the row back.
+7. **A move while a computed order is active** (r3 Q4): the move takes effect and the active order becomes Your order, which becomes the sorted order with the move applied; the button and the menu's check update at once.
+8. **Remembered** (r3 Q6; STOP-G4): the active order and Your order, per Refugium, in the app's local settings on this computer, never on a card, plate or backup (E-G4; GR-21 item 6). A refuge index that Your order does not list joins its end (r3 Q6: a new refuge joins the end).
+9. **One refuge** (K = 1): the order button, the handle strip and the two reorder key lines are not drawn; the label card's content starts at its left padding.
+
+## GR-10 Keyboard and focus
+
+1. **Tab order** in the panel, after the parent's header controls and the banner (GR-12): T-GR-03 or T-GR-05 when shown; the order button; then, row by row in refuge order: that row's Move up, Move down, then its cells left to right; then the footer's blocks (GR-13), left to right. The key has no Tab stops. Shift+Tab goes back through the same list.
+2. **Keys.** On a cell: Enter or Space opens wallet (k, e); Esc closes its hover card. On an arrow: Space or Enter moves the row (GR-9.5). Shift+F10 or the Menu key while focus is on the order button, an arrow or any element in the label column opens the order menu at the focused element (the keyboard twin of the right-click, r3 report §3). In the menu: STOP-G6 (Up and Down move between items, as ruled with r3; or Tab); Space or Enter chooses; Esc closes. No other arrow keys act on the grid (walk-1118 Q4). The paging keys page the dashboard page as UI §5.5 says, never the grid sideways.
+3. **Scroll into view.** Focus on a cell scrolls the panel sideways (and the page vertically) so the whole cell shows (pass 1 Q15's sticky column stays). Focus after the crumb part "<R>" (parent SP-5, design/SPEC_screens_plan.md@38ad064:L99) lands on refuge k's first drawn cell, scrolled into view.
+4. **Keyboard is instant**: nothing a key does animates (GR-15).
+5. **After a choice in the menu** focus returns to the element that opened it. After a read (Recheck balance) the focused element keeps focus when it still exists; a cell no longer drawn passes focus to the order button.
+
+## GR-11 Screen-reader names and announcements
+
+- The panel heading is a heading; T-GR-02 is text.
+- Each cell's accessible name is T-GR-56 (its description is its hover card's text, lines joined by spaces). The epoch's spoken name is the built `epoch_a11y(e)` ("Origin epoch", "Epoch 3": crates/refugium-view/src/dashboard/format.rs@38ad064:L154-160), as UI §5.4 asks for every numeral.
+- Rail marks, leaders, the past zone, the today line, bars, the ring and the grip are decorative (no accessible node).
+- The label card: T-GR-14 (GR-4.4). The arrows: T-GR-52, T-GR-53; disabled ones carry T-GR-54 or T-GR-55 as their description.
+- **After a move** (r3 Q9): the moved row's focused arrow takes T-GR-57 as its accessible description at once, so a screen reader speaks it; it reverts to none on the next focus change. A drag gives the same description to the moved row's Move up arrow without moving focus.
+- After an order is chosen from the menu, the order button's description is T-GR-58 until the next focus change.
+- The banner (GR-12) is one selectable block with its heading; its buttons are buttons.
+
+## GR-12 The arrival banner
+
+1. **Shows** (plane walk P10 (a); 11-17 Q6 "stays separate"; GRID WALK Q8 (b)): when, in the latest read, a wallet of a cell whose epoch e is open (SP-2 kind) holds an **arrived coin**: an unconfirmed counted output, or a confirmed one whose confirmation height `blocks - c + 1` is at or above the epoch date H (it came after the epoch opened), and that coin is not in the Refugium's dismissed set. It sits above the grid panel, below the read line, full width (SP-6's dashboard column).
+2. **Look**: the amber notice (DR "Feedback: warning": `amber-surface` fill, 1 px `amber-line` border, `amber-100` body, `amber-200` heading, warning icon, `radius-xl`), padding `space-6`. Heading T-GR-66. Body: one wallet with arrived coins, all confirmed: T-GR-67 with <HEIGHT> the newest arrived coin's confirmation height; one wallet with any unconfirmed arrived coin: T-GR-68; two or more wallets: T-GR-69, with <W> the first such wallet in refuge order then epoch order. Right: the buttons T-GR-70 (opens that first wallet) and T-GR-71.
+3. **Dismiss** adds every arrived coin shown now to the dismissed set and hides the banner; it shows again only when a later read finds an arrived coin not in the set (GRID WALK Q8 (b)). The set is kept per Refugium, on this computer only (E-G4; GR-21 item 6; STOP-G4). A coin that is spent leaves the set at the next read that does not list it.
+4. **The D-2 next-action banner** (UI §7 D-2, design/SPEC_ui_refugium_wallet.md@38ad064:L4162) is STOP-G5: until answered, no other banner is built on the grid.
+
+## GR-13 The key and the footer totals
+
+1. **Footer row** (synthesis Q1-Q4; GRID DIRECTIONS (3)), 54 px, top border 2 px `line-strong`, inside the panel: first, under the label column, T-GR-72 (eyebrow) with <TOTAL> under it (the whole Refugium, every epoch drawn or not, synthesis Q3); then one equal-width cell per epoch index e drawn in any row, not aligned to the time line (synthesis Q1), each separated by 1 px `line`: T-GR-73 (the word in the eyebrow style, the numeral or Origin's shield in Cinzel 700 15 px) with the sum of every refuge's cell (k, e) amount; under it, in `amber-500` 12 px Plex Mono, T-GR-74 when any of that epoch's cells is Open to heir, with the sum of those cells' amounts (synthesis Q2). Each footer cell's text is one selectable block (UI §5.5: a value); the right-click scope includes the "All refuges" cell (r3 Q7). The footer scrolls sideways with the track; its first cell is sticky with the label column.
+2. **The total three times** (synthesis Q4): the parent's header line, the axis row's chip T-GR-10, and the footer's "All refuges" carry the same <TOTAL>.
+3. **The key** (Ledger placement below the panel, r2 report §6; 11-17 Brian at C:status/design-pre-brainstorm-visual.md@28f29cbb0:L181): small text (13 px is below the 14 px label floor, so 14 px `ink-caption`), no box, entries split by a 1 px `line` separator, lines in this order:
+   1. the five tag pills, each followed by its gloss: T-GR-22 "T-GR-75", T-GR-23 and T-GR-24 "T-GR-76", T-GR-25 "T-GR-77", T-GR-21 "T-GR-78";
+   2. calendar glyph and T-GR-79 | stopwatch glyphs (one ice ring, one amber ring) and T-GR-80;
+   3. the parent's T-DB-05 or T-DB-06 (the key's line for wait wallets, SP-6), shown when any wait refuge is on the grid;
+   4. the X, dot and dashed dot, and T-GR-81;
+   5. a three-bar icon and T-GR-82 | T-GR-83;
+   6. the grip mark and T-GR-84 (not drawn when K = 1);
+   7. the sort icon and T-GR-85 (not drawn when K = 1);
+   8. the layers mark and T-GR-86, only when a drawn cell carries it (GR-17);
+   9. the scroll hint T-GR-87, only while the track is wider than the panel (GR-14).
+   STOP-G1's answer can add a line for the ticks.
+
+## GR-14 Width and scroll
+
+1. **Widths** (parent SP-3; pass 2 Q13): at 1200 px and wider the icon rail (88 px) is on the left; below, the top bar; the window's minimum is 960 px. The grid panel takes the dashboard column's width (884 px of track and labels at 960 px, R4).
+2. **Sideways scroll** (pass 1 Q15 (a); R4 frame 1): when the track is wider than the panel's room for it, the track, the axis row's ticks and chip, and the footer's epoch cells scroll sideways together inside the panel; the label column, the axis row's "Refuge" cell with the order button, and the footer's "All refuges" cell stay put (sticky). Shift with the mouse wheel, a sideways wheel or touchpad scroll, and Tab to a cell (GR-10.3) scroll it. No scroll bar is drawn (the app draws none; UI §5.5 pages pan by drag), and a drag on the track pans it sideways as on the page. The scroll position is not remembered.
+3. **Vertical**: the dashboard page scrolls as a whole (rows grow with K; synthesis Q9, r2 Q7, r3 Q8 accepted the scroll).
+4. Plane walk Q4's "3-6 epoch columns visible depending on width" follows from the fixed scale (GR-3.4) and the panel's width; STOP-G1 and STOP-G3 decide its exact form.
+
+## GR-15 Motion
+
+Only these move, each pointer-triggered (KEYBOARD = INSTANT; DR E6, design/DESIGN_RULES_mr_gui.md@3617b94:L204):
+- cell, arrow, order button, menu item and banner button hover shades: M2 (120 ms ease-out); press: M1;
+- nothing else: the hover card, the menu, the banner, a reorder, a sort, the drop and a read's new values appear at once (E1: no movement of laid-out content, design/DESIGN_RULES_mr_gui.md@3617b94:L199; E7: amounts never move, design/DESIGN_RULES_mr_gui.md@3617b94:L205; M17, M18 ruled no; M9 not now, re-parked in GR-24). The drag ghost follows the pointer as direct manipulation, not as an animation.
+
+## GR-16 Disabled looks
+
+One look (G3): 0.5 opacity, no press, cursor `not-allowed` (memory disabled-action-cursor; G4's TouchArea-stays-on pattern), its reason as the accessible description (DR "Disabled", design/DESIGN_RULES_mr_gui.md@3617b94:L159). Grid controls that can be disabled: Move up on the top row (T-GR-54), Move down on the bottom row (T-GR-55). Nothing else on the grid is disabled: cells always open their wallet, the order button and menu always work, T-GR-03 is not drawn when nothing lies earlier, the banner's buttons always work.
+
+## GR-17 Hidden variants: what the v1 grid shows (hidden-variants v1; plane walk Q1)
+
+- Every total counts variant coins: cell amount, <ROW TOTAL>, footer and the three Refugium totals (plane walk Q1: "hidden must not mean uncounted").
+- The ring, the rail mark, the reading line and the tag follow the first coins, which may be a variant's (backlog 2 Q1).
+- The layers mark after the cell's amount, the hover card's T-GR-43 and T-GR-44, and the key's T-GR-86. No variant is named on the grid (their names are the variants spec's, SP-22); no stack, count chip or fan (later version).
+
+## GR-18 Texts (every new holder-visible text)
+
+Placeholders are SP-2's, plus: <N EARLIER> a count; <DELTA> `wait_text(H(e+1) - H(e))` for the refuge's wallets (k, e) and (k, e+1) of slot 0, the first such pair; <ROW TOTAL>, <TOTAL>, <AMOUNT>, <OPEN AMOUNT> `sbtc` forms; <LEFT> L with comma separators; <TIP> `block(blocks)`; <ORDER> the active order's T-GR text; <n>, <K> a row number and the row count; <COUNT> a count of wallets; <HEIGHT> `block(h)`; <TICK> STOP-G1; <EPOCH A11Y> the built `epoch_a11y(e)`; <TAG> the cell's tag text, or nothing with d(k) refused. Every text is plain text. "STOP-Gn" marks text not built until that STOP is answered.
+
+| id | where | text | source |
+|---|---|---|---|
+| T-GR-01 | panel heading | Your refuges on one time line | SynthGrid, D1 |
+| T-GR-02 | panel subtitle | Starts at the oldest epoch still holding coins | SynthGrid, D1 |
+| T-GR-03 | earlier-epochs button | Show <N EARLIER> earlier epochs | D1 ("Show 2 earlier epochs"); author for the count |
+| T-GR-27 | earlier-epochs button, count 1 | Show 1 earlier epoch | author |
+| T-GR-04 | panel subtitle, no funded cell | Starts today: no epoch holds coins yet | author |
+| T-GR-05 | earlier-epochs button, shown | Hide earlier epochs | author |
+| T-GR-06 | axis corner | Refuge | SynthGrid |
+| T-GR-07 | today tick | Today | SynthGrid |
+| T-GR-08 | today tick, second line | <TIP> | author (boards' [DATE]: a date is the library's, SP-18 item 5; the tip has no date) |
+| T-GR-09 | year ticks (STOP-G1) | +<TICK> yr | SynthGrid ("+1 yr") |
+| T-GR-10 | axis-row total chip | Total <TOTAL> | r2 Q4 ("TOTAL 5.15 BTC") |
+| T-GR-11 | label rule line, date refuge | Opens on a date, one epoch every <DELTA> | author, from D1 "Opens by date, yearly" in I1's words |
+| T-GR-12 | label rule line, no lock | No path waits for a time | author |
+| T-GR-13 | label rule line, d(k) or o(k) refused | Refugium Wallet cannot tell when these wallets open. Open one to see mr's reply. | author, from SP-2 "cannot tell e's kind" |
+| T-GR-14 | label card's accessible name | <R>, row <n> of <K>, <ROW TOTAL> | author |
+| T-GR-15 | reading line, date cell (STOP-G2) | opens <EPOCH WHEN> | D1 "opens [DATE]"; SP-18 item 5 |
+| T-GR-16 | reading line, date cell due (STOP-G2) | open to your heirs now | D1 "opened [DATE]"; author (mr's "reached" has no date) |
+| T-GR-17 | reading line, wait cell (STOP-G2) | <LEFT> of <N> blocks left | D1 "1 of 12 mo left", I1 |
+| T-GR-18 | reading line, wait coins due (STOP-G2) | open now | VariantsRuled ruling 2 "open now" |
+| T-GR-19 | reading line, wait coins unconfirmed (STOP-G2) | wait starts when confirmed | author, from T-WS-14 |
+| T-GR-20 | reading line, empty wait cell (STOP-G2) | no coins waiting | author (D1 "no wait") |
+| T-GR-21 | tag | Empty | UI §7 |
+| T-GR-22 | tag | Open to heir | 11-17 Q2 (UI §7 "Open", E-G2) |
+| T-GR-23 | tag | Move soon | UI §7 |
+| T-GR-24 | tag | Refresh soon | UI §7 |
+| T-GR-25 | tag | Funded | UI §7 |
+| T-GR-26 | reading line, d(k) refused | not known | author |
+| T-GR-30 | hover heading | <GLOSS e> | 11-17 Q5 |
+| T-GR-31 | hover amount | <AMOUNT> in this epoch of <R> | D1 |
+| T-GR-32 | hover amount, appended | , of which <UNCONFIRMED> is not confirmed yet | author |
+| T-GR-33 | hover, empty date cell | This wallet holds no coins. Coins sent here open to your heirs at <EPOCH WHEN>. | author, from T-WS-10 and T-WS-09 |
+| T-GR-34 | hover, empty wait cell | This wallet holds no coins. Each deposit opens to your heirs <WAIT> after it confirms | author, from T-WS-11 |
+| T-GR-35 | hover, empty wait cell with a date, appended | , or at <EPOCH WHEN> if that comes first | T-RC-04's words |
+| T-GR-36 | hover, Move soon | Move these coins forward before then. | author, from D1's banner |
+| T-GR-37 | hover, Refresh soon | Refresh the wait before then. | author; P14 "Refresh the wait" |
+| T-GR-38 | hover, only unconfirmed wait coins | Its coins are not confirmed yet: each wait starts when its deposit confirms. | author, from T-WS-14 |
+| T-GR-39 | hover, Open to heir | Your heirs can spend these coins now. | D1 banner |
+| T-GR-40 | hover, open epoch | Coins sent here later are open to your heirs at once. | SynthGrid hover card; 11-17 Q6 |
+| T-GR-41 | hover, wait coins due | Refresh the wait to start their wait again. | author; P13, P14 |
+| T-GR-42 | hover, d(k) refused | Refugium Wallet cannot tell when this wallet opens. Its screen shows mr's reply. | author |
+| T-GR-43 | hover, hidden share | <AMOUNT> of it is in variant wallets, which this version does not show. They count in every total. | VariantHiddenRuled ("This version does not show variants. Their coins count in every total.") |
+| T-GR-44 | hover, variant opens first | Those coins open to your heirs first, so the ring, the mark and the tag follow them. | VariantHiddenRuled; backlog 2 Q1 |
+| T-GR-45 | hover, last line | Click or press Enter to open this wallet. | D1 "Click to open this wallet."; author adds the key |
+| T-GR-46 | order name | Creation order | synthesis Q6; r2 Q1 |
+| T-GR-47 | order name | Your order | r3 Q3 |
+| T-GR-48 | order name | Soonest to open | synthesis Q6 |
+| T-GR-49 | order name | Largest balance | synthesis Q6 |
+| T-GR-50 | order button's accessible name | Row order: <ORDER>. Change the order | r3 report §4 |
+| T-GR-51 | menu heading | Order the refuges | r3 Q3 |
+| T-GR-52 | arrow's accessible name | Move <R> up | r3 report §1 |
+| T-GR-53 | arrow's accessible name | Move <R> down | r3 report §1 |
+| T-GR-54 | disabled Move up's reason | <R> is already the top row. | author |
+| T-GR-55 | disabled Move down's reason | <R> is already the bottom row. | author |
+| T-GR-56 | cell's accessible name | <R>, <EPOCH A11Y>: <TAG>, <AMOUNT> | author, from D1's aria labels |
+| T-GR-57 | after a move | <R> moved to row <n> of <K> | r3 Q9 |
+| T-GR-58 | after an order is chosen | Rows in <ORDER> | author |
+| T-GR-60 | definition card, refuge | A refuge is a main wallet and its time-shifted copies, all derived from the same seed phrases, so one backup covers them all. | REFUGE HOLDER DEFINITION RULED |
+| T-GR-61 | definition card, refuge, More | Each copy has its own keys and time locks: later dates each epoch, shorter or split waits for variants. The backup is your seed phrases plus your card. | REFUGE HOLDER DEFINITION RULED |
+| T-GR-62 | definition card button | More | HoverDefsRuledV2 |
+| T-GR-63 | definition card button, open | Less | HoverDefsRuledV2 (backlog 6 Q9) |
+| T-GR-64 | definition card source line | From the Refugium glossary, refuge. | V2 Q11 |
+| T-GR-65 | definition card link | Turn definitions off in Settings | HoverDefsRuledV2 |
+| T-GR-66 | banner heading | Coins arrived in an epoch that is already open to your heirs | D1 |
+| T-GR-67 | banner body, one wallet, confirmed | <AMOUNT> reached <W> in <HEIGHT>. Your heirs can spend these coins now. Open the wallet to move them forward. | D1, author (block in place of [DATE]) |
+| T-GR-68 | banner body, one wallet, unconfirmed | <AMOUNT> is reaching <W> and is not confirmed yet. Once it confirms your heirs can spend it at once. Open the wallet to move it forward. | author |
+| T-GR-69 | banner body, several wallets | <AMOUNT> reached <COUNT> wallets that are already open to your heirs, first <W>. Your heirs can spend these coins now. Open each wallet to move them forward. | author |
+| T-GR-70 | banner button | Open <E> | D1 "Open Epoch I" |
+| T-GR-71 | banner button | Dismiss | D1 |
+| T-GR-72 | footer first cell | All refuges | synthesis footer |
+| T-GR-73 | footer epoch cell | <E> | synthesis footer ("Epoch I"), built `epoch_title` |
+| T-GR-74 | footer open line | <OPEN AMOUNT> open to heir | synthesis Q2 |
+| T-GR-75 | key, Open to heir | your heirs can spend now | D1 key |
+| T-GR-76 | key, soon tags | act before it opens | D1 key |
+| T-GR-77 | key, Funded | resting | D1 key |
+| T-GR-78 | key, Empty | no coins | D1 key |
+| T-GR-79 | key, date refuge | Date refuge: each wallet opens on its own date | D1 key (r2 merge) |
+| T-GR-80 | key, ring | Wait refuge: the ring shows the time left on the oldest coins, full when the wait starts, amber when nearly empty | D1 key (r2 merge) |
+| T-GR-81 | key, rail marks | A mark on the rail shows when a wallet's coins open to your heirs: an amber X where you need to act, an ice dot when funded, a dim dot when empty. A wait refuge's mark follows its oldest coins; a dashed dot shows where a deposit made now would open. | D1 key ("rewritten for the X"), author joins its two lines |
+| T-GR-82 | key, bars | Bar height: the balance against the largest wallet | D1 key |
+| T-GR-83 | key, footer | The bottom row adds up each epoch across your refuges | D1 key |
+| T-GR-84 | key, drag | Drag a refuge by its card, or use its arrows, to put the rows in your own order | r3 key |
+| T-GR-85 | key, orders | Right-click the refuge column, or use the order button, for Creation order, Your order, Soonest to open or Largest balance | r3 key |
+| T-GR-86 | key, layers | Includes coins in a variant wallet, which this version does not show. They count in every total, and the ring and the mark follow whichever coins open first | D1 key |
+| T-GR-87 | key, scroll hint | The refuge column stays; the epochs scroll sideways (Shift and the mouse wheel, or Tab to a cell). | W-D9-1, author drops "the arrow keys" (walk-1118 Q4) |
+
+## GR-19 Quote rows (parent, UI spec, built and ruling text this spec quotes; the gate checks each)
+
+| id | cite | quoted text |
+|---|---|---|
+| Q-01 | design/SPEC_screens_plan.md@38ad064:L512 | Grid body (cells, rings, tags, hover card, order menu, banner, key, footer): a grid spec |
+| Q-02 | design/SPEC_screens_plan.md@38ad064:L106 | A click, Enter or Space on any cell, empty or funded, opens wallet (k, e) |
+| Q-03 | design/SPEC_screens_plan.md@38ad064:L105 | Nothing else is drawn in the panel |
+| Q-04 | design/SPEC_screens_plan.md@38ad064:L107 | its cell adds the line T-DB-04; the key's line for wait wallets reads T-DB-05 when any wait wallet on the grid has an epoch date, else T-DB-06 |
+| Q-05 | design/SPEC_screens_plan.md@38ad064:L202 | opens <EPOCH WHEN> at the latest |
+| Q-06 | design/SPEC_screens_plan.md@38ad064:L203 | Opens <WAIT> after each deposit, or on a date |
+| Q-07 | design/SPEC_screens_plan.md@38ad064:L204 | Opens <WAIT> after each deposit |
+| Q-08 | design/SPEC_screens_plan.md@38ad064:L223 | The oldest coins here open to your heirs at <OLDEST WHEN>. |
+| Q-09 | design/SPEC_screens_plan.md@38ad064:L224 | <E> itself opens to your heirs at <EPOCH WHEN>, before that. |
+| Q-10 | design/SPEC_screens_plan.md@38ad064:L225 | Every coin in this wallet opens to your heirs at <EPOCH WHEN>. |
+| Q-11 | design/SPEC_screens_plan.md@38ad064:L125 | its open height is (blocks - c + 1) + N |
+| Q-12 | design/SPEC_screens_plan.md@38ad064:L78 | the built `sbtc` form, 8 decimals and "sBTC" |
+| Q-13 | design/SPEC_screens_plan.md@38ad064:L99 | opens the dashboard with refuge k's row focused |
+| Q-14 | design/SPEC_screens_plan.md@38ad064:L214 | Each deposit opens to your heirs <WAIT> after it arrives, or at <EPOCH WHEN> if that comes first. |
+| Q-15 | design/SPEC_ui_refugium_wallet.md@38ad064:L3936-3937 | The UI never converts blocks to time. |
+| Q-16 | design/SPEC_ui_refugium_wallet.md@38ad064:L4160 | Open \| A non-quorum path can spend some coins now |
+| Q-17 | design/SPEC_ui_refugium_wallet.md@38ad064:L4158 | Refresh soon \| A coin's relative-lock path opens inside the lead |
+| Q-18 | design/SPEC_ui_refugium_wallet.md@38ad064:L4162 | **D-2 Next action banner** (amber): the earliest Refresh soon, Move soon or Open coin |
+| Q-19 | design/SPEC_ui_refugium_wallet.md@38ad064:L3925 | **Epoch columns:** a numeral, a bar for funds held |
+| Q-20 | design/SPEC_ui_refugium_wallet.md@38ad064:L5404 | Everything the app stores |
+| Q-21 | crates/refugium-view/src/dashboard/format.rs@38ad064:L147 | "Origin".to_owned() |
+| Q-22 | crates/refugium-view/src/dashboard/format.rs@38ad064:L156 | "Origin epoch".to_owned() |
+| Q-23 | crates/refugium-view/src/dashboard/mod.rs@38ad064:L66 | EpochStatus::Open => "Open", |
+| Q-24 | crates/mr-gui/ui/theme.slint@38ad064:L32 | out property <color> caption: #8FA8C8; |
+| Q-25 | crates/mr-gui/ui/theme.slint@38ad064:L26 | out property <color> control-edge: #5F80AE; |
+| Q-26 | mr:crates/mr-codec/src/guard.rs@3815bb4e:L104-108 | pub fn from_days(days: u32) -> Lead { |
+| Q-27 | mr:crates/mr-codec/src/tip.rs@3815bb4e:L35 | pub const ANCHOR_SECONDS_PER_BLOCK: i64 = 600; |
+| Q-28 | C:status/design-pre-brainstorm-visual.md@28f29cbb0:L172 | grid ring at the TOP of the cell, vertically aligned across the row |
+| Q-29 | C:status/design-pre-brainstorm-visual.md@28f29cbb0:L193 | after a move a screen reader announces "<name> moved to row <n> of <total>" |
+| Q-30 | C:status/design-pre-brainstorm-visual.md@28f29cbb0:L190 | the active order and Your order are remembered per Refugium in the app's local settings, never on a card or backup |
+| Q-31 | C:status/design-pre-brainstorm-visual.md@28f29cbb0:L245 | arrival banner Dismiss holds until new coins arrive in an open epoch, per Refugium, this computer only |
+| Q-32 | C:memory/walk-1118-q2-q5-rulings.md@28f29cbb0:L11 | Up/Down arrow keys on Start only; add other screens when a walk asks. |
+| Q-33 | C:status/plane-vocabulary-walk.md@28f29cbb0:L92-93 | Spec must-decide: when the funded span is wider than the window, the |
+| Q-34 | design/DESIGN_RULES_mr_gui.md@3617b94:L159 | Drawn dimmed, takes no press, mouse cursor `not-allowed`, its reason as the accessible description. |
+
+## GR-20 UI spec errata (applied with the build that implements this spec)
+
+- **E-G1** §5.3 "Epoch columns" (Q-19) becomes: "**Grid cells:** a numeral on a calendar page (date wallets) or in a stopwatch whose ring drains with the time left on the first coins (wait wallets), a reading line, a bar for funds held, the amount and a status tag (§7; design/SPEC_grid.md)." Why: GRID DIRECTIONS (1)-(2) and 11-17 Q3b replace the columns by the grid's cells.
+- **E-G2** §7 tags table: the tag "Open" (Q-16) reads "Open to heir", solid `amber` with the warning icon; Refresh soon and Move soon are drawn outlined (11-17 Q2). The Refresh soon trigger (Q-17) adds "(within mr's lead in blocks, `Lead::from_days(180).blocks`)". Why: 11-17 Q2 named and styled the tag; the trigger needed mr's own block count of the lead.
+- **E-G3** §5.4 (Q-15) adds, after "The UI never converts blocks to time.": "The grid's time line places cells by block height at a fixed scale and labels its ticks as STOP-G1 decides (design/SPEC_grid.md GR-3)." Why: GRID DIRECTIONS (2) ruled Horizon's timeline header row; its form is STOP-G1. Not applied until STOP-G1 is answered.
+- **E-G4** §10.3 (Q-20) adds: "Kept on this computer, outside save files, in the app-data folder: the grid's active row order and Your order per Refugium (grid r3 Q6), and the arrival banner's dismissed coins per Refugium (GRID WALK Q8 (b)), both keyed and hashed as design/SPEC_grid.md GR-21 item 6 says; never on a card, plate or backup." Why: Brian ruled local settings for both (Q-30, Q-31). Not applied until STOP-G4 is answered.
+- **E-G5** §7 D-3 "Epoch horizon" (design/SPEC_ui_refugium_wallet.md@38ad064:L4167) becomes: "**D-3 The grid**: one row per refuge, its cells on one time line (design/SPEC_grid.md)." Why: GRID DIRECTIONS and GRID WALK Q1.
+
+## GR-21 Decided by the author (technical mapping, each with its reason)
+
+1. **Soon in blocks**: S = `Lead::from_days(180).blocks` (25,920), mr's conversion (Q-26), so the GUI converts no blocks to time (UI §5.4) and agrees with mr's own `--min-lead` reading of a lead for height locks.
+2. **First coins across variants** (backlog 2 Q1): every member (e, s) of shape k in the read's descriptor list contributes; a member's own label gives its N and H (the SP-2 rules applied per member).
+3. **Cell width 124 px** (board 116): an 8-decimal "0.15000000 sBTC" in 12 px Plex Mono is 108 px and must fit (SP-2's amount form binds; DR R14's build check for 12 px mono in grid cells). Year spacing 131 px still leaves 7 px between yearly cells; the overlap rule (GR-5.1) handles closer epochs.
+4. **Placement rule** (GR-5.1): one rule for date and wait cells (ideal x, push right by 8 px, leader when moved), from Horizon's "fixed spacing plus leaders" (grid-direction-horizon open question 2).
+5. **Arrived coin** (GR-12.1): from the read's `listunspent` confirmations and the epoch date, so a coin that sat in an epoch before it opened (the normal case the tag covers) raises no banner.
+6. **Local settings** (E-G4; STOP-G4): one file `grid-settings` in the app-data folder (`config_dir`, as `last-save-path` and the scan record), written as SL-2 writes (`.tmp`, flush, rename), failures silent (a convenience, as last-save-path). Each Refugium's record is keyed by SHA-256 of "refugium-grid" and its set id; it holds the active order (one byte) and Your order (shape indices), and the dismissed coins as SHA-256 of the set id and the outpoint `txid:vout`, so the file names no coin and no set id in clear.
+7. **Accessible roles**: cells `button`; label cards `groupbox`; menu items `list-item` with `accessible-checked` (the roles mr-gui already uses; Slint 1.18.1 has no menu-item role); the move announcement by a description change on the focused arrow, as mr-gui has no live-region element (no `announce` in crates/mr-gui/ui).
+8. **Hover card width 320 px** (board 198 px at 14 px): 15 px body (DR Q2) and `when()` texts ("block 1,312,560, estimated between 2036-02-21 and 2036-02-28") need the width.
+9. **Drag threshold 4 px**, so a click on the card does nothing (r3: "a press without movement does nothing").
+10. **Footer cells as selectable blocks** (UI §5.5: values); cell amounts are inside buttons (a control's label is not a block) and the wallet screen shows them as blocks.
+11. **Grid code lives in refugium-view** (`dashboard/grid.rs`: layout, states, orders and texts as pure functions of the read) and mr-gui (`ui/dashboard/grid.slint`); the stand-in fixture dashboard (`Route::Overview`, `Route::Epochs`) is untouched (CLAUDE.md "Fixtures versus real rounds").
+
+## GR-22 Tests that change
+
+- None of the existing tests at `38ad064` asserts on the grid (`git grep -i grid -- crates` finds only a create-step column check, crates/mr-gui/tests/create_round_behaviour.rs@38ad064:L1159, unrelated). The screens-plan build's rows (SP-20) stay as they are.
+- Suites that walk every route gain the grid's elements once the parent's `Route::Dashboard` exists: `w38_every_screen_shift_tab_back_one_forward_one` (crates/mr-gui/tests/round_screens.rs@38ad064:L9407, the GR-10 order), `round_screens_contrast` (crates/mr-gui/tests/round_screens.rs@38ad064:L821, the colours of GR-3 to GR-13), and the screenshot goldens (crates/mr-gui/tests/screenshots.rs@38ad064:L128-140): the dashboard goldens are regenerated in their own commit. Expected values: this spec's.
+
+## GR-23 TRACE rows (new tests; the test function carries the row name)
+
+Fixtures: a fake read with three refuges as D1's example in sBTC: Family vault (date refuge, Δ 52,560), Long horizon (date refuge, Δ 105,120), Rainy-day refuge (wait N 52,560 with epoch dates), tip `blocks` 1,302,560, o and d fakes per row.
+
+| name | rule | expected |
+|---|---|---|
+| grid_window_starts_at_oldest_funded_epoch | GR-3.3 | funded cells only in epochs 1 and 2 of every refuge: no epoch 0 cell is drawn; the button reads "Show 1 earlier epoch" (T-GR-27); pressing it draws the epoch 0 cells and the button reads T-GR-05; three hidden epoch indices give "Show 3 earlier epochs" |
+| grid_no_funded_cell_subtitle | GR-3.2 | every cell empty: T-GR-04 shows, T-GR-03 is not drawn, the left edge is at the tip minus 0.875 tick spacings |
+| grid_tick_every_52560_blocks | GR-3.4 (STOP-G1) | the today line at the tip's x; ticks at tip + 52,560 and tip + 105,120 are 131 px apart |
+| grid_rail_is_label_top_edge | GR-4.2 | the rail is 2 px #8FA8C8 and starts at the label card's left x; the card has no other top border and a square top-right corner |
+| grid_rule_line_texts | GR-4.3 | Family vault: "Opens on a date, one epoch every 52,560 blocks (328 to 402 days)"; Rainy-day: T-DB-05 with <WAIT> "52,560 blocks (328 to 402 days)"; a refused d(k): T-GR-13 |
+| grid_cell_tags_by_first_coins | GR-5.4 | o = 1, d = 3: Family vault (0) funded Open to heir; (1) funded Move soon; (2) funded Funded; (3) empty Empty; Rainy-day coin with L 8,760 Refresh soon; L 30,000 Funded; L 0 Open to heir |
+| grid_variant_coins_lead_the_cell | GR-2, GR-17 | Rainy-day (2): main wallet oldest coin L 30,000, variant (2, 1) coin L 10,000: amount counts both, tag Refresh soon, ring amber, layers mark shown, hover card has T-GR-43 and T-GR-44 |
+| grid_ring_drains_from_twelve | GR-6 | L 13,140 of N 52,560: arc from 12 o'clock clockwise over a quarter turn; L 0: no arc; soon: amber-500; else ice-300 |
+| grid_refused_row | GR-5.4 | d(k) refused: that row's cells show amounts, T-GR-26, no tag, no mark, no arc; the label shows T-GR-13 |
+| grid_cell_opens_wallet | GR-5.3 | click, Enter and Space on an empty cell (k, e) each open wallet (k, e) |
+| grid_hover_card_texts | GR-8.4 | Family vault (0) open: lines T-GR-30 "Origin (epoch 0 in mr)", T-GR-31, T-GR-39, T-GR-40, T-GR-45; Move soon cell adds T-GR-36 after T-WS-09 |
+| grid_hover_card_opens_on_focus_and_esc_closes | GR-8.1 | Tab to a cell opens its card at once; Esc closes it with focus kept on the cell; Tab away closes it |
+| grid_hover_card_above_in_last_row | GR-8.2 | the last row's card's bottom edge is above the cell's top; other rows' card top is below the cell |
+| grid_order_menu_items | GR-9.3 | right-click on the footer's "All refuges" cell opens the menu with heading T-GR-51 and items Creation order, Your order, Soonest to open, Largest balance in that order, Creation order checked; right-click on a cell opens nothing |
+| grid_sorts_and_ties | GR-9.1 | Soonest to open: a refuge with no coins last, ties in creation order; Largest balance by row total |
+| grid_move_switches_to_your_order | GR-9.7 | with Largest balance active, Move down on row 1: the rows are the sorted order with that move, the active order is Your order, the menu checks Your order |
+| grid_arrows_focus_and_ends | GR-9.5 (STOP-G7), GR-16 | Move up on row 2 moves it to row 1, focus stays on its Move up, now disabled at 0.5 opacity with T-GR-54, so focus moves to its Move down |
+| grid_move_announcement | GR-11 | after a move the focused arrow's description is "Rainy-day refuge moved to row 2 of 3" |
+| grid_drag_esc_puts_back | GR-9.6 | pick up row 1, Esc: order unchanged; release over the gap below row 2: the new order is applied with no animation |
+| grid_order_remembered_hashed | GR-9.8, GR-21 item 6 | choose Your order, reopen: Your order is active with the same rows; the settings file holds neither the set id nor a refuge name in clear |
+| grid_new_refuge_joins_end | GR-9.8 | a saved Your order [2, 0] on a card with K = 3: rows 2, 0, 1 |
+| grid_one_refuge_no_order_controls | GR-9.9 | K = 1: no order button, no handle strip, key lines 6 and 7 absent |
+| grid_banner_arrived_coin | GR-12.1 | o = 1: a coin in wallet (0, 0) confirmed at a height at or above its epoch date shows T-GR-66 and T-GR-67; a coin confirmed below it shows no banner; an unconfirmed one shows T-GR-68 |
+| grid_banner_dismiss_until_new_coin | GR-12.3 | Dismiss hides it; the same coins at the next read: hidden; one more arrived coin: shown again |
+| grid_banner_open_button | GR-12.2 | T-GR-70 reads "Open Origin" for wallet (0, 0) and opens it |
+| grid_footer_totals | GR-13.1 | All refuges equals the header total and the chip; the epoch 0 footer cell adds "<sum> open to heir" in amber-500 when any epoch 0 cell is Open to heir |
+| grid_tab_order | GR-10.1 | Tab from How Refugium works reaches: T-GR-03 (when shown), the order button, row 1 Move up, Move down, its cells, row 2 ..., then the footer blocks |
+| grid_shift_f10_opens_menu | GR-10.2 | focus on a Move down arrow, Shift+F10 opens the order menu; Esc closes it with focus back on the arrow |
+| grid_sticky_column_scrolls_sideways | GR-14.2 | at 960 px with a track wider than the panel, Tab to the last cell of row 1 scrolls the track so the cell shows; the label column's x is unchanged |
+| grid_keyboard_changes_instant | GR-15 | a reorder by Space and a sort by the menu show the end state in the same frame (mock time 0) |
+| grid_crumb_row_focus | GR-10.3 | crumb "<R>" of refuge 2: focus is on refuge 2's first drawn cell, in view |
+
+## GR-24 FOLLOWUPS swept
+
+- `mrgui-w3d-balance-to-grid` (design/FOLLOWUPS.md, owner "the grid build brief"): decided. GRID WALK Q1 made the grid home and Balance's content the wallet screen; the parent's `Route::Dashboard` replaces `Route::Balance` (SP-18 item 11). The grid build's GREEN commit closes it.
+- `mrgui-m9-balance-refresh-flash` (owner "mr-gui new wallet screen build (Horizon grid/wallet spec delta)"): re-parked to the wallet visual spec, which owns its durations, colours and the changed/unchanged look (the entry says so); when that spec rules it, the grid's cell amounts, row totals, chip and footer take the same highlight. Until then the grid's amounts change at once (E7).
+
+## GR-25 STOPs (questions for Brian; text marked with them is not built until answered)
+
+### STOP-G1 The time line's scale and tick labels
+GRID DIRECTIONS (2) ruled Horizon's timeline header row ("Today", "+1 yr", ...). I1 and SP-18 item 4 say every wait shows blocks and a day range and the GUI converts no blocks to time (Q-15). A tick labelled "+1 yr" is such a conversion.
+- (a) Ticks every 52,560 blocks labelled "+1 yr", "+2 yr" (mr's 10-minute anchor), with UI §5.4 erratum E-G3 and a key line "Ticks are 52,560 blocks apart, about a year at 10 minutes a block".
+- (b) Ticks every 52,560 blocks labelled in blocks: "+52,560", "+105,120", with "blocks" after the first.
+- (c) Ticks labelled by the year of mr's date estimate for that height (the W3e plain-words year form, "about 2027").
+- Recommendation (a): it keeps the ruled board, the scale is honest in the key, and only positions (not waits) use the anchor rate.
+
+### STOP-G2 The cell's reading line in a 124 px cell
+The parent's dates are `when()` ("block 1,312,560, estimated between 2036-02-21 and 2036-02-28", SP-18 item 5) and its waits mr's block form; T-DB-04 puts a full `when()` in a wait cell. In 12 px mono that wraps to four or five lines, and the cell grows past 190 px.
+- (a) Full texts as drafted (T-GR-15, T-GR-17, T-DB-04), cells as tall as they need.
+- (b) Short forms in the cell (date: "opens about 2036", the W3e year form; wait: "8,760 blocks left"), the full texts in the hover card; this changes the parent's T-DB-04 in the cell (an erratum to SP-6).
+- Recommendation (b): the cell stays a glance; the card and the wallet screen carry the exact text.
+
+### STOP-G3 The window's right end, and an epoch off to the right
+Plane walk Q4 asks the spec to decide (Q-33): when the funded span is wider than the window, the epoch taking deposits is off to the right; signal it and decide which wins. Which later epochs a row draws is not ruled (D1 draws one empty epoch after the last funded or deposit epoch).
+- (a) Each row draws to max(d(k), last funded) + 1 (the D1 pattern, drafted in GR-3.6); when a drawn cell lies right of the visible part, an edge marker at the panel's right edge on that row ("more →", a button that scrolls to it) shows, amber when that cell is Open to heir, Move soon or Refresh soon.
+- (b) Each row draws every epoch to mr's last valid epoch (about 11 at the default horizon); the same edge marker.
+- Recommendation (a): it shows what the holder acts on, and the marker keeps the left-edge ruling.
+
+### STOP-G4 Where the order and the banner's Dismiss are kept
+Ruled "the app's local settings" (Q-30) and "this computer only" (Q-31); UI §10.3 keeps everything in save files (Q-20), and the parent turned the same words into the save file for notes (SP-21 STOP-1). Drafted (E-G4, GR-21 item 6): an app-data file with hashed keys, written at once.
+- (a) As drafted.
+- (b) In the Refugium's save item, kept at the next Save.
+- Recommendation (a): it is what Brian ruled twice, it names no coin or set id in clear, and an order must not wait for a Save.
+
+### STOP-G5 The D-2 next-action banner on the grid
+UI §7 D-2 (Q-18) has an amber banner for the earliest Refresh soon, Move soon or Open coin, an uncalendared deadline, a signer gap (pass 1 Q14) or a scheduled plate re-check. The chosen boards draw only the arrival banner (11-17 Q6: "stays separate"); the tags and amber marks already show the soon and open cells; signer and plate records are not built.
+- (a) v1 grid shows only the arrival banner; D-2 waits for the Signers and Plates specs.
+- (b) Also a D-2 banner for the most urgent cell: "<AMOUNT> in <W> opens to your heirs at <WHEN>: refresh or move it before then." with "Open <E>".
+- Recommendation (a): the grid already marks each due cell in amber, and two amber banners compete.
+
+### STOP-G6 Up and Down inside the order menu
+r3 (ruled as recommended, Q9) gives Up and Down in the menu; walk-1118 Q4 (Q-32) keeps arrow keys to Start until a walk asks.
+- (a) Up and Down move between menu items (menus' standard keys; r3).
+- (b) Tab and Shift+Tab move between items; no arrow keys.
+- Recommendation (a): walk-1118 Q4 is about moving focus between a screen's buttons; a menu's items are not reachable by Tab elsewhere.
+
+### STOP-G7 Focus when an arrow disables itself at the end of the list
+r3 (ruled as recommended, Q9) moves focus to the row's other arrow when the pressed arrow turns off at an end. Walk w3w4 X8b (Brian 2026-11-18, newer) says focus should stay on a button after it disables itself (C:status/walk-mr-gui-w3w4-2026-11-18.md@28f29cbb0:L26); a disabled arrow takes no Space, so the next press does nothing.
+- (a) Move to the other arrow (r3), as drafted in GR-9.5.
+- (b) Stay on the disabled arrow (X8b); the next Tab goes on from it.
+- Recommendation (a): X8b was asked about a button that turns off while its own job runs and turns on again; an end-of-list arrow stays off, so focus left there is stuck.
+
+## GR-26 Not in this spec, and follow-ups owed
+
+- Variant stacks, count chips, fans and variant screens: the variants spec (SP-22).
+- The wallet screen's visuals (its big ring, deposit lanes): the wallet visual spec; it also owns `mrgui-m9-balance-refresh-flash`.
+- The definitions underline and cards (GR-8.3): built with the glossary holder-sentence pass and the Settings screen.
+- The three-panel explainer's automatic first show (11-17 Q7): with the tour (the parent's T-NV-01 page stands until then).
+- Follow-up owed (new, owner: the grid build): `grid-amount-fit`: measure the 12 px amount and tag lines in 124 px cells at scale 1, 1.5 and 2 (DR R14's build check).
