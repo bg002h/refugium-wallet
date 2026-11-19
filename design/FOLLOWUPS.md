@@ -8017,7 +8017,7 @@ line reads "pending" until the owning thread files the primary entry.
   - `grid-spec-r1-m11`: GR-5.4 handles d(k) refused only, not o(k) refused with d(k) Ok. Fix: "with o(k) refused, cells follow the d(k)-refused rule".
   - `grid-spec-r1-m12`: GR-10.6 back from a wallet whose cell is no longer drawn is undecided. Fix: "focus goes to the row's last drawn cell".
   - `grid-spec-r1-m13`: no TRACE row pins GR-5.1 placement and leaders, GR-5.5 rail marks, GR-5.2 bar heights, T-GR-69, GR-8.2's horizontal shift or T-GR-05's hide. Fix: add rows.
-  - `grid-spec-r1-m14`: d(k) refused plus a seconds-only cell: T-GR-42 or T-GR-88 undecided. Fix: "T-GR-42 wins".
+  - `grid-spec-r1-m14`: CLOSED by fold 5 (review r2 M9), decided the other way: T-GR-88 replaces every other state line, T-GR-42 included (GR-8.4). Was: d(k) refused plus a seconds-only cell, T-GR-42 or T-GR-88 undecided; fix "T-GR-42 wins".
   - `grid-spec-r1-m15`: a press-and-drag starting on a cell or an arrow (pan, row drag, or activation) is undecided (GR-14.2, GR-9.6). Fix: "a press on a cell or arrow that moves more than 4 px pans the track (cell) or drags the row (arrow) and does not activate it".
   - `grid-spec-r1-m16`: GR-6 "ring, rail mark and tag agree" holds only when the header has a height kind alone (mr's d can come from a time deadline). Fix: say so, or derive the date-path amber from the tag.
   - `grid-spec-r1-m17`: TRACE `grid_esc_from_wallet_focuses_its_cell` last clause holds only when the wallet's cell is among the earlier epochs. Fix: "a wallet among the earlier epochs".
@@ -8026,3 +8026,19 @@ line reads "pending" until the owning thread files the primary entry.
   - `grid-spec-r1-n3`: T-GR-96 ("no tip") cannot show under a read with amounts (SP-7); harmless.
   - `grid-spec-r1-n4`: GR-8.4's T-WS-08 branch on the wait path is dead (every coin opens at or before H, GR-2); harmless.
   - `grid-spec-r1-n5`: GR-21 item 20's "card count min(n, 2)" holds only when the Main wallet holds coins; the decision itself is sound for v1.
+
+## grid-spec-r2-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r2.md` Minors (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by `design/agent-reports/grid-spec-fold-r2.md` (Claude Sonnet 5.5, claude-sonnet-5-5). M9 is closed by fold 5 (see `grid-spec-r1-m14`).
+- Owed:
+  - `grid-spec-r2-m1` (design/agent-reports/review-grid-spec-r2.md:61): GR-5.1 sentence 1 still ends "else the x of tip + N" for a no-opening cell, and "the rule for a cell with no opening (GR-5.4)" points at GR-5.4. Fix: "A cell with no opening, in place of the above, takes ..." citing the next sentence.
+  - `grid-spec-r2-m2` (design/agent-reports/review-grid-spec-r2.md:62): GR-5.2 "A cell with no opening shows T-GR-26" also hits an empty seconds-only wait cell that T-GR-20 read. Fix: "T-GR-26 (T-GR-20 for an empty wait cell)" or a TRACE case.
+  - `grid-spec-r2-m3` (design/agent-reports/review-grid-spec-r2.md:63): GR-5.5 "min(tip + N, H(d(k)))" has no N for a seconds wait with an epoch date, and tip + N can lie left of the window edge. Fix: "N undefined: H(d(k)); a dot left of the edge is not drawn".
+  - `grid-spec-r2-m4` (design/agent-reports/review-grid-spec-r2.md:64): TRACE `grid_empty_cell_ideal_x` uses H = tip + 20,000 for a d(k) cell, below mr's 25,920-block lead. Fix: H = tip + 30,000.
+  - `grid-spec-r2-m5` (design/agent-reports/review-grid-spec-r2.md:65): GR-10.5 a read that closes the open order menu leaves focus undefined. Fix: "closes the menu as Esc does, focus returning to its opener".
+  - `grid-spec-r2-m6` (design/agent-reports/review-grid-spec-r2.md:66): GR-21 item 6: txid hex order, schema mismatch counted as unparsable, and a write keeping other Refugia's records. Fix: the report's sentence.
+  - `grid-spec-r2-m7` (design/agent-reports/review-grid-spec-r2.md:67): GR-8.1 when the pointer leaves cell B while focus stays on cell A, A's card is not said to return. Fix: "when the pointer leaves, the focused cell's card shows".
+  - `grid-spec-r2-m8` (design/agent-reports/review-grid-spec-r2.md:68): GR-5.1 cell 124 px + gap 8 px = 132 px against the 131 px pitch: a yearly row gets a 1 px leader from the third cell. Fix: min gap 7 px, or leaders only above 4 px.
