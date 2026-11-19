@@ -7961,3 +7961,30 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: rw `design/agent-reports/review-screens-plan-spec-r2.md` "N-2" (Claude Sonnet 5.5)
 - Owed:
   - [pre-existing] SP-7 "until the next read": a Receive read (T-RH-02) is not a Balance read and does not refresh d/o; say "until the next Recheck balance read". Fails closed (mr's deadline guard refuses a stale hand-out).
+
+## grid-spec-faithfulness-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-faithfulness.md` M-1 to M-13, N-1 to N-3 (Claude Opus 5.5), and `design/agent-reports/author-grid-spec.md` Minors M-1, M-2, M-4; filed unfixed by `design/agent-reports/grid-spec-fold-1.md` (Claude Sonnet 5.5, claude-sonnet-5-5). M-8 is fixed by that fold (E-G6, GR-12.4, GR-26), the catalog-row Minor (author M-3) is the coordinator's; neither is filed.
+- Owed:
+  - [pre-existing] faithfulness M-1: "card" in GUI text: T-GR-61 ("plus your card", Brian's ruled text) and T-GR-84 ("by its card") conflict with `C:status/mrgui-open-save-walk.md:18` ("no 'card' in GUI text"); note both in the WORDING_REVIEW list for Brian's wordsmithing pass (the ruled definition allows it).
+  - [pre-existing] faithfulness I-2 part, owed to the coordinator: add the reworded T-GR-80 and T-GR-81 to the WORDING_REVIEW list (direct-to-master record, `coordinator/scripts/direct-push.sh`).
+  - [pre-existing] faithfulness M-2: the Empty tag outline is `line-muted` (GR-5.4); UI §7 (`design/SPEC_ui_refugium_wallet.md:4156`) says `control-edge`. Add the change to E-G2 or use `control-edge`.
+  - [pre-existing] faithfulness M-3: an empty wait cell draws the bezel and track (GR-6); the synthesis says "An empty wait wallet shows only the numeral" and RingAlign "no coins, so no ring". Draw the face without the track, or cite the reason.
+  - [pre-existing] faithfulness M-4: the axis-row total chip scrolls with the track (GR-14.2), so at 960 px it leaves the "top-right cell" synthesis Q4 ruled. Make it sticky at the panel's right edge.
+  - [pre-existing] faithfulness M-5: GR-17 names no variant, but the CHOSEN VariantHiddenRuled card and banner do. Cite the parent's binding reason (`design/SPEC_screens_plan.md:64`, "named in Send's stays line (SP-10) only") instead of "the variants spec's".
+  - [pre-existing] faithfulness M-6: GR-8.3 does not give the definition card with More `role="dialog"` (ruled-boards Q9 "card is a dialog"). Add it for the definitions build.
+  - [pre-existing] faithfulness M-7: the label card's pointer look (r3: "the card border turns ice") is missing from GR-4 and GR-15.
+  - [pre-existing] faithfulness M-9: S-C left the fixture "member" texts to this spec; GR-21 item 11 leaves them untouched without saying why. State that they are unreachable in the round (UI spec L417-419: no sidebar), or reword them.
+  - [pre-existing] faithfulness M-10: nothing covers an heir reading the grid (memory product-goals-v1: holders and heirs). Name it in GR-26 with an owner.
+  - [pre-existing] faithfulness M-11: the epoch taking deposits now is not marked on the grid (architect Q4 "current", never ruled). Add it to GR-26 as an open point.
+  - [pre-existing] faithfulness M-12: GR-21 does not list these product-adjacent choices: the cell hover shade `surface-active`, "selected" meaning the card is open, the hover card role `tooltip`, T-GR-03 not remembered, the scroll position not remembered. List them with reasons.
+  - [pre-existing] faithfulness M-13: the claim in GR-11 that a description change on the focused arrow is spoken is unverified; TRACE `grid_move_announcement` checks only the property. Add an Orca or AT-SPI check to the build.
+  - [pre-existing] faithfulness N-1: T-GR-87's source is W-D9-1, but D9 is now excluded (NARROW PICK); cite R4 frame 1, which carries the same hint.
+  - [pre-existing] faithfulness N-2: GR-5.2 does not say the calendar page is neutral in every state (synthesis tension 3).
+  - [pre-existing] faithfulness N-3: T-GR-70 "Open <E>" does not say which refuge when several refuges have an open epoch; consider "Open <W>".
+  - [pre-existing] author M-1: the brief addendum's line cites into the rulings file are off by one to four lines against 28f29cbb0 (:248 is :247; :226 is :222; :196-198 is :197-198; :208-214 is :207-213; :219-221 is :218-221); the spec cites the file's own lines.
+  - [pre-existing] author M-2: D1's aria labels gloss "Epoch I (epoch 1 in mr)" for the second epoch (the off-by-one pass 2 I1 found); the spec's names use `epoch_a11y` and SP-2's gloss. Retire the board's old gloss when the boards are next touched.
+  - [pre-existing] author M-4, follow-up `grid-amount-fit` (GR-26): measure the 14 px amount value, the 12 px unit and the tag lines in 124 px cells at scale 1, 1.5 and 2 (DR R14's build check); its GREEN commit closes this line.
