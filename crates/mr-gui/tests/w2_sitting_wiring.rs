@@ -758,5 +758,8 @@ fn w2_wire_section_renders() {
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Choose the sitting folder…"));
     assert!(has_label(&r.app, "Export the plan and start the sitting"));
-    assert!(!has_label(&r.app, "Read the hand-back"), "before any export");
+    assert!(
+        !has_label(&r.app, "Read the hand-back"),
+        "before any export"
+    );
 }
