@@ -1847,13 +1847,58 @@ component PlateBlock inherits VerticalLayout {
     spacing: 8px;
     for p in CreateBridge.plates: VerticalLayout {
         spacing: 8px;
-        SelectableNotice { text: p.warning; }
-        HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: CreateBridge.plate-check-label;
-                clicked => { CreateBridge.check-plate(p.id); }
+        if p.done: Body { text: p.done-text; }
+        if !p.done: VerticalLayout {
+            spacing: 8px;
+            SelectableNotice { text: p.warning; }
+            HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.plate-check-label;
+                    clicked => { CreateBridge.check-plate(p.id); }
+                }
             }
+            // Nothing is judged while typing: "Check", or Enter, runs the one check.
+            HorizontalLayout {
+                spacing: 12px;
+                code-field := GuardedField {
+                    holds-name: true;
+                    label: CreateBridge.plate-code-label;
+                    font-family: Theme.mono;
+                    text: p.code-text;
+                    horizontal-stretch: 1;
+                    accepted => { CreateBridge.check-code(p.id, self.text); }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    IceButton {
+                        label: CreateBridge.plate-field-check-label;
+                        clicked => { CreateBridge.check-code(p.id, code-field.text); }
+                    }
+                }
+            }
+            if p.code-result != "": SelectableNotice { text: p.code-result; }
+            Body { text: p.holder-prompt; }
+            Muted { text: p.holder-hint; }
+            HorizontalLayout {
+                spacing: 12px;
+                holder-field := GuardedField {
+                    holds-name: true;
+                    label: CreateBridge.plate-holder-label;
+                    font-family: Theme.body;
+                    text: p.holder-text;
+                    horizontal-stretch: 1;
+                    accepted => { CreateBridge.check-holder(p.id, self.text); }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    IceButton {
+                        label: CreateBridge.plate-field-check-label;
+                        clicked => { CreateBridge.check-holder(p.id, holder-field.text); }
+                    }
+                }
+            }
+            if p.holder-result != "": SelectableNotice { text: p.holder-result; }
         }
     }
     for l in CreateBridge.plate-start: VerticalLayout {

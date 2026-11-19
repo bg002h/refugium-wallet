@@ -28,8 +28,27 @@ pub(super) const COPY_LABEL: &str = "Copy the command";
 /// "Check this plate" (§W2-10).
 pub(super) const CHECK_LABEL: &str = "Check this plate";
 
+/// "Verify code", "Holder's check" and the "Check" beside each (§W2-10 actions 2 and 3;
+/// Brian 2026-11-18, the labels are placeholders for the wording review).
+pub(super) const CODE_LABEL: &str = "Verify code";
+pub(super) const HOLDER_LABEL: &str = "Holder's check";
+pub(super) const FIELD_CHECK_LABEL: &str = "Check";
+
+/// What one plate's two fields last showed.
+#[derive(Default, Clone)]
+struct PlateUi {
+    code_text: String,
+    code_result: String,
+    holder_text: String,
+    holder_result: String,
+    /// W2-V-02 or W2-V-05 once the plate was checked in this sitting.
+    done: Option<String>,
+}
+
 /// What the sitting section keeps beside the model.
 pub(super) struct SittingUi {
+    /// Per plate id (`root` or a key's letter): the fields' last results.
+    plates: std::collections::BTreeMap<String, PlateUi>,
     picker: Rc<dyn Picker>,
     env: EnvSnapshot,
     /// The lead texts and command shown after Export, and whether the first is a warning.
@@ -50,6 +69,7 @@ impl SittingUi {
         let (launch_tx, launch_rx) = channel();
         let (anchor_tx, anchor_rx) = channel();
         SittingUi {
+            plates: std::collections::BTreeMap::new(),
             picker: Rc::new(SystemPicker),
             env: EnvSnapshot::from_process(),
             start: None,
@@ -130,6 +150,16 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         if let (Some(app), Some(text)) = (w.upgrade(), command) {
             app.global::<RoundBridge>().invoke_copy(text.into());
         }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_check_code(move |id, typed| {
+        field_check(&c, id.as_str(), typed.as_str(), true);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_check_holder(move |id, typed| {
+        field_check(&c, id.as_str(), typed.as_str(), false);
+        redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_check_plate(move |id| {
@@ -251,6 +281,33 @@ fn plate_of(id: &str) -> Option<Plate> {
         ("root", _, _) => Some(Plate::Root),
         (_, Some(l), None) => Some(Plate::Key(l)),
         _ => None,
+    }
+}
+
+/// "Check" beside a field, or Enter in it (§W2-10 actions 2 and 3): the one place a typed
+/// text is judged. `code` is the verify-code field, else the holder's.
+fn field_check(c: &Shared, id: &str, typed: &str, code: bool) {
+    let Some(plate) = plate_of(id) else { return };
+    let mut guard = c.borrow_mut();
+    let ctl = &mut *guard;
+    let reply = if code {
+        ctl.model.type_verify_code(plate, typed)
+    } else {
+        ctl.model.type_holder_word(plate, typed)
+    };
+    let ui = ctl.sit.plates.entry(id.to_owned()).or_default();
+    let result = if reply.accepted {
+        ui.done = Some(reply.text);
+        String::new()
+    } else {
+        reply.text
+    };
+    if code {
+        typed.clone_into(&mut ui.code_text);
+        ui.code_result = result;
+    } else {
+        typed.clone_into(&mut ui.holder_text);
+        ui.holder_result = result;
     }
 }
 
@@ -379,6 +436,52 @@ fn lines(v: Vec<(String, bool)>) -> ModelRc<CrLine> {
     ))
 }
 
+/// The plate rows: each warned plate with its fields, then each plate checked in this
+/// sitting (while the draft still holds its state) with the sentence that checked it.
+fn plate_rows(m: &CreateModel, sit: &SittingUi) -> Vec<CrPlate> {
+    let none = PlateUi::default();
+    let mut rows: Vec<CrPlate> = m
+        .plate_warnings()
+        .into_iter()
+        .map(|w| {
+            let id = plate_id(w.plate);
+            let ui = sit.plates.get(&id).unwrap_or(&none);
+            let prompt = m.holder_prompt(w.plate);
+            CrPlate {
+                id: id.into(),
+                warning: w.text.into(),
+                done: false,
+                done_text: "".into(),
+                holder_prompt: prompt.as_ref().map_or("", |p| p.text.as_str()).into(),
+                holder_hint: prompt.as_ref().map_or("", |p| p.hint).into(),
+                code_text: ui.code_text.as_str().into(),
+                code_result: ui.code_result.as_str().into(),
+                holder_text: ui.holder_text.as_str().into(),
+                holder_result: ui.holder_result.as_str().into(),
+            }
+        })
+        .collect();
+    let states = m.plate_states();
+    for (id, ui) in &sit.plates {
+        let (Some(done), Some(plate)) = (&ui.done, plate_of(id)) else {
+            continue;
+        };
+        let key = match plate {
+            Plate::Root => "root 1".to_owned(),
+            Plate::Key(l) => format!("key {l}"),
+        };
+        if states.contains_key(&key) && !rows.iter().any(|r| r.id.as_str() == id) {
+            rows.push(CrPlate {
+                id: id.as_str().into(),
+                done: true,
+                done_text: done.as_str().into(),
+                ..CrPlate::default()
+            });
+        }
+    }
+    rows
+}
+
 /// Draw "The sitting" section's state.
 pub(super) fn draw(
     b: &CreateBridge,
@@ -420,16 +523,10 @@ pub(super) fn draw(
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());
     b.set_handback_refusal(sit.refusal.clone().into());
     b.set_plate_check_label(CHECK_LABEL.into());
-    b.set_plates(ModelRc::new(VecModel::from(
-        m.plate_warnings()
-            .into_iter()
-            .map(|w| CrPlate {
-                id: plate_id(w.plate).into(),
-                warning: w.text.into(),
-                ..CrPlate::default()
-            })
-            .collect::<Vec<_>>(),
-    )));
+    b.set_plate_code_label(CODE_LABEL.into());
+    b.set_plate_holder_label(HOLDER_LABEL.into());
+    b.set_plate_field_check_label(FIELD_CHECK_LABEL.into());
+    b.set_plates(ModelRc::new(VecModel::from(plate_rows(m, sit))));
     let (cstart, ccommand) = match &sit.check {
         Some((t, warn)) => (
             t.lines

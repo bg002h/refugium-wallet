@@ -374,6 +374,8 @@ export component GuardedField inherits VerticalLayout {
     // After every edit, with the text the field then holds (empty after a
     // refusal).
     callback edited(string);
+    // Enter in the field.
+    callback accepted();
     forward-focus: input;
     spacing: 6px;
     Text {
@@ -417,6 +419,7 @@ export component GuardedField inherits VerticalLayout {
                     PanelFocus.serial += 1;
                 }
             }
+            accepted => { root.accepted(); }
             edited => {
                 // Rust decides what the field holds after this edit.
                 let r = RoundBridge.guard(self.text, root.multi-line ? 2 : root.holds-name ? 1 : 0);
