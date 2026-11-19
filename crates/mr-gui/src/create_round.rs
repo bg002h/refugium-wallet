@@ -1742,7 +1742,7 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
         .build_seeds()
         .into_iter()
         .map(|s| {
-            let brought: Option<create::BroughtLetter> = None;
+            let brought = model.brought_letter(s);
             CrSeedBlock {
                 title: model.seed_title(s).into(),
                 choices: ModelRc::new(VecModel::from(
@@ -1784,7 +1784,7 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                 )),
                 warning: model.seed_warning(s).unwrap_or_default().into(),
                 show_pills: model.seed_pills_shown(s),
-                letter_line: model.seed_letter_line(s).unwrap_or_default().into(),
+                letter_line: model.seed_letter_text(s).unwrap_or_default().into(),
                 show_brought: brought.is_some(),
                 brought_label: brought.as_ref().map_or("", |q| q.label).into(),
                 brought_hint: brought.as_ref().map_or("", |q| q.hint).into(),
@@ -1816,7 +1816,7 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                     .and_then(|q| q.record_warning.clone())
                     .unwrap_or_default()
                     .into(),
-                letter_notice: SharedString::new(),
+                letter_notice: model.seed_letter_notice(s).unwrap_or_default().into(),
             }
         })
         .collect()
