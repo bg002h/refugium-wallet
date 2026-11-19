@@ -61,3 +61,25 @@ cell names mr-gui.
 | w2_spend_or_watch | §W2-13 | B | after W2-C-05 | W2-W-01; "Spend from this computer" disabled with W2-W-02; "Watch only" shows W2-W-03 with five radios, `BIP 86: <address>` … `BIP 44: <address>` and W2-W-06; choosing `BIP 84`: W2-W-04 `Watching the phone wallet: its first address matches BIP 84.`, draft `hot.use = "watch"`, `hot.account = 84`; W2-W-06: W2-W-05 |
 | w2_draft_schema2 | §W2-15 | A | save after w2_handback_reads; load; load a schema-1 draft with typed records and a seed on letter A | the file's draft has `"schema": 2` and `sitting` with `plan` and `handback` equal to the bytes read and `exported_to` the folder; reload restores the hand-back and key fields; the schema-1 draft loads with every seed W2-S-00, its letters (A included) and key fields as saved, and saves as 2 |
 | w2_texts_unique | §W2-17 | A | the texts module | every W2 text id once; each text equals §W2-17's cell |
+
+## Wiring rows (phase A, not spec rows)
+
+These rows run in `crates/mr-gui/tests/w2_sitting_wiring.rs` (the Slint testing backend over the real
+`CreateModel`, a stub picker, stub terminal and `mr-sitting`). They check that what the spec rows above
+decide reaches the screen; they add no rule.
+
+| Row | Covers |
+|---|---|
+| w2_wire_section_shown, w2_wire_section_renders | §W2-6: the sitting section and its buttons at step 4 |
+| w2_wire_folder_picker, w2_wire_export_picker_cancel | §W2-6: the folder picker (last folder; cancel exports nothing) |
+| w2_wire_export_not_linux, w2_wire_export_spawns, w2_wire_export_refused | §W2-5, §W2-6: Export, the start text, the spawn, the refusals |
+| w2_wire_handback_reads, w2_wire_handback_missing, w2_wire_handback_other_file | §W2-7: the hand-back read, its refusals, the other-file picker |
+| w2_wire_brought_question, w2_wire_brought_letter_read | §W2-2 item 4: the brought seed's letter question |
+| w2_wire_plates_warn, w2_wire_plate_check_not_linux, w2_wire_plate_check_spawns | §W2-10 action 1: W2-V-01 and "Check this plate" |
+| w2_wire_plate_fields, w2_wire_plate_nothing_while_typing, w2_wire_plate_code_check, w2_wire_plate_holder_check, w2_wire_plate_enter_is_check, w2_wire_plate_check_button | §W2-10 actions 2 and 3 (Brian 2026-11-18): "Check" beside each field, Enter the same, the result under the field, W2-V-04 above the holder's field, nothing judged while typing |
+| w2_wire_label_offer, w2_wire_label_changed_card | §W2-11: W2-L-01 and its action, T24's warning, the second run, W2-L-03, W2-L-02 |
+
+Not driven by a row (listed, not hidden): W2-HB-06 and W2-X-05 on the screen, the anchor call after a
+read, the warning roles of W2-HB-W1 and W2-HB-07, plate warnings' placement at steps 5 and 6, and
+Receive's W2-V-07 (wired in `balance_round.rs` through `SaveSession::receive_warnings`; the model rule is
+row `w2_receive_warns`; a Restore-to-Receive walk over a saved minted item is not in the harness).

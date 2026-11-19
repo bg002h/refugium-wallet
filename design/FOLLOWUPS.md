@@ -6981,7 +6981,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-15-trace-file
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A10: the TRACE file is complete (every spec row, the wiring rows listed))
 - Owning phase: W2 build (phase A)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 15; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: `design/TRACE_w2_mr_gui_sitting.md` with §W2-21's rows (the build's index of its rows). Closed by its GREEN commit.
@@ -7373,7 +7373,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-repin-mr-master
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN A10: mr-codec pinned to mr master f2ec1a65 (the merge of mr#193), Cargo.toml comments fixed, codec-check green)
 - Owning phase: W2 phase A (before A10's PR merges)
 - Source: Brian's go 2026-11-18 (speed-up ruling 2); coordinator agent-reports/recon-w2-stack-on-w1.md
 - Owed: repin mr-codec from mr rev 1131b2792 (build/w1-sitting, mr#193 unmerged) to mr#193's merge commit on mr master (40-hex rev), fix the two Cargo.toml comments (the pin comment and the miniscript patch comment), rerun `scripts/codec-check.sh`, `plan-w2-gate.sh`, the suites and G-13.
