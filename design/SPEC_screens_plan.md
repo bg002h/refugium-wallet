@@ -318,7 +318,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-AC-30 | step 2 output mark | (<W>) | pass 1 W-D6-2 |
 | T-AC-31 | after a save | Back to <E> | pass 1 W-D6-4 |
 | T-AC-32 | step 2 before a save | Back to What changes | pass 1 board D6 |
-| T-AC-33 | step 1, under the buttons, the chain moved | The chain moved since you opened this screen. Check what changes and confirm again. | architect r1 I-3 |
+| T-AC-33 | step 1, under the buttons, the chain moved; or, when Continue finds the action off, on wallet (k, e) in place of that button's off reason (ruling R3, Brian 2026-11-19) | The chain moved since you opened this screen. Check what changes and confirm again. | architect r1 I-3 |
 | T-AC-34 | Refresh off, no lock | <R> has no wait to start again. | architect lock-kind sweep C7, from T-AC-05 |
 | T-AC-35 | open block body, calendar date | <E> opened to your heirs on <DATE>. A refresh keeps the coins in <E>: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms. | STOP-R3-B, from T-AC-18 |
 | T-AC-36 | inside-lead heading, calendar date | <E> opens to your heirs on <DATE>, before this new wait ends | STOP-R3-B, from T-AC-26 |

@@ -199,7 +199,7 @@
 174	SP-11	Continue runs one Build job (the built job, UI §12.3 order) with these	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
 174	SP-11	The hand-out runs only at Continue, so a cancelled step 1 hands out nothing.	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
 174	SP-11	A refusal or error leaves step 1 with that state's text under the buttons, its	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
-174	SP-11	Continue's Build job first reads the tip and calls d(k) and o(k) again with it	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
+174	SP-11	Continue's Build job first reads the tip and calls d(k) and o(k) again with it	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1,scpp_continue_action_off_to_wallet
 176	SP-11	**Step 2, "Save for signing".** The built Review lines (outputs, fee, inputs,	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
 176	SP-11	After a save: the built "Saved to <path>.", under it T-PN-07 when the note was	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
 176	SP-11	Before a save the button T-AC-32 returns to step 1 with its fields and	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
@@ -357,7 +357,7 @@
 318	SP-14	| T-AC-30 |	scpp_action_step2_review
 319	SP-14	| T-AC-31 |	scpp_action_save_lines
 320	SP-14	| T-AC-32 |	scpp_action_save_lines
-321	SP-14	| T-AC-33 |	scp_continue_rereads_kind
+321	SP-14	| T-AC-33 |	scp_continue_rereads_kind,scpp_continue_action_off_to_wallet
 322	SP-14	| T-AC-34 |	scpp_actions_table
 323	SP-14	| T-AC-35 |	scpp_ack_texts_calendar
 324	SP-14	| T-AC-36 |	scpp_ack_texts_calendar

@@ -84,11 +84,11 @@ No step below is built behind one without the ruling. Each is also in the report
 
 | id | point | step that waits | recommendation |
 |---|---|---|---|
-| R1 | the stub cell's label (SP-14 has no text for a cell; the grid replaces it) | A4 | `<W>` of SP-2, as a dev-only stand-in the grid plan deletes |
-| R2 | `<DAYS TO DATE>` when H equals `blocks` (FOLLOWUPS `screens-plan-r1-m4-days-to-date-zero`: `blocks_wait_text` is defined for 1 or more) | B3a (T-WS-06, T-WS-29, row `scpp_days_to_date`) | an epoch whose deadline is at or below the tip is never "inside the lead" (mr says "reached: already past"), so H minus `blocks` is 1 or more there; the build asserts it and STOPs on a counterexample |
-| R3 | Continue finds the action now off (d moved to none or refused between step 1 and Continue; entry `screens-plan-r2-m7-continue-action-off-screen`): which screen shows | E2 | leave step 1, show wallet (k, e) with the action off and T-AC-33's text beside it |
-| R4 | the four `lock-kind-*` rows say "on signet coins"; an agent has no signet node | G1 | regtest rows (Core 31.1, any height reachable), the signet walk left to Brian's holder walk |
-| R5 | every `screens-plan-*` FOLLOWUPS entry is `deferred-minor` while the brief's owed-to-build list names them | the FOLLOWUPS table | read as deferred minors: listed, assigned a natural step in the table, not planned |
+| R1 | the stub cell's label (SP-14 has no text for a cell; the grid replaces it) | A4 | RULED (architect 2026-11-19): `<W>` of SP-2, a dev-only stand-in the grid plan deletes; no new text id; rows reach a cell through the open-wallet entry, never by its label |
+| R2 | `<DAYS TO DATE>` when H equals `blocks` (FOLLOWUPS `screens-plan-r1-m4-days-to-date-zero`: `blocks_wait_text` is defined for 1 or more) | B3a (T-WS-06, T-WS-29, row `scpp_days_to_date`) | RULED (Brian 2026-11-19, the architect's option (a)): mr changes so a height deadline equal to the tip is reached and past (`v <= now` for heights; time locks keep `v < now`); with that mr at the pin, H minus `blocks` is 1 or more inside the lead and no call passes `wait_text` less than 1; until the pin carries it, the equal case of B3a (and of D3's T-SD-12 and E1's T-AC-27 and T-AC-28) is not built or tested; the spec is unchanged |
+| R3 | Continue finds the action now off (d moved to none or refused between step 1 and Continue; entry `screens-plan-r2-m7-continue-action-off-screen`): which screen shows | E2 | RULED (Brian 2026-11-19): leave step 1, show wallet (k, e) with the action off and T-AC-33's text in place of that button's own off reason (T-SD-10 or T-WS-19); row `scpp_continue_action_off_to_wallet` |
+| R4 | the four `lock-kind-*` rows say "on signet coins"; an agent has no signet node | G1 | RULED (architect 2026-11-19): regtest rows on Core 31.1; signet cannot reach the rows' heights (signet tip 331,615 on 2026-11-19, after(1260000), a 65,535-block wait); each GREEN commit's FOLLOWUPS close names regtest and this ruling |
+| R5 | every `screens-plan-*` FOLLOWUPS entry is `deferred-minor` while the brief's owed-to-build list names them | the FOLLOWUPS table | RULED (architect 2026-11-19): deferred minors are listed, not planned; `screens-plan-r2-m7-continue-action-off-screen` is closed by GREEN E2 (ruling R3) and `screens-plan-r1-m4-days-to-date-zero` by the B3a commit made once the pin carries the mr fix of ruling R2, Brian 2026-11-19 |
 
 ## Steps
 
@@ -220,7 +220,7 @@ FILTER A3 mr-gui screens_plan_behaviour 2 scp_unbuilt_target_page scpp_finding_y
 subtitle "<GLOSS e> · Main wallet" with no kind part (the kind is B3a), and marks Dashboard in the rail. The wallet's
 "Send" opens the built Send screen with a fourth crumb part T-SD-01 (its body is D); "Back" (the built Back and
 Cancel as one) and Esc return to wallet (k, e). Esc rules of SP-5. `Route::Wallet` and `Route::Action` are new
-(SP-18 item 11); `Route::RoundReceive` goes in C2. Waits on ruling R1 for the stub cell's label. Erratum E1.
+(SP-18 item 11); `Route::RoundReceive` goes in C2. The stub cell's label is `<W>` (ruling R1). Erratum E1.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -276,7 +276,7 @@ FILTER B2 refugium-view screens_plan 7 scp_deposit_epoch_at_lead_180 scp_epoch_k
 
 **B3a: the wallet screen's content.** Header kind part and plain line (SP-8 item 1; E1 text done in A4), notes by kind
 (item 2), the saved-PSBT slot left empty (F), the wait or date card (item 4), the deposits (item 5). Display only.
-Waits on R2.
+Its H-equal-to-`blocks` case waits on the mr fix of ruling R2, Brian 2026-11-19 (a height deadline equal to the tip is past) and the pin that carries it, as do D3's T-SD-12 and E1's T-AC-27 and T-AC-28 in that case; no step asserts H above `blocks`.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -447,7 +447,7 @@ to 4 on the target wallet, `epoch` the target's, slot 0, shape k, `change` false
 confirmed output of (k, e) as inputs and one output of their sum, `subtractFeeFromOutputs` [0], no change address and
 no `getaddressinfo`; first the tip and d, o again; a changed kind or target stops before any hand-out, redraws step 1
 with the acknowledgement cleared and shows T-AC-33; a refusal leaves step 1 with its text and fields. Erratum E8 in E3.
-Waits on R3 for the "action now off" case.
+When Continue's reads leave the action off (d moved to none or refused since step 1), Build stops before any hand-out, leaves step 1 and shows wallet (k, e) drawn for the new read, the action's button off and T-AC-33's text in place of that button's own off reason (T-SD-10 or T-WS-19) (ruling R3, Brian 2026-11-19).
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -457,8 +457,9 @@ Waits on R3 for the "action now off" case.
 | scp_r14_names_pressed_button | E2 | TRACE | button name "Refresh" | one name per job kind |
 | scpp_continue_target_hand_out | E2 | Move forward from (0, 0) with d = 2 sends its hand-out for epoch 2, from (0, 2) for epoch 3; a refresh sends its own epoch; every request has slot 0, shape k (Some(1) for refuge 1), change false, min_lead 180 | stub sends nothing | epoch e + 1 for e below d |
 | scpp_continue_refusal_keeps_step1 | E2 | an mr refusal or error leaves step 1 with that state's text under the buttons, its fields and the acknowledgement kept | step 1 is cleared | clearing the acknowledgement on a refusal |
+| scpp_continue_action_off_to_wallet | E2 | Move forward from (0, 1) with d = 2 at step 1 and d none at Continue's calls, and a refresh of (0, 1) with d refused at Continue's calls: no AddressRequest is sent, wallet (0, 1) shows for the new read, the action's button is off and T-AC-33's text shows in place of its off reason (no T-SD-10, no T-WS-19 there) | Build hands out to step 1's target | staying on step 1; the button left on; the off reason shown with or instead of T-AC-33 |
 
-FILTER E2 refugium-view screens_plan 6 scp_refresh_accept_deadline_only_when_acknowledged scp_continue_rereads_kind scp_action_psbt_call scp_r14_names_pressed_button scpp_continue_target_hand_out scpp_continue_refusal_keeps_step1
+FILTER E2 refugium-view screens_plan 7 scp_refresh_accept_deadline_only_when_acknowledged scp_continue_rereads_kind scp_action_psbt_call scp_r14_names_pressed_button scpp_continue_target_hand_out scpp_continue_refusal_keeps_step1 scpp_continue_action_off_to_wallet
 
 **E3: step 2 ("Save for signing") and the way back.** The built Review lines with the one output marked T-AC-30, mr's
 panel with every line the hand-out printed (M-03, M-04 for an open epoch, M-06 inside the lead, M-08 for the deposit
@@ -502,7 +503,7 @@ FILTER F2 mr-gui screens_plan_behaviour 1 scp_saved_note_not_on_plates
 ### Phase G: the owed regtest rows and the whole walk
 
 **G1.** The four `lock-kind-*` lines are checked on a real node: regtest (R4), Core 31.1, `scripts/regtest.sh`'s
-`EXPECT_310100` raised by the new rows (Core 26.0's `EXPECT_260000` unchanged: the new rows run on 31.1 only). Each
+`EXPECT_310100` raised by 4 and its Core 31.1 `FILTER` widened to `(test(/^regtest_/) | test(/^scpp_regtest_/)) - test(=regtest_core26_checks_pass)`, since the rows' names begin `scpp_` (Core 26.0's `EXPECT_260000` and `FILTER` unchanged: the new rows run on 31.1 only). Each
 RED plants the off-by-one the lock-kind report names (the opening at h + N minus 1) and fails at `testmempoolaccept`
 of the heir spend at the named height; GREEN is the shipped computation. Then `scpp_walk_start_to_finish`: Restore,
 Open your Refugium, dashboard, stub cell, wallet, Receive here, Send, Back, Refresh, with the scripted core, one test.
@@ -543,12 +544,14 @@ FILTER G1 mr-gui screens_plan_behaviour 1 scpp_walk_start_to_finish
 | lock-kind-refresh-recompute | GREEN G1 (`scpp_regtest_refresh_recompute`) |
 | lock-kind-height-floor | GREEN G1 (`scpp_regtest_height_floor`) |
 | lock-kind-unordered | GREEN G1 (`scpp_regtest_unordered`) |
+| screens-plan-r2-m7-continue-action-off-screen | GREEN E2 (`scpp_continue_action_off_to_wallet`, ruling R3) |
+| screens-plan-r1-m4-days-to-date-zero | the B3a commit made once the pin carries the mr fix of ruling R2, Brian 2026-11-19 |
 | screens-save-note-kind (SP-22) | GREEN F1 |
 
 **Deferred minors, owned by the screens-plan build (listed, with the step each most naturally meets; not planned,
 ruling R5):** `screens-plan-m1-no-deadline-change-epoch` (D2), `screens-plan-m2-time-axis-height-texts` (B1, the
 totality row), `screens-plan-r1-m1-current-lead-claim` (spec wording), `screens-plan-r1-m2-picker-refused-row-text` (C1),
-`screens-plan-r1-m3-recheck-receive-after-rollover` (C2), `screens-plan-r1-m4-days-to-date-zero` (B1, ruling R2),
+`screens-plan-r1-m3-recheck-receive-after-rollover` (C2), `screens-plan-r1-m4-days-to-date-zero` (planned: the table above),
 `screens-plan-r1-m5-note-amount` (F2), `screens-plan-r1-m6-target-exists-test` (B3b), `screens-plan-r1-m7-refresh-target-reuses-shown-address` (E2),
 `screens-plan-r1-m8-kind-0x000b-collision` (F1), `screens-plan-r1-m9-ui-spec-refresh-errata` (A1),
 `screens-plan-r1-m10-text-pin-rows` (D1, B3a: the on-screen rows), `screens-plan-r1-m11-refuge-1-rows` (C2, D2 legs),
@@ -558,7 +561,7 @@ totality row), `screens-plan-r1-m1-current-lead-claim` (spec wording), `screens-
 `screens-plan-r1-n4-fake-answer-shape` (closed), `screens-plan-r2-m1-d-some-o-refused-cell` (B2),
 `screens-plan-r2-m2-mixed-label-distinct-waits` (B1), `screens-plan-r2-m3-one-block-label-singular` (B1),
 `screens-plan-r2-m4-picker-refused-row-no-reason` (C1), `screens-plan-r2-m5-stale-d-vocabulary` (spec wording),
-`screens-plan-r2-m6-order-cells-first-that-applies` (B3b), `screens-plan-r2-m7-continue-action-off-screen` (E2, ruling R3),
+`screens-plan-r2-m6-order-cells-first-that-applies` (B3b), `screens-plan-r2-m7-continue-action-off-screen` (planned: the table above),
 `screens-plan-r2-n1-w3e-forms-row-name` (P1), `screens-plan-r2-n2-until-next-recheck-read` (B2). From the lock-kind sweep (also deferred minors): `lock-kind-relative-due-off-by-one` and `lock-kind-blocks-due-boundary` (a block wait is due at tip h + N - 1, BIP 68; B1's `scpp_coin_open_height` and G1's `scpp_regtest_coin_opening`, whose RED is the h + N - 1 test, settle it; if the real node says the spend is allowed one block earlier than the text, the text is the build's defect), `lock-kind-date-reached-two-dates` (B3a; Build-my-own only, the texts name both dates). A case one of them
 leaves open that the build reaches is a STOP for the coordinator, not a choice.
 
