@@ -2965,6 +2965,7 @@ dependencies = [
  "refugium-view",
  "rfd",
  "serde_json",
+ "sha2",
  "skrifa",
  "slint",
  "slint-build",

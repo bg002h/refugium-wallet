@@ -468,3 +468,207 @@ fn w2_wire_handback_other_file() {
         [(W2_HB_05.to_owned(), false)]
     );
 }
+
+// ---- the letter question (§W2-2 item 4, A9a) and a brought seed's read letter (§W2-7) ------
+
+use refugium_view::create::menu::seeds::{Make, SeedKind};
+
+fn blocks(app: &AppWindow) -> Vec<mr_gui::ui::CrSeedBlock> {
+    app.global::<CreateBridge>()
+        .get_seed_blocks()
+        .iter()
+        .collect()
+}
+
+const W2_S_06: &str = "Letter: read from the seed in the sitting.";
+const W2_S_08: &str = "Which block holds this seed's first word?";
+
+fn with_carol_brought(platform: Platform) -> Rig {
+    let r = rig_with_example(platform);
+    r.create.with_model(&r.app, |m| {
+        let carol = m.build_seeds()[2];
+        assert_eq!(carol.kind, SeedKind::Heir);
+        assert!(m.set_seed_make(carol, Make::Existing));
+    });
+    r
+}
+
+#[test]
+fn w2_wire_brought_question() {
+    let r = with_carol_brought(Platform::Other);
+    let bs = blocks(&r.app);
+    let (bob, carol) = (&bs[1], &bs[2]);
+    assert!(!bob.show_brought, "a drawn seed has no question");
+    assert!(carol.show_brought);
+    assert_eq!(carol.brought_label, W2_S_08);
+    assert!(
+        carol
+            .brought_hint
+            .starts_with("The BIP-39 word list is in alphabetical order")
+    );
+    assert!(!carol.show_pills, "no pills on a brought seed");
+    assert_eq!(carol.letter_line, W2_S_06);
+    let labels: Vec<String> = carol.brought.iter().map(|c| c.label.to_string()).collect();
+    assert_eq!(labels.len(), 17);
+    assert_eq!(labels[0], "Not known yet");
+    assert!(labels[1].starts_with("A: abandon to "), "{}", labels[1]);
+    assert!(labels[16].starts_with("P: "), "{}", labels[16]);
+    assert!(
+        carol.brought.row_data(0).unwrap().chosen,
+        "Not known yet is the default"
+    );
+    assert!(
+        carol
+            .brought_warning
+            .starts_with("Not known yet: if this seed's first word is in block B")
+    );
+    let b = r.app.global::<CreateBridge>();
+    // Answer K (Carol's block is the third).
+    b.invoke_set_brought_letter(3, "K".into());
+    let carol = &blocks(&r.app)[2];
+    let chosen: Vec<String> = carol
+        .brought
+        .iter()
+        .filter(|c| c.chosen)
+        .map(|c| c.letter.to_string())
+        .collect();
+    assert_eq!(chosen, ["K"]);
+    assert_eq!(carol.brought_warning, "");
+    // Answer C: Bob's letter moves to D and his block says so (W2-S-14, a hint).
+    b.invoke_set_brought_letter(3, "C".into());
+    let bs = blocks(&r.app);
+    assert_eq!(
+        bs[1].letter_notice,
+        "Letter moved from C to D: C is Carol's seed's letter, from its first word."
+    );
+    // Not known yet again.
+    b.invoke_set_brought_letter(3, "".into());
+    let carol = &blocks(&r.app)[2];
+    assert!(carol.brought.row_data(0).unwrap().chosen);
+}
+
+fn sha_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A hand-back answering `plan_bytes`: the fixture's records by seat, a brought key given
+/// the letter `brought` (by person).
+fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)]) -> String {
+    use mr_codec::sitting::{handback, plan};
+    let p = plan::parse(plan_bytes).unwrap();
+    let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let rec = |seat: u32| {
+        fx.keys
+            .iter()
+            .flat_map(|k| k.records.iter())
+            .find(|r| r.seat == seat)
+            .unwrap()
+            .clone()
+    };
+    let keys: Vec<handback::Key> = p
+        .keys
+        .iter()
+        .map(|k| {
+            let letter = k
+                .letter
+                .or_else(|| {
+                    brought
+                        .iter()
+                        .find(|(who, _)| *who == k.person)
+                        .map(|(_, l)| *l)
+                })
+                .unwrap();
+            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            handback::Key {
+                letter,
+                person: k.person.clone(),
+                role: k.role.clone(),
+                fingerprint: records[0].fingerprint.clone(),
+                records,
+                verified: true,
+            }
+        })
+        .collect();
+    let roots = p
+        .roots
+        .iter()
+        .map(|r| handback::Root {
+            number: r.number,
+            letters: r.letters.clone(),
+            children: r
+                .letters
+                .iter()
+                .map(|l| handback::Child {
+                    letter: *l,
+                    index: 274_000 + u32::from(*l),
+                    fingerprint: keys
+                        .iter()
+                        .find(|k| k.letter == *l)
+                        .unwrap()
+                        .fingerprint
+                        .clone(),
+                })
+                .collect(),
+            verified: true,
+        })
+        .collect();
+    let h = handback::HandBack {
+        network: "signet".to_owned(),
+        plan_id: p.plan_id.clone(),
+        plan_sha256: sha_hex(plan_bytes),
+        made_by_version: "0.1.0".to_owned(),
+        made_by_commit: "00000000".to_owned(),
+        networked: false,
+        roots,
+        keys,
+        hot: None,
+    };
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+#[test]
+fn w2_wire_brought_letter_read() {
+    let r = with_carol_brought(Platform::Other);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_exported());
+    let plan = std::fs::read_dir(&d.0)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("refugium-plan-")
+        })
+        .unwrap();
+    let id = plan
+        .file_stem()
+        .unwrap()
+        .to_string_lossy()
+        .replace("refugium-plan-", "");
+    let bytes = std::fs::read(&plan).unwrap();
+    std::fs::write(
+        d.0.join(format!("refugium-handback-{id}.txt")),
+        handback_for(&bytes, &[("heir1", 'K')]),
+    )
+    .unwrap();
+    b.invoke_read_handback();
+    settle(&r.app);
+    assert_eq!(b.get_handback_refusal(), "");
+    let carol = &blocks(&r.app)[2];
+    assert_eq!(
+        carol.letter_line,
+        "Letter: K, read from the seed in the sitting."
+    );
+    assert!(
+        !carol.show_brought,
+        "while the read letter shows the question is hidden"
+    );
+}
