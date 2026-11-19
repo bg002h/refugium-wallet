@@ -300,6 +300,9 @@ impl CreateModel {
             bmo_first_words: _,
             // W2-15: each seed's make is written in `sitting` (`sitting_value`).
             makes: _,
+            // W2-15 `known`: not written yet (its JSON shape is an open question).
+            brought_known: _,
+            letter_moved: _,
             sitting: _,
         } = self;
         let v = json!({

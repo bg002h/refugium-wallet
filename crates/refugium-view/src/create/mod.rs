@@ -664,6 +664,10 @@ pub struct CreateModel {
     letters: menu::seeds::Letters,
     /// How each seed is made (W2-2 item 2).
     makes: menu::seeds::Makes,
+    /// The brought seeds whose letter is the holder's answer (W2-2 item 4).
+    brought_known: Vec<menu::seeds::SeedId>,
+    /// The last letter move an answer made: (moved seed, from, to, brought seed).
+    letter_moved: Option<(menu::seeds::SeedId, char, char, menu::seeds::SeedId)>,
     /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
     refusal_tip: Option<Tip>,
     /// The open person picker (S4-5).
@@ -794,6 +798,8 @@ impl CreateModel {
                 .map_or(0, |d| d.as_secs()),
             letters: menu::seeds::Letters::default(),
             makes: menu::seeds::Makes::default(),
+            brought_known: Vec::new(),
+            letter_moved: None,
             refusal_tip: None,
             picker: None,
             editor: None,
@@ -1952,6 +1958,7 @@ impl CreateModel {
         }
         let changed = self.letters.set(s, l);
         if changed {
+            self.letter_moved = None;
             self.changed(false);
         }
         changed
@@ -2029,6 +2036,8 @@ impl CreateModel {
         }
         let changed = self.makes.set(s, m);
         if changed {
+            self.brought_known.retain(|x| *x != s);
+            self.letter_moved = None;
             // W2-8: a sitting seed's seats hold no typed record (the hand-back fills
             // them); emptied with no "paste again" text, as the field is read-only.
             if m.is_sitting() {
@@ -2076,20 +2085,153 @@ impl CreateModel {
 
     /// A brought seed's letter question (W2-2 item 4); `None` for any other seed.
     pub fn brought_letter(&self, s: menu::seeds::SeedId) -> Option<BroughtLetter> {
-        let _ = s;
-        None
+        use menu::seeds::Make;
+        if self.makes.get(s) != Some(Make::Existing) || self.letter_read(s) {
+            return None;
+        }
+        let known = self.brought_known.contains(&s);
+        let cur = self.letters.get(s);
+        let mut choices = vec![BroughtChoice {
+            letter: None,
+            label: W2_S_09.to_owned(),
+            chosen: !known,
+            refusal: None,
+        }];
+        for (i, l) in menu::seeds::LETTERS.into_iter().enumerate() {
+            let (first, last) = mr_codec::seeds::block_bounds(i as u8);
+            choices.push(BroughtChoice {
+                letter: Some(l),
+                label: w2_s_10(l, first, last),
+                chosen: known && cur == Some(l),
+                refusal: self.brought_refusal(s, l),
+            });
+        }
+        let (mut warning, mut record_warning) = (None, None);
+        if !known {
+            let join = |v: Vec<String>| -> String {
+                match v.len() {
+                    0 => String::new(),
+                    1 => v[0].clone(),
+                    n => format!("{} or {}", v[..n - 1].join(", "), v[n - 1]),
+                }
+            };
+            let mut lettered: Vec<(char, String)> = Vec::new();
+            let mut unknown: Vec<String> = Vec::new();
+            let mut records: Vec<(char, String)> = Vec::new();
+            for o in self.build_seeds() {
+                if o == s {
+                    continue;
+                }
+                let (Some(m), Some(l)) = (self.makes.get(o), self.letters.get(o)) else {
+                    continue;
+                };
+                let t = self.seed_title(o);
+                match m {
+                    Make::Record => records.push((l, t)),
+                    Make::Existing if !self.brought_known.contains(&o) => unknown.push(t),
+                    _ => lettered.push((l, t)),
+                }
+            }
+            lettered.sort();
+            records.sort();
+            let mut items: Vec<String> =
+                lettered.iter().map(|(l, t)| format!("{l} ({t})")).collect();
+            if !items.is_empty() {
+                items[0] = format!("block {}", items[0]);
+            }
+            items.extend(
+                unknown
+                    .iter()
+                    .map(|t| format!("the block of {t}'s first word")),
+            );
+            if !items.is_empty() {
+                warning = Some(w2_s_12(&join(items)));
+            }
+            let mut r: Vec<String> = records.iter().map(|(l, t)| format!("{l} ({t})")).collect();
+            if !r.is_empty() {
+                r[0] = format!("block {}", r[0]);
+                record_warning = Some(w2_s_13(&join(r)));
+            }
+        }
+        Some(BroughtLetter {
+            label: W2_S_08,
+            hint: W2_S_11,
+            choices,
+            warning,
+            record_warning,
+        })
+    }
+
+    fn brought_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
+        use menu::seeds::Make;
+        let o = self.letters.other_with(s, l)?;
+        match self.makes.get(o) {
+            Some(Make::Existing) if self.brought_known.contains(&o) => {
+                Some(w2_s_15(l, &self.seed_title(o)))
+            }
+            Some(Make::Record) => Some(w2_s_16(l, &self.seed_title(o))),
+            _ => None,
+        }
     }
 
     /// Answer a brought seed's letter question (`None`: not known yet); whether it changed.
     pub fn set_brought_letter(&mut self, s: menu::seeds::SeedId, l: Option<char>) -> bool {
-        let _ = (s, l);
-        false
+        use menu::seeds::Make;
+        if self.makes.get(s) != Some(Make::Existing) {
+            return false;
+        }
+        let Some(l) = l else {
+            let had = self.brought_known.contains(&s);
+            self.brought_known.retain(|x| *x != s);
+            if had {
+                self.letter_moved = None;
+                self.changed(false);
+            }
+            return had;
+        };
+        if self.brought_known.contains(&s) && self.letters.get(s) == Some(l) {
+            return false;
+        }
+        if !menu::seeds::LETTERS.contains(&l) || self.brought_refusal(s, l).is_some() {
+            return false;
+        }
+        self.letter_moved = None;
+        let other = self.letters.other_with(s, l);
+        if let Some(o) = other {
+            self.letters.held.retain(|(h, _)| *h != o);
+        }
+        if let Some((_, x)) = self.letters.held.iter_mut().find(|(h, _)| *h == s) {
+            *x = l;
+        }
+        if !self.brought_known.contains(&s) {
+            self.brought_known.push(s);
+        }
+        self.changed(false);
+        if let Some(o) = other
+            && matches!(self.makes.get(o), Some(Make::Draws | Make::Grown))
+            && let Some(to) = self.letters.get(o)
+        {
+            self.letter_moved = Some((o, l, to, s));
+        }
+        true
     }
 
     /// W2-S-14 under a seed whose letter an answer moved.
     pub fn seed_letter_notice(&self, s: menu::seeds::SeedId) -> Option<String> {
-        let _ = s;
-        None
+        let (o, from, to, b) = self.letter_moved?;
+        (o == s).then(|| w2_s_14(from, to, &self.seed_title(b)))
+    }
+
+    /// Whether a kept hand-back, current or stale (W2-HB-06 shows), gave this seed's letter
+    /// (§W2-7): the question is hidden. A stale hand-back is dropped from `read`, so the
+    /// `stale` flag stands for it until a new export or read.
+    fn letter_read(&self, s: menu::seeds::SeedId) -> bool {
+        self.sitting.stale
+            || self
+                .sitting
+                .read
+                .as_ref()
+                .is_some_and(|r| r.letters.iter().any(|(x, _)| *x == s))
     }
 
     /// The letters of the grown seeds, ascending: root 1's mask (W2-3).

@@ -736,46 +736,40 @@ pub const W2_S_05: &str = "A is a root's letter: a grown seed takes a letter fro
 /// W2-S-06 (hint): a brought seed's letter line.
 pub const W2_S_06: &str = "Letter: read from the seed in the sitting.";
 /// W2-S-08 (field label): a brought seed's letter question.
-pub const W2_S_08: &str = "";
+pub const W2_S_08: &str = "Which block holds this seed's first word?";
 /// W2-S-09 (radio): the brought seed's letter is not known yet.
-pub const W2_S_09: &str = "";
+pub const W2_S_09: &str = "Not known yet";
 /// W2-S-10 (radio): one block of the BIP-39 English list.
 pub fn w2_s_10(l: char, first: &str, last: &str) -> String {
-    let _ = l;
-    let _ = first;
-    let _ = last;
-    String::new()
+    "<L>: <first word> to <last word>"
+        .replace("<L>", &l.to_string())
+        .replace("<first word>", first)
+        .replace("<last word>", last)
 }
 /// W2-S-11 (hint): under the letter question.
-pub const W2_S_11: &str = "";
+pub const W2_S_11: &str = "The BIP-39 word list is in alphabetical order, and each block of 128 words gives one letter: a seed's letter is the block of its first word. Refugium Wallet never asks for the words; the sitting reads the letter from them.";
 /// W2-S-12 (warning): a brought seed not known yet; `list` is `<list>`.
 pub fn w2_s_12(list: &str) -> String {
-    let _ = list;
-    String::new()
+    "Not known yet: if this seed's first word is in <list>, the sitting stops before any draw and this plan is made again with that letter.".replace("<list>", list)
 }
 /// W2-S-13 (warning): a brought seed not known yet, with record seeds; `list` is `<list>`.
 pub fn w2_s_13(list: &str) -> String {
-    let _ = list;
-    String::new()
+    "If it is in <list>, that seed, already made, must be made again after the sitting to fit another letter.".replace("<list>", list)
 }
 /// W2-S-14 (hint): a seed's letter moved for a brought seed's answer.
 pub fn w2_s_14(from: char, to: char, brought: &str) -> String {
-    let _ = from;
-    let _ = to;
-    let _ = brought;
-    String::new()
+    "Letter moved from <L> to <M>: <L> is <brought seed title>'s letter, from its first word."
+        .replace("<L>", &from.to_string())
+        .replace("<M>", &to.to_string())
+        .replace("<brought seed title>", brought)
 }
 /// W2-S-15 (description): a letter another brought seed's answer holds.
 pub fn w2_s_15(l: char, other: &str) -> String {
-    let _ = l;
-    let _ = other;
-    String::new()
+    "<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.".replace("<L>", &l.to_string()).replace("<other seed title>", other)
 }
 /// W2-S-16 (description): a letter a seed made elsewhere holds.
 pub fn w2_s_16(l: char, record: &str) -> String {
-    let _ = l;
-    let _ = record;
-    String::new()
+    "<L> is <record seed title>'s letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block <L>, choose another letter for <record seed title> first, and make that seed again to fit it.".replace("<L>", &l.to_string()).replace("<record seed title>", record)
 }
 /// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
 pub fn w2_r_01(creator_title: &str, letters: &str) -> String {

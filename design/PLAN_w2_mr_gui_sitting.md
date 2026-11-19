@@ -473,6 +473,9 @@ list: STOP and report, never edit the test to pass.
 - A9-2: the label offer shows only when a card is Minted, the hand-back has a root block, `mint_at` is kept and the label is not added; after the add W2-L-03 shows and the offer goes; `mint_at` is written at the first Build my own Mint.
 - A9-3: a mr refusal of the label run (code not 0, no card) returns `Refused(<the panel's failure lines>)`; the spec decides only the changed-card case (W2-L-02).
 - A9-4: on reload a seed's key fields are filled from its saved hand-back with no anchor call (`fill_keys_from_read`); an item saved with the label added runs the label run again in its replay, and if that run does not give the same card the label flag drops and the offer returns.
+- A9a-1 (reference model, architect run): `brought_letter(s) -> Option<BroughtLetter>` (label, hint, 17 `BroughtChoice` {letter, label, chosen, refusal}, `warning` W2-S-12, `record_warning` W2-S-13); `set_brought_letter(s, Option<char>) -> bool` (false: not brought, same answer, or refused; `None` is W2-S-09 and keeps the letter as provisional); `seed_letter_notice(s) -> Option<String>` (W2-S-14, the last move only). A seed brought again after leaving W2-S-03 is not known yet, its letter kept (`w2p_brought_answer_lasts`).
+- A9a-2 (built reading): the question is hidden while the hand-back is kept: `read` holds the seed's letter, or `stale` is set (a stale hand-back is dropped from `read` and W2-HB-06 shows).
+- A9a-3 (OPEN, not built): the JSON shape of the draft's `known` (the architect's reference does not write it); `w2_draft_schema2`'s A9a extension waits on it.
 
 ### Probe (letters class, run for this plan)
 

@@ -917,7 +917,7 @@ fn w2p_brought_moves_onto_a() {
             .unwrap()
             .starts_with("Letter moved from B to A: ")
     );
-    assert_eq!(m.root_mask().contains(&'A'), false);
+    assert!(!m.root_mask().contains(&'A'));
 }
 
 // ---- the pin (phase A, step A2) --------------------------------------------
