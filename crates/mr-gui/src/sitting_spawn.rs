@@ -77,6 +77,7 @@ pub enum Launch {
 }
 
 /// The first executable regular file called `name` in `dirs`, as `execvp` finds it.
+#[cfg(unix)]
 fn find(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     dirs.iter().map(|d| d.join(name)).find(|p| {
@@ -84,7 +85,17 @@ fn find(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     })
 }
 
+/// Not Linux: the model never spawns (`Platform::Other` shows the command), so this only
+/// has to compile; a regular file counts.
+#[cfg(not(unix))]
+fn find(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
+    dirs.iter()
+        .map(|d| d.join(name))
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file()))
+}
+
 /// `exit status <n>` or `signal <n>` (§W2-6).
+#[cfg(unix)]
 fn describe(s: std::process::ExitStatus) -> String {
     use std::os::unix::process::ExitStatusExt;
     match (s.code(), s.signal()) {
@@ -92,6 +103,13 @@ fn describe(s: std::process::ExitStatus) -> String {
         (None, Some(sig)) => format!("signal {sig}"),
         _ => "ended".to_owned(),
     }
+}
+
+/// `exit status <n>` (§W2-6); not Linux: never reached (see `find`).
+#[cfg(not(unix))]
+fn describe(s: std::process::ExitStatus) -> String {
+    s.code()
+        .map_or_else(|| "ended".to_owned(), |c| format!("exit status {c}"))
 }
 
 /// Start the sitting in a terminal (§W2-6).
