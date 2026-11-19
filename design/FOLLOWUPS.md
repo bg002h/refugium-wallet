@@ -7717,3 +7717,166 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: refugium-coordinator coordinator/agent-reports/whole-diff-rw134-s1.md (N2)
 - Owed:
   - a repeated quorum word is numbered like a role: two "2-of-3" paths read "2-of-3 1: ... · 2-of-3 2: ..." (plain.rs numbering applies to every who-word). Faithful to Q5 ("A who-word that occurs more than once is numbered"); flag for F2.
+
+
+## screens-plan-r1-m1-current-lead-claim
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-1" (Claude Opus 5.5)
+- Owed:
+  - SP-2 says d(k) "is mr's current rule, `mr current --lead 180d`": false for deadlines 25,920 to 28,799 blocks ahead (`current` measures a lead at 540 s a block, `first_receivable_epoch` and the deadline guard at 600 s, `Lead::from_days`). Fix: "It is the epoch `mr address` hands out at `--min-lead 180` without `--accept-deadline`; `mr current --lead 180d` agrees except for deadlines 25,920 to 28,799 blocks ahead, which `current` skips." The printed `mr current --lead 180d` exits 2 as written (missing `--height`, `--time`, the card); give it as a reference, not a command. Follow-up `screens-deposit-epoch-choice`'s reference changes with it.
+
+## screens-plan-r1-m2-picker-refused-row-text
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-2" (Claude Opus 5.5)
+- Owed:
+  - A picker row whose d(k) is refused shows T-WS-19, "mr refused, as shown below", and the picker shows no mr panel (SP-9; r1 fold keeps T-WS-19 there for refused, T-SD-10 for none). Fix: a picker-only text T-RC-07 "<R>: Refugium Wallet cannot tell which epoch takes deposits; open the wallet to see mr's reason." Fails closed (the row is greyed).
+
+## screens-plan-r1-m3-recheck-receive-after-rollover
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-3" (Claude Opus 5.5)
+- Owed:
+  - SP-7 re-runs the Receive read "for the same wallet" after a Recheck balance press; when that read's d(k) (now computed in the read job, r1 I-3) has moved past e, SP-8 turns Receive off but the second job still hands out epoch e, which mr refuses with CLI-only lines. Fails closed. Fix: "... the Receive read for the same wallet, only when e is still d(k) after the read; otherwise the section shows the off reason."
+
+## screens-plan-r1-m4-days-to-date-zero
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-4" (Claude Opus 5.5)
+- Owed:
+  - <DAYS TO DATE> = `wait_text(H - blocks)` reaches H = blocks (a deadline at the tip is inside the lead), while SP-23 defines `blocks_wait_text` for N >= 1 only and `wait_text` takes u32 from an i64 difference. Fix: SP-2 "H - blocks, at least 1", or SP-23 adds "0 gives "0 blocks (now)"".
+
+## screens-plan-r1-m5-note-amount
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-5" (Claude Opus 5.5)
+- Owed:
+  - <AMOUNT> in T-PN-01 to T-PN-03 and the note record's "amount (u64, satoshis)" are undefined (Send: the Amount field or the payee output with everything; refresh/move: inputs' sum or the output after the fee). Fix: "amount: the PSBT's payee output (Send) or its one output (refresh, move), after the fee."
+
+## screens-plan-r1-m6-target-exists-test
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-6" (Claude Opus 5.5)
+- Owed:
+  - SP-8's Move forward "the target epoch (SP-11) exists" has no test (mr's `epoch_exists`, the kept export, or the default scan). Fails closed. Fix: "exists: the kept export lists wallet (k, t)'s receive descriptor; else off with T-RH-06."
+
+## screens-plan-r1-m7-refresh-target-reuses-shown-address
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-7" (Claude Opus 5.5)
+- Owed:
+  - Refresh's and Move forward's target is Receive's next unused address, possibly the one Receive here showed and the holder gave a payer (T-RB-06: "Shown until a payment to it arrives"); the refresh output then lands on it. Funds stay in the wallet; privacy and T-RB-06's promise break. Fix: the target takes the next unused index after the one Receive here last showed.
+
+## screens-plan-r1-m8-kind-0x000b-collision
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build (E11 owner)
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-8" (Claude Opus 5.5)
+- Owed:
+  - Kind 0x000B is also the example kind of the title-line architect's Restore "roles" record (coordinator `agent-reports/architect-title-line-s1.md`:110, "e.g. 0x000B"). Latent collision. Fix: the save-load kinds table reserves 0x000B for the saved-PSBT note now, so the roles record takes 0x000C.
+
+## screens-plan-r1-m9-ui-spec-refresh-errata
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-9" (Claude Opus 5.5)
+- Owed:
+  - SP-17 E5 misses UI spec text that still says Refresh after the build (the review's lines are at 331d9c50: L1612-1615, L1831-1832, L1837, L5946, L6029, L6060-6061, L6125-6128; re-find them at the build's base, the UI spec moved 24 to 47 lines by 9eb7c616). Fix: E5 "every 'Refresh' of §4.2.1, §12.2 and §12.3 that names Balance's or Receive's read button reads 'Recheck balance'".
+
+## screens-plan-r1-m10-text-pin-rows
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-10" (Claude Opus 5.5)
+- Owed:
+  - `scp_texts_q18` asserts two constants and no screen; `scp_recheck_texts` pins the label and read line by constant. Fix: `scp_texts_q18` also presses Save on a fixture and finds T-SD-07 on screen; `scp_recheck_texts` finds both on screen.
+
+## screens-plan-r1-m11-refuge-1-rows
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-11" (Claude Opus 5.5)
+- Owed:
+  - Every SP-20 row uses refuge 0 (shape `None`); none pins `shape` Some(k) on the Receive, change or target AddressRequest, or the "member (e, 0) ... shape k (id" lookup for k >= 1. Fix: "refuge 1" variants of `scp_receive_hands_out_deposit_epoch` and `scp_send_change_in_deposit_epoch` (shape Some(1)).
+
+## screens-plan-r1-m12-finding-your-way-texts
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-12" (Claude Opus 5.5)
+- Owed:
+  - T-FW-02 "The rail on the left" is false below 1200 px (SP-3: a top bar). Fix: "The rail (a bar along the top in a narrow window) ...". T-FW-04/-05/-07/-11 describe Plates, Signers, Settings and the tour as built while each shows T-NV-01: Brian's STOP-2 (a) consequence, note only.
+
+## screens-plan-r1-m13-time-axis-texts-more
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-13" (Claude Opus 5.5); extends `screens-plan-m2-time-axis-height-texts`
+- Owed:
+  - Add to that entry's list: T-WS-05 (<HEIGHT>) and T-WS-06 (<EPOCH WHEN>, <DAYS TO DATE>) have the same time-axis gap; SP-8 item 4 has no card for a date wallet with coins and no epoch date (time-axis "from <date>" parts): neither T-WS-09 nor T-WS-10 applies.
+
+## screens-plan-r1-m14-anchor-only-regrade
+
+- Tier: Minor
+- Status: closed (re-grade only: `screens-plan-m1-no-deadline-change-epoch` stays Minor, no change owed)
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "M-14" (Claude Opus 5.5)
+- Owed:
+  - None: anchor-only shapes lock nothing, so d = 1 against mr's 0 changes only which equivalent epoch receives; both hand-outs pass the guard.
+
+## screens-plan-r1-n1-t-ac-01-source
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "N-1" (Claude Opus 5.5)
+- Owed:
+  - SP-14 T-AC-01's source "P14" names no input in SP-0; name the board or ruling it comes from.
+
+## screens-plan-r1-n2-stop-status-line
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "N-2" (Claude Opus 5.5)
+- Owed:
+  - SP-0's "Text marked "STOP-n" is not built until Brian answers" while every STOP is ruled: say "No STOP is open."
+
+## screens-plan-r1-n3-lead-in-blocks
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "N-3" (Claude Opus 5.5)
+- Owed:
+  - SP-2's "at least L after the tip" hides `Lead::from_days`'s 600 s a block (M-1): say "L = 25,920 blocks (180 days at 10 minutes, mr's `Lead::from_days`)".
+
+## screens-plan-r1-n4-fake-answer-shape
+
+- Tier: Nit
+- Status: closed (r1 fold: SP-19's change row now reads "a fake `first_receivable_epoch` answers `Ok` with epoch d"; SP-2 gives the three typed answers)
+- Owning phase: screens-plan build
+- Source: rw `design/agent-reports/review-screens-plan-spec-r1.md` "N-4" (Claude Opus 5.5)
+- Owed:
+  - None.
