@@ -69,8 +69,7 @@ FOLLOWUPS entries checked against the plan), `ci/code-docs-check.sh` ok, `RESULT
 exit 1 with its failure line) and the gate itself on a plan with a code fence (exit 1, `RESULT FAIL (static): 1`) are
 pasted in the plan commit message. `built` mode was run for STEPS=P1 before the merge: the seven refugium-view CHANGE
 lines matched 14 of 14 tests; the FILTER line failed because the `screens_plan` test target does not exist yet (the
-intended RED state of a plan with no build). The mr-gui CHANGE lines of P1 were still compiling when I committed and
-are not claimed; `built` mode has not been run with the `lock-kind-*` check after the merge (static covers the
+intended RED state of a plan with no build). The mr-gui CHANGE lines of P1 finished later (below); `built` mode has not been run with the `lock-kind-*` check after the merge (static covers the
 FOLLOWUPS names).
 
 ## What the gate does NOT cover (put in the review brief)
@@ -86,3 +85,15 @@ a regtest row's Core behaviour is right; `.github`.
 No ruling of this brief contradicts spec text. No spec edit.
 
 0 Critical, 0 Important, 5 STOP (R1 to R5), 0 Minor, 0 Nit.
+
+## P1 built-mode result (added after the mr-gui compile finished; run was `STEPS=P1`, run before the merge of origin/main)
+
+All 11 CHANGE lines matched: dashboard_format 2 of 2, dashboard_model 2 of 2, create_menu 3 of 3, create_round 4 of 4,
+wizard_texts 1 of 1, balance_title 1 of 1, balance_plain 1 of 1, mr-gui dashboard_behaviour 2 of 2,
+create_round_behaviour 1 of 1, screenshots 3 of 3 (22 tests in all). Cargo.lock agrees with the pin; no docs/manual path
+in the diff; the four `lock-kind-*` FOLLOWUPS lines are present. `RESULT FAIL (built): 2`, both the intended pre-build
+state: the FILTER line (no `screens_plan` test target yet) and the pin check (still f2ec1a65; P1 moves it).
+
+Coordinator message: R3 is ruled by Brian (back to the wallet screen, action off, T-AC-33 beside it), which is this
+plan's recommendation; the plan already says so in the report, not yet in the plan text. R1, R2, R4, R5 go to an
+architect; the plan is unchanged for them, as instructed.
