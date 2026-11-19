@@ -7673,6 +7673,76 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed:
   - **N4** Judgement-6 text in build-w2-a10.md should be marked superseded once the row lands.
 
+## w2-a-fs-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, M1)
+- Owed:
+  - M1 (Minor, c18d206 mod.rs) `label_refusal = None` at mod.rs:4074 unpinned
+    Plant B2 passes the two targeted rows and the earlier whole-suite plant is not run for it. Conditions: a refused label run (AW 3 mismatch) then a re-Mint that gives a card (two). Fix: in `probe_s1_label_after_remint` after the first `add_label_plate`, nothing; instead add to the new reload row or a row using `Changing` (w2_sitting_behaviour.rs) then re-Mint and `assert_eq!(m.label_refusal(), None)`. Not run.
+
+## w2-a-fs-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, M2)
+- Owed:
+  - M2 (Minor, c18d206 sitting.rs `letter_moved`) W2-S-14 on the I-2 path unpinned though the coverage line :320 claims it
+    Plant F passes the full 1276. Conditions: a person added after the export, whose default letter the hand-back reads (two). Row proven (PASS at 0e84943, FAIL under F; `-E 'test(w2_read_moves_drawn_seed_letter_notice)'`); append to crates/refugium-view/tests/w2_sitting.rs and map :320 to it instead of `probe_s1_read_letter_unique`:
+    ```
+    /// §W2-7 / W2-S-14: a drawn seed whose letter a read takes shows the move.
+    #[test]
+    fn w2_read_moves_drawn_seed_letter_notice() {
+        let mut ex = example_at(EXPORT_T);
+        let bob = seed(ex.b, SeedKind::Cosigner);
+        assert!(ex.m.set_seed_make(bob, Make::Existing));
+        let (_dir, bytes, hb) = exported(&mut ex);
+        let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+        add_path(&mut ex.m, ex.vault, &[d], PathKind::PrimaryHeir);
+        let dave = seed(d, SeedKind::Heir);
+        let l = ex.m.seed_letter(dave).expect("Dave's letter");
+        std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", l)], false)).unwrap();
+        let _ = ex.m.read_handback(None);
+        assert_ne!(ex.m.seed_letter(dave), Some(l));
+        let n = ex.m.seed_letter_notice(dave).expect("W2-S-14 under Dave");
+        assert!(n.contains(&l.to_string()), "{n}");
+    }
+    ```
+    The fold's STOP 1 (coverage tag `existing:probe_s1_read_letter_unique`): acceptable as a tag, but it covers only "no two seeds share a letter", not "shows W2-S-14"; use the row above.
+
+## w2-a-fs-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, M3)
+- Owed:
+  - M3 (Minor, c18d206 sitting.rs:570) `load_sitting` brought mapping unpinned
+    Plant G (positional zip back in `load_sitting`) passes 1259/1259 (all but monkey, walk1, screenshots, which the box's load timed out). Conditions: a change since the export and a save and reopen (two). No fix text run; a row would reload `probe_s1_read_after_change`'s model through `to_draft`/`from_draft` and assert `seed_letter(carol)` and that the question stays hidden for Bob only.
+
+## w2-a-fs-n1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, N1)
+- Owed:
+  - N1 (Nit, c18d206) stale "first Mint" doc comments
+    sitting.rs:325, 1513, 1535, 1545 and the :1545 doc "the request again at the first Mint's tip and clock" still say "first Mint"; the code now means the Mint that made the card shown.
+
+## w2-a-fs-n2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 A10 (A1 PR)
+- Source: refugium-coordinator `coordinator/agent-reports/review-w2-a-fold-scoped.md` (W2 phase A scoped re-review of the s1 fold, Claude Sonnet 5.5 claude-sonnet-5-5, N2)
+- Owed:
+  - N2 (Nit, 437ba58) the three `probe_s1_*` rows keep "PROBE ... (review only)" doc lines and `eprintln!` PROBE output in the permanent suite
+    w2_sitting.rs:2540, 2584; w2_sitting_behaviour.rs `probe_s1_label_after_remint`.
+
 ## mrgui-batch-review-m1
 
 - Tier: mrgui batch review (Minor, deferred)
