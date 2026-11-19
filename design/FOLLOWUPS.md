@@ -8147,6 +8147,116 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed:
   - [pre-existing] SP-7 "until the next read": a Receive read (T-RH-02) is not a Balance read and does not refresh d/o; say "until the next Recheck balance read". Fails closed (mr's deadline guard refuses a stale hand-out).
 
+## grid-spec-faithfulness-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-faithfulness.md` M-1 to M-13, N-1 to N-3 (Claude Opus 5.5), and `design/agent-reports/author-grid-spec.md` Minors M-1, M-2, M-4; filed unfixed by `design/agent-reports/grid-spec-fold-1.md` (Claude Sonnet 5.5, claude-sonnet-5-5). M-8 is fixed by that fold (E-G6, GR-12.4, GR-26), the catalog-row Minor (author M-3) is the coordinator's; neither is filed.
+- Owed:
+  - [pre-existing] faithfulness M-1: "card" in GUI text: T-GR-61 ("plus your card", Brian's ruled text) and T-GR-84 ("by its card") conflict with `C:status/mrgui-open-save-walk.md:18` ("no 'card' in GUI text"); note both in the WORDING_REVIEW list for Brian's wordsmithing pass (the ruled definition allows it).
+  - [pre-existing] faithfulness I-2 part, owed to the coordinator: add the reworded T-GR-80 and T-GR-81 to the WORDING_REVIEW list (direct-to-master record, `coordinator/scripts/direct-push.sh`).
+  - [pre-existing] faithfulness M-2: the Empty tag outline is `line-muted` (GR-5.4); UI §7 (`design/SPEC_ui_refugium_wallet.md:4156`) says `control-edge`. Add the change to E-G2 or use `control-edge`.
+  - [pre-existing] faithfulness M-3: an empty wait cell draws the bezel and track (GR-6); the synthesis says "An empty wait wallet shows only the numeral" and RingAlign "no coins, so no ring". Draw the face without the track, or cite the reason.
+  - [pre-existing] faithfulness M-4: the axis-row total chip scrolls with the track (GR-14.2), so at 960 px it leaves the "top-right cell" synthesis Q4 ruled. Make it sticky at the panel's right edge.
+  - [pre-existing] faithfulness M-5: GR-17 names no variant, but the CHOSEN VariantHiddenRuled card and banner do. Cite the parent's binding reason (`design/SPEC_screens_plan.md:64`, "named in Send's stays line (SP-10) only") instead of "the variants spec's".
+  - [pre-existing] faithfulness M-6: GR-8.3 does not give the definition card with More `role="dialog"` (ruled-boards Q9 "card is a dialog"). Add it for the definitions build.
+  - [pre-existing] faithfulness M-7: the label card's pointer look (r3: "the card border turns ice") is missing from GR-4 and GR-15.
+  - [pre-existing] faithfulness M-9: S-C left the fixture "member" texts to this spec; GR-21 item 11 leaves them untouched without saying why. State that they are unreachable in the round (UI spec L417-419: no sidebar), or reword them.
+  - [pre-existing] faithfulness M-10: nothing covers an heir reading the grid (memory product-goals-v1: holders and heirs). Name it in GR-26 with an owner.
+  - [pre-existing] faithfulness M-11: the epoch taking deposits now is not marked on the grid (architect Q4 "current", never ruled). Add it to GR-26 as an open point.
+  - [pre-existing] faithfulness M-12: GR-21 does not list these product-adjacent choices: the cell hover shade `surface-active`, "selected" meaning the card is open, the hover card role `tooltip`, T-GR-03 not remembered, the scroll position not remembered. List them with reasons.
+  - [pre-existing] faithfulness M-13: the claim in GR-11 that a description change on the focused arrow is spoken is unverified; TRACE `grid_move_announcement` checks only the property. Add an Orca or AT-SPI check to the build.
+  - [pre-existing] faithfulness N-1: T-GR-87's source is W-D9-1, but D9 is now excluded (NARROW PICK); cite R4 frame 1, which carries the same hint.
+  - [pre-existing] faithfulness N-2: GR-5.2 does not say the calendar page is neutral in every state (synthesis tension 3).
+  - [pre-existing] faithfulness N-3: T-GR-70 "Open <E>" does not say which refuge when several refuges have an open epoch; consider "Open <W>".
+  - [pre-existing] author M-1: the brief addendum's line cites into the rulings file are off by one to four lines against 28f29cbb0 (:248 is :247; :226 is :222; :196-198 is :197-198; :208-214 is :207-213; :219-221 is :218-221); the spec cites the file's own lines.
+  - [pre-existing] author M-2: D1's aria labels gloss "Epoch I (epoch 1 in mr)" for the second epoch (the off-by-one pass 2 I1 found); the spec's names use `epoch_a11y` and SP-2's gloss. Retire the board's old gloss when the boards are next touched.
+  - [pre-existing] author M-4, follow-up `grid-amount-fit` (GR-26): measure the 14 px amount value, the 12 px unit and the tag lines in 124 px cells at scale 1, 1.5 and 2 (DR R14's build check); its GREEN commit closes this line.
+
+## grid-spec-wording-review-rows-owed
+
+- Tier: Minor
+- Status: owed-to-coordinator
+- Owning phase: coordinator (WORDING_REVIEW is a direct-to-master record: `coordinator/scripts/direct-push.sh`)
+- Source: `design/agent-reports/grid-spec-fold-2.md` (Claude Sonnet 5.5, claude-sonnet-5-5); fold 1 left the T-GR-80 and T-GR-81 line in `grid-spec-faithfulness-deferred-minors` (faithfulness I-2).
+- Owed: WORDING_REVIEW rows for T-GR-80 and T-GR-81 (reworded for the ring and the rail marks), and for the fold 2 texts: T-GR-86 (key line for the variant marks, with its future-version sentence), T-GR-94 (key line for the ticks, now with the thinning and spacing sentences), T-GR-97 (hover, "Variant wallets holding coins in this epoch: <COUNT>") and T-GR-98 (hover explainer, "A future version of Refugium Wallet will show variants."). Brian did not understand the word "hidden": none of these holder texts uses it.
+
+## grid-spec-r1-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r1.md` Minors and Nits (Claude Opus 5.5, claude-opus-5-5); filed unfixed by `design/agent-reports/grid-spec-fold-3.md` (Claude Sonnet 5.5, claude-sonnet-5-5).
+- Owed:
+  - `grid-spec-r1-m1`: GR-2 Due is one block late on the wait path (BIP-68: valid at height >= coin height + N). Fix: "Due: L at most 0 on the date path, at most 1 on the wait path" (or open height (blocks - c + 1) + N - 1 in the parent).
+  - `grid-spec-r1-m2`: GR-8.4 Open-to-heir state lines miss a date-path cell at L = 0 (mr's o counts e unopened). Fix: "Open to heir, first coins due on the date path: T-GR-39 then T-GR-40."
+  - `grid-spec-r1-m3`: GR-3.4 P unclamped: above P = 5,062,765 blocks no k reaches 68 px; tiny P passes f32's exact range. Fix: "with k = 50 still under 68 px, label only ticks at least 68 px from the last label; tick marks are not drawn closer than 2 px".
+  - `grid-spec-r1-m4`: GR-17.3 the 12 px under the cell holds only 5 px of the 10 px stack line. Fix: "a row with a cell carrying two stack lines is 5 px taller (227 px, or its tallest cell plus 37 px)".
+  - `grid-spec-r1-m5`: GR-14.4 "7.6 at 1440 px (996 px / 131 px)" is not derivable (1440 gives 1036 px, 7.9 epochs). Fix: state the column rule or the figure.
+  - `grid-spec-r1-m6`: T-GR-56 with no tag reads "<R>, Epoch 3: , 0.1 sBTC"; <TAG> covers only d(k) refused. Fix: "with no tag, T-GR-56 reads <R>, <EPOCH A11Y>: <AMOUNT>".
+  - `grid-spec-r1-m7`: T-GR-80 "amber when nearly empty" is wrong for waits of 25,920 blocks or less and a clamped date-path ring. Fix: "amber when it opens within 25,920 blocks (mr's 180-day lead)".
+  - `grid-spec-r1-m8`: T-GR-33 and T-GR-35 on an empty cell of an open epoch print "open at block ..., reached". Fix: an empty cell of an open epoch shows "This wallet holds no coins. Coins sent here are open to your heirs at once." in place of T-GR-33 or T-GR-34 + T-GR-35.
+  - `grid-spec-r1-m9`: an amount of 14 or more characters is wider than the 112 px inside a cell (GR-5.2). Fix: "a value wider than the cell widens that cell (the placement rule uses its real width)".
+  - `grid-spec-r1-m10`: GR-6 N is undecided when two wallets tie at F with different N. Fix: "the smallest N among them".
+  - `grid-spec-r1-m11`: GR-5.4 handles d(k) refused only, not o(k) refused with d(k) Ok. Fix: "with o(k) refused, cells follow the d(k)-refused rule".
+  - `grid-spec-r1-m12`: GR-10.6 back from a wallet whose cell is no longer drawn is undecided. Fix: "focus goes to the row's last drawn cell".
+  - `grid-spec-r1-m13`: no TRACE row pins GR-5.1 placement and leaders, GR-5.5 rail marks, GR-5.2 bar heights, T-GR-69, GR-8.2's horizontal shift or T-GR-05's hide. Fix: add rows.
+  - `grid-spec-r1-m14`: CLOSED by fold 5 (review r2 M9), decided the other way: T-GR-88 replaces every other state line, T-GR-42 included (GR-8.4). Was: d(k) refused plus a seconds-only cell, T-GR-42 or T-GR-88 undecided; fix "T-GR-42 wins".
+  - `grid-spec-r1-m15`: a press-and-drag starting on a cell or an arrow (pan, row drag, or activation) is undecided (GR-14.2, GR-9.6). Fix: "a press on a cell or arrow that moves more than 4 px pans the track (cell) or drags the row (arrow) and does not activate it".
+  - `grid-spec-r1-m16`: GR-6 "ring, rail mark and tag agree" holds only when the header has a height kind alone (mr's d can come from a time deadline). Fix: say so, or derive the date-path amber from the tag.
+  - `grid-spec-r1-m17`: TRACE `grid_esc_from_wallet_focuses_its_cell` last clause holds only when the wallet's cell is among the earlier epochs. Fix: "a wallet among the earlier epochs".
+  - `grid-spec-r1-n1`: GR-22 "`git grep -i grid -- crates` finds only ..." also finds crates/refugium-view/tests/create_menu.rs:2675 and :2724 (unrelated). Fix: name them.
+  - `grid-spec-r1-n2`: GR-17.3 "99+" is unreachable (a cell has 1 to 32 wallets); harmless.
+  - `grid-spec-r1-n3`: T-GR-96 ("no tip") cannot show under a read with amounts (SP-7); harmless.
+  - `grid-spec-r1-n4`: GR-8.4's T-WS-08 branch on the wait path is dead (every coin opens at or before H, GR-2); harmless.
+  - `grid-spec-r1-n5`: GR-21 item 20's "card count min(n, 2)" holds only when the Main wallet holds coins; the decision itself is sound for v1.
+
+## grid-spec-r2-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r2.md` Minors (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by `design/agent-reports/grid-spec-fold-r2.md` (Claude Sonnet 5.5, claude-sonnet-5-5). M9 is closed by fold 5 (see `grid-spec-r1-m14`).
+- Owed:
+  - `grid-spec-r2-m1` (design/agent-reports/review-grid-spec-r2.md:61): GR-5.1 sentence 1 still ends "else the x of tip + N" for a no-opening cell, and "the rule for a cell with no opening (GR-5.4)" points at GR-5.4. Fix: "A cell with no opening, in place of the above, takes ..." citing the next sentence.
+  - `grid-spec-r2-m2` (design/agent-reports/review-grid-spec-r2.md:62): GR-5.2 "A cell with no opening shows T-GR-26" also hits an empty seconds-only wait cell that T-GR-20 read. Fix: "T-GR-26 (T-GR-20 for an empty wait cell)" or a TRACE case.
+  - `grid-spec-r2-m3` (design/agent-reports/review-grid-spec-r2.md:63): GR-5.5 "min(tip + N, H(d(k)))" has no N for a seconds wait with an epoch date, and tip + N can lie left of the window edge. Fix: "N undefined: H(d(k)); a dot left of the edge is not drawn".
+  - `grid-spec-r2-m4` (design/agent-reports/review-grid-spec-r2.md:64): TRACE `grid_empty_cell_ideal_x` uses H = tip + 20,000 for a d(k) cell, below mr's 25,920-block lead. Fix: H = tip + 30,000.
+  - `grid-spec-r2-m5` (design/agent-reports/review-grid-spec-r2.md:65): GR-10.5 a read that closes the open order menu leaves focus undefined. Fix: "closes the menu as Esc does, focus returning to its opener".
+  - `grid-spec-r2-m6` (design/agent-reports/review-grid-spec-r2.md:66): GR-21 item 6: txid hex order, schema mismatch counted as unparsable, and a write keeping other Refugia's records. Fix: the report's sentence.
+  - `grid-spec-r2-m7` (design/agent-reports/review-grid-spec-r2.md:67): GR-8.1 when the pointer leaves cell B while focus stays on cell A, A's card is not said to return. Fix: "when the pointer leaves, the focused cell's card shows".
+  - `grid-spec-r2-m8` (design/agent-reports/review-grid-spec-r2.md:68): GR-5.1 cell 124 px + gap 8 px = 132 px against the 131 px pitch: a yearly row gets a 1 px leader from the third cell. Fix: min gap 7 px, or leaders only above 4 px.
+
+## grid-spec-r3-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r3.md` Minors and Nits (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by fold 6 per the architect's fix texts (refugium-coordinator `agent-reports/architect-grid-r3-fixtexts.md`, Claude Opus 5.5, claude-opus-5-5). M-1 is fixed by fold 6 (E-G8).
+- Owed:
+  - `grid-spec-r3-m2` (design/agent-reports/review-grid-spec-r3.md:33): TRACE `grid_calendar_date_placement_future` and `_past` name the calendar refuge's wallets "(0, 0)" and "(1, 0)", which in the spec's (k, e) notation are Family vault's and Long horizon's. Fix: a fourth refuge k = 3 with wallets (3, 0) and (3, 1), and say whether Long horizon and Rainy-day are in the fixture.
+  - `grid-spec-r3-m3` (design/agent-reports/review-grid-spec-r3.md:34): a calendar cell whose hidden variant (a wait wallet) holds the first coins gets T-GR-44 ("the ring, the mark and the tag follow them") and an F from that variant, although GR-2 says a calendar cell has no opening height. Fix: "T-GR-44 is not shown on a calendar cell", and say whether such a variant's F decides the calendar cell's tag.
+  - `grid-spec-r3-m4` (design/agent-reports/review-grid-spec-r3.md:35): a calendar date far in the future places its cell thousands of px right and the track, footer scroll width and ticks grow without bound (layout only). Fix: cap the placement at 1,000 epochs of P right of the tip, or leave to the build.
+  - `grid-spec-r3-n1` (design/agent-reports/review-grid-spec-r3.md:38): E-G8's "never printed text" stands beside E-G3's printed tick labels "+1 yr". Fix: one line in E-G8's Why, "the tick labels are graphic labels, E-G3".
+  - `grid-spec-r3-n2` (design/agent-reports/review-grid-spec-r3.md:39): TRACE `grid_calendar_date_placement_past`'s "a date equal to the tip's date maps to Hp = tip" holds only at a mediantime of 00:00:00 UTC. Fix: "with the fixture's tip, the date 2030-01-01 maps to Hp = tip".
+
+## grid-spec-r3-i1
+
+- Tier: grid build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: design/SPEC_grid.md GR-2 (a refuge with no lock) and GR-23 row grid_no_opening_cell; design/agent-reports/review-grid-spec-r3.md I-1; refugium-coordinator agent-reports/architect-grid-r3-fixtexts.md
+- Owed: RED row grid_no_opening_cell as fixed (a build that reads "any time" as a whole label fails its `2 of @0, @1, @2 any time` case; one that takes any part ending ` any time` fails its Family vault case, which must read T-GR-11). Closed by its GREEN commit.
+
+## grid-spec-r3-i2
+
+- Tier: grid build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: design/SPEC_grid.md GR-5.4, GR-8.4, GR-9.1, GR-12.1, GR-13.3, T-GR-103, E-G9 and GR-23 rows grid_cell_tags_by_first_coins, grid_calendar_date_placement_future, grid_calendar_cell_tags_by_kind, grid_sort_calendar_refuge_by_placement; design/agent-reports/review-grid-spec-r3.md I-2; Brian 2026-11-19 (refugium-coordinator status/screens-designer-qs.md@3e77615a1:L76)
+- Owed: RED rows grid_cell_tags_by_first_coins and grid_calendar_date_placement_future as fixed, and the new rows grid_calendar_cell_tags_by_kind and grid_sort_calendar_refuge_by_placement (a build that draws no Move now, leaves a calendar cell untagged, raises the banner on a confirmed calendar coin, or sorts a calendar refuge after every refuge with an F fails one). Closed by its GREEN commit.
+
 ## lock-kind-coin-opening
 
 - Tier: build
