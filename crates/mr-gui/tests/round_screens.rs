@@ -395,9 +395,19 @@ fn open_node_screen(app: &AppWindow) {
 /// Create steps 1 and 2 of UI §8.3's example, through the screen's
 /// callbacks, from the start screen.
 fn create_steps_1_and_2(app: &AppWindow) {
+    create_open(app);
+    create_fill_1_and_2(app);
+}
+
+/// The Create route, from the start screen.
+fn create_open(app: &AppWindow) {
     to_start(app);
     by_label(app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
+}
+
+/// Steps 1 and 2 filled, through the screen's callbacks.
+fn create_fill_1_and_2(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
@@ -611,6 +621,10 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     visit("Restore step 5, Checked", &app);
+    // [W3a-E2] mr's panels are under "Show details", closed until pressed.
+    press(&app, "Show details");
+    visit("Restore step 5, Checked, details open", &app);
+    press(&app, "Hide details");
     sc.reply(Method::ListWallets, json!([]));
     sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
     press(&app, "Watch this Refugium");
@@ -3026,17 +3040,25 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     out.push((name, r.get_s5_text().to_string()));
                 }
                 each(r.get_s5_lead(), "restore-s5-lead", &mut out);
+                some("restore-s5-tie", r.get_s5_tie(), &mut out);
+                each(r.get_s5_warnings(), "restore-s5-warning", &mut out);
                 some("restore-set-id", r.get_set_id(), &mut out);
                 some("restore-digest", r.get_card_digest(), &mut out);
-                for c in r.get_panels().iter() {
-                    panel_blocks(&c.panel, &mut out);
-                }
                 if r.get_has_interrupted() {
-                    panel_blocks(&r.get_interrupted_panel(), &mut out);
                     out.push(("restore-interrupted", r.get_interrupted_text().to_string()));
+                }
+                // [W3a-E2] Under "Show details".
+                if r.get_details_open() {
+                    for c in r.get_panels().iter() {
+                        panel_blocks(&c.panel, &mut out);
+                    }
+                    if r.get_has_interrupted() {
+                        panel_blocks(&r.get_interrupted_panel(), &mut out);
+                    }
                 }
             }
             6 => {
+                some("restore-s6-found", r.get_s6_found(), &mut out);
                 let v = strings(r.get_s6_lines());
                 let skip = usize::from(r.get_s6_amber() && !v.is_empty());
                 if skip == 1 {
@@ -3056,8 +3078,11 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
                 for m in b.get_members().iter() {
-                    for l in m.labels.iter() {
-                        out.push(("member-label", l.to_string()));
+                    // [W3e] The plain lines, the amounts, then mr's labels
+                    // (shown only when there is no plain line, or the row's
+                    // "Show details" is open: closed here).
+                    for p in m.plain.iter() {
+                        out.push(("member-plain", p.to_string()));
                     }
                     out.push((
                         "member-amounts",
@@ -3069,6 +3094,11 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                             m.unconfirmed
                         ),
                     ));
+                    if slint::Model::row_count(&m.plain) == 0 {
+                        for l in m.labels.iter() {
+                            out.push(("member-label", l.to_string()));
+                        }
+                    }
                 }
                 some("balance-core-line", b.get_core_line(), &mut out);
                 out.push(("balance-read-line", b.get_read_line().to_string()));
@@ -3092,6 +3122,19 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             let s = app.global::<SendBridge>();
             some("offer-note", b.get_offer_note(), &mut out);
             if s.get_enabled() {
+                // [W4a] Each From item's sum, plain line and (when there is
+                // no plain line) mr's label, as blocks under its tick box.
+                for f in s.get_from().iter() {
+                    out.push((
+                        "send-from-sum",
+                        format!("{}: {}", b.get_confirmed_label(), f.sum),
+                    ));
+                    if !f.plain.is_empty() {
+                        out.push(("send-from-plain", f.plain.to_string()));
+                    } else if !f.title.is_empty() {
+                        out.push(("send-from-label", f.label.to_string()));
+                    }
+                }
                 some("send-pay-to-refusal", s.get_pay_to_refusal(), &mut out);
                 some("send-ismine", s.get_ismine(), &mut out);
                 some("send-amount-refusal", s.get_amount_refusal(), &mut out);
@@ -5306,34 +5349,6 @@ fn tab_until(app: &AppWindow, target: &str, max: usize) -> Result<TabWalk, Strin
     ))
 }
 
-/// The Tabs from the first "Copy all" to `target`, against the bound: each
-/// panel costs two stops, its "Copy all" and its one text, so `target` is
-/// reached within two Tabs per "Copy all" passed. Then every ring on the way
-/// must have been in view.
-fn copy_all_reach(app: &AppWindow, target: &str) -> Result<(), String> {
-    let (seen, out_of_view, blocks) = tab_until(app, target, 400)?;
-    let first = seen
-        .iter()
-        .position(|l| l == "Copy all")
-        .ok_or_else(|| format!("no \"Copy all\" before {target:?}: {seen:?}"))?;
-    let presses = seen.len() - 1 - first;
-    let panels = seen[first..].iter().filter(|l| *l == "Copy all").count();
-    // Two Tabs per panel, plus one per selectable block between the first
-    // "Copy all" and the target (D24-E30: one stop per block; G8).
-    let between = blocks[first..].iter().filter(|b| **b).count();
-    let bound = 2 * panels + between;
-    if presses > bound {
-        return Err(format!(
-            "{target:?} took {presses} Tabs from the first \"Copy all\" past {panels} panel(s) \
-             and {between} block(s) (bound {bound})"
-        ));
-    }
-    if !out_of_view.is_empty() {
-        return Err(format!("rings out of view: {out_of_view:?}"));
-    }
-    Ok(())
-}
-
 /// Create step 4 Minted with UI §8.3's example card, on a fresh window.
 fn minted_example() -> AppWindow {
     let sc = ScriptedCore::new().synced(now());
@@ -5405,17 +5420,32 @@ fn walk1_i1_save_by_tab_from_copy_all() {
 #[test]
 fn walk1_i1_watch_by_tab_from_copy_all() {
     let mut failures = Vec::new();
+    // [W3a-E2] "Watch this Refugium" stands above "Show details", so Tab
+    // reaches it before any "Copy all", even with the panels open.
     for (w, h) in WALK1_SIZES {
         let app = checked_restore_set();
         app.window().set_size(slint::LogicalSize::new(w, h));
-        match copy_all_reach(&app, "Watch this Refugium") {
-            Ok(()) => {}
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
+        match tab_until(&app, "Watch this Refugium", 400) {
+            Ok((seen, out_of_view, _)) => {
+                if seen.iter().any(|l| l == "Copy all") {
+                    failures.push(format!(
+                        "Restore step 5 at {w}x{h}: \"Copy all\" before Watch: {seen:?}"
+                    ));
+                }
+                if !out_of_view.is_empty() {
+                    failures.push(format!(
+                        "Restore step 5 at {w}x{h}: rings out of view: {out_of_view:?}"
+                    ));
+                }
+            }
             Err(e) => failures.push(format!("Restore step 5 at {w}x{h}: {e}")),
         }
     }
     assert!(
         failures.is_empty(),
-        "\"Watch this Refugium\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
+        "\"Watch this Refugium\" by Tab before any \"Copy all\" (UI §5.5, §12.1):\n{}",
         failures.join("\n")
     );
 }
@@ -5796,6 +5826,9 @@ fn walk1_n1_steps_open_at_top() {
 
         let app = checked_restore_set();
         app.window().set_size(slint::LogicalSize::new(w, h));
+        // [W3a-E2] With mr's panels folded step 5 does not scroll here.
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
         let rb = app.global::<RestoreBridge>();
         let r = (|| {
             tab_to(&app, "Back")?;
@@ -5855,6 +5888,9 @@ fn walk1_n1_steps_open_at_top() {
             failures.push(format!("Create, 1512x700 and {at}: {e}"));
         }
         let app = checked_restore_set();
+        // [W3a-E2] With mr's panels folded step 5 does not scroll at 1512x700.
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
         if let Err(e) = crossings(&app, (w, h), "Check") {
             failures.push(format!("Restore, 1512x700 and {at}: {e}"));
         }
@@ -9450,5 +9486,251 @@ fn w38_resync_changes_no_text_and_fires_no_control() {
         w38_focus(&app),
         at,
         "a report moves no focus (Show details)"
+    );
+}
+
+// ---- W3a (walk 2026-11-17; Brian Q1 (a)): step 5's order ---------------------
+
+/// Whether the button `label` lies wholly inside the Restore page's own
+/// visible area.
+fn in_view(app: &AppWindow, label: &str) -> bool {
+    let p = i_slint_backend_testing::ElementQuery::from_root(app)
+        .match_descendants()
+        .match_type_name("RoundPage")
+        .find_first()
+        .expect("RoundPage");
+    let (top, bottom) = (
+        p.absolute_position().y,
+        p.absolute_position().y + p.size().height,
+    );
+    by_role(app, AccessibleRole::Button, label).is_some_and(|e| {
+        let y = e.absolute_position().y;
+        y >= top && y + e.size().height <= bottom
+    })
+}
+
+/// R10 (architect-keyboard-scroll.md, W3a I-2): after Check, "Watch this
+/// Refugium" is in view at 1440x900, and mr's panels are under "Show
+/// details", closed.
+#[test]
+fn w3a_r10_watch_above_the_fold() {
+    let app = checked_restore_set();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 900.0));
+    pump_once();
+    assert!(
+        in_view(&app, "Watch this Refugium"),
+        "W3a I-2: Watch in view after Check"
+    );
+    let d =
+        by_role(&app, AccessibleRole::Button, "Show details").expect("no button \"Show details\"");
+    assert_eq!(d.accessible_expanded(), Some(false));
+    assert!(!common::shows_line(&app, "What mr printed"));
+    press(&app, "Show details");
+    pump_until(&app, "details", |a| {
+        common::shows_line(a, "What mr printed")
+    });
+    assert!(
+        in_view(&app, "Watch this Refugium"),
+        "Watch stays where it was"
+    );
+}
+
+// ---- W3a: paging keys on the round's screens (UI §5.5 [W3a-E1]) ---------------
+
+/// One key press and release, then the queued work (the testing backend
+/// runs `changed` handlers only as mock time moves).
+fn key_press(app: &AppWindow, k: slint::platform::Key) {
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+}
+
+/// The Restore, Create, Node, Balance, Receive or Send page's rectangle
+/// (a `RoundPage`): left, top, right, bottom.
+fn page_rect(app: &AppWindow) -> (f32, f32, f32, f32) {
+    // Node, Balance and Receive inherit `RoundPage`: their own name.
+    let p = ["RoundPage", "NodeScreen", "BalanceScreen", "ReceiveScreen"]
+        .into_iter()
+        .find_map(|name| {
+            i_slint_backend_testing::ElementQuery::from_root(app)
+                .match_descendants()
+                .match_type_name(name)
+                .find_first()
+        })
+        .expect("a page");
+    let (at, z) = (p.absolute_position(), p.size());
+    (at.x, at.y, at.x + z.width, at.y + z.height)
+}
+
+/// The controls (and selectable blocks) whose top edge is inside the page's
+/// rectangle, in tree order.
+fn on_page(app: &AppWindow) -> Vec<Node> {
+    let (l, t, r, b) = page_rect(app);
+    stops(app)
+        .into_iter()
+        .filter(|n| {
+            n.x >= l - 0.5 && n.x + n.w <= r + 0.5 && n.y >= t - 0.5 && n.y + n.h <= b + 0.5
+        })
+        .collect()
+}
+
+/// R9: on a window too short for the screen, with the keyboard focus on
+/// its first control, End brings the screen's last control into the page,
+/// and Home brings the first back to where it was. The first and last are
+/// read on the 40000 px window (all of the page in view).
+fn end_reaches_the_last_control(app: &AppWindow, what: &str, height: f32) {
+    let all = on_page(app);
+    let last = all
+        .iter()
+        .max_by(|a, b| a.y.total_cmp(&b.y))
+        .unwrap()
+        .clone();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, height));
+    pump_once();
+    pump_once();
+    common::tab(app.window());
+    pump_once();
+    let first = on_page(app)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("{what}: nothing in view on the short window"));
+    let find = |n: &Node| {
+        on_page(app)
+            .into_iter()
+            .rfind(|s| s.label == n.label && s.role == n.role)
+    };
+    assert!(
+        find(&last).is_none(),
+        "{what}: the window is too short to scroll ({:?} already in view)",
+        last.label
+    );
+    let y0 = find(&first).map(|n| n.y);
+    assert!(
+        y0.is_some(),
+        "{what}: the first control {:?} in view",
+        first.label
+    );
+    key_press(app, slint::platform::Key::End);
+    assert!(
+        find(&last).is_some(),
+        "{what}: {:?} never scrolled into view",
+        last.label
+    );
+    key_press(app, slint::platform::Key::Home);
+    assert_eq!(
+        find(&first).map(|n| n.y),
+        y0,
+        "{what}: Home is back at the top"
+    );
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_node() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    open_node_screen(&app);
+    end_reaches_the_last_control(&app, "Node", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_create() {
+    let app = minted_example();
+    end_reaches_the_last_control(&app, "Create step 4, Minted", 640.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_restore() {
+    let app = checked_restore_set();
+    end_reaches_the_last_control(&app, "Restore step 5", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_balance() {
+    let (_sc, app) = watching_then(|sc, a| {
+        add_balance_read(sc);
+        balance(a);
+    });
+    end_reaches_the_last_control(&app, "Balance", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_receive() {
+    let (_sc, app) = watching_then(|sc, a| {
+        add_balance_read(sc);
+        balance(a);
+        add_receive_read(sc);
+        press(a, "Receive");
+        pump_until(a, "Receive's read", idle);
+    });
+    end_reaches_the_last_control(&app, "Receive", 500.0);
+}
+
+#[test]
+fn w3a_r9_end_reaches_the_last_control_send() {
+    let (_sc, app) = watching_then(|sc, a| {
+        add_balance_read(sc);
+        balance(a);
+        send_filled(a);
+    });
+    end_reaches_the_last_control(&app, "Send", 500.0);
+}
+
+/// Q3 (Create): a step change gives the page the keys on every step: after
+/// step 3 and step 4 open, End pages with no click, Home returns.
+#[test]
+fn w3a_q3_create_step_change_gives_the_page_the_keys() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_open(&app);
+    // The real event loop runs `changed` handlers every turn; the testing
+    // backend only as mock time moves.
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+    create_fill_1_and_2(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 420.0));
+    pump_once();
+    let b = app.global::<CreateBridge>();
+    // What the page shows: it changes when the page scrolls.
+    let top = |a: &AppWindow| {
+        let (l, t, r, b) = page_rect(a);
+        common::dump(a)
+            .into_iter()
+            .filter(|n| n.x >= l - 0.5 && n.x + n.w <= r + 0.5 && n.y >= t - 0.5 && n.y < b)
+            .map(|n| (n.label, n.y as i32))
+            .collect::<Vec<_>>()
+    };
+    let y0 = top(&app);
+    assert!(!y0.is_empty(), "precondition: a control in the page");
+    key_press(&app, slint::platform::Key::End);
+    assert_ne!(
+        top(&app),
+        y0,
+        "W3a: End pages on Create step 3, with no click"
+    );
+    key_press(&app, slint::platform::Key::Home);
+    assert_eq!(top(&app), y0, "Home: back at the top");
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
+    let y1 = top(&app);
+    key_press(&app, slint::platform::Key::End);
+    assert_ne!(
+        top(&app),
+        y1,
+        "W3a: End pages on Create step 4, with no click"
     );
 }

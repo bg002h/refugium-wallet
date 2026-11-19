@@ -3,7 +3,7 @@
 // setup from its plates" and "Connect to your node", after "Create a setup"
 // (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
 import { Motion, Theme } from "theme.slint";
-import { Brand, EntranceStep, FadeInText, Kicker, IceButton } from "widgets.slint";
+import { Brand, EntranceStep, FadeInText, Kicker, IceButton, PageKey, Paging } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
     callback create-setup();
@@ -25,68 +25,96 @@ export component StartScreen inherits Rectangle {
         if (root.fresh) { root.arrived(); }
     }
 
-    Flickable {
-        content-height: col.preferred-height;
-        col := VerticalLayout {
-            padding-top: 48px;
-            padding-bottom: 48px;
-            padding-left: 32px;
-            padding-right: 32px;
-            spacing: 28px;
-            alignment: start;
-            HorizontalLayout {
-                alignment: center;
-                VerticalLayout {
-                    max-width: 720px;
-                    spacing: 28px;
-                    EntranceStep {
-                        step: 0;
-                        play: root.fresh;
-                        spacing: 28px;
-                        Brand { }
-                        Kicker { text: "START"; }
-                    }
+    public function page(k: PageKey) {
+        page.content-y = Paging.target(k, page.content-y, page.height, page.content-height);
+    }
+
+    // X1c (Brian walk 2026-11-18): Down and Up move the keyboard focus to the next and
+    // the previous of the four buttons, stopping at the ends; Tab is unchanged.
+    arrows := FocusScope {
+        focus-on-tab-navigation: false;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
+            if (e.text == Key.DownArrow) {
+                if (create-button.focused) { plates-button.focus(); return accept; }
+                if (plates-button.focused) { saved-button.focus(); return accept; }
+                if (saved-button.focused) { node-button.focus(); return accept; }
+                if (node-button.focused) { return accept; }
+                return reject;
+            }
+            if (e.text == Key.UpArrow) {
+                if (node-button.focused) { saved-button.focus(); return accept; }
+                if (saved-button.focused) { plates-button.focus(); return accept; }
+                if (plates-button.focused) { create-button.focus(); return accept; }
+                if (create-button.focused) { return accept; }
+                return reject;
+            }
+            reject
+        }
+        page := Flickable {
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                padding-top: 48px;
+                padding-bottom: 48px;
+                padding-left: 32px;
+                padding-right: 32px;
+                spacing: 28px;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
                     VerticalLayout {
-                        spacing: 10px;
-                        alignment: start;
+                        max-width: 720px;
+                        spacing: 28px;
                         EntranceStep {
-                            step: 1;
+                            step: 0;
                             play: root.fresh;
-                            HorizontalLayout {
-                                alignment: start;
-                                IceButton { label: "Create a Refugium"; clicked => { root.create-setup(); } }
+                            spacing: 28px;
+                            Brand { }
+                            Kicker { text: "START"; }
+                        }
+                        VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            EntranceStep {
+                                step: 1;
+                                play: root.fresh;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    create-button := IceButton { label: "Create a Refugium"; clicked => { root.create-setup(); } }
+                                }
                             }
-                        }
-                        EntranceStep {
-                            step: 2;
-                            play: root.fresh;
-                            HorizontalLayout {
-                                alignment: start;
-                                IceButton { label: "Open a Refugium from its plates"; clicked => { root.open-from-plates(); } }
+                            EntranceStep {
+                                step: 2;
+                                play: root.fresh;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    plates-button := IceButton { label: "Open a Refugium from its plates"; clicked => { root.open-from-plates(); } }
+                                }
                             }
-                        }
-                        EntranceStep {
-                            step: 3;
-                            play: root.fresh;
-                            HorizontalLayout {
-                                alignment: start;
-                                IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
+                            EntranceStep {
+                                step: 3;
+                                play: root.fresh;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    saved-button := IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
+                                }
                             }
-                        }
-                        // M4: the refusal arrives over 220 ms.
-                        if root.open-refusal != "": FadeInText {
-                            text: root.open-refusal;
-                            font-family: Theme.body;
-                            font-size: Theme.body-min;
-                            color: Theme.text-muted;
-                            wrap: word-wrap;
-                        }
-                        EntranceStep {
-                            step: 4;
-                            play: root.fresh;
-                            HorizontalLayout {
-                                alignment: start;
-                                IceButton { label: "Connect to your node"; clicked => { root.connect-node(); } }
+                            // M4: the refusal arrives over 220 ms.
+                            if root.open-refusal != "": FadeInText {
+                                text: root.open-refusal;
+                                font-family: Theme.body;
+                                font-size: Theme.body-min;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                            EntranceStep {
+                                step: 4;
+                                play: root.fresh;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    node-button := IceButton { label: "Connect to your node"; clicked => { root.connect-node(); } }
+                                }
                             }
                         }
                     }

@@ -2,7 +2,7 @@
 // no round screen exists yet, so the parts' tests run here. Reached only by
 // tests; the app never opens it.
 import { Theme } from "../theme.slint";
-import { ActionNotice, IceButton, IceGround, NavItem } from "../widgets.slint";
+import { ActionNotice, IceButton, IceGround, NavItem, PageKeys } from "../widgets.slint";
 import { ModeTab, PresetCard, RailStep, WizButton, WizRailItem, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { DashButton, DashIcon, DashTone, EpochColumn, EpochTag, SetupTab } from "../dashboard/dashboard.slint";
 import { QuietButton, ShapeCard, CrPreset, TickBox } from "create.slint";
@@ -49,17 +49,20 @@ export component SelectableHarness inherits Window {
     preferred-width: 600px;
     preferred-height: 400px;
     IceGround {
-        page := RoundPage {
-            content-height: root.tall ? max(2000px, col.preferred-height) : col.preferred-height;
-            col := VerticalLayout {
-                padding: 20px;
-                spacing: 16px;
-                alignment: start;
-                HorizontalLayout { alignment: start; IceButton { label: "Before"; } }
-                first := SelectableText { text: root.value; }
-                HorizontalLayout { alignment: start; IceButton { label: "After"; } }
-                SelectableNotice { text: root.value; }
-                PanelLines { lines: []; text: root.value; }
+        PageKeys {
+            paged(k) => { page.page(k); }
+            page := RoundPage {
+                content-height: root.tall ? max(2000px, col.preferred-height) : col.preferred-height;
+                col := VerticalLayout {
+                    padding: 20px;
+                    spacing: 16px;
+                    alignment: start;
+                    HorizontalLayout { alignment: start; IceButton { label: "Before"; } }
+                    first := SelectableText { text: root.value; }
+                    HorizontalLayout { alignment: start; IceButton { label: "After"; } }
+                    SelectableNotice { text: root.value; }
+                    PanelLines { lines: []; text: root.value; }
+                }
             }
         }
     }

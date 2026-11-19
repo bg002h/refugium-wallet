@@ -365,3 +365,49 @@ fn no_page_sets_mouse_drag_pan() {
         Vec::<String>::new()
     );
 }
+
+/// One key press and release, with `held` modifier keys down around it.
+fn key(h: &SelectableHarness, k: Key, held: &[Key]) {
+    for m in held {
+        ev(h, WindowEvent::KeyPressed { text: (*m).into() });
+    }
+    ev(h, WindowEvent::KeyPressed { text: k.into() });
+    ev(h, WindowEvent::KeyReleased { text: k.into() });
+    for m in held.iter().rev() {
+        ev(h, WindowEvent::KeyReleased { text: (*m).into() });
+    }
+}
+
+/// R5 (architect-keyboard-scroll.md, W3a-E1): the harness's page, 400 px
+/// high over 2000 px of content, pages on Page Down, End and Home from a
+/// focused button; a page is its height less 40 px.
+#[test]
+fn harness_page_keys() {
+    let h = harness(true);
+    common::tab(h.window());
+    key(&h, Key::PageDown, &[]);
+    assert_eq!(h.get_page_y(), -360.0, "Page Down pages");
+    key(&h, Key::End, &[]);
+    assert_eq!(h.get_page_y(), -1600.0, "End pages to the end");
+    key(&h, Key::Home, &[]);
+    assert_eq!(h.get_page_y(), 0.0, "Home pages to the top");
+}
+
+/// R6 (guard): in a selectable block Home and End move the text cursor and
+/// the page stays where it is; Ctrl+End goes to the text's end.
+#[test]
+fn harness_home_end_move_the_cursor() {
+    let h = harness(true);
+    h.set_value("alpha beta\ngamma".into());
+    tab_to_block(&h);
+    key(&h, Key::End, &[]);
+    assert_eq!((h.get_cursor(), h.get_page_y()), (10, 0.0), "End: line end");
+    key(&h, Key::End, &[Key::Control]);
+    assert_eq!(h.get_cursor(), 16, "Ctrl+End: the text's end");
+    key(&h, Key::Home, &[]);
+    assert_eq!(
+        (h.get_cursor(), h.get_page_y()),
+        (11, 0.0),
+        "Home: line start"
+    );
+}
