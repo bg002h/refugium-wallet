@@ -747,3 +747,16 @@ fn w2_wire_plate_check_spawns() {
     assert!(argv.contains(&d.0.display().to_string()), "{argv}");
     assert!(argv.trim_end().ends_with("--root\n1"), "{argv}");
 }
+
+#[test]
+fn w2_wire_section_renders() {
+    use common::has_label;
+    let r = rig_with_example(Platform::Linux);
+    // The route and the step, as a holder opens them.
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    let b = r.app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4), "step 4 opens");
+    assert!(has_label(&r.app, "Choose the sitting folder…"));
+    assert!(has_label(&r.app, "Export the plan and start the sitting"));
+    assert!(!has_label(&r.app, "Read the hand-back"), "before any export");
+}
