@@ -8042,3 +8042,32 @@ line reads "pending" until the owning thread files the primary entry.
   - `grid-spec-r2-m6` (design/agent-reports/review-grid-spec-r2.md:66): GR-21 item 6: txid hex order, schema mismatch counted as unparsable, and a write keeping other Refugia's records. Fix: the report's sentence.
   - `grid-spec-r2-m7` (design/agent-reports/review-grid-spec-r2.md:67): GR-8.1 when the pointer leaves cell B while focus stays on cell A, A's card is not said to return. Fix: "when the pointer leaves, the focused cell's card shows".
   - `grid-spec-r2-m8` (design/agent-reports/review-grid-spec-r2.md:68): GR-5.1 cell 124 px + gap 8 px = 132 px against the 131 px pitch: a yearly row gets a 1 px leader from the third cell. Fix: min gap 7 px, or leaders only above 4 px.
+
+## grid-spec-r3-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r3.md` Minors and Nits (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by fold 6 per the architect's fix texts (refugium-coordinator `agent-reports/architect-grid-r3-fixtexts.md`, Claude Opus 5.5, claude-opus-5-5). M-1 is fixed by fold 6 (E-G8).
+- Owed:
+  - `grid-spec-r3-m2` (design/agent-reports/review-grid-spec-r3.md:33): TRACE `grid_calendar_date_placement_future` and `_past` name the calendar refuge's wallets "(0, 0)" and "(1, 0)", which in the spec's (k, e) notation are Family vault's and Long horizon's. Fix: a fourth refuge k = 3 with wallets (3, 0) and (3, 1), and say whether Long horizon and Rainy-day are in the fixture.
+  - `grid-spec-r3-m3` (design/agent-reports/review-grid-spec-r3.md:34): a calendar cell whose hidden variant (a wait wallet) holds the first coins gets T-GR-44 ("the ring, the mark and the tag follow them") and an F from that variant, although GR-2 says a calendar cell has no opening height. Fix: "T-GR-44 is not shown on a calendar cell", and say whether such a variant's F decides the calendar cell's tag.
+  - `grid-spec-r3-m4` (design/agent-reports/review-grid-spec-r3.md:35): a calendar date far in the future places its cell thousands of px right and the track, footer scroll width and ticks grow without bound (layout only). Fix: cap the placement at 1,000 epochs of P right of the tip, or leave to the build.
+  - `grid-spec-r3-n1` (design/agent-reports/review-grid-spec-r3.md:38): E-G8's "never printed text" stands beside E-G3's printed tick labels "+1 yr". Fix: one line in E-G8's Why, "the tick labels are graphic labels, E-G3".
+  - `grid-spec-r3-n2` (design/agent-reports/review-grid-spec-r3.md:39): TRACE `grid_calendar_date_placement_past`'s "a date equal to the tip's date maps to Hp = tip" holds only at a mediantime of 00:00:00 UTC. Fix: "with the fixture's tip, the date 2030-01-01 maps to Hp = tip".
+
+## grid-spec-r3-i1
+
+- Tier: grid build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: design/SPEC_grid.md GR-2 (a refuge with no lock) and GR-23 row grid_no_opening_cell; design/agent-reports/review-grid-spec-r3.md I-1; refugium-coordinator agent-reports/architect-grid-r3-fixtexts.md
+- Owed: RED row grid_no_opening_cell as fixed (a build that reads "any time" as a whole label fails its `2 of @0, @1, @2 any time` case; one that takes any part ending ` any time` fails its Family vault case, which must read T-GR-11). Closed by its GREEN commit.
+
+## grid-spec-r3-i2
+
+- Tier: grid build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: design/SPEC_grid.md GR-5.4, GR-8.4, GR-9.1, GR-12.1, GR-13.3, T-GR-103, E-G9 and GR-23 rows grid_cell_tags_by_first_coins, grid_calendar_date_placement_future, grid_calendar_cell_tags_by_kind, grid_sort_calendar_refuge_by_placement; design/agent-reports/review-grid-spec-r3.md I-2; Brian 2026-11-19 (refugium-coordinator status/screens-designer-qs.md@3e77615a1:L76)
+- Owed: RED rows grid_cell_tags_by_first_coins and grid_calendar_date_placement_future as fixed, and the new rows grid_calendar_cell_tags_by_kind and grid_sort_calendar_refuge_by_placement (a build that draws no Move now, leaves a calendar cell untagged, raises the banner on a confirmed calendar coin, or sorts a calendar refuge after every refuge with an F fails one). Closed by its GREEN commit.

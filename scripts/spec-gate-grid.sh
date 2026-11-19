@@ -2,7 +2,7 @@
 # spec-gate-grid.sh: machine checks of the grid spec (the dashboard's grid body; its path is
 # the first argument, so this script names no docs file: ci/code-docs-check.sh). It reads this
 # repository at 38ad064 (and the mr-gui rules branch at 3617b94), mnemonic-refugium at
-# 3815bb4e and the coordinator at 28f29cbb0, 0bf321ec6, 6083f2c5f, 12908cad5, d36049a80 and d54ac039a with `git show`, so working trees do not matter.
+# 3815bb4e and the coordinator at 28f29cbb0, 0bf321ec6, 6083f2c5f, 12908cad5, d36049a80, d54ac039a and 3e77615a1 with `git show`, so working trees do not matter.
 #
 # usage: scripts/spec-gate-grid.sh SPEC              exit 0 = every check passed, 1 = a miss
 #        scripts/spec-gate-grid.sh --self-test SPEC  plants one fault per check in a copy;
@@ -15,7 +15,7 @@
 #
 # Checks:
 #  1. every cite FILE@COMMIT:Lnnn[-mmm] resolves: rw cites at 38ad064 or 3617b94, `mr:` cites at
-#     3815bb4e, `C:` cites at 28f29cbb0, 0bf321ec6, 6083f2c5f, 12908cad5, d36049a80 or d54ac039a; no other commit; the file exists there and the lines are
+#     3815bb4e, `C:` cites at 28f29cbb0, 0bf321ec6, 6083f2c5f, 12908cad5, d36049a80, d54ac039a or 3e77615a1; no other commit; the file exists there and the lines are
 #     inside it; every `I:` board path exists under INPUTS;
 #  2. every GR-19 quote row occurs, whitespace-normalised (`\|` read as `|`), inside its cited
 #     lines; and every rw quote at 38ad064 still occurs in the same file at origin/main;
@@ -57,7 +57,7 @@ text = open(spec_path, encoding="utf-8").read()
 lines = text.split("\n")
 RW, MR, CO, INP = (os.environ[k] for k in ("RW_REPO", "MR_REPO", "COORD_REPO", "INPUTS"))
 RW_COMMITS = {"38ad064", "3617b94"}
-CO_COMMITS = {"28f29cbb0", "0bf321ec6", "6083f2c5f", "12908cad5", "d36049a80", "d54ac039a"}  # rulings; Brian's 2026-11-19 STOP rulings; fold 2 rulings (STOP-G11, variant marks, rings); fold 3 rulings (canvas review, grid keys); fold 4 rulings (STOP-G12, drag and scroll texts, time format)
+CO_COMMITS = {"28f29cbb0", "0bf321ec6", "6083f2c5f", "12908cad5", "d36049a80", "d54ac039a", "3e77615a1"}  # rulings; Brian's 2026-11-19 STOP rulings; fold 2 rulings (STOP-G11, variant marks, rings); fold 3 rulings (canvas review, grid keys); fold 4 rulings (STOP-G12, drag and scroll texts, time format); fold 6 rulings (review r3 I-2: tags by kind, Move now)
 fails = []
 cache = {}
 
@@ -262,6 +262,7 @@ if [ "${1:-}" = "--self-test" ]; then
   plant cite-commit-coordinator-g14 "s.replace('@d54ac039a:L72 | \"Date', '@0000000:L72 | \"Date', 1)" || bad=1
   plant cite-commit-coordinator-new "s.replace('@12908cad5:L65', '@0000000:L65', 1)" || bad=1
   plant cite-commit-coordinator "s.replace('@0bf321ec6:L50)', '@0000000:L50)', 1)" || bad=1
+  plant cite-commit-coordinator-r3 "s.replace('@3e77615a1:L76 | \"If heir', '@0000000:L76 | \"If heir', 1)" || bad=1
   plant errata-ref "s + '\nSee E-G99.\n'" || bad=1
   plant fence "s + '\n\`\`\`\nx\n\`\`\`\n'" || bad=1
   plant hedge "s.replace('| Hide earlier epochs |', '| Hide earlier epochs if you may |', 1)" || bad=1
