@@ -2464,3 +2464,277 @@ fn scpp_send_fallback_on_screen() {
     assert!(has("The sentence matches."), "T-AC-24");
     assert!(s.get_build_enabled(), "Build is on");
 }
+
+// ---- E1: step 1 of Refresh the wait and Move forward ------------------------------------------
+
+/// The one-refuge fixture card exported with a wait wallet at epochs 0, 1 and 2: the real
+/// descriptors, member (0, 0)'s paths replaced by a wait with an epoch date, and the members
+/// (1, 0) and (2, 0) added (so Move forward has a later epoch to go to).
+const WAIT_PATHS: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+
+fn wait_descs(real: Vec<mr_codec::api::WatchDescriptor>) -> Vec<mr_codec::api::WatchDescriptor> {
+    let relabel = |label: &str, e: u64| {
+        let parts: Vec<&str> = label.split("; ").collect();
+        let head = parts[0].replacen("member (0, 0)", &format!("member ({e}, 0)"), 1);
+        format!("{head}; {WAIT_PATHS}; {}", parts[parts.len() - 1])
+    };
+    let mut out = real.clone();
+    out[0].label = relabel(&real[0].label, 0);
+    for e in [1_u64, 2] {
+        for (i, w) in real.iter().take(2).enumerate() {
+            let mut n = w.clone();
+            if i == 0 {
+                n.label = relabel(&real[0].label, e);
+            }
+            n.descriptor = n.descriptor.replacen("wsh(", &format!("wsh(x{e}"), 1);
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// `RealApi`, with the export relabelled by [`wait_descs`].
+struct WaitApi;
+
+impl refugium_view::restore::RestoreApi for WaitApi {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<()> {
+        refugium_view::restore::RealApi.verify(req, network, io)
+    }
+
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        let mut o = refugium_view::restore::RealApi.export(req, network, io);
+        if let Ok((_, d)) = &mut o.result {
+            *d = wait_descs(std::mem::take(d));
+        }
+        o
+    }
+}
+
+/// The descriptors the node lists for [`WaitApi`]'s export.
+fn wait_listed() -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![RCARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={RPLATE0}"), format!("@1={RPLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(RSC0).unwrap(),
+                        mr_codec::seatcheck::parse(RSC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(1_790_985_704),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let real = mr_codec::api::export(req, Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1;
+            wait_descs(real)
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// The dashboard of the wait card read over `d` and `o`, then wallet (0, 0) opened.
+fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
+    let sc = script();
+    sc.reply(Method::ListWallets, json!([RN]));
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": RN, "descriptors": wait_listed() }),
+    );
+    mr_gui::restore_round::set_test_api(Some(Arc::new(WaitApi)));
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    let app = restore_step5(&sc);
+    mr_gui::restore_round::set_test_api(None);
+    mr_gui::balance_round::set_test_api(None);
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+    script_read(&sc, "0.00200000", "0.00000000");
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    resize(&app, 1440.0);
+    open_first_wallet(&app);
+    app
+}
+
+/// SP-11: the wallet's Refresh the wait and Move forward open step 1 of their action; T-AC-20
+/// opens Move forward's step 1 for this wallet.
+#[test]
+fn scpp_action_buttons_open_step1() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    assert!(enabled(&app, "Refresh the wait"), "Refresh is on");
+    assert!(enabled(&app, "Move forward"), "Move forward is on");
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    use slint::Model as _;
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    assert_eq!(a.get_title().as_str(), "Refresh the wait");
+    let crumb: Vec<String> = app
+        .global::<ShellBridge>()
+        .get_crumb()
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(crumb.last().map(String::as_str), Some("Refresh the wait"));
+    // T-AC-20 opens Move forward's step 1, not Refresh's.
+    press(&app, "Move forward to Epoch II instead");
+    pump_until(&app, "Move forward's step 1", |a| {
+        route(a) == Route::RoundMoveForward
+    });
+    assert_eq!(a.get_title().as_str(), "Move forward");
+    assert!(!a.get_has_block(), "Move forward never has a block");
+    // Cancel returns to the wallet; its Move forward opens step 1 too.
+    press(&app, "Cancel");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+}
+
+/// SP-11 step 1, top to bottom: the lead, the acknowledgement block (refresh only), Fee rate, the
+/// box, Cancel and Continue; Cancel returns to wallet (k, e).
+#[test]
+fn scpp_action_step1_layout() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    let y = |t: &str| rect_of(&app, t).1;
+    let lead = "All 0.00200000 sBTC of confirmed coins in this wallet go to a new address of Origin, so each coin's wait starts again.";
+    let heading = "Your heirs can spend these coins now, and this refresh does not change that";
+    let fee = rect_of(&app, "Fee rate").1;
+    let boxed = y("Signing and sending");
+    let cancel = button(&app, "Cancel").absolute_position().y;
+    let cont = button(&app, "Continue").absolute_position().y;
+    let order = [y(lead), y(heading), fee, boxed, cancel];
+    assert!(
+        order.windows(2).all(|w| w[0] < w[1]),
+        "lead, block, Fee rate, box, buttons: {order:?}"
+    );
+    assert!(
+        (cancel - cont).abs() < 2.0,
+        "Cancel and Continue share a row"
+    );
+    assert!(
+        !enabled(&app, "Continue"),
+        "Continue is off until the sentence"
+    );
+    // Move forward: no block.
+    press(&app, "Cancel");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    assert!(
+        !common::shows_line(&app, heading),
+        "Move forward shows no block"
+    );
+    // Esc does what Cancel does.
+    app.global::<ShellBridge>().invoke_close_page();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
+/// SP-2 (I-2): with d none and o = 1, wallet (0, 0) and wallet (0, 1) show their notes without
+/// the last sentence; Receive and Move forward are off with T-SD-10; Refresh of (0, 0) shows
+/// T-AC-17, T-AC-18 and the field, and neither T-AC-19 nor T-AC-20.
+#[test]
+fn scp_no_deposit_epoch_kinds() {
+    use refugium_view::balance::FirstEpoch::{Epoch, None as NoEpoch};
+    let app = wait_wallet(NoEpoch, Epoch(1));
+    let t_sd_10 = format!(
+        "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+    );
+    let t_ws_05 = "Origin opened to your heirs at block 1,260,000, and it stays open: coins sent here later are open to your heirs at once.";
+    assert!(
+        common::shows_line(&app, t_ws_05),
+        "T-WS-05 without its last sentence"
+    );
+    assert!(!enabled(&app, "Receive") && !enabled(&app, "Move forward"));
+    assert!(
+        count_of(&app, &t_sd_10) >= 1,
+        "T-SD-10 in {:?}",
+        texts_of(&app)
+    );
+    // Refresh of (0, 0): the open block with the field, no Move forward offer.
+    assert!(
+        enabled(&app, "Refresh the wait"),
+        "Refresh stays on with d none"
+    );
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    assert!(common::shows_line(
+        &app,
+        "Your heirs can spend these coins now, and this refresh does not change that"
+    ));
+    assert!(common::shows_line(
+        &app,
+        "To refresh anyway, type this sentence:"
+    ));
+    assert!(common::shows_line(
+        &app,
+        "I know my heir can spend this immediately"
+    ));
+    assert!(
+        !texts_of_all(&app).iter().any(
+            |t| t.starts_with("To keep these coins closed") || t.starts_with("Move forward to")
+        ),
+        "neither T-AC-19 nor T-AC-20"
+    );
+    // Wallet (0, 1): T-WS-06 without its last sentence, Receive and Move forward off.
+    app.global::<ShellBridge>().invoke_close_page();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 1, FIXTURE_R.into());
+    pump_until(&app, "wallet (0, 1)", |a| {
+        a.global::<ShellBridge>().get_wallet_e() == 1
+    });
+    assert!(
+        texts_of(&app)
+            .iter()
+            .any(|t| t.starts_with("Epoch II opens") || t.starts_with("Epoch I opens")),
+        "T-WS-06 in {:?}",
+        texts_of(&app)
+    );
+    assert!(
+        !texts_of(&app)
+            .iter()
+            .any(|t| t.contains("Move these coins forward before then."))
+    );
+    assert!(!enabled(&app, "Receive") && !enabled(&app, "Move forward"));
+}
+
+/// Every text on the window, wherever it is.
+fn texts_of_all(app: &AppWindow) -> Vec<String> {
+    common::text_items(app.window())
+        .into_iter()
+        .map(|t| t.text.to_string())
+        .collect()
+}

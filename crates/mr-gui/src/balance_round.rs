@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::Timelike;
 use refugium_node::node::{Node, SystemClock};
+use refugium_view::action::{self as action_model, ActionKind, ActionModel, ActionView};
 use refugium_view::balance::{
     self, AddressApi, BalanceModel, ClockTime, ReadCall, ReadDone, RealAddressApi, ReceiveCall,
     ReceiveDone, ReceiveStart, TitleRow,
@@ -38,7 +39,9 @@ use crate::clock::MonotonicClock;
 use crate::node_screen::NodeHandle;
 use crate::restore_round::RestoreHandle;
 use crate::round_fields::panel_view;
-use crate::ui::{AppWindow, BalanceBridge, BlMember, PanelView, RoundBridge, SdFrom, SendBridge};
+use crate::ui::{
+    ActionBridge, AppWindow, BalanceBridge, BlMember, PanelView, RoundBridge, SdFrom, SendBridge,
+};
 use crate::{diag, worker};
 
 struct Ctl {
@@ -65,6 +68,8 @@ struct Ctl {
     save_message: String,
     /// Send's change-step panel last drawn.
     send_drawn: Option<Panel>,
+    /// Refresh the wait / Move forward, step 1 (SP-11).
+    action: ActionModel,
     /// W2-V-07: the warnings of the open file's saved minted items for a card (§W2-10
     /// "Receive"); display only.
     warns: Warns,
@@ -141,6 +146,7 @@ pub fn install(
         asked: None,
         save_message: String::new(),
         send_drawn: None,
+        action: ActionModel::new(),
         warns,
         auto_done: None,
     }));
@@ -156,6 +162,7 @@ pub fn install(
     b.set_unconfirmed_label(balance::UNCONFIRMED_LABEL.into());
     b.set_send_label(send_model::SEND_LABEL.into());
     install_send(app, &ctl);
+    install_action(app, &ctl);
 
     let read = |c: Shared, w: slint::Weak<AppWindow>| {
         move || {
@@ -291,6 +298,109 @@ fn open_with_receive(app: &AppWindow, k: usize, e: u64, refuge: &str) {
             i32::try_from(e).unwrap_or(0),
             refuge.into(),
         );
+}
+
+/// Refresh the wait and Move forward, step 1 (SP-11): the texts, and what its buttons and
+/// fields do.
+fn install_action(app: &AppWindow, ctl: &Shared) {
+    let a = app.global::<ActionBridge>();
+    a.set_fee_label(send_model::FEE_LABEL.into());
+    a.set_stepper(action_model::STEPPER.into());
+    a.set_cancel_label(action_model::CANCEL_LABEL.into());
+    a.set_continue_label(action_model::CONTINUE_LABEL.into());
+    // The wallet's Refresh the wait (0) and Move forward (1) open step 1 on the wallet shown.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<BalanceBridge>().on_action_opened(move |i| {
+        if let Some(app) = w.upgrade()
+            && let Some((k, e)) = shown_wallet(&app)
+        {
+            let kind = if i == 0 {
+                ActionKind::Refresh
+            } else {
+                ActionKind::Move
+            };
+            c.borrow_mut().action.open(kind, k, e);
+        }
+        redraw(&w, &c);
+    });
+    // T-AC-20: Move forward's step 1 for the wallet step 1 shows.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_move_instead(move || {
+        {
+            let mut ctl = c.borrow_mut();
+            let (k, e) = ctl.action.wallet();
+            ctl.action.open(ActionKind::Move, k, e);
+        }
+        if let Some(app) = w.upgrade() {
+            app.global::<crate::ui::ShellBridge>()
+                .invoke_navigate(crate::ui::Route::RoundMoveForward);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_fee_edited(move |t| {
+        c.borrow_mut().action.edit_fee(&t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_sentence_edited(move |t| {
+        c.borrow_mut().action.edit_sentence(&t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_tick_toggled(move || {
+        let Some(app) = w.upgrade() else { return };
+        let on = !app.global::<ActionBridge>().get_ticked();
+        c.borrow_mut().action.set_tick(on);
+        refresh(&app, &c);
+    });
+}
+
+/// Push step 1's view into `ActionBridge`.
+fn refresh_action(app: &AppWindow, v: Option<&ActionView>) {
+    let a = app.global::<ActionBridge>();
+    a.set_has_view(v.is_some());
+    let Some(v) = v else { return };
+    a.set_title(v.title.into());
+    a.set_lead(v.lead.as_str().into());
+    a.set_unconfirmed(v.unconfirmed.clone().unwrap_or_default().into());
+    let fee = v.fee.text.as_str();
+    if a.get_fee().as_str() != fee {
+        a.set_fee(fee.into());
+    }
+    a.set_fee_refusal(v.fee.refusal.clone().unwrap_or_default().into());
+    a.set_box_heading(v.box_heading.into());
+    a.set_box_lines(strings(&v.box_lines));
+    a.set_continue_enabled(v.cont.enabled);
+    a.set_continue_reason(v.cont.reason.clone().unwrap_or_default().into());
+    let block = v.block.as_ref();
+    a.set_has_block(block.is_some());
+    a.set_block_heading(
+        block
+            .and_then(|b| b.heading.clone())
+            .unwrap_or_default()
+            .into(),
+    );
+    a.set_block_lines(strings(block.map_or(&[][..], |b| b.lines.as_slice())));
+    a.set_move_button(
+        block
+            .and_then(|b| b.move_button.clone())
+            .unwrap_or_default()
+            .into(),
+    );
+    let sentence = block.and_then(|b| b.sentence.as_ref());
+    a.set_has_sentence(sentence.is_some());
+    a.set_sentence_label(sentence.map_or("", |s| s.label).into());
+    a.set_sentence(sentence.map_or("", |s| s.sentence).into());
+    a.set_sentence_hint(sentence.map_or("", |s| s.hint).into());
+    let typed = sentence.map_or("", |s| s.text.as_str());
+    if a.get_sentence_text().as_str() != typed {
+        a.set_sentence_text(typed.into());
+    }
+    let tick = block.and_then(|b| b.tick.as_ref());
+    a.set_has_tick(tick.is_some());
+    a.set_tick_label(tick.map_or("", |t| t.label.as_str()).into());
+    a.set_ticked(tick.is_some_and(|t| t.ticked));
 }
 
 /// Send's texts and actions (D23-7, §12.3).
@@ -911,6 +1021,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let ctl_auto_done = ctl.auto_done;
     let (model, node, drawn) = (&ctl.model, &ctl.node, &mut ctl.drawn);
     let (send, send_drawn) = (&ctl.send, &mut ctl.send_drawn);
+    let action = &ctl.action;
     let warns = ctl.warns.clone();
     let s = app.global::<SendBridge>();
     s.set_save_open(ctl.save_open);
@@ -922,6 +1033,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         node.with_ref(|n: &Node| {
             let v = model.balance(r, n, now);
             let sv = send.view(model, r, n, now);
+            let av = action.view(model, r, n);
             // §12.2 "The offer note" (rescan ruling 2026-10-21).
             b.set_offer_note(r.offer_note(n).unwrap_or_default().into());
             b.set_refresh_enabled(v.refresh.enabled);
@@ -1000,6 +1112,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_until(r.until.unwrap_or_default().into());
 
             refresh_send(app, &sv, send_drawn);
+            refresh_action(app, av.as_ref());
         })
     });
     if shown.is_none() || !app.global::<crate::ui::ShellBridge>().get_receive_pressed() {

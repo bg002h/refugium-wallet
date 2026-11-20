@@ -14,6 +14,7 @@ import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceBridge, BalanceScreen } from "round/balance.slint";
 import { ReceivePicker } from "round/receive_picker.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
+import { ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
 import { FindingPage, NvPage } from "pages.slint";
@@ -508,6 +509,29 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        // Refresh the wait and Move forward, step 1 (SP-11), with the same status bar.
+        if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward: action-keys := PageKeys {
+            esc: !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { self.focus(); }
+            paged(k) => { action-screen.page(k); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    action-screen := ActionScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
         // A wallet screen (A4, SP-5): the crumb, the title and the subtitle; its
         // body is phase B's.
         if ShellBridge.route == Route.wallet: wallet-keys := PageKeys {
@@ -594,6 +618,7 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
             && ShellBridge.route != Route.dashboard
             && ShellBridge.route != Route.round-send
+            && ShellBridge.route != Route.round-refresh && ShellBridge.route != Route.round-move-forward
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
             && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
             && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page

@@ -172,6 +172,14 @@ export component WalletScreen inherits RoundPage {
                             BalanceBridge.send-opened();
                             ShellBridge.navigate(Route.round-send);
                         }
+                        if (i == 2) {
+                            BalanceBridge.action-opened(0);
+                            ShellBridge.navigate(Route.round-refresh);
+                        }
+                        if (i == 3) {
+                            BalanceBridge.action-opened(1);
+                            ShellBridge.navigate(Route.round-move-forward);
+                        }
                     }
                 }
                 Text {
