@@ -327,7 +327,9 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
             return;
         }
         // Away from Create the watch waits; it looks again on return.
-        if app.global::<ShellBridge>().get_route() != Route::CreateSetup {
+        if app.global::<ShellBridge>().get_route() != Route::CreateSetup
+            || !app.global::<CreateBridge>().get_sitting_exported()
+        {
             return;
         }
         let Ok(md) = std::fs::metadata(&w.path) else {

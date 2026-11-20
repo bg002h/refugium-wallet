@@ -1528,3 +1528,32 @@ fn w2_wire_autoread_waits_off_create() {
     on_create(&r);
     assert!(run_until(&r.app, 8, read_shown), "back on Create: read");
 }
+
+#[test]
+fn w2_wire_autoread_waits_while_hidden() {
+    let (r, d) = exported();
+    on_create(&r);
+    r.create.with_model(&r.app, |m| {
+        for s in m.build_seeds() {
+            assert!(m.set_seed_make(s, Make::Record));
+        }
+    });
+    settle(&r.app);
+    let b = r.app.global::<CreateBridge>();
+    assert!(!b.get_sitting_exported(), "section hidden: no read button");
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    run_until(&r.app, 3, read_shown);
+    // Show the section again: an unseen read would have left the stale line (W2-HB-06).
+    r.create.with_model(&r.app, |m| {
+        for s in m.build_seeds() {
+            assert!(m.set_seed_make(s, Make::Draws));
+        }
+    });
+    settle(&r.app);
+    assert!(b.get_sitting_exported());
+    assert_eq!(
+        b.get_sitting_stale(),
+        "",
+        "read while the section was hidden"
+    );
+}
