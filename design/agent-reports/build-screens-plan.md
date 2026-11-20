@@ -166,3 +166,31 @@ Resume 9 (Claude Sonnet 5.5, claude-sonnet-5-5): D1 GREEN; stopped on context be
 - FOLLOWUPS lines I would add (not added): "screens-plan-d1-dashboard-send: the dashboard's Send button still opens the
   From list (no wallet); remove with the dashboard Send button."
 Counts: 0 Critical, 0 Important, 0 questions, D1 of D1-G done.
+
+## Resume at
+Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go).
+- D2 RED 333bd6e (all five rows fail: change request epoch 0, min_lead 30; d-refused sends a request; d2-red.log), TRACE leg
+  a0cfcd9. GREEN 7ff462d (refugium-view 869/869, d2-green-view2.log). Planted mutant `c = d` (drop max(e, d)): only
+  scp_send_change_in_deposit_epoch fails (the (0, 4) leg), reverted.
+- D2 decisions: d refused shows mr's failure line as the result text (no panel; `Shown` cannot be built without an mr
+  outcome); the model's NoMember/NoUnused/Disagree texts now name wallet (k, c) via balance::texts::*_for (T-RH-04..06);
+  everything choice: no epoch call, no change step, no `changeAddress` option; d none is the interim (k, e) with
+  accept_deadline false until D3; a From label with no readable shape/epoch stops as NoMember naming epoch 0.
+- SP-19 test changes: Recording/Constructed answer first_receivable_epoch Epoch(0); send_change_address (guards 180/false),
+  send_change_no_shape_part and send_change_address' T-RH-06 text, stop_1_rebuild_state_drops_review (disagree_rh),
+  send_everything (no script_change). regtest_send (needs bitcoind) compiles, not run here.
+- Slips: two `sed -i` one-liners (pub use in balance/mod.rs; disagree -> disagree_rh in tests/send.rs); no content effect.
+  Also two empty heredocs (no content written).
+- D3 RED ab55716 (scpp_fallback_texts_calendar, scp_send_change_fallback, scpp_fallback_next_build_cases fail against a
+  skeleton; d3-red.log), GREEN model d5aa32f (refugium-view 872/872, d3-green-view.log), GREEN gui 779e74d
+  (scpp_send_fallback_on_screen, d3-gui.log; no separate GUI RED: it cannot compile before the bridge exists). Planted
+  mutants killed: ack ignored (scp_send_change_fallback, scpp_fallback_next_build_cases), retry of (k, e) after a refusal
+  (scp_send_change_refusal_is_not_fallback, the D3 run the plan asks for).
+- D3 decisions: floor wallets (T-SD-20, T-SD-21) draw the block with no sentence or tick and Build is on after the first
+  stop; a label with no date to name (open, Dates::None) shows T-SD-10 alone and asks the typed sentence; inside the lead
+  with no usable date (none, or h not above the tip, ruling R2) also asks the typed sentence, not a tick; tick labels:
+  T-AC-28 (height), T-AC-38 (calendar), T-AC-42 (both dates), <HEIGHT> = `block N`, <EPOCH WHEN> = `when(h)`; the
+  acknowledgement is dropped by open_wallet, open_without_wallet, a changed From and a Build that finds d an epoch; a
+  Build error that never read d keeps it; the everything choice hides the block and gates nothing; d refused (no block).
+  GUI: the block sits between Fee rate and Build; the sentence field's label is empty (spoken label T-SD-13), T-SD-13
+  and T-AC-22 are lines above it.
