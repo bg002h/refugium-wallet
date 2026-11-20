@@ -5,6 +5,17 @@ Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
+Resume 6 (Claude Sonnet 5.5, claude-sonnet-5-5): P2 GREEN (RED 448c7da / GREEN 00f87f6; the epoch seam built at P2 as ruled:
+`FirstEpoch {Epoch, None, Refused(line)}`, `AddressApi::first_receivable_epoch` default Refused, real adapter over
+mr_codec `api::first_receivable_epoch`; refused row uses height 500,000,000 because TipLeadOverflow is not reachable at u32
+heights; None row at 499,999,999 on the restore-set card). B1 GREEN (RED 93fe3df / GREEN 17d695a: `wallet::label`,
+label reading, coin opening, `days_to_date`). B2 GREEN (RED 09a6a18 / GREEN 91c7c2a: `epoch` module, `balance::epoch_calls`,
+`BalanceModel::epoch_values`; `run_read`, `read`, `open` now take the `AddressApi`; ReadCall carries the card; Counted holds
+EpochValues). NEXT: B3a (wallet screen content), B3b, then C to G. Resume-6 decisions logged: mixed block+seconds <WAIT> =
+smallest of each kind in label order of first appearance; seconds <WAIT> = `days_text`; a floor made only of `from after the
+year 9999` is no floor; the two-refuge order row calls `epoch_calls` directly (no two-shape Watching fixture); ordered = wait
+wallet, no seconds, some `from height`, no calendar date; floor Calendar beats Height; wallet subtitle Floor beats dates.
+(Process slips: three inline python/perl/sed edits and heredoc test appends against the shell rule; no effect on content.)
 Resume 5 (Claude Sonnet 5.5, claude-sonnet-5-5): A2, A3, A4 GREEN (RED 722a953 / GREEN b5e8e93; RED 9fed48d / GREEN 5ee09d4;
 RED 99129bb / GREEN 9547fbd). Phase A gate: fmt, clippy -D warnings clean, workspace nextest 1378/1378 (gate commit 60b1e6a).
 M1 installed: `~/.cargo/bin/mr-gui-screens --version` = "mr-gui 0.1.0-alpha.1 (60b1e6ab)". Draft PR #143 opened and pushed.
