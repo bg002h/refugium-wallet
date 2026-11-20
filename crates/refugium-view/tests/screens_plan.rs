@@ -193,3 +193,386 @@ fn scpp_epoch_api_typed_none() {
         other => panic!("a refused tip answers refused, not {other:?}"),
     }
 }
+
+// ---- B1: reading a label --------------------------------------------------------------
+
+mod labels {
+    //! The labels the SP-20 rows print (verbatim), and the others B1's rows name.
+    pub const HEAD: &str = "member (0, 0) [card 0011aabb]: chain 0, change chain 1";
+    pub const TAIL: &str = "shape 0 (id 01020304)";
+    pub const BAND: &str = "(estimated between 2034-11-27 and 2035-05-26)";
+
+    pub fn label(paths: &str) -> String {
+        format!("{HEAD}; {paths}; {TAIL}")
+    }
+}
+
+use labels::{BAND, label};
+use refugium_view::wallet::{self, Card, Dates, Floor, Lead, Subtitle};
+
+fn wd(label: &str, change: bool) -> mr_codec::api::WatchDescriptor {
+    mr_codec::api::WatchDescriptor {
+        label: label.to_owned(),
+        descriptor: format!("wsh({label})"),
+        change,
+        discovery: false,
+    }
+}
+
+/// SP-2 Wallet (k, e): the descriptor whose label begins `member (e, 0) ` and whose last part is `shape k (id ...)`.
+#[test]
+fn scpp_wallet_descriptor_lookup() {
+    let l = |e: u64, s: usize, k: usize| {
+        format!(
+            "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; @0 any time; shape {k} (id 0102030{k})"
+        )
+    };
+    let descs = vec![
+        wd(&l(2, 0, 0), false),
+        wd(&l(2, 1, 1), false),
+        wd(&l(2, 0, 1), false),
+        wd("", true),
+        wd(&l(2, 0, 1), true),
+    ];
+    let found = wallet::wallet_descriptor(&descs, 1, 2).expect("wallet (1, 2)");
+    assert_eq!(found.label, l(2, 0, 1), "member (2, 0) of shape 1");
+    assert!(!found.change, "a receive descriptor");
+    assert!(
+        std::ptr::eq(found, &descs[2]),
+        "the first match, not the variant (2, 1)"
+    );
+    assert_eq!(
+        wallet::wallet_descriptor(&descs, 0, 2).unwrap().label,
+        l(2, 0, 0)
+    );
+    assert!(
+        wallet::wallet_descriptor(&descs, 1, 3).is_none(),
+        "no member"
+    );
+    assert!(
+        wallet::wallet_descriptor(&descs, 2, 2).is_none(),
+        "no shape 2"
+    );
+}
+
+fn rd(paths: &str) -> wallet::Reading {
+    wallet::read_label(&label(paths)).unwrap_or_else(|| panic!("unread: {paths}"))
+}
+
+/// SP-2 Wait, Label parts, The epoch date, The calendar date: each label read as SP-2 says.
+#[test]
+fn scpp_label_reading_table() {
+    // "1 block" and "N blocks (range)" both read; the range is ignored.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 1 block");
+    assert_eq!((r.is_wait, r.wait_blocks), (true, Some(1)));
+    assert_eq!(r.wait_words.as_deref(), Some("1 block (9 to 11 minutes)"));
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks (328 to 402 days)");
+    assert_eq!(r.wait_blocks, Some(52_560));
+    assert_eq!(
+        r.wait_words.as_deref(),
+        Some("52,560 blocks (328 to 402 days)")
+    );
+    assert_eq!(r.parts.len(), 2);
+    assert_eq!(r.parts[0].kind, wallet::PartKind::Open);
+    assert_eq!(r.parts[1].kind, wallet::PartKind::Wait);
+    // The smallest block count wins.
+    let r =
+        rd("@1 each UTXO's confirmation + 288 blocks; @0 each UTXO's confirmation + 144 blocks");
+    assert_eq!(r.wait_blocks, Some(144));
+    assert_eq!(
+        r.wait_words,
+        Some(refugium_view::dashboard::format::wait_text(144))
+    );
+    // A seconds label has no N; its words are the built "N days" text.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 172,800 seconds");
+    assert_eq!(
+        (r.is_wait, r.seconds_wait, r.wait_blocks),
+        (true, true, None)
+    );
+    assert_eq!(r.wait_words.as_deref(), Some("2 days"));
+    // Blocks then seconds, in label order, joined by " or ".
+    let r = rd(
+        "@0 any time; @1 each UTXO's confirmation + 144 blocks; @1 each UTXO's confirmation + 172,800 seconds",
+    );
+    assert_eq!(
+        r.wait_blocks, None,
+        "N only when every relative lock counts blocks"
+    );
+    assert_eq!(
+        r.wait_words,
+        Some(format!(
+            "{} or 2 days",
+            refugium_view::dashboard::format::wait_text(144)
+        ))
+    );
+    let r = rd(
+        "@0 any time; @1 each UTXO's confirmation + 172,800 seconds; @1 each UTXO's confirmation + 144 blocks",
+    );
+    assert_eq!(
+        r.wait_words,
+        Some(format!(
+            "2 days or {}",
+            refugium_view::dashboard::format::wait_text(144)
+        ))
+    );
+    // A date part: its date is its latest `from` lock; the epoch date is the smallest across parts.
+    let r = rd(&format!("@0 any time; @1 from height 1,260,000 {BAND}"));
+    assert_eq!(
+        (r.is_wait, r.epoch_date, r.calendar_date.clone()),
+        (false, Some(1_260_000), None)
+    );
+    assert_eq!(r.parts[1].kind, wallet::PartKind::Date);
+    let r = rd("@0 any time; @1 from height 1,300,000; @0, @1 from height 1,260,000");
+    assert_eq!(r.epoch_date, Some(1_260_000));
+    // `from after the year 9999` is no calendar date and no epoch date.
+    let r = rd("@0 any time; @1 from after the year 9999");
+    assert_eq!((r.epoch_date, r.calendar_date.clone()), (None, None));
+    assert_eq!(r.parts[1].kind, wallet::PartKind::Date);
+    // A calendar date; the earliest of several.
+    let r = rd("@0 any time; @1 from 2033-05-18; @0, @1 from 2031-06-01");
+    assert_eq!(r.calendar_date.as_deref(), Some("2031-06-01"));
+    // SP-20 scp_label_parts_split_date: wait wallet with the calendar date 2033-05-18.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18");
+    assert_eq!(
+        (r.is_wait, r.calendar_date.as_deref(), r.floor.clone()),
+        (true, Some("2033-05-18"), Floor::None)
+    );
+    // Its third part gives the date; the first has no `from` lock, so no floor.
+    let r = rd(
+        "@0, @1 each UTXO's confirmation + 52,560 blocks; 1 of @0, @1 each UTXO's confirmation + 52,560 blocks and from 2033-05-18; @0, @1 from 2033-05-18",
+    );
+    assert_eq!(r.calendar_date.as_deref(), Some("2033-05-18"));
+    assert_eq!(
+        r.floor,
+        Floor::None,
+        "the first part has a wait and no `from` lock"
+    );
+    assert_eq!(
+        r.parts[1].kind,
+        wallet::PartKind::Floored,
+        "the floored part is never a date part"
+    );
+    assert_eq!(
+        r.parts[1].locks.len(),
+        2,
+        "a part is never split at ` and ` into two parts"
+    );
+    // A floor is never a date: calendar floor and height floor.
+    let r = rd("@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks");
+    assert_eq!(
+        (r.floor.clone(), r.calendar_date.clone()),
+        (Floor::Calendar("2033-05-18".into()), None)
+    );
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(
+        (r.floor.clone(), r.epoch_date, r.ordered),
+        (Floor::Height(1_260_000), None, true)
+    );
+    // Both dates: always separate paths.
+    let r = rd(&format!(
+        "@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+    ));
+    assert_eq!(
+        (r.epoch_date, r.calendar_date.as_deref()),
+        (Some(1_260_000), Some("2033-05-18"))
+    );
+    // A date part with a height in its band holds ` and `: one part.
+    assert_eq!(r.parts.len(), 3);
+    // Ordered: a `from height` lock beside a wait, no calendar date, no seconds.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    ));
+    assert!(r.ordered);
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks");
+    assert!(!r.ordered);
+    // Not a form the reading knows.
+    assert!(wallet::read_label("what is this").is_none());
+    assert!(wallet::read_label(&label("@0 any time; @1 frobnicate")).is_none());
+}
+
+/// SP-2 A coin's opening: the open height of a coin, the wallet's opening.
+#[test]
+fn scpp_coin_open_height() {
+    // A block wait: h + N.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks");
+    assert_eq!(r.coin_open_height(1_000), Some(53_560));
+    // `from height H`: H.
+    let r = rd(&format!("@0 any time; @1 from height 1,260,000 {BAND}"));
+    assert_eq!(r.coin_open_height(1_000), Some(1_260_000));
+    // The later within a part.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(
+        r.coin_open_height(1_000_000),
+        Some(1_260_000),
+        "not 1,052,560"
+    );
+    assert_eq!(r.coin_open_height(1_300_000), Some(1_352_560));
+    // The earliest across parts.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(r.coin_open_height(1_200_000), Some(1_252_560));
+    assert_eq!(r.coin_open_height(1_240_000), Some(1_260_000));
+    // None for a seconds label, and for a part that needs a date.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 172_800 seconds"
+        .replace('_', ",")
+        .as_str());
+    assert_eq!(r.coin_open_height(1_000), None);
+    let r = rd("@0 any time; @1 from 2033-05-18");
+    assert_eq!(r.coin_open_height(1_000), None);
+    // The wallet's opening: the oldest counted output's (h = blocks - c + 1), or blocks + 1.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(
+        wallet::wallet_open_height(&r, 1_250_000, Some(50_001)),
+        Some(1_252_560),
+        "h = 1,200,000"
+    );
+    assert_eq!(
+        wallet::wallet_open_height(&r, 1_000_000, None),
+        Some(1_052_561),
+        "h = blocks + 1"
+    );
+}
+
+/// SP-2 `<DAYS TO DATE>`: `wait_text(H - blocks)`, H above `blocks` only (R2).
+#[test]
+fn scpp_days_to_date() {
+    use refugium_view::dashboard::format::wait_text;
+    assert_eq!(
+        wallet::days_to_date(1_260_000, 1_207_440).as_deref(),
+        Some(wait_text(52_560).as_str())
+    );
+    assert_eq!(
+        wallet::days_to_date(1_000_001, 1_000_000).as_deref(),
+        Some(wait_text(1).as_str())
+    );
+}
+
+/// SP-8 items 1, 2, 4, 5: every fixture label lands in exactly one case; an unreadable one fails.
+#[test]
+fn scpp_label_reading_is_total() {
+    let cases: Vec<(String, Subtitle, Dates, Card, Lead)> = vec![
+        (
+            label("@0 any time; @1 each UTXO's confirmation + 52,560 blocks"),
+            Subtitle::Wait,
+            Dates::None,
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18"),
+            Subtitle::WaitDated,
+            Dates::Calendar("2033-05-18".into()),
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+            )),
+            Subtitle::WaitDated,
+            Dates::Epoch(1_260_000),
+            Card::Wait,
+            Lead::Ordered,
+        ),
+        (
+            label("@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks"),
+            Subtitle::Floor,
+            Dates::None,
+            Card::Wait,
+            Lead::CalendarFloor,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+            )),
+            Subtitle::Floor,
+            Dates::None,
+            Card::Wait,
+            Lead::Ordered,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+            )),
+            Subtitle::Date,
+            Dates::Both(1_260_000, "2033-05-18".into()),
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time; @1 each UTXO's confirmation + 172,800 seconds"),
+            Subtitle::Wait,
+            Dates::None,
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label(
+                "@0 any time; @1 each UTXO's confirmation + 144 blocks; @1 each UTXO's confirmation + 172,800 seconds",
+            ),
+            Subtitle::Wait,
+            Dates::None,
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label(&format!("@0 any time; @1 from height 1,260,000 {BAND}")),
+            Subtitle::Date,
+            Dates::Epoch(1_260_000),
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time; @1 from 2031-06-01"),
+            Subtitle::Date,
+            Dates::Calendar("2031-06-01".into()),
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time"),
+            Subtitle::Neither,
+            Dates::None,
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time; @1 from after the year 9999"),
+            Subtitle::Neither,
+            Dates::None,
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+            )),
+            Subtitle::WaitDated,
+            Dates::Both(1_260_000, "2033-05-18".into()),
+            Card::Wait,
+            Lead::Plain,
+        ),
+    ];
+    for (l, subtitle, dates, card, lead) in cases {
+        let r = wallet::read_label(&l).unwrap_or_else(|| panic!("a label that fits no case: {l}"));
+        let c = wallet::classes(&r);
+        assert_eq!(
+            (c.subtitle, c.dates, c.card, c.lead),
+            (subtitle, dates, card, lead),
+            "{l}"
+        );
+    }
+    assert!(
+        wallet::read_label(&label(
+            "@0 any time; @1 each UTXO's confirmation + many blocks"
+        ))
+        .is_none()
+    );
+}
