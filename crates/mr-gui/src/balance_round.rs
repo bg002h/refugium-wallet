@@ -69,6 +69,27 @@ struct Ctl {
     warns: Warns,
 }
 
+#[cfg(debug_assertions)]
+thread_local! {
+    static TEST_API: RefCell<Option<Arc<dyn AddressApi>>> = const { RefCell::new(None) };
+}
+
+/// Tests only (debug builds): the address API the next window installed on this thread uses in
+/// place of the real one; `None` restores the real one.
+#[cfg(debug_assertions)]
+pub fn set_test_api(api: Option<Arc<dyn AddressApi>>) {
+    TEST_API.with(|t| *t.borrow_mut() = api);
+}
+
+/// The address API a window uses: the real one, or (debug builds) the test's.
+fn api_in_use() -> Arc<dyn AddressApi> {
+    #[cfg(debug_assertions)]
+    if let Some(a) = TEST_API.with(|t| t.borrow().clone()) {
+        return a;
+    }
+    Arc::new(RealAddressApi)
+}
+
 /// The Receive warnings hook: a card's strings to W2-V-07's lines.
 pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 
@@ -101,7 +122,7 @@ pub fn install(
         model: BalanceModel::new(),
         node: node.clone(),
         restore: restore.clone(),
-        api: Arc::new(RealAddressApi),
+        api: api_in_use(),
         clock,
         read_tx,
         read_rx,

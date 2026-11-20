@@ -1529,3 +1529,170 @@ fn scpp_wallet_texts_on_screen() {
         "the plain line's Show details in {texts:?}"
     );
 }
+
+// ---- B3b: the actions card -----------------------------------------------------------
+
+/// The refuge's title on the fixture's wallet (0, 0).
+const FIXTURE_R: &str = "Owner and heir or emergency key";
+
+/// `api::address` is the real one; the epoch calls answer from the test: `d` at `min_lead` 180
+/// and `o` at 0 (SP-7).
+struct EpochFake {
+    d: refugium_view::balance::FirstEpoch,
+    o: refugium_view::balance::FirstEpoch,
+}
+
+impl refugium_view::balance::AddressApi for EpochFake {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        if req.min_lead == 180 { self.d.clone() } else { self.o.clone() }
+    }
+}
+
+/// The dashboard over the fake, then the fixture's only wallet opened.
+fn wallet_with(
+    d: refugium_view::balance::FirstEpoch,
+    o: refugium_view::balance::FirstEpoch,
+) -> AppWindow {
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    let app = dashboard_at(1440.0);
+    mr_gui::balance_round::set_test_api(None);
+    open_first_wallet(&app);
+    app
+}
+
+fn open_first_wallet(app: &AppWindow) {
+    let (_, cell) = stub_cells(app).into_iter().next().expect("a cell");
+    cell.invoke_accessible_default_action();
+    pump_until(app, "the wallet", |_| true);
+    assert_eq!(route(app), Route::Wallet);
+}
+
+fn button(app: &AppWindow, label: &str) -> ElementHandle {
+    by_role(app, AccessibleRole::Button, label).unwrap_or_else(|| panic!("no button {label:?}"))
+}
+
+fn count_of(app: &AppWindow, text: &str) -> usize {
+    texts_of(app).iter().filter(|t| t.as_str() == text).count()
+}
+
+const T_WS_15: &str = "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent.";
+
+/// SP-8 item 6: the four buttons in order, each with its line or reason beside it, then T-WS-15;
+/// an off control is disabled (drawn at 0.5).
+#[test]
+fn scpp_actions_card_layout() {
+    let app = dashboard_at(1440.0);
+    open_first_wallet(&app);
+    let order = ["Receive", "Send", "Refresh the wait", "Move forward"];
+    let ys: Vec<f32> = order.iter().map(|l| button(&app, l).absolute_position().y).collect();
+    assert!(ys.windows(2).all(|w| w[0] < w[1]), "buttons top to bottom {ys:?}");
+    // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
+    let on = order.map(|l| enabled(&app, l));
+    assert_eq!(on, [true, true, false, false], "the on and off states");
+    let reasons = [
+        (
+            "Refresh the wait",
+            format!("{FIXTURE_R} opens by date, so there is no wait to start again. Move forward moves these coins to a later date."),
+        ),
+        (
+            "Move forward",
+            format!("{FIXTURE_R} has one epoch only, so there is no later date to move to."),
+        ),
+    ];
+    for (label, reason) in reasons {
+        let b = button(&app, label);
+        let (p, s) = (b.absolute_position(), b.size());
+        let t = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.text == reason)
+            .unwrap_or_else(|| panic!("the reason of {label}: {reason}"));
+        let mid = t.rect.1 + t.rect.3 / 2.0;
+        assert!(
+            t.rect.0 >= p.x + s.width - 1.0 && mid >= p.y - 1.0 && mid <= p.y + s.height + 1.0,
+            "{label}'s reason beside it: {:?} vs {p:?} {s:?}",
+            t.rect
+        );
+    }
+    let foot = rect_of(&app, T_WS_15);
+    let last = button(&app, "Move forward");
+    assert!(
+        foot.1 >= last.absolute_position().y + last.size().height,
+        "the foot under the buttons"
+    );
+    assert_eq!(count_of(&app, T_WS_15), 1);
+}
+
+/// SP-8: with d = 2, Receive is off with T-WS-16, T-WS-17 opens wallet (k, 2).
+#[test]
+fn scp_receive_off_outside_deposit_epoch() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    assert!(!enabled(&app, "Receive"), "Receive is off");
+    let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
+    assert_eq!(count_of(&app, &reason), 1, "T-WS-16 in {:?}", texts_of(&app));
+    assert_eq!(
+        count_of(
+            &app,
+            "Refugium hands out each refuge's addresses in one epoch at a time."
+        ),
+        1,
+        "T-WS-18"
+    );
+    assert!(enabled(&app, "Open Epoch II"), "T-WS-17");
+    button(&app, "Open Epoch II").invoke_accessible_default_action();
+    pump_until(&app, "wallet (0, 2)", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    let sb = app.global::<ShellBridge>();
+    assert_eq!((sb.get_wallet_k(), sb.get_wallet_e()), (0, 2), "wallet (0, 2)");
+    assert!(
+        texts_of(&app).iter().any(|t| t == "Epoch II"),
+        "the crumb names Epoch II in {:?}",
+        texts_of(&app)
+    );
+}
+
+/// SP-2 (I-2): with d refused no kind note shows; Receive, Refresh the wait and Move forward are
+/// off, each with T-WS-19; mr's panel shows once, under the buttons, above T-WS-15.
+#[test]
+fn scp_deposit_epoch_refused_kinds() {
+    use refugium_view::balance::FirstEpoch::Refused;
+    let failure = "mr: the tip is out of range for this card".to_owned();
+    let app = wallet_with(Refused(failure.clone()), Refused(failure.clone()));
+    let t_ws_19 = format!(
+        "Refugium Wallet cannot tell which epoch of {FIXTURE_R} takes deposits: mr refused, as shown below."
+    );
+    assert_eq!(count_of(&app, &t_ws_19), 3, "T-WS-19 on three buttons: {:?}", texts_of(&app));
+    for l in ["Receive", "Refresh the wait", "Move forward"] {
+        assert!(!enabled(&app, l), "{l} is off");
+    }
+    let texts = texts_of(&app);
+    for kind_note in [
+        "Your heirs can spend these coins now",
+        "and it stays open: coins sent here later",
+        "inside your lead time",
+    ] {
+        assert!(!texts.iter().any(|t| t.contains(kind_note)), "no kind note {kind_note}");
+    }
+    assert_eq!(count_of(&app, &failure), 1, "mr's panel once");
+    let last = button(&app, "Move forward");
+    let panel = rect_of(&app, &failure);
+    let foot = rect_of(&app, T_WS_15);
+    assert!(
+        panel.1 >= last.absolute_position().y + last.size().height && panel.1 < foot.1,
+        "mr's panel under the buttons, above the foot"
+    );
+}
