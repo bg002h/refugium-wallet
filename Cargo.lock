@@ -4089,11 +4089,13 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "argon2",
  "base64",
+ "bitcoin",
  "chacha20poly1305",
  "chrono",
  "gethostname",
  "getrandom 0.3.4",
  "libc",
+ "mk-codec",
  "mr-codec",
  "refugium-node",
  "refugium-view",

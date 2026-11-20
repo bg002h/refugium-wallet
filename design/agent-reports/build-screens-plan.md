@@ -53,7 +53,7 @@ EpochValues). B3a GREEN (RED 8eaf1ae / model GREEN, then gui GREEN: wallet body 
 Counted.coins, `scpp_wallet_texts_on_screen`; screens_plan_behaviour 18/18). B3b model GREEN (RED + GREEN, screens_plan 28/28):
 `wallet::actions`. NEXT: B3b gui (actions card in Slint, the three (gui) rows: scpp_actions_card_layout,
 scp_receive_off_outside_deposit_epoch, scp_deposit_epoch_refused_kinds; Send's stand-in button replaced; T-WS-17 button opens
-wallet (k,d)), M2 install, phase B full gate (every CI job) and push, then C to G. NOT DONE: M2 install, phase B gate, C, D, E, G.
+wallet (k,d)), M2 install, phase B full gate (every CI job) and push, then C to G. (Updated in resume 11: M2 install, the phase B gate, C, D, E and G are all done; see the Resume 9, 10 and 11 sections below.)
 Decisions: Receive/Refresh/Move off-reason order = no read, d refused, (d none, one epoch), Send's reasons, wait wallet;
 fmt coordinator note: the three files were already fixed inside my P2/B2 commits (cargo fmt --all --check clean at head).
 OLDER NEXT (done): B3a (wallet screen content), B3b, then C to G. Resume-6 decisions logged: mixed block+seconds <WAIT> =
@@ -158,7 +158,7 @@ Resume 9 (Claude Sonnet 5.5, claude-sonnet-5-5): D1 GREEN; stopped on context be
   shows its card (0.00000000) with Build off; the card's label shows unfolded when no plain line, else under Show details.
 - Slips: one `sed -i` (wallet_name pub(crate)) and two heredoc appends (this report, no content effect); `cargo fmt --all`
   was run after the GREEN gui commit's tests, files reformatted and left uncommitted? (check `git status`).
-- NOT DONE: D2, D3, E1-E3, G1, phase D gate, mr-gui-screens install (none made this resume).
+- (Updated in resume 11: D2, D3, E1-E3, the phase D and E gates and the installs were done in resumes 9 and 10; G1's four regtest rows are done in resume 11, `scpp_walk_start_to_finish` in resume 10.)
 - D2 notes for the next builder: BuildCall must carry all kept descriptors and (k, e) from the From label; epoch calls (d at
   min_lead 180, o at 0, via epoch_calls' inner closure, to be factored per refuge) go after validate/getaddressinfo, before
   the change step; Recording and Constructed in balance_support answer Refused by default for first_receivable_epoch, so
@@ -248,3 +248,19 @@ Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go
   (Receive here is off on wallet (0, 0), an Open epoch; the walk takes the header Receive to the deposit epoch.) The four
   regtest rows remain NOT DONE (the question above).
 - Counts: 0 Critical, 0 Important found by me; open questions: 1 (G1 fixture and heights).
+
+## Resume 11 (Sonnet 5.5 claude-sonnet-5-5)
+
+- G1 regtest rows, ruling (a)+(b): `crates/refugium-view/tests/regtest_screens.rs` (new) and `tests/regtest_support/cards.rs` (new
+  test helper minting the funded cards from public signet test seeds; no production code path). Small locks on Core 31.1 regtest.
+- Heir spend: SIGNED with the test seeds (the harness could); `testmempoolaccept` is asserted to reject with `non-BIP68-final` /
+  `non-final` on the early tip and to accept on the open tip.
+- RED: all four rows failed before the code (red-all.log: refresh_recompute, height_floor, unordered, coin_opening).
+- GREEN: `scpp_regtest_refresh_recompute`, `scpp_regtest_height_floor`, `scpp_regtest_coin_opening`, `scpp_regtest_unordered`
+  4 of 4 passed (green-all.log). `scripts/regtest.sh` on Core 31.1: "21 of 21 rows passed" (EXPECT_310100 17 to 21; FILTER also
+  takes `scpp_regtest_`). Cargo: refugium-view dev-deps `bitcoin 0.32.102`, `mk-codec 0.5.0` (both already in Cargo.lock).
+- Closed in the GREEN commit: the four `lock-kind-*` lines (each names the regtest row and the label-driven rows).
+- Gate: cargo fmt --all clean; clippy --workspace --all-targets -D warnings clean, and with refugium-view/test-regtest clean.
+  Full workspace nextest, doc tests, deny and the rest run on CI (coordinator ruling).
+- FOLLOWUPS lines to add: none.
+- Counts: 0 Critical, 0 Important; open questions: 0.
