@@ -1,13 +1,73 @@
 //! W2 phase B (design/SPEC_w2_mr_gui_sitting.md §W2-12): the phone wallet question of
 //! step 4, the `hot` block of the plan (I1) and the draft's `hot` object.
 
-use mr_codec::sitting::{handback, plan};
+use mr_codec::sitting::{closing, handback, plan};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
+use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::{
-    CreateModel, Entry, RowId, W2_H_01, W2_H_05, w2_h_02, w2_h_03, w2_h_06, w2_h_07, w2_h_08,
+    CreateModel, Entry, RowId, W2_C_01, W2_C_02, W2_C_03, W2_C_04, W2_C_05, W2_C_06, W2_C_07,
+    W2_C_08, W2_H_01, W2_H_05, w2_h_02, w2_h_03, w2_h_06, w2_h_07, w2_h_08,
 };
+use crate::wizard::texts::fill;
+
+/// How writing I8 went for the card shown (§W2-12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum ClosingFile {
+    /// Written at the closing-in path.
+    Written,
+    /// Not written: the OS error (W2-C-07).
+    Failed(String),
+    /// A `hot` plan whose mr output has not exactly one phone wallet check command (W2-C-08).
+    NoSpan,
+}
+
+/// The closing file's state and the last read's refusal.
+#[derive(Clone, Debug, Default)]
+pub(super) struct ClosingState {
+    pub(super) file: Option<ClosingFile>,
+    /// I8's bytes, for "Write the closing file again".
+    pub(super) bytes: Vec<u8>,
+    /// W2-C-03 or W2-C-04 of the last read.
+    pub(super) note: Option<String>,
+}
+
+/// I8's `arg` words (§W2-12; W1T §T10.1): the one backquoted span of `create`'s stdout that
+/// begins `` `mr verify MR1_CARD `` and holds ` --hot-record `, after `mr verify`, with the
+/// card's strings for `MR1_CARD`, the parent key's seat records for `"KEY_1" "KEY_2"`,
+/// quotes removed. `None` for none or more than one such span.
+fn closing_args(stdout: &[String], cards: &[String], hb: &handback::HandBack) -> Option<Vec<String>> {
+    let text = stdout.join("\n");
+    let spans: Vec<&str> = text
+        .split('`')
+        .enumerate()
+        .filter(|(i, p)| {
+            i % 2 == 1 && p.starts_with("mr verify MR1_CARD") && p.contains(" --hot-record ")
+        })
+        .map(|(_, p)| p)
+        .collect();
+    let [span] = spans.as_slice() else {
+        return None;
+    };
+    let parent = hb.keys.iter().find(|k| Some(k.letter) == hb.hot.as_ref().map(|h| h.letter))?;
+    let records: Vec<String> = parent
+        .records
+        .iter()
+        .map(|r| format!("@{}=[{}/{}]{}", r.seat, r.fingerprint, r.path, r.xpub))
+        .collect();
+    let mut out = Vec::new();
+    for w in span.split_whitespace().skip(2) {
+        match w.trim_matches('"') {
+            "MR1_CARD" => out.extend(cards.iter().cloned()),
+            "KEY_1" => out.extend(records.iter().cloned()),
+            "KEY_2" => {}
+            other => out.push(other.to_owned()),
+        }
+    }
+    Some(out)
+}
 
 /// The two radios of W2-H-01.
 pub const PHONE_NO: &str = "No";
@@ -389,17 +449,177 @@ impl CreateModel {
 
     /// The closing check on steps 5 and 6; `None` before a card is minted.
     pub fn closing_view(&self) -> Option<ClosingView> {
-        None
+        self.minted.as_ref()?;
+        self.sitting.read.as_ref()?;
+        self.sitting.exported.as_ref()?;
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        match self.sitting.hot.closing {
+            Some(Closing::Pass) => {
+                return Some(ClosingView {
+                    lines: vec![W2_C_05.to_owned()],
+                    actions: Vec::new(),
+                });
+            }
+            Some(Closing::Fail) => {
+                return Some(ClosingView {
+                    lines: vec![W2_C_06.to_owned()],
+                    actions: Vec::new(),
+                });
+            }
+            None => {}
+        }
+        let (path, _) = self.sit_command()?.closing?;
+        let shown = path.display().to_string();
+        let mut lines = vec![W2_C_01.to_owned()];
+        let mut actions = Vec::new();
+        // After a reload the file's state is not kept: it was written when the card was minted.
+        match self.sitting.closing.file.clone().unwrap_or(ClosingFile::Written) {
+            ClosingFile::Written => {
+                lines.push(fill(W2_C_02, &[("<path>", &shown)]));
+                actions.push(CLOSING_READ);
+            }
+            ClosingFile::Failed(os) => {
+                lines.push(fill(W2_C_07, &[("<path>", &shown), ("<os error>", &os)]));
+                actions.push(CLOSING_WRITE_AGAIN);
+            }
+            ClosingFile::NoSpan => lines.push(W2_C_08.to_owned()),
+        }
+        lines.extend(self.sitting.closing.note.clone());
+        Some(ClosingView { lines, actions })
     }
 
     /// Read the closing result at the closing-out path (§W2-12).
     pub fn read_closing_result(&mut self) -> ClosingRead {
-        ClosingRead::Refused(String::new())
+        let Some(((_, out), e)) = self.sit_command().and_then(|c| c.closing).zip(self.sitting.exported.clone())
+        else {
+            return ClosingRead::Refused(String::new());
+        };
+        let shown = out.display().to_string();
+        let unread = |why: String| {
+            ClosingRead::Refused(fill(W2_C_03, &[("<path>", &shown), ("<os error>", &why)]))
+        };
+        let refused = match std::fs::read(&out) {
+            Err(err) => unread(err.to_string()),
+            Ok(bytes) => match closing::parse_i9(&bytes) {
+                Err(err) => unread(err.to_string()),
+                Ok(i9) => {
+                    let sha: String = Sha256::digest(&e.bytes)
+                        .iter()
+                        .map(|b| format!("{b:02x}"))
+                        .collect();
+                    let network = plan::parse(&e.bytes).map(|p| p.network).unwrap_or_default();
+                    let differs = if i9.plan_id != e.plan_id {
+                        Some("plan-id")
+                    } else if i9.plan_sha256 != sha {
+                        Some("plan-sha256")
+                    } else if i9.network != network {
+                        Some("network")
+                    } else {
+                        None
+                    };
+                    match differs {
+                        Some(what) => ClosingRead::Refused(fill(
+                            W2_C_04,
+                            &[("<path>", &shown), ("<plan-id, plan-sha256 or network>", what)],
+                        )),
+                        None if i9.pass => ClosingRead::Pass,
+                        None => ClosingRead::Fail,
+                    }
+                }
+            },
+        };
+        match &refused {
+            ClosingRead::Refused(t) => self.sitting.closing.note = Some(t.clone()),
+            other => {
+                self.sitting.closing.note = None;
+                self.sitting.hot.closing = Some(if *other == ClosingRead::Pass {
+                    Closing::Pass
+                } else {
+                    Closing::Fail
+                });
+            }
+        }
+        refused
     }
 
     /// Write the closing file again at the same path; whether it was written.
     pub fn write_closing_again(&mut self) -> bool {
-        false
+        if !matches!(self.sitting.closing.file, Some(ClosingFile::Failed(_))) {
+            return false;
+        }
+        self.put_closing();
+        matches!(self.sitting.closing.file, Some(ClosingFile::Written))
+    }
+
+    /// After a Mint that gave a card (§W2-12, W1T §T19.3 items 2 and 3): the closing file
+    /// I8 at the closing-in path, for every plan with a hand-back read.
+    pub(super) fn write_closing(&mut self) {
+        self.sitting.closing = ClosingState::default();
+        self.sitting.hot.closing = None;
+        let (Some(m), Some(e), Some(r)) =
+            (&self.minted, &self.sitting.exported, &self.sitting.read)
+        else {
+            return;
+        };
+        let (Ok(planned), Ok(hb)) = (plan::parse(&e.bytes), handback::parse(&r.bytes)) else {
+            return;
+        };
+        let cards = m.view.strings.clone();
+        let args = if planned.hot.is_some() && hb.hot.is_some() {
+            match closing_args(&m.stdout, &cards, &hb) {
+                Some(a) => a,
+                None => {
+                    self.sitting.closing.file = Some(ClosingFile::NoSpan);
+                    return;
+                }
+            }
+        } else {
+            Vec::new()
+        };
+        let sha = |b: &[u8]| -> String {
+            Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+        };
+        // Each seat no key of the hand-back fills: the record typed in mr-gui.
+        let records: Vec<String> = (0..self.keys.len())
+            .filter(|j| !self.seat_is_sitting(*j))
+            .filter_map(|j| self.keys.get(j).and_then(KeyField::record))
+            .collect();
+        let i8 = closing::ClosingIn {
+            network: planned.network.clone(),
+            plan_id: e.plan_id.clone(),
+            plan_sha256: sha(&e.bytes),
+            handback_sha256: sha(&r.bytes),
+            cards,
+            records,
+            args,
+        };
+        self.sitting.closing.bytes = closing::write_i8(&i8);
+        self.put_closing();
+    }
+
+    /// Write I8 atomically (`<path>.tmp`, write, fsync, rename) and keep how it went.
+    fn put_closing(&mut self) {
+        let Some((path, _)) = self.sit_command().and_then(|c| c.closing) else {
+            return;
+        };
+        let mut tmp = path.clone().into_os_string();
+        tmp.push(".tmp");
+        let tmp = std::path::PathBuf::from(tmp);
+        let made = std::fs::File::create(&tmp)
+            .and_then(|mut f| {
+                std::io::Write::write_all(&mut f, &self.sitting.closing.bytes)?;
+                f.sync_all()
+            })
+            .and_then(|()| std::fs::rename(&tmp, &path));
+        self.sitting.closing.file = Some(match made {
+            Ok(()) => ClosingFile::Written,
+            Err(err) => {
+                let _ = std::fs::remove_file(&tmp);
+                ClosingFile::Failed(err.to_string())
+            }
+        });
     }
 
     /// Whether the plan has a phone wallet plate (the answer is Yes, its tick is on).

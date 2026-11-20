@@ -4122,6 +4122,10 @@ impl CreateModel {
                 self.latest_names_consent = false;
                 self.mint_cleared = false;
                 self.mints_minted += 1;
+                if bmo {
+                    // §W2-12, W1T §T19.3: I8 for the card just minted.
+                    self.write_closing();
+                }
             }
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };

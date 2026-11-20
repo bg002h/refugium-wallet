@@ -330,6 +330,8 @@ pub(super) struct State {
     pub(super) label_refusal: Option<String>,
     /// The phone wallet answers (§W2-15 `hot`, phase B).
     pub(super) hot: super::phone::Hot,
+    /// The closing file's state for the card shown (§W2-12; not kept in the draft).
+    pub(super) closing: super::phone::ClosingState,
 }
 
 /// The plates' states and the hand-back bytes they belong to.
@@ -1614,11 +1616,26 @@ impl CreateModel {
     /// The warnings Receive shows for this draft's plates still `verified no` (W2-V-07),
     /// one per plate, in step 4's order.
     pub fn receive_plate_warnings(&self) -> Vec<String> {
-        self.plate_infos()
+        let mut out: Vec<String> = self
+            .plate_infos()
             .into_iter()
             .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
-            .collect()
+            .collect();
+        // §W2-10 "Receive": a card made with a phone wallet whose closing check is not passed.
+        let with_phone = self.sitting.exported.as_ref().is_some_and(|e| {
+            plan::parse(&e.bytes).is_ok_and(|p| p.hot.is_some())
+        }) && self.sitting.read.as_ref().is_some_and(|r| {
+            handback::parse(&r.bytes).is_ok_and(|h| h.hot.is_some())
+        });
+        if with_phone {
+            match self.sitting.hot.closing {
+                None => out.push(super::W2_C_01.to_owned()),
+                Some(super::phone::Closing::Fail) => out.push(super::W2_C_06.to_owned()),
+                Some(super::phone::Closing::Pass) => {}
+            }
+        }
+        out
     }
 }
 
