@@ -8329,6 +8329,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 4
 - Owed: "a date is reached" via o(k) is exact only when e's dates are one value per kind; a calendar floor beside a separate earlier date part reads "reached" at the earlier date. Build-my-own-only; QT (a) texts stay true (they name both), the floor's due test may be early.
 
+## grid-plan-r3-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-plan-r3.md` Minors and Nit (Claude Opus 5.5, claude-opus-5-5); filed unfixed; M-1 closed by the architect r3 DQ fold 8155653 (M-1 (a) rows, M-1 (b) focus to T-RB-01)
+- Owed:
+  - `grid-plan-r3-m2` (design/agent-reports/review-grid-plan-r3.md:22): M-2 (Minor) `grid_banner_confirmed_over_own_coins` leaves h free, so its <HEIGHT> mutant can survive
+  - `grid-plan-r3-m3` (design/agent-reports/review-grid-plan-r3.md:28): M-3 (Minor) `grid_tab_order` does not say no banner is shown
+  - `grid-plan-r3-m4` (design/agent-reports/review-grid-plan-r3.md:34): M-4 (Minor) plan header names the spec as rw#139 head 1181abf "final"
+  - `grid-plan-r3-m5` (design/agent-reports/review-grid-plan-r3.md:42): M-5 (Minor) "The full gate (every CI job)" omits the regtest job's three other steps
+  - `grid-plan-r3-n1` (design/agent-reports/review-grid-plan-r3.md:117): N-1 (Nit) RED expected text is not nextest's
+
 ## grid-plan-r2-deferred-minors
 
 - Tier: Minor
