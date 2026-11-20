@@ -435,7 +435,8 @@ FILTER 6.2 mr-gui grid_behaviour 1 grp_walk_through_the_grid
 
 **Deferred minors, owned by the grid build (listed, not planned):** `grid-spec-faithfulness-deferred-minors` (every line
 except `grid-amount-fit`), `grid-spec-r1-deferred-minors`, `grid-spec-r2-deferred-minors`
-(`grid-spec-r2-m1` to `grid-spec-r2-m8`), `grid-spec-r3-deferred-minors` (`grid-spec-r3-m2` to `grid-spec-r3-n2`).
+(`grid-spec-r2-m1` to `grid-spec-r2-m8`), `grid-spec-r3-deferred-minors` (`grid-spec-r3-m2` to `grid-spec-r3-n2`),
+`grid-plan-r1-deferred-minors` (`grid-plan-r1-m1` to `grid-plan-r1-n2`).
 `grid-spec-wording-review-rows-owed` is the coordinator's.
 
 ## Tests that change (GR-22), by step

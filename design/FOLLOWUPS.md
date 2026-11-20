@@ -8328,3 +8328,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 4
 - Owed: "a date is reached" via o(k) is exact only when e's dates are one value per kind; a calendar floor beside a separate earlier date part reads "reached" at the earlier date. Build-my-own-only; QT (a) texts stay true (they name both), the floor's due test may be early.
+
+## grid-plan-r1-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-plan-r1.md` Minors and Nits (Claude Opus 5.5, claude-opus-5-5); filed unfixed by the r1 fold
+- Owed:
+  - `grid-plan-r1-m1` (design/agent-reports/review-grid-plan-r1.md:147): esign/PLAN_grid.md:327 `grid_calendar_cell_tags_by_kind` RED cell "tags or banner empty": its tags (1.1), hover lines (1.2) and footer cell (1.3) pass at 4.1 RED and, under :332's planted stub, the banner is not empty; it fails on the banner legs. Say "the banner legs fail (the planted stub's banner; no T-GR-68 banner)".
+  - `grid-plan-r1-m2` (design/agent-reports/review-grid-plan-r1.md:148): LAN:118 / :210 / :251 no row sums past `u64::MAX` (cell amount, <ROW TOTAL>, <TOTAL>, footer sums); unreachable from Core (21e6 BTC = 2.1e15 sats, four orders below u64::MAX; per-member values already saturate, balance/read.rs:218, :226); conditions: a node answering amounts beyond the supply, in a release build. Name `saturating_add` as the built read does.
+  - `grid-plan-r1-m3` (design/agent-reports/review-grid-plan-r1.md:149): LAN:121 Hp for a past date not on a 600 s boundary: "plain division" is Rust's truncation toward zero or a floor (`div_euclid`); the spec does not say; position only, sub-block. Also `Tip.mediantime` is `u64` (SPEC Q-47): add "signed arithmetic (a past date in u64 overflows)" to the catches cell.
+  - `grid-plan-r1-m4` (design/agent-reports/review-grid-plan-r1.md:150): LAN:440-442 (Tests that change) says `w38_every_screen_shift_tab_back_one_forward_one` and `round_screens_contrast` are extended at 3.2, 3.3, 4.2, 5.1 and 5.2, but only 1.5 has a CHANGE line, so the built gate never counts those rewrites. Add CHANGE lines for those steps.
+  - `grid-plan-r1-m5` (design/agent-reports/review-grid-plan-r1.md:151): PEC_grid.md:432 E-G7 cites the parent's SP-6 "at L107" and T-DB-04 "at L202"; on main 5da7204 they are :111 and :206 (e8476ef added lines). PLAN:127 names neither; add "(main 5da7204 :111, :206)".
+  - `grid-plan-r1-m6` (design/agent-reports/review-grid-plan-r1.md:152): LAN:371-384 6.1 names no card or labels; the unit rows' labels (52,560-block waits, `from height 1,260,000`) need 52,560 to 1.26 M mined blocks, so the implementer must pick mineable Build-my-own labels; no 6.1 row exercises a time-lock refuge's Hp against a real `mediantime`. Name the labels (or "Build-my-own labels with waits under 200 blocks and floors under tip + 400").
+  - `grid-plan-r1-m7` (design/agent-reports/review-grid-plan-r1.md:153): LAN:382 `grp_regtest_cell_both_dates` "the heir spend is accepted at the first moment": say "accepted at creation through the past date's part (BIP 113 median time past), rejected through the height part until tip H".
+  - `grid-plan-r1-n1` (design/agent-reports/review-grid-plan-r1.md:154): LAN:102-104 the generic RED command omits the `nix develop .# -c` wrapper that :16 mandates for every cargo call; print it once in the form.
+  - `grid-plan-r1-n2` (design/agent-reports/review-grid-plan-r1.md:155): LAN:45 "steps 1.2, 1.3 go after the pin lands" means after screens P1's GREEN (`wait_text` routed through mr), not the rev bump alone; say "after screens P1 GREEN".
