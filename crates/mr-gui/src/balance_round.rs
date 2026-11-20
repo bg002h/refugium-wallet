@@ -22,7 +22,9 @@ use std::sync::{Arc, Mutex};
 
 use chrono::Timelike;
 use refugium_node::node::{Node, SystemClock};
-use refugium_view::action::{self as action_model, ActionKind, ActionModel, ActionView};
+use refugium_view::action::{
+    self as action_model, ActionDone, ActionKind, ActionModel, ActionView, Back,
+};
 use refugium_view::balance::{
     self, AddressApi, BalanceModel, ClockTime, ReadCall, ReadDone, RealAddressApi, ReceiveCall,
     ReceiveDone, ReceiveStart, TitleRow,
@@ -70,6 +72,15 @@ struct Ctl {
     send_drawn: Option<Panel>,
     /// Refresh the wait / Move forward, step 1 (SP-11).
     action: ActionModel,
+    act_tx: Sender<ActionDone>,
+    act_rx: Receiver<ActionDone>,
+    /// Step 2's save dialog (PMD-4), apart from Send's.
+    act_save_open: bool,
+    act_ask_replace: bool,
+    act_asked: Option<String>,
+    act_save_message: String,
+    /// The panel step 1 or step 2 last drew.
+    act_drawn: Option<Panel>,
     /// W2-V-07: the warnings of the open file's saved minted items for a card (§W2-10
     /// "Receive"); display only.
     warns: Warns,
@@ -126,6 +137,7 @@ pub fn install(
     let (read_tx, read_rx) = channel();
     let (recv_tx, recv_rx) = channel();
     let (build_tx, build_rx) = channel();
+    let (act_tx, act_rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: BalanceModel::new(),
         node: node.clone(),
@@ -147,6 +159,13 @@ pub fn install(
         save_message: String::new(),
         send_drawn: None,
         action: ActionModel::new(),
+        act_tx,
+        act_rx,
+        act_save_open: false,
+        act_ask_replace: false,
+        act_asked: None,
+        act_save_message: String::new(),
+        act_drawn: None,
         warns,
         auto_done: None,
     }));
@@ -354,13 +373,223 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
         c.borrow_mut().action.set_tick(on);
         refresh(&app, &c);
     });
+    a.set_save_field_label(create::SAVE_FIELD_LABEL.into());
+    // Continue: the Build job (E2).
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_continue_pressed(move || {
+        if let Some(app) = w.upgrade() {
+            start_continue(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_continue_ended(move || {
+        if let Some(app) = w.upgrade() {
+            continue_ended(&app, &c);
+        }
+    });
+    // Esc, and step 2's back button: before a save step 1 (the PSBT dropped), else the wallet.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_escaped(move || {
+        if let Some(app) = w.upgrade() {
+            action_back(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_back_pressed(move || {
+        if let Some(app) = w.upgrade() {
+            action_back(&app, &c);
+        }
+    });
+    // The save dialog.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_open_save(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.action.psbt().is_none() {
+                return;
+            }
+            let path = ctl.action.save_dialog_path(&ctl.home);
+            ctl.act_save_open = true;
+            ctl.act_ask_replace = false;
+            ctl.act_save_message.clear();
+            app.global::<ActionBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_save(move || {
+        if let Some(app) = w.upgrade() {
+            action_save(&app, &c, false);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_replace(move || {
+        if let Some(app) = w.upgrade() {
+            action_save(&app, &c, true);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_cancel_save(move || {
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.act_ask_replace {
+                ctl.act_ask_replace = false;
+            } else {
+                ctl.act_save_open = false;
+            }
+            ctl.act_save_message.clear();
+        }
+        redraw(&w, &c);
+    });
 }
 
-/// Push step 1's view into `ActionBridge`.
-fn refresh_action(app: &AppWindow, v: Option<&ActionView>) {
+/// Esc and step 2's back button (T-AC-31, T-AC-32).
+fn action_back(app: &AppWindow, c: &Shared) {
+    let back = {
+        let mut ctl = c.borrow_mut();
+        ctl.act_save_open = false;
+        ctl.action.at_step2().then(|| ctl.action.back())
+    };
+    match back {
+        Some(Back::Step1) => refresh(app, c),
+        Some(Back::Wallet) | None => app.global::<crate::ui::ShellBridge>().invoke_close_page(),
+    }
+}
+
+/// "Continue": the Build job when its gate is on.
+fn start_continue(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let (model, action, node) = (&ctl.model, &mut ctl.action, &ctl.node);
+        ctl.restore
+            .with_model(|r| node.with(|n, _| action.begin_continue(model, r, n)))
+    };
+    let call = match begun {
+        Ok(call) => call,
+        Err(g) => {
+            diag!("Continue not started: {:?}", g.reason);
+            refresh(app, c);
+            return;
+        }
+    };
+    let (node, tx, api) = {
+        let ctl = c.borrow();
+        (ctl.node.clone(), ctl.act_tx.clone(), ctl.api.clone())
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(action_model::run_continue(
+                call,
+                core.as_mut(),
+                &SystemClock,
+                api.as_ref(),
+            ))
+        },
+        move |app: &AppWindow, done: Option<ActionDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<ActionBridge>().invoke_continue_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("Continue not started: {e:?}");
+        let left = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            node.with(|n, _| call.abandon(n));
+        }
+    }
+    node.changed();
+    refresh(app, c);
+}
+
+/// A Continue's result arrived: step 2, step 1 with its text, or the wallet when the action is off.
+fn continue_ended(app: &AppWindow, c: &Shared) {
+    let (node, left) = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        while let Ok(done) = ctl.act_rx.try_recv() {
+            let (model, action, node) = (&mut ctl.model, &mut ctl.action, &ctl.node);
+            ctl.restore
+                .with_model(|r| node.with(|n, _| action.finish_continue(model, r, n, done)));
+        }
+        (ctl.node.clone(), ctl.action.left())
+    };
+    node.changed();
+    refresh(app, c);
+    if left {
+        app.global::<crate::ui::ShellBridge>().invoke_close_page();
+    }
+}
+
+/// The save dialog's "Save", or the replace question's "Replace" (step 2).
+fn action_save(app: &AppWindow, c: &Shared, replace: bool) {
+    let path = app.global::<ActionBridge>().get_save_path().to_string();
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let replace = replace && ctl.act_asked.as_deref() == Some(path.as_str());
+        ctl.act_asked = None;
+        let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
+            SaveResult::Failed(texts::T29.to_owned())
+        } else {
+            ctl.action.save(Path::new(&path), replace)
+        };
+        match result {
+            SaveResult::Saved | SaveResult::NothingToSave | SaveResult::Waits => {
+                ctl.act_save_open = false;
+                ctl.act_ask_replace = false;
+                ctl.act_save_message.clear();
+            }
+            SaveResult::AskReplace => {
+                ctl.act_ask_replace = true;
+                ctl.act_asked = Some(path.clone());
+                ctl.act_save_message.clear();
+            }
+            SaveResult::Failed(t) => {
+                ctl.act_ask_replace = false;
+                ctl.act_save_message = t;
+            }
+        }
+    }
+    refresh(app, c);
+}
+
+/// Push step 1's or step 2's view into `ActionBridge`.
+fn refresh_action(app: &AppWindow, v: Option<&ActionView>, drawn: &mut Option<Panel>) {
     let a = app.global::<ActionBridge>();
     a.set_has_view(v.is_some());
     let Some(v) = v else { return };
+    let s2 = v.step2.as_ref();
+    a.set_has_step2(s2.is_some());
+    a.set_step2_text(s2.map_or(String::new(), |s| s.lines.join("\n")).into());
+    a.set_save_label(s2.map_or("", |s| s.save_label).into());
+    a.set_saved_text(block(s2.map_or(&[][..], |s| s.saved.as_slice())));
+    a.set_back_label(s2.map_or("", |s| s.back.as_str()).into());
+    a.set_changed(v.changed.unwrap_or_default().into());
+    a.set_result(strings(&v.result));
+    let shown = s2.map(|s| &s.panel).or(v.shown.as_ref());
+    a.set_lead_lines(strings(if s2.is_none() {
+        shown.map_or(&[][..], |x| x.lead())
+    } else {
+        &[]
+    }));
+    a.set_has_panel(shown.is_some());
+    let panel = shown.map(|x| x.panel().clone());
+    if *drawn != panel {
+        a.set_panel(panel.as_ref().map_or_else(PanelView::default, |p| {
+            panel_view(p, LegendContext::Restore)
+        }));
+        *drawn = panel;
+    }
     a.set_title(v.title.into());
     a.set_lead(v.lead.as_str().into());
     a.set_unconfirmed(v.unconfirmed.clone().unwrap_or_default().into());
@@ -1021,6 +1250,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let ctl_auto_done = ctl.auto_done;
     let (model, node, drawn) = (&ctl.model, &ctl.node, &mut ctl.drawn);
     let (send, send_drawn) = (&ctl.send, &mut ctl.send_drawn);
+    let act_drawn = &mut ctl.act_drawn;
     let action = &ctl.action;
     let warns = ctl.warns.clone();
     let s = app.global::<SendBridge>();
@@ -1028,6 +1258,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
     s.set_save_ask_replace(ctl.ask_replace);
     s.set_save_question(create::replace_question(s.get_save_path().as_str()).into());
     s.set_save_message(ctl.save_message.as_str().into());
+    let ab = app.global::<ActionBridge>();
+    ab.set_save_open(ctl.act_save_open);
+    ab.set_save_ask_replace(ctl.act_ask_replace);
+    ab.set_save_question(create::replace_question(ab.get_save_path().as_str()).into());
+    ab.set_save_message(ctl.act_save_message.as_str().into());
     let b = app.global::<BalanceBridge>();
     ctl.restore.with_model(|r| {
         node.with_ref(|n: &Node| {
@@ -1112,7 +1347,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_until(r.until.unwrap_or_default().into());
 
             refresh_send(app, &sv, send_drawn);
-            refresh_action(app, av.as_ref());
+            refresh_action(app, av.as_ref(), act_drawn);
         })
     });
     if shown.is_none() || !app.global::<crate::ui::ShellBridge>().get_receive_pressed() {

@@ -14,7 +14,7 @@ import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceBridge, BalanceScreen } from "round/balance.slint";
 import { ReceivePicker } from "round/receive_picker.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
-import { ActionScreen } from "round/action.slint";
+import { ActionBridge, ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
 import { FindingPage, NvPage } from "pages.slint";
@@ -511,8 +511,8 @@ export component AppWindow inherits Window {
         }
         // Refresh the wait and Move forward, step 1 (SP-11), with the same status bar.
         if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward: action-keys := PageKeys {
-            esc: !root.modal-open;
-            escaped => { ShellBridge.close-page(); }
+            esc: !root.modal-open && !ActionBridge.save-open;
+            escaped => { ActionBridge.escaped(); }
             init => { self.focus(); }
             paged(k) => { action-screen.page(k); }
             RailFrame {

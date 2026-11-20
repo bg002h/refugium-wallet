@@ -4,7 +4,8 @@
 import { Theme } from "../theme.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { IceButton, PageKey } from "../widgets.slint";
-import { GuardedField, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { Modal } from "modal.slint";
 import { PageTitle } from "parts.slint";
 import { TickBox } from "create.slint";
 import { Route, ShellBridge } from "../bridge.slint";
@@ -40,7 +41,33 @@ export global ActionBridge {
     in property <[string]> box-lines;
     in property <bool> continue-enabled;
     in property <string> continue-reason;
+    // Under the buttons: T-AC-33, the latest Continue's state text, mr's refusal.
+    in property <string> changed;
+    in property <[string]> result;
+    in property <[string]> lead-lines;
+    in property <bool> has-panel;
+    in property <PanelView> panel;
+    // Step 2, "Save for signing".
+    in property <bool> has-step2;
+    in property <string> step2-text;
+    in property <string> save-label;
+    in property <string> saved-text;
+    in property <string> back-label;
+    // The save dialog (PMD-4).
+    in property <bool> save-open;
+    in-out property <string> save-path;
+    in property <string> save-field-label;
+    in property <bool> save-ask-replace;
+    in property <string> save-question;
+    in property <string> save-message;
 
+    callback escaped();
+    callback back-pressed();
+    callback continue-ended();
+    callback open-save();
+    callback save();
+    callback replace();
+    callback cancel-save();
     callback fee-edited(string);
     callback sentence-edited(string);
     callback tick-toggled();
@@ -72,7 +99,7 @@ export component ActionScreen inherits Rectangle {
             alignment: start;
             Crumb { }
             PageTitle { text: ActionBridge.title; }
-            if ActionBridge.has-view: VerticalLayout {
+            if ActionBridge.has-view && !ActionBridge.has-step2: VerticalLayout {
                 spacing: 18px;
                 action-stepper := Muted { text: ActionBridge.stepper; }
                 action-lead := Line { text: ActionBridge.lead; }
@@ -134,7 +161,56 @@ export component ActionScreen inherits Rectangle {
                     }
                 }
                 if ActionBridge.continue-reason != "": Muted { text: ActionBridge.continue-reason; }
+                if ActionBridge.changed != "": action-changed := SelectableNotice { text: ActionBridge.changed; font-size: Theme.body-size; }
+                for l in ActionBridge.result: action-result := SelectableNotice { text: l; font-size: Theme.body-size; }
+                for l in ActionBridge.lead-lines: action-lead-line := SelectableNotice { text: l; }
+                if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
             }
+            // Step 2, "Save for signing".
+            if ActionBridge.has-view && ActionBridge.has-step2: VerticalLayout {
+                spacing: 18px;
+                action-stepper2 := Muted { text: ActionBridge.stepper; }
+                action-review := SelectableText { text: ActionBridge.step2-text; }
+                if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: ActionBridge.save-label;
+                        clicked => { ActionBridge.open-save(); }
+                    }
+                }
+                if ActionBridge.saved-text != "": action-saved := Line { text: ActionBridge.saved-text; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: ActionBridge.back-label;
+                        clicked => { ActionBridge.back-pressed(); }
+                    }
+                }
+            }
+        }
+    }
+    if ActionBridge.save-open: Modal {
+        focus-first => { action-export-path.focus(); }
+        focus-last => { action-export-go-back.focus(); }
+        cancel => { ActionBridge.cancel-save(); }
+        action-export-path := GuardedField {
+            label: ActionBridge.save-field-label;
+            in-page: false;
+            text <=> ActionBridge.save-path;
+        }
+        if ActionBridge.save-message != "": action-save-message := SelectableNotice { text: ActionBridge.save-message; in-page: false; }
+        if ActionBridge.save-ask-replace: Text {
+            text: ActionBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if !ActionBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { ActionBridge.save(); } }
+            if ActionBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { ActionBridge.replace(); } }
+            action-export-go-back := IceButton { label: "Go back"; clicked => { ActionBridge.cancel-save(); } }
         }
     }
 }

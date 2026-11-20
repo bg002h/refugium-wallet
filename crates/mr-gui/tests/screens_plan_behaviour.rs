@@ -1541,6 +1541,8 @@ const FIXTURE_R: &str = "Owner and heir or emergency key";
 struct EpochFake {
     d: refugium_view::balance::FirstEpoch,
     o: refugium_view::balance::FirstEpoch,
+    /// What `api::address` answers (with one warning line), else the real one.
+    addr: Option<String>,
 }
 
 impl refugium_view::balance::AddressApi for EpochFake {
@@ -1550,6 +1552,14 @@ impl refugium_view::balance::AddressApi for EpochFake {
         network: mr_codec::api::Network,
         io: &mut dyn mr_codec::api::Io,
     ) -> mr_codec::api::Outcome<Option<String>> {
+        if let Some(a) = &self.addr {
+            let mut out = mr_codec::api::Outcome {
+                report: Default::default(),
+                result: Ok((0, Some(a.clone()))),
+            };
+            out.report.warnings.push(WALK_WARNING.to_owned());
+            return out;
+        }
         refugium_view::balance::RealAddressApi.address(req, network, io)
     }
 
@@ -1572,7 +1582,7 @@ fn wallet_with(
     d: refugium_view::balance::FirstEpoch,
     o: refugium_view::balance::FirstEpoch,
 ) -> AppWindow {
-    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o, addr: None })));
     let app = dashboard_at(1440.0);
     mr_gui::balance_round::set_test_api(None);
     open_first_wallet(&app);
@@ -1902,7 +1912,7 @@ fn dashboard_two(d: Vec<FirstEpoch>) -> AppWindow {
 
 /// The dashboard of the one-refuge fixture with its read made over `d` and `o`.
 fn dashboard_over(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
-    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o, addr: None })));
     let app = dashboard_at(1440.0);
     mr_gui::balance_round::set_test_api(None);
     app
@@ -2412,6 +2422,7 @@ fn scpp_send_fallback_on_screen() {
     mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake {
         d: FirstEpoch::None,
         o: FirstEpoch::Epoch(1),
+        addr: None,
     })));
     let app = dashboard_with(&sc, 1440.0);
     mr_gui::balance_round::set_test_api(None);
@@ -2559,6 +2570,11 @@ fn wait_listed() -> Vec<serde_json::Value> {
 
 /// The dashboard of the wait card read over `d` and `o`, then wallet (0, 0) opened.
 fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
+    wait_wallet_at(d, o, None).0
+}
+
+/// [`wait_wallet`] with `api::address` answering `addr`; the script is given back.
+fn wait_wallet_at(d: FirstEpoch, o: FirstEpoch, addr: Option<String>) -> (AppWindow, ScriptedCore) {
     let sc = script();
     sc.reply(Method::ListWallets, json!([RN]));
     sc.reply(Method::GetWalletInfo, r_usable());
@@ -2568,7 +2584,7 @@ fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
         json!({ "wallet_name": RN, "descriptors": wait_listed() }),
     );
     mr_gui::restore_round::set_test_api(Some(Arc::new(WaitApi)));
-    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o, addr })));
     let app = restore_step5(&sc);
     mr_gui::restore_round::set_test_api(None);
     mr_gui::balance_round::set_test_api(None);
@@ -2583,7 +2599,7 @@ fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, 1440.0);
     open_first_wallet(&app);
-    app
+    (app, sc)
 }
 
 /// SP-11: the wallet's Refresh the wait and Move forward open step 1 of their action; T-AC-20
@@ -2737,4 +2753,130 @@ fn texts_of_all(app: &AppWindow) -> Vec<String> {
         .into_iter()
         .map(|t| t.text.to_string())
         .collect()
+}
+
+const WALK_WARNING: &str = "the deadline is near";
+
+/// SP-11, GRID WALK Q7: dashboard, wallet, Refresh the wait, the typed sentence, Continue, the
+/// Save, T-AC-31, the wallet, with the scripted core; mr's panel shows the hand-out's line, the
+/// back button reads T-AC-32 before the save and T-AC-31 after, and Esc before a save returns to
+/// step 1 with the sentence kept.
+#[test]
+fn scpp_walk_refresh() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let target = addr_of(0, 0);
+    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    assert!(!enabled(&app, "Continue"), "off until the sentence");
+    a.invoke_fee_edited("1.5".into());
+    a.invoke_sentence_edited("I know my heir can spend this immediately".into());
+    pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
+    let d = set_descs();
+    let utxo = |n: u64, amount: &str, parent: &str| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    let script_continue = || {
+        sc.reply(Method::GetBlockchainInfo, tip());
+        sc.reply(Method::DeriveAddresses, json!([target]));
+        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+        sc.reply_text(
+            Method::ListUnspent,
+            &format!(
+                "[{}, {}]",
+                utxo(1, "0.00150000", &d[0]),
+                utxo(2, "0.00050000", &d[1])
+            ),
+        );
+        sc.reply_text(
+            Method::WalletCreateFundedPsbt,
+            &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+        );
+        sc.reply_text(
+            Method::DecodePsbt,
+            &format!(
+                "{{\"tx\": {{\"vin\": [], \"vout\": [\
+                 {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
+                 \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+                 {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+            ),
+        );
+    };
+    script_continue();
+    press(&app, "Continue");
+    pump_until(&app, "step 2", |a| {
+        idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
+    });
+    assert!(
+        texts_of_all(&app).iter().any(|t| t.contains(WALK_WARNING)),
+        "mr's line in {:?}",
+        texts_of_all(&app)
+    );
+    assert!(
+        a.get_step2_text()
+            .as_str()
+            .starts_with(&format!("{target}: 0.00199859 sBTC (")),
+        "the output with T-AC-30: {}",
+        a.get_step2_text()
+    );
+    assert_eq!(
+        a.get_back_label().as_str(),
+        "Back to What changes",
+        "T-AC-32"
+    );
+    // Esc before a save: step 1 again, the sentence kept.
+    a.invoke_escaped();
+    pump_until(&app, "step 1", |a| {
+        !a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
+    });
+    assert_eq!(route(&app), Route::RoundRefresh);
+    assert_eq!(
+        a.get_sentence_text().as_str(),
+        "I know my heir can spend this immediately"
+    );
+    // Continue again, then Save.
+    script_continue();
+    press(&app, "Continue");
+    pump_until(&app, "step 2", |a| {
+        idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
+    });
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the dialog", |a| {
+        a.global::<mr_gui::ui::ActionBridge>().get_save_open()
+    });
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("walk-refresh-{}.psbt", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    a.set_save_path(path.display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| {
+        !a.global::<mr_gui::ui::ActionBridge>().get_save_open()
+            && !a
+                .global::<mr_gui::ui::ActionBridge>()
+                .get_saved_text()
+                .is_empty()
+    });
+    assert!(path.exists(), "the file is written");
+    assert!(
+        a.get_saved_text()
+            .as_str()
+            .starts_with(&format!("Saved to {}.", path.display())),
+        "Saved to <path>."
+    );
+    assert!(
+        a.get_saved_text()
+            .as_str()
+            .contains("spends the same coins"),
+        "T-SD-07"
+    );
+    assert_eq!(a.get_back_label().as_str(), "Back to Origin", "T-AC-31");
+    press(&app, "Back to Origin");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    assert!(enabled(&app, "Refresh the wait"), "wallet (0, 0)");
 }
