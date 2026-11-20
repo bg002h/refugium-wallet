@@ -194,3 +194,8 @@ Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go
   Build error that never read d keeps it; the everything choice hides the block and gates nothing; d refused (no block).
   GUI: the block sits between Fee rate and Build; the sentence field's label is empty (spoken label T-SD-13), T-SD-13
   and T-AC-22 are lines above it.
+- Phase D gate: fmt clean (dgate-fmt.log); workspace nextest `Summary 1462 tests run: 1462 passed (1 slow), 21 skipped`
+  (dgate-ws.log, safe env, -j 6); clippy --workspace --all-targets -D warnings clean after a fix commit (a D1 `from_card`
+  method name, and my tests' type complexity and a duplicated allow; dgate-clippy.log); code-docs-check ok
+  (dgate-docs.log); plan gate `RESULT ok (built)` for D1 D2 D3 (dgate-plan.log). NOT RUN here (as phase B): doc tests,
+  windows-gnu, deny/codec/decision scripts, xvfb, regtest (CI's on the pushed head).
