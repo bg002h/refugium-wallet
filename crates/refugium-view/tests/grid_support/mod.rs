@@ -229,6 +229,19 @@ impl Fx {
         self
     }
 
+    /// Drop refuge k's wallets above epoch `max_e`.
+    pub fn trim(&mut self, k: usize, max_e: u64) -> &mut Fx {
+        self.read.wallets.retain(|w| w.k != k || w.e <= max_e);
+        self
+    }
+
+    pub fn dating(&self) -> refugium_view::dashboard::format::Dating {
+        refugium_view::dashboard::format::Dating::Live(refugium_view::dashboard::format::Tip {
+            height: self.tip as i64,
+            time: MEDIANTIME as i64,
+        })
+    }
+
     pub fn grid(&self) -> Grid {
         Grid::build(&self.read)
     }

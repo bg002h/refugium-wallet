@@ -125,6 +125,19 @@ pub fn wait_text(blocks: u32) -> String {
     mr_codec::hot::blocks_wait_text(i128::from(blocks))
 }
 
+/// `<ABOUT WHEN>` of a date mr printed (GR-18, GR-21 item 12): "2036-02-21" reads
+/// "about Feb 2036"; "after the year 9999" stays as it is; anything else is passed through.
+pub fn about_date(_date: &str) -> String {
+    String::new()
+}
+
+/// `<ABOUT WHEN>` for a height with a tip: the month and year of the early edge of mr's date band
+/// (`height_band(H, tip).0`); `None` with no tip at all (the caller prints T-GR-96). A stored tip
+/// gives the same short form: the label is in the card's full text.
+pub fn about_when(_height: i64, _dating: Dating) -> Option<String> {
+    None
+}
+
 /// The epoch's numeral: Roman up to XXXIX, Arabic above (UI §5.4). Epoch 0 has
 /// no numeral (it is Origin, drawn with the shield glyph), so it is empty.
 pub fn epoch_numeral(n: u64) -> String {

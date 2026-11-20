@@ -4,6 +4,9 @@
 
 #![allow(missing_docs)] // the fields are named by GR-2 and listed in the doc of their type
 
+pub mod texts;
+
+use crate::balance::FirstEpoch;
 use crate::epoch::{EpochValues, Kind};
 use crate::wallet::{Lock, PartKind, Reading, read_label};
 
@@ -124,6 +127,11 @@ pub struct Cell {
     pub tag: Option<Tag>,
     /// The opening height of a coin confirmed in the next block (`<NEW WHEN>`, GR-2), by wallet (k, e).
     pub new_opening: Option<u64>,
+    /// Wallet (k, e)'s label reading (slot 0), for the cell's texts.
+    pub reading: Option<Reading>,
+    /// The oldest confirmed coin's wait-only opening (h + N) when the first coins have none
+    /// because a calendar floor is ahead (T-GR-115's `<OLDEST WHEN>`).
+    pub oldest_open: Option<u64>,
 }
 
 impl Cell {
@@ -153,6 +161,17 @@ pub struct Row {
     pub cells: Vec<Cell>,
     /// The sum of the row's cell amounts over every epoch (`<ROW TOTAL>`).
     pub total: u64,
+    /// d(k) and o(k) of the read.
+    pub d: FirstEpoch,
+    pub o: FirstEpoch,
+    /// d(k) or o(k) is refused (T-GR-13).
+    pub refused: bool,
+    /// A wait refuge: wallet (k, d(k)), or (k, 0) without d(k), is a wait wallet (GR-4.3).
+    pub wait_refuge: bool,
+    /// Move forward has a target: d(k) is an epoch and the refuge has a member at an epoch other than 0.
+    pub move_target: bool,
+    /// The refuge's first delta H(e+1) - H(e) in blocks (a time lock's counted at 600 s a block).
+    pub delta: Option<i64>,
 }
 
 /// The grid model of one read.
@@ -202,12 +221,33 @@ impl Grid {
             let cells: Vec<Cell> = epochs.iter().map(|e| build_cell(read, k, *e)).collect();
             let total = cells.iter().fold(0u64, |t, c| t.saturating_add(c.amount));
             let axis = axis_of(read, k);
+            let d = read.epochs.d.get(k).cloned().unwrap_or(FirstEpoch::None);
+            let o = read.epochs.o.get(k).cloned().unwrap_or(FirstEpoch::None);
+            let refused = matches!(d, FirstEpoch::Refused(_)) || matches!(o, FirstEpoch::Refused(_));
+            let is_wait_at = |e: u64| {
+                read.wallets
+                    .iter()
+                    .find(|w| w.k == k && w.e == e && w.s == 0)
+                    .and_then(reading_of)
+                    .is_some_and(|r| r.is_wait)
+            };
+            let wait_refuge = match d {
+                FirstEpoch::Epoch(x) => is_wait_at(x),
+                _ => is_wait_at(0),
+            };
+            let move_target = matches!(d, FirstEpoch::Epoch(_)) && epochs.iter().any(|e| *e != 0);
             rows.push(Row {
                 k,
                 name: read.refuges.get(k).cloned().unwrap_or_default(),
                 axis,
+                delta: delta_of(read, k, axis, &epochs),
                 cells,
                 total,
+                d,
+                o,
+                refused,
+                wait_refuge,
+                move_target,
             });
         }
         Grid {
@@ -255,6 +295,27 @@ pub fn date_unix(date: &str) -> Option<i64> {
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
     days.checked_mul(86_400)
+}
+
+/// The first delta of refuge k (GR-18 `<DELTA>`, GR-3.4): H(e+1) - H(e) over the first pair of
+/// consecutive slot-0 wallets that both have an epoch date and a delta above 0; a time-lock
+/// axis counts (T(e+1) - T(e)) / 600 blocks.
+fn delta_of(read: &GridRead, k: usize, axis: Axis, epochs: &[u64]) -> Option<i64> {
+    let at = |e: u64| -> Option<i64> {
+        let r = read
+            .wallets
+            .iter()
+            .find(|w| w.k == k && w.e == e && w.s == 0)
+            .and_then(reading_of)?;
+        match axis {
+            Axis::TimeLock => Some(date_unix(&time_lock_date(&r)?)? / 600),
+            _ => r.epoch_date,
+        }
+    };
+    epochs.iter().find_map(|e| {
+        let (a, b) = (at(*e)?, at(e + 1)?);
+        (b > a).then_some(b - a)
+    })
 }
 
 fn axis_of(read: &GridRead, k: usize) -> Axis {
@@ -410,6 +471,15 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
             }
         })
     };
+    let oldest_open = (first.is_none() && funded)
+        .then(|| {
+            let r = r0.as_ref()?;
+            let n = r.wait_blocks?;
+            let c = slot0?.coins.iter().map(|c| c.confirmations).max().filter(|c| *c > 0)?;
+            matches!(r.floor, crate::wallet::Floor::Calendar(_))
+                .then(|| (blocks + 1).saturating_sub(c).saturating_add(n))
+        })
+        .flatten();
     let epoch_date = r0.as_ref().and_then(|r| r.epoch_date);
     let considered: Vec<&GridWallet> = if funded {
         wallets
@@ -446,6 +516,8 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         no_opening,
         tag,
         new_opening,
+        reading: r0,
+        oldest_open,
     }
 }
 
