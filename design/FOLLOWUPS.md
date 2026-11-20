@@ -8245,7 +8245,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## grid-spec-r3-i1
 
 - Tier: grid build
-- Status: owed-to-build
+- Status: closed (GREEN 1.3: `grid_no_opening_cell`; Claude Sonnet 5.5, claude-sonnet-5-5)
 - Owning phase: grid build
 - Source: design/SPEC_grid.md GR-2 (a refuge with no lock) and GR-23 row grid_no_opening_cell; design/agent-reports/review-grid-spec-r3.md I-1; refugium-coordinator agent-reports/architect-grid-r3-fixtexts.md
 - Owed: RED row grid_no_opening_cell as fixed (a build that reads "any time" as a whole label fails its `2 of @0, @1, @2 any time` case; one that takes any part ending ` any time` fails its Family vault case, which must read T-GR-11). Closed by its GREEN commit.

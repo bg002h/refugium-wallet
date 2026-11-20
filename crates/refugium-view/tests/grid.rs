@@ -1365,8 +1365,8 @@ fn grp_cell_placement_and_leaders() {
     near(c[1].x - c[0].x, 131.0, "a yearly row has 7 px gaps");
     near(
         c[2].x,
-        c[1].x + 124.0 + 8.0,
-        "pushed to the previous right edge plus 8 px",
+        c[1].x + 124.0 + 7.0,
+        "pushed to the previous right edge plus the 7 px a yearly row keeps",
     );
     assert!(
         c[2].leader,
@@ -1385,7 +1385,7 @@ fn grp_cell_placement_and_leaders() {
             "a leader exactly when the offset exceeds 1 px"
         );
     }
-    let right = c.iter().map(|c| c.x + 124.0).fold(0.0, f64::max);
+    let right = l.cells.iter().map(|c| c.x + 124.0).fold(0.0, f64::max);
     near(
         l.extent,
         right + 16.0,
@@ -1474,8 +1474,8 @@ fn grp_axis_and_heading_texts() {
     let f0 = l.footer.first().expect("footer cell 0");
     assert_eq!(
         (f0.e, f0.sum, f0.open_sum),
-        (0, 75, Some(50)),
-        "sums and open-to-heir sums"
+        (0, 75, Some(70)),
+        "sums and open-to-heir sums (Long horizon's date has passed: its coins are due, so Open to heir too)"
     );
     assert!(
         l.footer

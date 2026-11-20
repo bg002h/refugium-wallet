@@ -3939,7 +3939,11 @@ text holds).
   then minutes, when the low end is under a day, then under an hour). The height is shown beside
   every date, except a calendar lock's date, which has no height. The UI may convert between dates
   and heights only to place something on an axis (a position, never printed text), using mr's own
-  block-rate constants.
+  block-rate constants. The grid's time line places cells by block height at one scale per Refugium
+  (131 px per epoch of its shortest delta), marks a tick every 52,560 blocks (mr's 10-minute
+  anchor), labels the ticks "+1 yr", "+2 yr", and from fewer than 68 px apart only every k-th
+  ("+5 yr", "+10 yr"), and says so in a key line. This rule governs text estimates, not graphic
+  labels (design/SPEC_grid.md GR-3).
 - A block height's date is mr's, verbatim (`mr_codec::tip::height_when`): 'estimated
   between YYYY-MM-DD and YYYY-MM-DD' (UTC), 'estimated after the year 9999', 'reached',
   or 'any time, an open row'. A record's date stays 'D Mon YYYY' (`record_date`).
