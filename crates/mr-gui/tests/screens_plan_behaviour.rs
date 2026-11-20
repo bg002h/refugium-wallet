@@ -1558,7 +1558,11 @@ impl refugium_view::balance::AddressApi for EpochFake {
         _network: mr_codec::api::Network,
         _io: &mut dyn mr_codec::api::Io,
     ) -> refugium_view::balance::FirstEpoch {
-        if req.min_lead == 180 { self.d.clone() } else { self.o.clone() }
+        if req.min_lead == 180 {
+            self.d.clone()
+        } else {
+            self.o.clone()
+        }
     }
 }
 
@@ -1598,15 +1602,23 @@ fn scpp_actions_card_layout() {
     let app = dashboard_at(1440.0);
     open_first_wallet(&app);
     let order = ["Receive", "Send", "Refresh the wait", "Move forward"];
-    let ys: Vec<f32> = order.iter().map(|l| button(&app, l).absolute_position().y).collect();
-    assert!(ys.windows(2).all(|w| w[0] < w[1]), "buttons top to bottom {ys:?}");
+    let ys: Vec<f32> = order
+        .iter()
+        .map(|l| button(&app, l).absolute_position().y)
+        .collect();
+    assert!(
+        ys.windows(2).all(|w| w[0] < w[1]),
+        "buttons top to bottom {ys:?}"
+    );
     // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
     let on = order.map(|l| enabled(&app, l));
     assert_eq!(on, [true, true, false, false], "the on and off states");
     let reasons = [
         (
             "Refresh the wait",
-            format!("{FIXTURE_R} opens by date, so there is no wait to start again. Move forward moves these coins to a later date."),
+            format!(
+                "{FIXTURE_R} opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+            ),
         ),
         (
             "Move forward",
@@ -1643,7 +1655,12 @@ fn scp_receive_off_outside_deposit_epoch() {
     let app = wallet_with(Epoch(2), Epoch(1));
     assert!(!enabled(&app, "Receive"), "Receive is off");
     let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
-    assert_eq!(count_of(&app, &reason), 1, "T-WS-16 in {:?}", texts_of(&app));
+    assert_eq!(
+        count_of(&app, &reason),
+        1,
+        "T-WS-16 in {:?}",
+        texts_of(&app)
+    );
     assert_eq!(
         count_of(
             &app,
@@ -1657,7 +1674,11 @@ fn scp_receive_off_outside_deposit_epoch() {
     pump_until(&app, "wallet (0, 2)", |_| true);
     assert_eq!(route(&app), Route::Wallet);
     let sb = app.global::<ShellBridge>();
-    assert_eq!((sb.get_wallet_k(), sb.get_wallet_e()), (0, 2), "wallet (0, 2)");
+    assert_eq!(
+        (sb.get_wallet_k(), sb.get_wallet_e()),
+        (0, 2),
+        "wallet (0, 2)"
+    );
     assert!(
         texts_of(&app).iter().any(|t| t == "Epoch II"),
         "the crumb names Epoch II in {:?}",
@@ -1675,7 +1696,12 @@ fn scp_deposit_epoch_refused_kinds() {
     let t_ws_19 = format!(
         "Refugium Wallet cannot tell which epoch of {FIXTURE_R} takes deposits: mr refused, as shown below."
     );
-    assert_eq!(count_of(&app, &t_ws_19), 3, "T-WS-19 on three buttons: {:?}", texts_of(&app));
+    assert_eq!(
+        count_of(&app, &t_ws_19),
+        3,
+        "T-WS-19 on three buttons: {:?}",
+        texts_of(&app)
+    );
     for l in ["Receive", "Refresh the wait", "Move forward"] {
         assert!(!enabled(&app, l), "{l} is off");
     }
@@ -1685,7 +1711,10 @@ fn scp_deposit_epoch_refused_kinds() {
         "and it stays open: coins sent here later",
         "inside your lead time",
     ] {
-        assert!(!texts.iter().any(|t| t.contains(kind_note)), "no kind note {kind_note}");
+        assert!(
+            !texts.iter().any(|t| t.contains(kind_note)),
+            "no kind note {kind_note}"
+        );
     }
     assert_eq!(count_of(&app, &failure), 1, "mr's panel once");
     let last = button(&app, "Move forward");
