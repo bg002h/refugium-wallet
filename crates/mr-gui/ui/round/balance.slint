@@ -55,6 +55,11 @@ export global BalanceBridge {
     // §12.2 "The offer note" (rescan ruling 2026-10-21): on Balance,
     // Receive and Send while step 6 offers a rescan; empty otherwise.
     in property <string> offer-note;
+    // The dashboard's total line (T-DB-02, T-DB-03) and the panel's T-EN-02
+    // button (empty: none).
+    in property <string> total-line;
+    in property <string> enter-label;
+    callback enter-restore();
 
     // Receive.
     in property <bool> recv-refresh-enabled;
@@ -198,6 +203,12 @@ export component BalanceScreen inherits RoundPage {
         spacing: 18px;
         alignment: start;
         PageTitle { text: BalanceBridge.balance-title; }
+        dashboard-total := SelectableText {
+            text: BalanceBridge.total-line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.refresh-enabled;
@@ -210,6 +221,13 @@ export component BalanceScreen inherits RoundPage {
             amber: BalanceBridge.amber;
             rest: BalanceBridge.lines-rest;
             elapsed: BalanceBridge.elapsed;
+        }
+        if BalanceBridge.enter-label != "": HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: BalanceBridge.enter-label;
+                clicked => { BalanceBridge.enter-restore(); }
+            }
         }
         if !NodeBridge.synced: NodeActions { }
         if BalanceBridge.has-sums: VerticalLayout {

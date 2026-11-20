@@ -383,16 +383,20 @@ impl BalanceModel {
             }
             Amounts::Watching => match self.read_now(restore.watch_stamp(node)) {
                 Some(Read::Counted(s, _)) => {
+                    v.total_line = total_line(s.confirmed, s.unconfirmed);
                     v.sums = Some(s.clone());
                     return v;
                 }
                 Some(Read::Scanning(p)) => (6, vec![read_scanning_text(*p)]),
                 Some(Read::Failed(t)) => (7, vec![t.clone()]),
-                None => (8, vec![PRESS_REFRESH_TEXT.to_owned()]),
+                None => (8, vec![PRESS_RECHECK_TEXT.to_owned()]),
             },
         };
         v.item = Some(item);
         v.lines = lines;
+        v.total_line = TOTAL_NOT_READ_TEXT.to_owned();
+        // No kept results (item 2): the panel adds T-EN-02 (SP-6).
+        v.enter_button = (item == 2).then(|| ENTER_RESTORE_LABEL.to_owned());
         v
     }
 

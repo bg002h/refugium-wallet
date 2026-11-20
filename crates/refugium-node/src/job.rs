@@ -105,7 +105,7 @@ impl JobKind {
         match self {
             JobKind::Check => Some("Check"),
             JobKind::Mint => Some("Mint"),
-            JobKind::BalanceRead | JobKind::ReceiveRead => Some("Refresh"),
+            JobKind::BalanceRead | JobKind::ReceiveRead => Some("Recheck balance"),
             JobKind::Build => Some("Build PSBT"),
             JobKind::Connect | JobKind::Run => None,
         }

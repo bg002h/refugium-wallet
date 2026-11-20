@@ -6,8 +6,6 @@ use super::ClockTime;
 pub const BALANCE_TITLE: &str = "Balance";
 /// Receive: the button on the Balance screen and its screen's title.
 pub const RECEIVE_LABEL: &str = "Receive";
-/// Balance's and Receive's read button.
-pub const REFRESH_LABEL: &str = "Refresh";
 /// Address ready's button.
 pub const COPY_LABEL: &str = "Copy";
 /// The sum of the counted outputs with 1 confirmation or more.
@@ -22,18 +20,18 @@ pub const AMOUNTS_SHOW_TEXT: &str = "Amounts show when it ends.";
 /// Item 5, after the state's text.
 pub const OPEN_STEP6_TEXT: &str = "Open step 6 to go on.";
 /// Item 8.
-pub const PRESS_REFRESH_TEXT: &str = "Press Refresh to read this Refugium's amounts.";
+pub const PRESS_RECHECK_TEXT: &str = "Press Recheck balance to read this Refugium's amounts.";
 
 /// Item 6: `p` is `scanning.progress` times 100, rounded down.
 pub fn read_scanning_text(p: u32) -> String {
     format!(
-        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Refresh when it has finished."
+        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Recheck balance when it has finished."
     )
 }
 
 /// Under the amounts: when the read ended, and its tip read's `blocks`.
 pub fn read_line(at: ClockTime, blocks: u64) -> String {
-    format!("Read from Bitcoin Core at {at}, block {blocks}. Press Refresh to read again.")
+    format!("Read from Bitcoin Core at {at}, block {blocks}. Press Recheck balance to read again.")
 }
 
 /// The `getbalances` check line, `difference` with 8 decimals.
@@ -72,12 +70,25 @@ a second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh
 address.";
 
 /// T-RB-01: the read button.
-pub const RECHECK_LABEL: &str = "";
+pub const RECHECK_LABEL: &str = "Recheck balance";
 /// T-DB-01: the dashboard title.
-pub const DASHBOARD_TITLE: &str = "";
+pub const DASHBOARD_TITLE: &str = "Dashboard";
 /// T-DB-03: the total line with no read with amounts.
-pub const TOTAL_NOT_READ_TEXT: &str = "";
+pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
 /// T-EN-01: Restore step 6's last button.
-pub const ENTER_LABEL: &str = "";
+pub const ENTER_LABEL: &str = "Open your Refugium";
 /// T-EN-02: the dashboard panel's button with no kept results.
-pub const ENTER_RESTORE_LABEL: &str = "";
+pub const ENTER_RESTORE_LABEL: &str = "Open Restore, step 5";
+
+/// T-DB-02: the total line; the "of which" part only when `unconfirmed` is above 0.
+pub fn total_line(confirmed: u64, unconfirmed: u64) -> String {
+    let total = super::amount::sbtc(confirmed.saturating_add(unconfirmed));
+    if unconfirmed > 0 {
+        format!(
+            "Total in this Refugium: {total}, of which {} unconfirmed",
+            super::amount::sbtc(unconfirmed)
+        )
+    } else {
+        format!("Total in this Refugium: {total}")
+    }
+}

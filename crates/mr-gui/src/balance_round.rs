@@ -120,9 +120,9 @@ pub fn install(
         warns,
     }));
     let b = app.global::<BalanceBridge>();
-    b.set_balance_title(balance::BALANCE_TITLE.into());
+    b.set_balance_title(balance::DASHBOARD_TITLE.into());
     b.set_receive_label(balance::RECEIVE_LABEL.into());
-    b.set_refresh_label(balance::REFRESH_LABEL.into());
+    b.set_refresh_label(balance::RECHECK_LABEL.into());
     b.set_copy_label(balance::COPY_LABEL.into());
     b.set_confirmed_label(balance::CONFIRMED_LABEL.into());
     b.set_unconfirmed_label(balance::UNCONFIRMED_LABEL.into());
@@ -136,6 +136,15 @@ pub fn install(
             }
         }
     };
+    let w = app.as_weak();
+    b.on_enter_restore(move || {
+        // T-EN-02: Restore at step 5 with the item's inputs (SP-4).
+        if let Some(app) = w.upgrade() {
+            app.global::<crate::ui::RestoreBridge>().invoke_open_step(5);
+            app.global::<crate::ui::ShellBridge>()
+                .invoke_navigate(crate::ui::Route::Restore);
+        }
+    });
     b.on_opened(read(ctl.clone(), app.as_weak()));
     b.on_refresh(read(ctl.clone(), app.as_weak()));
     let receive = |c: Shared, w: slint::Weak<AppWindow>| {
@@ -691,7 +700,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_refresh_enabled(v.refresh.enabled);
             // Not shown twice when it is the text in place of the amounts
             // (walk1 N-2).
-            b.set_refresh_reason_shown(v.refresh.reason.as_deref() != Some(&v.lines.join("\n")));
+            // While its own read runs the button dims with no other text (SP-7).
+            b.set_refresh_reason_shown(
+                v.refresh.reason.as_deref() != Some(&v.lines.join("\n"))
+                    && v.refresh.reason.as_deref() != Some(refugium_node::job::JobKind::BalanceRead.line()),
+            );
+            b.set_total_line(v.total_line.as_str().into());
+            b.set_enter_label(v.enter_button.clone().unwrap_or_default().into());
             b.set_refresh_reason(v.refresh.reason.unwrap_or_default().into());
             b.set_lines(strings(&v.lines));
             b.set_amber(v.amber);

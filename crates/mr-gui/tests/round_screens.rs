@@ -6143,9 +6143,11 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
             .iter()
             .filter(|n| n.role == AccessibleRole::Text && n.label == line)
             .count();
-        if shown != 1 {
+        // SP-7: while its own read runs the button dims with no other text.
+        let want = usize::from(job != JobKind::BalanceRead);
+        if shown != want {
             failures.push(format!(
-                "{case}, a held job: Refresh's reason line {line:?} {shown} times on the page"
+                "{case}, a held job: Recheck balance's reason line {line:?} {shown} times on the page"
             ));
         }
         drop(go);
