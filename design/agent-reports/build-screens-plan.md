@@ -1,28 +1,23 @@
-**⚠ STOPPED in A1: a failing test not on the plan list (round_screens_selectable_blocks); A1 gui rows and A2-G not built.**
+Resume 2: A1 GREEN; A2-A4 not built (stopped for context, nothing blocks).
 
 # Build report: screens-plan (phase A then 0, B, C, D, E, G)
 
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
-STOPPED in A1 (resume 1) on an undecided product point (QUESTION 1 below). Resume 0's STOP is ruled and folded.
-Done in resume 1 (uncommitted until the WIP commit below; see `git log`): rulings 1-3 applied: spec E3 appended
-(spec gate PASS); plan A1 CHANGE line now 4 tests with `round_screens_selectable_blocks` and its reason line;
-`dashboard-total` added to that test's inventory; `CONTINUE_BALANCE` renamed `CONTINUE_DASHBOARD`, reads
-"Continue to Dashboard" (texts.rs, app.rs, shell_model.rs, round_screens.rs); step 6's waiting line and its test
-constant read "Open your Refugium works once Bitcoin Core is watching this Refugium."; stale comments fixed; dead
-`BALANCE_TITLE` ("Balance") removed; the remaining "Balance" strings are test case names, diag lines and
-test-hook stderr, none holder-visible. Dashboard header layout done in balance.slint (title left; right: total
-line, read line only with amounts, Recheck balance with the primary look; the Receive button demoted from primary).
-Not done: the five gui rows (file crates/mr-gui/tests/screens_plan_behaviour.rs does not exist yet), A1 step gate,
-A2-A4, M1 install, phase A full gate, PR, phase 0 onward.
-QUESTION 1 (STOP): row scpp_open_saved_work_lands_on_dashboard. SP-4 item 2 says opening "a Restore item" from Open
-saved work lands on the dashboard (no kept results: check-again panel + T-EN-02 -> Restore step 5 "with the item's
-inputs"). Built code (crates/mr-gui/src/save_load.rs `show_opened_item`) navigates to Route::Restore for BOTH Shape::Restore
-(a Restore draft, opened where it was saved) and Shape::SetupRestore (the Mint question's "Open in Restore", SL-10).
-Tests asserting Route::Restore there, none on the plan's list: save_load_behaviour.rs:1387, 1458, 1748, 2204 (step 3).
-Undecided: which shapes land on the dashboard (draft, finished setup, both), what happens to a draft's step and typed
-inputs, and which of those four tests change. I changed nothing in save_load.rs.
+Resume 2 stopped (context) after A1 is GREEN. Next: A2 (rail, window minimum, node mark; plan "A2" table), then A3, A4,
+M1 install (`scripts/install-mr-gui-main.sh --as mr-gui-screens <head>` from the coordinator dir), phase A full gate,
+draft PR, phase 0 and on.
+Done in resume 2: fixtexts.fc folded (4dff314; fold-check PASS 7 fixes, 3 files, 1 commands); RED 107d2b7 (the five
+gui rows in crates/mr-gui/tests/screens_plan_behaviour.rs, helpers copied from save_load_behaviour.rs; w2 test updated);
+GREEN 71e03e5 (save_load.rs `show_opened(app, c, dashboard)` + `SaveSession::item_is_setup_on_restore`, from the
+architect's fix.patch; the code-docs check M-2 cleared by rewording the two test-file headers).
+RED run (red-rows.log): scpp_open_saved_work_lands_on_dashboard failed at Route::Restore vs Dashboard; red-w2.log: the
+w2 test failed the same way. The other four gui rows PASS at RED because their production code is in the WIP A1 commits
+(dashboard header layout, step 6 button, dims, panel): not a plan deviation, noted here.
+Gate lines: A1 step gate `RESULT ok (built)` (a1-gate.txt); workspace nextest `Summary 1366 tests run: 1366 passed (1 slow),
+20 skipped` (a1-ws.txt); code-docs check ok. The full CI gate (clippy, fmt, deny, xvfb) is owed at phase A's last step.
+FOLLOWUPS closed: screens-plan-plan-r3-i4 (A1) in the GREEN commit message. Logs: /scratch/cache/screens-build-logs/.
 
 ## Log
 
@@ -34,3 +29,6 @@ inputs, and which of those four tests change. I changed nothing in save_load.rs.
 
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5), id claude-sonnet-5-5.
 Counts: 0 Critical, 0 Important, 1 question (saved Restore item shapes), A1 partial of 18 steps.
+
+- Resume 2 (Claude Sonnet 5.5, claude-sonnet-5-5): fold 4dff314; RED 107d2b7; GREEN 71e03e5; A1 done (see Resume at).
+Counts: 0 Critical, 0 Important, 0 questions, A1 of 18 steps done.
