@@ -607,6 +607,10 @@ fn xr_s7_bmo_first_word_ticks_survive_a_preset_visit() {
     let mut m = CreateModel::new();
     assert!(m.choose_build_my_own());
     xr_s7_bmo_vault(&mut m);
+    // Seeds made elsewhere: a sitting seed has no first-word check.
+    for s in m.build_seeds() {
+        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
+    }
     m.set_first_word_tick('B', true);
     m.set_first_word_tick('P', true);
     assert_eq!(xr_s7_ticked(&m), ['B', 'P']);
@@ -3924,7 +3928,11 @@ fn m15d() -> (CreateModel, RowId, RowId, RowId) {
 
 #[test]
 fn s4_what_mint_makes() {
-    let (m, a, b, _c) = m15d();
+    let (mut m, a, b, _c) = m15d();
+    // Seeds made elsewhere: a sitting seed has no first-word check (item 6).
+    for s in m.build_seeds() {
+        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
+    }
     let s = m.mint_summary(NO).expect("the summary before Mint");
     // Item 1: the refuge, then its rows; no preset title or spending lines.
     assert!(s.title.is_empty() && s.lines.is_empty(), "{:?}", s.title);

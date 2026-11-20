@@ -3915,3 +3915,51 @@ fn w2_handback_hot_parent_differs() {
     assert!(ex.m.set_phone_wallet(true));
     let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 3, "E")));
 }
+
+// ---- First-word checks for sitting seeds (architect first-word-checks, walk 11-20 H-7) ----
+
+/// A seed made in the sitting (drawn, grown or brought) has no first-word check: the
+/// sitting set or read its letter from its own words. A seed made elsewhere keeps one.
+#[test]
+fn w2_first_word_checks_record_seeds_only() {
+    let mut ex = example_at(EXPORT_T);
+    assert_eq!(
+        ex.m.first_word_checks(),
+        vec![],
+        "every seed is a sitting seed"
+    );
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let l = ex.m.seed_letter(bob).expect("Bob has a letter");
+    let labels: Vec<(char, String)> =
+        ex.m.first_word_checks()
+            .into_iter()
+            .map(|c| (c.letter, c.label))
+            .collect();
+    assert_eq!(labels.len(), 1, "only the record seed: {labels:?}");
+    assert_eq!(labels[0].0, l);
+    assert!(
+        labels[0]
+            .1
+            .starts_with(&format!("Seed {l} (Bob): its first word is between ")),
+        "{labels:?}"
+    );
+    let mut ex = example_at(EXPORT_T);
+    refugium_view_records(&mut ex);
+    assert_eq!(
+        ex.m.first_word_checks().len(),
+        3,
+        "records everywhere: a check per letter"
+    );
+}
+
+/// With the hand-back read, Mint waits for no first-word tick.
+#[test]
+fn w2_mint_needs_no_first_word_tick_for_sitting_seeds() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    ex.m.set_sibling_tick(true);
+    let (node, _sc) = synced_pair();
+    let g = ex.m.mint_gate(&node);
+    assert!(g.enabled, "Mint is enabled with no tick: {:?}", g.reason);
+}
