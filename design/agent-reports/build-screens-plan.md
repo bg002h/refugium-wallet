@@ -5,6 +5,21 @@ Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
+Resume 7 (Claude Sonnet 5.5, claude-sonnet-5-5): B3b GREEN. RED 9b0c3b8 (the three (gui) rows failed: "no button Receive";
+log /scratch/cache/screens-build-logs/b3b-red.log; adds the debug-build seam `balance_round::set_test_api`) / GREEN a0d7a19
+(the actions card in Slint: four WizButtons each with its line or reason beside it, Receive's "Open <D>" button and T-WS-18,
+mr's panel line once under the buttons, T-WS-15; Send's stand-in replaced, Send also off while the built send gate is;
+`BalanceModel::wallet_actions`, `wallet_refusal`; ShellBridge `wallet-controls`, `wallet-panel`, `wallet-foot`). Rows
+3/3, send/balance/dashboard behaviour plus screens_plan_behaviour 41/41 (b3b-gui.log). Planted mutant (Open button opens the
+current epoch instead of d): scp_receive_off_outside_deposit_epoch FAILED (b3b-mut.log), reverted. fmt commit 0fd1064.
+Decisions: the fixture holds one wallet (0, 0), so the Receive row runs on it with d = 2 (the row says (0, 1)); mr's panel
+here is the refusal's failure line in mono, once (FirstEpoch::Refused carries only that line); no card (empty) when the wallet
+has no descriptor in the kept export; with no read the four buttons are off with the panel's text.
+Phase B gate (head 0fd1064): fmt clean; workspace nextest `Summary 1407 tests run: 1407 passed (7 slow), 20 skipped`
+(bB-ws.log); clippy --workspace --all-targets -D warnings clean (bB-clippy.log); code-docs-check ok. NOT RUN (machine load
+~100-140, one build 16 min): doc tests, the windows-gnu clippy and nextest, deny/codec/decision scripts, xvfb, regtest; they
+are CI's on the pushed head. NEXT: M2 install, then C1 (plan lines 319-337), C2, D, E, G.
+Process slips (resume 7): two heredoc appends (a test probe, the B3b gui tests) and one heredoc commit message against the shell rule; content unaffected.
 Resume 6 (Claude Sonnet 5.5, claude-sonnet-5-5): P2 GREEN (RED 448c7da / GREEN 00f87f6; the epoch seam built at P2 as ruled:
 `FirstEpoch {Epoch, None, Refused(line)}`, `AddressApi::first_receivable_epoch` default Refused, real adapter over
 mr_codec `api::first_receivable_epoch`; refused row uses height 500,000,000 because TipLeadOverflow is not reachable at u32
