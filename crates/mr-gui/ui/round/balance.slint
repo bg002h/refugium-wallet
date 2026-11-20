@@ -232,6 +232,14 @@ export component BalanceScreen inherits RoundPage {
                     show-reason: BalanceBridge.refresh-reason-shown;
                     pressed => { BalanceBridge.refresh(); }
                 }
+                // SP-6: the third of the stacked buttons (Receive's header place is C1).
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: "How Refugium works";
+                        clicked => { ShellBridge.navigate(Route.tour); }
+                    }
+                }
             }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }

@@ -33,6 +33,9 @@ pub struct AppView {
     route: Route,
     /// The screen shown when the Node screen opened ("Continue to <place>").
     node_opened_from: Option<Route>,
+    /// The screen an unbuilt page (the tour, a manual or glossary page,
+    /// "Finding your way") was opened from; Close returns there (SP-13).
+    page_opened_from: Option<Route>,
 }
 
 impl AppView {
@@ -43,6 +46,7 @@ impl AppView {
             active: None,
             route: Route::Start,
             node_opened_from: None,
+            page_opened_from: None,
         }
     }
 
@@ -90,8 +94,39 @@ impl AppView {
         if route == Route::Node && self.route != Route::Node {
             self.node_opened_from = Some(self.route);
         }
+        if route != self.route
+            && matches!(
+                route,
+                Route::Tour | Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage
+            )
+        {
+            self.page_opened_from = Some(self.route);
+        }
         self.route = route;
         Ok(())
+    }
+
+    /// Where Close and Esc go from an unbuilt page (SP-13): the dashboard from a
+    /// rail page and from "How Refugium works"; the page it was opened from
+    /// otherwise. `None` on any other screen.
+    pub fn close_target(&self) -> Option<Route> {
+        match self.route {
+            Route::RailPlates | Route::RailSigners | Route::RailSettings | Route::Tour => {
+                Some(Route::Dashboard)
+            }
+            Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay => {
+                Some(self.page_opened_from.unwrap_or(Route::Dashboard))
+            }
+            _ => None,
+        }
+    }
+
+    /// Close (or Esc) on an unbuilt page; false on any other screen.
+    pub fn close_page(&mut self) -> bool {
+        match self.close_target() {
+            Some(to) => self.navigate(to).is_ok(),
+            None => false,
+        }
     }
 
     /// Where "Continue to <place>" goes, and its label (UI §4.2.1
@@ -124,6 +159,10 @@ impl AppView {
                     | Route::RailPlates
                     | Route::RailSigners
                     | Route::RailSettings
+                    | Route::Tour
+                    | Route::FindingYourWay
+                    | Route::ManualPage
+                    | Route::GlossaryPage
             )
         }
         match self.route {
@@ -140,6 +179,12 @@ impl AppView {
             Route::RailSigners => 2,
             Route::Node => 3,
             Route::RailSettings => 4,
+            // A manual or glossary page marks the item of the page it came from.
+            Route::ManualPage | Route::GlossaryPage => match self.page_opened_from {
+                Some(Route::RailPlates) => 1,
+                Some(Route::RailSettings) => 4,
+                _ => 0,
+            },
             _ => 0,
         }
     }

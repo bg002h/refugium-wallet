@@ -110,8 +110,7 @@ pub fn install_round(
             Err(e) => diag!("navigation refused: {e:?}"),
         }
     });
-    // The icon rail (SP-3): an item opens its target; the dashboard starts its
-    // read as Node's Continue does.
+    // The icon rail (SP-3): an item opens its target.
     let w = app.as_weak();
     let v = view.clone();
     app.on_rail_picked(move |i| {
@@ -128,10 +127,31 @@ pub fn install_round(
         }
         let Some(app) = w.upgrade() else { return };
         app.global::<ShellBridge>().invoke_navigate(to_ui(to));
-        if to == Route::Dashboard && v.borrow().route() == Route::Dashboard {
-            app.global::<crate::ui::BalanceBridge>().invoke_opened();
+    });
+    // Close and Esc on an unbuilt page (SP-13).
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>().on_close_page(move || {
+        let moved = v.borrow_mut().close_page();
+        if moved {
+            refresh_weak(&w, &v);
         }
     });
+    let b = app.global::<ShellBridge>();
+    b.set_nv_unbuilt(texts::NV_UNBUILT.into());
+    b.set_nv_close(texts::NV_CLOSE.into());
+    b.set_finding_title(texts::FW_TITLE.into());
+    b.set_finding_lead(texts::FW_LEAD.into());
+    let items: Vec<ui::FindingItem> = texts::FW_ITEMS
+        .iter()
+        .map(|i| {
+            let (name, line) = texts::fw_item(i);
+            ui::FindingItem {
+                name: name.into(),
+                line: line.into(),
+            }
+        })
+        .collect();
+    b.set_finding_items(ModelRc::new(VecModel::from(items)));
     refresh(app, &view.borrow());
     Installed {
         view,

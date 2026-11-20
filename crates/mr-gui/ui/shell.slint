@@ -15,6 +15,7 @@ import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
+import { FindingPage, NvPage } from "pages.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
@@ -514,28 +515,54 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        // The rail's pages (A2; A3 gives them their T-NV-01 content).
+        // The rail's pages and the unbuilt pages behind them (A3, SP-13): each
+        // inside the icon rail, Esc doing what Close does.
         if ShellBridge.route == Route.rail-plates || ShellBridge.route == Route.rail-signers
-            || ShellBridge.route == Route.rail-settings: rail-page-keys := PageKeys {
-            paged(k) => { }
+            || ShellBridge.route == Route.rail-settings || ShellBridge.route == Route.tour
+            || ShellBridge.route == Route.manual-page || ShellBridge.route == Route.glossary-page: nv-keys := PageKeys {
+            esc: true;
+            escaped => { ShellBridge.close-page(); }
+            paged(k) => { nv-page.page(k); }
+            init => { self.focus(); }
             RailFrame {
                 shown: true;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    Rectangle {
+                    nv-page := NvPage {
                         vertical-stretch: 1;
-                        Text {
-                            x: 48px; y: 32px;
-                            text: ShellBridge.route == Route.rail-plates ? "Plates"
-                                : ShellBridge.route == Route.rail-signers ? "Signers" : "Settings";
-                            font-family: Theme.body;
-                            font-size: 34px;
-                            font-weight: 600;
-                            color: Theme.text;
+                        top-button: ShellBridge.route == Route.rail-plates ? "Recovery manual" : "";
+                        entries: ShellBridge.route == Route.rail-settings ? ["Recovery manual", "Glossary"]
+                            : ShellBridge.route == Route.tour ? ["Finding your way", "Recovery manual", "Glossary"] : [];
+                        entry(e) => {
+                            if (e == "Finding your way") { ShellBridge.navigate(Route.finding-your-way); }
+                            else if (e == "Recovery manual") { ShellBridge.navigate(Route.manual-page); }
+                            else { ShellBridge.navigate(Route.glossary-page); }
                         }
                     }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        if ShellBridge.route == Route.finding-your-way: finding-keys := PageKeys {
+            esc: true;
+            escaped => { ShellBridge.close-page(); }
+            paged(k) => { finding-page.page(k); }
+            init => { self.focus(); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    finding-page := FindingPage { vertical-stretch: 1; }
                     Footer {
                         round: true;
                         node-label: NodeBridge.state-name;
@@ -551,7 +578,9 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.dashboard && ShellBridge.route != Route.round-receive
             && ShellBridge.route != Route.round-send
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
-            && ShellBridge.route != Route.rail-settings
+            && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
+            && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page
+            && ShellBridge.route != Route.glossary-page
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }

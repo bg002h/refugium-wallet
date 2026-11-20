@@ -52,6 +52,12 @@ export struct ProfileItem {
     node-label: string,
 }
 
+// One item of "Finding your way" (SP-13): the bold name and the line.
+export struct FindingItem {
+    name: string,
+    line: string,
+}
+
 export global ShellBridge {
     // Set by Rust only.
     in property <Route> route: Route.start;
@@ -61,4 +67,11 @@ export global ShellBridge {
     // (0 Dashboard, 1 Plates, 2 Signers, 3 Node, 4 Settings). Set by Rust only.
     in property <bool> rail-shown;
     in property <int> rail-selected;
+    // The unbuilt pages (SP-13): Close and Esc on one, and its texts (set once by Rust).
+    callback close-page();
+    in property <string> nv-unbuilt;
+    in property <string> nv-close;
+    in property <string> finding-title;
+    in property <string> finding-lead;
+    in property <[FindingItem]> finding-items;
 }
