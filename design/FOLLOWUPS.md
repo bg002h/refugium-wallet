@@ -8458,3 +8458,14 @@ line reads "pending" until the owning thread files the primary entry.
   - M-1. The brought (`Make::Existing`) leg of `sitting_letter` has no row that can fail: a regression that re-asks brought seeds' checks passes every suite (plant: 1307/1307 PASS). Fix: a third row in w2_sitting.rs with a seed set to `Make::Existing`, asserting `first_word_checks() == []` and `mint_gate(&node).enabled` with no tick.
   - M-2. The ruling's "plate type-back is strictly stronger" holds only when the plate is verified: with `verified no` (W2-V-01) a brought seed whose first word was mistyped in the sitting loses the old check (needs a skipped plate and a mistyped first word with a valid checksum). Read the SPEC erratum "checks its plate against them" as conditional.
   - N-1. The doc comment on `sitting_letter` (mod.rs:4435-4437) says the sitting "checks its plate against them"; make it "can check" (see M-2). Wording-only.
+
+## rw151-whole-diff-minors
+
+- Tier: walk 2026-11-20 mr-gui tests never open a real terminal (rw#151), whole-diff review minors
+- Status: deferred-minor
+- Owner: none (cross-cutting residue)
+- Source: rw#151 whole-diff (coordinator agent-reports/review-rw151-term-leak.md)
+  - M-1. w2_sitting_wiring.rs:398-400: the doc comment says the export "shows the not-found text", but the assertion is only `assert_ne!(... W2_SI_02)`, which also passes on an empty start line. Fix: reword the comment to "does not show the started text", or assert the exact not-found StartText.
+  - M-2. The guard covers rows built through `rig()` only. A future row calling `set_env(EnvSnapshot::from_process())`, or a new test file building the controller with the default env, would leak unnoticed. Acceptable now (no other file reaches the export).
+  - M-3. The guard sets process PATH with `unsafe set_var`, sound only under nextest (one process per test); under threaded `cargo test` it races other rows. Same pre-existing pattern at w2_sitting_behaviour.rs:211; CI uses nextest.
+  - N-1. `inert_env()` assumes `<tmp>/w2-wire-no-such-dir` does not exist; a leftover directory of that name holding an `x-terminal-emulator` would be found. Negligible.
