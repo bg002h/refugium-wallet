@@ -594,7 +594,7 @@ FILTER A3 refugium-view w2_sitting 8 w2_plan_bytes w2_plan_person_tokens w2_expo
 EXTEND A3 refugium-view w2_sitting 3 w2_brought_no_pills w2_root_section w2_no_root_when_none_grown
 FILTER A4 refugium-view w2_sitting 3 w2_export_twice w2_not_linux_text w2p_command_quote
 FILTER A4 mr-gui w2_sitting_behaviour 5 w2_spawn_argv w2_spawn_holds w2_spawn_early_exit w2_spawn_fallback w2p_copy_command
-FILTER A5 refugium-view w2_sitting 7 w2_handback_reads w2_handback_refusals w2_brought_letter_read w2_brought_letter_record_clash w2_networked_warns w2p_handback_not_automatic w2p_read_other_file
+FILTER A5 refugium-view w2_sitting 8 w2_handback_reads w2_handback_refusals w2_brought_letter_read w2_brought_letter_record_clash w2_networked_warns w2p_handback_not_automatic w2p_read_other_file w2_handback_hot_parent_differs
 FILTER A6 refugium-view w2_sitting 5 w2_stale_on_change w2_mint_request w2_mint_records_only w2p_mint_gate_reason w2p_mint_temp_write_failure
 FILTER A6 mr-gui w2_sitting_behaviour 1 w2_mint_real
 EXTEND A6 refugium-view w2_sitting 1 w2_cosigner_grown_warns
@@ -614,7 +614,7 @@ EXTEND B1 mr-gui w2_sitting_behaviour 1 w2_spawn_argv
 FILTER B2 refugium-view w2_sitting 3 w2_hot_request w2_hot_brought_request w2_hot_missing
 FILTER B2 mr-gui w2_sitting_behaviour 1 w2_hot_mint_real
 EXTEND B2 refugium-view w2_sitting 2 w2_hot_emergency_parent w2_brought_letter_record_clash
-FILTER B3 refugium-view w2_sitting 1 w2_closing_files
+FILTER B3 refugium-view w2_sitting 2 w2_closing_files w2_closing_result_of_another_card
 EXTEND B3 refugium-view w2_sitting 2 w2_hot_emergency_parent w2_receive_warns
 FILTER B4 refugium-view w2_sitting 1 w2_spend_or_watch
 EXTEND B4 refugium-view w2_sitting 2 w2_verified_no_warning w2_texts_unique
