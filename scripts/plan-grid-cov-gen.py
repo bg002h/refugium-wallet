@@ -92,11 +92,11 @@ R = {
  "GR-9.8": "grid_order_remembered_hashed, grid_new_refuge_joins_end, grp_settings_file_robustness",
  "GR-9.9": "grid_one_refuge_no_order_controls",
  # GR-10
- "GR-10.1": "grid_tab_order",
+ "GR-10.1": "grid_tab_order, grp_banner_on_screen",
  "GR-10.2": "grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page",
  "GR-10.3": "grid_crumb_row_focus, grid_sticky_column_scrolls_sideways, grid_left_right_move_focus_in_row",
  "GR-10.4": "grid_keyboard_changes_instant",
- "GR-10.5": "grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls",
+ "GR-10.5": "grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls, grp_banner_on_screen",
  "GR-10.6": "grid_esc_from_wallet_focuses_its_cell",
  # GR-11
  "GR-11.b1": "grp_panel_replaces_stub",
@@ -108,9 +108,9 @@ R = {
  "GR-11.b7": "grp_order_button_and_menu_look",
  "GR-11.b8": "grp_banner_on_screen",
  # GR-12
- "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind",
- "GR-12.2": "grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main",
- "GR-12.3": "grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set",
+ "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen",
+ "GR-12.2": "grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_both_stacked, grid_banner_confirmed_over_own_coins",
+ "GR-12.3": "grid_banner_dismiss_until_new_coin, grid_banner_dismiss_each, grp_banner_texts_and_set",
  "GR-12.4": "grid_no_d2_banner",
  # GR-13
  "GR-13.1": "grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts",
@@ -143,7 +143,7 @@ R = {
  "GR-22.b2": "GATE:changed-tests",
 }
 R["GR-20.E-G10"] = "GATE:errata, grid_variant_marks_geometry"
-R["GR-20.E-G12"] = "GATE:errata, grid_banner_variant_only, grid_banner_mixed_counts_main"
+R["GR-20.E-G12"] = "GATE:errata, grid_banner_variant_only, grid_banner_both_stacked, grid_banner_dismiss_each, grid_banner_confirmed_over_own_coins"
 T = {  # GR-18 text id -> rows (the verbatim row is appended)
  "01": "grp_panel_replaces_stub", "02": "grp_axis_and_heading_texts", "03": "grp_earlier_button_on_screen, grid_window_starts_at_oldest_funded_epoch",
  "27": "grid_window_starts_at_oldest_funded_epoch", "04": "grid_no_funded_cell_subtitle", "05": "grp_earlier_button_on_screen",
@@ -161,7 +161,7 @@ T = {  # GR-18 text id -> rows (the verbatim row is appended)
  "55": "grp_handle_strip_and_disabled", "56": "grid_cell_tags_by_first_coins", "57": "grid_move_announcement", "58": "grp_order_button_and_menu_look",
  "60": "NOT:the definitions build (GR-8.3 and GR-26)", "61": "NOT:the definitions build (GR-8.3 and GR-26)", "62": "NOT:the definitions build (GR-8.3 and GR-26)",
  "63": "NOT:the definitions build (GR-8.3 and GR-26)", "64": "NOT:the definitions build (GR-8.3 and GR-26)", "65": "NOT:the definitions build (GR-8.3 and GR-26)",
- "66": "grp_banner_on_screen", "67": "grp_banner_texts_and_set", "68": "grp_banner_texts_and_set", "69": "grp_banner_texts_and_set", "70": "grid_banner_open_button",
+ "66": "grp_banner_on_screen, grid_banner_both_stacked", "67": "grp_banner_texts_and_set", "68": "grp_banner_texts_and_set", "69": "grp_banner_texts_and_set", "70": "grid_banner_open_button",
  "71": "grp_banner_on_screen", "72": "grp_footer_on_screen", "73": "grp_footer_on_screen", "74": "grid_footer_totals",
  "75": "grp_key_lines", "76": "grp_key_lines", "77": "grp_key_lines", "78": "grp_key_lines", "79": "grp_key_lines", "80": "grp_key_lines", "81": "grp_key_lines",
  "82": "grp_key_lines", "83": "grp_key_lines", "84": "grp_key_lines", "85": "grp_key_lines", "86": "grp_key_lines, grid_variant_explainer_cites_boards",
@@ -172,7 +172,7 @@ T = {  # GR-18 text id -> rows (the verbatim row is appended)
  "105": "grid_wait_cell_calendar_line", "106": "grid_wait_cell_calendar_line, grid_cell_both_dates", "107": "grid_wait_cell_calendar_line",
  "109": "grid_due_hover_by_target", "110": "grid_seconds_wait_cell_has_no_state", "111": "grid_no_opening_cell", "112": "grid_no_opening_cell",
  "113": "grid_wait_cell_floor", "114": "grid_wait_cell_floor", "115": "grid_wait_cell_floor", "116": "grid_wait_cell_floor, grp_regtest_wait_cell_floor",
- "117": "grid_banner_variant_only", "118": "grid_banner_variant_only", "119": "grid_banner_variant_only_several",
+ "117": "grid_banner_variant_only", "118": "grid_banner_variant_only", "119": "grid_banner_variant_only_several, grid_banner_both_stacked",
 }
 
 
