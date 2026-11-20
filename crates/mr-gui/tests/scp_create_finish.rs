@@ -13,28 +13,28 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{has_label, press_id, shows_line};
-use slint::Model;
-use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
-use mr_gui::ui::CreateBridge;
-use refugium_view::create::{CreateApi, RealApi};
-use refugium_view::saveload::texts;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
+use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
+use mr_gui::ui::CreateBridge;
 use mr_gui::ui::{
     AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, SystemClock};
+use refugium_view::create::{CreateApi, RealApi};
 use refugium_view::fixtures;
 use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
 };
 use refugium_view::saveload::format::{Item, KdfParams, Password};
+use refugium_view::saveload::texts;
 use serde_json::json;
 use slint::ComponentHandle;
+use slint::Model;
 use slint::platform::WindowEvent;
 
 const TIP_TIME: u64 = 1_790_985_704;
@@ -166,7 +166,6 @@ fn services(dir: &Path, knobs: &Arc<Knobs>, locks: bool) -> SaveServices {
     }
 }
 
-
 // ---- the window -----------------------------------------------------------------------
 
 /// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
@@ -203,7 +202,12 @@ struct KeySpy {
 
 impl KeySpy {
     fn last_keys(&self) -> Vec<String> {
-        self.keys.lock().unwrap().last().cloned().unwrap_or_default()
+        self.keys
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// The Mint's printed lines, as the fake handed them back.
@@ -646,8 +650,16 @@ fn scp_create_finish_stays_on_failure() {
     assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
     assert_eq!(app.global::<CreateBridge>().get_step(), step, "on its step");
     let rb = app.global::<RestoreBridge>();
-    let lead = rb.get_s5_lead().iter().next().expect("Restore's text").to_string();
-    assert!(shows_line(&app, &lead), "Restore's text shows on Create: {lead}");
+    let lead = rb
+        .get_s5_lead()
+        .iter()
+        .next()
+        .expect("Restore's text")
+        .to_string();
+    assert!(
+        shows_line(&app, &lead),
+        "Restore's text shows on Create: {lead}"
+    );
     drop(rb);
     assert!(
         enabled(&app, "Check"),
@@ -689,10 +701,7 @@ fn scp_create_finish_stays_on_failure() {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
     });
     assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
-    assert!(
-        enabled(&app, "Try again"),
-        "Restore's action: Try again"
-    );
+    assert!(enabled(&app, "Try again"), "Restore's action: Try again");
 }
 
 /// D1b Q2: a Mint whose printed seat check for seat @0 is the wrong key's value: Restore's Check
@@ -780,7 +789,11 @@ fn scp_create_finish_keys_pinned_at_mint() {
         .restore
         .with_model(|m| m.verify_request())
         .expect("Restore holds the finish's inputs");
-    assert_eq!(req.keys.keys, plates_of(&card, &first), "the first Mint's keys");
+    assert_eq!(
+        req.keys.keys,
+        plates_of(&card, &first),
+        "the first Mint's keys"
+    );
     // A later edit of a key: the card goes, so the finish has no card to give.
     let b = app.global::<CreateBridge>();
     b.invoke_edit_key(0, REC1.replace("@1=", "@0=").into());

@@ -536,7 +536,8 @@ fn finish_run_ended(app: &AppWindow, c: &Shared) {
     c.borrow_mut().finish = None;
     if watching {
         app.global::<BalanceBridge>().invoke_opened();
-        app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+        app.global::<ShellBridge>()
+            .invoke_navigate(Route::Dashboard);
     }
 }
 

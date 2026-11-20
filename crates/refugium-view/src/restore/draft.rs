@@ -72,7 +72,11 @@ impl RestoreModel {
             text(KIND_CARD_DIGEST, 2, digest),
         ];
         records.extend(plates.iter().map(|e| text(KIND_PLATE, 1, &e.text)));
-        records.extend(seat_checks.iter().map(|e| text(KIND_SEAT_CHECK, 1, &e.text)));
+        records.extend(
+            seat_checks
+                .iter()
+                .map(|e| text(KIND_SEAT_CHECK, 1, &e.text)),
+        );
         records.push(Record {
             kind: KIND_STEP,
             tier: 1,
