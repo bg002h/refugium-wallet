@@ -1,5 +1,5 @@
-//! Screens plan, model rows (`design/PLAN_screens_plan.md`; spec
-//! `design/SPEC_screens_plan.md`). Each row's test is named exactly as the row.
+//! Screens plan, model rows (the screens plan and its spec).
+//! Each row's test is named exactly as the row.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod balance_support;

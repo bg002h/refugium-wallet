@@ -1,5 +1,5 @@
-//! Screens plan, window rows (`design/PLAN_screens_plan.md`; spec
-//! `design/SPEC_screens_plan.md`). Each row's test is named exactly as the row.
+//! Screens plan, window rows (the screens plan and its spec).
+//! Each row's test is named exactly as the row.
 //! The helpers are copied from `save_load_behaviour.rs`, whose file shape the
 //! Open-saved-work row needs.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
