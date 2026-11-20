@@ -8439,3 +8439,22 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: Brian's live walk 2026-11-20 (mr-gui-h8 da7fd267), build `fix/h11-preset-people`.
 - Ask: `design/SPEC_ui_refugium_wallet.md` §8.3 step 2 (the sentence at line 4560, "A new Create starts with one row whose role is Creator ...") and `design/SPEC_w14s2_s4_create.md:155` ("A new Create starts with one Creator row, as today") stay true for a new Create before any preset is chosen, but are now out of step once a preset is chosen: choosing a preset fills step 2 with one row per participant of its policy (Creator, then a Co-signer per further owner seat, then an Heir per heir seat), names blank, no letters; a switch while the rows are untouched replaces them, a switch after any edit leaves them (Co-signer still unticks on a preset without Key seats). The "Add a participant" text at line 4591 and the example in §8.3 that adds the heir by hand want the same rewording.
 - Status: open
+
+## fwc-first-word-checks-minors
+
+- Tier: walk 2026-11-20 H-7 fix (first-word checks dropped for sitting-made seeds), architect minors
+- Status: deferred-minor
+- Owner: walk2-fix-provisional
+- Source: coordinator agent-reports/architect-first-word-checks.md (Opus 5.5, 2026-11-20)
+  - M-1. Ticks survive a make change: under §8.3 "any other change keeps the ticks", so a tick given to a Record seed comes back ticked after Record, then a sitting make, then Record (possibly with a different record). Today's record-field edit has the same gap; it does not get worse here. Proposal: drop a letter's tick when its seed's make or key record changes.
+  - Not covered by a row: the create.slint `first-words.length > 0` condition (the hint hides when no tick is shown); checked by Brian's walk.
+
+## rw147-whole-diff-minors
+
+- Tier: walk 2026-11-20 H-7 fix (rw#147, first-word checks dropped for sitting seeds), whole-diff review minors
+- Status: deferred-minor
+- Owner: none (cross-cutting residue)
+- Source: rw#147 whole-diff (coordinator agent-reports/whole-diff-rw147.md)
+  - M-1. The brought (`Make::Existing`) leg of `sitting_letter` has no row that can fail: a regression that re-asks brought seeds' checks passes every suite (plant: 1307/1307 PASS). Fix: a third row in w2_sitting.rs with a seed set to `Make::Existing`, asserting `first_word_checks() == []` and `mint_gate(&node).enabled` with no tick.
+  - M-2. The ruling's "plate type-back is strictly stronger" holds only when the plate is verified: with `verified no` (W2-V-01) a brought seed whose first word was mistyped in the sitting loses the old check (needs a skipped plate and a mistyped first word with a valid checksum). Read the SPEC erratum "checks its plate against them" as conditional.
+  - N-1. The doc comment on `sitting_letter` (mod.rs:4435-4437) says the sitting "checks its plate against them"; make it "can check" (see M-2). Wording-only.
