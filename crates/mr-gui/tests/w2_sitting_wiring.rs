@@ -997,10 +997,15 @@ fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 /// The example exported, its hand-back (all `verified yes`) read, and a card Minted by the
 /// real api through the model; the window's api is `spy`.
 fn minted(spy: Arc<Spy>) -> (Rig, TempDir) {
+    minted_with(spy, HANDBACK_FIXTURE)
+}
+
+/// [`minted`], reading `handback` (its text) instead of the fixture.
+fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
     use refugium_node::core::Method;
     let (r, d) = exported();
     r.create.set_api(spy.clone());
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), HANDBACK_FIXTURE).unwrap();
+    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), handback).unwrap();
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     settle(&r.app);
@@ -1093,4 +1098,45 @@ fn w2_wire_label_changed_card() {
     assert_eq!(b.get_label_added_text(), "");
     assert_eq!(b.get_label_offer_body(), W2_L_01, "the offer stays");
     assert!(!b.get_label_confirming());
+}
+
+// ---- FIX-D1 (architect D1 ruling, text (4)): Receive warns for an unsaved Minted card ----
+
+/// The fixture's hand-back with key D (its last `verified yes`) `verified no`.
+fn handback_d_unchecked() -> String {
+    let at = HANDBACK_FIXTURE.rfind("verified yes").unwrap();
+    let mut s = HANDBACK_FIXTURE.to_owned();
+    s.replace_range(at..at + "verified yes".len(), "verified no");
+    s
+}
+
+fn card_of(r: &Rig) -> Vec<String> {
+    r.app
+        .global::<CreateBridge>()
+        .get_card()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// W2-V-07 on Receive for the card Create shows Minted in this window, with no file open
+/// (W2-10 "Receive", architect D1 text (4)).
+#[test]
+fn w2_receive_warns_unsaved() {
+    let (r, _d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let card = card_of(&r);
+    assert!(!card.is_empty(), "a Minted card");
+    assert_eq!(
+        r.create.receive_warnings(&card),
+        ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
+    );
+    assert!(
+        r.create
+            .receive_warnings(&["mk1 another set".to_owned()])
+            .is_empty(),
+        "a card of another set"
+    );
+    // Every plate checked: nothing.
+    let (r, _d) = minted(Arc::new(Spy::default()));
+    assert!(r.create.receive_warnings(&card_of(&r)).is_empty());
 }
