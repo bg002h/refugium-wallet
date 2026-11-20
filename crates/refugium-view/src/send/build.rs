@@ -20,6 +20,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
 use super::amounts::{amount_string, fee_string};
+use super::fallback::{FallbackKind, FallbackText, fallback_text};
 use crate::balance::receive::LAST_INDEX;
 use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
 use crate::epoch::LEAD_DAYS;
@@ -43,6 +44,10 @@ pub struct BuildCall {
     pub(crate) at: Option<(usize, u64)>,
     /// The name of the From member's refuge, for the states' wallet name.
     pub(crate) refuge: String,
+    /// The From member's label, for the fallback block's texts.
+    pub(crate) label: String,
+    /// The kind of fallback block the holder has acknowledged (SP-10), if any.
+    pub(crate) ack: Option<FallbackKind>,
     pub(crate) inputs: Inputs,
     /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
     pub(crate) pay_to: String,
@@ -115,6 +120,11 @@ pub(crate) enum Outcome {
     },
     /// `api::first_receivable_epoch` refused d(k): mr's failure line (SP-10).
     DepositRefused(String),
+    /// d(k) is none and the Build has no acknowledgement of e's kind: the block to draw (SP-10).
+    Fallback {
+        kind: FallbackKind,
+        text: FallbackText,
+    },
     /// `api::address` refused (code 1 or 2).
     Refused { shown: Shown },
     /// A reply ended it: the reply is in the job's end.
@@ -131,6 +141,10 @@ pub struct BuildDone {
     pub(crate) outcome: Outcome,
     /// `getaddressinfo`'s `ismine`, when the Build got that far.
     pub(crate) ismine: Option<bool>,
+    /// Whether the change step read d(k): `Some(true)` when it was none, `Some(false)` when it
+    /// was an epoch (the fallback block goes), `None` when the Build never read it or d was
+    /// refused.
+    pub(crate) d_none: Option<bool>,
     pub(crate) stamp: WatchStamp,
     /// [`BuildCall`]'s `read`.
     pub(crate) read: u64,
@@ -313,25 +327,49 @@ fn decoded(raw: &RawValue, changepos: i64) -> Option<(Vec<ReviewOutput>, usize, 
 }
 
 /// SP-10 Change: d(k) read at `min_lead` 180 with Build's tip, then the change address of
-/// wallet (k, c), c = max(e, d(k)). A refused d stops Build before any hand-out. d none is
-/// D3's fallback (not yet built): the change goes to (k, e).
+/// wallet (k, c), c = max(e, d(k)). A refused d stops Build before any hand-out. With d none the
+/// change goes back to (k, e) (the fallback): o(k) is read at `min_lead` 0 for e's kind, and a
+/// Build whose acknowledgement is not of that kind stops before any hand-out with the block's
+/// texts; one that has it asks for (k, e) with `accept_deadline` true.
 fn change_step(
     call: &BuildCall,
     job: &mut JobRun<'_>,
     tip: Tip,
     api: &dyn AddressApi,
+    d_none: &mut Option<bool>,
 ) -> Result<String, Stop> {
     let Some((k, e)) = call.at else {
         let name = crate::balance::wallet_name(&call.refuge, 0);
         return Err(Stop::Outcome(Outcome::NoMember { name }));
     };
     let network = mr_network(call.ticket.network());
-    let c = match first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api) {
-        FirstEpoch::Epoch(d) => e.max(d),
-        FirstEpoch::None => e,
-        FirstEpoch::Refused(line) => return Err(Stop::Outcome(Outcome::DepositRefused(line))),
-    };
-    change_address(call, job, tip, api, (k, c), false)
+    let card = &call.inputs.card;
+    match first_epoch(card, k, LEAD_DAYS, network, tip, api) {
+        FirstEpoch::Epoch(d) => {
+            *d_none = Some(false);
+            change_address(call, job, tip, api, (k, e.max(d)), false)
+        }
+        FirstEpoch::Refused(line) => Err(Stop::Outcome(Outcome::DepositRefused(line))),
+        FirstEpoch::None => {
+            *d_none = Some(true);
+            let kind = match first_epoch(card, k, 0, network, tip, api) {
+                FirstEpoch::Epoch(o) if o <= e => FallbackKind::InsideLead,
+                _ => FallbackKind::Open,
+            };
+            if call.ack != Some(kind) {
+                let text = fallback_text(
+                    &call.refuge,
+                    e,
+                    &call.label,
+                    kind,
+                    tip.blocks,
+                    tip.mediantime,
+                );
+                return Err(Stop::Outcome(Outcome::Fallback { kind, text }));
+            }
+            change_address(call, job, tip, api, (k, e), true)
+        }
+    }
 }
 
 fn calls(
@@ -339,6 +377,7 @@ fn calls(
     job: &mut JobRun<'_>,
     api: &dyn AddressApi,
     ismine: &mut Option<bool>,
+    d_none: &mut Option<bool>,
 ) -> Result<Outcome, Stop> {
     let n = Some(call.wallet.as_str());
     job.call(None, Method::GetBlockchainInfo, vec![])
@@ -367,7 +406,7 @@ fn calls(
 
     // The change step: only a Build that sends an amount makes change (SP-10).
     let change = if call.amount.is_some() {
-        Some(change_step(call, job, tip, api)?)
+        Some(change_step(call, job, tip, api, d_none)?)
     } else {
         None
     };
@@ -458,9 +497,10 @@ pub fn run_build(
     api: &dyn AddressApi,
 ) -> BuildDone {
     let mut ismine = None;
+    let mut d_none = None;
     let (outcome, end) = {
         let mut job = JobRun::new(&call.ticket, core, clock);
-        let outcome = match calls(&call, &mut job, api, &mut ismine) {
+        let outcome = match calls(&call, &mut job, api, &mut ismine, &mut d_none) {
             Ok(o) | Err(Stop::Outcome(o)) => o,
             Err(Stop::Reply) => Outcome::Ended,
         };
@@ -473,5 +513,6 @@ pub fn run_build(
         end,
         outcome,
         ismine,
+        d_none,
     }
 }

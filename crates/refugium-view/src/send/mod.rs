@@ -249,6 +249,29 @@ pub struct SendModel {
     sum_short: Option<u64>,
     building: bool,
     result: Option<Latest>,
+    /// The change fallback's block, once a Build found no deposit epoch (SP-10); dropped by a
+    /// reopening of Send, a changed From, and a Build that reads d.
+    fallback: Option<Fallback>,
+}
+
+/// The block drawn by a Build and what the holder has done with it.
+#[derive(Debug)]
+struct Fallback {
+    kind: fallback::FallbackKind,
+    text: fallback::FallbackText,
+    /// The sentence field's text.
+    sentence: String,
+    ticked: bool,
+}
+
+impl Fallback {
+    fn satisfied(&self) -> bool {
+        match &self.text.ack {
+            fallback::Ack::Nothing => true,
+            fallback::Ack::Sentence => fallback::sentence_matches(&self.sentence),
+            fallback::Ack::Tick(_) => self.ticked,
+        }
+    }
 }
 
 /// The label's parts that end ` any time` (parts are separated by `; `).
@@ -431,7 +454,13 @@ impl SendModel {
             && (self.everything || self.amount_value(sum).is_some())
             && self.fee_value().is_some();
         if ready {
-            Gate::on()
+            match &self.fallback {
+                Some(f) if !self.everything && !f.satisfied() => Gate::off(match f.text.ack {
+                    fallback::Ack::Tick(_) => fallback::REASON_TICK,
+                    _ => fallback::REASON_SENTENCE,
+                }),
+                _ => Gate::on(),
+            }
         } else {
             Gate {
                 enabled: false,
@@ -483,8 +512,43 @@ impl SendModel {
             Some(r) => Some(r.to_owned()),
             None => self.pay_to_invalid.then(|| PAY_TO_REFUSED_TEXT.to_owned()),
         };
+        let fallback = self
+            .fallback
+            .as_ref()
+            .filter(|_| !self.everything)
+            .map(|f| {
+                let (sentence, tick) = match &f.text.ack {
+                    fallback::Ack::Nothing => (None, None),
+                    fallback::Ack::Sentence => (
+                        Some(SentenceView {
+                            label: fallback::SENTENCE_LABEL,
+                            sentence: fallback::SENTENCE,
+                            text: f.sentence.clone(),
+                            hint: if fallback::sentence_matches(&f.sentence) {
+                                fallback::HINT_MATCH
+                            } else {
+                                fallback::HINT_NO_MATCH
+                            },
+                        }),
+                        None,
+                    ),
+                    fallback::Ack::Tick(label) => (
+                        None,
+                        Some(TickView {
+                            label: label.clone(),
+                            ticked: f.ticked,
+                        }),
+                    ),
+                };
+                FallbackView {
+                    heading: f.text.heading.clone(),
+                    lines: f.text.lines.clone(),
+                    sentence,
+                    tick,
+                }
+            });
         let mut v = SendView {
-            fallback: None,
+            fallback,
             gate: if enabled {
                 Gate::on()
             } else {
@@ -595,6 +659,7 @@ impl SendModel {
         e: u64,
     ) {
         self.wallet = Some((k, e));
+        self.fallback = None;
         self.from = None;
         self.sum_short = None;
         self.changed();
@@ -610,17 +675,22 @@ impl SendModel {
 
     /// Type into the fallback block's sentence field (an open epoch).
     pub fn edit_sentence(&mut self, raw: &str) {
-        let _ = raw;
+        if let Some(f) = self.fallback.as_mut().filter(|_| !self.building) {
+            f.sentence = raw.to_owned();
+        }
     }
 
     /// Tick or untick the fallback block's box (inside the lead).
     pub fn set_tick(&mut self, on: bool) {
-        let _ = on;
+        if let Some(f) = self.fallback.as_mut().filter(|_| !self.building) {
+            f.ticked = on;
+        }
     }
 
     /// Send opened from the dashboard's own Send button (no wallet): From is the list.
     pub fn open_without_wallet(&mut self) {
         self.wallet = None;
+        self.fallback = None;
     }
 
     /// SP-10's From card for the wallet Send was opened from: T-SD-03, its plain line and label,
@@ -676,6 +746,7 @@ impl SendModel {
         };
         if self.from.as_deref() != Some(item.label.as_str()) {
             self.from = Some(item.label.clone());
+            self.fallback = None;
             self.sum_short = None;
             self.changed();
         }
@@ -782,6 +853,11 @@ impl SendModel {
             .latest_counted(restore, node)
             .and_then(|c| at.and_then(|(k, _)| c.refuges.get(k).cloned()))
             .unwrap_or_default();
+        let ack = self
+            .fallback
+            .as_ref()
+            .filter(|f| f.satisfied())
+            .map(|f| f.kind);
         let inputs = inputs.clone();
         let pay_to = pay_to_trimmed(self.pay_to.text()).to_owned();
         let ticket = node
@@ -803,6 +879,8 @@ impl SendModel {
             descriptors: kept.descriptors.clone(),
             at,
             refuge,
+            label: item.label.clone(),
+            ack,
             inputs,
             pay_to,
             amount,
@@ -827,12 +905,17 @@ impl SendModel {
             end,
             outcome,
             ismine,
+            d_none,
             stamp,
             read,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
         self.building = false;
+        if d_none == Some(false) {
+            // d(k) is an epoch now: the block goes and the Change rule applies.
+            self.fallback = None;
+        }
         if let Some(m) = ismine {
             self.ismine = m;
         }
@@ -878,6 +961,17 @@ impl SendModel {
                 shown,
             },
             (build::Outcome::DepositRefused(line), None) => Shows::Text(vec![line]),
+            (build::Outcome::Fallback { kind, text }, None) => {
+                // Drawn unacknowledged; the Build stopped before any hand-out.
+                self.fallback = Some(Fallback {
+                    kind,
+                    text,
+                    sentence: String::new(),
+                    ticked: false,
+                });
+                self.result = None;
+                return;
+            }
             (build::Outcome::Refused { shown }, None) => Shows::Change {
                 lines: Vec::new(),
                 shown,
