@@ -329,8 +329,8 @@ pub(super) struct State {
     /// W2-L-02 after a label run that changed the card (not kept in the draft).
     pub(super) label_refusal: Option<String>,
     /// The strings of the last card Minted in this window, kept when an edit clears it from
-    /// the screen; Receive's W2-V-07 still matches it (W2-10, text (4')). A Mint gives
-    /// another card; a hand-back whose bytes differ ends it with the plates' states.
+    /// the screen; Receive's W2-V-07 still matches it (W2-10, text (4')). Only a Mint that
+    /// gives another card replaces it; reading a hand-back does not end it.
     pub(super) kept_card: Vec<String>,
 }
 
@@ -983,7 +983,6 @@ impl CreateModel {
         // A hand-back whose bytes differ from the kept one clears every plate's state.
         if self.sitting.plates.for_bytes != bytes {
             self.sitting.plates.states.clear();
-            self.sitting.kept_card.clear();
             self.sitting.plates.for_bytes.clone_from(&bytes);
         }
         self.sitting.read = Some(ReadBack {

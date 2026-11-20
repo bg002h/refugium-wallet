@@ -411,8 +411,8 @@ every state. I2 is never edited (B38:
 
 **Receive** (W-walk-16): a Receive read whose card's set id equals that of a saved minted
 Create item of the same file, or of a card Create Minted in this window and has not replaced since
-(it stays this window's card when an edit clears it from the screen, until a Mint gives another card
-or a hand-back whose bytes differ is read; its plates and closing result are the window's as it holds
+(it stays this window's card when an edit clears it from the screen, until a Mint gives another card;
+its plates and closing result are the window's as it holds
 them), with a plate still `verified no` shows W2-V-07 (warning role)
 above the address, per such plate. It also shows there (warning role) W2-C-01 while that item's
 card was minted with a phone wallet and no closing result is kept, and W2-C-06 when the kept

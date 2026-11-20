@@ -1160,3 +1160,26 @@ fn w2_receive_warns_cleared() {
         ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
     );
 }
+
+/// W2-10 "Receive", text (4'): re-reading the same plan's hand-back (re-written, the same
+/// keys and `verified` lines) does not end the warning of the card Minted in this window
+/// (rw#145 fold re-review I-1).
+#[test]
+fn w2_receive_warns_reread() {
+    let (r, d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let card = card_of(&r);
+    let rewritten = handback_d_unchecked().replace("(00000000)", "(11111111)");
+    assert_ne!(
+        rewritten,
+        handback_d_unchecked(),
+        "only the made-by build id changes"
+    );
+    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), &rewritten).unwrap();
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_read_handback();
+    settle(&r.app);
+    assert_eq!(
+        r.create.receive_warnings(&card),
+        ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
+    );
+}
