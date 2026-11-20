@@ -132,17 +132,17 @@ impl AppView {
     /// Where "Continue to <place>" goes, and its label (UI §4.2.1
     /// "Connected"): the screen shown when the Node screen opened; any
     /// screen but these, the start screen.
-    pub fn continue_to(&self) -> (Route, &'static str) {
+    pub fn continue_to(&self) -> (Route, String) {
         match self.node_opened_from {
-            Some(Route::CreateSetup) => (Route::CreateSetup, texts::CONTINUE_CREATE),
-            Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE),
-            Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD),
-            Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE),
-            Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND),
-            Some(Route::RailPlates) => (Route::RailPlates, texts::CONTINUE_PLATES),
-            Some(Route::RailSigners) => (Route::RailSigners, texts::CONTINUE_SIGNERS),
-            Some(Route::RailSettings) => (Route::RailSettings, texts::CONTINUE_SETTINGS),
-            _ => (Route::Start, texts::CONTINUE_START),
+            Some(Route::CreateSetup) => (Route::CreateSetup, texts::CONTINUE_CREATE.to_owned()),
+            Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE.to_owned()),
+            Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD.to_owned()),
+            Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE.to_owned()),
+            Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND.to_owned()),
+            Some(Route::RailPlates) => (Route::RailPlates, texts::CONTINUE_PLATES.to_owned()),
+            Some(Route::RailSigners) => (Route::RailSigners, texts::CONTINUE_SIGNERS.to_owned()),
+            Some(Route::RailSettings) => (Route::RailSettings, texts::CONTINUE_SETTINGS.to_owned()),
+            _ => (Route::Start, texts::CONTINUE_START.to_owned()),
         }
     }
 
@@ -187,6 +187,13 @@ impl AppView {
             },
             _ => 0,
         }
+    }
+
+    /// Open wallet (k, e) of refuge `refuge`.
+    ///
+    /// A4 RED stub: only the route moves.
+    pub fn open_wallet(&mut self, _k: usize, _e: u64, _refuge: &str) {
+        self.route = Route::Wallet;
     }
 
     /// Close the profile and go back to the start screen.

@@ -249,6 +249,7 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::FindingYourWay => ui::Route::FindingYourWay,
         Route::ManualPage => ui::Route::ManualPage,
         Route::GlossaryPage => ui::Route::GlossaryPage,
+        Route::Wallet => ui::Route::Wallet,
     }
 }
 
@@ -279,6 +280,7 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::FindingYourWay => Route::FindingYourWay,
         ui::Route::ManualPage => Route::ManualPage,
         ui::Route::GlossaryPage => Route::GlossaryPage,
+        ui::Route::Wallet => Route::Wallet,
     }
 }
 
@@ -313,6 +315,7 @@ mod tests {
             Route::FindingYourWay,
             Route::ManualPage,
             Route::GlossaryPage,
+            Route::Wallet,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

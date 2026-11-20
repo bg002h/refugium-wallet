@@ -1058,3 +1058,231 @@ fn scpp_finding_your_way_page() {
     esc(&app);
     assert_eq!(route(&app), Route::Tour, "Esc");
 }
+
+// ---- A4: the wallet frame, crumb, Esc, the stub grid, Send re-homed -------------------
+
+use mr_gui::ui::CreateBridge;
+
+/// The stub grid's cells, top to bottom, with their labels `<R>, <E>`.
+fn stub_cells(app: &AppWindow) -> Vec<(String, ElementHandle)> {
+    let mut v: Vec<(String, ElementHandle)> =
+        ElementHandle::find_by_element_type_name(app, "StubCell")
+            .map(|e| (e.accessible_label().unwrap_or_default().to_string(), e))
+            .collect();
+    v.sort_by(|a, b| {
+        let (p, q) = (a.1.absolute_position(), b.1.absolute_position());
+        (p.y, p.x).partial_cmp(&(q.y, q.x)).unwrap()
+    });
+    v
+}
+
+/// `<R>` and `<E>` of a cell label `<R>, <E>` (`<E>` is "Origin" or "Epoch <numeral>").
+fn split_cell(label: &str) -> (String, String) {
+    let i = label.rfind(", ").expect("a cell label <R>, <E>");
+    (label[..i].to_string(), label[i + 2..].to_string())
+}
+
+/// `<GLOSS e>` of an `<E>`: "Origin (epoch 0 in mr)", "Epoch II (epoch 2 in mr)".
+fn gloss(e: &str) -> String {
+    let n = match e {
+        "Origin" => 0,
+        _ => {
+            let numeral = e.strip_prefix("Epoch ").expect("Epoch <numeral>");
+            ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+                .iter()
+                .position(|r| *r == numeral)
+                .expect("a numeral")
+                + 1
+        }
+    };
+    format!("{e} (epoch {n} in mr)")
+}
+
+fn focused(app: &AppWindow) -> Option<String> {
+    let nodes = common::dump(app);
+    let rings = common::focus_rings(app);
+    let &(x, y, w, h) = rings.first()?;
+    nodes
+        .into_iter()
+        .filter(|n| common::INTERACTIVE.contains(&n.role))
+        .filter(|n| n.x >= x - 1.0 && n.y >= y - 1.0 && n.x + n.w <= x + w + 1.0 && n.y + n.h <= y + h + 1.0)
+        .min_by(|a, b| {
+            let gap = |n: &common::Node| (n.x - x).abs() + (n.y - y).abs() + (n.w - w).abs() + (n.h - h).abs();
+            gap(a).total_cmp(&gap(b))
+        })
+        .map(|n| n.label)
+}
+
+/// Tab until the focus is on the control labelled `label` (at most 80 presses).
+fn tab_to(app: &AppWindow, label: &str) {
+    for _ in 0..80 {
+        if focused(app).as_deref() == Some(label) {
+            return;
+        }
+        common::tab(app.window());
+    }
+    panic!("the focus never reached {label:?}");
+}
+
+/// Every text item of the wallet frame's own page, top to bottom.
+fn frame_texts(app: &AppWindow) -> Vec<(String, bool)> {
+    let mut v: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.within("WalletScreen"))
+        .collect();
+    v.sort_by(|a, b| (a.rect.1, a.rect.0).partial_cmp(&(b.rect.1, b.rect.0)).unwrap());
+    v.into_iter().map(|t| (t.text, t.input)).collect()
+}
+
+fn texts_of(app: &AppWindow) -> Vec<String> {
+    frame_texts(app).into_iter().map(|(t, _)| t).collect()
+}
+
+/// SP-6: a click, Enter and Space each on a stub cell, empty or funded, open
+/// wallet (k, e) of that cell.
+#[test]
+fn scpp_stub_grid_opens_wallet() {
+    let app = dashboard_at(1440.0);
+    let cells = stub_cells(&app);
+    assert!(!cells.is_empty(), "a stub cell per wallet");
+    for (label, _) in &cells {
+        for how in ["click", "Enter", "Space"] {
+            let cell = stub_cells(&app).into_iter().find(|c| &c.0 == label).expect("the cell").1;
+            if how == "click" {
+                cell.invoke_accessible_default_action();
+            } else {
+                tab_to(&app, label);
+                common::press(app.window(), if how == "Enter" { "\n" } else { " " });
+            }
+            pump_until(&app, how, |_| true);
+            assert_eq!(route(&app), Route::Wallet, "{how} on {label}");
+            let (r, e) = split_cell(label);
+            assert!(texts_of(&app).contains(&r), "the title {r} for {how} on {label}");
+            assert!(
+                texts_of(&app).contains(&format!("{} · Main wallet", gloss(&e))),
+                "the subtitle for {how} on {label}: {:?}",
+                texts_of(&app)
+            );
+            esc(&app);
+            assert_eq!(route(&app), Route::Dashboard, "back after {how}");
+        }
+    }
+}
+
+/// SP-5: the frame shows "All refuges › <R> › <E>" (all but the last a button),
+/// T-SH-03, the title <R>, "<GLOSS e> · Main wallet" and Dashboard marked in the rail.
+#[test]
+fn scpp_wallet_frame() {
+    let app = dashboard_at(1440.0);
+    let (label, cell) = stub_cells(&app).into_iter().next().expect("a cell");
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    let (r, e) = split_cell(&label);
+    let want_first = ["All refuges", r.as_str(), e.as_str(), "Esc up one level"];
+    let texts = texts_of(&app);
+    for w in want_first {
+        assert!(texts.contains(&w.to_string()), "{w:?} in {texts:?}");
+    }
+    assert!(by_role(&app, AccessibleRole::Button, "All refuges").is_some(), "All refuges is a button");
+    assert!(
+        ElementHandle::find_by_accessible_label(&app, &r)
+            .any(|x| x.accessible_role() == Some(AccessibleRole::Button)),
+        "<R> is a button"
+    );
+    assert!(
+        !ElementHandle::find_by_accessible_label(&app, &e)
+            .any(|x| x.accessible_role() == Some(AccessibleRole::Button)
+                && x.accessible_label().as_deref() == Some(e.as_str())
+                && !stub_cells(&app).iter().any(|c| c.1.absolute_position() == x.absolute_position())),
+        "<E>, the last part, is no button"
+    );
+    assert!(texts.contains(&format!("{} · Main wallet", gloss(&e))), "{texts:?}");
+    assert_eq!(checked(&app), names(&["Dashboard"]), "Dashboard marked in the rail");
+}
+
+/// SP-5: Esc goes up one level (wallet to dashboard; on the dashboard nothing);
+/// "All refuges" opens the dashboard, "<R>" the dashboard with that refuge's
+/// first cell focused.
+#[test]
+fn scp_breadcrumb_and_esc() {
+    let app = dashboard_at(1440.0);
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard, "Esc on the dashboard does nothing");
+    let cells = stub_cells(&app);
+    let (label, cell) = cells.last().cloned().expect("a cell");
+    let (r, _) = split_cell(&label);
+    let first_of_r = cells.iter().find(|c| split_cell(&c.0).0 == r).expect("first cell").0.clone();
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard, "Esc from a wallet");
+    stub_cells(&app).last().unwrap().1.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    press(&app, "All refuges");
+    assert_eq!(route(&app), Route::Dashboard, "All refuges");
+    stub_cells(&app).last().unwrap().1.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    ElementHandle::find_by_accessible_label(&app, &r)
+        .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
+        .expect("the <R> crumb")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the dashboard", |_| true);
+    assert_eq!(route(&app), Route::Dashboard, "<R> opens the dashboard");
+    assert_eq!(focused(&app), Some(first_of_r), "the first cell of the refuge has the focus");
+}
+
+/// SP-10 (A4): from wallet (k, e), Send shows a fourth crumb part T-SD-01; its
+/// "<E>" part opens the wallet; Back is the one button and returns there.
+#[test]
+fn scpp_send_fourth_crumb_back() {
+    let app = dashboard_at(1440.0);
+    let (label, cell) = stub_cells(&app).into_iter().next().expect("a cell");
+    let (r, e) = split_cell(&label);
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    for part in ["All refuges", r.as_str(), e.as_str()] {
+        assert!(
+            ElementHandle::find_by_accessible_label(&app, part)
+                .any(|x| x.accessible_role() == Some(AccessibleRole::Button)),
+            "{part:?} is a crumb button"
+        );
+    }
+    let sends: Vec<_> = common::text_items(app.window()).into_iter().filter(|t| t.text == "Send" && t.within("Crumb")).collect();
+    assert_eq!(sends.len(), 1, "the fourth part T-SD-01");
+    assert!(by_role(&app, AccessibleRole::Button, "Cancel").is_none(), "no Cancel button");
+    assert_eq!(
+        ElementHandle::find_by_accessible_label(&app, "Back").count(),
+        1,
+        "Back is one button"
+    );
+    ElementHandle::find_by_accessible_label(&app, &e)
+        .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
+        .expect("the <E> crumb")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet, "<E> opens the wallet");
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    press(&app, "Back");
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet, "Back returns to the wallet");
+    press(&app, "Send");
+    esc(&app);
+    assert_eq!(route(&app), Route::Wallet, "Esc on Send is Back");
+}
+
+/// SP-5: with a modal open, Esc closes that modal and the screen stays.
+#[test]
+fn scpp_modal_esc_closes_modal_only() {
+    let app = dashboard_at(1440.0);
+    stub_cells(&app).into_iter().next().unwrap().1.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    app.global::<CreateBridge>().set_close_asking(true);
+    pump_until(&app, "the question", |_| true);
+    esc(&app);
+    assert_eq!(route(&app), Route::Wallet, "the screen stays under the modal");
+}

@@ -59,12 +59,15 @@ pub enum Route {
     ManualPage,
     /// The unbuilt glossary page (SP-13).
     GlossaryPage,
+    /// A wallet screen (SP-5, SP-8): wallet (k, e) of a refuge, reached from the
+    /// dashboard's cell. Its body is phase B's.
+    Wallet,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 24] = [
+    pub const ALL: [Route; 25] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -89,6 +92,7 @@ impl Route {
         Route::FindingYourWay,
         Route::ManualPage,
         Route::GlossaryPage,
+        Route::Wallet,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -129,6 +133,7 @@ impl Route {
             Route::FindingYourWay => "Finding your way",
             Route::ManualPage => "Recovery manual",
             Route::GlossaryPage => "Glossary",
+            Route::Wallet => "Wallet",
         }
     }
 
@@ -152,6 +157,7 @@ impl Route {
                 | Route::FindingYourWay
                 | Route::ManualPage
                 | Route::GlossaryPage
+                | Route::Wallet
         )
     }
 }
