@@ -18,8 +18,9 @@ use super::last;
 use super::texts::{
     T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
     T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T28, T30,
-    T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T39,
-    T39_RESTORE, T40, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, fill,
+    T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T38,
+    T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B,
+    T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -346,6 +347,39 @@ impl SaveDialog {
         }
     }
 
+    /// Press "Save" in the Save as dialog (FIX D5): SL-4's checks 1 to 3 at once, then the job
+    /// that writes the new file's one item: the open item as the next save would leave it
+    /// (kind and every record byte for byte) while the work is the open item's; else what a
+    /// first save of the work writes. `None` while a save runs (the caller waits and presses
+    /// again) or a check fails. The old file is not touched here: [`SaveDialog::finish`]
+    /// closes it when the new file is the open file.
+    pub fn press_save_as(
+        &mut self,
+        svc: &SaveServices,
+        session: &SaveSession,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<CreateJob> {
+        if session.running {
+            return None;
+        }
+        let attached = session.item.is_some() && session.new_file_needed(create, restore).is_none();
+        if attached && let Some((kind, records, shape, key)) = session.save_as_item(create, restore)
+        {
+            return self.start(svc, First::Item(kind, records, shape, key));
+        }
+        let on_restore = if session.item.is_some() {
+            session.item_on_restore()
+        } else {
+            work_on_restore(restore, session)
+        };
+        if on_restore {
+            self.press_save_restore(svc, restore)
+        } else {
+            self.press_save_create(svc, create)
+        }
+    }
+
     /// SL-4's checks 1 to 3 at once, then the job that stores `first`.
     fn start(&mut self, svc: &SaveServices, first: First) -> Option<CreateJob> {
         if self.busy || names_no_file(&self.path) {
@@ -373,6 +407,7 @@ impl SaveDialog {
             First::Create(draft) => (Shape::Create, draft.clone()),
             First::Restore(records) => (Shape::Restore, records_bytes(records, true)),
             First::Setup(_, key, _) => (Shape::SetupCreate, key.clone()),
+            First::Item(_, _, shape, key) => (*shape, key.clone()),
         };
         Some(CreateJob {
             svc: svc.clone(),
@@ -432,6 +467,9 @@ enum First {
     /// A Minted card's finished setup: its set id, the key that stands for it
     /// in the written state and its records, without the name.
     Setup(String, Vec<u8>, Vec<Record>),
+    /// Save as: the open item as the next save would leave it: kind, every record (the name
+    /// included), the shape it holds and the bytes its screen compares against.
+    Item(u8, Vec<Record>, Shape, Vec<u8>),
 }
 
 impl CreateJob {
@@ -459,6 +497,7 @@ impl CreateJob {
                 ITEM_KIND_SETUP,
                 with_name(records, items::setup_name(&set_id).into_bytes()),
             ),
+            First::Item(kind, records, _, _) => (kind, records),
         };
         let made = OpenFile::create(&self.svc, &self.path, self.password, kind, records);
         // SL-8: the new file is the last file; on this worker, not the event loop.
@@ -701,6 +740,32 @@ enum Shape {
     SetupCreate,
 }
 
+/// What the start screen's "Create a Refugium" or "Open a Refugium from its plates" starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewWork {
+    /// Create, at step 1.
+    Create,
+    /// Restore, at step 1.
+    Restore,
+}
+
+/// What a close question (T32 to T35, T42 to T45) goes on to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Then {
+    /// The Open dialog shows.
+    Open,
+    /// New work starts (FIX D4).
+    New(NewWork),
+}
+
+/// The close-and-open or close-and-start question while it shows.
+struct OpenQ {
+    text: String,
+    /// The saved form (T32, T42): the buttons are "Close and open" or "Close and start" and "Go back".
+    saved: bool,
+    then: Then,
+}
+
 /// The question a minted setup with no engraving recorded asks on open (SL-11 "Continuing a
 /// minted setup"): T30, and what Continue needs.
 struct Reopen {
@@ -762,7 +827,7 @@ pub struct SaveSession {
     latch: Option<String>,
     /// The close-and-open question (T32 to T35) while it shows, and whether it is
     /// the saved form (T32: "Close and open" and "Go back").
-    open_q: Option<(String, bool)>,
+    open_q: Option<OpenQ>,
     /// The list's rows while the list shows.
     list: Option<Vec<ItemRow>>,
     /// A failed Delete's text above the list, or T20 after a Delete found the file changed.
@@ -1018,6 +1083,34 @@ impl SaveSession {
         self.item?;
         let (action, _, _) = self.pending(create, restore)?;
         self.blocked(&action)
+    }
+
+    /// What Save as writes as the new file's one item while the work is the open item's (FIX
+    /// D5 a): the item as the next save would leave it (kind and every record byte for byte,
+    /// computed in memory, nothing written), the shape it holds and the bytes its screen
+    /// compares against. `None` with no file or item.
+    fn save_as_item(
+        &self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<(u8, Vec<Record>, Shape, Vec<u8>)> {
+        let file = self.file.as_ref()?;
+        let id = self.item?;
+        if let Some((action, draft, records)) = self.writable(create, restore) {
+            let item = match plan(&action, file, &draft, records) {
+                Write::Rewrite(item, kind, records) => file.preview_save(item, kind, &records)?,
+                Write::Inputs(item, records) => file.preview_inputs(item, &records)?,
+                Write::Add(..) | Write::Delete(_) => return None,
+            };
+            return Some((item.kind, item.records, action.shape(self.shape), draft));
+        }
+        let item = file.body().items.iter().find(|i| i.id == id)?;
+        Some((
+            item.kind,
+            item.records.clone(),
+            self.shape,
+            self.last_written.clone()?,
+        ))
     }
 
     /// The text of `action` when the open file cannot take it.
@@ -1278,14 +1371,7 @@ impl SaveSession {
             return Some(OpenDialog::new(svc));
         }
         if self.item.is_some() || input {
-            self.open_q = Some(match close_question_with(create, restore, self) {
-                Some(lost) => (open_form_of(lost).to_owned(), false),
-                None if self.is_due_with(create, restore) => {
-                    let form = if create.has_input() { T33 } else { T33_RESTORE };
-                    (form.to_owned(), false)
-                }
-                None => (fill(T32, &[("file name", &self.file_name)]), true),
-            });
+            self.ask(create, restore, Then::Open);
             return None;
         }
         if let Some(file) = &self.file {
@@ -1295,14 +1381,69 @@ impl SaveSession {
         None
     }
 
-    /// The close-and-open question's text (T32 to T35), while it shows.
-    pub fn open_question(&self) -> Option<&str> {
-        self.open_q.as_ref().map(|(text, _)| text.as_str())
+    /// The close-and-open (`Then::Open`) or close-and-start question for what the screens hold.
+    fn ask(&mut self, create: &CreateModel, restore: &RestoreModel, then: Then) {
+        let new = matches!(then, Then::New(_));
+        let (text, saved) = match close_question_with(create, restore, self) {
+            Some(lost) => (
+                if new { new_form_of(lost) } else { open_form_of(lost) }.to_owned(),
+                false,
+            ),
+            None if self.is_due_with(create, restore) => {
+                let form = match (new, create.has_input()) {
+                    (false, true) => T33,
+                    (false, false) => T33_RESTORE,
+                    (true, true) => T43,
+                    (true, false) => T43_RESTORE,
+                };
+                (form.to_owned(), false)
+            }
+            None => (
+                fill(
+                    if new { T42 } else { T32 },
+                    &[("file name", &self.file_name)],
+                ),
+                true,
+            ),
+        };
+        self.open_q = Some(OpenQ { text, saved, then });
     }
 
-    /// Whether the question is the saved form, T32 (buttons "Close and open" and "Go back").
+    /// Press "Create a Refugium" or "Open a Refugium from its plates" on the start screen
+    /// (FIX D4). `true`: nothing is held, start `what` now. `false`: the New question shows in
+    /// [`SaveSession::open_question`] (T42 to T45); the caller first ends a running save and
+    /// writes any due save.
+    pub fn press_new(
+        &mut self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+        what: NewWork,
+    ) -> bool {
+        if self.question.is_some() || self.open_q.is_some() {
+            return false;
+        }
+        if !holds_work(create, restore, self) {
+            return true;
+        }
+        self.ask(create, restore, Then::New(what));
+        false
+    }
+
+    /// What the question that shows does after its buttons (FIX D4).
+    pub fn open_question_then(&self) -> Option<Then> {
+        self.open_q.as_ref().map(|q| q.then)
+    }
+
+    /// The close-and-open or close-and-start question's text (T32 to T35, T42 to T45), while it
+    /// shows.
+    pub fn open_question(&self) -> Option<&str> {
+        self.open_q.as_ref().map(|q| q.text.as_str())
+    }
+
+    /// Whether the question is the saved form, T32 or T42 (buttons "Close and open" or "Close
+    /// and start", and "Go back").
     pub fn open_question_saved(&self) -> bool {
-        self.open_q.as_ref().is_some_and(|(_, saved)| *saved)
+        self.open_q.as_ref().is_some_and(|q| q.saved)
     }
 
     /// The question's "Go back": nothing ends.
@@ -1320,13 +1461,49 @@ impl SaveSession {
         create: &mut CreateModel,
         restore: &mut RestoreModel,
     ) -> Option<OpenDialog> {
-        if self.open_q.is_none() || self.running {
+        if self.open_q.as_ref().is_none_or(|q| q.then != Then::Open) || self.running {
             return None;
         }
         *create = CreateModel::new();
         restore.clear();
         self.close();
         Some(OpenDialog::new(svc))
+    }
+
+    /// The New question's "Close and start" (T42) or "Close without saving" (T43 to T45), and
+    /// the end of its "Save": Create and Restore start afresh, nothing more is written, the
+    /// open file closes (lock released, K1 zeroized) and what starts is returned. `None` while
+    /// no New question shows or a save runs.
+    pub fn close_and_start(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &mut RestoreModel,
+    ) -> Option<NewWork> {
+        let Some(OpenQ {
+            then: Then::New(what),
+            ..
+        }) = self.open_q
+        else {
+            return None;
+        };
+        if self.running {
+            return None;
+        }
+        *create = CreateModel::new();
+        restore.clear();
+        self.close();
+        Some(what)
+    }
+
+    /// T41 above the list of a file that holds several items (FIX D8), while the list shows.
+    pub fn list_intro(&self) -> Option<String> {
+        (self.several && self.list.is_some())
+            .then(|| fill(T41, &[("file name", &self.file_name)]))
+    }
+
+    /// T38, the Save as dialog's first line, filled with the open file's name.
+    pub fn save_as_intro(&self) -> String {
+        fill(T38, &[("file name", &self.file_name)])
     }
 
     /// Leaving the start screen clears a closed list's T20.
@@ -1896,6 +2073,53 @@ impl Action {
     }
 }
 
+/// The change to the file body an [`Action`] makes (one place, for the write and for Save as's
+/// preview).
+enum Write {
+    /// `save` (kind `None`) or `convert` (kind `Some`) of an item with these records.
+    Rewrite([u8; 16], Option<u8>, Vec<Record>),
+    /// `set_inputs`.
+    Inputs([u8; 16], Vec<Record>),
+    /// `add_item`.
+    Add(u8, Vec<Record>),
+    /// `delete_item`.
+    Delete([u8; 16]),
+}
+
+/// What `action` writes into `file`, with the draft bytes and records it was started with.
+fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) -> Write {
+    let now = file.clock().now_secs();
+    let held = |item: &[u8; 16]| file.body().items.iter().find(|i| i.id == *item);
+    match action {
+        Action::Save(item) => {
+            let name = items::name_to_write(held(item), draft, file.clock(), now);
+            Write::Rewrite(*item, None, draft_records(draft.to_vec(), name))
+        }
+        Action::Add => {
+            let name = items::name_to_write(None, draft, file.clock(), now);
+            Write::Add(ITEM_KIND_CREATE, draft_records(draft.to_vec(), name))
+        }
+        Action::Delete(item) => Write::Delete(*item),
+        Action::SaveRestore(item) => {
+            let name = items::restore_name_to_write(held(item), file.clock(), now);
+            Write::Rewrite(*item, None, with_name(records, name))
+        }
+        Action::AddRestore => {
+            let name = items::restore_name_to_write(None, file.clock(), now);
+            Write::Add(ITEM_KIND_RESTORE, with_name(records, name))
+        }
+        Action::Finish(item, set_id) | Action::FinishCreate(item, set_id) => {
+            let name = items::setup_name(set_id).into_bytes();
+            Write::Rewrite(*item, Some(ITEM_KIND_SETUP), with_name(records, name))
+        }
+        Action::AddSetup(set_id) => {
+            let name = items::setup_name(set_id).into_bytes();
+            Write::Add(ITEM_KIND_SETUP, with_name(records, name))
+        }
+        Action::SaveInputs(item) => Write::Inputs(*item, records),
+    }
+}
+
 /// A later save, for a worker thread; it holds the open file while it runs.
 pub struct SaveJob {
     file: OpenFile,
@@ -1914,38 +2138,14 @@ impl SaveJob {
             draft,
             records,
         } = self;
-        let now = file.clock().now_secs();
-        let result = match &action {
-            Action::Save(item) => {
-                let held = file.body().items.iter().find(|i| i.id == *item);
-                let name = items::name_to_write(held, &draft, file.clock(), now);
-                file.save(*item, &draft_records(draft.clone(), name))
-                    .map(|()| *item)
+        let result = match plan(&action, &file, &draft, records) {
+            Write::Rewrite(item, None, records) => file.save(item, &records).map(|()| item),
+            Write::Rewrite(item, Some(kind), records) => {
+                file.convert(item, kind, &records).map(|()| item)
             }
-            Action::Add => {
-                let name = items::name_to_write(None, &draft, file.clock(), now);
-                file.add_item(ITEM_KIND_CREATE, &draft_records(draft.clone(), name))
-            }
-            Action::Delete(item) => file.delete_item(*item).map(|()| *item),
-            Action::SaveRestore(item) => {
-                let held = file.body().items.iter().find(|i| i.id == *item);
-                let name = items::restore_name_to_write(held, file.clock(), now);
-                file.save(*item, &with_name(records, name)).map(|()| *item)
-            }
-            Action::AddRestore => {
-                let name = items::restore_name_to_write(None, file.clock(), now);
-                file.add_item(ITEM_KIND_RESTORE, &with_name(records, name))
-            }
-            Action::Finish(item, set_id) | Action::FinishCreate(item, set_id) => {
-                let name = items::setup_name(set_id).into_bytes();
-                file.convert(*item, ITEM_KIND_SETUP, &with_name(records, name))
-                    .map(|()| *item)
-            }
-            Action::AddSetup(set_id) => {
-                let name = items::setup_name(set_id).into_bytes();
-                file.add_item(ITEM_KIND_SETUP, &with_name(records, name))
-            }
-            Action::SaveInputs(item) => file.set_inputs(*item, &records).map(|()| *item),
+            Write::Inputs(item, records) => file.set_inputs(item, &records).map(|()| item),
+            Write::Add(kind, records) => file.add_item(kind, &records),
+            Write::Delete(item) => file.delete_item(item).map(|()| item),
         };
         SaveDone {
             file,
@@ -1974,6 +2174,66 @@ fn open_form_of(close_text: &str) -> &'static str {
         t if t == T16_RESTORE => T34_RESTORE,
         _ => T35,
     }
+}
+
+/// The New question's form of a close question's text (FIX D4): T43 to T45 as `open_form_of`
+/// maps T33 to T35.
+fn new_form_of(close_text: &str) -> &'static str {
+    match close_text {
+        t if t == T15 => T43,
+        t if t == T15_RESTORE => T43_RESTORE,
+        t if t == T16 => T44,
+        t if t == T16_RESTORE => T44_RESTORE,
+        _ => T45,
+    }
+}
+
+/// The window title (FIX D10): T47b whenever the close question would ask, else T47a with a
+/// file open, else T47c.
+pub fn window_title(create: &CreateModel, restore: &RestoreModel, session: &SaveSession) -> String {
+    if close_question_with(create, restore, session).is_some() {
+        T47B.to_owned()
+    } else if session.is_open() {
+        fill(T47A, &[("file name", &session.file_name)])
+    } else {
+        T47C.to_owned()
+    }
+}
+
+/// The file line (FIX D11): which file is open (T48a, T48b), then, when the close question
+/// would ask, what is not saved (T48c to T48g), joined by one space. Empty: no line.
+pub fn file_line(create: &CreateModel, restore: &RestoreModel, session: &SaveSession) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if session.is_open() {
+        let text = if session.several { T48B } else { T48A };
+        parts.push(fill(text, &[("file name", &session.file_name)]));
+    }
+    if let Some(lost) = close_question_with(create, restore, session) {
+        let text = match lost {
+            t if t == T15 => T48C,
+            t if t == T15_RESTORE => T48D,
+            t if t == T16 => T48E,
+            t if t == T16_RESTORE => T48F,
+            _ => T48G,
+        };
+        parts.push(text.to_owned());
+    }
+    parts.join(" ")
+}
+
+/// Whether the window holds work (FIX D4, D12): a file is open, Create or Restore has input,
+/// or a minted card is not saved.
+pub fn holds_work(create: &CreateModel, restore: &RestoreModel, session: &SaveSession) -> bool {
+    session.is_open()
+        || create.has_input()
+        || restore.has_input()
+        || create.needs_close_question()
+}
+
+/// Whether the work the window holds is Restore's (FIX D12): the open item is on Restore, or no
+/// item is open and Restore has input.
+pub fn work_on_restore(restore: &RestoreModel, session: &SaveSession) -> bool {
+    session.item_on_restore() || (!session.item_open() && restore.has_input())
 }
 
 /// The close question a failed header Close asks (SL-9): [`close_question_with`]'s case in the
