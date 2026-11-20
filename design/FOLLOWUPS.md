@@ -8218,3 +8218,83 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 4
 - Owed: "a date is reached" via o(k) is exact only when e's dates are one value per kind; a calendar floor beside a separate earlier date part reads "reached" at the earlier date. Build-my-own-only; QT (a) texts stay true (they name both), the floor's due test may be early.
+
+## screens-plan-plan-r1-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-1 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:460 `scpp_continue_action_off_to_wallet` "RED fails because Build hands out to step 1's target": at E2's RED Continue's body is a stub that sends nothing, so the row's first leg ("no AddressRequest is sent") PASSES on the stub and the row fails later, on the route (still step 1). The R3-revised fc keeps this cell. Fix: "RED fails because the stub stays on step 1 (no wallet screen)"; order the route assertion first.
+
+## screens-plan-plan-r1-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-2 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:385 D2 leg "RED state: `shape` None": built Send already passes the From member's shape (crates/refugium-view/src/send/mod.rs:632 `shape_of(&item.label)`, :662 `shape: shape.filter(|k| *k != 0)`; send/build.rs:162-170 `change_request(.., shape, ..)`), so the RED request has `shape` Some(1) and fails on `epoch` 0 (vs 3). Fix: "RED state: `epoch` 0 (Q-20), `shape` already Some(1)"; the "shape fixed at 0" mutant is still caught.
+
+## screens-plan-plan-r1-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-3 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:289, :305, :306 "stub shows T-WS-07", "Move forward is on", "Refresh is on" contradict the plan's own stub rule (PLAN:15-16, stubs return empty / `false`): an empty stub shows no card and leaves both buttons off; each row still fails, on the empty `<WAIT>` text or the missing T-AC-08 / T-AC-05 reason. Fix the three cells to "stub `<WAIT>` is empty", "no T-AC-08 reason", "no T-AC-05 reason".
+
+## screens-plan-plan-r1-m4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-4 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:88 R2 names "B3a (T-WS-06, T-WS-29, row `scpp_days_to_date`)" but that row is B1's (PLAN:255). Fix: "B1 (row `scpp_days_to_date`) and B3a (T-WS-06, T-WS-29)".
+
+## screens-plan-plan-r1-m5
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-5 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: the closing commit of `screens-plan-r1-m4-days-to-date-zero` ("the B3a commit made once the pin carries the mr fix", PLAN table and R5) has no step, FILTER, row name or pin check: the build can end with no owner scheduling it. Two conditions (mr fix lands after the build; nobody re-reads R5). Fix: a step "P3 (after mr's R2 fix lands): repin, add the equal-case legs to `scpp_days_to_date`, T-SD-12, T-AC-27, T-AC-28 rows", or a FOLLOWUPS line owned by the repin.
+
+## screens-plan-plan-r1-m6
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-6 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: Phase F amends design/SPEC_gui_save_load_v0.md (E11), which scripts/spec-saveload-gate.sh and scripts/plan-saveload-check.py quote-check (not in CI, ci/run-decision.sh:105-106); F does not say to run them (lesson 193). F is blocked on the notes erratum, which rewrites F. Fix: F's lead adds "run scripts/spec-saveload-gate.sh and the save-load plan gate after E11".
+
+## screens-plan-plan-r1-m7
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-7 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: SPEC:156 SP-10 Change says "with the everything choice on, Build needs no d(k) and runs as built", but the built Build always makes the change request (send/build.rs:322 `change_address(..)` and :344 `changeAddress`, also with everything; regtest_send.rs:214), while the binding TRACE rule (SPEC:505, "With the everything choice: no block and no change request") and PLAN's `scpp_send_change_everything_no_change` say none. The plan follows the TRACE row (binding), so no build choice; record a spec wording erratum ("runs as built, without the change request").
+
+## screens-plan-plan-r1-m8
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-8 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: the CHANGE lines omit tests the steps must rewrite: round_screens.rs `continue_after_synced_connect` (2305), `fold_i1_status_bar_not_reachable_text_and_retry` (1742), `status_bar_name_only_on_node_form` (2176), `stop_1_retry_beside_node_text` (1577) hold `Route::Balance` (A1) and the first and last `Route::RoundReceive` (C2, "Continue to Balance"/"Continue to Receive" presses), and C2 lists no round_screens test though SP-19 names its 9 `RoundReceive` sites (`round_entry_points`, `round_no_call_on_mock_time` hold 2 each and are listed at A1 only). Fails closed (the variant removals break the build), but the gate's counts do not cover them. Fix: add `CHANGE A1 mr-gui round_screens` names (fold_i1..., status_bar_name_only_on_node_form, continue_after_synced_connect, stop_1_retry_beside_node_text) and a `CHANGE C2 mr-gui round_screens 4 round_entry_points round_no_call_on_mock_time continue_after_synced_connect stop_1_retry_beside_node_text`.
+
+## screens-plan-plan-r1-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md N-1 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:3-5 "rw#140 was OPEN when this was written; when it merges, merge origin/main": done at bbc4976; drop the sentence.
+
+## screens-plan-plan-r1-n2
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md N-2 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: SPEC:431 E12 reuses `<W>` for `wait_text(N)` while SP-2 (SPEC:81) and ruling R1's stub label use `<W>` = "<R>, <E>"; name E12's placeholder `<WAIT>` (P1 applies E12, A4 uses `<W>`).
