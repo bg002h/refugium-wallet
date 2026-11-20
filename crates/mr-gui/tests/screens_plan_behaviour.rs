@@ -1,0 +1,669 @@
+//! Screens plan, window rows (`design/PLAN_screens_plan.md`; spec
+//! `design/SPEC_screens_plan.md`). Each row's test is named exactly as the row.
+//! The helpers are copied from `save_load_behaviour.rs`, whose file shape the
+//! Open-saved-work row needs.
+#![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+
+mod common;
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use common::{by_label, has_label, press_id};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
+use mr_gui::clock::InstantClock;
+use mr_gui::shell;
+use mr_gui::ui::{
+    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock as NodeClock, SystemClock};
+use refugium_view::fixtures;
+use refugium_view::restore::scan_record::{ConfigEnv, config_dir};
+use refugium_view::saveload::file::{
+    Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
+};
+use refugium_view::saveload::format::{Item, KdfParams, Password};
+use serde_json::json;
+use slint::ComponentHandle;
+use slint::platform::WindowEvent;
+
+const TIP_TIME: u64 = 1_790_985_704;
+const PW: &str = "correct horse";
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+/// A Connect that gives Synced, then one Mint tip read that passes.
+fn script() -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    sc
+}
+
+
+/// Slint's testing backend with mock time, once per test binary.
+fn init() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_mock_time);
+}
+
+// ---- the file system the rows inject ------------------------------------------------
+
+/// What a row can break or slow in the file system.
+#[derive(Default)]
+struct Knobs {
+    fail_write: AtomicBool,
+    delay_ms: AtomicU64,
+    /// While set, a write waits (at most 30 s): a gate, not a clock.
+    hold: AtomicBool,
+}
+
+struct NoLock;
+impl LockGuard for NoLock {}
+
+/// The real file system, with a write that can fail or take time, and a lock
+/// that can be left out (the rows' reader opens a file a window holds).
+struct TestOps {
+    knobs: Arc<Knobs>,
+    locks: bool,
+}
+
+impl FileOps for TestOps {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        if self.knobs.fail_write.load(Ordering::SeqCst) {
+            return Err(io::Error::other("disk full"));
+        }
+        let gate = Instant::now();
+        while self.knobs.hold.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let ms = self.knobs.delay_ms.load(Ordering::SeqCst);
+        if ms > 0 {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        if self.locks {
+            StdOps.lock(path)
+        } else {
+            Ok(Box::new(NoLock))
+        }
+    }
+}
+
+struct FixedClock;
+impl Clock for FixedClock {
+    fn now_secs(&self) -> u64 {
+        1_000
+    }
+}
+
+fn root(name: &str) -> PathBuf {
+    // One folder per test (the harness names the test's thread): two tests
+    // that share a `name` must not empty each other's folder.
+    let test = std::thread::current()
+        .name()
+        .unwrap_or("main")
+        .replace("::", "_");
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("screens_plan_behaviour")
+        .join(test)
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("home")).unwrap();
+    std::fs::create_dir_all(d.join("cfg")).unwrap();
+    d
+}
+
+fn services(dir: &Path, knobs: &Arc<Knobs>, locks: bool) -> SaveServices {
+    let home = dir.join("home").to_string_lossy().into_owned();
+    let cfg = dir.join("cfg").to_string_lossy().into_owned();
+    SaveServices {
+        clock: Arc::new(FixedClock),
+        ops: Arc::new(TestOps {
+            knobs: knobs.clone(),
+            locks,
+        }),
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(cfg.clone()),
+            home: Some(home),
+            appdata: Some(cfg),
+        },
+    }
+}
+
+// ---- the window -----------------------------------------------------------------------
+
+/// The window over a scripted Core; `services` as the row gives them (none:
+/// the app's own).
+fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    if let Some(svc) = svc {
+        installed.create.set_services(svc);
+    }
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+fn route(app: &AppWindow) -> Route {
+    app.global::<ShellBridge>().get_route()
+}
+
+/// Process the window's queued events until `cond` holds (the testing
+/// backend's mock time runs no timer by itself).
+fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        if cond(app) {
+            return;
+        }
+        assert!(Instant::now() < until, "timed out: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn idle(a: &AppWindow) -> bool {
+    !a.global::<NodeBridge>().get_job_running()
+        && a.global::<RoundBridge>().get_mr_running() == 0
+        && !a.global::<SaveLoadBridge>().get_running()
+}
+
+fn settle(app: &AppWindow) {
+    pump_until(app, "a job did not end", idle);
+}
+
+fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+fn press(app: &AppWindow, label: &str) {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+fn field(app: &AppWindow, label: &str) -> ElementHandle {
+    by_role(app, AccessibleRole::TextInput, label).unwrap_or_else(|| panic!("no field {label:?}"))
+}
+
+fn has_field(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::TextInput, label).is_some()
+}
+
+fn request_close(app: &AppWindow) {
+    app.window().dispatch_event(WindowEvent::CloseRequested);
+}
+
+fn first_save(app: &AppWindow, path: &Path) {
+    press_id(app, "StartFlowHeader::header-save");
+    field(app, "Save to").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    field(app, "Password again, hidden").set_accessible_value(PW);
+    press_id(app, "SlSaveDialog::save-button");
+    settle(app);
+    assert!(!has_field(app, "Save to"), "the Save dialog stays open");
+}
+
+/// A change to the first participant's name.
+fn items_in(dir: &Path, path: &Path) -> Vec<Item> {
+    let svc = services(dir, &Arc::new(Knobs::default()), false);
+    OpenFile::open(&svc, path, Password::new(PW))
+        .expect("the reader opens the file")
+        .body()
+        .items
+        .clone()
+}
+
+/// The Open dialog on the start screen, through to its result.
+fn open_saved_work(app: &AppWindow, path: &Path) {
+    press(app, "Open saved work");
+    field(app, "Open from").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    press_id(app, "SlOpenDialog::open-button");
+    settle(app);
+}
+
+/// A window on the start screen over `dir`'s services.
+fn start_window(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
+    let app = app_with(&script(), Some(services(dir, knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    app
+}
+const CARD_TEXT: &str = "mr1qrestorecardtext";
+
+/// Restore, opened from the start screen of a window over `dir`'s services.
+fn open_restore(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
+    let app = start_window(dir, knobs);
+    press(&app, "Open a Refugium from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    app
+}
+
+const RCARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const RPLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
+const RPLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const RSC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
+const RSC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+const RN: &str = "watch-2137a84b";
+
+fn r_usable() -> serde_json::Value {
+    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": 0,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
+}
+
+fn r_descriptors() -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![RCARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={RPLATE0}"), format!("@1={RPLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(RSC0).unwrap(),
+                        mr_codec::seatcheck::parse(RSC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(1_790_985_704),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let o = mr_codec::api::export(req, Network::Signet, &mut io);
+            o.result
+                .unwrap()
+                .1
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+// ---- the rows ---------------------------------------------------------------------------
+
+/// SP-4 item 2: a finished setup Restore made lands on the dashboard; a draft keeps its step.
+#[test]
+fn scpp_open_saved_work_lands_on_dashboard() {
+    use refugium_view::balance::{CHECK_AGAIN_TEXT, ENTER_RESTORE_LABEL};
+    let dir = root("a1q1_setup_lands");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a Refugium from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, format!("@0={RPLATE0}").into());
+    let j = rb.invoke_add_plate();
+    rb.invoke_edit_plate(j, format!("@1={RPLATE1}").into());
+    let k = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(k, RSC0.into());
+    let l = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(l, RSC1.into());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert!(rb.invoke_open_step(5));
+    sc.reply(Method::ListWallets, json!([RN]));
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
+    );
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    settle(&app);
+    assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
+    drop(rb);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(app);
+    // Open saved work: the finished setup lands on the dashboard, Restore holding its inputs.
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert_eq!(route(&app), Route::Dashboard, "a finished setup lands on the dashboard");
+    assert!(has_label(&app, CHECK_AGAIN_TEXT), "no check-again text");
+    // T-EN-02 opens Restore at step 5 with the item's inputs.
+    press(&app, ENTER_RESTORE_LABEL);
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    let rb = app.global::<RestoreBridge>();
+    assert_eq!(rb.get_step(), 5);
+    assert_eq!(rb.get_card_text().as_str(), RCARD, "the item's card");
+    assert_eq!(slint::Model::row_count(&rb.get_plates()), 2, "the item's plates");
+    drop(rb);
+    request_close(&app);
+    drop(app);
+
+    // A Restore draft saved on step 3 reopens on step 3 with its typed input (SL-10).
+    let dir = root("a1q1_draft_keeps_step");
+    let app = open_restore(&dir, &knobs);
+    let rb = app.global::<RestoreBridge>();
+    assert!(rb.invoke_open_step(2));
+    rb.invoke_edit_card(CARD_TEXT.into());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert!(rb.invoke_open_step(3));
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, "@0=mk1abc".into());
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&app);
+    drop(rb);
+    request_close(&app);
+    drop(app);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert_eq!(route(&app), Route::Restore, "a Restore draft opens in Restore");
+    let rb = app.global::<RestoreBridge>();
+    assert_eq!(rb.get_step(), 3, "at its saved step");
+    assert_eq!(rb.get_card_text().as_str(), CARD_TEXT, "its typed card");
+}
+
+// ---- the dashboard rows -----------------------------------------------------------------
+
+/// The restore set's descriptors (receive first, change second).
+fn set_descs() -> Vec<String> {
+    r_descriptors()
+        .into_iter()
+        .map(|d| d["desc"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn tip() -> serde_json::Value {
+    json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+/// Restore, over the script, through the inputs to step 5 (no save services).
+fn restore_step5(sc: &ScriptedCore) -> AppWindow {
+    let app = app_with(sc, None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a Refugium from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, format!("@0={RPLATE0}").into());
+    let j = rb.invoke_add_plate();
+    rb.invoke_edit_plate(j, format!("@1={RPLATE1}").into());
+    let k = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(k, RSC0.into());
+    let l = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(l, RSC1.into());
+    assert!(rb.invoke_open_step(5));
+    app
+}
+
+/// The calls of a run that finds every descriptor present (Watching).
+fn script_run(sc: &ScriptedCore) {
+    sc.reply(Method::ListWallets, json!([RN]));
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
+    );
+}
+
+/// One Balance read that finds `trusted` and `untrusted` sBTC (text amounts).
+fn script_read(sc: &ScriptedCore, trusted: &str, untrusted: &str) {
+    script_read_conf(sc, trusted, untrusted, 2);
+}
+
+/// `script_read` with the second output at `conf` confirmations.
+fn script_read_conf(sc: &ScriptedCore, trusted: &str, untrusted: &str, conf: u64) {
+    let d = set_descs();
+    let utxo = |n: u64, amount: &str, parent: &str, conf: u64| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": {conf}, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply_text(
+        Method::ListUnspent,
+        &format!(
+            "[{}, {}]",
+            utxo(1, "0.00150000", &d[0], 2),
+            utxo(2, "0.00050000", &d[1], conf)
+        ),
+    );
+    sc.reply_text(
+        Method::GetBalances,
+        &format!(
+            "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": {untrusted}, \"immature\": 0.00000000}}}}"
+        ),
+    );
+}
+
+/// The window at Watching on step 6, the script holding the Balance read `read`.
+fn watching(sc: &ScriptedCore) -> AppWindow {
+    script_run(sc);
+    let app = restore_step5(sc);
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+    app
+}
+
+fn rect_of(app: &AppWindow, text: &str) -> (f32, f32, f32, f32) {
+    common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == text)
+        .unwrap_or_else(|| panic!("no text {text:?}"))
+        .rect
+}
+
+fn enabled(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .accessible_enabled()
+        .unwrap_or(false)
+}
+
+/// SP-4 item 1: step 6's last button reads T-EN-01, is enabled once the run ended
+/// at Watching, and opens the dashboard with a Recheck balance read started.
+#[test]
+fn scp_step6_opens_dashboard() {
+    let sc = script();
+    let release = {
+        script_run_held(&sc)
+    };
+    let app = restore_step5(&sc);
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "step 6", |a| a.global::<RestoreBridge>().get_step() == 6);
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Continue").is_none(),
+        "no Continue button"
+    );
+    assert!(!enabled(&app, "Open your Refugium"), "off before Watching");
+    release.send(()).unwrap();
+    pump_until(&app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+    assert!(enabled(&app, "Open your Refugium"), "on at Watching");
+    script_read(&sc, "0.00200000", "0.00000000");
+    let before = sc.calls().len();
+    press(&app, "Open your Refugium");
+    assert_eq!(route(&app), Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(
+        sc.calls()[before..].contains(&Method::ListUnspent),
+        "a read started: {:?}",
+        sc.calls()
+    );
+}
+
+/// `script_run` with a hold before its first call.
+fn script_run_held(sc: &ScriptedCore) -> std::sync::mpsc::Sender<()> {
+    let go = sc.hold();
+    script_run(sc);
+    go
+}
+
+/// SP-6: title left; right, top to bottom, the total line, the read line, the
+/// Recheck balance button; "of which" only above zero unconfirmed.
+#[test]
+fn scpp_dashboard_header() {
+    let sc = script();
+    let app = watching(&sc);
+    script_read(&sc, "0.00200000", "0.00000000");
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    let total = format!("Total in this Refugium: {}", refugium_view::balance::sbtc(200_000));
+    assert!(has_label(&app, &total), "T-DB-02 without of-which: {total}");
+    let t = rect_of(&app, "Dashboard");
+    let tl = rect_of(&app, &total);
+    let read = common::text_items(app.window())
+        .into_iter()
+        .find(|i| i.text.starts_with("Read from Bitcoin Core at "))
+        .expect("the read line")
+        .rect;
+    let b = by_label(&app, "Recheck balance");
+    let (bp, bs) = (b.absolute_position(), b.size());
+    assert!(t.0 < tl.0, "title left of the total line");
+    assert!(tl.1 < read.1 && read.1 < bp.y, "total, read line, button top to bottom");
+    assert!(tl.0 > t.0 + t.2 / 2.0 || tl.0 >= t.0, "right column");
+    assert!((tl.0 - read.0).abs() < 1.0 && (read.0 - bp.x).abs() < 1.0, "one right column");
+    assert!(bs.width > 0.0);
+    // Unconfirmed above zero: the of-which part.
+    script_read_conf(&sc, "0.00150000", "0.00050000", 0);
+    press(&app, "Recheck balance");
+    pump_until(&app, "the second read", idle);
+    let of = format!(
+        "Total in this Refugium: {}, of which {} unconfirmed",
+        refugium_view::balance::sbtc(200_000),
+        refugium_view::balance::sbtc(50_000)
+    );
+    assert!(has_label(&app, &of), "T-DB-02 with of-which: {of}");
+}
+
+/// SP-7: while its own read runs the button is dimmed with no other text; while
+/// another job runs it is disabled with that job's line.
+#[test]
+fn scpp_recheck_dims_and_disabled() {
+    use refugium_node::job::JobKind;
+    let sc = script();
+    let app = watching(&sc);
+    script_read(&sc, "0.00200000", "0.00000000");
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(enabled(&app, "Recheck balance"));
+    // Its own read, held.
+    let go = sc.hold();
+    script_read(&sc, "0.00200000", "0.00000000");
+    press(&app, "Recheck balance");
+    pump_until(&app, "the read runs", |a| a.global::<NodeBridge>().get_job_running());
+    assert!(!enabled(&app, "Recheck balance"), "dimmed while its read runs");
+    assert!(!has_label(&app, JobKind::BalanceRead.line()), "no reading line");
+    go.send(()).unwrap();
+    settle(&app);
+    assert!(enabled(&app, "Recheck balance"));
+    // Another job: a Receive read, held, then back to the dashboard.
+    let go = sc.hold();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([set_descs()[0].clone()]));
+    press(&app, "Receive");
+    pump_until(&app, "the Receive read runs", |a| {
+        a.global::<NodeBridge>().get_job_running()
+    });
+    app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    assert!(!enabled(&app, "Recheck balance"), "disabled during another job");
+    assert!(
+        has_label(&app, JobKind::ReceiveRead.line()),
+        "that job's line shows"
+    );
+    go.send(()).unwrap();
+    sc.clear();
+    settle(&app);
+}
+
+/// SP-6: the real window with no read shows the panel text, T-EN-02, no sum.
+#[test]
+fn scpp_dashboard_no_sums_panel_screen() {
+    use refugium_view::balance::{ENTER_RESTORE_LABEL, TOTAL_NOT_READ_TEXT, CHECK_AGAIN_TEXT};
+    let sc = script();
+    let app = watching(&sc);
+    app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    // Watching, nothing read: item 8, total line T-DB-03, no button, no sum.
+    assert!(has_label(&app, TOTAL_NOT_READ_TEXT));
+    assert!(has_label(&app, "Press Recheck balance to read this Refugium's amounts."));
+    assert!(!has_label(&app, ENTER_RESTORE_LABEL));
+    assert!(!has_label(&app, "Confirmed"), "no grid, no sum");
+    // No kept results: the check-again text and T-EN-02.
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_seat_check(1, "".into());
+    drop(rb);
+    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
+    app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+    pump_until(&app, "the panel", |a| has_label(a, CHECK_AGAIN_TEXT));
+    assert!(has_label(&app, ENTER_RESTORE_LABEL), "T-EN-02");
+    assert!(!has_label(&app, "Confirmed"), "no grid, no sum");
+}

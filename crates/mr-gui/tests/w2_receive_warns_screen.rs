@@ -295,8 +295,15 @@ fn receive_with_file(card_in_file: &str) -> (AppWindow, String) {
 fn to_receive(app: &AppWindow, a0: &str) {
     assert_eq!(
         app.global::<ShellBridge>().get_route(),
+        Route::Dashboard,
+        "the setup item lands on the dashboard (SP-4 item 2)"
+    );
+    press(app, refugium_view::balance::ENTER_RESTORE_LABEL);
+    pump_until(app, "T-EN-02", idle);
+    assert_eq!(
+        app.global::<ShellBridge>().get_route(),
         Route::Restore,
-        "the setup item opens Restore"
+        "T-EN-02 opens Restore"
     );
     let b = app.global::<RestoreBridge>();
     assert!(b.invoke_open_step(5));
