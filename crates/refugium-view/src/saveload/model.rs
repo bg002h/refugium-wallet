@@ -1779,8 +1779,8 @@ impl SaveSession {
     }
 
     /// As [`SaveSession::press_close`], with Restore's model: the screen that
-    /// owns the open item starts afresh; the other screen's input becomes a new
-    /// item of the file at once (SL-10, D-17).
+    /// owns the open item starts afresh and the file closes (lock released, K1 zeroized);
+    /// work the file cannot take is asked about, never dropped (D3).
     pub fn press_close_with(
         &mut self,
         create: &mut CreateModel,
@@ -1836,7 +1836,7 @@ impl SaveSession {
     }
 
     /// "Close without saving": the item ends as for Close, nothing is written,
-    /// the file and its lock stay.
+    /// the file closes (lock released, K1 zeroized).
     pub fn close_without_saving(&mut self, create: &mut CreateModel) {
         self.close_without_saving_with(create, &mut RestoreModel::new());
     }
@@ -1855,7 +1855,7 @@ impl SaveSession {
     }
 
     /// A failed header Close's question, "Close without saving" (SL-9): the item ends as for
-    /// Close, nothing is written, the file and its lock stay. Not while a save runs, nor with no
+    /// Close, nothing is written, the file closes (lock released, K1 zeroized). Not while a save runs, nor with no
     /// item open.
     pub fn end_item_without_saving(
         &mut self,

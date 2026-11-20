@@ -3260,6 +3260,14 @@ fn sl3_save_as_of_a_finished_setup() {
     let old = items_in(&dir, &path);
     assert_eq!(old.len(), 1);
     assert_finished_setup(&old[0]);
+    // Reopen the finished setup and continue it: the setup is the open item, not a minted
+    // Create, so only Save as's item path (not a first save of Create) can write it whole.
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    open_saved_work(&app, &path);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
     press_id(&app, "StartFlowHeader::header-save-as");
     assert!(has_field(&app, "Save to"));
     let new = dir.join("home").join("second.dat");
