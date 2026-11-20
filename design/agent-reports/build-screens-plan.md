@@ -199,3 +199,13 @@ Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go
   method name, and my tests' type complexity and a duplicated allow; dgate-clippy.log); code-docs-check ok
   (dgate-docs.log); plan gate `RESULT ok (built)` for D1 D2 D3 (dgate-plan.log). NOT RUN here (as phase B): doc tests,
   windows-gnu, deny/codec/decision scripts, xvfb, regtest (CI's on the pushed head).
+  Pushed head 75d5533c; `mr-gui-screens` installed from it: "mr-gui 0.1.0-alpha.1 (75d5533c)" (dgate-install.log).
+- E1: RED 47a1ea5 (8 model rows fail against a view stub; e1-red.log), GREEN model 0525851 (screens_plan 54/54,
+  e1-green.log), GREEN gui 1673207 (scpp_action_buttons_open_step1, scpp_action_step1_layout, scp_no_deposit_epoch_kinds,
+  e1-gui.log; no separate GUI RED). Planted mutant: ASCII-only lower-casing, killed by scpp_typed_match_rules (Kelvin
+  sign leg). E1 decisions: Route::Refresh and Route::MoveForward (two routes, ROUTE::ALL is 26); no read-with-amounts text
+  on step 1 (the wallet's buttons are off then, spec gives none); a refresh block with no usable date asks the typed
+  sentence with no heading or body; a calendar floor ahead has no refresh block; the model rows use a one-refuge restore set
+  (a two-refuge read needs a two-refuge card, so refuge 1's target is not exercised); the gui rows read a relabelled wait
+  card through a new debug-only seam `restore_round::set_test_api` (SP-19: monkey/route-list tests may need the two new
+  routes; the full mr-gui suite runs at the phase E gate).
