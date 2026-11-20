@@ -570,6 +570,36 @@ impl BalanceModel {
         self.latest_counted(restore, node).map(|c| &c.epochs)
     }
 
+    /// Replace refuge k's held d and o, and the tip, by the values a Continue read (SP-11): every
+    /// screen uses them until the next Recheck balance. Does nothing without a read with amounts.
+    pub(crate) fn replace_epochs(
+        &mut self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        d: FirstEpoch,
+        o: FirstEpoch,
+        tip: refugium_node::node::Tip,
+    ) {
+        if restore.amounts(node) != Amounts::Watching {
+            return;
+        }
+        let stamp = restore.watch_stamp(node);
+        let Some(r) = self.read.as_mut().filter(|r| Some(r.stamp) == stamp) else {
+            return;
+        };
+        if let Read::Counted(_, c) = &mut r.read {
+            c.epochs.blocks = tip.blocks;
+            c.epochs.mediantime = tip.mediantime;
+            if let Some(x) = c.epochs.d.get_mut(k) {
+                *x = d;
+            }
+            if let Some(x) = c.epochs.o.get_mut(k) {
+                *x = o;
+            }
+        }
+    }
+
     /// What wallet (k, e) of refuge `refuge` shows (SP-8 items 1, 2, 4, 5), from the latest read
     /// with amounts; `None` without one or without that wallet's receive descriptor.
     pub fn wallet_screen(

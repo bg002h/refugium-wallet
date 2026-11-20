@@ -157,6 +157,16 @@ pub struct ActionModel {
     fee: GuardedText,
     sentence: String,
     ticked: bool,
+    /// T-AC-33 shows: the latest Continue found the kind or target changed.
+    changed: bool,
+    /// The latest Continue left step 1 (the action is off now, or the node is not reachable).
+    left: bool,
+    /// The latest Continue's state text.
+    result: Vec<String>,
+    /// mr's panel of a refused or disagreeing hand-out.
+    shown: Option<crate::mr_panel::Shown>,
+    /// The PSBT the latest Continue built, for step 2.
+    pub(crate) built: Option<crate::send::build::Built>,
 }
 
 impl Default for ActionModel {
@@ -167,6 +177,11 @@ impl Default for ActionModel {
             fee: GuardedText::default(),
             sentence: String::new(),
             ticked: false,
+            changed: false,
+            left: false,
+            result: Vec::new(),
+            shown: None,
+            built: None,
         }
     }
 }
@@ -211,18 +226,78 @@ impl ActionModel {
         self.ticked = on;
     }
 
-    /// Press Continue: the job's values and lock. RED skeleton: refuses.
+    /// Press Continue: the job's values and the lock; refused with Continue's gate while it is off.
     pub fn begin_continue(
         &mut self,
         balance: &BalanceModel,
         restore: &RestoreModel,
         node: &mut Node,
     ) -> Result<ActionCall, Gate> {
-        let _ = (balance, restore, node);
-        Err(Gate::off("not built"))
+        let off = Gate {
+            enabled: false,
+            reason: None,
+        };
+        let Some(v) = self.view(balance, restore, node) else {
+            return Err(off);
+        };
+        if !v.cont.enabled {
+            return Err(v.cont);
+        }
+        let (k, e) = self.wallet;
+        let (Some(_), Some(kept), Some((inputs, _)), Some(fee), Some(f)) = (
+            restore.watch_stamp(node),
+            restore.kept(node),
+            restore.kept_inputs(node),
+            self.fee_value(),
+            facts(balance, restore, node, k, e),
+        ) else {
+            return Err(off);
+        };
+        let Some(desc) = wallet_descriptor(&kept.descriptors, k, e) else {
+            return Err(off);
+        };
+        let (labels, of) = crate::balance::read::members(&kept.descriptors);
+        let Some(mi) = labels.iter().position(|l| *l == desc.label) else {
+            return Err(off);
+        };
+        let from: Vec<String> = kept
+            .descriptors
+            .iter()
+            .filter(|w| of.get(&w.descriptor) == Some(&mi))
+            .map(|w| w.descriptor.clone())
+            .collect();
+        let refuge = balance
+            .latest_counted(restore, node)
+            .and_then(|c| c.refuges.get(k).cloned())
+            .unwrap_or_default();
+        let held_target = target_epoch(self.kind, e, &f.d);
+        let inputs = inputs.clone();
+        let ticket = node
+            .begin_job_as(refugium_node::job::JobKind::Build, CONTINUE_LABEL)
+            .map_err(|_| {
+                self.view(balance, restore, node)
+                    .map_or(off.clone(), |v| v.cont)
+            })?;
+        self.changed = false;
+        self.result.clear();
+        self.shown = None;
+        Ok(ActionCall {
+            ticket,
+            wallet: kept.wallet,
+            descriptors: kept.descriptors.clone(),
+            inputs,
+            kind: self.kind,
+            at: (k, e),
+            held_kind: f.kind,
+            held_target,
+            from,
+            refuge,
+            fee,
+        })
     }
 
-    /// A Continue ended. RED skeleton.
+    /// A Continue ended: the node takes its end, Balance the values it read, and step 1 its
+    /// state.
     pub fn finish_continue(
         &mut self,
         balance: &mut BalanceModel,
@@ -230,7 +305,46 @@ impl ActionModel {
         node: &mut Node,
         done: ActionDone,
     ) {
-        let _ = (balance, restore, node, done);
+        use refugium_node::reply::Reply;
+        let ActionDone {
+            ticket,
+            end,
+            outcome,
+            values,
+            at,
+        } = done;
+        let reply = end.reply.clone();
+        node.finish_job(ticket, end);
+        if let Some((d, o, tip)) = values {
+            balance.replace_epochs(restore, node, at.0, d, o, tip);
+        }
+        self.built = None;
+        match (outcome, reply) {
+            (_, Some(Reply::NotReachable { .. })) => self.left = true,
+            (_, Some(r)) => self.result = r.text().into_iter().collect(),
+            (job::Outcome::Built(b), None) => self.built = Some(b),
+            (job::Outcome::Changed, None) => {
+                self.changed = true;
+                self.sentence.clear();
+                self.ticked = false;
+            }
+            (job::Outcome::Off, None) => self.left = true,
+            (job::Outcome::NoMember { name }, None) => {
+                self.result = vec![crate::balance::texts::no_member_for(&name)];
+            }
+            (job::Outcome::NoUnused { name }, None) => {
+                self.result = vec![crate::balance::texts::no_unused_for(&name)];
+            }
+            (job::Outcome::Disagree { index, shown, name }, None) => {
+                self.result = vec![crate::balance::texts::disagree_for(&name, index)];
+                self.shown = Some(shown);
+            }
+            (job::Outcome::Refused { shown }, None) => self.shown = Some(shown),
+            (job::Outcome::Unreadable(m), None) => {
+                self.result = vec![crate::balance::read::unreadable_text(m)];
+            }
+            (job::Outcome::Ended, None) => {}
+        }
     }
 
     /// Press Continue and run the job on this thread (which has `STACK_BYTES` of stack).
@@ -252,7 +366,7 @@ impl ActionModel {
     /// Whether Continue found the action off and left step 1: wallet (k, e) shows, drawn for the
     /// new read (SP-11, ruling R3).
     pub fn left(&self) -> bool {
-        false
+        self.left
     }
 
     fn fee_value(&self) -> Option<u64> {
@@ -361,9 +475,9 @@ impl ActionModel {
             ],
             cont,
             target: target.map(|t| (k, t)),
-            changed: None,
-            result: Vec::new(),
-            shown: None,
+            changed: self.changed.then_some(CHANGED_TEXT),
+            result: self.result.clone(),
+            shown: self.shown.clone(),
         })
     }
 

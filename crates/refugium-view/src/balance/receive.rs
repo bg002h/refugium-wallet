@@ -219,7 +219,13 @@ pub struct ReceiveDone {
 /// Item 3's request (SP-9): the card, keys and seat checks of §12.1, `epoch` e, `slot` 0, `shape`
 /// k (`None` for 0), `index` `i`, `change` false, this read's tip, `guards.min_lead` 180 and
 /// `guards.accept_deadline` false; every other field at its default.
-fn request(inputs: &Inputs, (k, e): (usize, u64), index: u32, tip: Tip) -> Option<AddressRequest> {
+pub(crate) fn request(
+    inputs: &Inputs,
+    (k, e): (usize, u64),
+    index: u32,
+    tip: Tip,
+    accept_deadline: bool,
+) -> Option<AddressRequest> {
     Some(AddressRequest {
         card: inputs.card.clone(),
         epoch: e,
@@ -227,7 +233,7 @@ fn request(inputs: &Inputs, (k, e): (usize, u64), index: u32, tip: Tip) -> Optio
         shape: (k > 0).then_some(k),
         guards: mr_codec::api::GuardRequest {
             min_lead: 180,
-            accept_deadline: false,
+            accept_deadline,
             ..mr_codec::api::GuardRequest::default()
         },
         index,
@@ -243,14 +249,14 @@ fn request(inputs: &Inputs, (k, e): (usize, u64), index: u32, tip: Tip) -> Optio
     })
 }
 
-enum Stop {
+pub(crate) enum Stop {
     Outcome(Outcome),
     Reply,
 }
 
 /// Item 2: the smallest unused index and Core's address of it.
-fn unused(
-    call: &ReceiveCall,
+pub(crate) fn unused(
+    wallet: &str,
     r: &WatchDescriptor,
     job: &mut JobRun<'_>,
 ) -> Result<(u32, String), Stop> {
@@ -268,7 +274,7 @@ fn unused(
             .ok_or(Stop::Outcome(Outcome::Unreadable(Method::DeriveAddresses)))?;
         let raw = job
             .call(
-                Some(&call.wallet),
+                Some(wallet),
                 Method::GetReceivedByAddress,
                 vec![json!(address), json!(0)],
             )
@@ -294,8 +300,8 @@ fn calls(
     let tip = job.tip().ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
-    let (index, core_address) = unused(call, r, job)?;
-    let req = request(&call.inputs, call.target, index, tip).ok_or(Stop::Outcome(
+    let (index, core_address) = unused(&call.wallet, r, job)?;
+    let req = request(&call.inputs, call.target, index, tip, false).ok_or(Stop::Outcome(
         Outcome::Unreadable(Method::GetBlockchainInfo),
     ))?;
     let mut io = ScriptedIo::new("");

@@ -20,7 +20,7 @@
 //! again shows them again.
 
 mod amounts;
-mod build;
+pub(crate) mod build;
 pub mod fallback;
 pub mod texts;
 
