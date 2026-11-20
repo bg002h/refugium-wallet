@@ -65,9 +65,11 @@ accesskit_atspi_common = { path = "third_party/accesskit_atspi_common" }
 # instead of reaching for --release (project rules; plan §7).
 [profile.test]
 opt-level = 2
+debug = "line-tables-only"
 
 [profile.dev]
 opt-level = 2
+debug = "line-tables-only"
 
 # Addendum G-11.
 [profile.release]
