@@ -332,6 +332,9 @@ export component AppWindow inherits Window {
     default-font-family: Theme.body;
     default-font-size: Theme.body-size;
 
+    // The window's minimum width (SP-3), read by tests.
+    out property <length> window-min-width: root.min-width;
+
     in property <[ProfileItem]> profiles;
     in property <ProfileItem> active-profile;
     in property <string> node-label;

@@ -197,6 +197,9 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::Dashboard => ui::Route::Dashboard,
         Route::RoundReceive => ui::Route::RoundReceive,
         Route::Send => ui::Route::RoundSend,
+        Route::RailPlates => ui::Route::RailPlates,
+        Route::RailSigners => ui::Route::RailSigners,
+        Route::RailSettings => ui::Route::RailSettings,
     }
 }
 
@@ -220,6 +223,9 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::Dashboard => Route::Dashboard,
         ui::Route::RoundReceive => Route::RoundReceive,
         ui::Route::RoundSend => Route::Send,
+        ui::Route::RailPlates => Route::RailPlates,
+        ui::Route::RailSigners => Route::RailSigners,
+        ui::Route::RailSettings => Route::RailSettings,
     }
 }
 
@@ -247,6 +253,9 @@ mod tests {
             Route::Dashboard,
             Route::RoundReceive,
             Route::Send,
+            Route::RailPlates,
+            Route::RailSigners,
+            Route::RailSettings,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

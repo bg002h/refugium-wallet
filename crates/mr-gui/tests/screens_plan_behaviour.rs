@@ -667,3 +667,213 @@ fn scpp_dashboard_no_sums_panel_screen() {
     assert!(has_label(&app, ENTER_RESTORE_LABEL), "T-EN-02");
     assert!(!has_label(&app, "Confirmed"), "no grid, no sum");
 }
+
+// ---- A2: the icon rail, the top bar, the window minimum ----------------------------
+
+const CAPTIONS: [&str; 5] = ["Dashboard", "Plates", "Signers", "Node", "Settings"];
+
+/// The window at the dashboard (Restore step 6's last button), at `width` by 1080.
+fn dashboard_at(width: f32) -> AppWindow {
+    let sc = script();
+    let app = watching(&sc);
+    script_read(&sc, "0.00200000", "0.00000000");
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    resize(&app, width);
+    app
+}
+
+fn resize(app: &AppWindow, width: f32) {
+    app.window()
+        .set_size(slint::LogicalSize::new(width, 1080.0));
+    pump_until(app, "the resize", |_| true);
+}
+
+/// The rail's items, top to bottom then left to right.
+fn rail_items(app: &AppWindow) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "RailItem").collect();
+    v.sort_by(|a, b| {
+        let (p, q) = (a.absolute_position(), b.absolute_position());
+        (p.y, p.x).partial_cmp(&(q.y, q.x)).unwrap()
+    });
+    v
+}
+
+fn captions(app: &AppWindow) -> Vec<String> {
+    rail_items(app)
+        .iter()
+        .map(|e| e.accessible_label().unwrap_or_default().to_string())
+        .collect()
+}
+
+fn rail_item(app: &AppWindow, caption: &str) -> ElementHandle {
+    rail_items(app)
+        .into_iter()
+        .find(|e| e.accessible_label().as_deref() == Some(caption))
+        .unwrap_or_else(|| panic!("no rail item {caption:?}"))
+}
+
+fn checked(app: &AppWindow) -> Vec<String> {
+    rail_items(app)
+        .iter()
+        .filter(|e| e.accessible_checked() == Some(true))
+        .map(|e| e.accessible_label().unwrap_or_default().to_string())
+        .collect()
+}
+
+fn names(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+/// SP-3 Width: the window's minimum is 960 px; at 1200 px the five items are in
+/// the left rail (88 px wide, one under the other), at 1199 and at 960 px in a
+/// top bar (side by side, the node mark at its right end), and never hidden.
+#[test]
+fn scp_window_min_and_top_bar() {
+    let app = dashboard_at(1200.0);
+    assert_eq!(app.get_window_min_width(), 960.0, "the window minimum");
+    assert_eq!(captions(&app), names(&CAPTIONS), "five items at 1200");
+    let items = rail_items(&app);
+    for e in &items {
+        let (p, s) = (e.absolute_position(), e.size());
+        assert!(p.x >= 0.0 && p.x + s.width <= 88.5, "inside the 88 px rail: {p:?} {s:?}");
+    }
+    assert!(items.windows(2).all(|w| w[0].absolute_position().y < w[1].absolute_position().y));
+    for width in [1199.0, 960.0] {
+        resize(&app, width);
+        assert_eq!(captions(&app), names(&CAPTIONS), "five items at {width}");
+        let items = rail_items(&app);
+        let y0 = items[0].absolute_position().y;
+        let mut right = 0.0;
+        for e in &items {
+            let (p, s) = (e.absolute_position(), e.size());
+            assert!((p.y - y0).abs() < 1.0, "one row at {width}");
+            assert!(p.x >= right - 0.5, "left to right at {width}");
+            right = p.x + s.width;
+            assert!(right <= width, "inside the window at {width}");
+        }
+        let mark = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+            .expect("the node mark's state name");
+        assert!(mark.rect.0 >= right - 0.5, "the mark at the right of the items at {width}");
+        assert!(mark.rect.0 + mark.rect.2 <= width, "the mark inside the window at {width}");
+    }
+}
+
+/// SP-3: the five captions in T-SH-01's order at 13 px, the rail 88 px wide;
+/// each item opens its target; the selected item is `accessible-checked`.
+#[test]
+fn scpp_rail_captions_and_targets() {
+    let app = dashboard_at(1440.0);
+    assert_eq!(captions(&app), names(&CAPTIONS));
+    assert_eq!(checked(&app), names(&["Dashboard"]));
+    for c in CAPTIONS {
+        let t = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.within("RailItem") && t.text == c)
+            .unwrap_or_else(|| panic!("no caption text {c}"));
+        assert_eq!(t.size, Some(13.0), "{c} at 13 px");
+    }
+    let widest = rail_items(&app)
+        .iter()
+        .map(|e| e.absolute_position().x + e.size().width)
+        .fold(0.0, f32::max);
+    assert!(widest <= 88.5, "rail 88 px wide: {widest}");
+    for (c, r) in [
+        ("Plates", Route::RailPlates),
+        ("Signers", Route::RailSigners),
+        ("Settings", Route::RailSettings),
+        ("Node", Route::Node),
+        ("Dashboard", Route::Dashboard),
+    ] {
+        rail_item(&app, c).invoke_accessible_default_action();
+        pump_until(&app, c, |_| true);
+        assert_eq!(route(&app), r, "{c}");
+        assert_eq!(captions(&app), names(&CAPTIONS), "the rail stays on {c}");
+        assert_eq!(checked(&app), names(&[c]), "{c} is the selected item");
+    }
+}
+
+/// SP-3: Synced an ice dot, a state that needs the holder an amber X, Not
+/// connected a dim dot, each beside the built state name.
+#[test]
+fn scpp_node_mark_states() {
+    let app = dashboard_at(1440.0);
+    assert_eq!(captions(&app), names(&CAPTIONS), "the rail");
+    let state = |name: &str| {
+        app.global::<NodeBridge>().set_state_name(name.into());
+        pump_until(&app, name, |_| true);
+        let texts = common::text_items(&app.window().clone());
+        assert!(
+            texts.iter().any(|t| t.within("RailNodeMark") && t.text == name),
+            "the state name {name} in the mark"
+        );
+        let discs: Vec<_> = common::boxes(app.window())
+            .into_iter()
+            .filter(|b| b.within("RailNodeMark") && (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.2 - b.rect.3).abs() < 0.6)
+            .collect();
+        let xs: Vec<_> = common::paths(app.window())
+            .into_iter()
+            .filter(|p| p.within("RailNodeMark") && p.commands == "M5 5 L19 19 M19 5 L5 19")
+            .collect();
+        (discs, xs)
+    };
+    let (d, x) = state("Synced");
+    assert_eq!(d.len(), 1, "a disc");
+    assert!(x.is_empty());
+    assert_eq!(d[0].background, slint::Color::from_rgb_u8(0x7C, 0xC4, 0xFF), "ice");
+    let (d, x) = state("Not connected");
+    assert_eq!(d.len(), 1, "a disc");
+    assert!(x.is_empty());
+    assert_eq!(d[0].background, slint::Color::from_rgb_u8(0x5F, 0x80, 0xAE), "dim");
+    let (d, x) = state("Node not reachable");
+    assert!(d.is_empty(), "no disc when the holder must act");
+    assert_eq!(x.len(), 1, "an X");
+    assert_eq!(x[0].stroke, slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B), "amber");
+}
+
+/// SP-3 and ruling 1: Node reached from the rail returns, by "Continue to
+/// <screen>", to the screen the rail left.
+#[test]
+fn scpp_node_continue_returns() {
+    let app = dashboard_at(1440.0);
+    assert_eq!(captions(&app), names(&CAPTIONS), "the rail");
+    for (caption, r, label) in [
+        ("Plates", Route::RailPlates, "Continue to Plates"),
+        ("Signers", Route::RailSigners, "Continue to Signers"),
+        ("Settings", Route::RailSettings, "Continue to Settings"),
+        ("Dashboard", Route::Dashboard, "Continue to Dashboard"),
+    ] {
+        rail_item(&app, caption).invoke_accessible_default_action();
+        pump_until(&app, caption, |_| true);
+        assert_eq!(route(&app), r);
+        rail_item(&app, "Node").invoke_accessible_default_action();
+        pump_until(&app, "Node", |_| true);
+        assert_eq!(route(&app), Route::Node);
+        press(&app, label);
+        pump_until(&app, label, |a| idle(a));
+        assert_eq!(route(&app), r, "{label}");
+    }
+}
+
+/// SP-3: Start, Create and Restore (and Node opened from Start) show no rail.
+#[test]
+fn scpp_no_rail_on_start_create_restore() {
+    let sc = script();
+    let app = app_with(&sc, None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert_eq!(captions(&app), Vec::<String>::new(), "Start");
+    app.global::<ShellBridge>().invoke_navigate(Route::Node);
+    assert_eq!(captions(&app), Vec::<String>::new(), "Node from Start");
+    app.global::<ShellBridge>().invoke_navigate(Route::Start);
+    app.global::<ShellBridge>().invoke_navigate(Route::CreateSetup);
+    assert_eq!(captions(&app), Vec::<String>::new(), "Create");
+    app.global::<ShellBridge>().invoke_navigate(Route::Start);
+    press(&app, "Open a Refugium from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    assert_eq!(captions(&app), Vec::<String>::new(), "Restore");
+}

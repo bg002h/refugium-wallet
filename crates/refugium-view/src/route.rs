@@ -44,12 +44,18 @@ pub enum Route {
     RoundReceive,
     /// The round's Send (UI §12.3, the button on Balance; lane D23, D23-7).
     Send,
+    /// The icon rail's Plates page (SP-3). The old `PlatesKits` stand-in stays.
+    RailPlates,
+    /// The icon rail's Signers page (SP-3). The old `Signers` stand-in stays.
+    RailSigners,
+    /// The icon rail's Settings page (SP-3).
+    RailSettings,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 17] = [
+    pub const ALL: [Route; 20] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -67,6 +73,9 @@ impl Route {
         Route::Dashboard,
         Route::RoundReceive,
         Route::Send,
+        Route::RailPlates,
+        Route::RailSigners,
+        Route::RailSettings,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -100,6 +109,9 @@ impl Route {
             Route::Dashboard => "Dashboard",
             Route::RoundReceive => "Receive",
             Route::Send => "Send",
+            Route::RailPlates => "Plates",
+            Route::RailSigners => "Signers",
+            Route::RailSettings => "Settings",
         }
     }
 
@@ -116,6 +128,9 @@ impl Route {
                 | Route::Dashboard
                 | Route::RoundReceive
                 | Route::Send
+                | Route::RailPlates
+                | Route::RailSigners
+                | Route::RailSettings
         )
     }
 }
