@@ -113,7 +113,7 @@ pub enum Verdict {
 /// The window-system environment the renderer choice depends on (walk H-8).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HostEnv {
-    /// `WAYLAND_DISPLAY` is set and not empty.
+    /// `WAYLAND_DISPLAY` or `WAYLAND_SOCKET` is set and not empty (winit takes either).
     pub wayland: bool,
     /// `DISPLAY` is set and not empty (Xwayland on a Wayland desktop).
     pub display: bool,
@@ -122,13 +122,18 @@ pub struct HostEnv {
 }
 
 impl HostEnv {
-    /// Read the three values from the process environment.
+    /// Read the values from the process environment.
     pub fn from_env() -> Self {
-        let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+        Self::from_vars(|k| std::env::var_os(k))
+    }
+
+    /// Read the values through `get`.
+    pub fn from_vars(get: impl Fn(&str) -> Option<std::ffi::OsString>) -> Self {
+        let set = |k: &str| get(k).is_some_and(|v| !v.is_empty());
         HostEnv {
-            wayland: set("WAYLAND_DISPLAY"),
+            wayland: set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET"),
             display: set("DISPLAY"),
-            keep_wayland: std::env::var_os(crate::args::KEEP_WAYLAND_VAR).is_some_and(|v| v == "1"),
+            keep_wayland: get(crate::args::KEEP_WAYLAND_VAR).is_some_and(|v| v == "1"),
         }
     }
 }
@@ -223,7 +228,12 @@ pub fn run(opts: LaunchOptions) -> ExitCode {
     let mut ends = Vec::new();
     let host = HostEnv::from_env();
     for renderer in renderers(opts, &libs, host) {
-        let end = match ui_child_command(renderer, opts.diagnostic, host) {
+        let end = match ui_child_command(
+            renderer,
+            opts.diagnostic,
+            host,
+            std::env::var_os("WAYLAND_DISPLAY"),
+        ) {
             Ok(cmd) => supervise(cmd, timeout),
             Err(e) => {
                 diag!("cannot find own executable: {e}");
@@ -263,6 +273,7 @@ fn ui_child_command(
     renderer: Renderer,
     diagnostic: bool,
     host: HostEnv,
+    wayland_display: Option<std::ffi::OsString>,
 ) -> std::io::Result<Command> {
     let mut cmd = own_exe()?;
     cmd.arg(crate::args::UI_CHILD).arg(renderer.name());
@@ -280,8 +291,14 @@ fn ui_child_command(
         .env("MESA_GLSL_CACHE_DISABLE", "true")
         .env("__GL_SHADER_DISK_CACHE", "0");
     // Walk H-8 interim: femtovg ghosts on native Wayland, so the child uses X11.
+    // The terminal the UI starts for a sitting still needs the host's value: it travels
+    // under another name, which winit does not read (see `HOST_WAYLAND_DISPLAY_VAR`).
     if drops_wayland(renderer, host) {
-        cmd.env_remove("WAYLAND_DISPLAY");
+        if let Some(v) = wayland_display {
+            cmd.env(crate::args::HOST_WAYLAND_DISPLAY_VAR, v);
+        }
+        cmd.env_remove("WAYLAND_DISPLAY")
+            .env_remove("WAYLAND_SOCKET");
     }
     Ok(cmd)
 }
@@ -837,14 +854,28 @@ mod tests {
         assert!(drops_wayland(Renderer::Femtovg, XWAYLAND));
         assert!(!drops_wayland(Renderer::Software, XWAYLAND));
         assert!(!drops_wayland(Renderer::Femtovg, X11_HOST));
-        let cmd = ui_child_command(Renderer::Femtovg, false, XWAYLAND).unwrap();
+        let wl = Some(std::ffi::OsString::from("wayland-7"));
+        let cmd = ui_child_command(Renderer::Femtovg, false, XWAYLAND, wl.clone()).unwrap();
         let removed = |c: &Command| {
             c.get_envs()
                 .any(|(k, v)| k == "WAYLAND_DISPLAY" && v.is_none())
         };
         assert!(removed(&cmd));
-        let soft = ui_child_command(Renderer::Software, false, XWAYLAND).unwrap();
+        assert!(
+            cmd.get_envs()
+                .any(|(k, v)| k == "WAYLAND_SOCKET" && v.is_none())
+        );
+        // The host's value travels under another name, for the sitting terminal.
+        assert!(cmd.get_envs().any(|(k, v)| {
+            k == crate::args::HOST_WAYLAND_DISPLAY_VAR && v == Some("wayland-7".as_ref())
+        }));
+        let soft = ui_child_command(Renderer::Software, false, XWAYLAND, wl).unwrap();
         assert!(!removed(&soft));
+        assert!(
+            !soft
+                .get_envs()
+                .any(|(k, _)| k == crate::args::HOST_WAYLAND_DISPLAY_VAR)
+        );
     }
 
     #[test]
@@ -872,7 +903,7 @@ mod tests {
             ..XWAYLAND
         };
         assert!(!drops_wayland(Renderer::Femtovg, with));
-        let cmd = ui_child_command(Renderer::Femtovg, false, with).unwrap();
+        let cmd = ui_child_command(Renderer::Femtovg, false, with, None).unwrap();
         assert!(
             !cmd.get_envs()
                 .any(|(k, v)| k == "WAYLAND_DISPLAY" && v.is_none())
@@ -894,10 +925,42 @@ mod tests {
             diagnostic: false,
         };
         assert_eq!(renderers(soft, &x11_libs(), XWAYLAND), [Renderer::Software]);
-        let cmd = ui_child_command(Renderer::Software, false, XWAYLAND).unwrap();
+        let cmd = ui_child_command(Renderer::Software, false, XWAYLAND, None).unwrap();
         assert!(
             cmd.get_envs()
                 .any(|(k, v)| k == crate::args::SOFTWARE_RENDER_VAR && v.is_none())
         );
+    }
+
+    fn vars(pairs: &[(&str, &str)]) -> HostEnv {
+        let pairs: Vec<(String, std::ffi::OsString)> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).into()))
+            .collect();
+        HostEnv::from_vars(|k| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()))
+    }
+
+    #[test]
+    fn h8_host_env_reads_the_right_variables() {
+        assert_eq!(vars(&[]), HostEnv::default());
+        assert!(vars(&[("WAYLAND_DISPLAY", "wayland-1")]).wayland);
+        assert!(!vars(&[("WAYLAND_DISPLAY", "wayland-1")]).display);
+        assert!(!vars(&[("WAYLAND_DISPLAY", "")]).wayland);
+        assert!(!vars(&[("DISPLAY", "wayland-1")]).wayland);
+        assert!(vars(&[("WAYLAND_SOCKET", "3")]).wayland);
+        assert!(!vars(&[("WAYLAND_SOCKET", "")]).wayland);
+        assert!(vars(&[("DISPLAY", ":0")]).display);
+        assert!(!vars(&[("DISPLAY", "")]).display);
+        assert!(!vars(&[("WAYLAND_DISPLAY", ":0")]).display);
+    }
+
+    #[test]
+    fn h8_opt_out_is_exactly_one() {
+        let k = crate::args::KEEP_WAYLAND_VAR;
+        assert!(vars(&[(k, "1")]).keep_wayland);
+        assert!(!vars(&[(k, "0")]).keep_wayland);
+        assert!(!vars(&[(k, "")]).keep_wayland);
+        assert!(!vars(&[(k, "yes")]).keep_wayland);
+        assert!(!vars(&[]).keep_wayland);
     }
 }

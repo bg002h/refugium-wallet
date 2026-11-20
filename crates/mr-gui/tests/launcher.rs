@@ -418,3 +418,52 @@ fn signal_then_immediate_exit_is_never_a_start_failure() {
         );
     }
 }
+
+/// Walk H-8 interim, the real wiring: the femtovg child is tried only when the
+/// window system gives it a place to run (X11, or Xwayland under `DISPLAY`).
+fn femtovg_tried(env: &[(&str, &str)], name: &str) -> bool {
+    let s = Sandbox::new(name);
+    s.helper("zenity", 0);
+    let o = s.run(
+        "assume-window-system,ui-femtovg-fails",
+        &["--diagnostic"],
+        env,
+    );
+    assert!(o.status.success(), "{}", stderr(&o));
+    let err = stderr(&o);
+    assert!(err.contains("software child ended: AfterFrame"), "{err}");
+    err.contains("femtovg child ended")
+}
+
+#[test]
+fn h8_wayland_only_host_runs_software_only() {
+    assert!(!femtovg_tried(
+        &[("WAYLAND_DISPLAY", "wayland-x")],
+        "h8-wayland-only"
+    ));
+}
+
+#[test]
+fn h8_wayland_with_display_tries_femtovg() {
+    let both = [("WAYLAND_DISPLAY", "wayland-x"), ("DISPLAY", ":0")];
+    assert!(femtovg_tried(&both, "h8-both"));
+}
+
+#[test]
+fn h8_opt_out_value_must_be_one() {
+    let with = |v: &'static str| {
+        [
+            ("WAYLAND_DISPLAY", "wayland-x"),
+            ("REFUGIUM_FEMTOVG_WAYLAND", v),
+        ]
+    };
+    assert!(femtovg_tried(&with("1"), "h8-optout-1"));
+    assert!(!femtovg_tried(&with("0"), "h8-optout-0"));
+    assert!(!femtovg_tried(&with(""), "h8-optout-empty"));
+}
+
+#[test]
+fn h8_empty_wayland_display_is_not_wayland() {
+    // Empty `WAYLAND_DISPLAY` with no `DISPLAY`: not Wayland, so femtovg is tried.
+    assert!(femtovg_tried(&[("WAYLAND_DISPLAY", "")], "h8-empty-wl"));
+}

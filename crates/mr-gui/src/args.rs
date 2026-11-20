@@ -26,6 +26,10 @@ pub const MESSAGE_CHILD: &str = "--internal-message-child";
 pub const SOFTWARE_RENDER_VAR: &str = "REFUGIUM_SOFTWARE_RENDER";
 /// `=1` keeps femtovg on native Wayland, for testing (walk H-8 interim).
 pub const KEEP_WAYLAND_VAR: &str = "REFUGIUM_FEMTOVG_WAYLAND";
+/// The host's `WAYLAND_DISPLAY`, carried to the femtovg UI child under this name while the
+/// child itself runs without `WAYLAND_DISPLAY`; the sitting terminal gets it back (walk H-8
+/// interim). winit never reads this name.
+pub const HOST_WAYLAND_DISPLAY_VAR: &str = "REFUGIUM_HOST_WAYLAND_DISPLAY";
 
 /// What to run.
 #[derive(Clone, Debug, PartialEq)]

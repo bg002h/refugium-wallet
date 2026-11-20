@@ -8448,3 +8448,13 @@ line reads "pending" until the owning thread files the primary entry.
 - Owner: unset
 - Source: walk H-8; branch fix/h8-x11-interim
 - Owed: `design/SPEC_framework_slint.md` G-4 step 1 ("It checks the X11 set or the Wayland set, according to the session (`WAYLAND_DISPLAY` or `DISPLAY`), not both") and step 2 ("It starts the real UI with femtovg in a child process") are out of step: on Wayland the femtovg child now runs with `WAYLAND_DISPLAY` removed (X11 via Xwayland) when `DISPLAY` is set, and with no `DISPLAY` the launcher starts software only. Opt-out: `REFUGIUM_FEMTOVG_WAYLAND=1`. Remove with `h8-wayland-root-cause`.
+
+## h8-interim-review-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/review-rw148-h8.md (Sonnet), fold r1; branch fix/h8-x11-interim
+- Owed: (M-1 CLOSED in fold r1: `WAYLAND_SOCKET` counts as Wayland and is removed from the femtovg child with `WAYLAND_DISPLAY`.)
+  - M-2. `libcheck` on Wayland checks only the Wayland set and `WAYLAND_GL`; the femtovg child, now on X11, needs `X11_SET` and libEGL/libGL. If they are missing it fails before the first frame and falls to software (safe, but a failed start or a 20 s timeout), and `--check-libs` still says "Session: Wayland". Fix: check the X11 set when `HostEnv` sends femtovg to X11.
+  - M-3. Under `--diagnostic` nothing prints the `HostEnv` decision or that `WAYLAND_DISPLAY` was removed for femtovg. Fix: `diag!("host env: {host:?}")` after `HostEnv::from_env()` in `launcher::run`.
