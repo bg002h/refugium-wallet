@@ -661,6 +661,15 @@ impl BalanceModel {
         }
     }
 
+    /// What the dashboard header's Receive does (SP-9).
+    pub fn receive_entry(
+        &self,
+        _restore: &RestoreModel,
+        _node: &Node,
+    ) -> crate::wallet::ReceiveEntry {
+        crate::wallet::ReceiveEntry::Off(String::new())
+    }
+
     /// Open Balance: a read when Refresh is enabled; otherwise no call.
     pub fn open(
         &mut self,

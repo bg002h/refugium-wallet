@@ -1640,3 +1640,244 @@ fn scp_refresh_off_date_wallet() {
         "T-AC-34"
     );
 }
+
+// ---- C1: the Receive picker ------------------------------------------------------------
+
+use refugium_view::wallet::{PickerRow, PickerRowInput, picker_row};
+
+/// One picker row for wallet (0, d) of "Family vault" with the label `paths` at `blocks`.
+fn pick(paths: &str, d: FirstEpoch, blocks: u64) -> PickerRow {
+    let label = label(paths);
+    picker_row(&PickerRowInput {
+        k: 0,
+        refuge: "Family vault",
+        d: &d,
+        label: Some(&label),
+        blocks,
+        mediantime: u64::from(support::TIP_TIME),
+    })
+}
+
+/// `when(h)` at the read's tip.
+fn when_at(blocks: u64, h: u64) -> String {
+    fmt::when(
+        i64::try_from(h).unwrap(),
+        Dating::Live(fmt::Tip {
+            height: i64::try_from(blocks).unwrap(),
+            time: i64::from(support::TIP_TIME),
+        }),
+    )
+}
+
+/// SP-9: each picker row's text by wallet kind (T-RC-03, -05 to -12), d none and refused greyed
+/// (T-SD-10, T-WS-19), T-RC-04 never. Decision (not in the spec): a refuge whose wallet (k, d)
+/// the kept export lacks reads T-RC-06; a wait wallet with an epoch date and no open height (a
+/// seconds wait) reads T-RC-05.
+#[test]
+fn scpp_picker_rows() {
+    let blocks = 1_000_000;
+    let r = |s: &str| format!("Family vault: deposits go to Epoch I{s}");
+    let at = |h: u64| when_at(blocks, h);
+    let row = |paths: &str| pick(paths, FirstEpoch::Epoch(1), blocks);
+    let cases: Vec<(&str, &str, String)> = vec![
+        (
+            "T-RC-03",
+            DATE_H,
+            r(&format!(
+                ", which opens to your heirs at {}.",
+                at(1_260_000)
+            )),
+        ),
+        (
+            "T-RC-07",
+            DATE_CAL,
+            r(", which opens to your heirs on 2033-05-18."),
+        ),
+        (
+            "T-RC-09",
+            BOTH_DATES,
+            r(&format!(
+                ", which opens to your heirs at {} or on 2033-05-18, whichever comes first.",
+                at(1_260_000)
+            )),
+        ),
+        ("T-RC-06", "@0 any time", r(".")),
+        (
+            "T-RC-05",
+            WAIT_ONLY,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives."
+            )),
+        ),
+        (
+            "T-RC-08",
+            WAIT_CAL,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
+            )),
+        ),
+        (
+            "T-RC-10",
+            WAIT_BOTH,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives, at {} or on 2033-05-18, whichever comes first.",
+                at(1_260_000)
+            )),
+        ),
+        (
+            "T-RC-11",
+            FLOOR_CAL,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives or on 2033-05-18, whichever comes later."
+            )),
+        ),
+        (
+            "T-RC-12",
+            WAIT_FROM_H,
+            r(&format!(
+                ". A deposit confirmed in the next block opens to your heirs at {}.",
+                at(1_052_561)
+            )),
+        ),
+        (
+            "T-RC-12 (height floor)",
+            "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)",
+            r(&format!(
+                ". A deposit confirmed in the next block opens to your heirs at {}.",
+                at(1_260_000)
+            )),
+        ),
+    ];
+    for (name, paths, want) in cases {
+        let got = row(paths);
+        assert_eq!(got.text, want, "{name} on {paths}");
+        assert!(got.enabled, "{name} is enabled");
+        assert_eq!((got.k, got.e), (0, 1), "{name} opens wallet (0, 1)");
+        assert_eq!(got.refuge, "Family vault");
+        assert!(
+            !got.text.contains("after it arrives, or at"),
+            "{name}: T-RC-04 is retired"
+        );
+    }
+    let none = pick(WAIT_ONLY, FirstEpoch::None, blocks);
+    assert_eq!(
+        (none.text.as_str(), none.enabled),
+        (
+            "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.",
+            false
+        ),
+        "T-SD-10 greyed"
+    );
+    let refused = pick(WAIT_ONLY, FirstEpoch::Refused("mr: no".to_owned()), blocks);
+    assert_eq!(
+        (refused.text.as_str(), refused.enabled),
+        (
+            "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.",
+            false
+        ),
+        "T-WS-19 greyed"
+    );
+    let lacking = picker_row(&PickerRowInput {
+        k: 0,
+        refuge: "Family vault",
+        d: &FirstEpoch::Epoch(1),
+        label: None,
+        blocks,
+        mediantime: u64::from(support::TIP_TIME),
+    });
+    assert_eq!(lacking.text, r("."), "no wallet in the export: T-RC-06");
+}
+
+/// SP-2 Label parts: a part is read by what it contains (never split at ` and `), the calendar
+/// date comes from a date part and a floor is never one.
+#[test]
+fn scp_label_parts_split_date() {
+    let blocks = 1_000_000;
+    // A wait wallet with the calendar date 2033-05-18: picker T-RC-08, wait card T-WS-07 then T-WS-24.
+    let row = pick(WAIT_CAL, FirstEpoch::Epoch(0), blocks);
+    assert_eq!(
+        row.text,
+        format!(
+            "Family vault: deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
+        ),
+        "T-RC-08"
+    );
+    let w = Wal::new(WAIT_CAL).coins(&[(50_000, 5)]);
+    assert_eq!(
+        w.screen().card,
+        vec![
+            format!(
+                "The oldest coins here open to your heirs at {}.",
+                w.when(999_996 + 52_560)
+            ),
+            "Origin itself opens to your heirs on 2033-05-18, if that comes first.".to_owned()
+        ],
+        "T-WS-07 then T-WS-24"
+    );
+    // The date is the third part's; the second part (a floored wait) holds a floor, never a date,
+    // and the first part has no `from` lock, so the label has no floor.
+    let r = read_label(&label(
+        "@0, @1 each UTXO's confirmation + 52,560 blocks; 1 of @0, @1 each UTXO's confirmation + 52,560 blocks and from 2033-05-18; @0, @1 from 2033-05-18",
+    ))
+    .expect("the label reads");
+    assert_eq!(r.calendar_date.as_deref(), Some("2033-05-18"));
+    assert_eq!(
+        r.floor,
+        Floor::None,
+        "no floor: the first part has no from lock"
+    );
+}
+
+/// SP-2 A coin's opening (Brian 2026-11-19): the oldest counted output opens first; the picker's
+/// T-RC-12 is a deposit in the next block. Fixture decision: the wallet's coins confirmed at
+/// 1,200,000 and 1,240,000 at tip 1,250,000 (confirmations 50,001 and 10,001).
+#[test]
+fn scp_coin_opening_oldest() {
+    let w = Wal::new(WAIT_FROM_H)
+        .at(1_250_000)
+        .coins(&[(50_000, 50_001), (70_000, 10_001)]);
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_252_560)
+        )],
+        "T-WS-07 names block 1,252,560 (the oldest coin's wait first)"
+    );
+    assert_eq!(
+        s.rows,
+        vec![
+            format!(
+                "{} · opens to your heirs at {}",
+                sbtc(70_000),
+                w.when(1_260_000)
+            ),
+            format!(
+                "{} · opens to your heirs at {}",
+                sbtc(50_000),
+                w.when(1_252_560)
+            ),
+        ],
+        "coin rows 1,260,000 (newest first) and 1,252,560"
+    );
+    let row = pick(WAIT_FROM_H, FirstEpoch::Epoch(0), 1_250_000);
+    assert_eq!(
+        row.text,
+        format!(
+            "Family vault: deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
+            w.when(1_260_000)
+        ),
+        "T-RC-12 at block 1,260,000 (a deposit in the next block, 1,250,001 + 52,560, is later)"
+    );
+    // Refresh: the oldest coin now confirmed at 1,250,010, read at tip 1,250,020.
+    let w = Wal::new(WAIT_FROM_H).at(1_250_020).coins(&[(120_000, 11)]);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_260_000)
+        )],
+        "T-WS-07 names block 1,260,000 at the next read"
+    );
+}

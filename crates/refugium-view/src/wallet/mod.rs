@@ -4,6 +4,7 @@
 
 pub mod actions;
 pub mod label;
+pub mod picker;
 pub mod screen;
 pub mod texts;
 
@@ -12,4 +13,5 @@ pub use label::{
     Card, Classes, Dates, Floor, Lead, Lock, Part, PartKind, Reading, Subtitle, classes,
     days_to_date, read_label, wallet_descriptor, wallet_open_height,
 };
+pub use picker::{Picker, PickerRow, PickerRowInput, ReceiveEntry, picker_row};
 pub use screen::{Coin, Note, WalletInput, WalletScreen, wallet_screen};

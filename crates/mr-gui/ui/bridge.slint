@@ -118,6 +118,10 @@ export global ShellBridge {
     in property <bool> send-from-wallet;
     // The one open-wallet entry (k, e, <R>) a click, Enter or Space on a cell uses.
     callback open-wallet(int, int, string);
+    // The same entry with Receive pressed (SP-9, C1): the picker's rows and a one-refuge Receive.
+    // The press itself is C2's; Rust sets `receive-pressed` while the wallet was opened this way.
+    callback open-wallet-receive(int, int, string);
+    in property <bool> receive-pressed;
     // The focus-row entry: refuge k's first cell takes the keyboard focus when
     // the dashboard opens with it set (-1: none); the cell reports it taken.
     in property <int> focus-k: -1;
