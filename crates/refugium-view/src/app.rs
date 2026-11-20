@@ -104,7 +104,43 @@ impl AppView {
             Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD),
             Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND),
+            Some(Route::RailPlates) => (Route::RailPlates, texts::CONTINUE_PLATES),
+            Some(Route::RailSigners) => (Route::RailSigners, texts::CONTINUE_SIGNERS),
+            Some(Route::RailSettings) => (Route::RailSettings, texts::CONTINUE_SETTINGS),
             _ => (Route::Start, texts::CONTINUE_START),
+        }
+    }
+
+    /// Whether the screen shown carries the icon rail (SP-3): the dashboard,
+    /// Receive, Send and the rail's pages; the Node screen only when it was
+    /// opened from one of those. Start, Create and Restore never.
+    pub fn rail_shown(&self) -> bool {
+        fn opened(r: Route) -> bool {
+            matches!(
+                r,
+                Route::Dashboard
+                    | Route::RoundReceive
+                    | Route::Send
+                    | Route::RailPlates
+                    | Route::RailSigners
+                    | Route::RailSettings
+            )
+        }
+        match self.route {
+            Route::Node => self.node_opened_from.is_some_and(opened),
+            r => opened(r),
+        }
+    }
+
+    /// The rail's selected item (0 Dashboard, 1 Plates, 2 Signers, 3 Node,
+    /// 4 Settings): wallet and action screens mark Dashboard.
+    pub fn rail_selected(&self) -> usize {
+        match self.route {
+            Route::RailPlates => 1,
+            Route::RailSigners => 2,
+            Route::Node => 3,
+            Route::RailSettings => 4,
+            _ => 0,
         }
     }
 

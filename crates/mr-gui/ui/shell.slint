@@ -14,6 +14,7 @@ import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
+import { RailFrame } from "rail.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
@@ -326,7 +327,7 @@ export component AppWindow inherits Window {
     title: "Refugium Wallet";
     preferred-width: 1440px;
     preferred-height: 1080px;
-    min-width: 360px;
+    min-width: 960px;
     min-height: 560px;
     background: Theme.ground;
     default-font-family: Theme.body;
@@ -344,6 +345,8 @@ export component AppWindow inherits Window {
     in property <bool> profile-chrome;
     callback open-profile(int);
     callback switch-profile();
+    // An item of the icon rail was chosen (SP-3): 0 Dashboard, 1 Plates, 2 Signers, 3 Node, 4 Settings.
+    callback rail-picked(int);
 
     property <bool> narrow: root.width < Theme.narrow-below;
 
@@ -379,16 +382,21 @@ export component AppWindow inherits Window {
         }
         if ShellBridge.route == Route.node: node-keys := PageKeys {
             paged(k) => { node-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                node-screen := NodeScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    name-only: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: ShellBridge.rail-shown;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    node-screen := NodeScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        name-only: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
@@ -448,29 +456,39 @@ export component AppWindow inherits Window {
         // Balance and the round's Receive (D23-6), with the same status bar.
         if ShellBridge.route == Route.dashboard: balance-keys := PageKeys {
             paged(k) => { balance-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                balance-screen := BalanceScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    balance-screen := BalanceScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
         if ShellBridge.route == Route.round-receive: receive-keys := PageKeys {
             paged(k) => { receive-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                receive-screen := ReceiveScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    receive-screen := ReceiveScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
@@ -479,15 +497,52 @@ export component AppWindow inherits Window {
             // SL-E36: Send's save dialog is inside SendScreen.
             paging: !SendBridge.save-open;
             paged(k) => { send-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                send-screen := SendScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    send-screen := SendScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        // The rail's pages (A2; A3 gives them their T-NV-01 content).
+        if ShellBridge.route == Route.rail-plates || ShellBridge.route == Route.rail-signers
+            || ShellBridge.route == Route.rail-settings: rail-page-keys := PageKeys {
+            paged(k) => { }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        Text {
+                            x: 48px; y: 32px;
+                            text: ShellBridge.route == Route.rail-plates ? "Plates"
+                                : ShellBridge.route == Route.rail-signers ? "Signers" : "Settings";
+                            font-family: Theme.body;
+                            font-size: 34px;
+                            font-weight: 600;
+                            color: Theme.text;
+                        }
+                    }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
@@ -495,6 +550,8 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
             && ShellBridge.route != Route.dashboard && ShellBridge.route != Route.round-receive
             && ShellBridge.route != Route.round-send
+            && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
+            && ShellBridge.route != Route.rail-settings
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }

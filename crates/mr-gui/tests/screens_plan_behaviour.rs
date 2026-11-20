@@ -674,9 +674,12 @@ const CAPTIONS: [&str; 5] = ["Dashboard", "Plates", "Signers", "Node", "Settings
 
 /// The window at the dashboard (Restore step 6's last button), at `width` by 1080.
 fn dashboard_at(width: f32) -> AppWindow {
-    let sc = script();
-    let app = watching(&sc);
-    script_read(&sc, "0.00200000", "0.00000000");
+    dashboard_with(&script(), width)
+}
+
+fn dashboard_with(sc: &ScriptedCore, width: f32) -> AppWindow {
+    let app = watching(sc);
+    script_read(sc, "0.00200000", "0.00000000");
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, width);
@@ -838,13 +841,15 @@ fn scpp_node_mark_states() {
 /// <screen>", to the screen the rail left.
 #[test]
 fn scpp_node_continue_returns() {
-    let app = dashboard_at(1440.0);
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
     assert_eq!(captions(&app), names(&CAPTIONS), "the rail");
+    // The dashboard first: leaving a rail page for it would start a read.
     for (caption, r, label) in [
+        ("Dashboard", Route::Dashboard, "Continue to Dashboard"),
         ("Plates", Route::RailPlates, "Continue to Plates"),
         ("Signers", Route::RailSigners, "Continue to Signers"),
         ("Settings", Route::RailSettings, "Continue to Settings"),
-        ("Dashboard", Route::Dashboard, "Continue to Dashboard"),
     ] {
         rail_item(&app, caption).invoke_accessible_default_action();
         pump_until(&app, caption, |_| true);
@@ -852,6 +857,10 @@ fn scpp_node_continue_returns() {
         rail_item(&app, "Node").invoke_accessible_default_action();
         pump_until(&app, "Node", |_| true);
         assert_eq!(route(&app), Route::Node);
+        if r == Route::Dashboard {
+            // Continue opens the dashboard, which starts its read.
+            script_read(&sc, "0.00200000", "0.00000000");
+        }
         press(&app, label);
         pump_until(&app, label, |a| idle(a));
         assert_eq!(route(&app), r, "{label}");

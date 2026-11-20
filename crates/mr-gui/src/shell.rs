@@ -110,6 +110,28 @@ pub fn install_round(
             Err(e) => diag!("navigation refused: {e:?}"),
         }
     });
+    // The icon rail (SP-3): an item opens its target; the dashboard starts its
+    // read as Node's Continue does.
+    let w = app.as_weak();
+    let v = view.clone();
+    app.on_rail_picked(move |i| {
+        let to = match i {
+            0 => Route::Dashboard,
+            1 => Route::RailPlates,
+            2 => Route::RailSigners,
+            3 => Route::Node,
+            4 => Route::RailSettings,
+            _ => return,
+        };
+        if v.borrow().route() == to {
+            return;
+        }
+        let Some(app) = w.upgrade() else { return };
+        app.global::<ShellBridge>().invoke_navigate(to_ui(to));
+        if to == Route::Dashboard && v.borrow().route() == Route::Dashboard {
+            app.global::<crate::ui::BalanceBridge>().invoke_opened();
+        }
+    });
     refresh(app, &view.borrow());
     Installed {
         view,
@@ -152,6 +174,9 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .into(),
     );
     app.global::<ShellBridge>().set_route(to_ui(view.route()));
+    app.global::<ShellBridge>().set_rail_shown(view.rail_shown());
+    app.global::<ShellBridge>()
+        .set_rail_selected(view.rail_selected() as i32);
     if view.route() != Route::Start {
         // Leaving the start screen clears T8 (save/load SL-5).
         app.global::<crate::ui::SaveLoadBridge>()

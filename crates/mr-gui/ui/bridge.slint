@@ -52,4 +52,8 @@ export global ShellBridge {
     in property <Route> route: Route.start;
     // Asks Rust to go to a route; Rust decides.
     callback navigate(Route);
+    // The icon rail (SP-3): whether this screen shows it, and the selected item
+    // (0 Dashboard, 1 Plates, 2 Signers, 3 Node, 4 Settings). Set by Rust only.
+    in property <bool> rail-shown;
+    in property <int> rail-selected;
 }

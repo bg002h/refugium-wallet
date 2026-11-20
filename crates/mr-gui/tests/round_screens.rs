@@ -1260,7 +1260,9 @@ fn round_entry_points() {
     let mut shown = Vec::new();
     tour(|name, app| {
         for n in interactive(app) {
-            if STAND_IN.contains(&n.label.as_str()) {
+            // The icon rail's "Signers" is the new shell's item (SP-3), not the
+            // old sidebar's stand-in.
+            if n.type_name != "RailItem" && STAND_IN.contains(&n.label.as_str()) {
                 shown.push(format!("{name}: {:?}", n.label));
             }
         }

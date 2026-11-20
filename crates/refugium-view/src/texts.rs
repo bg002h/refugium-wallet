@@ -118,3 +118,10 @@ pub const CONTINUE_DASHBOARD: &str = "Continue to Dashboard";
 pub const CONTINUE_RECEIVE: &str = "Continue to Receive";
 /// The place Send.
 pub const CONTINUE_SEND: &str = "Continue to Send";
+/// The place Plates (screens plan A2, coordinator ruling 2026-11-19: the
+/// built `CONTINUE_*` pattern).
+pub const CONTINUE_PLATES: &str = "Continue to Plates";
+/// The place Signers (same ruling).
+pub const CONTINUE_SIGNERS: &str = "Continue to Signers";
+/// The place Settings (same ruling).
+pub const CONTINUE_SETTINGS: &str = "Continue to Settings";
