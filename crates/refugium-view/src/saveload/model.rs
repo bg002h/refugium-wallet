@@ -1501,6 +1501,11 @@ impl SaveSession {
             .then(|| fill(T41, &[("file name", &self.file_name)]))
     }
 
+    /// Whether the open file holds several items and is read only in this window (FIX D8).
+    pub fn is_read_only(&self) -> bool {
+        self.several && self.is_open()
+    }
+
     /// T38, the Save as dialog's first line, filled with the open file's name.
     pub fn save_as_intro(&self) -> String {
         fill(T38, &[("file name", &self.file_name)])

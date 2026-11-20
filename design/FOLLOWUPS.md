@@ -8439,3 +8439,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw design/agent-reports/review-screens-plan-r3.md N-4, line 159 (Claude Opus 5.5, claude-opus-5-5)
 - Owed: [pre-existing] PLAN:104 "expected "N tests run, N failed"" is not nextest's line ("N tests run: 0 passed, N failed, 0 skipped"); filed `screens-plan-plan-r2-n1` names only :521.
+
+## file-workflow-m1
+
+- Tier: Minor
+- Status: closed (FIX file workflow build: D10 and D11, the window title and the file line)
+- Owning phase: save/load phase 3 (FIX file workflow)
+- Source: design/FIX_file_workflow.md M-1 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: the window title was fixed "Refugium Wallet" and off Create and Restore nothing named the open file; the title now follows the model (T47) and the file line shows on the start screen and under every header with no save line (T48).
+
+## file-workflow-not-in-fix
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: save/load (later)
+- Source: design/FIX_file_workflow.md section 8 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: not in the file workflow FIX: the H-2 hang and T30's offer for a file that cannot rebuild (triage owed), Ctrl+S and Ctrl+O (G9, G10), a file browser (S2), and the save line's visibility (walk item 28). The texts T38 to T48 are in the wording review (SL-19).
