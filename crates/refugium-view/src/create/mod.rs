@@ -4086,6 +4086,7 @@ impl CreateModel {
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);
+                self.sitting.kept_card.clone_from(&card.strings);
                 self.minted = Some(Minted {
                     view: MintedView {
                         set_id: card.set_id,

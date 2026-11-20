@@ -328,6 +328,10 @@ pub(super) struct State {
     pub(super) label: bool,
     /// W2-L-02 after a label run that changed the card (not kept in the draft).
     pub(super) label_refusal: Option<String>,
+    /// The strings of the last card Minted in this window, kept when an edit clears it from
+    /// the screen; Receive's W2-V-07 still matches it (W2-10, text (4')). A Mint gives
+    /// another card; a hand-back whose bytes differ ends it with the plates' states.
+    pub(super) kept_card: Vec<String>,
 }
 
 /// The plates' states and the hand-back bytes they belong to.
@@ -979,6 +983,7 @@ impl CreateModel {
         // A hand-back whose bytes differ from the kept one clears every plate's state.
         if self.sitting.plates.for_bytes != bytes {
             self.sitting.plates.states.clear();
+            self.sitting.kept_card.clear();
             self.sitting.plates.for_bytes.clone_from(&bytes);
         }
         self.sitting.read = Some(ReadBack {
@@ -1608,8 +1613,8 @@ impl CreateModel {
     }
 
     /// W2-V-07 for a Receive read of `card` (its strings) when `card` is the card this window
-    /// shows Minted (W2-10 "Receive", architect D1 text (4)): [`Self::receive_plate_warnings`];
-    /// empty for any other card or while no card is Minted.
+    /// Minted in this window and has not replaced since (W2-10 "Receive", text (4')):
+    /// [`Self::receive_plate_warnings`]; empty for any other card or while none was Minted.
     pub fn receive_warnings_for(&self, card: &[String]) -> Vec<String> {
         let lines = |v: &[String]| -> Vec<String> {
             v.iter()
@@ -1617,11 +1622,11 @@ impl CreateModel {
                 .filter(|l| !l.is_empty())
                 .collect()
         };
-        match self.minted() {
-            Some(m) if !m.strings.is_empty() && lines(&m.strings) == lines(card) => {
-                self.receive_plate_warnings()
-            }
-            _ => Vec::new(),
+        let kept = lines(&self.sitting.kept_card);
+        if !kept.is_empty() && kept == lines(card) {
+            self.receive_plate_warnings()
+        } else {
+            Vec::new()
         }
     }
 }
