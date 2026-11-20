@@ -1491,3 +1491,164 @@ fn grp_axis_and_heading_texts() {
     // the footer totals are the header total.
     assert_eq!(g.rows.iter().map(|r| r.total).sum::<u64>(), 75);
 }
+
+// ---- step 1.4: the wait ring ----------------------------------------------------------------
+
+use refugium_view::dashboard::grid::Ring;
+
+/// A Rainy-day wait cell (2, 0) with no epoch date whose first coins have `l` blocks left.
+fn ring_at(l: i64) -> Option<Ring> {
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(1));
+    fx.paths(2, 0, 0, &paths_of("wait_plain"));
+    fx.coin(2, 0, 0, (TIP as i64 + l - 52_560) as u64, 10);
+    fx.grid().cell(2, 0).and_then(|c| c.ring())
+}
+
+fn arc(r: Option<Ring>) -> Option<f64> {
+    r.and_then(|r| r.arc)
+}
+
+#[test]
+fn grid_ring_drains_from_twelve() {
+    // L 13,140 of N 52,560: a quarter turn, amber (soon).
+    let r = ring_at(13_140);
+    near(
+        arc(r).unwrap_or(-1.0),
+        0.25,
+        "a quarter turn from 12 o'clock",
+    );
+    assert_eq!(r.map(|r| r.amber), Some(true));
+    // L / N = 5 / 12 ends at the 5 o'clock point: 150 degrees.
+    let five = arc(ring_at(21_900)).unwrap_or(-1.0);
+    near(five * 360.0, 150.0, "12:00 to 5:00");
+    assert!(
+        arc(ring_at(21_899)).unwrap_or(9.0) < five,
+        "one block lower ends earlier"
+    );
+    assert_eq!(arc(ring_at(0)), None, "L 0: no arc");
+    assert_eq!(
+        ring_at(30_000).map(|r| r.amber),
+        Some(false),
+        "ice-300 when not soon"
+    );
+    assert!(ring_at(1).is_some_and(|r| r.amber));
+    assert!(
+        ring_at(lead_blocks()).is_some_and(|r| !r.amber),
+        "L = S is not soon"
+    );
+}
+
+#[test]
+fn grid_ring_follows_date_path() {
+    let wait_with_h = |h: i64| {
+        format!(
+            "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height {} (estimated between 2034-11-27 and 2035-05-26)",
+            n(h)
+        )
+    };
+    let tip = TIP as i64;
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(2)).set_d(2, Epoch(3));
+    fx.paths(2, 2, 0, &wait_with_h(tip + 20_000));
+    fx.coin(2, 2, 0, (tip + 40_000 - 52_560) as u64, 10);
+    let g = fx.grid();
+    let r = g.cell(2, 2).and_then(|c| c.ring());
+    near(
+        arc(r).unwrap_or(-1.0),
+        20_000.0 / 52_560.0,
+        "the arc is H - blocks over N",
+    );
+    assert_eq!(r.map(|r| r.amber), Some(true));
+    assert_eq!(tag(&g, 2, 2), Some(Tag::MoveSoon));
+    let l = g.layout(true);
+    let m = l
+        .cell(2, 2)
+        .and_then(|c| c.mark.clone())
+        .expect("the rail mark");
+    near(m.x, at(&l, tip as f64 + 20_000.0), "at H's x");
+    // H = tip + 40,000 and d = 2: ice-300 and Funded.
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(2)).set_d(2, Epoch(2));
+    fx.paths(2, 2, 0, &wait_with_h(tip + 40_000));
+    fx.coin(2, 2, 0, (tip + 40_000 - 52_560) as u64, 10);
+    let g = fx.grid();
+    let r = g.cell(2, 2).and_then(|c| c.ring());
+    near(arc(r).unwrap_or(-1.0), 40_000.0 / 52_560.0, "the arc");
+    assert_eq!(r.map(|r| r.amber), Some(false));
+    assert_eq!(tag(&g, 2, 2), Some(Tag::Funded));
+}
+
+#[test]
+fn grp_ring_cases() {
+    // clamped to 0..1.
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.paths(2, 0, 0, &format!("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height {} (estimated between 2034-11-27 and 2035-05-26)", n(TIP as i64 + 100_000)));
+    fx.coin(2, 0, 0, TIP - 5, 10);
+    near(
+        arc(fx.grid().cell(2, 0).and_then(|c| c.ring())).unwrap_or(-1.0),
+        1.0,
+        "L above N clamps to a full turn",
+    );
+    // only unconfirmed wait coins: full arc, ice-300.
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.paths(2, 0, 0, &paths_of("wait_plain"));
+    fx.unconfirmed(2, 0, 0, 10);
+    let r = fx.grid().cell(2, 0).and_then(|c| c.ring());
+    near(arc(r).unwrap_or(-1.0), 1.0, "full arc");
+    assert_eq!(r.map(|r| r.amber), Some(false));
+    // an empty wait cell: bezel and track, no arc.
+    let r = Fx::new().grid().cell(2, 0).and_then(|c| c.ring());
+    assert_eq!(
+        r,
+        Some(Ring {
+            arc: None,
+            amber: false
+        })
+    );
+    // a first-coins wallet with no N (seconds): no arc.
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.paths(2, 0, 0, &format!("@0 each UTXO's confirmation + 15,552,000 seconds; @1 from height {} (estimated between 2034-11-27 and 2035-05-26)", n(TIP as i64 + 10_000)));
+    fx.coin(2, 0, 0, TIP - 5, 10);
+    let r = fx.grid().cell(2, 0).and_then(|c| c.ring());
+    assert!(r.is_some(), "still a wait cell");
+    assert_eq!(arc(r), None);
+    // d(k) refused: no arc.
+    let mut fx = Fx::new();
+    fx.set_d(2, Refused("x".to_owned()));
+    fx.paths(2, 0, 0, &paths_of("wait_plain"));
+    fx.coin(2, 0, 0, TIP - 5, 10);
+    assert_eq!(arc(fx.grid().cell(2, 0).and_then(|c| c.ring())), None);
+    // a calendar cell: no arc (a calendar page, no ring).
+    let mut fx = Fx::new();
+    fx.paths(0, 0, 0, "@0 any time; @1 from 2031-01-01");
+    fx.coin(0, 0, 0, TIP - 5, 10);
+    assert_eq!(arc(fx.grid().cell(0, 0).and_then(|c| c.ring())), None);
+    // first coins in a wallet with N 1,000 and a variant with N 500 (same F): the arc is L / 500 (Q2).
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.paths(
+        2,
+        0,
+        0,
+        "@0 any time; @1 each UTXO's confirmation + 1,000 blocks",
+    );
+    fx.paths(
+        2,
+        0,
+        1,
+        "@0 any time; @1 each UTXO's confirmation + 500 blocks",
+    );
+    fx.coin(2, 0, 0, TIP - 600, 10);
+    fx.coin(2, 0, 1, TIP - 100, 10);
+    let g = fx.grid();
+    assert_eq!(g.cell(2, 0).and_then(|c| c.first).map(|f| f.l), Some(400));
+    near(
+        arc(g.cell(2, 0).and_then(|c| c.ring())).unwrap_or(-1.0),
+        400.0 / 500.0,
+        "L / 500",
+    );
+}

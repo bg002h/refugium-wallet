@@ -133,6 +133,24 @@ pub struct Cell {
     /// The oldest confirmed coin's wait-only opening (h + N) when the first coins have none
     /// because a calendar floor is ahead (T-GR-115's `<OLDEST WHEN>`).
     pub oldest_open: Option<u64>,
+    /// N of the first coins: the smallest N among the wallets that hold them (GR-6, ruling Q2).
+    pub first_n: Option<u64>,
+}
+
+/// The wait ring of a wait cell (GR-6).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ring {
+    /// The filled arc as a fraction of a turn, from 12 o'clock clockwise; none draws no arc.
+    pub arc: Option<f64>,
+    /// `amber-500` (soon), else `ice-300`.
+    pub amber: bool,
+}
+
+impl Cell {
+    /// The stopwatch's ring; none for a date cell (it draws a calendar page, no ring).
+    pub fn ring(&self) -> Option<Ring> {
+        None
+    }
 }
 
 impl Cell {
@@ -431,6 +449,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     });
     // The first coins: the smallest opening over every coin of every wallet of the cell.
     let mut first: Option<First> = None;
+    let mut cands: Vec<(u64, Option<u64>)> = vec![];
     if calendar.is_none() {
         for w in wallets.iter().filter(|w| !w.coins.is_empty()) {
             let Some(r) = reading_of(w) else { continue };
@@ -444,6 +463,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                     (None, Some(x)) => (x, Path::Wait),
                     (None, None) => continue,
                 };
+                cands.push((f, r.wait_blocks));
                 let better = match first {
                     None => true,
                     Some(cur) => {
@@ -462,6 +482,14 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
             }
         }
     }
+    // N of the first coins: the smallest N among the wallets that hold first coins (ruling Q2).
+    let first_n = first.and_then(|fc| {
+        cands
+            .iter()
+            .filter(|(f, _)| *f == fc.f)
+            .filter_map(|(_, n)| *n)
+            .min()
+    });
     let new_opening = if calendar.is_some() {
         None
     } else {
@@ -525,6 +553,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         new_opening,
         reading: r0,
         oldest_open,
+        first_n,
     }
 }
 
