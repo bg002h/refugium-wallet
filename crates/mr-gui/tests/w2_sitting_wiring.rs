@@ -1284,7 +1284,10 @@ fn w2_wire_phone_question() {
     let s = sec(&r);
     assert!(s.whose.iter().any(|p| p.id == bob.id && p.chosen));
     let parent = s.parents.iter().find(|p| p.chosen).unwrap();
-    assert!(has_label(&r.app, &format!("From which seed: {}", parent.label)));
+    assert!(has_label(
+        &r.app,
+        &format!("From which seed: {}", parent.label)
+    ));
     // No: the rest goes.
     press(&r, "Phone wallet: No");
     assert!(!sec(&r).on);
@@ -1320,14 +1323,22 @@ fn w2_wire_phone_closing_and_watch() {
     // W2-C-01 and W2-C-02 with "Read the closing result"; no spend or watch yet.
     let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
     assert_eq!(v.lines[0], W2_C_01);
-    assert!(v.lines.iter().all(|l| shows_line(&r.app, l)), "{:?}", v.lines);
+    assert!(
+        v.lines.iter().all(|l| shows_line(&r.app, l)),
+        "{:?}",
+        v.lines
+    );
     assert!(has_label(&r.app, "Read the closing result"));
     assert!(!has_label(&r.app, "Watch only; my phone spends"));
     // No result file yet: W2-C-03 shows under it.
     press(&r, "Read the closing result");
     let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
     assert_eq!(v.lines.len(), 3);
-    assert!(v.lines.iter().all(|l| shows_line(&r.app, l)), "{:?}", v.lines);
+    assert!(
+        v.lines.iter().all(|l| shows_line(&r.app, l)),
+        "{:?}",
+        v.lines
+    );
     // A passing result: W2-C-05, W2-W-01 and the two radios, Spend disabled with its reason.
     write_i9(&r, true);
     press(&r, "Read the closing result");
@@ -1336,7 +1347,11 @@ fn w2_wire_phone_closing_and_watch() {
     assert!(shows_line(&r.app, W2_W_01));
     let spend = common::by_label(&r.app, "Spend from this computer");
     assert_eq!(spend.accessible_enabled(), Some(false));
-    assert!(spend.accessible_description().is_some_and(|x| !x.is_empty()));
+    assert!(
+        spend
+            .accessible_description()
+            .is_some_and(|x| !x.is_empty())
+    );
     assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
     // Watch only: W2-W-03 and the four accounts, then None of these.
     press(&r, "Watch only; my phone spends");

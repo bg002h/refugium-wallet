@@ -288,11 +288,8 @@ fn w2_cross_repo_mr_sitting() {
     let taken: std::collections::BTreeSet<u8> = [1u8, 2, 3].into_iter().collect();
     let (_, child) = search_above(&parent, ChildLength::Words24, &taken, None).unwrap();
     let d_words = grown(3).words.to_string();
-    let (root_coins, c_coins, c_words) = (
-        unbroken(ROOT_COINS),
-        unbroken(C_COINS),
-        unbroken(C_WORDS),
-    );
+    let (root_coins, c_coins, c_words) =
+        (unbroken(ROOT_COINS), unbroken(C_COINS), unbroken(C_WORDS));
     let child_words = child.words_text().to_string();
     let mut lines: Vec<&str> = Vec::new();
     // Start; root 1's coins and passphrase; B and D; C's coins.

@@ -72,14 +72,16 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_closing_do(move || {
-        after_mint(&w, &c, |m| match m.closing_view().and_then(|v| v.actions.first().copied()) {
-            Some(a) if a == CLOSING_READ => {
-                m.read_closing_result();
+        after_mint(&w, &c, |m| {
+            match m.closing_view().and_then(|v| v.actions.first().copied()) {
+                Some(a) if a == CLOSING_READ => {
+                    m.read_closing_result();
+                }
+                Some(a) if a == CLOSING_WRITE_AGAIN => {
+                    m.write_closing_again();
+                }
+                _ => {}
             }
-            Some(a) if a == CLOSING_WRITE_AGAIN => {
-                m.write_closing_again();
-            }
-            _ => {}
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -144,7 +146,9 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
     b.set_phone_notice(n.as_ref().map_or("", |n| n.text.as_str()).into());
     b.set_phone_notice_action(n.and_then(|n| n.action).unwrap_or("").into());
     let v = m.closing_view();
-    b.set_closing_lines(strings_of(v.as_ref().map_or(Vec::new(), |v| v.lines.clone())));
+    b.set_closing_lines(strings_of(
+        v.as_ref().map_or(Vec::new(), |v| v.lines.clone()),
+    ));
     b.set_closing_action(
         v.and_then(|v| v.actions.first().copied())
             .unwrap_or("")
