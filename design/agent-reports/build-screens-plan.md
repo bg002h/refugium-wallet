@@ -6,10 +6,16 @@ Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktre
 
 ## Resume at
 Resume 5 (Claude Sonnet 5.5, claude-sonnet-5-5): A2, A3, A4 GREEN (RED 722a953 / GREEN b5e8e93; RED 9fed48d / GREEN 5ee09d4;
-RED 99129bb / GREEN: see git log). Next: phase A full gate (fmt applied, clippy and the full workspace nextest running once to
-files in /scratch/cache/screens-build-logs/), M1 install (`scripts/install-mr-gui-main.sh --as mr-gui-screens <head>` from the
-coordinator dir), push build/screens-plan, DRAFT PR "Screens: shell, walk, wallet screen, Receive, Send, actions
-(SPEC_screens_plan)", then phase 0 (P1, P2) and on. Standing rules (Brian 11-19/20): STOP only on funds or safety; decide and log
+RED 99129bb / GREEN 9547fbd). Phase A gate: fmt, clippy -D warnings clean, workspace nextest 1378/1378 (gate commit 60b1e6a).
+M1 installed: `~/.cargo/bin/mr-gui-screens --version` = "mr-gui 0.1.0-alpha.1 (60b1e6ab)". Draft PR #143 opened and pushed.
+Phase 0: P1 done (RED pin bump + two rows; GREEN wait_text = blocks_wait_text, 16 tests rewritten to the library's own strings,
+incl. create_menu s4_minted_who_can_spend not on the plan's list; goldens re-blessed in their own commit, 12 files); workspace
+nextest 1380/1380 after P1. NEXT: P2. NOTE (plan gap, logged): the epoch seam does not exist in the repo (grep finds no
+first_receivable_epoch), though P1 says "minimal compile fix at the epoch seam" and P2 says "the adapter P1 left"; B2 also builds
+"the seam's typed answers". Decide at P2: build the seam there (AddressApi default method answering Refused; FirstEpoch
+{Epoch, None, Refused(line)}; RealAddressApi overrides via mr_codec::api::first_receivable_epoch, Ok((0,None)) = none, Err =
+refused), B2 then uses it with fakes. Then B1.. and on; the pin mr#201 lacks the `v <= now` change (ruling R2: equal case not built).
+After P1: re-run the M1 install at the next milestone (M2). Standing rules (Brian 11-19/20): STOP only on funds or safety; decide and log
 other points; keep building through compaction; plain shell commands (one per call, Write/Edit, git -C); use
 `cargo +1.92.0 ... --manifest-path <wt>/Cargo.toml` (no cd).
 Decisions logged (Brian settles at test): bold name of a Finding-your-way item = text up to its first ". "; Plates "Recovery
