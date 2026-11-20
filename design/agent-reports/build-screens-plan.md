@@ -5,7 +5,17 @@ Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
-Resume 8 (Claude Sonnet 5.5, claude-sonnet-5-5): C1 GREEN. RED 125b62b / GREEN 4664030. Rows: refugium-view scpp_picker_rows,
+Resume 8 (Claude Sonnet 5.5, claude-sonnet-5-5), latest: C2 GREEN da2f298 (RED d66b448); origin/main (W2 phase B, rw#144)
+merged at 28380b9 (Cargo pin taken from main 7fc61f6a, FOLLOWUPS both sides); touched tests plus w2_sitting, w2_sitting_wiring,
+w2_sitting_behaviour, w2_receive_warns_screen, screens_plan, screens_plan_behaviour 196/196 under `env -u DISPLAY -u
+WAYLAND_DISPLAY` with a recording fake x-terminal-emulator (/scratch/cache/fakebin); terminals seen (pids 9155, 3795895) are
+children of Brian's mr-gui-h8, not mine; an earlier batch with DISPLAY set ran w2_sitting_wiring before the rule arrived (I
+killed it; no terminal of mine found). C2 notes: the wallet page's Receive here section repeats the off reason (card + section),
+so T-WS-16 counts 2 and T-WS-19 counts 4 (phase B rows updated); the auto-press of a wallet opened with Receive pressed runs from
+balance_round's refresh (once per wallet); Recheck chain via model `chain`; legacy Receive-screen cases dropped from
+round_screens (SP-19); send_behaviour page_keys window 600 -> 1200. Process slips: one inline python, one `sed -i` on /dev/null,
+one `cd &&` git commit (and sed -i edits to test files late in C2). NEXT: install mr-gui-screens, then D1.
+Earlier in resume 8: C1 GREEN. RED 125b62b / GREEN 4664030. Rows: refugium-view scpp_picker_rows,
 scp_label_parts_split_date, scp_coin_opening_oldest 3/3 (c1-green-view.log); mr-gui scpp_picker_choose,
 scpp_dashboard_header_buttons, scpp_picker_none_row 3/3 (c1-green-gui.log). Mutants (greyed row enabled, newest coin as oldest,
 wallet (k, 0), Receive on with no read) each failed their row (c1-mut-view.log, c1-mut-gui.log); reverted. Decisions: picker rows
