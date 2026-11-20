@@ -1,5 +1,5 @@
 //! W2 phase B, RULING 2 item (c): the cross-repo row with the REAL `mr-sitting` binary built
-//! from mr at the pin (mr 570bfd18342bd64d32b792e6c068db50466286aa, `Cargo.toml`'s
+//! from mr at the pin (mr 7fc61f6afa33afecb503817740a3eeb38b37571d, `Cargo.toml`'s
 //! `mr-codec` rev). Practice data (the signet test seeds of mr's SPEC_mr_sitting §9.6), no
 //! real funds. Row: `w2_cross_repo_mr_sitting` (ignored: it needs that binary).
 //!
@@ -230,7 +230,7 @@ impl Drop for Sitting {
 }
 
 #[test]
-#[ignore = "needs the real mr-sitting at mr 570bfd18 in MR_SITTING_BIN (see this file's header for the command)"]
+#[ignore = "needs the real mr-sitting at mr 7fc61f6a in MR_SITTING_BIN (see this file's header for the command)"]
 fn w2_cross_repo_mr_sitting() {
     use mr_codec::header::ChildLength;
     use mr_codec::history::search_above;

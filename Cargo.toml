@@ -40,12 +40,11 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
-# TEMP PIN: by git rev to mnemonic-refugium draft #210 (the I9 `closing-in-sha256` PR) head 570bfd18 (W1T: closing-in
-# `handback-sha256` and `card` lines, the hot hand-back line's child letter, I9's `closing-in-sha256`). Repin to the
-# merge SHA of #210 on mr master before this PR lands.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "570bfd18342bd64d32b792e6c068db50466286aa", default-features = false }
+# Pinned by git rev to mnemonic-refugium master 7fc61f6a (the merge of #210: W1T's closing-in `handback-sha256` and
+# `card` lines, the hot hand-back line's child letter, I9's `closing-in-sha256`). Not a TEMP PIN: it is on master.
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "7fc61f6afa33afecb503817740a3eeb38b37571d", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (570bfd18, #210 head): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (7fc61f6a, master): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop

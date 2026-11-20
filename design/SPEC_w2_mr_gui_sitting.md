@@ -502,7 +502,7 @@ held for this action (s1 M-1, architect rw144): a Mint before it sends the same 
 exchange completes once it is taken (§W2-12 "The exchange is complete").
 
 **Closing check (I8, I9; B44, AW 16, W1 §7, §8.7; grammar: W1T §T10.1, §T19.3 items 2 to 4 and 8, mr
-`design/SPEC_w1t_mr_sitting_tui.md` at 570bfd18).** When Mint gives a card (every plan, with or without a
+`design/SPEC_w1t_mr_sitting_tui.md` at 7fc61f6a).** When Mint gives a card (every plan, with or without a
 `hot` block), step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path, atomically (`<path>.tmp`,
 write, `fsync`, rename; the sitting polls), (§W2-6) with `mr_codec::sitting::closing`: `network`, that plan's
 `plan-id` and `plan-sha256`, `handback-sha256` (the SHA-256 of the hand-back's bytes as mr-gui read them for
