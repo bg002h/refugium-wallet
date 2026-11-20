@@ -54,8 +54,11 @@ pub trait AddressApi: Send + Sync {
 /// with no epoch receivable), or refused (mr's failure line).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FirstEpoch {
+    /// The epoch mr answered.
     Epoch(u64),
+    /// mr answered with no epoch receivable.
     None,
+    /// mr refused: its failure line.
     Refused(String),
 }
 

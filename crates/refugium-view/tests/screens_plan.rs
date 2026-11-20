@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod balance_support;
+#[allow(dead_code)]
 mod support;
 mod watch_support;
 
