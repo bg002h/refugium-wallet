@@ -82,11 +82,11 @@ item 6); it holds no key, no coin and no set id in clear (a hashed key), so it i
 
 ## Rulings and the spec
 
-One ruling is owed before step 4.1 (STOP-P1): when only a hidden variant (e, s > 0) of a cell holds an arrived coin, T-GR-67 names <W> ("<R>, <E>", the cell) and says "Open the wallet to move them forward", and T-GR-70 opens wallet (k, e), whose actions never move a variant's coins (parent SP-11): does such a coin raise the banner, and with what text? It is Brian's (C:agent-reports/architect-grid-plan-stops.md Q1); 4.1's RED may land, its GREEN waits for his answer and the spec fold that applies it. GR-25 is otherwise all ruled. Three reading points of this plan (not product points; the
+STOP-P1 is RULED (Brian 2026-11-19, option (a) of C:agent-reports/architect-grid-plan-stops.md Q1, recorded in C:briefs/author-grid-variant-banner.md at coordinator 56ecb7ecb): an arrived coin that only a hidden variant (e, s > 0) of a cell holds still raises the banner, with a variant body (T-GR-117 to T-GR-119) and no Open button, and in the mixed case T-GR-69's <COUNT> counts only the Main cells, the wallets the holder can open; the spec applies it in GR-12.2 and E-G12, and 4.1 carries its rows. GR-25 is otherwise all ruled. Three reading points of this plan (not product points; the
 report lists them): (1) UI spec errata E-G1 to E-G6, E-G9, E-G11 and E-G8 are applied with the build in the UI spec
 file as the screens plan applies its E1 to E12 (GR-20's heading: "applied with the build"; E-G8's "the UI spec file is
 frozen and is not edited here" is read as the spec's own file, not the build's); E-G7 edits the parent spec file; E-G10
-is already in GR-17.3. (2) `grid_one_refuge_no_order_controls` lands at 5.2 because it asserts the key's lines 6 and 7.
+is already in GR-17.3 and E-G12 in GR-12.2. (2) `grid_one_refuge_no_order_controls` lands at 5.2 because it asserts the key's lines 6 and 7.
 (3) The lock-kind regtest rows (6.1) assume a date in the past at creation and a height ahead, as the screens plan's R4.
 
 **Five filed spec minors, ruled** (architect, Claude Opus 5.5, 2026-11-19, C:agent-reports/architect-grid-plan-stops.md
@@ -339,7 +339,7 @@ FILTER 3.4 mr-gui grid_behaviour 5 grid_drag_esc_puts_back grid_move_announcemen
 
 ### Phase 4: the arrival banner
 
-**4.1: arrived coins and the dismissed set (model).** Uses 3.1's writer; errata none.
+**4.1: arrived coins and the dismissed set (model).** Uses 3.1's writer; errata none (E-G12 is already in this spec's GR-12.2; this step's rows check it).
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -347,9 +347,12 @@ FILTER 3.4 mr-gui grid_behaviour 5 grid_drag_esc_puts_back grid_move_announcemen
 | grid_banner_dismiss_until_new_coin | 4.1 | TRACE | set is empty | clearing the set on every read |
 | grid_no_d2_banner | 4.1 | TRACE | the RED stub returns a D-2 banner for a Refresh soon cell | a D-2 banner for the most urgent cell |
 | grid_calendar_cell_tags_by_kind | 4.1 | TRACE | tags or banner empty | confirmed calendar coin raising the banner; no Open tag |
-| grp_banner_texts_and_set | 4.1 | T-GR-67 with the newest arrived confirmed coin's height, T-GR-68 for any unconfirmed arrived coin, T-GR-69 with <COUNT> wallets (a cell's hidden variants are wallets, GR-2) and the first <W> in refuge then epoch order; the set is per Refugium in the settings file; a spent coin leaves the set at the next read that does not list it; with the settings write failing (as 3.1's row), Dismiss still hides the banner for the session and nothing is shown | texts empty | counting variant coins in another cell |
+| grid_banner_variant_only | 4.1 | TRACE | no banner | T-GR-67 or T-GR-68 and an Open target for a coin only a variant holds; T-GR-117 for an unconfirmed one |
+| grid_banner_variant_only_several | 4.1 | TRACE | no banner | one variant body naming one cell for coins in two |
+| grid_banner_mixed_counts_main | 4.1 | TRACE | no banner | <COUNT> counting a variant-only cell; <W> or the Open target naming a variant-only cell; <AMOUNT> leaving out a variant's coins |
+| grp_banner_texts_and_set | 4.1 | T-GR-67 with the newest arrived confirmed coin's height, T-GR-68 for any unconfirmed arrived coin, T-GR-69 with <COUNT> the Main cells (a cell whose wallet (k, e) holds an arrived coin; its hidden variants' coins count with it, GR-12.2) and <W> the first Main cell in refuge then epoch order; with no Main cell, T-GR-117 (all confirmed) or T-GR-118 (any unconfirmed) for one variant-only cell and T-GR-119 with <COUNT> the variant-only cells for two or more, <W> the first variant-only cell, and no Open target; <AMOUNT> every arrived coin not in the set, hidden variants included; the set is per Refugium in the settings file; a spent coin leaves the set at the next read that does not list it; with the settings write failing (as 3.1's row), Dismiss still hides the banner for the session and nothing is shown | texts empty | counting variant coins in another cell; an Open target with no Main cell |
 
-FILTER 4.1 refugium-view grid 5 grid_banner_arrived_coin grid_banner_dismiss_until_new_coin grid_no_d2_banner grid_calendar_cell_tags_by_kind grp_banner_texts_and_set
+FILTER 4.1 refugium-view grid 8 grid_banner_arrived_coin grid_banner_dismiss_until_new_coin grid_no_d2_banner grid_calendar_cell_tags_by_kind grid_banner_variant_only grid_banner_variant_only_several grid_banner_mixed_counts_main grp_banner_texts_and_set
 
 Row `grid_no_d2_banner` asserts an absence, so its RED is not a failing assertion: the RED commit makes the stub banner
 function return a banner for any Refresh soon cell, so the row fails; the GREEN removes that.
@@ -359,7 +362,7 @@ function return a banner for any Refresh soon cell, so the row fails; the GREEN 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
 | grid_banner_open_button (gui) | 4.2 | TRACE | no banner | opening the wrong wallet |
-| grp_banner_on_screen (gui) | 4.2 | the amber notice above the grid panel, below the read line, full width, heading T-GR-66, body by case, buttons T-GR-70 and T-GR-71 always enabled; one selectable block; Dismiss hides it and persists | no banner | showing it with no arrived coin |
+| grp_banner_on_screen (gui) | 4.2 | the amber notice above the grid panel, below the read line, full width, heading T-GR-66, body by case, buttons T-GR-70 (drawn only with a Main cell, GR-12.2) and T-GR-71 always enabled, a variant-only banner drawing T-GR-71 alone; one selectable block; Dismiss hides it and persists | no banner | showing it with no arrived coin |
 
 FILTER 4.2 mr-gui grid_behaviour 2 grid_banner_open_button grp_banner_on_screen
 
@@ -438,6 +441,7 @@ FILTER 6.2 mr-gui grid_behaviour 1 grp_walk_through_the_grid
 | E-G9 | 1.1 | §7 under the tags table: first sentence only (E-G11) |
 | E-G10 | none | already in this spec's GR-17.3; checked by 1.7's row |
 | E-G11 | 1.1 | withdraws E-G9's second sentence: the wording written at 1.1 |
+| E-G12 | none | already in this spec's GR-12.2; checked by 4.1's rows |
 
 ## FOLLOWUPS: each owed-to-build line and the commit that closes it
 

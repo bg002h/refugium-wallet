@@ -14,12 +14,12 @@ Checks:
     CHANGE name is a fn in its crate's test file at the current tree (SEAM names exist only after the screens
     build: counted in built mode);
  2. the coverage TSV: each quote occurs in the spec on its recorded line; each tag is a spec row, a plan row,
-    GATE:<known> or NOT:<owner>; every spec row is used; every T-GR id, every erratum E-G1..E-G11 and every GR-23
+    GATE:<known> or NOT:<owner>; every spec row is used; every T-GR id, every erratum E-G1..E-G12 and every GR-23
     row has a line; EVERY SENTENCE of GR-2..GR-18, GR-20, GR-22, GR-23 (scripts/plan-grid-units.py) has a line whose
     quote is its first words on its line;
  3. FOLLOWUPS: every entry the file marks `Owning phase: grid build` or `the grid build brief` is named in the plan
     (except the coordinator's own); the six owed names are named whether or not the file has them;
- 4. the plan has no code fence; its errata table lists E-G1..E-G11.
+ 4. the plan has no code fence; its errata table lists E-G1..E-G12.
 Does not check: whether a row's expectation is what the spec means; that a sentence's assigned row is the right one.
 """
 import glob, importlib.util, os, re, sys
@@ -205,11 +205,11 @@ if unused:
 nt = [t for t in text_ids if t not in covered_ids]
 if nt:
     fail("text ids with no coverage line: " + ", ".join(nt[:12]) + (" ..." if len(nt) > 12 else ""))
-for i in range(1, 12):
+for i in range(1, 13):
     if not any(re.match(r"^\*\*E-G%d\*\*" % i, q) for q in quotes):
         fail("no coverage line for erratum E-G%d" % i)
 if not [f for f in fails if f.startswith(("coverage", "spec sentence", "spec rows no", "text ids", "no coverage", "..."))]:
-    ok("coverage: %d lines, %d sentences each listed, every spec row used, %d text ids, E-G1..E-G11" % (nlines, len(sents), len(text_ids)))
+    ok("coverage: %d lines, %d sentences each listed, every spec row used, %d text ids, E-G1..E-G12" % (nlines, len(sents), len(text_ids)))
 
 # ---- 3. FOLLOWUPS
 names = []
@@ -232,11 +232,11 @@ if "```" in plan:
     fail("the plan holds a code fence")
 else:
     ok("no code fence")
-for i in range(1, 12):
+for i in range(1, 13):
     if not re.search(r"^\| E-G%d \|" % i, plan, re.M):
         fail("errata table lacks E-G%d" % i)
 if not [f for f in fails if "errata table" in f]:
-    ok("errata E-G1..E-G11 listed")
+    ok("errata E-G1..E-G12 listed")
 
 print("RESULT", "FAIL (%d)" % len(fails) if fails else "ok")
 sys.exit(1 if fails else 0)

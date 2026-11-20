@@ -109,7 +109,7 @@ R = {
  "GR-11.b8": "grp_banner_on_screen",
  # GR-12
  "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind",
- "GR-12.2": "grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button",
+ "GR-12.2": "grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main",
  "GR-12.3": "grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set",
  "GR-12.4": "grid_no_d2_banner",
  # GR-13
@@ -143,6 +143,7 @@ R = {
  "GR-22.b2": "GATE:changed-tests",
 }
 R["GR-20.E-G10"] = "GATE:errata, grid_variant_marks_geometry"
+R["GR-20.E-G12"] = "GATE:errata, grid_banner_variant_only, grid_banner_mixed_counts_main"
 T = {  # GR-18 text id -> rows (the verbatim row is appended)
  "01": "grp_panel_replaces_stub", "02": "grp_axis_and_heading_texts", "03": "grp_earlier_button_on_screen, grid_window_starts_at_oldest_funded_epoch",
  "27": "grid_window_starts_at_oldest_funded_epoch", "04": "grid_no_funded_cell_subtitle", "05": "grp_earlier_button_on_screen",
@@ -171,6 +172,7 @@ T = {  # GR-18 text id -> rows (the verbatim row is appended)
  "105": "grid_wait_cell_calendar_line", "106": "grid_wait_cell_calendar_line, grid_cell_both_dates", "107": "grid_wait_cell_calendar_line",
  "109": "grid_due_hover_by_target", "110": "grid_seconds_wait_cell_has_no_state", "111": "grid_no_opening_cell", "112": "grid_no_opening_cell",
  "113": "grid_wait_cell_floor", "114": "grid_wait_cell_floor", "115": "grid_wait_cell_floor", "116": "grid_wait_cell_floor, grp_regtest_wait_cell_floor",
+ "117": "grid_banner_variant_only", "118": "grid_banner_variant_only", "119": "grid_banner_variant_only_several",
 }
 
 

@@ -1,567 +1,585 @@
 # Coverage map of the grid build plan: spec line, section, quote (the sentence's first words, verbatim, whitespace-normalised), rows.
 # Row tags: a spec TRACE row (grid_...), a plan row (grp_...), GATE:<errata|changed-tests|followups>, NOT:<owner>. Made by scripts/plan-grid-cov-gen.py.
 # Tab-separated: line, section, quote, rows. The gate checks every sentence of GR-2..GR-18, GR-20, GR-22, GR-23 starts a quote.
-72	GR-2	**Cell (k, e)**: refuge k's place for epoch e.	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
-72	GR-2	Its **wallets** are mr members (e, s) of shape k for every	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
-72	GR-2	(SP-2), s above 0 are its hidden variants.	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
-72	GR-2	Its **amount** is the sum of all its wallets' counted outputs (confirmed	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
-72	GR-2	It is **empty** when that amount is 0, else **funded**.	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
-73	GR-2	**A coin's opening height**: for a confirmed counted output of a wait	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	A coin with both has the smaller (separate paths: the earlier opens	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	**A coin's opening** (Brian 2026-11-19: "Apply to earliest opening utxo in the	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	Heights are compared with heights and dates with dates, never a height	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	Each read recomputes it (a refreshed coin counts from its new confirmation).	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	An epoch date or a time-lock epoch date is read from **date	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	**Unordered locks** (architect lock-kind sweep truth QT (a)): a part with a	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-73	GR-2	A member whose relative locks count seconds gives its coins no wait	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
-74	GR-2	**The cell's first opening F(k, e)**: the smallest opening height over every	grp_first_coins_left_soon_due, grid_variant_coins_lead_the_cell
-74	GR-2	The **first coins** are the coins with that height.	grp_first_coins_left_soon_due, grid_variant_coins_lead_the_cell
-74	GR-2	An empty cell has none.	grp_first_coins_left_soon_due, grid_variant_coins_lead_the_cell
-75	GR-2	**Left L(k, e)**: F - blocks, the blocks from the read's tip	grp_first_coins_left_soon_due
-75	GR-2	**Due**: L at most 0.	grp_first_coins_left_soon_due
-75	GR-2	**Soon**: 0 < L < S, with S = `Lead::from_days(180).blocks` = 25,920,	grp_first_coins_left_soon_due
-75	GR-2	The wait counts, the GUI's height arithmetic here is a subtraction of	grp_first_coins_left_soon_due
-76	GR-2	**A cell's opening path**: **date** when F comes from an epoch date,	grp_first_coins_left_soon_due, grid_ring_follows_date_path
-77	GR-2	**A time-lock epoch date** (STOP-G14): a wallet that is not a wait	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
-77	GR-2	`<DATE>` is that date as mr printed it, never converted for the	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
-77	GR-2	A part whose date mr prints as "after the year 9999" is	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
-77	GR-2	A wallet with a `from height` part has the epoch date H	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
-78	GR-2	**A refuge's epoch axis** (STOP-G14): a refuge's epoch axis is a **time	grp_time_lock_and_no_lock_detection, grid_no_opening_cell
-78	GR-2	A label is never the two words alone, and one part ending	grp_time_lock_and_no_lock_detection, grid_no_opening_cell
-78	GR-2	The refuge-level verdict reads wallet (k, 0) alone.	grp_time_lock_and_no_lock_detection, grid_no_opening_cell
-79	GR-2	**A calendar cell** (STOP-G14): the cell (k, e) whose wallet (k, e)	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
-79	GR-2	It has an opening, its date `<DATE>`, but no opening height.	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
-79	GR-2	Its **placement height** Hp is the height the date maps to at	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
-79	GR-2	The division is plain, with no rounding.	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
-79	GR-2	Hp is a position only: it places the cell's x (GR-3.3, GR-5.1)	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
-80	GR-2	**Window**: the part of the time line the grid draws (GR-3).	grid_window_starts_at_oldest_funded_epoch
-81	GR-2	**The refuge order**: the order of the grid's rows (GR-9).	grid_sorts_and_ties
-85	GR-3	**Where.** With a read with amounts, SP-6's grid panel (`surface-200`, radius `radius-3xl`,	grp_panel_replaces_stub
-85	GR-3	The key sits below the panel (GR-13).	grp_panel_replaces_stub
-85	GR-3	Without a read with amounts none of this is drawn (SP-6: "Nothing	grp_panel_replaces_stub
-86	GR-3	**Heading row.** Left: T-GR-01 (Cinzel, the app's 19 px section title, R17	grp_axis_and_heading_texts, grid_no_funded_cell_subtitle, grp_panel_replaces_stub, grp_earlier_button_on_screen
-86	GR-3	Right: T-GR-02 (15 px, `ink-caption`), then the button T-GR-03 (T-GR-27 when the	grp_axis_and_heading_texts, grid_no_funded_cell_subtitle, grp_panel_replaces_stub, grp_earlier_button_on_screen
-86	GR-3	With no funded cell at all, T-GR-02 reads T-GR-04.	grp_axis_and_heading_texts, grid_no_funded_cell_subtitle, grp_panel_replaces_stub, grp_earlier_button_on_screen
-87	GR-3	**Window start.** The window's left edge sits 0.875 of a cell pitch	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	For a date cell F is its epoch date (GR-2), so date	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	A funded calendar cell counts at its placement height Hp (GR-2) where	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	(plane walk Q4 RULED; SynthGrid r3 geometry: the window "-0.875 to 5.57	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	A cell whose epoch date lies left of the window edge is	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	T-GR-03 moves the left edge to Origin's date of the refuge with	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	The choice is not remembered (each dashboard opening starts at the ruled	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-87	GR-3	When the tip lies left of the window's left edge, the today	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
-88	GR-3	**The time line (STOP-G1 ruled (a); STOP-G11 ruled).** x grows with block	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	**The Refugium's scale** (one scale for the whole grid, shared by every	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	(<DELTA>'s pair, GR-18) over the refuges that have a delta greater than	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	So x(h) = left edge + (h - left edge's height) x	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	A yearly refuge has P = 52,560 blocks, 131 px per year	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	P is not clamped: mr refuses a delta below 16,384 blocks unless	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	Cells of a refuge with a longer delta than P sit further	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	A **tick** stands every 52,560 blocks after the tip, so ticks are	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	Labels thin to fit: the n-th tick is labelled only when n	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	The **past zone** is a band of `surface-100` from the left edge	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	The **today line** is 2 px `ice-300` at the tip's x, the	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-88	GR-3	The tick labels "+1 yr", "+2 yr", "+5 yr" are graphics, not	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-89	GR-3	Worked examples (the track is 644 px at 960 px: 884 px	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
-90	GR-3	**Yearly refuges only** (P = 52,560): 131 px per 52,560 blocks, tau	grid_scale_per_shortest_delta
-91	GR-3	**One 7-year refuge** (P = 367,920) at 960 px: 131 px per	grid_scale_per_shortest_delta, grid_tick_labels_thin
-92	GR-3	**A 1-year and a 7-year refuge** (P = 52,560, the 1-year refuge's):	grid_scale_per_shortest_delta
-93	GR-3	**Axis row** (70 px).	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
-93	GR-3	Left, over the label column: T-GR-06 (eyebrow: 12 px, 0.18em, `ink-caption`, R18)	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
-93	GR-3	Over the track: at the today line (when it is drawn, item	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
-93	GR-3	T-GR-07 with T-GR-08 under it; then a tick every 52,560 blocks after	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
-93	GR-3	At the right end, above the last column: the total chip T-GR-10	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
-94	GR-3	**Track width and extent (STOP-G3 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L52).** The track starts at	grid_rows_draw_to_one_epoch_past, grp_cell_placement_and_leaders
-94	GR-3	Each refuge draws every epoch from the window's left edge to X	grid_rows_draw_to_one_epoch_past, grp_cell_placement_and_leaders
-94	GR-3	A refuge with no epoch axis draws its one cell (Origin).	grid_rows_draw_to_one_epoch_past, grp_cell_placement_and_leaders
-95	GR-3	**The right-edge marker** (STOP-G3 ruled (a), Q-37).	grid_more_marker_looks
-95	GR-3	A row with at least one **hidden cell** (a drawn cell whose	grid_more_marker_looks
-95	GR-3	Its look is one of four, taken from the row's most urgent	grid_more_marker_looks
-95	GR-3	A funded hidden cell with no tag (d(k) refused, a wait counted	grid_more_marker_looks
-95	GR-3	The look follows every scroll and every read.	grid_more_marker_looks
-95	GR-3	Its accessible name is T-GR-90 (not funded), T-GR-91 (funded), T-GR-92 (funded, deadline	grid_more_marker_looks
-95	GR-3	Click, Space or Enter scrolls the track so that the most urgent	grid_more_marker_looks
-95	GR-3	(GR-10.3).	grid_more_marker_looks
-96	GR-3	**Sizes and type.** Body 15 px, captions 12 px or more, the	grp_panel_replaces_stub, grp_cell_faces
-96	GR-3	**Names in this spec map to theme.slint** (R1): surface-100 = panel-deep #081121;	grp_panel_replaces_stub, grp_cell_faces
-96	GR-3	Radii (R23): radius-md 10, radius-lg 12, radius-xl 14, radius-3xl 18, radius-pill 999.	grp_panel_replaces_stub, grp_cell_faces
-96	GR-3	Spacing (R22: board gaps, no tokens): space-1 = 4 px, space-6 =	grp_panel_replaces_stub, grp_cell_faces
-96	GR-3	Focus ring: R25 (2 px `ice` at 2 px offset, the inner	grp_panel_replaces_stub, grp_cell_faces
-100	GR-4	**Row.** Each row is 222 px tall (or its tallest cell plus	grp_label_card
-101	GR-4	**The row rail.** A 2 px line in `caption` (#8FA8C8, theme.slint `caption`,	grid_rail_is_label_top_edge
-101	GR-4	It is the card's top edge: the card has no other top	grid_rail_is_label_top_edge
-101	GR-4	(RC-Q0, board B: "the card's top edge is the rail").	grid_rail_is_label_top_edge
-101	GR-4	The row's rail marks and leaders sit on it (GR-5).	grid_rail_is_label_top_edge
-102	GR-4	**The label card** (224 x 203 px, `surface-300` fill, left, right and	grp_label_card, grid_rule_line_texts, grid_refused_row, grid_no_opening_cell
-102	GR-4	Left: the handle strip (GR-9).	grp_label_card, grid_rule_line_texts, grid_refused_row, grid_no_opening_cell
-102	GR-4	Right, padding 0 8px 0 12px, centred vertically, top to bottom:	grp_label_card, grid_rule_line_texts, grid_refused_row, grid_no_opening_cell
-103	GR-4	the refuge glyph (calendar for a date refuge, stopwatch for a wait	grp_label_card
-104	GR-4	the rule line (14 px, `ink-caption`): a date refuge with an epoch	grp_label_card
-105	GR-4	the row total <ROW TOTAL>: the sum of the row's cell amounts	grp_label_card
-106	GR-4	The card is not a selectable block: it is the drag handle,	grp_label_card, grp_a11y_names, grp_drag_ghost_and_drop_line
-106	GR-4	Its accessible name is T-GR-14; its role is `groupbox`, holding the arrows	grp_label_card, grp_a11y_names, grp_drag_ghost_and_drop_line
-110	GR-5	**Place.** Each drawn cell is a button 124 x 190 px (taller	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
-110	GR-5	Its **ideal x** (by the Refugium's scale, GR-3.4) is its epoch date's	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
-110	GR-5	A funded cell with no F that is not a calendar cell	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
-110	GR-5	A cell with no opening takes the previous drawn cell's ideal x	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
-110	GR-5	Cells are placed in epoch order, each at the larger of its	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
-110	GR-5	A **leader** (1 px `line-strong`) joins the cell's top centre to its	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
-111	GR-5	**Faces** (top to bottom, `space-1` gaps, padding 8 px 6 px; Instrument	grp_cell_faces
-112	GR-5	**instrument** (48 x 48): a date cell (the cell of a date	grp_cell_faces
-112	GR-5	The numeral is the built `epoch_numeral(e)` in Cinzel 700 12 px `ink`;	grp_cell_faces
-113	GR-5	**reading line** (12 px Plex Mono, `ink-caption`, wraps to as many lines	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A calendar cell (GR-2) shows T-GR-100 in place of the date forms	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A date cell's **reading height** D is F when it is funded,	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A cell with no opening (GR-5.4) shows T-GR-26.	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A wait cell: T-GR-17 (soon or later: mr's block wait with its	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A wait wallet whose label's date parts (GR-2) hold a `from <YYYY-MM-DD>`	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A wallet whose date parts hold both a `from height` and a	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	A wait wallet with a **calendar floor** (GR-2) adds, while its date	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-113	GR-5	The row takes its tallest cell's height (item 1);	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
-114	GR-5	**bar well** (58 px, bottom border 1 px `line-strong`): the bar's height	grp_cell_faces
-114	GR-5	Funded bar: a gradient `ice-100` to `ice-500` (R8; enforced by `r8_funded_bar_runs_frost_to_ice_deep`); Open	grp_cell_faces
-115	GR-5	**amount**: the built `sbtc` form (SP-2 "Amounts", design/SPEC_screens_plan.md@38ad064:L78), the value in 14	grp_cell_faces, grp_amount_fit
-115	GR-5	The value never breaks, and the unit wraps to a second line	grp_cell_faces, grp_amount_fit
-115	GR-5	When any variant wallet of the cell holds coins, the cell also	grp_cell_faces, grp_amount_fit
-116	GR-5	**tag** (GR-5.4).	grp_tag_table, grp_cell_faces
-117	GR-5	**Look by state.** Rest: `surface-300` fill, 1 px `control-edge` border (DR Q3).	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
-117	GR-5	Pointer on it: `surface-active` (the hover shade only, DR "Hover", design/DESIGN_RULES_mr_gui.md@3617b94:L156).	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
-117	GR-5	Keyboard focus: the 2 px `line-focus` ring 2 px outside (DR "Focus",	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
-117	GR-5	The cell whose hover card is open (pointer or focus): `surface-selected` fill,	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
-117	GR-5	A click, Enter or Space opens wallet (k, e), empty or funded	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
-117	GR-5	The grid has no move, refresh or bulk button (plane walk P12;	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
-118	GR-5	**Tags** (each a pill, 12 px weight 600 Plex Sans, 0.06em, `radius-pill`,	grp_tag_table, grid_cell_tags_by_first_coins
-118	GR-5	The tag follows the first coins (backlog 2 Q1; AGREED (i): with	grp_tag_table, grid_cell_tags_by_first_coins
-119	GR-5	T-GR-21 **Empty**: the cell is empty.	grp_tag_table
-119	GR-5	Outline 1 px `line-muted`, text `caption`.	grp_tag_table
-120	GR-5	T-GR-22 **Open to heir**: funded, and either epoch e is open (SP-2	grp_tag_table
-120	GR-5	Solid `amber-500` fill, `on-amber` text, warning icon (11-17 Q2).	grp_tag_table
-121	GR-5	**One pill** (Brian 2026-11-19, drop the second pill, Q-53, Q-54, E-G11): a	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
-121	GR-5	The move or the refresh that an Open to heir cell calls	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
-121	GR-5	**Move forward has a target** (STOP-R3-A, Brian 2026-11-19: "nudged to move to	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
-121	GR-5	An Open to heir cell's hover card then names the move (T-GR-109);	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
-122	GR-5	T-GR-23 **Move soon**: funded, not Open to heir, the opening path is	grp_tag_table
-122	GR-5	Outline 1 px `amber-500`, `amber-500` text, arrow icon.	grp_tag_table
-123	GR-5	T-GR-24 **Refresh soon**: funded, not Open to heir, the opening path is	grp_tag_table
-123	GR-5	Outline 1 px `amber-500`, `amber-500` text, clock icon.	grp_tag_table
-124	GR-5	T-GR-25 **Funded**: funded and none of the above.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-124	GR-5	`ice-200` fill, `on-ice` text, check icon.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-125	GR-5	With d(k) refused (SP-2 "Kinds when d(k) is refused") a cell shows	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-125	GR-5	With d(k) none, kinds follow SP-2 "Kinds when d(k) is none".	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-126	GR-5	A **calendar cell** (GR-2) has an opening, its date, but no opening	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-126	GR-5	It shows the tag the list above gives, whatever its lock format	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-126	GR-5	Its bar takes that tag's look (item 2).	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-126	GR-5	It draws no rail mark, no ring arc and no leader (each	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-127	GR-5	A cell has **no opening** when it is not a calendar cell,	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-127	GR-5	Such a cell shows no tag, no rail mark, no ring arc	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-128	GR-5	**Rail marks** (on the row rail, at F's x; a funded cell	grp_rail_marks, grid_empty_cell_ideal_x
-128	GR-5	An empty wait cell with no d(k) has no mark.	grp_rail_marks, grid_empty_cell_ideal_x
-132	GR-6	On every wait cell, in the stopwatch at the top of the	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
-132	GR-6	Bezel: circle r 18.7 px, `surface-100` fill, 1.2 px `line-strong`; crown above.	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
-132	GR-6	Track: circle r 14.28 px, 4 px `line`.	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
-132	GR-6	Arc: 4 px, round caps, starting at 12 o'clock and running clockwise	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
-132	GR-6	Full when the wait starts; no arc once due.	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
-132	GR-6	Read it as a clock face: the filled arc runs from 12:00	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
-133	GR-6	Colour: `amber-500` while the cell is soon (GR-2: 0 < L <	grp_ring_cases, grid_ring_follows_date_path
-134	GR-6	A wait cell with only unconfirmed coins draws the full arc (its	grp_ring_cases, grid_empty_cell_ideal_x
-135	GR-6	An empty wait cell draws the bezel and track and no arc.	grp_ring_cases, grid_ring_follows_date_path
-135	GR-6	A wait cell whose first coins come from an epoch date (date	grp_ring_cases, grid_ring_follows_date_path
-136	GR-6	The ring is decorative inside the cell's button (no own accessible name):	grp_cell_faces
-140	GR-7	The parent decides these texts (design/SPEC_screens_plan.md@38ad064:L107): a wait wallet with an epoch	grid_cell_short_reading_lines, grid_rule_line_texts, grp_key_lines
-140	GR-7	This spec places them: T-DB-04 is the cell's second reading line (GR-5.2);	grid_cell_short_reading_lines, grid_rule_line_texts, grp_key_lines
-140	GR-7	In the cell T-DB-04 appears as its short form T-GR-95 (E-G7; STOP-G2	grid_cell_short_reading_lines, grid_rule_line_texts, grp_key_lines
-144	GR-8	**When.** A cell's card opens while the pointer is on the cell	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
-144	GR-8	It stays open while the pointer is on the cell or on	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
-144	GR-8	It opens and closes at once, with no animation (GR-15).	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
-144	GR-8	At most one card shows.	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
-144	GR-8	When the pointer and the focus are on different cells, the card	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
-144	GR-8	Only the cell whose card shows takes the selected look.	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
-145	GR-8	**Look and place** (synthesis Q7; V2-Q2): a 320 px wide bubble, `surface-300`	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
-145	GR-8	It opens below the cell, its point on its top edge; in	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
-145	GR-8	It keeps inside the panel horizontally (it shifts left or right; the	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
-145	GR-8	It covers cells; it is a tooltip (role `tooltip`), not focusable.	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
-146	GR-8	**Definitions on the grid** (backlog 6 Q5, Q7, Q12; HoverDefsRuledV2): the first	NOT:the definitions build (with the glossary pass and Settings; GR-26)
-146	GR-8	Not built with this spec: the ruling puts the glossary holder-sentence pass	NOT:the definitions build (with the glossary pass and Settings; GR-26)
-146	GR-8	The definitions build adds it with these texts; no cell, tag, button	NOT:the definitions build (with the glossary pass and Settings; GR-26)
-147	GR-8	**Contents**, top to bottom (each a line of its own): 1.	grid_hover_card_texts
-148	GR-8	T-GR-30 (heading, bold): the gloss <GLOSS e> (11-17 Q5). 2.	grid_hover_card_texts
-149	GR-8	T-GR-31, with T-GR-32 appended when the cell has unconfirmed coins. 3.	grid_hover_card_texts
-150	GR-8	By state:	grid_hover_card_texts
-151	GR-8	A calendar cell (GR-5.4), in place of every other state line below,	grid_calendar_cell_tags_by_kind, grid_calendar_cell_reading_line
-151	GR-8	With no tag (d(k) refused): T-GR-101 when funded, T-GR-102 when empty.	grid_calendar_cell_tags_by_kind, grid_calendar_cell_reading_line
-152	GR-8	A cell with no opening (GR-5.4): its GR-5.4 state line (T-GR-112, T-GR-110	grid_no_opening_cell, grid_seconds_wait_cell_has_no_state
-153	GR-8	Empty date cell: T-GR-33.	grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_hover_card_texts
-153	GR-8	Empty wait cell: T-GR-34, with T-GR-35 appended when its wallet has an	grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_hover_card_texts
-154	GR-8	Funded, date path, not Open to heir: the parent's T-WS-09 (design/SPEC_screens_plan.md@38ad064:L225); Move	grid_hover_card_texts
-155	GR-8	Funded, wait path, not Open to heir: the parent's T-WS-07 (design/SPEC_screens_plan.md@38ad064:L223) with	grid_cell_short_reading_lines, grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_hover_card_texts
-156	GR-8	Only unconfirmed wait coins: T-GR-38.	grid_hover_card_texts
-157	GR-8	Open to heir, epoch e open: T-GR-39 then T-GR-40 (the stays-open sentence,	grid_hover_card_texts, grid_cell_tags_by_first_coins
-158	GR-8	Open to heir, wait coins due: T-GR-39 then T-GR-109 when Move forward	grid_due_hover_by_target
-159	GR-8	d(k) refused: T-GR-42. 4.	grid_refused_row, grid_variant_coins_lead_the_cell
-160	GR-8	Variant share (only when a variant wallet holds coins; AGREED (iii); VARIANT	grid_variant_coins_lead_the_cell, grid_hover_card_texts
-160	GR-8	The code that draws T-GR-98 carries the variant-boards comment (GR-17.4). 5.	grid_variant_coins_lead_the_cell, grid_hover_card_texts
-161	GR-8	T-GR-45.	grid_variant_coins_lead_the_cell, grid_hover_card_texts
-165	GR-9	**Orders** (synthesis Q6; r2 Q1; r3 Q3, Q5): T-GR-46 Creation order (shape	grid_sorts_and_ties, grid_sort_calendar_refuge_by_placement
-165	GR-9	The computed orders are recomputed at every read.	grid_sorts_and_ties, grid_sort_calendar_refuge_by_placement
-166	GR-9	**The order button** (r3 Q1): in the axis row under T-GR-06, 224	grp_order_button_and_menu_look
-166	GR-9	Its accessible name is T-GR-50; role `button`.	grp_order_button_and_menu_look
-166	GR-9	Click, Space or Enter opens the menu below it.	grp_order_button_and_menu_look
-167	GR-9	**The menu** (r3 Q1, Q3, Q7): heading T-GR-51 (12 px eyebrow, not	grid_order_menu_items, grp_order_button_and_menu_look
-167	GR-9	Each item 44 px, 15 px `ink`, an 18 px check column	grid_order_menu_items, grp_order_button_and_menu_look
-167	GR-9	Choosing an item makes it the active order at once (rows reorder	grid_order_menu_items, grp_order_button_and_menu_look
-167	GR-9	A right-click anywhere in the first column, from T-GR-06's cell to the	grid_order_menu_items, grp_order_button_and_menu_look
-167	GR-9	A right-click on a cell does nothing.	grid_order_menu_items, grp_order_button_and_menu_look
-167	GR-9	Esc closes it, focus returning to where it was; a click outside	grid_order_menu_items, grp_order_button_and_menu_look
-168	GR-9	**The handle strip** (r3 Q2): 44 px wide down the label card's	grp_handle_strip_and_disabled
-168	GR-9	Top to bottom: Move up (44 x 44, chevron, `ice-200`), the grip	grp_handle_strip_and_disabled
-168	GR-9	Accessible names T-GR-52 and T-GR-53.	grp_handle_strip_and_disabled
-168	GR-9	Move up on the top row and Move down on the bottom	grp_handle_strip_and_disabled
-169	GR-9	**Arrows.** Space, Enter or a click on Move up or Move down	grid_arrows_focus_and_ends
-169	GR-9	Focus stays on the same arrow of the moved row; when that	grid_arrows_focus_and_ends
-170	GR-9	**Drag** (r3 report §2; RC-Q0 drag style).	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
-170	GR-9	A press anywhere on the label card (cursor `grab`) and a move	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
-170	GR-9	While held: the source card and its rail turn to a 1	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
-170	GR-9	On release over the grid the rows take the new order at	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
-170	GR-9	Esc while held, or a release outside the grid panel, puts the	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
-171	GR-9	**A move while Creation order, Soonest to open or Largest balance is	grid_move_switches_to_your_order, grp_drag_ghost_and_drop_line
-172	GR-9	**Remembered** (r3 Q6; STOP-G4 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L53): the active order and Your	grid_order_remembered_hashed, grid_new_refuge_joins_end, grp_settings_file_robustness
-172	GR-9	A refuge index that Your order does not list joins its end	grid_order_remembered_hashed, grid_new_refuge_joins_end, grp_settings_file_robustness
-173	GR-9	**One refuge** (K = 1; STOP-G9 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L59): the order button,	grid_one_refuge_no_order_controls
-173	GR-9	With K = 1 no right-click or key opens the order menu,	grid_one_refuge_no_order_controls
-177	GR-10	**Tab order** in the panel, after the parent's header controls and the	grid_tab_order
-177	GR-10	The key has no Tab stops.	grid_tab_order
-177	GR-10	Shift+Tab goes back through the same list.	grid_tab_order
-178	GR-10	**Keys.** On a cell: Enter or Space opens wallet (k, e); Esc	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	On an arrow: Space or Enter moves the row (GR-9.5).	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	Shift+F10 or the Menu key while focus is on the order button,	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	In the menu (STOP-G6 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L55): focus starts on the checked	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	The heading T-GR-51 is not an item and takes no focus.	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	**Keys on a focused cell** (STOP-G13 ruled, C:status/screens-designer-qs.md@12908cad5:L67; overrides walk-1118 Q4, Q-32,	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	Up moves focus to the refuge row above and Down to the	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	The target cell scrolls into view (item 3) and its hover card	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	Outside the order menu, Up and Down do nothing anywhere else on	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-178	GR-10	The paging keys page the dashboard page as UI §5.5 says, never	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
-179	GR-10	**Scroll into view.** Focus on a cell (by Tab, Shift+Tab, Left, Right,	grid_crumb_row_focus, grid_sticky_column_scrolls_sideways, grid_left_right_move_focus_in_row
-179	GR-10	Focus after the crumb part "<R>" (parent SP-5, design/SPEC_screens_plan.md@38ad064:L99) lands on refuge	grid_crumb_row_focus, grid_sticky_column_scrolls_sideways, grid_left_right_move_focus_in_row
-180	GR-10	**Keyboard is instant**: nothing a key does animates (GR-15).	grid_keyboard_changes_instant
-181	GR-10	**After a choice in the menu** focus returns to the element that	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
-181	GR-10	After a read (Recheck balance) the focused element keeps focus when it	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
-181	GR-10	A read that ends while a row is held cancels the drag	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
-181	GR-10	A read that ends without amounts while focus is in the grid	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
-182	GR-10	**Opening the grid** (STOP-G10 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L60).	grid_esc_from_wallet_focuses_its_cell
-182	GR-10	Back from a wallet screen, by Esc or by the crumb part	grid_esc_from_wallet_focuses_its_cell
-182	GR-10	Any other opening of the dashboard: the page takes focus silently (W3a	grid_esc_from_wallet_focuses_its_cell
-186	GR-11	The panel heading is a heading; T-GR-02 is text.	grp_panel_replaces_stub
-187	GR-11	Each cell's accessible name is T-GR-56 (its description is its hover card's	grp_a11y_names, grid_cell_tags_by_first_coins
-187	GR-11	The epoch's spoken name is the built `epoch_a11y(e)` ("Origin epoch", "Epoch 3":	grp_a11y_names, grid_cell_tags_by_first_coins
-188	GR-11	Rail marks, leaders, the past zone, the today line, bars, the ring,	grp_cell_faces, grid_variant_marks_geometry
-189	GR-11	The label card: T-GR-14 (GR-4.4).	grp_label_card, grp_a11y_names, grp_handle_strip_and_disabled
-189	GR-11	The arrows: T-GR-52, T-GR-53; disabled ones carry T-GR-54 or T-GR-55 as their	grp_label_card, grp_a11y_names, grp_handle_strip_and_disabled
-190	GR-11	**After a move** (r3 Q9): the moved row's focused arrow takes T-GR-57	grid_move_announcement
-190	GR-11	A drop moves keyboard focus to the moved row's Move up arrow	grid_move_announcement
-191	GR-11	The right-edge marker (GR-3.7) is a button; its accessible name is T-GR-90,	grid_more_marker_looks, grp_a11y_names
-192	GR-11	After an order is chosen from the menu, the order button's description	grp_order_button_and_menu_look
-193	GR-11	The banner (GR-12) is one selectable block with its heading; its buttons	grp_banner_on_screen
-197	GR-12	**Shows** (plane walk P10 (a); 11-17 Q6 "stays separate"; GRID WALK Q8	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind
-197	GR-12	A calendar cell (GR-2) has no H: its arrived coin is an	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind
-197	GR-12	It sits above the grid panel, below the read line, full width	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind
-198	GR-12	**Look**: the amber notice (DR "Feedback: warning": `amber-surface` fill, 1 px `amber-line`	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button
-198	GR-12	Heading T-GR-66.	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button
-198	GR-12	Body: one wallet with arrived coins, all confirmed: T-GR-67 with <HEIGHT> the	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button
-198	GR-12	Right: the buttons T-GR-70 (opens that first wallet) and T-GR-71.	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button
-199	GR-12	**Dismiss** adds every arrived coin shown now to the dismissed set and	grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set
-199	GR-12	The set is kept per Refugium, on this computer only (E-G4; GR-21	grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set
-199	GR-12	A coin that is spent leaves the set at the next read	grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set
-200	GR-12	**No D-2 next-action banner in v1** (STOP-G5 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L54; UI §7	grid_no_d2_banner
-200	GR-12	The D-2 banner and its other causes (the earliest Refresh soon, Move	grid_no_d2_banner
-200	GR-12	Pass 1 Q14 (a)'s signer-gap banner cause waits with them (GR-26).	grid_no_d2_banner
-200	GR-12	E-G6 lists the UI spec change.	grid_no_d2_banner
-204	GR-13	**Footer row** (synthesis Q1-Q4; GRID DIRECTIONS (3)), 54 px, top border 2	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
-204	GR-13	Each footer cell's text is one selectable block (UI §5.5: a value);	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
-204	GR-13	The footer scrolls sideways with the track; its first cell is sticky	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
-204	GR-13	The scroll width of the track, the axis row and the footer	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
-205	GR-13	**The total three times** (synthesis Q4): the parent's header line, the axis	grid_footer_totals
-206	GR-13	**The key** (Ledger placement below the panel, r2 report §6; 11-17 Brian	grp_key_lines, grid_cell_tags_by_first_coins, grid_tick_every_52560_blocks
-220	GR-14	**Widths** (parent SP-3; pass 2 Q13): at 1200 px and wider the	grp_panel_replaces_stub, grp_time_line_on_screen
-220	GR-14	The grid panel takes the dashboard column's width (884 px of track	grp_panel_replaces_stub, grp_time_line_on_screen
-221	GR-14	**Sideways scroll** (pass 1 Q15 (a); R4 frame 1): when the track	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
-221	GR-14	Shift with the mouse wheel, a sideways wheel or touchpad scroll, and	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
-221	GR-14	No scroll bar is drawn (the app draws none; UI §5.5 pages	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
-221	GR-14	The scroll position is not remembered.	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
-222	GR-14	**Vertical**: the dashboard page scrolls as a whole (rows grow with K;	grp_panel_replaces_stub
-223	GR-14	Plane walk Q4 asked for 3-6 epochs by width.	grid_scale_per_shortest_delta
-223	GR-14	The scale is one cell pitch per epoch of the Refugium's shortest	grid_scale_per_shortest_delta
-223	GR-14	A refuge with a longer delta shows fewer: at a 1-year and	grid_scale_per_shortest_delta
-227	GR-15	Only these move, each pointer-triggered (KEYBOARD = INSTANT; DR E6, design/DESIGN_RULES_mr_gui.md@3617b94:L204):	grp_cell_faces, grp_order_button_and_menu_look
-228	GR-15	cell, arrow, order button, menu item and banner button hover shades: M2	grid_hover_card_selected_look_eases_on_pointer
-229	GR-15	the cell's selected look (GR-5.3: fill, border and glow colours) when its	grid_keyboard_changes_instant, grp_hover_card_look_and_stays
-230	GR-15	nothing else: the hover card, the menu, the banner, a reorder, a	grid_keyboard_changes_instant, grp_hover_card_look_and_stays
-230	GR-15	The drag ghost follows the pointer as direct manipulation, not as an	grid_keyboard_changes_instant, grp_hover_card_look_and_stays
-234	GR-16	One look (G3): 0.5 opacity, no press, cursor `not-allowed` (memory disabled-action-cursor; G4's	grp_handle_strip_and_disabled
-234	GR-16	Grid controls that can be disabled: Move up on the top row	grp_handle_strip_and_disabled
-234	GR-16	Nothing else on the grid is disabled: cells always open their wallet,	grp_handle_strip_and_disabled
-238	GR-17	Every total counts variant coins: cell amount, <ROW TOTAL>, footer and the	grp_cell_amount_and_state, grid_footer_totals
-239	GR-17	The ring, the rail mark, the reading line and the tag follow	grid_variant_coins_lead_the_cell
-240	GR-17	**The marks** (Brian 2026-11-19, Q-40; geometry read from Opus's VariantA board, /scratch/cache/design-synth2/out-backlog/VariantA.dc.html,	grid_variant_marks_geometry
-240	GR-17	A cell is **marked** when n variant wallets (slot 1 and above)	grid_variant_marks_geometry
-240	GR-17	The mark is two things, both decorative (GR-11):	grid_variant_marks_geometry
-241	GR-17	**Count chip**, inside the cell at its upper right, 5 px from	grid_variant_marks_geometry
-242	GR-17	**Shelves** (Brian 2026-11-19: "Yes, V3 shelves", Q-52, E-G10; geometry read from VariantsRuledV3,	grid_variant_marks_geometry
-242	GR-17	The chip carries the number.").	grid_variant_marks_geometry
-242	GR-17	Each is 12 px tall, `surface-selected` fill, with a 1.5 px `control-edge`	grid_variant_marks_geometry
-242	GR-17	The **upper shelf** is inset 7 px from each side of the	grid_variant_marks_geometry
-242	GR-17	The cell paints over both and the upper shelf over the lower,	grid_variant_marks_geometry
-242	GR-17	A cell taller than 190 px (item 1 of GR-5) carries them	grid_variant_marks_geometry
-242	GR-17	They are painted under every cell, so a shelf never covers the	grid_variant_marks_geometry
-243	GR-17	The cell's hover, focus and selected looks (GR-5.3) apply to the cell	grid_variant_marks_geometry
-243	GR-17	Click, Enter and Space on a marked cell open wallet (k, e)	grid_variant_marks_geometry
-244	GR-17	**The explainer and the code comment.** The app shows variants in a	grid_variant_explainer_cites_boards, grid_variant_coins_lead_the_cell
-244	GR-17	No variant is named on the grid (their names are the variants	grid_variant_explainer_cites_boards, grid_variant_coins_lead_the_cell
-244	GR-17	**Build rule**: the code that draws T-GR-98 and the code that draws	grid_variant_explainer_cites_boards, grid_variant_coins_lead_the_cell
-245	GR-17	v1 scope is unchanged: variant coins are counted, the share and the	NOT:the variants spec and the wallet visual spec (GR-26)
-249	GR-18	Placeholders are SP-2's, plus: <DATE> a calendar cell's date as mr printed	grp_gr18_texts_verbatim, grp_about_when
-249	GR-18	<AMOUNT> in T-GR-31 and T-GR-56: the cell's amount.	grp_gr18_texts_verbatim, grp_about_when
-249	GR-18	<AMOUNT> in T-GR-43: the sum of the cell's variant wallets' counted outputs.	grp_gr18_texts_verbatim, grp_about_when
-249	GR-18	<UNCONFIRMED> in T-GR-32: the sum of the cell's counted outputs (every wallet	grp_gr18_texts_verbatim, grp_about_when
-249	GR-18	In T-GR-67, T-GR-68 and T-GR-69, <AMOUNT> is the sum of the arrived	grp_gr18_texts_verbatim, grp_about_when
-249	GR-18	Every text is plain text.	grp_gr18_texts_verbatim, grp_about_when
-249	GR-18	"STOP-Gn" marks text not built until that STOP is answered.	grp_gr18_texts_verbatim, grp_about_when
-253	GR-18	| T-GR-01 | panel heading | Your refuges on one time line	grp_panel_replaces_stub, grp_gr18_texts_verbatim
-254	GR-18	| T-GR-02 | panel subtitle | Starts at the oldest epoch still	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
-255	GR-18	| T-GR-03 | earlier-epochs button | Show <N EARLIER> earlier epochs |	grp_earlier_button_on_screen, grid_window_starts_at_oldest_funded_epoch, grp_gr18_texts_verbatim
-256	GR-18	| T-GR-27 | earlier-epochs button, count 1 | Show 1 earlier epoch	grid_window_starts_at_oldest_funded_epoch, grp_gr18_texts_verbatim
-257	GR-18	| T-GR-04 | panel subtitle, no funded cell | Starts today: no	grid_no_funded_cell_subtitle, grp_gr18_texts_verbatim
-258	GR-18	| T-GR-05 | earlier-epochs button, shown | Hide earlier epochs | author	grp_earlier_button_on_screen, grp_gr18_texts_verbatim
-259	GR-18	| T-GR-06 | axis corner | Refuge | SynthGrid |	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
-260	GR-18	| T-GR-07 | today tick | Today | SynthGrid |	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
-261	GR-18	| T-GR-08 | today tick, second line | <TIP> | author (boards'	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
-262	GR-18	| T-GR-09 | year ticks | +<TICK> yr | SynthGrid ("+1 yr");	grp_axis_and_heading_texts, grid_tick_labels_thin, grp_gr18_texts_verbatim
-263	GR-18	| T-GR-10 | axis-row total chip | Total <TOTAL> | r2 Q4	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
-264	GR-18	| T-GR-11 | label rule line, date refuge | Opens on a	grid_rule_line_texts, grp_gr18_texts_verbatim
-265	GR-18	| T-GR-12 | label rule line, no lock | No path waits	grid_no_opening_cell, grp_gr18_texts_verbatim
-266	GR-18	| T-GR-13 | label rule line, d(k) or o(k) refused | Refugium	grid_refused_row, grid_rule_line_texts, grp_gr18_texts_verbatim
-266	GR-18	Open one to see mr's reply. | author, from SP-2 "cannot tell	grid_refused_row, grid_rule_line_texts, grp_gr18_texts_verbatim
-267	GR-18	| T-GR-14 | label card's accessible name | <R>, row <n> of	grp_a11y_names, grp_gr18_texts_verbatim
-268	GR-18	| T-GR-15 | reading line, date cell | opens <ABOUT WHEN> |	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
-269	GR-18	| T-GR-16 | reading line, date cell due | open to your	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
-270	GR-18	| T-GR-17 | reading line, wait cell | <LEFT WAIT> left |	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
-271	GR-18	| T-GR-18 | reading line, wait coins due | open now |	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
-272	GR-18	| T-GR-19 | reading line, wait coins unconfirmed | wait starts when	grid_empty_cell_ideal_x, grp_gr18_texts_verbatim
-273	GR-18	| T-GR-20 | reading line, empty wait cell | no coins waiting	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
-274	GR-18	| T-GR-21 | tag | Empty | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
-275	GR-18	| T-GR-22 | tag | Open to heir | 11-17 Q2 (UI	grp_tag_table, grid_cell_tags_by_first_coins, grp_gr18_texts_verbatim
-276	GR-18	| T-GR-23 | tag | Move soon | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
-277	GR-18	| T-GR-24 | tag | Refresh soon | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
-278	GR-18	| T-GR-25 | tag | Funded | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
-279	GR-18	| T-GR-26 | reading line, d(k) refused or no opening | not	grid_refused_row, grp_gr18_texts_verbatim
-280	GR-18	| T-GR-30 | hover heading | <GLOSS e> | 11-17 Q5 |	grid_hover_card_texts, grp_gr18_texts_verbatim
-281	GR-18	| T-GR-31 | hover amount | <AMOUNT> in this epoch of <R>	grid_hover_card_texts, grp_gr18_texts_verbatim
-282	GR-18	| T-GR-32 | hover amount, appended | , of which <UNCONFIRMED> is	grid_hover_card_texts, grp_gr18_texts_verbatim
-283	GR-18	| T-GR-33 | hover, empty date cell | This wallet holds no	grid_hover_card_texts, grp_gr18_texts_verbatim
-283	GR-18	Coins sent here open to your heirs at <EPOCH WHEN>. | author,	grid_hover_card_texts, grp_gr18_texts_verbatim
-284	GR-18	| T-GR-34 | hover, empty wait cell | This wallet holds no	grid_wait_cell_floor, grp_gr18_texts_verbatim
-284	GR-18	Each deposit opens to your heirs <WAIT> after it confirms | author,	grid_wait_cell_floor, grp_gr18_texts_verbatim
-285	GR-18	| T-GR-35 | hover, empty wait cell with a date, appended |	grid_hover_card_texts, grp_gr18_texts_verbatim
-286	GR-18	| T-GR-36 | hover, Move soon | Move these coins forward before	grid_hover_card_texts, grp_gr18_texts_verbatim
-287	GR-18	| T-GR-37 | hover, Refresh soon | Refresh the wait before then.	grid_hover_card_texts, grp_gr18_texts_verbatim
-288	GR-18	| T-GR-38 | hover, only unconfirmed wait coins | Its coins are	grid_hover_card_texts, grp_gr18_texts_verbatim
-289	GR-18	| T-GR-39 | hover, Open to heir | Your heirs can spend	grid_hover_card_texts, grp_gr18_texts_verbatim
-290	GR-18	| T-GR-40 | hover, open epoch | Coins sent here later are	grid_hover_card_texts, grp_gr18_texts_verbatim
-291	GR-18	| T-GR-41 | hover, wait coins due | Refresh the wait to	grid_due_hover_by_target, grp_gr18_texts_verbatim
-292	GR-18	| T-GR-42 | hover, d(k) refused | Refugium Wallet cannot tell when	grid_refused_row, grp_gr18_texts_verbatim
-292	GR-18	Its screen shows mr's reply. | author |	grid_refused_row, grp_gr18_texts_verbatim
-293	GR-18	| T-GR-43 | hover, hidden share | <AMOUNT> of it is in	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
-293	GR-18	They count in every total. | VariantHiddenRuled ("This version does not show	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
-293	GR-18	Their coins count in every total.") |	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
-294	GR-18	| T-GR-44 | hover, variant opens first | Those coins open to	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
-295	GR-18	| T-GR-45 | hover, last line | Click or press Enter to	grid_hover_card_texts, grp_gr18_texts_verbatim
-296	GR-18	| T-GR-46 | order name | Creation order | synthesis Q6; r2	grid_order_menu_items, grp_gr18_texts_verbatim
-297	GR-18	| T-GR-47 | order name | Your order | r3 Q3 |	grid_order_menu_items, grp_gr18_texts_verbatim
-298	GR-18	| T-GR-48 | order name | Soonest to open | synthesis Q6	grid_order_menu_items, grp_gr18_texts_verbatim
-299	GR-18	| T-GR-49 | order name | Largest balance | synthesis Q6 |	grid_order_menu_items, grp_gr18_texts_verbatim
-300	GR-18	| T-GR-50 | order button's accessible name | Row order: <ORDER>.	grp_order_button_and_menu_look, grp_gr18_texts_verbatim
-300	GR-18	Change the order | r3 report §4 |	grp_order_button_and_menu_look, grp_gr18_texts_verbatim
-301	GR-18	| T-GR-51 | menu heading | Order the refuges | r3 Q3	grid_order_menu_items, grp_gr18_texts_verbatim
-302	GR-18	| T-GR-52 | arrow's accessible name | Move <R> up | r3	grp_a11y_names, grp_gr18_texts_verbatim
-303	GR-18	| T-GR-53 | arrow's accessible name | Move <R> down | r3	grp_a11y_names, grp_gr18_texts_verbatim
-304	GR-18	| T-GR-54 | disabled Move up's reason | <R> is already the	grp_handle_strip_and_disabled, grp_gr18_texts_verbatim
-305	GR-18	| T-GR-55 | disabled Move down's reason | <R> is already the	grp_handle_strip_and_disabled, grp_gr18_texts_verbatim
-306	GR-18	| T-GR-56 | cell's accessible name | <R>, <EPOCH A11Y>: <TAG>, <AMOUNT>	grid_cell_tags_by_first_coins, grp_gr18_texts_verbatim
-307	GR-18	| T-GR-57 | after a move | <R> moved to row <n>	grid_move_announcement, grp_gr18_texts_verbatim
-308	GR-18	| T-GR-58 | after an order is chosen | Rows in <ORDER>	grp_order_button_and_menu_look, grp_gr18_texts_verbatim
-309	GR-18	| T-GR-60 | definition card, refuge | A refuge is a main	NOT:the definitions build (GR-8.3 and GR-26)
-310	GR-18	| T-GR-61 | definition card, refuge, More | Each copy has its	NOT:the definitions build (GR-8.3 and GR-26)
-310	GR-18	The backup is your seed phrases plus your Refugium plate. | REFUGE	NOT:the definitions build (GR-8.3 and GR-26)
-311	GR-18	| T-GR-62 | definition card button | More | HoverDefsRuledV2 |	NOT:the definitions build (GR-8.3 and GR-26)
-312	GR-18	| T-GR-63 | definition card button, open | Less | HoverDefsRuledV2 (backlog	NOT:the definitions build (GR-8.3 and GR-26)
-313	GR-18	| T-GR-64 | definition card source line | From the Refugium glossary,	NOT:the definitions build (GR-8.3 and GR-26)
-314	GR-18	| T-GR-65 | definition card link | Turn definitions off in Settings	NOT:the definitions build (GR-8.3 and GR-26)
-315	GR-18	| T-GR-66 | banner heading | Coins arrived in an epoch that	grp_banner_on_screen, grp_gr18_texts_verbatim
-316	GR-18	| T-GR-67 | banner body, one wallet, confirmed | <AMOUNT> reached <W>	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-316	GR-18	Your heirs can spend these coins now.	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-316	GR-18	Open the wallet to move them forward. | D1, author (block in	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-317	GR-18	| T-GR-68 | banner body, one wallet, unconfirmed | <AMOUNT> is reaching	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-317	GR-18	Once it confirms your heirs can spend it at once.	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-317	GR-18	Open the wallet to move it forward. | author |	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-318	GR-18	| T-GR-69 | banner body, several wallets | <AMOUNT> reached <COUNT> wallets	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-318	GR-18	Your heirs can spend these coins now.	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-318	GR-18	Open each wallet to move them forward. | author |	grp_banner_texts_and_set, grp_gr18_texts_verbatim
-319	GR-18	| T-GR-70 | banner button | Open <E> | D1 "Open Epoch	grid_banner_open_button, grp_gr18_texts_verbatim
-320	GR-18	| T-GR-71 | banner button | Dismiss | D1 |	grp_banner_on_screen, grp_gr18_texts_verbatim
-321	GR-18	| T-GR-72 | footer first cell | All refuges | synthesis footer	grp_footer_on_screen, grp_gr18_texts_verbatim
-322	GR-18	| T-GR-73 | footer epoch cell | <E> | synthesis footer ("Epoch	grp_footer_on_screen, grp_gr18_texts_verbatim
-323	GR-18	| T-GR-74 | footer open line | <OPEN AMOUNT> open to heir	grid_footer_totals, grp_gr18_texts_verbatim
-324	GR-18	| T-GR-75 | key, Open to heir | your heirs can spend	grp_key_lines, grp_gr18_texts_verbatim
-325	GR-18	| T-GR-76 | key, soon tags | act before it opens |	grp_key_lines, grp_gr18_texts_verbatim
-326	GR-18	| T-GR-77 | key, Funded | resting | D1 key |	grp_key_lines, grp_gr18_texts_verbatim
-327	GR-18	| T-GR-78 | key, Empty | no coins | D1 key |	grp_key_lines, grp_gr18_texts_verbatim
-328	GR-18	| T-GR-79 | key, date refuge | Date refuge: each wallet opens	grp_key_lines, grp_gr18_texts_verbatim
-329	GR-18	| T-GR-80 | key, ring | Wait refuge: the ring shows the	grp_key_lines, grp_gr18_texts_verbatim
-330	GR-18	| T-GR-81 | key, rail marks | A mark on the rail	grp_key_lines, grp_gr18_texts_verbatim
-330	GR-18	A wait refuge's mark sits where its first coins open; a dashed	grp_key_lines, grp_gr18_texts_verbatim
-331	GR-18	| T-GR-82 | key, bars | Bar height: the balance against the	grp_key_lines, grp_gr18_texts_verbatim
-332	GR-18	| T-GR-83 | key, footer | The bottom row adds up each	grp_key_lines, grp_gr18_texts_verbatim
-333	GR-18	| T-GR-84 | key, drag | Drag a refuge by its name,	grp_key_lines, grp_gr18_texts_verbatim
-334	GR-18	| T-GR-85 | key, orders | Right-click the refuge column, or use	grp_key_lines, grp_gr18_texts_verbatim
-335	GR-18	| T-GR-86 | key, variant marks | The stack and the number	grp_key_lines, grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
-335	GR-18	Their coins count in every total, and the ring and the mark	grp_key_lines, grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
-335	GR-18	This version does not show variants yet; a future version will. |	grp_key_lines, grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
-336	GR-18	| T-GR-87 | key, scroll hint | The refuge column stays; the	grp_key_lines, grp_gr18_texts_verbatim
-337	GR-18	| T-GR-88 | hover, no opening in blocks | Refugium Wallet cannot	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
-337	GR-18	The wallet's screen shows mr's label. | author; architect lock-kind sweep (seconds	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
-338	GR-18	| T-GR-89 | right-edge marker | more → | STOP-G3 (a), Brian	grid_more_marker_looks, grp_gr18_texts_verbatim
-339	GR-18	| T-GR-90 | marker's accessible name, not funded | <R>: more epochs	grid_more_marker_looks, grp_gr18_texts_verbatim
-340	GR-18	| T-GR-91 | marker's accessible name, funded | <R>: more epochs to	grid_more_marker_looks, grp_gr18_texts_verbatim
-341	GR-18	| T-GR-92 | marker's accessible name, deadline approaching | <R>: more epochs	grid_more_marker_looks, grp_gr18_texts_verbatim
-342	GR-18	| T-GR-93 | marker's accessible name, past deadline | <R>: more epochs	grid_more_marker_looks, grp_gr18_texts_verbatim
-343	GR-18	| T-GR-94 | key, ticks | Ticks are 52,560 blocks apart, about	grid_tick_every_52560_blocks, grp_gr18_texts_verbatim
-343	GR-18	When they are close together only some carry a label.	grid_tick_every_52560_blocks, grp_gr18_texts_verbatim
-343	GR-18	The epochs are spaced by the refuge with the shortest time between	grid_tick_every_52560_blocks, grp_gr18_texts_verbatim
-344	GR-18	| T-GR-95 | cell's second reading line, wait wallet with an epoch	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
-345	GR-18	| T-GR-96 | reading line, date cell, no date known | opens	grp_about_when, grp_gr18_texts_verbatim
-346	GR-18	| T-GR-97 | hover, variant count | Variant wallets holding coins in	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
-347	GR-18	| T-GR-99 | label rule line, time-lock axis | Opens on dates	grid_calendar_date_placement_future, grp_gr18_texts_verbatim
-348	GR-18	| T-GR-100 | reading line, calendar cell | opens <DATE> | STOP-G14	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
-349	GR-18	| T-GR-101 | hover, funded calendar cell | Every coin in this	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
-350	GR-18	| T-GR-102 | hover, empty calendar cell | This wallet holds no	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
-350	GR-18	Coins sent here open to your heirs on <DATE>. | author, from	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
-351	GR-18	| T-GR-104 | reading line, calendar date passed | opened <DATE> |	grid_calendar_cell_past_date, grp_gr18_texts_verbatim
-352	GR-18	| T-GR-105 | cell's second reading line, wait wallet with a calendar	grid_wait_cell_calendar_line, grp_gr18_texts_verbatim
-353	GR-18	| T-GR-106 | hover, wait wallet with a calendar date | <E>	grid_wait_cell_calendar_line, grid_cell_both_dates, grp_gr18_texts_verbatim
-354	GR-18	| T-GR-107 | hover, empty wait cell with a calendar date, appended	grid_wait_cell_calendar_line, grp_gr18_texts_verbatim
-355	GR-18	| T-GR-109 | hover, Open to heir, Move forward has a target	grid_due_hover_by_target, grp_gr18_texts_verbatim
-356	GR-18	| T-GR-110 | hover, wait counted in seconds | Each deposit opens	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
-356	GR-18	This wait counts time, not blocks, so no date is shown for	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
-357	GR-18	| T-GR-111 | reading line, refuge with no lock | any time	grid_no_opening_cell, grp_gr18_texts_verbatim
-358	GR-18	| T-GR-112 | hover, refuge with no lock | No path of	grid_no_opening_cell, grp_gr18_texts_verbatim
-359	GR-18	| T-GR-113 | cell's second reading line, wait wallet with a calendar	grid_wait_cell_floor, grp_gr18_texts_verbatim
-360	GR-18	| T-GR-114 | hover, empty wait cell with a calendar floor, appended	grid_wait_cell_floor, grp_gr18_texts_verbatim
-361	GR-18	| T-GR-115 | hover, wait wallet with a calendar floor ahead |	grid_wait_cell_floor, grp_gr18_texts_verbatim
-362	GR-18	| T-GR-116 | hover, empty wait cell with a `from` lock, ordered	grid_wait_cell_floor, grp_regtest_wait_cell_floor, grp_gr18_texts_verbatim
-362	GR-18	A deposit confirmed in the next block opens to your heirs at	grid_wait_cell_floor, grp_regtest_wait_cell_floor, grp_gr18_texts_verbatim
-363	GR-18	| T-GR-98 | hover, explainer | A future version of Refugium Wallet	grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
-426	GR-20	**E-G1** §5.3 "Epoch columns" (Q-19) becomes: "**Grid cells:** a numeral on a	GATE:errata
-427	GR-20	**E-G2** §7 tags table: the tag "Open" (Q-16) reads "Open to heir",	GATE:errata
-427	GR-20	The Refresh soon trigger (Q-17) adds "(within mr's lead in blocks, `Lead::from_days(180).blocks`)".	GATE:errata
-427	GR-20	Why: 11-17 Q2 named and styled the tag; the trigger needed mr's	GATE:errata
-428	GR-20	**E-G3** §5.4 (Q-15) adds, at the end of that bullet as E-G8	GATE:errata
-428	GR-20	This rule governs text estimates, not graphic labels (design/SPEC_grid.md GR-3)." Why: GRID	GATE:errata
-429	GR-20	**E-G4** §10.3 (Q-20) adds: "Kept on this computer, outside save files, in	GATE:errata
-430	GR-20	**E-G5** §7 D-3 "Epoch horizon" (design/SPEC_ui_refugium_wallet.md@38ad064:L4167) becomes: "**D-3 The grid**: one row	GATE:errata
-431	GR-20	**E-G6** §7 D-2 (Q-18) gains, at its end: "On the grid (D-3)	GATE:errata
-432	GR-20	**E-G7** (to the parent, design/SPEC_screens_plan.md, SP-6 at L107 and the T-DB-04 row	GATE:errata
-432	GR-20	T-DB-05, T-DB-06 and the label card's rule line keep their texts.	GATE:errata
-432	GR-20	Why: STOP-G2 (b)	GATE:errata
-432	GR-20	(Q-36).	GATE:errata
-433	GR-20	**E-G8** (STOP-G14; UI §5.4 narrowed, Brian: reduce scope) §5.4's first bullet (design/SPEC_ui_refugium_wallet.md@38ad064:L3935-3936)	GATE:errata
-433	GR-20	The parent's references to the ban (design/SPEC_screens_plan.md, SP-2 and SP-18 item 4)	GATE:errata
-433	GR-20	This spec carries the erratum; the UI spec file is frozen and	GATE:errata
-434	GR-20	**E-G9** (review r3 I-2; Brian 2026-11-19, Q-50, Q-51) §7 "Epoch status tags"	GATE:errata
-434	GR-20	Why: Brian ruled that a cell an heir can spend carries all	GATE:errata
-434	GR-20	The parent (design/SPEC_screens_plan.md) draws no tag (SP-22 gives the grid body to	GATE:errata
-435	GR-20	**E-G10** (Brian 2026-11-19: "Yes, V3 shelves", Q-52; to this spec, GR-17.3) the	GATE:errata, grid_variant_marks_geometry
-435	GR-20	Why: Brian chose V3's below-only shelves everywhere.	GATE:errata, grid_variant_marks_geometry
-435	GR-20	Neither the UI spec nor the parent names a stack mark (the	GATE:errata, grid_variant_marks_geometry
-436	GR-20	**E-G11** (Brian 2026-11-19: "Drop 2nd pill (Recommended)", Q-53, Q-54)	GATE:errata
-436	GR-20	E-G9's second sentence (the grid's second pill, **Move now** or **Refresh now**,	GATE:errata
-436	GR-20	Why: in VariantsRuledV3's specimens the second pill under "Open to heir" runs	GATE:errata
-463	GR-22	None of the existing tests at `38ad064` asserts on the grid (`git	GATE:changed-tests
-463	GR-22	The screens-plan build's rows (SP-20) stay as they are.	GATE:changed-tests
-463	GR-22	The parent's T-DB-04 cell line (E-G7) is asserted by no test at	GATE:changed-tests
-464	GR-22	Suites that walk every route gain the grid's elements once the parent's	GATE:changed-tests
-464	GR-22	Expected values: this spec's.	GATE:changed-tests
-472	GR-23	| grid_window_starts_at_oldest_funded_epoch | GR-3.3 | Family vault funded only in epochs 1	grid_window_starts_at_oldest_funded_epoch
-473	GR-23	| grid_no_funded_cell_subtitle | GR-3.2 | every cell empty: T-GR-04 shows, T-GR-03 is	grid_no_funded_cell_subtitle
-474	GR-23	| grid_window_shows_due_wait_cell | GR-3.3 | Rainy-day refuge (wait N 52,560, own anchor	grid_window_shows_due_wait_cell
-475	GR-23	| grid_wait_cell_floor | GR-2, GR-5.2 (architect lock-kind sweep truth) | wallet (k,	grid_wait_cell_floor
-476	GR-23	| grid_coin_opening_oldest | GR-2 (Brian 2026-11-19) | label `@0 any time; @1	grid_coin_opening_oldest
-477	GR-23	| grid_cell_both_dates | GR-5.2 (architect lock-kind sweep Q6) | a date wallet	grid_cell_both_dates
-478	GR-23	| grid_rows_draw_to_one_epoch_past | GR-3.6 (STOP-G3) | Family vault funded in epochs 0	grid_rows_draw_to_one_epoch_past
-479	GR-23	| grid_more_marker_looks | GR-3.7 (STOP-G3) | at 960 px with hidden cells	grid_more_marker_looks
-480	GR-23	| grid_tick_every_52560_blocks | GR-3.4, GR-13.3 (STOP-G1, STOP-G11) | the fixture's yearly refuges:	grid_tick_every_52560_blocks
-481	GR-23	| grid_scale_per_shortest_delta | GR-3.4 (STOP-G11) | yearly refuges only: 131 px per	grid_scale_per_shortest_delta
-482	GR-23	| grid_tick_labels_thin | GR-3.4, GR-3.5 (STOP-G11) | tick spacing tau in px	grid_tick_labels_thin
-483	GR-23	| grid_rail_is_label_top_edge | GR-4.2 | the rail is 2 px #8FA8C8 and	grid_rail_is_label_top_edge
-484	GR-23	| grid_rule_line_texts | GR-4.3 | Family vault: "Opens on a date, one	grid_rule_line_texts
-485	GR-23	| grid_cell_tags_by_first_coins | GR-5.4, GR-8.4, GR-13.3 (review r3 I-2; E-G11) | o	grid_cell_tags_by_first_coins
-486	GR-23	| grid_variant_coins_lead_the_cell | GR-2, GR-17 | Rainy-day (2): main wallet oldest coin	grid_variant_coins_lead_the_cell
-487	GR-23	| grid_ring_drains_from_twelve | GR-6 (Q-41) | L 13,140 of N 52,560: arc	grid_ring_drains_from_twelve
-488	GR-23	| grid_variant_marks_geometry | GR-17.3 (E-G10) | n = 0: no chip, no	grid_variant_marks_geometry
-489	GR-23	| grid_variant_explainer_cites_boards | GR-17.4 | the source that draws T-GR-98 and the	grid_variant_explainer_cites_boards
-490	GR-23	| grid_ring_follows_date_path | GR-6 (STOP-G8) | Rainy-day Epoch II, H = tip	grid_ring_follows_date_path
-491	GR-23	| grid_refused_row | GR-5.4 | d(k) refused: that row's cells show amounts,	grid_refused_row
-492	GR-23	| grid_seconds_wait_cell_has_no_state | GR-5.4 | a funded cell whose only wallet counts	grid_seconds_wait_cell_has_no_state
-492	GR-23	This wait counts time, not blocks, so no date is shown for	grid_seconds_wait_cell_has_no_state
-493	GR-23	| grid_cell_short_reading_lines | GR-5.2 (STOP-G2) | a date cell whose band's early	grid_cell_short_reading_lines
-494	GR-23	| grid_cell_opens_wallet | GR-5.3 | click, Enter and Space on an empty	grid_cell_opens_wallet
-495	GR-23	| grid_hover_card_texts | GR-8.4 | Family vault (0) open: lines T-GR-30 "Origin	grid_hover_card_texts
-496	GR-23	| grid_hover_card_opens_on_focus_and_esc_closes | GR-8.1 | Tab to a cell opens its card	grid_hover_card_opens_on_focus_and_esc_closes
-497	GR-23	| grid_hover_card_above_in_last_row | GR-8.2 | the last row's card's bottom edge is	grid_hover_card_above_in_last_row
-498	GR-23	| grid_hover_card_selected_look_eases_on_pointer | GR-15 | the pointer on a cell: the card	grid_hover_card_selected_look_eases_on_pointer
-499	GR-23	| grid_order_menu_items | GR-9.3 | right-click on the footer's "All refuges" cell	grid_order_menu_items
-500	GR-23	| grid_sorts_and_ties | GR-9.1 | Soonest to open: a refuge with no	grid_sorts_and_ties
-501	GR-23	| grid_order_menu_up_down | GR-10.2 (STOP-G6) | the menu opened with Shift+F10: focus	grid_order_menu_up_down
-502	GR-23	| grid_move_switches_to_your_order | GR-9.7 | with Creation order active and an older	grid_move_switches_to_your_order
-503	GR-23	| grid_arrows_focus_and_ends | GR-9.5 (STOP-G7), GR-16 | Move up on row 2	grid_arrows_focus_and_ends
-504	GR-23	| grid_move_announcement | GR-11 | after a move the focused arrow's description	grid_move_announcement
-505	GR-23	| grid_drag_esc_puts_back | GR-9.6 | pick up row 1, Esc: order unchanged;	grid_drag_esc_puts_back
-506	GR-23	| grid_order_remembered_hashed | GR-9.8, GR-21 item 6 | choose Your order, reopen:	grid_order_remembered_hashed
-507	GR-23	| grid_new_refuge_joins_end | GR-9.8 | a saved Your order [2, 0] on	grid_new_refuge_joins_end
-508	GR-23	| grid_one_refuge_no_order_controls | GR-9.9 (STOP-G9) | K = 1: no order button,	grid_one_refuge_no_order_controls
-509	GR-23	| grid_banner_arrived_coin | GR-12.1 | o = 1: a coin in wallet	grid_banner_arrived_coin
-510	GR-23	| grid_banner_dismiss_until_new_coin | GR-12.3 | Dismiss hides it; the same coins at	grid_banner_dismiss_until_new_coin
-511	GR-23	| grid_banner_open_button | GR-12.2 | T-GR-70 reads "Open Origin" for wallet (0,	grid_banner_open_button
-512	GR-23	| grid_no_d2_banner | GR-12.4 (STOP-G5) | a read with a Refresh soon	grid_no_d2_banner
-513	GR-23	| grid_footer_totals | GR-13.1 | All refuges equals the header total and	grid_footer_totals
-514	GR-23	| grid_tab_order | GR-10.1 | Tab from How Refugium works reaches: T-GR-03	grid_tab_order
-515	GR-23	| grid_shift_f10_opens_menu | GR-10.2 | focus on a Move down arrow, Shift+F10	grid_shift_f10_opens_menu
-516	GR-23	| grid_sticky_column_scrolls_sideways | GR-14.2 | at 960 px with a track wider	grid_sticky_column_scrolls_sideways
-517	GR-23	| grid_keyboard_changes_instant | GR-15 | a reorder by Space and a sort	grid_keyboard_changes_instant
-518	GR-23	| grid_crumb_row_focus | GR-10.3 | crumb "<R>" of refuge 2: focus is	grid_crumb_row_focus
-519	GR-23	| grid_esc_from_wallet_focuses_its_cell | GR-10.6 (STOP-G10) | open wallet (1, 2) from its	grid_esc_from_wallet_focuses_its_cell
-520	GR-23	| grid_no_opening_cell | GR-5.1, GR-5.4 (r1 I-1; r2 I-B) | a no-lock	grid_no_opening_cell
-521	GR-23	| grid_calendar_date_placement_future | GR-2, GR-5.1, GR-5.4 (STOP-G14) | Fixture: tip `blocks` 1,302,560,	grid_calendar_date_placement_future
-521	GR-23	Hp(0) = 1,302,560 + (1,924,992,000 - 1,893,456,000) / 600 = tip +	grid_calendar_date_placement_future
-521	GR-23	(review r3 I-2); neither has a rail mark, ring arc or leader;	grid_calendar_date_placement_future
-522	GR-23	| grid_calendar_date_placement_past | GR-2, GR-3.3, GR-5.1 (STOP-G14) | Same tip and Family	grid_calendar_date_placement_past
-522	GR-23	`from 2025-01-01` (empty), wallet (1, 0)	grid_calendar_date_placement_past
-522	GR-23	`from 2029-12-22` (funded).	grid_calendar_date_placement_past
-522	GR-23	Hp(1) = tip - 1,440 (10 days, 864,000 s / 600), so	grid_calendar_date_placement_past
-523	GR-23	| grid_calendar_cell_reading_line | GR-5.2, GR-5.4, GR-8.4 (STOP-G14) | The funded cell with	grid_calendar_cell_reading_line
-523	GR-23	Coins sent here open to your heirs on 2033-01-01." (T-GR-102); neither shows	grid_calendar_cell_reading_line
-524	GR-23	| grid_calendar_cell_tags_by_kind | GR-5.4, GR-8.4, GR-12.1, GR-13.1 (review r3 I-2) | Tip	grid_calendar_cell_tags_by_kind
-524	GR-23	(one epoch every 182 days), so mr's o = 1 and d	grid_calendar_cell_tags_by_kind
-524	GR-23	Move soon, a hatched bar, hover "Every coin in this wallet opens	grid_calendar_cell_tags_by_kind
-524	GR-23	Funded, hover T-GR-101; (3, 3)	grid_calendar_cell_tags_by_kind
-524	GR-23	Empty, hover T-GR-102; every reading line is T-GR-100 and no cell has	grid_calendar_cell_tags_by_kind
-525	GR-23	| grid_calendar_cell_past_date | GR-5.2 (architect lock-kind sweep Q3) | a calendar cell	grid_calendar_cell_past_date
-526	GR-23	| grid_wait_cell_calendar_line | GR-5.2, GR-8.4 (architect lock-kind sweep Q4) | a wait	grid_wait_cell_calendar_line
-527	GR-23	| grid_due_hover_by_target | GR-5.4, GR-8.4 (STOP-R3-A; architect lock-kind sweep Q5; E-G11) |	grid_due_hover_by_target
-528	GR-23	| grid_scale_counts_time_lock_delta | GR-3.4 (architect lock-kind sweep C9) | a yearly height	grid_scale_counts_time_lock_delta
-529	GR-23	| grid_sort_calendar_refuge_by_placement | GR-9.1 (review r3 I-2) | Tip as grid_calendar_date_placement_future; Family	grid_sort_calendar_refuge_by_placement
-530	GR-23	| grid_empty_cell_ideal_x | GR-5.1, GR-5.2, GR-5.5 (r1 I-2, I-4, I-5, I-6) |	grid_empty_cell_ideal_x
-531	GR-23	| grid_hover_latest_event_wins | GR-8.1 (r1 I-15) | focus on cell A and	grid_hover_latest_event_wins
-532	GR-23	| grid_read_ends_during_drag | GR-10.5 (r1 I-13) | a read that ends while	grid_read_ends_during_drag
-533	GR-23	| grid_footer_cells_131_wide | GR-13.1 (r1 I-12) | footer epoch cells are 131	grid_footer_cells_131_wide
-534	GR-23	| grid_left_right_move_focus_in_row | GR-10.2 (STOP-G13) | focus on a cell: Right moves	grid_left_right_move_focus_in_row
-535	GR-23	| grid_up_down_move_between_rows | GR-10.2 (STOP-G13) | focus on a cell: Down moves	grid_up_down_move_between_rows
+73	GR-2	**Cell (k, e)**: refuge k's place for epoch e.	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
+73	GR-2	Its **wallets** are mr members (e, s) of shape k for every	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
+73	GR-2	(SP-2), s above 0 are its hidden variants.	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
+73	GR-2	Its **amount** is the sum of all its wallets' counted outputs (confirmed	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
+73	GR-2	It is **empty** when that amount is 0, else **funded**.	grp_cell_amount_and_state, grid_variant_coins_lead_the_cell
+74	GR-2	**A coin's opening height**: for a confirmed counted output of a wait	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	A coin with both has the smaller (separate paths: the earlier opens	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	**A coin's opening** (Brian 2026-11-19: "Apply to earliest opening utxo in the	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	Heights are compared with heights and dates with dates, never a height	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	Each read recomputes it (a refreshed coin counts from its new confirmation).	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	An epoch date or a time-lock epoch date is read from **date	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	**Unordered locks** (architect lock-kind sweep truth QT (a)): a part with a	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+74	GR-2	A member whose relative locks count seconds gives its coins no wait	grid_coin_opening_oldest, grp_first_coins_left_soon_due, grid_wait_cell_floor, grid_cell_both_dates, grp_regtest_coin_opening_oldest
+75	GR-2	**The cell's first opening F(k, e)**: the smallest opening height over every	grp_first_coins_left_soon_due, grid_variant_coins_lead_the_cell
+75	GR-2	The **first coins** are the coins with that height.	grp_first_coins_left_soon_due, grid_variant_coins_lead_the_cell
+75	GR-2	An empty cell has none.	grp_first_coins_left_soon_due, grid_variant_coins_lead_the_cell
+76	GR-2	**Left L(k, e)**: F - blocks, the blocks from the read's tip	grp_first_coins_left_soon_due
+76	GR-2	**Due**: L at most 0.	grp_first_coins_left_soon_due
+76	GR-2	**Soon**: 0 < L < S, with S = `Lead::from_days(180).blocks` = 25,920,	grp_first_coins_left_soon_due
+76	GR-2	The wait counts, the GUI's height arithmetic here is a subtraction of	grp_first_coins_left_soon_due
+77	GR-2	**A cell's opening path**: **date** when F comes from an epoch date,	grp_first_coins_left_soon_due, grid_ring_follows_date_path
+78	GR-2	**A time-lock epoch date** (STOP-G14): a wallet that is not a wait	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
+78	GR-2	`<DATE>` is that date as mr printed it, never converted for the	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
+78	GR-2	A part whose date mr prints as "after the year 9999" is	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
+78	GR-2	A wallet with a `from height` part has the epoch date H	grp_time_lock_and_no_lock_detection, grid_calendar_cell_reading_line
+79	GR-2	**A refuge's epoch axis** (STOP-G14): a refuge's epoch axis is a **time	grp_time_lock_and_no_lock_detection, grid_no_opening_cell
+79	GR-2	A label is never the two words alone, and one part ending	grp_time_lock_and_no_lock_detection, grid_no_opening_cell
+79	GR-2	The refuge-level verdict reads wallet (k, 0) alone.	grp_time_lock_and_no_lock_detection, grid_no_opening_cell
+80	GR-2	**A calendar cell** (STOP-G14): the cell (k, e) whose wallet (k, e)	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
+80	GR-2	It has an opening, its date `<DATE>`, but no opening height.	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
+80	GR-2	Its **placement height** Hp is the height the date maps to at	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
+80	GR-2	The division is plain, with no rounding.	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
+80	GR-2	Hp is a position only: it places the cell's x (GR-3.3, GR-5.1)	grp_calendar_cell_hp, grid_calendar_date_placement_future, grid_calendar_date_placement_past
+81	GR-2	**Window**: the part of the time line the grid draws (GR-3).	grid_window_starts_at_oldest_funded_epoch
+82	GR-2	**The refuge order**: the order of the grid's rows (GR-9).	grid_sorts_and_ties
+86	GR-3	**Where.** With a read with amounts, SP-6's grid panel (`surface-200`, radius `radius-3xl`,	grp_panel_replaces_stub
+86	GR-3	The key sits below the panel (GR-13).	grp_panel_replaces_stub
+86	GR-3	Without a read with amounts none of this is drawn (SP-6: "Nothing	grp_panel_replaces_stub
+87	GR-3	**Heading row.** Left: T-GR-01 (Cinzel, the app's 19 px section title, R17	grp_axis_and_heading_texts, grid_no_funded_cell_subtitle, grp_panel_replaces_stub, grp_earlier_button_on_screen
+87	GR-3	Right: T-GR-02 (15 px, `ink-caption`), then the button T-GR-03 (T-GR-27 when the	grp_axis_and_heading_texts, grid_no_funded_cell_subtitle, grp_panel_replaces_stub, grp_earlier_button_on_screen
+87	GR-3	With no funded cell at all, T-GR-02 reads T-GR-04.	grp_axis_and_heading_texts, grid_no_funded_cell_subtitle, grp_panel_replaces_stub, grp_earlier_button_on_screen
+88	GR-3	**Window start.** The window's left edge sits 0.875 of a cell pitch	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	For a date cell F is its epoch date (GR-2), so date	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	A funded calendar cell counts at its placement height Hp (GR-2) where	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	(plane walk Q4 RULED; SynthGrid r3 geometry: the window "-0.875 to 5.57	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	A cell whose epoch date lies left of the window edge is	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	T-GR-03 moves the left edge to Origin's date of the refuge with	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	The choice is not remembered (each dashboard opening starts at the ruled	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+88	GR-3	When the tip lies left of the window's left edge, the today	grid_window_starts_at_oldest_funded_epoch, grid_no_funded_cell_subtitle, grid_calendar_date_placement_past, grp_earlier_button_on_screen
+89	GR-3	**The time line (STOP-G1 ruled (a); STOP-G11 ruled).** x grows with block	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	**The Refugium's scale** (one scale for the whole grid, shared by every	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	(<DELTA>'s pair, GR-18) over the refuges that have a delta greater than	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	So x(h) = left edge + (h - left edge's height) x	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	A yearly refuge has P = 52,560 blocks, 131 px per year	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	P is not clamped: mr refuses a delta below 16,384 blocks unless	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	Cells of a refuge with a longer delta than P sit further	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	A **tick** stands every 52,560 blocks after the tip, so ticks are	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	Labels thin to fit: the n-th tick is labelled only when n	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	The **past zone** is a band of `surface-100` from the left edge	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	The **today line** is 2 px `ice-300` at the tip's x, the	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+89	GR-3	The tick labels "+1 yr", "+2 yr", "+5 yr" are graphics, not	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+90	GR-3	Worked examples (the track is 644 px at 960 px: 884 px	grid_scale_per_shortest_delta, grid_tick_labels_thin, grid_scale_counts_time_lock_delta, grid_tick_every_52560_blocks, grp_time_line_on_screen
+91	GR-3	**Yearly refuges only** (P = 52,560): 131 px per 52,560 blocks, tau	grid_scale_per_shortest_delta
+92	GR-3	**One 7-year refuge** (P = 367,920) at 960 px: 131 px per	grid_scale_per_shortest_delta, grid_tick_labels_thin
+93	GR-3	**A 1-year and a 7-year refuge** (P = 52,560, the 1-year refuge's):	grid_scale_per_shortest_delta
+94	GR-3	**Axis row** (70 px).	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
+94	GR-3	Left, over the label column: T-GR-06 (eyebrow: 12 px, 0.18em, `ink-caption`, R18)	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
+94	GR-3	Over the track: at the today line (when it is drawn, item	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
+94	GR-3	T-GR-07 with T-GR-08 under it; then a tick every 52,560 blocks after	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
+94	GR-3	At the right end, above the last column: the total chip T-GR-10	grp_axis_and_heading_texts, grp_time_line_on_screen, grp_label_card
+95	GR-3	**Track width and extent (STOP-G3 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L52).** The track starts at	grid_rows_draw_to_one_epoch_past, grp_cell_placement_and_leaders
+95	GR-3	Each refuge draws every epoch from the window's left edge to X	grid_rows_draw_to_one_epoch_past, grp_cell_placement_and_leaders
+95	GR-3	A refuge with no epoch axis draws its one cell (Origin).	grid_rows_draw_to_one_epoch_past, grp_cell_placement_and_leaders
+96	GR-3	**The right-edge marker** (STOP-G3 ruled (a), Q-37).	grid_more_marker_looks
+96	GR-3	A row with at least one **hidden cell** (a drawn cell whose	grid_more_marker_looks
+96	GR-3	Its look is one of four, taken from the row's most urgent	grid_more_marker_looks
+96	GR-3	A funded hidden cell with no tag (d(k) refused, a wait counted	grid_more_marker_looks
+96	GR-3	The look follows every scroll and every read.	grid_more_marker_looks
+96	GR-3	Its accessible name is T-GR-90 (not funded), T-GR-91 (funded), T-GR-92 (funded, deadline	grid_more_marker_looks
+96	GR-3	Click, Space or Enter scrolls the track so that the most urgent	grid_more_marker_looks
+96	GR-3	(GR-10.3).	grid_more_marker_looks
+97	GR-3	**Sizes and type.** Body 15 px, captions 12 px or more, the	grp_panel_replaces_stub, grp_cell_faces
+97	GR-3	**Names in this spec map to theme.slint** (R1): surface-100 = panel-deep #081121;	grp_panel_replaces_stub, grp_cell_faces
+97	GR-3	Radii (R23): radius-md 10, radius-lg 12, radius-xl 14, radius-3xl 18, radius-pill 999.	grp_panel_replaces_stub, grp_cell_faces
+97	GR-3	Spacing (R22: board gaps, no tokens): space-1 = 4 px, space-6 =	grp_panel_replaces_stub, grp_cell_faces
+97	GR-3	Focus ring: R25 (2 px `ice` at 2 px offset, the inner	grp_panel_replaces_stub, grp_cell_faces
+101	GR-4	**Row.** Each row is 222 px tall (or its tallest cell plus	grp_label_card
+102	GR-4	**The row rail.** A 2 px line in `caption` (#8FA8C8, theme.slint `caption`,	grid_rail_is_label_top_edge
+102	GR-4	It is the card's top edge: the card has no other top	grid_rail_is_label_top_edge
+102	GR-4	(RC-Q0, board B: "the card's top edge is the rail").	grid_rail_is_label_top_edge
+102	GR-4	The row's rail marks and leaders sit on it (GR-5).	grid_rail_is_label_top_edge
+103	GR-4	**The label card** (224 x 203 px, `surface-300` fill, left, right and	grp_label_card, grid_rule_line_texts, grid_refused_row, grid_no_opening_cell
+103	GR-4	Left: the handle strip (GR-9).	grp_label_card, grid_rule_line_texts, grid_refused_row, grid_no_opening_cell
+103	GR-4	Right, padding 0 8px 0 12px, centred vertically, top to bottom:	grp_label_card, grid_rule_line_texts, grid_refused_row, grid_no_opening_cell
+104	GR-4	the refuge glyph (calendar for a date refuge, stopwatch for a wait	grp_label_card
+105	GR-4	the rule line (14 px, `ink-caption`): a date refuge with an epoch	grp_label_card
+106	GR-4	the row total <ROW TOTAL>: the sum of the row's cell amounts	grp_label_card
+107	GR-4	The card is not a selectable block: it is the drag handle,	grp_label_card, grp_a11y_names, grp_drag_ghost_and_drop_line
+107	GR-4	Its accessible name is T-GR-14; its role is `groupbox`, holding the arrows	grp_label_card, grp_a11y_names, grp_drag_ghost_and_drop_line
+111	GR-5	**Place.** Each drawn cell is a button 124 x 190 px (taller	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
+111	GR-5	Its **ideal x** (by the Refugium's scale, GR-3.4) is its epoch date's	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
+111	GR-5	A funded cell with no F that is not a calendar cell	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
+111	GR-5	A cell with no opening takes the previous drawn cell's ideal x	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
+111	GR-5	Cells are placed in epoch order, each at the larger of its	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
+111	GR-5	A **leader** (1 px `line-strong`) joins the cell's top centre to its	grp_cell_placement_and_leaders, grid_empty_cell_ideal_x, grid_calendar_date_placement_future, grid_window_shows_due_wait_cell, grid_no_opening_cell
+112	GR-5	**Faces** (top to bottom, `space-1` gaps, padding 8 px 6 px; Instrument	grp_cell_faces
+113	GR-5	**instrument** (48 x 48): a date cell (the cell of a date	grp_cell_faces
+113	GR-5	The numeral is the built `epoch_numeral(e)` in Cinzel 700 12 px `ink`;	grp_cell_faces
+114	GR-5	**reading line** (12 px Plex Mono, `ink-caption`, wraps to as many lines	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A calendar cell (GR-2) shows T-GR-100 in place of the date forms	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A date cell's **reading height** D is F when it is funded,	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A cell with no opening (GR-5.4) shows T-GR-26.	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A wait cell: T-GR-17 (soon or later: mr's block wait with its	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A wait wallet whose label's date parts (GR-2) hold a `from <YYYY-MM-DD>`	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A wallet whose date parts hold both a `from height` and a	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	A wait wallet with a **calendar floor** (GR-2) adds, while its date	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+114	GR-5	The row takes its tallest cell's height (item 1);	grid_cell_short_reading_lines, grid_calendar_cell_reading_line, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_wait_cell_floor, grid_calendar_cell_past_date, grp_cell_faces
+115	GR-5	**bar well** (58 px, bottom border 1 px `line-strong`): the bar's height	grp_cell_faces
+115	GR-5	Funded bar: a gradient `ice-100` to `ice-500` (R8; enforced by `r8_funded_bar_runs_frost_to_ice_deep`); Open	grp_cell_faces
+116	GR-5	**amount**: the built `sbtc` form (SP-2 "Amounts", design/SPEC_screens_plan.md@38ad064:L78), the value in 14	grp_cell_faces, grp_amount_fit
+116	GR-5	The value never breaks, and the unit wraps to a second line	grp_cell_faces, grp_amount_fit
+116	GR-5	When any variant wallet of the cell holds coins, the cell also	grp_cell_faces, grp_amount_fit
+117	GR-5	**tag** (GR-5.4).	grp_tag_table, grp_cell_faces
+118	GR-5	**Look by state.** Rest: `surface-300` fill, 1 px `control-edge` border (DR Q3).	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
+118	GR-5	Pointer on it: `surface-active` (the hover shade only, DR "Hover", design/DESIGN_RULES_mr_gui.md@3617b94:L156).	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
+118	GR-5	Keyboard focus: the 2 px `line-focus` ring 2 px outside (DR "Focus",	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
+118	GR-5	The cell whose hover card is open (pointer or focus): `surface-selected` fill,	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
+118	GR-5	A click, Enter or Space opens wallet (k, e), empty or funded	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
+118	GR-5	The grid has no move, refresh or bulk button (plane walk P12;	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
+119	GR-5	**Tags** (each a pill, 12 px weight 600 Plex Sans, 0.06em, `radius-pill`,	grp_tag_table, grid_cell_tags_by_first_coins
+119	GR-5	The tag follows the first coins (backlog 2 Q1; AGREED (i): with	grp_tag_table, grid_cell_tags_by_first_coins
+120	GR-5	T-GR-21 **Empty**: the cell is empty.	grp_tag_table
+120	GR-5	Outline 1 px `line-muted`, text `caption`.	grp_tag_table
+121	GR-5	T-GR-22 **Open to heir**: funded, and either epoch e is open (SP-2	grp_tag_table
+121	GR-5	Solid `amber-500` fill, `on-amber` text, warning icon (11-17 Q2).	grp_tag_table
+122	GR-5	**One pill** (Brian 2026-11-19, drop the second pill, Q-53, Q-54, E-G11): a	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
+122	GR-5	The move or the refresh that an Open to heir cell calls	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
+122	GR-5	**Move forward has a target** (STOP-R3-A, Brian 2026-11-19: "nudged to move to	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
+122	GR-5	An Open to heir cell's hover card then names the move (T-GR-109);	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
+123	GR-5	T-GR-23 **Move soon**: funded, not Open to heir, the opening path is	grp_tag_table
+123	GR-5	Outline 1 px `amber-500`, `amber-500` text, arrow icon.	grp_tag_table
+124	GR-5	T-GR-24 **Refresh soon**: funded, not Open to heir, the opening path is	grp_tag_table
+124	GR-5	Outline 1 px `amber-500`, `amber-500` text, clock icon.	grp_tag_table
+125	GR-5	T-GR-25 **Funded**: funded and none of the above.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+125	GR-5	`ice-200` fill, `on-ice` text, check icon.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+126	GR-5	With d(k) refused (SP-2 "Kinds when d(k) is refused") a cell shows	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+126	GR-5	With d(k) none, kinds follow SP-2 "Kinds when d(k) is none".	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+127	GR-5	A **calendar cell** (GR-2) has an opening, its date, but no opening	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+127	GR-5	It shows the tag the list above gives, whatever its lock format	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+127	GR-5	Its bar takes that tag's look (item 2).	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+127	GR-5	It draws no rail mark, no ring arc and no leader (each	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+128	GR-5	A cell has **no opening** when it is not a calendar cell,	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+128	GR-5	Such a cell shows no tag, no rail mark, no ring arc	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+129	GR-5	**Rail marks** (on the row rail, at F's x; a funded cell	grp_rail_marks, grid_empty_cell_ideal_x
+129	GR-5	An empty wait cell with no d(k) has no mark.	grp_rail_marks, grid_empty_cell_ideal_x
+133	GR-6	On every wait cell, in the stopwatch at the top of the	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
+133	GR-6	Bezel: circle r 18.7 px, `surface-100` fill, 1.2 px `line-strong`; crown above.	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
+133	GR-6	Track: circle r 14.28 px, 4 px `line`.	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
+133	GR-6	Arc: 4 px, round caps, starting at 12 o'clock and running clockwise	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
+133	GR-6	Full when the wait starts; no arc once due.	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
+133	GR-6	Read it as a clock face: the filled arc runs from 12:00	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
+134	GR-6	Colour: `amber-500` while the cell is soon (GR-2: 0 < L <	grp_ring_cases, grid_ring_follows_date_path
+135	GR-6	A wait cell with only unconfirmed coins draws the full arc (its	grp_ring_cases, grid_empty_cell_ideal_x
+136	GR-6	An empty wait cell draws the bezel and track and no arc.	grp_ring_cases, grid_ring_follows_date_path
+136	GR-6	A wait cell whose first coins come from an epoch date (date	grp_ring_cases, grid_ring_follows_date_path
+137	GR-6	The ring is decorative inside the cell's button (no own accessible name):	grp_cell_faces
+141	GR-7	The parent decides these texts (design/SPEC_screens_plan.md@38ad064:L107): a wait wallet with an epoch	grid_cell_short_reading_lines, grid_rule_line_texts, grp_key_lines
+141	GR-7	This spec places them: T-DB-04 is the cell's second reading line (GR-5.2);	grid_cell_short_reading_lines, grid_rule_line_texts, grp_key_lines
+141	GR-7	In the cell T-DB-04 appears as its short form T-GR-95 (E-G7; STOP-G2	grid_cell_short_reading_lines, grid_rule_line_texts, grp_key_lines
+145	GR-8	**When.** A cell's card opens while the pointer is on the cell	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
+145	GR-8	It stays open while the pointer is on the cell or on	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
+145	GR-8	It opens and closes at once, with no animation (GR-15).	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
+145	GR-8	At most one card shows.	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
+145	GR-8	When the pointer and the focus are on different cells, the card	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
+145	GR-8	Only the cell whose card shows takes the selected look.	grid_hover_card_opens_on_focus_and_esc_closes, grid_hover_latest_event_wins, grp_hover_card_look_and_stays
+146	GR-8	**Look and place** (synthesis Q7; V2-Q2): a 320 px wide bubble, `surface-300`	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
+146	GR-8	It opens below the cell, its point on its top edge; in	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
+146	GR-8	It keeps inside the panel horizontally (it shifts left or right; the	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
+146	GR-8	It covers cells; it is a tooltip (role `tooltip`), not focusable.	grp_hover_card_look_and_stays, grid_hover_card_above_in_last_row
+147	GR-8	**Definitions on the grid** (backlog 6 Q5, Q7, Q12; HoverDefsRuledV2): the first	NOT:the definitions build (with the glossary pass and Settings; GR-26)
+147	GR-8	Not built with this spec: the ruling puts the glossary holder-sentence pass	NOT:the definitions build (with the glossary pass and Settings; GR-26)
+147	GR-8	The definitions build adds it with these texts; no cell, tag, button	NOT:the definitions build (with the glossary pass and Settings; GR-26)
+148	GR-8	**Contents**, top to bottom (each a line of its own): 1.	grid_hover_card_texts
+149	GR-8	T-GR-30 (heading, bold): the gloss <GLOSS e> (11-17 Q5). 2.	grid_hover_card_texts
+150	GR-8	T-GR-31, with T-GR-32 appended when the cell has unconfirmed coins. 3.	grid_hover_card_texts
+151	GR-8	By state:	grid_hover_card_texts
+152	GR-8	A calendar cell (GR-5.4), in place of every other state line below,	grid_calendar_cell_tags_by_kind, grid_calendar_cell_reading_line
+152	GR-8	With no tag (d(k) refused): T-GR-101 when funded, T-GR-102 when empty.	grid_calendar_cell_tags_by_kind, grid_calendar_cell_reading_line
+153	GR-8	A cell with no opening (GR-5.4): its GR-5.4 state line (T-GR-112, T-GR-110	grid_no_opening_cell, grid_seconds_wait_cell_has_no_state
+154	GR-8	Empty date cell: T-GR-33.	grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_hover_card_texts
+154	GR-8	Empty wait cell: T-GR-34, with T-GR-35 appended when its wallet has an	grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_hover_card_texts
+155	GR-8	Funded, date path, not Open to heir: the parent's T-WS-09 (design/SPEC_screens_plan.md@38ad064:L225); Move	grid_hover_card_texts
+156	GR-8	Funded, wait path, not Open to heir: the parent's T-WS-07 (design/SPEC_screens_plan.md@38ad064:L223) with	grid_cell_short_reading_lines, grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_hover_card_texts
+157	GR-8	Only unconfirmed wait coins: T-GR-38.	grid_hover_card_texts
+158	GR-8	Open to heir, epoch e open: T-GR-39 then T-GR-40 (the stays-open sentence,	grid_hover_card_texts, grid_cell_tags_by_first_coins
+159	GR-8	Open to heir, wait coins due: T-GR-39 then T-GR-109 when Move forward	grid_due_hover_by_target
+160	GR-8	d(k) refused: T-GR-42. 4.	grid_refused_row, grid_variant_coins_lead_the_cell
+161	GR-8	Variant share (only when a variant wallet holds coins; AGREED (iii); VARIANT	grid_variant_coins_lead_the_cell, grid_hover_card_texts
+161	GR-8	The code that draws T-GR-98 carries the variant-boards comment (GR-17.4). 5.	grid_variant_coins_lead_the_cell, grid_hover_card_texts
+162	GR-8	T-GR-45.	grid_variant_coins_lead_the_cell, grid_hover_card_texts
+166	GR-9	**Orders** (synthesis Q6; r2 Q1; r3 Q3, Q5): T-GR-46 Creation order (shape	grid_sorts_and_ties, grid_sort_calendar_refuge_by_placement
+166	GR-9	The computed orders are recomputed at every read.	grid_sorts_and_ties, grid_sort_calendar_refuge_by_placement
+167	GR-9	**The order button** (r3 Q1): in the axis row under T-GR-06, 224	grp_order_button_and_menu_look
+167	GR-9	Its accessible name is T-GR-50; role `button`.	grp_order_button_and_menu_look
+167	GR-9	Click, Space or Enter opens the menu below it.	grp_order_button_and_menu_look
+168	GR-9	**The menu** (r3 Q1, Q3, Q7): heading T-GR-51 (12 px eyebrow, not	grid_order_menu_items, grp_order_button_and_menu_look
+168	GR-9	Each item 44 px, 15 px `ink`, an 18 px check column	grid_order_menu_items, grp_order_button_and_menu_look
+168	GR-9	Choosing an item makes it the active order at once (rows reorder	grid_order_menu_items, grp_order_button_and_menu_look
+168	GR-9	A right-click anywhere in the first column, from T-GR-06's cell to the	grid_order_menu_items, grp_order_button_and_menu_look
+168	GR-9	A right-click on a cell does nothing.	grid_order_menu_items, grp_order_button_and_menu_look
+168	GR-9	Esc closes it, focus returning to where it was; a click outside	grid_order_menu_items, grp_order_button_and_menu_look
+169	GR-9	**The handle strip** (r3 Q2): 44 px wide down the label card's	grp_handle_strip_and_disabled
+169	GR-9	Top to bottom: Move up (44 x 44, chevron, `ice-200`), the grip	grp_handle_strip_and_disabled
+169	GR-9	Accessible names T-GR-52 and T-GR-53.	grp_handle_strip_and_disabled
+169	GR-9	Move up on the top row and Move down on the bottom	grp_handle_strip_and_disabled
+170	GR-9	**Arrows.** Space, Enter or a click on Move up or Move down	grid_arrows_focus_and_ends
+170	GR-9	Focus stays on the same arrow of the moved row; when that	grid_arrows_focus_and_ends
+171	GR-9	**Drag** (r3 report §2; RC-Q0 drag style).	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
+171	GR-9	A press anywhere on the label card (cursor `grab`) and a move	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
+171	GR-9	While held: the source card and its rail turn to a 1	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
+171	GR-9	On release over the grid the rows take the new order at	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
+171	GR-9	Esc while held, or a release outside the grid panel, puts the	grid_drag_esc_puts_back, grp_drag_ghost_and_drop_line
+172	GR-9	**A move while Creation order, Soonest to open or Largest balance is	grid_move_switches_to_your_order, grp_drag_ghost_and_drop_line
+173	GR-9	**Remembered** (r3 Q6; STOP-G4 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L53): the active order and Your	grid_order_remembered_hashed, grid_new_refuge_joins_end, grp_settings_file_robustness
+173	GR-9	A refuge index that Your order does not list joins its end	grid_order_remembered_hashed, grid_new_refuge_joins_end, grp_settings_file_robustness
+174	GR-9	**One refuge** (K = 1; STOP-G9 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L59): the order button,	grid_one_refuge_no_order_controls
+174	GR-9	With K = 1 no right-click or key opens the order menu,	grid_one_refuge_no_order_controls
+178	GR-10	**Tab order** in the panel, after the parent's header controls and the	grid_tab_order
+178	GR-10	The key has no Tab stops.	grid_tab_order
+178	GR-10	Shift+Tab goes back through the same list.	grid_tab_order
+179	GR-10	**Keys.** On a cell: Enter or Space opens wallet (k, e); Esc	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	On an arrow: Space or Enter moves the row (GR-9.5).	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	Shift+F10 or the Menu key while focus is on the order button,	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	In the menu (STOP-G6 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L55): focus starts on the checked	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	The heading T-GR-51 is not an item and takes no focus.	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	**Keys on a focused cell** (STOP-G13 ruled, C:status/screens-designer-qs.md@12908cad5:L67; overrides walk-1118 Q4, Q-32,	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	Up moves focus to the refuge row above and Down to the	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	The target cell scrolls into view (item 3) and its hover card	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	Outside the order menu, Up and Down do nothing anywhere else on	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+179	GR-10	The paging keys page the dashboard page as UI §5.5 says, never	grid_shift_f10_opens_menu, grid_order_menu_up_down, grid_left_right_move_focus_in_row, grid_up_down_move_between_rows, grid_hover_card_opens_on_focus_and_esc_closes, grp_paging_keys_page_the_page
+180	GR-10	**Scroll into view.** Focus on a cell (by Tab, Shift+Tab, Left, Right,	grid_crumb_row_focus, grid_sticky_column_scrolls_sideways, grid_left_right_move_focus_in_row
+180	GR-10	Focus after the crumb part "<R>" (parent SP-5, design/SPEC_screens_plan.md@38ad064:L99) lands on refuge	grid_crumb_row_focus, grid_sticky_column_scrolls_sideways, grid_left_right_move_focus_in_row
+181	GR-10	**Keyboard is instant**: nothing a key does animates (GR-15).	grid_keyboard_changes_instant
+182	GR-10	**After a choice in the menu** focus returns to the element that	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
+182	GR-10	After a read (Recheck balance) the focused element keeps focus when it	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
+182	GR-10	A read that ends while a row is held cancels the drag	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
+182	GR-10	A read that ends without amounts while focus is in the grid	grp_focus_after_read, grid_read_ends_during_drag, grid_one_refuge_no_order_controls
+183	GR-10	**Opening the grid** (STOP-G10 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L60).	grid_esc_from_wallet_focuses_its_cell
+183	GR-10	Back from a wallet screen, by Esc or by the crumb part	grid_esc_from_wallet_focuses_its_cell
+183	GR-10	Any other opening of the dashboard: the page takes focus silently (W3a	grid_esc_from_wallet_focuses_its_cell
+187	GR-11	The panel heading is a heading; T-GR-02 is text.	grp_panel_replaces_stub
+188	GR-11	Each cell's accessible name is T-GR-56 (its description is its hover card's	grp_a11y_names, grid_cell_tags_by_first_coins
+188	GR-11	The epoch's spoken name is the built `epoch_a11y(e)` ("Origin epoch", "Epoch 3":	grp_a11y_names, grid_cell_tags_by_first_coins
+189	GR-11	Rail marks, leaders, the past zone, the today line, bars, the ring,	grp_cell_faces, grid_variant_marks_geometry
+190	GR-11	The label card: T-GR-14 (GR-4.4).	grp_label_card, grp_a11y_names, grp_handle_strip_and_disabled
+190	GR-11	The arrows: T-GR-52, T-GR-53; disabled ones carry T-GR-54 or T-GR-55 as their	grp_label_card, grp_a11y_names, grp_handle_strip_and_disabled
+191	GR-11	**After a move** (r3 Q9): the moved row's focused arrow takes T-GR-57	grid_move_announcement
+191	GR-11	A drop moves keyboard focus to the moved row's Move up arrow	grid_move_announcement
+192	GR-11	The right-edge marker (GR-3.7) is a button; its accessible name is T-GR-90,	grid_more_marker_looks, grp_a11y_names
+193	GR-11	After an order is chosen from the menu, the order button's description	grp_order_button_and_menu_look
+194	GR-11	The banner (GR-12) is one selectable block with its heading; its buttons	grp_banner_on_screen
+198	GR-12	**Shows** (plane walk P10 (a); 11-17 Q6 "stays separate"; GRID WALK Q8	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind
+198	GR-12	A calendar cell (GR-2) has no H: its arrived coin is an	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind
+198	GR-12	It sits above the grid panel, below the read line, full width	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind
+199	GR-12	**Look**: the amber notice (DR "Feedback: warning": `amber-surface` fill, 1 px `amber-line`	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	Heading T-GR-66.	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	Body (E-G12; Brian 2026-11-19, Q-55, Q-56): it counts the cells (k, e)	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	(slot 0) holds one, else a **variant-only cell** (only its hidden variants,	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	With one or more Main cells: one Main cell and every arrived	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	With no Main cell: one variant-only cell and every arrived coin confirmed:	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	Right: T-GR-70 (opens the wallet (k, e) that <W> names) when there	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+199	GR-12	With no Main cell T-GR-70 is not drawn, since nothing in this	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_mixed_counts_main
+200	GR-12	**Dismiss** adds every arrived coin shown now to the dismissed set and	grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set
+200	GR-12	The set is kept per Refugium, on this computer only (E-G4; GR-21	grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set
+200	GR-12	A coin that is spent leaves the set at the next read	grid_banner_dismiss_until_new_coin, grp_banner_texts_and_set
+201	GR-12	**No D-2 next-action banner in v1** (STOP-G5 ruled (a), C:status/screens-designer-qs.md@0bf321ec6:L54; UI §7	grid_no_d2_banner
+201	GR-12	The D-2 banner and its other causes (the earliest Refresh soon, Move	grid_no_d2_banner
+201	GR-12	Pass 1 Q14 (a)'s signer-gap banner cause waits with them (GR-26).	grid_no_d2_banner
+201	GR-12	E-G6 lists the UI spec change.	grid_no_d2_banner
+205	GR-13	**Footer row** (synthesis Q1-Q4; GRID DIRECTIONS (3)), 54 px, top border 2	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
+205	GR-13	Each footer cell's text is one selectable block (UI §5.5: a value);	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
+205	GR-13	The footer scrolls sideways with the track; its first cell is sticky	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
+205	GR-13	The scroll width of the track, the axis row and the footer	grid_footer_totals, grid_footer_cells_131_wide, grp_footer_on_screen, grp_axis_and_heading_texts
+206	GR-13	**The total three times** (synthesis Q4): the parent's header line, the axis	grid_footer_totals
+207	GR-13	**The key** (Ledger placement below the panel, r2 report §6; 11-17 Brian	grp_key_lines, grid_cell_tags_by_first_coins, grid_tick_every_52560_blocks
+221	GR-14	**Widths** (parent SP-3; pass 2 Q13): at 1200 px and wider the	grp_panel_replaces_stub, grp_time_line_on_screen
+221	GR-14	The grid panel takes the dashboard column's width (884 px of track	grp_panel_replaces_stub, grp_time_line_on_screen
+222	GR-14	**Sideways scroll** (pass 1 Q15 (a); R4 frame 1): when the track	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
+222	GR-14	Shift with the mouse wheel, a sideways wheel or touchpad scroll, and	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
+222	GR-14	No scroll bar is drawn (the app draws none; UI §5.5 pages	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
+222	GR-14	The scroll position is not remembered.	grp_scroll_inputs, grid_sticky_column_scrolls_sideways
+223	GR-14	**Vertical**: the dashboard page scrolls as a whole (rows grow with K;	grp_panel_replaces_stub
+224	GR-14	Plane walk Q4 asked for 3-6 epochs by width.	grid_scale_per_shortest_delta
+224	GR-14	The scale is one cell pitch per epoch of the Refugium's shortest	grid_scale_per_shortest_delta
+224	GR-14	A refuge with a longer delta shows fewer: at a 1-year and	grid_scale_per_shortest_delta
+228	GR-15	Only these move, each pointer-triggered (KEYBOARD = INSTANT; DR E6, design/DESIGN_RULES_mr_gui.md@3617b94:L204):	grp_cell_faces, grp_order_button_and_menu_look
+229	GR-15	cell, arrow, order button, menu item and banner button hover shades: M2	grid_hover_card_selected_look_eases_on_pointer
+230	GR-15	the cell's selected look (GR-5.3: fill, border and glow colours) when its	grid_keyboard_changes_instant, grp_hover_card_look_and_stays
+231	GR-15	nothing else: the hover card, the menu, the banner, a reorder, a	grid_keyboard_changes_instant, grp_hover_card_look_and_stays
+231	GR-15	The drag ghost follows the pointer as direct manipulation, not as an	grid_keyboard_changes_instant, grp_hover_card_look_and_stays
+235	GR-16	One look (G3): 0.5 opacity, no press, cursor `not-allowed` (memory disabled-action-cursor; G4's	grp_handle_strip_and_disabled
+235	GR-16	Grid controls that can be disabled: Move up on the top row	grp_handle_strip_and_disabled
+235	GR-16	Nothing else on the grid is disabled: cells always open their wallet,	grp_handle_strip_and_disabled
+239	GR-17	Every total counts variant coins: cell amount, <ROW TOTAL>, footer and the	grp_cell_amount_and_state, grid_footer_totals
+240	GR-17	The ring, the rail mark, the reading line and the tag follow	grid_variant_coins_lead_the_cell
+241	GR-17	**The marks** (Brian 2026-11-19, Q-40; geometry read from Opus's VariantA board, /scratch/cache/design-synth2/out-backlog/VariantA.dc.html,	grid_variant_marks_geometry
+241	GR-17	A cell is **marked** when n variant wallets (slot 1 and above)	grid_variant_marks_geometry
+241	GR-17	The mark is two things, both decorative (GR-11):	grid_variant_marks_geometry
+242	GR-17	**Count chip**, inside the cell at its upper right, 5 px from	grid_variant_marks_geometry
+243	GR-17	**Shelves** (Brian 2026-11-19: "Yes, V3 shelves", Q-52, E-G10; geometry read from VariantsRuledV3,	grid_variant_marks_geometry
+243	GR-17	The chip carries the number.").	grid_variant_marks_geometry
+243	GR-17	Each is 12 px tall, `surface-selected` fill, with a 1.5 px `control-edge`	grid_variant_marks_geometry
+243	GR-17	The **upper shelf** is inset 7 px from each side of the	grid_variant_marks_geometry
+243	GR-17	The cell paints over both and the upper shelf over the lower,	grid_variant_marks_geometry
+243	GR-17	A cell taller than 190 px (item 1 of GR-5) carries them	grid_variant_marks_geometry
+243	GR-17	They are painted under every cell, so a shelf never covers the	grid_variant_marks_geometry
+244	GR-17	The cell's hover, focus and selected looks (GR-5.3) apply to the cell	grid_variant_marks_geometry
+244	GR-17	Click, Enter and Space on a marked cell open wallet (k, e)	grid_variant_marks_geometry
+245	GR-17	**The explainer and the code comment.** The app shows variants in a	grid_variant_explainer_cites_boards, grid_variant_coins_lead_the_cell
+245	GR-17	No variant is named on the grid (their names are the variants	grid_variant_explainer_cites_boards, grid_variant_coins_lead_the_cell
+245	GR-17	**Build rule**: the code that draws T-GR-98 and the code that draws	grid_variant_explainer_cites_boards, grid_variant_coins_lead_the_cell
+246	GR-17	v1 scope is unchanged: variant coins are counted, the share and the	NOT:the variants spec and the wallet visual spec (GR-26)
+250	GR-18	Placeholders are SP-2's, plus: <DATE> a calendar cell's date as mr printed	grp_gr18_texts_verbatim, grp_about_when
+250	GR-18	<AMOUNT> in T-GR-31 and T-GR-56: the cell's amount.	grp_gr18_texts_verbatim, grp_about_when
+250	GR-18	<AMOUNT> in T-GR-43: the sum of the cell's variant wallets' counted outputs.	grp_gr18_texts_verbatim, grp_about_when
+250	GR-18	<UNCONFIRMED> in T-GR-32: the sum of the cell's counted outputs (every wallet	grp_gr18_texts_verbatim, grp_about_when
+250	GR-18	In T-GR-67 to T-GR-69 and T-GR-117 to T-GR-119, <AMOUNT> is the sum	grp_gr18_texts_verbatim, grp_about_when
+250	GR-18	Every text is plain text.	grp_gr18_texts_verbatim, grp_about_when
+250	GR-18	"STOP-Gn" marks text not built until that STOP is answered.	grp_gr18_texts_verbatim, grp_about_when
+254	GR-18	| T-GR-01 | panel heading | Your refuges on one time line	grp_panel_replaces_stub, grp_gr18_texts_verbatim
+255	GR-18	| T-GR-02 | panel subtitle | Starts at the oldest epoch still	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
+256	GR-18	| T-GR-03 | earlier-epochs button | Show <N EARLIER> earlier epochs |	grp_earlier_button_on_screen, grid_window_starts_at_oldest_funded_epoch, grp_gr18_texts_verbatim
+257	GR-18	| T-GR-27 | earlier-epochs button, count 1 | Show 1 earlier epoch	grid_window_starts_at_oldest_funded_epoch, grp_gr18_texts_verbatim
+258	GR-18	| T-GR-04 | panel subtitle, no funded cell | Starts today: no	grid_no_funded_cell_subtitle, grp_gr18_texts_verbatim
+259	GR-18	| T-GR-05 | earlier-epochs button, shown | Hide earlier epochs | author	grp_earlier_button_on_screen, grp_gr18_texts_verbatim
+260	GR-18	| T-GR-06 | axis corner | Refuge | SynthGrid |	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
+261	GR-18	| T-GR-07 | today tick | Today | SynthGrid |	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
+262	GR-18	| T-GR-08 | today tick, second line | <TIP> | author (boards'	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
+263	GR-18	| T-GR-09 | year ticks | +<TICK> yr | SynthGrid ("+1 yr");	grp_axis_and_heading_texts, grid_tick_labels_thin, grp_gr18_texts_verbatim
+264	GR-18	| T-GR-10 | axis-row total chip | Total <TOTAL> | r2 Q4	grp_axis_and_heading_texts, grp_gr18_texts_verbatim
+265	GR-18	| T-GR-11 | label rule line, date refuge | Opens on a	grid_rule_line_texts, grp_gr18_texts_verbatim
+266	GR-18	| T-GR-12 | label rule line, no lock | No path waits	grid_no_opening_cell, grp_gr18_texts_verbatim
+267	GR-18	| T-GR-13 | label rule line, d(k) or o(k) refused | Refugium	grid_refused_row, grid_rule_line_texts, grp_gr18_texts_verbatim
+267	GR-18	Open one to see mr's reply. | author, from SP-2 "cannot tell	grid_refused_row, grid_rule_line_texts, grp_gr18_texts_verbatim
+268	GR-18	| T-GR-14 | label card's accessible name | <R>, row <n> of	grp_a11y_names, grp_gr18_texts_verbatim
+269	GR-18	| T-GR-15 | reading line, date cell | opens <ABOUT WHEN> |	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
+270	GR-18	| T-GR-16 | reading line, date cell due | open to your	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
+271	GR-18	| T-GR-17 | reading line, wait cell | <LEFT WAIT> left |	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
+272	GR-18	| T-GR-18 | reading line, wait coins due | open now |	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
+273	GR-18	| T-GR-19 | reading line, wait coins unconfirmed | wait starts when	grid_empty_cell_ideal_x, grp_gr18_texts_verbatim
+274	GR-18	| T-GR-20 | reading line, empty wait cell | no coins waiting	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
+275	GR-18	| T-GR-21 | tag | Empty | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
+276	GR-18	| T-GR-22 | tag | Open to heir | 11-17 Q2 (UI	grp_tag_table, grid_cell_tags_by_first_coins, grp_gr18_texts_verbatim
+277	GR-18	| T-GR-23 | tag | Move soon | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
+278	GR-18	| T-GR-24 | tag | Refresh soon | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
+279	GR-18	| T-GR-25 | tag | Funded | UI §7 |	grp_tag_table, grp_gr18_texts_verbatim
+280	GR-18	| T-GR-26 | reading line, d(k) refused or no opening | not	grid_refused_row, grp_gr18_texts_verbatim
+281	GR-18	| T-GR-30 | hover heading | <GLOSS e> | 11-17 Q5 |	grid_hover_card_texts, grp_gr18_texts_verbatim
+282	GR-18	| T-GR-31 | hover amount | <AMOUNT> in this epoch of <R>	grid_hover_card_texts, grp_gr18_texts_verbatim
+283	GR-18	| T-GR-32 | hover amount, appended | , of which <UNCONFIRMED> is	grid_hover_card_texts, grp_gr18_texts_verbatim
+284	GR-18	| T-GR-33 | hover, empty date cell | This wallet holds no	grid_hover_card_texts, grp_gr18_texts_verbatim
+284	GR-18	Coins sent here open to your heirs at <EPOCH WHEN>. | author,	grid_hover_card_texts, grp_gr18_texts_verbatim
+285	GR-18	| T-GR-34 | hover, empty wait cell | This wallet holds no	grid_wait_cell_floor, grp_gr18_texts_verbatim
+285	GR-18	Each deposit opens to your heirs <WAIT> after it confirms | author,	grid_wait_cell_floor, grp_gr18_texts_verbatim
+286	GR-18	| T-GR-35 | hover, empty wait cell with a date, appended |	grid_hover_card_texts, grp_gr18_texts_verbatim
+287	GR-18	| T-GR-36 | hover, Move soon | Move these coins forward before	grid_hover_card_texts, grp_gr18_texts_verbatim
+288	GR-18	| T-GR-37 | hover, Refresh soon | Refresh the wait before then.	grid_hover_card_texts, grp_gr18_texts_verbatim
+289	GR-18	| T-GR-38 | hover, only unconfirmed wait coins | Its coins are	grid_hover_card_texts, grp_gr18_texts_verbatim
+290	GR-18	| T-GR-39 | hover, Open to heir | Your heirs can spend	grid_hover_card_texts, grp_gr18_texts_verbatim
+291	GR-18	| T-GR-40 | hover, open epoch | Coins sent here later are	grid_hover_card_texts, grp_gr18_texts_verbatim
+292	GR-18	| T-GR-41 | hover, wait coins due | Refresh the wait to	grid_due_hover_by_target, grp_gr18_texts_verbatim
+293	GR-18	| T-GR-42 | hover, d(k) refused | Refugium Wallet cannot tell when	grid_refused_row, grp_gr18_texts_verbatim
+293	GR-18	Its screen shows mr's reply. | author |	grid_refused_row, grp_gr18_texts_verbatim
+294	GR-18	| T-GR-43 | hover, hidden share | <AMOUNT> of it is in	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
+294	GR-18	They count in every total. | VariantHiddenRuled ("This version does not show	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
+294	GR-18	Their coins count in every total.") |	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
+295	GR-18	| T-GR-44 | hover, variant opens first | Those coins open to	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
+296	GR-18	| T-GR-45 | hover, last line | Click or press Enter to	grid_hover_card_texts, grp_gr18_texts_verbatim
+297	GR-18	| T-GR-46 | order name | Creation order | synthesis Q6; r2	grid_order_menu_items, grp_gr18_texts_verbatim
+298	GR-18	| T-GR-47 | order name | Your order | r3 Q3 |	grid_order_menu_items, grp_gr18_texts_verbatim
+299	GR-18	| T-GR-48 | order name | Soonest to open | synthesis Q6	grid_order_menu_items, grp_gr18_texts_verbatim
+300	GR-18	| T-GR-49 | order name | Largest balance | synthesis Q6 |	grid_order_menu_items, grp_gr18_texts_verbatim
+301	GR-18	| T-GR-50 | order button's accessible name | Row order: <ORDER>.	grp_order_button_and_menu_look, grp_gr18_texts_verbatim
+301	GR-18	Change the order | r3 report §4 |	grp_order_button_and_menu_look, grp_gr18_texts_verbatim
+302	GR-18	| T-GR-51 | menu heading | Order the refuges | r3 Q3	grid_order_menu_items, grp_gr18_texts_verbatim
+303	GR-18	| T-GR-52 | arrow's accessible name | Move <R> up | r3	grp_a11y_names, grp_gr18_texts_verbatim
+304	GR-18	| T-GR-53 | arrow's accessible name | Move <R> down | r3	grp_a11y_names, grp_gr18_texts_verbatim
+305	GR-18	| T-GR-54 | disabled Move up's reason | <R> is already the	grp_handle_strip_and_disabled, grp_gr18_texts_verbatim
+306	GR-18	| T-GR-55 | disabled Move down's reason | <R> is already the	grp_handle_strip_and_disabled, grp_gr18_texts_verbatim
+307	GR-18	| T-GR-56 | cell's accessible name | <R>, <EPOCH A11Y>: <TAG>, <AMOUNT>	grid_cell_tags_by_first_coins, grp_gr18_texts_verbatim
+308	GR-18	| T-GR-57 | after a move | <R> moved to row <n>	grid_move_announcement, grp_gr18_texts_verbatim
+309	GR-18	| T-GR-58 | after an order is chosen | Rows in <ORDER>	grp_order_button_and_menu_look, grp_gr18_texts_verbatim
+310	GR-18	| T-GR-60 | definition card, refuge | A refuge is a main	NOT:the definitions build (GR-8.3 and GR-26)
+311	GR-18	| T-GR-61 | definition card, refuge, More | Each copy has its	NOT:the definitions build (GR-8.3 and GR-26)
+311	GR-18	The backup is your seed phrases plus your Refugium plate. | REFUGE	NOT:the definitions build (GR-8.3 and GR-26)
+312	GR-18	| T-GR-62 | definition card button | More | HoverDefsRuledV2 |	NOT:the definitions build (GR-8.3 and GR-26)
+313	GR-18	| T-GR-63 | definition card button, open | Less | HoverDefsRuledV2 (backlog	NOT:the definitions build (GR-8.3 and GR-26)
+314	GR-18	| T-GR-64 | definition card source line | From the Refugium glossary,	NOT:the definitions build (GR-8.3 and GR-26)
+315	GR-18	| T-GR-65 | definition card link | Turn definitions off in Settings	NOT:the definitions build (GR-8.3 and GR-26)
+316	GR-18	| T-GR-66 | banner heading | Coins arrived in an epoch that	grp_banner_on_screen, grp_gr18_texts_verbatim
+317	GR-18	| T-GR-67 | banner body, one wallet, confirmed | <AMOUNT> reached <W>	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+317	GR-18	Your heirs can spend these coins now.	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+317	GR-18	Open the wallet to move them forward. | D1, author (block in	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+318	GR-18	| T-GR-68 | banner body, one wallet, unconfirmed | <AMOUNT> is reaching	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+318	GR-18	Once it confirms your heirs can spend it at once.	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+318	GR-18	Open the wallet to move it forward. | author |	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+319	GR-18	| T-GR-69 | banner body, several wallets | <AMOUNT> reached <COUNT> wallets	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+319	GR-18	Your heirs can spend these coins now.	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+319	GR-18	Open each wallet to move them forward. | author |	grp_banner_texts_and_set, grp_gr18_texts_verbatim
+320	GR-18	| T-GR-117 | banner body, variant-only, one cell, confirmed | <AMOUNT> reached	grid_banner_variant_only, grp_gr18_texts_verbatim
+320	GR-18	Your heirs can spend these coins now; a future version of Refugium	grid_banner_variant_only, grp_gr18_texts_verbatim
+321	GR-18	| T-GR-118 | banner body, variant-only, one cell, unconfirmed | <AMOUNT> is	grid_banner_variant_only, grp_gr18_texts_verbatim
+321	GR-18	Once it confirms your heirs can spend it at once; a future	grid_banner_variant_only, grp_gr18_texts_verbatim
+322	GR-18	| T-GR-119 | banner body, variant-only, several cells | <AMOUNT> reached variant	grid_banner_variant_only_several, grp_gr18_texts_verbatim
+322	GR-18	This version does not show variant wallets.	grid_banner_variant_only_several, grp_gr18_texts_verbatim
+322	GR-18	Your heirs can spend these coins now; a future version of Refugium	grid_banner_variant_only_several, grp_gr18_texts_verbatim
+323	GR-18	| T-GR-70 | banner button | Open <E> | D1 "Open Epoch	grid_banner_open_button, grp_gr18_texts_verbatim
+324	GR-18	| T-GR-71 | banner button | Dismiss | D1 |	grp_banner_on_screen, grp_gr18_texts_verbatim
+325	GR-18	| T-GR-72 | footer first cell | All refuges | synthesis footer	grp_footer_on_screen, grp_gr18_texts_verbatim
+326	GR-18	| T-GR-73 | footer epoch cell | <E> | synthesis footer ("Epoch	grp_footer_on_screen, grp_gr18_texts_verbatim
+327	GR-18	| T-GR-74 | footer open line | <OPEN AMOUNT> open to heir	grid_footer_totals, grp_gr18_texts_verbatim
+328	GR-18	| T-GR-75 | key, Open to heir | your heirs can spend	grp_key_lines, grp_gr18_texts_verbatim
+329	GR-18	| T-GR-76 | key, soon tags | act before it opens |	grp_key_lines, grp_gr18_texts_verbatim
+330	GR-18	| T-GR-77 | key, Funded | resting | D1 key |	grp_key_lines, grp_gr18_texts_verbatim
+331	GR-18	| T-GR-78 | key, Empty | no coins | D1 key |	grp_key_lines, grp_gr18_texts_verbatim
+332	GR-18	| T-GR-79 | key, date refuge | Date refuge: each wallet opens	grp_key_lines, grp_gr18_texts_verbatim
+333	GR-18	| T-GR-80 | key, ring | Wait refuge: the ring shows the	grp_key_lines, grp_gr18_texts_verbatim
+334	GR-18	| T-GR-81 | key, rail marks | A mark on the rail	grp_key_lines, grp_gr18_texts_verbatim
+334	GR-18	A wait refuge's mark sits where its first coins open; a dashed	grp_key_lines, grp_gr18_texts_verbatim
+335	GR-18	| T-GR-82 | key, bars | Bar height: the balance against the	grp_key_lines, grp_gr18_texts_verbatim
+336	GR-18	| T-GR-83 | key, footer | The bottom row adds up each	grp_key_lines, grp_gr18_texts_verbatim
+337	GR-18	| T-GR-84 | key, drag | Drag a refuge by its name,	grp_key_lines, grp_gr18_texts_verbatim
+338	GR-18	| T-GR-85 | key, orders | Right-click the refuge column, or use	grp_key_lines, grp_gr18_texts_verbatim
+339	GR-18	| T-GR-86 | key, variant marks | The stack and the number	grp_key_lines, grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
+339	GR-18	Their coins count in every total, and the ring and the mark	grp_key_lines, grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
+339	GR-18	This version does not show variants yet; a future version will. |	grp_key_lines, grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
+340	GR-18	| T-GR-87 | key, scroll hint | The refuge column stays; the	grp_key_lines, grp_gr18_texts_verbatim
+341	GR-18	| T-GR-88 | hover, no opening in blocks | Refugium Wallet cannot	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
+341	GR-18	The wallet's screen shows mr's label. | author; architect lock-kind sweep (seconds	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
+342	GR-18	| T-GR-89 | right-edge marker | more → | STOP-G3 (a), Brian	grid_more_marker_looks, grp_gr18_texts_verbatim
+343	GR-18	| T-GR-90 | marker's accessible name, not funded | <R>: more epochs	grid_more_marker_looks, grp_gr18_texts_verbatim
+344	GR-18	| T-GR-91 | marker's accessible name, funded | <R>: more epochs to	grid_more_marker_looks, grp_gr18_texts_verbatim
+345	GR-18	| T-GR-92 | marker's accessible name, deadline approaching | <R>: more epochs	grid_more_marker_looks, grp_gr18_texts_verbatim
+346	GR-18	| T-GR-93 | marker's accessible name, past deadline | <R>: more epochs	grid_more_marker_looks, grp_gr18_texts_verbatim
+347	GR-18	| T-GR-94 | key, ticks | Ticks are 52,560 blocks apart, about	grid_tick_every_52560_blocks, grp_gr18_texts_verbatim
+347	GR-18	When they are close together only some carry a label.	grid_tick_every_52560_blocks, grp_gr18_texts_verbatim
+347	GR-18	The epochs are spaced by the refuge with the shortest time between	grid_tick_every_52560_blocks, grp_gr18_texts_verbatim
+348	GR-18	| T-GR-95 | cell's second reading line, wait wallet with an epoch	grid_cell_short_reading_lines, grp_gr18_texts_verbatim
+349	GR-18	| T-GR-96 | reading line, date cell, no date known | opens	grp_about_when, grp_gr18_texts_verbatim
+350	GR-18	| T-GR-97 | hover, variant count | Variant wallets holding coins in	grid_variant_coins_lead_the_cell, grp_gr18_texts_verbatim
+351	GR-18	| T-GR-99 | label rule line, time-lock axis | Opens on dates	grid_calendar_date_placement_future, grp_gr18_texts_verbatim
+352	GR-18	| T-GR-100 | reading line, calendar cell | opens <DATE> | STOP-G14	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
+353	GR-18	| T-GR-101 | hover, funded calendar cell | Every coin in this	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
+354	GR-18	| T-GR-102 | hover, empty calendar cell | This wallet holds no	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
+354	GR-18	Coins sent here open to your heirs on <DATE>. | author, from	grid_calendar_cell_reading_line, grp_gr18_texts_verbatim
+355	GR-18	| T-GR-104 | reading line, calendar date passed | opened <DATE> |	grid_calendar_cell_past_date, grp_gr18_texts_verbatim
+356	GR-18	| T-GR-105 | cell's second reading line, wait wallet with a calendar	grid_wait_cell_calendar_line, grp_gr18_texts_verbatim
+357	GR-18	| T-GR-106 | hover, wait wallet with a calendar date | <E>	grid_wait_cell_calendar_line, grid_cell_both_dates, grp_gr18_texts_verbatim
+358	GR-18	| T-GR-107 | hover, empty wait cell with a calendar date, appended	grid_wait_cell_calendar_line, grp_gr18_texts_verbatim
+359	GR-18	| T-GR-109 | hover, Open to heir, Move forward has a target	grid_due_hover_by_target, grp_gr18_texts_verbatim
+360	GR-18	| T-GR-110 | hover, wait counted in seconds | Each deposit opens	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
+360	GR-18	This wait counts time, not blocks, so no date is shown for	grid_seconds_wait_cell_has_no_state, grp_gr18_texts_verbatim
+361	GR-18	| T-GR-111 | reading line, refuge with no lock | any time	grid_no_opening_cell, grp_gr18_texts_verbatim
+362	GR-18	| T-GR-112 | hover, refuge with no lock | No path of	grid_no_opening_cell, grp_gr18_texts_verbatim
+363	GR-18	| T-GR-113 | cell's second reading line, wait wallet with a calendar	grid_wait_cell_floor, grp_gr18_texts_verbatim
+364	GR-18	| T-GR-114 | hover, empty wait cell with a calendar floor, appended	grid_wait_cell_floor, grp_gr18_texts_verbatim
+365	GR-18	| T-GR-115 | hover, wait wallet with a calendar floor ahead |	grid_wait_cell_floor, grp_gr18_texts_verbatim
+366	GR-18	| T-GR-116 | hover, empty wait cell with a `from` lock, ordered	grid_wait_cell_floor, grp_regtest_wait_cell_floor, grp_gr18_texts_verbatim
+366	GR-18	A deposit confirmed in the next block opens to your heirs at	grid_wait_cell_floor, grp_regtest_wait_cell_floor, grp_gr18_texts_verbatim
+367	GR-18	| T-GR-98 | hover, explainer | A future version of Refugium Wallet	grid_variant_explainer_cites_boards, grp_gr18_texts_verbatim
+432	GR-20	**E-G1** §5.3 "Epoch columns" (Q-19) becomes: "**Grid cells:** a numeral on a	GATE:errata
+433	GR-20	**E-G2** §7 tags table: the tag "Open" (Q-16) reads "Open to heir",	GATE:errata
+433	GR-20	The Refresh soon trigger (Q-17) adds "(within mr's lead in blocks, `Lead::from_days(180).blocks`)".	GATE:errata
+433	GR-20	Why: 11-17 Q2 named and styled the tag; the trigger needed mr's	GATE:errata
+434	GR-20	**E-G3** §5.4 (Q-15) adds, at the end of that bullet as E-G8	GATE:errata
+434	GR-20	This rule governs text estimates, not graphic labels (design/SPEC_grid.md GR-3)." Why: GRID	GATE:errata
+435	GR-20	**E-G4** §10.3 (Q-20) adds: "Kept on this computer, outside save files, in	GATE:errata
+436	GR-20	**E-G5** §7 D-3 "Epoch horizon" (design/SPEC_ui_refugium_wallet.md@38ad064:L4167) becomes: "**D-3 The grid**: one row	GATE:errata
+437	GR-20	**E-G6** §7 D-2 (Q-18) gains, at its end: "On the grid (D-3)	GATE:errata
+438	GR-20	**E-G7** (to the parent, design/SPEC_screens_plan.md, SP-6 at L107 and the T-DB-04 row	GATE:errata
+438	GR-20	T-DB-05, T-DB-06 and the label card's rule line keep their texts.	GATE:errata
+438	GR-20	Why: STOP-G2 (b)	GATE:errata
+438	GR-20	(Q-36).	GATE:errata
+439	GR-20	**E-G8** (STOP-G14; UI §5.4 narrowed, Brian: reduce scope) §5.4's first bullet (design/SPEC_ui_refugium_wallet.md@38ad064:L3935-3936)	GATE:errata
+439	GR-20	The parent's references to the ban (design/SPEC_screens_plan.md, SP-2 and SP-18 item 4)	GATE:errata
+439	GR-20	This spec carries the erratum; the UI spec file is frozen and	GATE:errata
+440	GR-20	**E-G9** (review r3 I-2; Brian 2026-11-19, Q-50, Q-51) §7 "Epoch status tags"	GATE:errata
+440	GR-20	Why: Brian ruled that a cell an heir can spend carries all	GATE:errata
+440	GR-20	The parent (design/SPEC_screens_plan.md) draws no tag (SP-22 gives the grid body to	GATE:errata
+441	GR-20	**E-G10** (Brian 2026-11-19: "Yes, V3 shelves", Q-52; to this spec, GR-17.3) the	GATE:errata, grid_variant_marks_geometry
+441	GR-20	Why: Brian chose V3's below-only shelves everywhere.	GATE:errata, grid_variant_marks_geometry
+441	GR-20	Neither the UI spec nor the parent names a stack mark (the	GATE:errata, grid_variant_marks_geometry
+442	GR-20	**E-G11** (Brian 2026-11-19: "Drop 2nd pill (Recommended)", Q-53, Q-54)	GATE:errata
+442	GR-20	E-G9's second sentence (the grid's second pill, **Move now** or **Refresh now**,	GATE:errata
+442	GR-20	Why: in VariantsRuledV3's specimens the second pill under "Open to heir" runs	GATE:errata
+443	GR-20	**E-G12** (Brian 2026-11-19, Q-55, Q-56; to this spec, GR-12.2 and GR-18) a	GATE:errata, grid_banner_variant_only, grid_banner_mixed_counts_main
+443	GR-20	Why: nothing in this version moves a variant's coins (the parent's SP-11),	GATE:errata, grid_banner_variant_only, grid_banner_mixed_counts_main
+443	GR-20	Neither the UI spec nor the parent words the banner's body, so	GATE:errata, grid_banner_variant_only, grid_banner_mixed_counts_main
+470	GR-22	None of the existing tests at `38ad064` asserts on the grid (`git	GATE:changed-tests
+470	GR-22	The screens-plan build's rows (SP-20) stay as they are.	GATE:changed-tests
+470	GR-22	The parent's T-DB-04 cell line (E-G7) is asserted by no test at	GATE:changed-tests
+471	GR-22	Suites that walk every route gain the grid's elements once the parent's	GATE:changed-tests
+471	GR-22	Expected values: this spec's.	GATE:changed-tests
+479	GR-23	| grid_window_starts_at_oldest_funded_epoch | GR-3.3 | Family vault funded only in epochs 1	grid_window_starts_at_oldest_funded_epoch
+480	GR-23	| grid_no_funded_cell_subtitle | GR-3.2 | every cell empty: T-GR-04 shows, T-GR-03 is	grid_no_funded_cell_subtitle
+481	GR-23	| grid_window_shows_due_wait_cell | GR-3.3 | Rainy-day refuge (wait N 52,560, own anchor	grid_window_shows_due_wait_cell
+482	GR-23	| grid_wait_cell_floor | GR-2, GR-5.2 (architect lock-kind sweep truth) | wallet (k,	grid_wait_cell_floor
+483	GR-23	| grid_coin_opening_oldest | GR-2 (Brian 2026-11-19) | label `@0 any time; @1	grid_coin_opening_oldest
+484	GR-23	| grid_cell_both_dates | GR-5.2 (architect lock-kind sweep Q6) | a date wallet	grid_cell_both_dates
+485	GR-23	| grid_rows_draw_to_one_epoch_past | GR-3.6 (STOP-G3) | Family vault funded in epochs 0	grid_rows_draw_to_one_epoch_past
+486	GR-23	| grid_more_marker_looks | GR-3.7 (STOP-G3) | at 960 px with hidden cells	grid_more_marker_looks
+487	GR-23	| grid_tick_every_52560_blocks | GR-3.4, GR-13.3 (STOP-G1, STOP-G11) | the fixture's yearly refuges:	grid_tick_every_52560_blocks
+488	GR-23	| grid_scale_per_shortest_delta | GR-3.4 (STOP-G11) | yearly refuges only: 131 px per	grid_scale_per_shortest_delta
+489	GR-23	| grid_tick_labels_thin | GR-3.4, GR-3.5 (STOP-G11) | tick spacing tau in px	grid_tick_labels_thin
+490	GR-23	| grid_rail_is_label_top_edge | GR-4.2 | the rail is 2 px #8FA8C8 and	grid_rail_is_label_top_edge
+491	GR-23	| grid_rule_line_texts | GR-4.3 | Family vault: "Opens on a date, one	grid_rule_line_texts
+492	GR-23	| grid_cell_tags_by_first_coins | GR-5.4, GR-8.4, GR-13.3 (review r3 I-2; E-G11) | o	grid_cell_tags_by_first_coins
+493	GR-23	| grid_variant_coins_lead_the_cell | GR-2, GR-17 | Rainy-day (2): main wallet oldest coin	grid_variant_coins_lead_the_cell
+494	GR-23	| grid_ring_drains_from_twelve | GR-6 (Q-41) | L 13,140 of N 52,560: arc	grid_ring_drains_from_twelve
+495	GR-23	| grid_variant_marks_geometry | GR-17.3 (E-G10) | n = 0: no chip, no	grid_variant_marks_geometry
+496	GR-23	| grid_variant_explainer_cites_boards | GR-17.4 | the source that draws T-GR-98 and the	grid_variant_explainer_cites_boards
+497	GR-23	| grid_ring_follows_date_path | GR-6 (STOP-G8) | Rainy-day Epoch II, H = tip	grid_ring_follows_date_path
+498	GR-23	| grid_refused_row | GR-5.4 | d(k) refused: that row's cells show amounts,	grid_refused_row
+499	GR-23	| grid_seconds_wait_cell_has_no_state | GR-5.4 | a funded cell whose only wallet counts	grid_seconds_wait_cell_has_no_state
+499	GR-23	This wait counts time, not blocks, so no date is shown for	grid_seconds_wait_cell_has_no_state
+500	GR-23	| grid_cell_short_reading_lines | GR-5.2 (STOP-G2) | a date cell whose band's early	grid_cell_short_reading_lines
+501	GR-23	| grid_cell_opens_wallet | GR-5.3 | click, Enter and Space on an empty	grid_cell_opens_wallet
+502	GR-23	| grid_hover_card_texts | GR-8.4 | Family vault (0) open: lines T-GR-30 "Origin	grid_hover_card_texts
+503	GR-23	| grid_hover_card_opens_on_focus_and_esc_closes | GR-8.1 | Tab to a cell opens its card	grid_hover_card_opens_on_focus_and_esc_closes
+504	GR-23	| grid_hover_card_above_in_last_row | GR-8.2 | the last row's card's bottom edge is	grid_hover_card_above_in_last_row
+505	GR-23	| grid_hover_card_selected_look_eases_on_pointer | GR-15 | the pointer on a cell: the card	grid_hover_card_selected_look_eases_on_pointer
+506	GR-23	| grid_order_menu_items | GR-9.3 | right-click on the footer's "All refuges" cell	grid_order_menu_items
+507	GR-23	| grid_sorts_and_ties | GR-9.1 | Soonest to open: a refuge with no	grid_sorts_and_ties
+508	GR-23	| grid_order_menu_up_down | GR-10.2 (STOP-G6) | the menu opened with Shift+F10: focus	grid_order_menu_up_down
+509	GR-23	| grid_move_switches_to_your_order | GR-9.7 | with Creation order active and an older	grid_move_switches_to_your_order
+510	GR-23	| grid_arrows_focus_and_ends | GR-9.5 (STOP-G7), GR-16 | Move up on row 2	grid_arrows_focus_and_ends
+511	GR-23	| grid_move_announcement | GR-11 | after a move the focused arrow's description	grid_move_announcement
+512	GR-23	| grid_drag_esc_puts_back | GR-9.6 | pick up row 1, Esc: order unchanged;	grid_drag_esc_puts_back
+513	GR-23	| grid_order_remembered_hashed | GR-9.8, GR-21 item 6 | choose Your order, reopen:	grid_order_remembered_hashed
+514	GR-23	| grid_new_refuge_joins_end | GR-9.8 | a saved Your order [2, 0] on	grid_new_refuge_joins_end
+515	GR-23	| grid_one_refuge_no_order_controls | GR-9.9 (STOP-G9) | K = 1: no order button,	grid_one_refuge_no_order_controls
+516	GR-23	| grid_banner_arrived_coin | GR-12.1 | o = 1: a coin in wallet	grid_banner_arrived_coin
+517	GR-23	| grid_banner_dismiss_until_new_coin | GR-12.3 | Dismiss hides it; the same coins at	grid_banner_dismiss_until_new_coin
+518	GR-23	| grid_banner_open_button | GR-12.2 | T-GR-70 reads "Open Origin" for wallet (0,	grid_banner_open_button
+519	GR-23	| grid_banner_variant_only | GR-12.2 (E-G12) | o = 1: the only arrived	grid_banner_variant_only
+519	GR-23	(a hidden variant), confirmed at a height at or above its epoch	grid_banner_variant_only
+520	GR-23	| grid_banner_variant_only_several | GR-12.2 (E-G12) | the only arrived coins are confirmed	grid_banner_variant_only_several
+521	GR-23	| grid_banner_mixed_counts_main | GR-12.2 (E-G12) | arrived confirmed coins in wallet (1,	grid_banner_mixed_counts_main
+522	GR-23	| grid_no_d2_banner | GR-12.4 (STOP-G5) | a read with a Refresh soon	grid_no_d2_banner
+523	GR-23	| grid_footer_totals | GR-13.1 | All refuges equals the header total and	grid_footer_totals
+524	GR-23	| grid_tab_order | GR-10.1 | Tab from How Refugium works reaches: T-GR-03	grid_tab_order
+525	GR-23	| grid_shift_f10_opens_menu | GR-10.2 | focus on a Move down arrow, Shift+F10	grid_shift_f10_opens_menu
+526	GR-23	| grid_sticky_column_scrolls_sideways | GR-14.2 | at 960 px with a track wider	grid_sticky_column_scrolls_sideways
+527	GR-23	| grid_keyboard_changes_instant | GR-15 | a reorder by Space and a sort	grid_keyboard_changes_instant
+528	GR-23	| grid_crumb_row_focus | GR-10.3 | crumb "<R>" of refuge 2: focus is	grid_crumb_row_focus
+529	GR-23	| grid_esc_from_wallet_focuses_its_cell | GR-10.6 (STOP-G10) | open wallet (1, 2) from its	grid_esc_from_wallet_focuses_its_cell
+530	GR-23	| grid_no_opening_cell | GR-5.1, GR-5.4 (r1 I-1; r2 I-B) | a no-lock	grid_no_opening_cell
+531	GR-23	| grid_calendar_date_placement_future | GR-2, GR-5.1, GR-5.4 (STOP-G14) | Fixture: tip `blocks` 1,302,560,	grid_calendar_date_placement_future
+531	GR-23	Hp(0) = 1,302,560 + (1,924,992,000 - 1,893,456,000) / 600 = tip +	grid_calendar_date_placement_future
+531	GR-23	(review r3 I-2); neither has a rail mark, ring arc or leader;	grid_calendar_date_placement_future
+532	GR-23	| grid_calendar_date_placement_past | GR-2, GR-3.3, GR-5.1 (STOP-G14) | Same tip and Family	grid_calendar_date_placement_past
+532	GR-23	`from 2025-01-01` (empty), wallet (1, 0)	grid_calendar_date_placement_past
+532	GR-23	`from 2029-12-22` (funded).	grid_calendar_date_placement_past
+532	GR-23	Hp(1) = tip - 1,440 (10 days, 864,000 s / 600), so	grid_calendar_date_placement_past
+533	GR-23	| grid_calendar_cell_reading_line | GR-5.2, GR-5.4, GR-8.4 (STOP-G14) | The funded cell with	grid_calendar_cell_reading_line
+533	GR-23	Coins sent here open to your heirs on 2033-01-01." (T-GR-102); neither shows	grid_calendar_cell_reading_line
+534	GR-23	| grid_calendar_cell_tags_by_kind | GR-5.4, GR-8.4, GR-12.1, GR-13.1 (review r3 I-2) | Tip	grid_calendar_cell_tags_by_kind
+534	GR-23	(one epoch every 182 days), so mr's o = 1 and d	grid_calendar_cell_tags_by_kind
+534	GR-23	Move soon, a hatched bar, hover "Every coin in this wallet opens	grid_calendar_cell_tags_by_kind
+534	GR-23	Funded, hover T-GR-101; (3, 3)	grid_calendar_cell_tags_by_kind
+534	GR-23	Empty, hover T-GR-102; every reading line is T-GR-100 and no cell has	grid_calendar_cell_tags_by_kind
+535	GR-23	| grid_calendar_cell_past_date | GR-5.2 (architect lock-kind sweep Q3) | a calendar cell	grid_calendar_cell_past_date
+536	GR-23	| grid_wait_cell_calendar_line | GR-5.2, GR-8.4 (architect lock-kind sweep Q4) | a wait	grid_wait_cell_calendar_line
+537	GR-23	| grid_due_hover_by_target | GR-5.4, GR-8.4 (STOP-R3-A; architect lock-kind sweep Q5; E-G11) |	grid_due_hover_by_target
+538	GR-23	| grid_scale_counts_time_lock_delta | GR-3.4 (architect lock-kind sweep C9) | a yearly height	grid_scale_counts_time_lock_delta
+539	GR-23	| grid_sort_calendar_refuge_by_placement | GR-9.1 (review r3 I-2) | Tip as grid_calendar_date_placement_future; Family	grid_sort_calendar_refuge_by_placement
+540	GR-23	| grid_empty_cell_ideal_x | GR-5.1, GR-5.2, GR-5.5 (r1 I-2, I-4, I-5, I-6) |	grid_empty_cell_ideal_x
+541	GR-23	| grid_hover_latest_event_wins | GR-8.1 (r1 I-15) | focus on cell A and	grid_hover_latest_event_wins
+542	GR-23	| grid_read_ends_during_drag | GR-10.5 (r1 I-13) | a read that ends while	grid_read_ends_during_drag
+543	GR-23	| grid_footer_cells_131_wide | GR-13.1 (r1 I-12) | footer epoch cells are 131	grid_footer_cells_131_wide
+544	GR-23	| grid_left_right_move_focus_in_row | GR-10.2 (STOP-G13) | focus on a cell: Right moves	grid_left_right_move_focus_in_row
+545	GR-23	| grid_up_down_move_between_rows | GR-10.2 (STOP-G13) | focus on a cell: Down moves	grid_up_down_move_between_rows
