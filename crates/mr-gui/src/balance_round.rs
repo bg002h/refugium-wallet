@@ -307,9 +307,25 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
     s.set_save_field_label(create::SAVE_FIELD_LABEL.into());
 
     // Opening Send makes no call (MD24-10): it only redraws.
+    s.set_lead_text(send_model::LEAD_TEXT.into());
     let (c, w) = (ctl.clone(), app.as_weak());
-    app.global::<BalanceBridge>()
-        .on_send_opened(move || redraw(&w, &c));
+    app.global::<BalanceBridge>().on_send_opened(move || {
+        // Wallet (k, e)'s Send binds From to that wallet (SP-10); the dashboard's own Send
+        // button has no wallet.
+        if let Some(app) = w.upgrade() {
+            let wallet = shown_wallet(&app);
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
+            match wallet {
+                Some((k, e)) => ctl
+                    .restore
+                    .with_model(|r| node.with_ref(|n| send.open_wallet(model, r, n, k, e))),
+                None => send.open_without_wallet(),
+            }
+        }
+        redraw(&w, &c);
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     s.on_opened(move || redraw(&w, &c));
     {
@@ -561,8 +577,20 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_amber(v.amber);
     s.set_lines_rest(rest_block(&v.lines, v.amber));
     s.set_elapsed(strings(&v.elapsed));
-    s.set_from(froms(v));
+    // With the fixed card (SP-10) From is not a list.
+    s.set_from(if v.from_card.is_some() {
+        ModelRc::new(VecModel::from(Vec::<SdFrom>::new()))
+    } else {
+        froms(v)
+    });
     s.set_from_none(v.from_none.unwrap_or_default().into());
+    s.set_has_card(v.from_card.is_some());
+    let card = v.from_card.clone().unwrap_or_default();
+    s.set_card_line(card.line.as_str().into());
+    s.set_card_plain(card.plain.clone().unwrap_or_default().into());
+    s.set_card_label(card.label.as_str().into());
+    s.set_card_note(card.note.into());
+    s.set_card_stays(strings(&card.stays));
     // A field is set only when the model holds other text, so typing keeps
     // its cursor.
     if s.get_pay_to().as_str() != v.pay_to.text {

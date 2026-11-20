@@ -53,6 +53,17 @@ export global SendBridge {
     in property <bool> amber;
     in property <[string]> elapsed;
 
+    // T-SD-02: the lead that heads the screen.
+    in property <string> lead-text;
+    // SP-10's fixed From card (a wallet opened Send): T-SD-03, its plain line, its label under
+    // "Show details" (shown unfolded when there is no plain line), T-SD-04, one T-SD-05 line each.
+    in property <bool> has-card;
+    in property <string> card-line;
+    in property <string> card-plain;
+    in property <string> card-label;
+    in property <string> card-note;
+    in property <[string]> card-stays;
+
     // The fields.
     in property <[SdFrom]> from;
     in property <string> from-none;
@@ -126,7 +137,45 @@ component Body inherits Text {
 component Fields inherits VerticalLayout {
     spacing: 14px;
     Muted { text: SendBridge.from-label; }
-    if SendBridge.from-none != "": Body { text: SendBridge.from-none; }
+    if SendBridge.has-card: VerticalLayout {
+        spacing: 4px;
+        property <bool> card-details-open: false;
+        send-card-line := SelectableText {
+            text: SendBridge.card-line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        if SendBridge.card-plain != "": send-card-plain := SelectableText {
+            text: SendBridge.card-plain;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
+        if SendBridge.card-plain != "": DetailsButton {
+            open: card-details-open;
+            toggled => { card-details-open = !card-details-open; }
+        }
+        if SendBridge.card-plain == "" || card-details-open: send-card-label := SelectableText {
+            text: SendBridge.card-label;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+        send-card-note := SelectableText {
+            text: SendBridge.card-note;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+        for s in SendBridge.card-stays: send-card-stays := SelectableText {
+            text: s;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
+    }
+    if !SendBridge.has-card && SendBridge.from-none != "": Body { text: SendBridge.from-none; }
     for f[i] in SendBridge.from: VerticalLayout {
         spacing: 4px;
         property <bool> details-open: false;
@@ -251,6 +300,12 @@ export component SendScreen inherits Rectangle {
                 }
                 for e in SendBridge.elapsed: Muted { text: e; }
                 if !NodeBridge.synced: NodeActions { }
+            }
+            if SendBridge.enabled: send-lead-text := SelectableText {
+                text: SendBridge.lead-text;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
             }
             if SendBridge.enabled: Fields { }
             HorizontalLayout {

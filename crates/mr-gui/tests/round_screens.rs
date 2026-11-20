@@ -3098,6 +3098,8 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             let s = app.global::<SendBridge>();
             some("offer-note", b.get_offer_note(), &mut out);
             if s.get_enabled() {
+                // D1: the lead T-SD-02 heads the screen.
+                some("send-lead-text", s.get_lead_text(), &mut out);
                 // [W4a] Each From item's sum, plain line and (when there is
                 // no plain line) mr's label, as blocks under its tick box.
                 for f in s.get_from().iter() {

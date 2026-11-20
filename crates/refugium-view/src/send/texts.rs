@@ -50,8 +50,7 @@ pub const CHANGE_MARK: &str = "Change, back to this Refugium";
 /// Review: the fee warning.
 pub const FEE_WARNING_TEXT: &str = "The fee is more than a tenth of the amount.";
 /// After Save.
-pub const SAME_COINS_TEXT: &str =
-    "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
+pub const SAME_COINS_TEXT: &str = "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
 
 /// In place of a Review whose coins Balance's latest read no longer shows
 /// as confirmed (architect xr-send-stale-review-s1).

@@ -2343,7 +2343,10 @@ fn scpp_send_texts_on_screen() {
     pump_until(&app, "Send", |_| true);
     assert_eq!(route(&app), Route::RoundSend);
     let t_sd_02 = "Refugium builds the transaction and saves it as an unsigned PSBT file. Sign it on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.";
-    assert!(common::shows_line(&app, t_sd_02), "T-SD-02 is on the screen");
+    assert!(
+        common::shows_line(&app, t_sd_02),
+        "T-SD-02 is on the screen"
+    );
     assert!(
         common::shows_line(
             &app,
