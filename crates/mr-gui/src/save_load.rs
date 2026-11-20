@@ -1528,6 +1528,10 @@ fn advance(app: &AppWindow, c: &Shared) {
                 }
                 drop(guard);
                 if ended {
+                    // No row reaches this call with a waiting run: this arm needs unsaved work
+                    // that is not the open item's (`lost`), and one work per window (FIX D2)
+                    // keeps Create empty while a Restore run waits. Kept as the guard for a
+                    // window that ever holds both (review rw#149 r2 I-1).
                     release_waiting_run(c);
                 }
             }

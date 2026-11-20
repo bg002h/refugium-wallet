@@ -3309,3 +3309,111 @@ fn sl3_header_close_with_detached_work_asks() {
     settle(&app);
     assert!(has_field(&app, "Save to"), "Save did not open Save as");
 }
+
+// ---- review rw#149 r2 I-1: every end of a Restore item gives back a waiting run -------------
+
+/// The line Restore's waiting run puts on the Node screen while it holds the node job lock.
+const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
+
+/// A Restore item saved to `<dir>/home/work.dat`, its run waiting at the wallet-file screen
+/// (step 6, `s6_kind` 2) and holding the node job lock.
+fn waiting_restore(name: &str) -> (AppWindow, PathBuf, PathBuf) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a Refugium from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, format!("@0={RPLATE0}").into());
+    let j = rb.invoke_add_plate();
+    rb.invoke_edit_plate(j, format!("@1={RPLATE1}").into());
+    let k = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(k, RSC0.into());
+    let l = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(l, RSC1.into());
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert_eq!(items_in(&dir, &path)[0].kind, 2, "a Restore draft");
+    assert!(rb.invoke_open_step(5));
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "the wallet-file screen", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    assert_eq!(
+        app.global::<NodeBridge>().get_job_line(),
+        RUN_WAITS_LINE,
+        "the run holds the node job lock"
+    );
+    // The autosave of the steps taken: nothing is due afterwards. (The node job is held while the
+    // run waits, so `settle` would never return here.)
+    mock_elapsed_time(Duration::from_millis(2000));
+    pump_until(&app, "the autosave", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+    let items = items_in(&dir, &path);
+    let step = items[0].records.iter().find(|r| r.kind == 8).unwrap();
+    assert_eq!(step.data, [6u8], "the step shown is saved");
+    (app, dir, path)
+}
+
+/// The waiting run was given back: the Node screen no longer shows its line.
+fn assert_run_given_back(app: &AppWindow, when: &str) {
+    assert_ne!(
+        app.global::<NodeBridge>().get_job_line(),
+        RUN_WAITS_LINE,
+        "the node job lock is still held {when}"
+    );
+    assert!(!app.global::<NodeBridge>().get_job_running());
+}
+
+/// Review rw#149 r2 I-1 (item_ended): header Close with nothing to save ends the Restore item
+/// and gives back its waiting run.
+#[test]
+fn sl3_header_close_gives_back_a_waiting_run() {
+    let (app, dir, path) = waiting_restore("fw_wait_header_close");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start);
+    assert!(!lock_held(&dir, &path), "the file closed");
+    assert_run_given_back(&app, "after the header Close");
+}
+
+/// Review rw#149 r2 I-1 (close_and_open): the Open question's "Close and open" ends the Restore
+/// item and gives back its waiting run.
+#[test]
+fn sl3_close_and_open_gives_back_a_waiting_run() {
+    let (app, dir, path) = waiting_restore("fw_wait_close_and_open");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQS_CLOSE);
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    assert!(!lock_held(&dir, &path), "the file closed");
+    assert_run_given_back(&app, "after Close and open");
+}
+
+/// Review rw#149 r2 I-1 (jobs_ended): a header Close whose save runs ends the Restore item when
+/// the save finishes, and gives back its waiting run.
+#[test]
+fn sl3_close_after_save_gives_back_a_waiting_run() {
+    let (app, dir, path) = waiting_restore("fw_wait_close_save");
+    // A change the file does not hold: the step shown (the fields are disabled while the run waits).
+    assert!(app.global::<RestoreBridge>().invoke_open_step(2));
+    press_id(&app, "StartFlowHeader::header-close");
+    assert!(
+        app.global::<SaveLoadBridge>().get_running(),
+        "no save ran before the Close ended"
+    );
+    pump_until(&app, "the Close's save", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+    assert_eq!(route(&app), Route::Start);
+    assert!(!lock_held(&dir, &path), "the file closed");
+    assert_run_given_back(&app, "after the Close's save");
+}
