@@ -7406,7 +7406,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## mrgui-w3d-balance-to-grid
 
 - Tier: Minor
-- Status: deferred-minor
+- Status: closed (GREEN 1.5: the grid is home and the stub grid is gone; Claude Sonnet 5.5, claude-sonnet-5-5)
 - Owning phase: the grid build brief (not yet written)
 - Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
 - Owed: as Q4.

@@ -3922,8 +3922,9 @@ text holds).
 
 ### 5.3 Motifs
 
-- **Epoch columns:** a numeral, a bar for funds held, the next date any non-quorum path
-  opens, and a status tag (§7).
+- **Grid cells:** a numeral on a calendar page (date wallets) or in a stopwatch whose ring
+  drains with the time left on the first coins (wait wallets), a reading line, a bar for funds
+  held, the amount and a status tag (§7; design/SPEC_grid.md).
 - **Seed letters:** a square tile with the letter in Cinzel, its role tag, and the
   first and last words of its BIP-39 block; the letter is never derived from word 1's
   initial [A-M1].
@@ -4176,11 +4177,7 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
   (§11); a signer gap (D-5); a plate re-check the user scheduled. With none of these,
   no banner. Example: "Heir 1 can spend 0.30000000 sBTC in Epoch III from block H,
   estimated between <e> and <l>: refresh these coins before then."
-- **D-3 Epoch horizon** per setup: one column per epoch in the horizon, starting at
-  Origin. A column's date is the earliest moment any non-quorum path can spend any of
-  its coins, absolute or relative. Selecting a column lists each path in words with
-  its own opening, every duration from the library ("Heir 2 alone: from block H";
-  "Heir 1 alone: <library duration> after each deposit, earliest block H") [A3-N4].
+- **D-3 The grid**: one row per refuge, its cells on one time line (design/SPEC_grid.md).
 - **D-4 Plates:** plates the user holds show "verified <date>" from step 7 or a later
   re-check. The card and mk1 plates may be re-checked here by typing them (public);
   an ms1 plate only in a sitting ("Check plate <L> in a sitting"), whose

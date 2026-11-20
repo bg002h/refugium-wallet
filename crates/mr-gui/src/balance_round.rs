@@ -857,31 +857,6 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
 
-/// The stub grid's cells (screens plan A4): every wallet of the read, funded
-/// rows first; the first of each refuge is marked.
-fn cells(rows: &[TitleRow], empty: &[TitleRow]) -> ModelRc<crate::ui::StubCellItem> {
-    let mut seen: Vec<usize> = Vec::new();
-    let v: Vec<crate::ui::StubCellItem> = rows
-        .iter()
-        .chain(empty)
-        .filter_map(|r| {
-            let (k, e) = r.key?;
-            let first = !seen.contains(&k);
-            if first {
-                seen.push(k);
-            }
-            Some(crate::ui::StubCellItem {
-                label: r.cell_label()?.into(),
-                k: i32::try_from(k).ok()?,
-                e: i32::try_from(e).ok()?,
-                refuge: r.refuge.as_str().into(),
-                first,
-            })
-        })
-        .collect();
-    ModelRc::new(VecModel::from(v))
-}
-
 fn members(rows: &[TitleRow]) -> ModelRc<BlMember> {
     let v: Vec<BlMember> = rows
         .iter()
@@ -941,6 +916,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_lines_rest(rest_block(&v.lines, v.amber));
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
+            // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
+            crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);
             if let Some((k, e)) = shown {
                 let sb = app.global::<crate::ui::ShellBridge>();
@@ -958,7 +935,6 @@ fn refresh(app: &AppWindow, c: &Shared) {
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
-                b.set_cells(cells(&s.rows, &s.empty_rows));
                 b.set_members(members(&s.rows));
                 b.set_empty_members(members(&s.empty_rows));
                 b.set_fold_label(s.fold.clone().unwrap_or_default().into());

@@ -1,0 +1,606 @@
+// The dashboard's grid body (design/SPEC_grid.md): heading, axis row, one row per refuge
+// (label card, rail, cells), the past zone, the today line and the footer. Every number and text
+// is refugium-view's `dashboard::grid` model (src/grid_round.rs sets GridBridge); this file
+// draws them and forwards the holder's actions (the one open-wallet entry of ShellBridge).
+import { Motion, Theme } from "../theme.slint";
+import { ShellBridge } from "../bridge.slint";
+import { FocusRing, Icon, Shield } from "../widgets.slint";
+
+// A cell (GR-5): tag-kind 0 none, 1 Empty, 2 Open to heir, 3 Move soon, 4 Refresh soon, 5 Funded.
+export struct GridCellItem {
+    k: int,
+    e: int,
+    refuge: string,
+    first: bool,
+    x: length,
+    h: length,
+    numeral: string,
+    origin: bool,
+    wait: bool,
+    ring: bool,
+    arc-path: string,
+    arc-full: bool,
+    ring-amber: bool,
+    reading: string,
+    second: string,
+    bar: length,
+    amount: string,
+    unit: string,
+    empty: bool,
+    tag: string,
+    tag-kind: int,
+    name: string,
+    desc: string,
+    // 0 none, 1 the amber X, 2 the ice dot, 3 the dim dot, 4 the dashed dot.
+    mark-kind: int,
+    mark-x: length,
+    leader: bool,
+    leader-path: string,
+}
+
+// A row (GR-4).
+export struct GridRowItem {
+    k: int,
+    name: string,
+    rule: string,
+    total: string,
+    wait: bool,
+    a11y: string,
+    y: length,
+    h: length,
+    cells: [GridCellItem],
+}
+
+export struct GridTickItem {
+    x: length,
+    label: string,
+}
+
+export global GridBridge {
+    // Whether a read with amounts exists (GR-3.1): nothing is drawn without one.
+    in property <bool> shown;
+    in property <string> heading;
+    in property <string> subtitle;
+    in property <string> corner;
+    in property <string> total-chip;
+    in property <[GridRowItem]> rows;
+    in property <[GridTickItem]> ticks;
+    // The today line's x in the track (-1: not drawn), its two labels.
+    in property <length> tip-x: -1px;
+    in property <string> today;
+    in property <string> today-block;
+    // The track's extent in px (GR-3.6) and the rows' total height.
+    in property <length> extent: 0px;
+    in property <length> rows-h: 0px;
+    // The tick spacing in px (GR-3.4).
+    in property <length> tau: 0px;
+    // What the amount fit's row measures (GR-26 `grid-amount-fit`): the widest value, unit and tag
+    // drawn, in px, set by the cells as they are drawn.
+    in-out property <length> value-w: 0px;
+    in-out property <length> tag-w: 0px;
+}
+
+// The tag pill's icon path (24 x 24).
+global GridIcons {
+    pure public function tag-icon(kind: int) -> string {
+        kind == 2 ? "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V18"
+        : kind == 3 ? "M5 12 H19 M13 6 L19 12 L13 18"
+        : kind == 4 ? "M12 7 V12 L15 14 M12 3 A9 9 0 1 0 12.01 3"
+        : kind == 5 ? "M5 12 L10 17 L19 7"
+        : ""
+    }
+}
+
+component TagPill inherits Rectangle {
+    in property <string> text;
+    in property <int> kind;
+    height: 24px;
+    border-radius: 999px;
+    background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
+    border-width: root.kind == 1 || root.kind == 3 || root.kind == 4 ? 1px : 0px;
+    border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
+    init => { GridBridge.tag-w = max(GridBridge.tag-w, pill-row.preferred-width); }
+    pill-row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        alignment: center;
+        if GridIcons.tag-icon(root.kind) != "": Icon {
+            d: GridIcons.tag-icon(root.kind);
+            width: 11px;
+            height: 11px;
+            y: (parent.height - self.height) / 2;
+            stroke-width: 2.4px;
+            stroke: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : Theme.amber;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            font-weight: 600;
+            letter-spacing: 0.72px;
+            color: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
+            accessible-role: none;
+        }
+    }
+}
+
+// One cell (GR-5.2): a button 124 px wide, the row's height tall.
+export component GridCell inherits Rectangle {
+    in property <GridCellItem> c;
+    out property <bool> focused: focus.has-focus;
+    width: 124px;
+    height: root.c.h;
+    border-radius: 14px;
+    background: touch.has-hover ? Theme.nav-active : Theme.card;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    accessible-role: button;
+    accessible-label: root.c.name;
+    accessible-description: root.c.desc;
+    accessible-action-default => { ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge); }
+    forward-focus: focus;
+    focus := FocusScope {
+        x: -12px;
+        y: -12px;
+        width: parent.width + 24px;
+        height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge);
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
+        clicked => {
+            focus.focus();
+            ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge);
+        }
+        mouse-cursor: pointer;
+    }
+    init => {
+        if (root.c.first && root.c.k == ShellBridge.focus-k) {
+            focus.focus();
+            ShellBridge.focus-done();
+        }
+    }
+    VerticalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 4px;
+        // The instrument (48 x 48): a stopwatch with its ring for a wait cell, a calendar page
+        // for a date cell; Origin's shield where a numeral sits.
+        Rectangle {
+            height: 48px;
+            if root.c.wait: Rectangle {
+                width: 48px;
+                x: (parent.width - 48px) / 2;
+                Rectangle {
+                    x: 5.3px;
+                    y: 5.3px;
+                    width: 37.4px;
+                    height: 37.4px;
+                    border-radius: 18.7px;
+                    background: Theme.panel-deep;
+                    border-width: 1.2px;
+                    border-color: Theme.line-soft;
+                }
+                Rectangle {
+                    x: 9.72px;
+                    y: 9.72px;
+                    width: 28.56px;
+                    height: 28.56px;
+                    border-radius: 14.28px;
+                    border-width: 4px;
+                    border-color: Theme.line;
+                }
+                if root.c.arc-full: Rectangle {
+                    x: 9.72px;
+                    y: 9.72px;
+                    width: 28.56px;
+                    height: 28.56px;
+                    border-radius: 14.28px;
+                    border-width: 4px;
+                    border-color: root.c.ring-amber ? Theme.amber : Theme.ice;
+                }
+                if root.c.arc-path != "": Path {
+                    width: 48px;
+                    height: 48px;
+                    viewbox-width: 48;
+                    viewbox-height: 48;
+                    commands: root.c.arc-path;
+                    fill: transparent;
+                    stroke-width: 4px;
+                    stroke-line-cap: round;
+                    stroke: root.c.ring-amber ? Theme.amber : Theme.ice;
+                }
+            }
+            if !root.c.wait: Rectangle {
+                width: 34px;
+                height: 38px;
+                x: (parent.width - 34px) / 2;
+                y: 5px;
+                border-radius: 5px;
+                background: Theme.panel-deep;
+                border-width: 1.2px;
+                border-color: Theme.line-soft;
+                Rectangle {
+                    height: 9px;
+                    y: 0px;
+                    border-radius: 4px;
+                    background: Theme.ice-deep;
+                }
+            }
+            if root.c.origin: Shield {
+                scale: 0.5;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2 + (root.c.wait ? 0px : 4px);
+            }
+            if !root.c.origin: Text {
+                text: root.c.numeral;
+                width: parent.width;
+                height: parent.height;
+                y: root.c.wait ? 0px : 4px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-family: Theme.display;
+                font-weight: 700;
+                font-size: 12px;
+                color: Theme.text;
+                accessible-role: none;
+            }
+        }
+        // The reading line (wraps, never truncated).
+        Text {
+            text: root.c.reading;
+            wrap: word-wrap;
+            font-family: Theme.mono;
+            font-size: Theme.tag-min;
+            color: Theme.caption;
+            accessible-role: none;
+        }
+        if root.c.second != "": Text {
+            text: root.c.second;
+            wrap: word-wrap;
+            font-family: Theme.mono;
+            font-size: Theme.tag-min;
+            color: Theme.caption;
+            accessible-role: none;
+        }
+        // The bar well (58 px).
+        Rectangle {
+            height: 58px;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line-soft;
+            }
+            Rectangle {
+                x: (parent.width - 44px) / 2;
+                width: 44px;
+                height: root.c.bar;
+                y: parent.height - self.height - 1px;
+                border-radius: 4px;
+                background: root.c.empty ? Theme.empty-bar
+                    : root.c.tag-kind == 2 ? Theme.amber
+                    : root.c.tag-kind == 3 || root.c.tag-kind == 4 ? Theme.amber.transparentize(0.45)
+                    : @linear-gradient(0deg, Theme.ice-deep 0%, Theme.frost 100%);
+            }
+        }
+        // The amount: the value never breaks, the unit wraps to a second line.
+        Text {
+            text: root.c.amount;
+            font-family: Theme.mono;
+            font-size: 14px;
+            color: root.c.empty ? Theme.caption : Theme.text;
+            overflow: clip;
+            accessible-role: none;
+            init => { GridBridge.value-w = max(GridBridge.value-w, self.preferred-width); }
+        }
+        Text {
+            text: root.c.unit;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: Theme.caption;
+            accessible-role: none;
+        }
+        if root.c.tag != "": HorizontalLayout {
+            alignment: start;
+            TagPill {
+                text: root.c.tag;
+                kind: root.c.tag-kind;
+            }
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        radius: 14px;
+    }
+}
+
+// A refuge's label card (GR-4.3): not a selectable block, the row's drag handle in 3.x.
+component LabelCard inherits Rectangle {
+    in property <GridRowItem> r;
+    width: 224px;
+    height: 203px;
+    background: Theme.card;
+    border-top-left-radius: 14px;
+    border-top-right-radius: 0px;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    accessible-role: groupbox;
+    accessible-label: root.r.a11y;
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 6px;
+        alignment: center;
+        HorizontalLayout {
+            spacing: 8px;
+            // The refuge glyph: a stopwatch ring for a wait refuge, a calendar page for a date refuge.
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                y: 0px;
+                border-radius: root.r.wait ? 11px : 4px;
+                border-width: 2px;
+                border-color: Theme.ice-light;
+            }
+            Text {
+                text: root.r.name;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                font-weight: 500;
+                color: Theme.text;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+        }
+        Text {
+            text: root.r.rule;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.caption;
+            accessible-role: none;
+        }
+        Text {
+            text: root.r.total;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            accessible-role: none;
+        }
+    }
+}
+
+// One row: the label card at the left, the rail across the whole track and the cells on it.
+component GridRow inherits Rectangle {
+    in property <GridRowItem> r;
+    in property <length> track-w;
+    height: root.r.h;
+    LabelCard {
+        x: 0px;
+        y: 7px;
+        r: root.r;
+    }
+    // The rail is the card's top edge: 2 px `caption`, 7 px below the row's top, from the
+    // card's left x across the track (GR-4.2).
+    rail := Rectangle {
+        x: 0px;
+        y: 7px;
+        width: 240px + root.track-w;
+        height: 2px;
+        background: Theme.caption;
+        accessible-role: none;
+    }
+    Rectangle {
+        x: 240px;
+        y: 0px;
+        width: root.track-w;
+        height: root.height;
+        clip: true;
+        // Leaders and rail marks are on the rail, under the cells.
+        for c in root.r.cells: Rectangle {
+            if c.leader: Path {
+                x: 0px;
+                y: 7px;
+                width: root.track-w;
+                height: 24px;
+                viewbox-width: root.track-w / 1px;
+                viewbox-height: 24;
+                commands: c.leader-path;
+                fill: transparent;
+                stroke-width: 1px;
+                stroke: Theme.line-soft;
+                accessible-role: none;
+            }
+            // The amber X, the ice dot, the dim dot and the dashed dot (GR-5.5).
+            if c.mark-kind == 1: Path {
+                x: c.mark-x - 5px;
+                y: 3px;
+                width: 10px;
+                height: 10px;
+                viewbox-width: 10;
+                viewbox-height: 10;
+                commands: "M0 0 L10 10 M10 0 L0 10";
+                fill: transparent;
+                stroke-width: 2px;
+                stroke: Theme.amber;
+                accessible-role: none;
+            }
+            if c.mark-kind >= 2: Rectangle {
+                x: c.mark-x - 5px;
+                y: 3px;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: c.mark-kind == 2 ? Theme.ice : c.mark-kind == 3 ? Theme.empty-bar : Theme.panel;
+                border-width: c.mark-kind == 4 ? 1.5px : 0px;
+                border-color: Theme.caption;
+                accessible-role: none;
+            }
+        }
+        for c in root.r.cells: GridCell {
+            x: c.x;
+            y: 27px;
+            c: c;
+        }
+    }
+}
+
+// The panel (GR-3.1): `surface-200`, radius 18 px, padding 22 px.
+export component GridPanel inherits Rectangle {
+    background: Theme.panel;
+    border-radius: 18px;
+    property <length> track-w: root.width - 44px - 240px;
+    height: panel-body.preferred-height + 44px;
+    panel-body := VerticalLayout {
+        x: 22px;
+        y: 22px;
+        width: root.width - 44px;
+        spacing: 0px;
+        // The heading row.
+        HorizontalLayout {
+            spacing: 12px;
+            height: 40px;
+            Text {
+                text: GridBridge.heading;
+                font-family: Theme.display;
+                font-weight: 600;
+                font-size: 19px;
+                letter-spacing: 0.76px;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: GridBridge.subtitle;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.caption;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+            }
+        }
+        // The axis row (70 px): the corner, then the time line's ticks, the today line and the chip.
+        Rectangle {
+            height: 70px;
+            Text {
+                text: GridBridge.corner;
+                x: 0px;
+                y: 8px;
+                font-family: Theme.body;
+                font-size: Theme.tag-min;
+                letter-spacing: 2.16px;
+                color: Theme.caption;
+            }
+            Rectangle {
+                x: 240px;
+                width: root.track-w;
+                height: parent.height;
+                clip: true;
+                for t in GridBridge.ticks: Rectangle {
+                    x: t.x;
+                    y: 40px;
+                    width: 1px;
+                    height: 8px;
+                    background: Theme.caption;
+                    if t.label != "": Text {
+                        x: -30px;
+                        y: 10px;
+                        width: 61px;
+                        text: t.label;
+                        horizontal-alignment: center;
+                        font-family: Theme.mono;
+                        font-size: Theme.tag-min;
+                        color: Theme.caption;
+                    }
+                }
+                if GridBridge.tip-x >= 0px: Rectangle {
+                    x: GridBridge.tip-x;
+                    y: 0px;
+                    width: 2px;
+                    height: parent.height;
+                    background: Theme.ice;
+                    Text {
+                        x: 6px;
+                        y: 2px;
+                        text: GridBridge.today;
+                        font-family: Theme.body;
+                        font-size: Theme.tag-min;
+                        color: Theme.text;
+                    }
+                    Text {
+                        x: 6px;
+                        y: 18px;
+                        text: GridBridge.today-block;
+                        font-family: Theme.mono;
+                        font-size: Theme.tag-min;
+                        color: Theme.caption;
+                    }
+                }
+                Rectangle {
+                    x: parent.width - self.width;
+                    y: 4px;
+                    height: 32px;
+                    width: chip-text.preferred-width + 24px;
+                    border-radius: 10px;
+                    background: Theme.panel-deep;
+                    border-width: 1px;
+                    border-color: Theme.line-soft;
+                    chip-text := Text {
+                        text: GridBridge.total-chip;
+                        x: 12px;
+                        vertical-alignment: center;
+                        height: parent.height;
+                        font-family: Theme.mono;
+                        font-size: Theme.body-size;
+                        color: Theme.text;
+                    }
+                }
+            }
+        }
+        // The rows, over the past zone and the today line.
+        Rectangle {
+            height: GridBridge.rows-h;
+            // The past zone: `surface-100` from the left edge to the today line.
+            if GridBridge.tip-x > 0px: past-zone := Rectangle {
+                // GR-3.4: a band, never reduced opacity.
+                x: 240px;
+                width: min(GridBridge.tip-x, root.track-w);
+                height: parent.height;
+                background: Theme.panel-deep;
+                accessible-role: none;
+            }
+            for r in GridBridge.rows: GridRow {
+                y: r.y;
+                width: parent.width;
+                r: r;
+                track-w: root.track-w;
+            }
+            if GridBridge.tip-x >= 0px && GridBridge.tip-x < root.track-w: today-line := Rectangle {
+                x: 240px + GridBridge.tip-x;
+                width: 2px;
+                height: parent.height;
+                background: Theme.ice;
+                accessible-role: none;
+            }
+        }
+    }
+}

@@ -94,6 +94,8 @@ pub(crate) struct Counted {
     pub(crate) confirmed_outpoints: BTreeSet<(String, u64)>,
     /// Each member's counted outputs (amount and confirmations), in the same order (the wallet screen).
     pub(crate) coins: Vec<Vec<Coin>>,
+    /// Each coin's (txid, vout), parallel to `coins` (the grid's dismissed set, GR-21 item 6).
+    pub(crate) coin_outpoints: Vec<Vec<Option<(String, u64)>>>,
     /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
     pub(crate) difference: i128,
     /// d(k), o(k) and the tip of this read (SP-7).
@@ -208,6 +210,7 @@ type Split = (
     Vec<usize>,
     BTreeSet<(String, u64)>,
     Vec<Vec<Coin>>,
+    Vec<Vec<Option<(String, u64)>>>,
 );
 
 fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
@@ -215,6 +218,7 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
     let mut confirmed_outputs = vec![0; labels.len()];
     let mut confirmed_outpoints = BTreeSet::new();
     let mut coins: Vec<Vec<Coin>> = vec![Vec::new(); labels.len()];
+    let mut coin_outpoints: Vec<Vec<Option<(String, u64)>>> = vec![Vec::new(); labels.len()];
     let mut rows: Vec<MemberRow> = labels
         .into_iter()
         .map(|label| MemberRow {
@@ -236,6 +240,9 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
                 confirmations: o.confirmations,
             });
         }
+        if let Some(c) = coin_outpoints.get_mut(i) {
+            c.push(o.outpoint.clone());
+        }
         if o.confirmations >= 1 {
             row.confirmed = row.confirmed.saturating_add(o.sats);
             if let Some(n) = confirmed_outputs.get_mut(i) {
@@ -248,7 +255,13 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
             row.unconfirmed = row.unconfirmed.saturating_add(o.sats);
         }
     }
-    (rows, confirmed_outputs, confirmed_outpoints, coins)
+    (
+        rows,
+        confirmed_outputs,
+        confirmed_outpoints,
+        coins,
+        coin_outpoints,
+    )
 }
 
 fn tip_blocks(raw: &RawValue) -> Option<u64> {
@@ -299,7 +312,8 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
     let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
     let raw = send(n, Method::GetBalances, vec![])?;
     let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
-    let (members, confirmed_outputs, confirmed_outpoints, coins) = count(&call.descriptors, &outs);
+    let (members, confirmed_outputs, confirmed_outpoints, coins, coin_outpoints) =
+        count(&call.descriptors, &outs);
     let total: u128 = members
         .iter()
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
@@ -313,6 +327,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
         confirmed_outputs,
         confirmed_outpoints,
         coins,
+        coin_outpoints,
         difference,
         epochs: epoch_calls(
             &call.card,
