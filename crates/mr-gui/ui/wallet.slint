@@ -1,0 +1,75 @@
+// The wallet frame (screens plan A4, SP-5): the crumb, the title and the
+// subtitle of wallet (k, e). The wallet screen's body is phase B's; Send is
+// the stand-in button of the built Send gate until B3b.
+import { Theme } from "theme.slint";
+import { IceButton } from "widgets.slint";
+import { Route, ShellBridge } from "bridge.slint";
+import { PageTitle, RoundPage } from "round/parts.slint";
+import { BalanceBridge } from "round/balance.slint";
+import { WizButton } from "wizard/parts.slint";
+
+// "All refuges › <R> › <E>" with T-SH-03 beside it: every part but the last
+// is a button.
+export component Crumb inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+    for part[i] in ShellBridge.crumb: HorizontalLayout {
+        spacing: 8px;
+        if i < ShellBridge.crumb.length - 1: IceButton {
+            label: part;
+            clicked => { ShellBridge.crumb-pressed(i); }
+        }
+        if i == ShellBridge.crumb.length - 1: Text {
+            text: part;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        if i < ShellBridge.crumb.length - 1: Text {
+            text: "›";
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+    Text {
+        text: ShellBridge.esc-hint;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+    }
+}
+
+export component WalletScreen inherits RoundPage {
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        padding: 32px;
+        spacing: 18px;
+        alignment: start;
+        Crumb { }
+        PageTitle { text: ShellBridge.wallet-title; }
+        Text {
+            text: ShellBridge.wallet-subtitle;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: BalanceBridge.send-label;
+                enabled: BalanceBridge.send-enabled;
+                reason: BalanceBridge.send-reason;
+                clicked => {
+                    BalanceBridge.send-opened();
+                    ShellBridge.navigate(Route.round-send);
+                }
+            }
+        }
+    }
+}

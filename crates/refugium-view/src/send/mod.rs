@@ -510,6 +510,14 @@ impl SendModel {
         self.result = None;
     }
 
+    /// Leaving Send by Back, Esc or the crumb (SP-5): what it built is dropped,
+    /// as a field change drops it. Not while a Build runs.
+    pub fn drop_result(&mut self) {
+        if !self.building {
+            self.changed();
+        }
+    }
+
     /// Choose From's member at `i` (its place in [`SendView::from`]).
     /// Returns whether it is chosen; a greyed member is not.
     pub fn choose_from(

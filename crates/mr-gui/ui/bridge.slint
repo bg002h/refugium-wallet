@@ -76,4 +76,19 @@ export global ShellBridge {
     in property <string> finding-title;
     in property <string> finding-lead;
     in property <[FindingItem]> finding-items;
+    // The wallet frame (SP-5): the crumb's parts (the last is no button), the
+    // wallet's title and subtitle, T-SH-03, and whether Send was opened from a
+    // wallet. A press on part i of the crumb is `crumb-pressed(i)`.
+    in property <[string]> crumb;
+    callback crumb-pressed(int);
+    in property <string> wallet-title;
+    in property <string> wallet-subtitle;
+    in property <string> esc-hint;
+    in property <bool> send-from-wallet;
+    // The one open-wallet entry (k, e, <R>) a click, Enter or Space on a cell uses.
+    callback open-wallet(int, int, string);
+    // The focus-row entry: refuge k's first cell takes the keyboard focus when
+    // the dashboard opens with it set (-1: none); the cell reports it taken.
+    in property <int> focus-k: -1;
+    callback focus-done();
 }

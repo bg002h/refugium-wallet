@@ -36,6 +36,34 @@ pub struct AppView {
     /// The screen an unbuilt page (the tour, a manual or glossary page,
     /// "Finding your way") was opened from; Close returns there (SP-13).
     page_opened_from: Option<Route>,
+    /// The wallet (k, e) the wallet screen shows (SP-5).
+    wallet: Option<WalletRef>,
+    /// Whether Send was opened from a wallet screen (its crumb has a fourth
+    /// part and Back returns there) rather than from the dashboard.
+    send_from_wallet: bool,
+}
+
+/// The wallet (k, e) of refuge `refuge` (`<R>`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WalletRef {
+    /// The refuge's shape number.
+    pub k: usize,
+    /// The epoch.
+    pub e: u64,
+    /// `<R>`: the refuge's name as written.
+    pub refuge: String,
+}
+
+impl WalletRef {
+    /// `<E>` (SP-2): "Origin" or "Epoch <numeral>".
+    pub fn epoch(&self) -> String {
+        crate::dashboard::format::epoch_title(self.e)
+    }
+
+    /// `<GLOSS e>` (SP-2): "<E> (epoch e in mr)".
+    pub fn gloss(&self) -> String {
+        texts::gloss(&self.epoch(), self.e)
+    }
 }
 
 impl AppView {
@@ -47,6 +75,8 @@ impl AppView {
             route: Route::Start,
             node_opened_from: None,
             page_opened_from: None,
+            wallet: None,
+            send_from_wallet: false,
         }
     }
 
@@ -94,6 +124,9 @@ impl AppView {
         if route == Route::Node && self.route != Route::Node {
             self.node_opened_from = Some(self.route);
         }
+        if route == Route::Send {
+            self.send_from_wallet = self.route == Route::Wallet && self.wallet.is_some();
+        }
         if route != self.route
             && matches!(
                 route,
@@ -123,7 +156,7 @@ impl AppView {
 
     /// Close (or Esc) on an unbuilt page; false on any other screen.
     pub fn close_page(&mut self) -> bool {
-        match self.close_target() {
+        match self.up_target() {
             Some(to) => self.navigate(to).is_ok(),
             None => false,
         }
@@ -139,6 +172,13 @@ impl AppView {
             Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD.to_owned()),
             Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE.to_owned()),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND.to_owned()),
+            Some(Route::Wallet) if self.wallet.is_some() => {
+                let w = self.wallet.as_ref();
+                let label = w.map_or_else(String::new, |w| {
+                    format!("Continue to {}, {}", w.refuge, w.epoch())
+                });
+                (Route::Wallet, label)
+            }
             Some(Route::RailPlates) => (Route::RailPlates, texts::CONTINUE_PLATES.to_owned()),
             Some(Route::RailSigners) => (Route::RailSigners, texts::CONTINUE_SIGNERS.to_owned()),
             Some(Route::RailSettings) => (Route::RailSettings, texts::CONTINUE_SETTINGS.to_owned()),
@@ -154,6 +194,7 @@ impl AppView {
             matches!(
                 r,
                 Route::Dashboard
+                    | Route::Wallet
                     | Route::RoundReceive
                     | Route::Send
                     | Route::RailPlates
@@ -189,11 +230,57 @@ impl AppView {
         }
     }
 
-    /// Open wallet (k, e) of refuge `refuge`.
-    ///
-    /// A4 RED stub: only the route moves.
-    pub fn open_wallet(&mut self, _k: usize, _e: u64, _refuge: &str) {
+    /// Open wallet (k, e) of refuge `refuge` (the one open-wallet entry a cell's
+    /// click, Enter or Space uses, SP-6).
+    pub fn open_wallet(&mut self, k: usize, e: u64, refuge: &str) {
+        self.wallet = Some(WalletRef {
+            k,
+            e,
+            refuge: refuge.to_owned(),
+        });
         self.route = Route::Wallet;
+    }
+
+    /// The wallet the wallet screen shows.
+    pub fn wallet(&self) -> Option<&WalletRef> {
+        self.wallet.as_ref()
+    }
+
+    /// The crumb of the screen shown (SP-5): "All refuges › <R> › <E>", with
+    /// Send's fourth part when Send was opened from a wallet; empty on any
+    /// other screen.
+    pub fn crumb(&self) -> Vec<String> {
+        let Some(w) = self.wallet.as_ref() else {
+            return Vec::new();
+        };
+        let mut v = vec![texts::ALL_REFUGES.to_owned(), w.refuge.clone(), w.epoch()];
+        match self.route {
+            Route::Wallet => v,
+            Route::Send if self.send_from_wallet => {
+                v.push(texts::SEND_TITLE.to_owned());
+                v
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether Send was opened from a wallet screen.
+    pub fn send_from_wallet(&self) -> bool {
+        self.send_from_wallet
+    }
+
+    /// Esc, and Back on Send: one level up (SP-5): an action screen to its
+    /// wallet screen, a wallet screen to the dashboard, a rail target or the
+    /// Node screen reached from the rail to the dashboard, an unbuilt page as
+    /// its Close. `None` on the dashboard and on any screen with no level up.
+    pub fn up_target(&self) -> Option<Route> {
+        match self.route {
+            Route::Wallet => Some(Route::Dashboard),
+            Route::Send if self.send_from_wallet => Some(Route::Wallet),
+            Route::Send | Route::RoundReceive => Some(Route::Dashboard),
+            Route::Node if self.rail_shown() => Some(Route::Dashboard),
+            _ => self.close_target(),
+        }
     }
 
     /// Close the profile and go back to the start screen.

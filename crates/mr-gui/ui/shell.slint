@@ -16,6 +16,7 @@ import { SendBridge, SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
 import { FindingPage, NvPage } from "pages.slint";
+import { WalletScreen } from "wallet.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
@@ -350,6 +351,10 @@ export component AppWindow inherits Window {
     callback rail-picked(int);
 
     property <bool> narrow: root.width < Theme.narrow-below;
+    // A modal is open over the screen: Esc closes it and nothing else (SP-5).
+    property <bool> modal-open: CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
+        || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
+        || SaveLoadBridge.reopen-question != "" || SaveLoadBridge.open-question != "";
 
     ground := IceGround {
         // This round's start screen and Node screen, each with the status bar:
@@ -382,6 +387,9 @@ export component AppWindow inherits Window {
             }
         }
         if ShellBridge.route == Route.node: node-keys := PageKeys {
+            esc: ShellBridge.rail-shown && !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { if (ShellBridge.rail-shown) { self.focus(); } }
             paged(k) => { node-screen.page(k); }
             RailFrame {
                 shown: ShellBridge.rail-shown;
@@ -475,6 +483,9 @@ export component AppWindow inherits Window {
             }
         }
         if ShellBridge.route == Route.round-receive: receive-keys := PageKeys {
+            esc: !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { self.focus(); }
             paged(k) => { receive-screen.page(k); }
             RailFrame {
                 shown: true;
@@ -497,6 +508,9 @@ export component AppWindow inherits Window {
         if ShellBridge.route == Route.round-send: send-keys := PageKeys {
             // SL-E36: Send's save dialog is inside SendScreen.
             paging: !SendBridge.save-open;
+            esc: !SendBridge.save-open && !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { self.focus(); }
             paged(k) => { send-screen.page(k); }
             RailFrame {
                 shown: true;
@@ -505,6 +519,30 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     send-screen := SendScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        // A wallet screen (A4, SP-5): the crumb, the title and the subtitle; its
+        // body is phase B's.
+        if ShellBridge.route == Route.wallet: wallet-keys := PageKeys {
+            esc: !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { self.focus(); }
+            paged(k) => { wallet-screen.page(k); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    wallet-screen := WalletScreen { vertical-stretch: 1; }
                     Footer {
                         round: true;
                         node-label: NodeBridge.state-name;
@@ -580,7 +618,7 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
             && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
             && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page
-            && ShellBridge.route != Route.glossary-page
+            && ShellBridge.route != Route.glossary-page && ShellBridge.route != Route.wallet
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }

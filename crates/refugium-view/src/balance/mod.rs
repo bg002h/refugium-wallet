@@ -93,9 +93,21 @@ pub struct TitleRow {
     pub confirmed: u64,
     /// Its members' outputs with 0 confirmations, in satoshis.
     pub unconfirmed: u64,
+    /// The wallet (k, e) of this row: its refuge's shape number and its epoch;
+    /// `None` for a row whose label names no refuge and epoch.
+    pub key: Option<(usize, u64)>,
+    /// The refuge's name as written (`<R>`, SP-2), empty when `key` is `None`.
+    pub refuge: String,
 }
 
 impl TitleRow {
+    /// The stub grid's cell label `<W>` (SP-2): "<R>, <E>", `None` without a
+    /// wallet. A dev-only stand-in the grid plan deletes (ruling R1).
+    pub fn cell_label(&self) -> Option<String> {
+        let (_, e) = self.key?;
+        Some(format!("{}, {}", self.refuge, crate::dashboard::format::epoch_title(e)))
+    }
+
     /// [`Self::confirmed`] with 8 decimals and "sBTC".
     pub fn confirmed_text(&self) -> String {
         sbtc(self.confirmed)
@@ -116,6 +128,7 @@ fn title_rows(
 ) -> (Vec<TitleRow>, Vec<TitleRow>) {
     struct Group<'a> {
         key: Option<(usize, u64)>,
+        refuge: String,
         title: String,
         spoken: String,
         members: Vec<&'a MemberRow>,
@@ -130,8 +143,12 @@ fn title_rows(
             Some(g) => g.members.push(m),
             None => {
                 let (title, spoken) = titled.unwrap_or_default();
+                let refuge = key
+                    .and_then(|(k, _)| refuges.get(k).cloned())
+                    .unwrap_or_default();
                 groups.push(Group {
                     key,
+                    refuge,
                     title,
                     spoken,
                     members: vec![m],
@@ -165,6 +182,8 @@ fn title_rows(
                 plain,
                 confirmed: g.members.iter().map(|m| m.confirmed).sum(),
                 unconfirmed: g.members.iter().map(|m| m.unconfirmed).sum(),
+                key: g.key,
+                refuge: g.refuge,
             }
         })
         .partition(|r| r.confirmed > 0 || r.unconfirmed > 0)

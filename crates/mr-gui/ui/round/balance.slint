@@ -23,7 +23,18 @@ export struct BlMember {
     unconfirmed: string,
 }
 
+// A stub-grid cell (screens plan A4, ruling R1): wallet (k, e) of refuge
+// `refuge`, labelled `<W>`; `first` marks the first cell of its refuge.
+export struct StubCellItem {
+    label: string,
+    k: int,
+    e: int,
+    refuge: string,
+    first: bool,
+}
+
 export global BalanceBridge {
+    in property <[StubCellItem]> cells;
     // The texts (refugium-view's `balance::texts`).
     in property <string> balance-title;
     in property <string> receive-label;
@@ -198,6 +209,20 @@ component MemberRow inherits VerticalLayout {
     }
 }
 
+// A dev-only stand-in the grid plan deletes: one plain button per wallet; a
+// click, Enter or Space opens wallet (k, e) through the one open-wallet entry.
+component StubCell inherits IceButton {
+    in property <StubCellItem> c;
+    label: root.c.label;
+    clicked => { ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge); }
+    init => {
+        if (root.c.first && root.c.k == ShellBridge.focus-k) {
+            root.focus();
+            ShellBridge.focus-done();
+        }
+    }
+}
+
 export component BalanceScreen inherits RoundPage {
     property <bool> show-empty: false;
     content-height: body.preferred-height;
@@ -257,6 +282,10 @@ export component BalanceScreen inherits RoundPage {
             }
         }
         if !NodeBridge.synced: NodeActions { }
+        if BalanceBridge.has-sums: VerticalLayout {
+            spacing: 8px;
+            for c in BalanceBridge.cells: StubCell { c: c; }
+        }
         if BalanceBridge.has-sums: VerticalLayout {
             spacing: 14px;
             HorizontalLayout {

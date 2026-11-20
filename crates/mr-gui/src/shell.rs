@@ -128,15 +128,67 @@ pub fn install_round(
         let Some(app) = w.upgrade() else { return };
         app.global::<ShellBridge>().invoke_navigate(to_ui(to));
     });
-    // Close and Esc on an unbuilt page (SP-13).
+    // Close, Back and Esc: one level up (SP-5, SP-13). Leaving Send drops what it
+    // built; leaving it for the dashboard (opened from there) reads again, as the
+    // old Back did.
     let (w, v) = (app.as_weak(), view.clone());
     app.global::<ShellBridge>().on_close_page(move || {
+        let Some(app) = w.upgrade() else { return };
+        let (from, from_wallet) = {
+            let v = v.borrow();
+            (v.route(), v.send_from_wallet())
+        };
         let moved = v.borrow_mut().close_page();
         if moved {
+            if from == Route::Send {
+                app.global::<crate::ui::SendBridge>().invoke_drop_result();
+            }
             refresh_weak(&w, &v);
+            if from == Route::Send && !from_wallet {
+                app.global::<crate::ui::BalanceBridge>().invoke_opened();
+            }
+        }
+    });
+    // The one open-wallet entry (SP-6): a cell's click, Enter and Space.
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>().on_open_wallet(move |k, e, refuge| {
+        let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
+            return;
+        };
+        v.borrow_mut().open_wallet(k, e, refuge.as_str());
+        refresh_weak(&w, &v);
+    });
+    // A press on part i of the crumb (SP-5): "All refuges" opens the dashboard,
+    // "<R>" the dashboard with refuge k's first cell focused, "<E>" wallet (k, e).
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>().on_crumb_pressed(move |i| {
+        let Some(app) = w.upgrade() else { return };
+        let (from, wallet) = {
+            let v = v.borrow();
+            (v.route(), v.wallet().cloned())
+        };
+        let Some(wallet) = wallet else { return };
+        let to = if i == 2 { Route::Wallet } else { Route::Dashboard };
+        if v.borrow_mut().navigate(to).is_err() {
+            return;
+        }
+        if from == Route::Send {
+            app.global::<crate::ui::SendBridge>().invoke_drop_result();
+        }
+        let sb = app.global::<ShellBridge>();
+        if i == 1 {
+            sb.set_focus_k(i32::try_from(wallet.k).unwrap_or(-1));
+        }
+        refresh_weak(&w, &v);
+    });
+    let w = app.as_weak();
+    app.global::<ShellBridge>().on_focus_done(move || {
+        if let Some(app) = w.upgrade() {
+            app.global::<ShellBridge>().set_focus_k(-1);
         }
     });
     let b = app.global::<ShellBridge>();
+    b.set_esc_hint(texts::ESC_HINT.into());
     b.set_nv_unbuilt(texts::NV_UNBUILT.into());
     b.set_nv_close(texts::NV_CLOSE.into());
     b.set_finding_title(texts::FW_TITLE.into());
@@ -194,6 +246,18 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .into(),
     );
     app.global::<ShellBridge>().set_route(to_ui(view.route()));
+    let sb = app.global::<ShellBridge>();
+    sb.set_crumb(ModelRc::new(VecModel::from(
+        view.crumb()
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    )));
+    sb.set_send_from_wallet(view.send_from_wallet());
+    if let Some(w) = view.wallet() {
+        sb.set_wallet_title(w.refuge.as_str().into());
+        sb.set_wallet_subtitle(format!("{}{}", w.gloss(), texts::MAIN_WALLET_SUFFIX).into());
+    }
     app.global::<ShellBridge>().set_rail_shown(view.rail_shown());
     app.global::<ShellBridge>()
         .set_rail_selected(view.rail_selected() as i32);

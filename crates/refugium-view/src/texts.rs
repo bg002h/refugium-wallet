@@ -169,3 +169,17 @@ pub const RECOVERY_MANUAL: &str = "Recovery manual";
 pub const GLOSSARY: &str = "Glossary";
 /// The "Finding your way" entry (SP-13).
 pub const FINDING_YOUR_WAY: &str = "Finding your way";
+
+/// T-SH-02: the crumb's first part (SP-5).
+pub const ALL_REFUGES: &str = "All refuges";
+/// T-SH-03: beside the crumb.
+pub const ESC_HINT: &str = "Esc up one level";
+/// T-SD-01: Send's crumb part and title.
+pub const SEND_TITLE: &str = "Send";
+/// A wallet screen's subtitle after `<GLOSS e>` (SP-8 item 1).
+pub const MAIN_WALLET_SUFFIX: &str = " · Main wallet";
+
+/// `<GLOSS e>` (SP-2) of `<E>` `epoch`: "<E> (epoch e in mr)".
+pub fn gloss(epoch: &str, e: u64) -> String {
+    format!("{epoch} (epoch {e} in mr)")
+}
