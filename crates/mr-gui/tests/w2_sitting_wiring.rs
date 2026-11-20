@@ -1226,18 +1226,3 @@ fn scp_create_finish_bmo_step6() {
     assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
     assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
 }
-
-/// The fixture's `record @j=...` lines, the keys the Mint's request carried.
-fn fixture_keys() -> Vec<String> {
-    HANDBACK_FIXTURE
-        .lines()
-        .filter_map(|l| l.strip_prefix("record "))
-        .map(str::to_owned)
-        .collect()
-}
-
-fn by_label_default(app: &AppWindow, label: &str) {
-    button(app, label)
-        .unwrap_or_else(|| panic!("no button {label:?}"))
-        .invoke_accessible_default_action();
-}

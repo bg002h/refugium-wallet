@@ -1518,6 +1518,7 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
         roots,
         keys,
         hot: None,
+        practice: false,
     };
     String::from_utf8(handback::write(&h)).unwrap()
 }
