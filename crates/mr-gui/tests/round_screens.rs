@@ -5044,7 +5044,8 @@ fn round_no_call_on_mock_time() {
         }
     }
 
-    assert_eq!(ran.len(), 59, "the cases that ran: {ran:#?}");
+    // 57: C2's SP-19 dropped the two legacy Receive-screen cases (59 before).
+    assert_eq!(ran.len(), 57, "the cases that ran: {ran:#?}");
     assert!(
         failures.is_empty(),
         "{} of {} cases failed:\n{}",
