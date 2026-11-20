@@ -799,3 +799,46 @@ fn scp_create_finish_keys_pinned_at_mint() {
     b.invoke_edit_key(0, REC1.replace("@1=", "@0=").into());
     assert!(!b.get_minted(), "the key edit clears the card");
 }
+
+/// D1b Q2 (review s1 I-1): after T-EN-05 the held inputs are watched by no button: Create's
+/// finish block offers no enabled "Watch this Refugium", and neither Restore's step 5 watch nor
+/// step 6's first action starts a run.
+#[test]
+fn scp_create_finish_not_tied_offers_no_watch() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::NoChecks,
+        ..Default::default()
+    });
+    let (app, _installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert!(shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let before = sc.calls().len();
+    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium");
+    assert!(
+        watch
+            .as_ref()
+            .is_none_or(|w| w.accessible_enabled() != Some(true)),
+        "'Watch this Refugium' is offered after T-EN-05"
+    );
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_s6_action(0);
+    rb.invoke_watch();
+    drop(rb);
+    settle(&app);
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ListWallets),
+        "a run on 'Checked, not every seat tied': {calls:?}"
+    );
+}

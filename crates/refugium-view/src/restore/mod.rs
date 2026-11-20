@@ -854,6 +854,13 @@ impl RestoreModel {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
+        // Create's finish watches its held inputs only on Checked (SP-4 item 3, D1b Q2).
+        if self.parked.is_some() && s.state == Step5State::NotEveryTied {
+            return Gate {
+                enabled: false,
+                reason: None,
+            };
+        }
         if s.state.watchable() && node.state() == &NodeState::Synced {
             return match (self.watch.session_setup(), s.set_id.as_deref()) {
                 (_, None) => Gate {
