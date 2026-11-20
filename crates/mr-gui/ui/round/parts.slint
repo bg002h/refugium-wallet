@@ -95,6 +95,7 @@ export component SelectableText {
             accessible-label: root.text;
             edited => { self.text = root.text; }
             changed has-focus => {
+                Paging.typing = self.has-focus && root.in-page;
                 if (self.has-focus && root.in-page) {
                     PanelFocus.y = self.absolute-position.y;
                     PanelFocus.h = self.height;
@@ -580,6 +581,7 @@ export component PanelLines inherits Rectangle {
         accessible-label: root.text;
         edited => { self.text = root.text; }
         changed has-focus => {
+            Paging.typing = self.has-focus;
             if (self.has-focus) {
                 PanelFocus.y = self.absolute-position.y;
                 PanelFocus.h = self.height;
