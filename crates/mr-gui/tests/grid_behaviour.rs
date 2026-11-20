@@ -1122,7 +1122,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
         let s = v.to_string();
         let mut out = String::new();
         for (i, ch) in s.chars().enumerate() {
-            if i > 0 && (s.len() - i) % 3 == 0 {
+            if i > 0 && (s.len() - i).is_multiple_of(3) {
                 out.push(',');
             }
             out.push(ch);
@@ -1509,7 +1509,7 @@ fn multi_read(names: &[&str], funded: &[(usize, u64, u64)]) -> refugium_view::da
             let digits = h.to_string();
             let mut h_text = String::new();
             for (i, ch) in digits.chars().enumerate() {
-                if i > 0 && (digits.len() - i) % 3 == 0 {
+                if i > 0 && (digits.len() - i).is_multiple_of(3) {
                     h_text.push(',');
                 }
                 h_text.push(ch);
@@ -2062,7 +2062,7 @@ fn grp_key_lines() {
     let key: Vec<String> = g.get_key().iter().map(|s| s.to_string()).collect();
     assert_eq!(key[0], "your heirs can spend now");
     assert_eq!(key[4], "Date refuge: each wallet opens on its own date");
-    assert_eq!(key[14].starts_with("Ticks are 52,560 blocks apart"), true);
+    assert!(key[14].starts_with("Ticks are 52,560 blocks apart"));
     let tags: Vec<String> = g.get_key_tags().iter().map(|s| s.to_string()).collect();
     assert_eq!(tags, vec!["Open to heir", "Move soon", "Refresh soon", "Funded", "Empty"]);
     let t = texts(&app);
@@ -2162,10 +2162,10 @@ fn grid_tab_order() {
     three(&app);
     let mut seen: Vec<String> = vec![];
     for _ in 0..80 {
-        if let Some(f) = focused(&app) {
-            if seen.last() != Some(&f) {
-                seen.push(f);
-            }
+        if let Some(f) = focused(&app)
+            && seen.last() != Some(&f)
+        {
+            seen.push(f);
         }
         common::tab(app.window());
     }

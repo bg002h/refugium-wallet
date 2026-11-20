@@ -141,10 +141,10 @@ pub fn install_round(
         let moved = v.borrow_mut().close_page();
         if moved {
             // GR-10.6: back from a wallet, focus is on its cell, in view.
-            if from == Route::Wallet {
-                if let Some(wallet) = wallet {
-                    crate::grid_round::returning(&app, wallet.k, wallet.e);
-                }
+            if from == Route::Wallet
+                && let Some(wallet) = wallet
+            {
+                crate::grid_round::returning(&app, wallet.k, wallet.e);
             }
             if from == Route::Send {
                 app.global::<crate::ui::SendBridge>().invoke_drop_result();

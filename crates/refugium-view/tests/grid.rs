@@ -1743,7 +1743,9 @@ fn grid_new_refuge_joins_end() {
 fn scratch(name: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("grid-settings-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).expect("a scratch folder");
+    if let Err(e) = std::fs::create_dir_all(&d) {
+        panic!("a scratch folder: {e}");
+    }
     d
 }
 

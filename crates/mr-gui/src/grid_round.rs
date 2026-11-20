@@ -215,10 +215,10 @@ fn wire(app: &AppWindow) {
     });
     let w = app.as_weak();
     b.on_opened(move || {
-        if let Some(app) = w.upgrade() {
-            if earlier_shown() {
-                set_earlier(&app, false);
-            }
+        if let Some(app) = w.upgrade()
+            && earlier_shown()
+        {
+            set_earlier(&app, false);
         }
     });
     let w = app.as_weak();
@@ -321,7 +321,7 @@ fn drag_moved(app: &AppWindow, y: f32) {
             at += 1;
         }
     }
-    b.set_drop_at(i32::try_from(at).unwrap_or(0));
+    b.set_drop_at(at);
 }
 
 /// GR-9.6: the release: over the panel the rows take the new order at once; outside, the row goes back.
