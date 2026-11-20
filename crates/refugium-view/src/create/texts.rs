@@ -900,3 +900,15 @@ pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
         .replace("<holder>", holder)
         .replace("<parent title>", parent_title)
 }
+
+// ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
+/// W2-H-03 (warning); `l` is `<L>`.
+pub fn w2_h_03(_l: char) -> String {
+    String::new()
+}
+/// W2-H-05 (body).
+pub const W2_H_05: &str = "";
+/// W2-H-07 (warning); `l` is `<L>`.
+pub fn w2_h_07(_l: char) -> String {
+    String::new()
+}

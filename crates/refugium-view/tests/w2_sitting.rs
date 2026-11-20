@@ -1491,13 +1491,18 @@ fn sha_hex(bytes: &[u8]) -> String {
 fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) -> String {
     let p = plan::parse(plan_bytes).unwrap();
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    let rec = |seat: u32| {
-        fx.keys
+    // A seat the fixture has none for (an emergency key's) gets seat 0's record with the plan's path.
+    let rec = |seat: u32, path: &str| {
+        let mut r = fx
+            .keys
             .iter()
             .flat_map(|k| k.records.iter())
             .find(|r| r.seat == seat)
-            .unwrap()
-            .clone()
+            .unwrap_or_else(|| fx.keys[0].records.first().unwrap())
+            .clone();
+        r.seat = seat;
+        r.path = path.trim_start_matches("m/").to_owned();
+        r
     };
     let keys: Vec<handback::Key> = p
         .keys
@@ -1512,7 +1517,7 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
                         .map(|(_, l)| *l)
                 })
                 .unwrap();
-            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat, &s.path)).collect();
             handback::Key {
                 letter,
                 person: k.person.clone(),
@@ -1748,6 +1753,24 @@ fn w2_brought_letter_record_clash() {
     );
     assert!(ex.m.handback_bytes().is_some(), "the hand-back stays kept");
     assert_eq!(fx.keys.len(), 3);
+    // B2: the same with a phone wallet (Alice, her seed): Bob's letter K was in `hot-taken`,
+    // so losing it makes the plan stale (W2-HB-06); Carol's block still shows K.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    assert!(!ex.m.edit_key(1, &bob_record));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    assert!(hot_tail(&bytes)[3].contains('K'), "hot-taken names Bob's K");
+    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let section = ex.m.sitting_section(&idle_node()).unwrap();
+    assert_eq!(section.stale, Some(W2_HB_06), "the plan is stale");
+    // (Carol's W2-S-07 line is read from the hand-back, which a stale plan drops: the spec's
+    // "still shows W2-S-07 with K" cannot hold with that rule; logged in the report.)
+    let refusal = ex.m.seed_letter_refusal(bob, 'K').expect("K is disabled for Bob");
+    assert!(refusal.contains(&ex.m.seed_title(carol)), "{refusal}");
 }
 
 #[test]
@@ -1859,6 +1882,13 @@ struct Seen {
     root_bytes: Option<Vec<u8>>,
     root_first_card: bool,
     accept_grown_cosigner: bool,
+    role: Vec<String>,
+    hot_child: Option<String>,
+    hot_record: Vec<String>,
+    hot_key: Vec<String>,
+    hot_parent_passphrase: Option<String>,
+    hot_parent_fp: Option<String>,
+    first_hot_child: Vec<String>,
 }
 
 #[derive(Default)]
@@ -1886,6 +1916,13 @@ impl CreateApi for ReqApi {
             root_record: req.root_record.clone(),
             root_first_card: req.root_first_card,
             accept_grown_cosigner: req.accept_grown_cosigner,
+            role: req.role.clone(),
+            hot_child: req.hot_child.clone(),
+            hot_record: req.hot_record.clone(),
+            hot_key: req.hot_key.clone(),
+            hot_parent_passphrase: req.hot_parent_passphrase.clone(),
+            hot_parent_fp: req.hot_parent_fp.clone(),
+            first_hot_child: req.first_hot_child.clone(),
         });
         Outcome {
             report: Report::default(),
@@ -2852,6 +2889,17 @@ fn w2_hot_emergency_parent() {
         ])
     );
     plan::parse(&bytes).expect("ST-PLAN-20: `hot-holder` is the parent's person");
+    // B2: with a hand-back answering it, the request's `creator` role value lists E, ends `,hot`.
+    let mut ex = example_at(EXPORT_T);
+    let (a, vault) = (ex.a, ex.vault);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_parent(emergency));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('E', 24, 0, "D")));
+    let s = mint_once(&mut ex);
+    let role = s.role.iter().find(|r| r.starts_with("creator=creator:")).unwrap();
+    assert!(role.contains('E') && role.ends_with(",hot"), "{role}");
+    assert_eq!(s.hot_child.as_deref(), Some("E:24"));
 }
 
 #[test]
@@ -2923,4 +2971,140 @@ fn w2p_hot_draft_keys() {
     let s = m3.phone_section().unwrap();
     assert!(!s.on && s.plate);
     assert_eq!(draft_json(&m3)["sitting"]["hot"]["words"], json!(24));
+}
+
+// ---- phase B, step B2: the hot request fields and the missing phone wallet (§W2-12) ------
+
+const H_03: &str = "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card.";
+const H_05: &str = "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
+const H_07: &str = "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.";
+
+/// The four `hot-key` values of seed B's child 24/5 (design/fixtures/w2-hot-vectors.txt).
+const HOT_KEYS: [&str; 4] = [
+    "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
+    "[7fc514ac/84h/1h/0h]tpubDCvoHhSAPYRVn5ozh4NB9Ak1PHa2XnRuBSYAkPykEskARouivBtAbT5SC5UTsUKhhom3C6sJPxAxiJtBgwo3RuHCk5tUZowWVWdQTvVbTjY",
+    "[7fc514ac/49h/1h/0h]tpubDD1gJWZgci2NPHGNCZdpz8uJJos2K2hSyuLNkkbxm25zGTeKJvCCipPVHMyQXVA81Mknmsgm8XnywXY7iUxZMjfEHJyLpPU3hYCLVqCP863",
+    "[7fc514ac/44h/1h/0h]tpubDC6xBU757D6K21qHLnYvDSCszvFcjTXfiBQCVTCuid8WJbss6YoBMhoHUBEB9vMy64eBeP812tTX6rqqAmgusmEbGw6pQHskLUsQbMvWoZk",
+];
+
+fn hot_block(letter: char, words: u8, index: u32, child: &str) -> handback::Hot {
+    handback::Hot {
+        letter,
+        words,
+        index,
+        word1: child.to_owned(),
+        parent_passphrase: false,
+        seat: None,
+        keys: HOT_KEYS.map(str::to_owned).to_vec(),
+        verified: Some(true),
+    }
+}
+
+/// `hb` with a `hot` block (or none).
+fn with_hot(hb: &str, hot: Option<handback::Hot>) -> String {
+    let mut h = handback::parse(hb.as_bytes()).unwrap();
+    h.hot = hot;
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+/// Export a model whose phone wallet is Yes (Alice, her seed), write `hb_of(plan bytes)` as its
+/// hand-back and read it.
+fn hot_read(ex: &mut Ex, brought: &[(&str, char)], hot: Option<handback::Hot>) -> (TempDir, Vec<u8>) {
+    let (dir, bytes, hb) = exported(ex);
+    std::fs::write(&hb, with_hot(&handback_for(&bytes, brought, false), hot)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    (dir, bytes)
+}
+
+/// Mint the model once with the fake api; what the request held.
+fn mint_once(ex: &mut Ex) -> Seen {
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    let seen = api.seen();
+    assert_eq!(seen.len(), 1, "one create call");
+    seen[0].clone()
+}
+
+#[test]
+fn w2_hot_request() {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    // L13: the plan says 24; the hand-back's `hot` line says 12 (ST-HOT-02 may change it).
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "L")));
+    let fp_b = handback::parse(ex.m.handback_bytes().unwrap()).unwrap().keys[0]
+        .fingerprint
+        .clone();
+    let s = mint_once(&mut ex);
+    assert_eq!(s.hot_child.as_deref(), Some("B:12"));
+    assert_eq!(s.hot_record, ["B/12/3=L"]);
+    assert_eq!(s.hot_key, HOT_KEYS);
+    assert_eq!(s.hot_parent_passphrase.as_deref(), Some("no"));
+    assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_b.as_str()));
+    assert_eq!(s.first_hot_child, ["B"]);
+    assert!(
+        s.role.iter().any(|r| r == "creator=creator:B,hot"),
+        "Alice's role value ends `,hot`: {:?}",
+        s.role
+    );
+    assert!(s.role.iter().all(|r| !r.starts_with("cosigner1") || !r.ends_with(",hot")));
+}
+
+#[test]
+fn w2_hot_brought_request() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let brought = [("cosigner1", 'K')];
+    let (_dir, _bytes) = hot_read(&mut ex, &brought, Some(hot_block('K', 24, 0, "E")));
+    let s = mint_once(&mut ex);
+    assert_eq!(s.hot_child.as_deref(), Some("K:24"));
+    assert_eq!(s.hot_record, ["K/24/0=E"]);
+    assert_eq!(s.first_hot_child, ["K"]);
+    assert!(
+        s.role.iter().any(|r| r == "cosigner1=cosigner:K,hot"),
+        "Bob's role value lists K and ends `,hot`: {:?}",
+        s.role
+    );
+    // The same plan, a hand-back with no `hot` block: W2-H-07, and Mint sends no `first_hot_child`.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let (_dir, _bytes) = hot_read(&mut ex, &brought, None);
+    let n = ex.m.phone_notice().expect("the notice shows");
+    assert_eq!(n.text, H_07.replace("<L>", "K"));
+    let s = mint_once(&mut ex);
+    assert!(s.first_hot_child.is_empty() && s.hot_child.is_none());
+}
+
+#[test]
+fn w2_hot_missing() {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    let n = ex.m.phone_notice().expect("W2-H-03 shows");
+    assert_eq!(n.text, H_03.replace("<L>", "B"));
+    assert_eq!(n.action, Some("Make the card without a phone wallet"));
+    assert!(
+        ex.m.handback_notice().iter().all(|t| t != W2_HB_06),
+        "the plan is still current"
+    );
+    assert!(ex.m.decline_phone_wallet());
+    let n = ex.m.phone_notice().expect("W2-H-05 shows");
+    assert_eq!((n.text.as_str(), n.action), (H_05, None));
+    let s = mint_once(&mut ex);
+    assert!(s.hot_child.is_none() && s.hot_record.is_empty() && s.hot_key.is_empty());
+    assert!(s.hot_parent_fp.is_none() && s.first_hot_child.is_empty());
+    assert_eq!(s.keys, fixture_records(), "the cold keys are complete");
+    assert_eq!(draft_json(&ex.m)["sitting"]["hot"]["declined"], json!(true));
+    // A phone wallet answered No shows no notice.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    assert_eq!(ex.m.phone_notice(), None);
+    assert!(!ex.m.decline_phone_wallet());
 }

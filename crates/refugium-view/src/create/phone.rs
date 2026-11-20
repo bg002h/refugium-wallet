@@ -19,6 +19,17 @@ pub const PHONE_FROM: &str = "From which seed";
 pub const PHONE_WORDS: &str = "Words";
 /// The plate tick's label (§W2-12).
 pub const PHONE_PLATE: &str = "A plate for it";
+/// The one action of W2-H-03 and W2-H-07 (§W2-12, STOP-9).
+pub const HOT_DECLINE: &str = "Make the card without a phone wallet";
+
+/// What shows when the plan has a phone wallet and the hand-back has none (§W2-12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HotNotice {
+    /// W2-H-03 (letter plan), W2-H-07 (`hot ?`), or W2-H-05 once the action is taken.
+    pub text: String,
+    /// [`HOT_DECLINE`] until it is taken.
+    pub action: Option<&'static str>,
+}
 
 /// The closing check's result kept in the draft (§W2-15 `hot.closing`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,6 +281,16 @@ impl CreateModel {
         self.sitting.hot.plate = on;
         self.changed(false);
         true
+    }
+
+    /// The notice of a hand-back with no `hot` block for a plan with one (§W2-12).
+    pub fn phone_notice(&self) -> Option<HotNotice> {
+        None
+    }
+
+    /// Take "Make the card without a phone wallet"; whether it changed.
+    pub fn decline_phone_wallet(&mut self) -> bool {
+        false
     }
 
     /// Whether the plan has a phone wallet plate (the answer is Yes, its tick is on).
