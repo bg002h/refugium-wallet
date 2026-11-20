@@ -50,12 +50,21 @@ pub enum Route {
     RailSigners,
     /// The icon rail's Settings page (SP-3).
     RailSettings,
+    /// "How Refugium works" (SP-6, SP-13): the unbuilt tour.
+    Tour,
+    /// "Finding your way" (SP-13), opened from the tour page.
+    FindingYourWay,
+    /// The unbuilt Recovery manual page (SP-13). The old `RecoveryManual`
+    /// sidebar stand-in stays.
+    ManualPage,
+    /// The unbuilt glossary page (SP-13).
+    GlossaryPage,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 20] = [
+    pub const ALL: [Route; 24] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -76,6 +85,10 @@ impl Route {
         Route::RailPlates,
         Route::RailSigners,
         Route::RailSettings,
+        Route::Tour,
+        Route::FindingYourWay,
+        Route::ManualPage,
+        Route::GlossaryPage,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -112,6 +125,10 @@ impl Route {
             Route::RailPlates => "Plates",
             Route::RailSigners => "Signers",
             Route::RailSettings => "Settings",
+            Route::Tour => "How Refugium works",
+            Route::FindingYourWay => "Finding your way",
+            Route::ManualPage => "Recovery manual",
+            Route::GlossaryPage => "Glossary",
         }
     }
 
@@ -131,6 +148,10 @@ impl Route {
                 | Route::RailPlates
                 | Route::RailSigners
                 | Route::RailSettings
+                | Route::Tour
+                | Route::FindingYourWay
+                | Route::ManualPage
+                | Route::GlossaryPage
         )
     }
 }

@@ -886,3 +886,175 @@ fn scpp_no_rail_on_start_create_restore() {
     assert_eq!(route(&app), Route::Restore);
     assert_eq!(captions(&app), Vec::<String>::new(), "Restore");
 }
+
+// ---- A3: the unbuilt pages, "How Refugium works", "Finding your way" ----------------
+
+/// The text lines and the button labels of the unbuilt page, top to bottom.
+fn page_texts(app: &AppWindow) -> Vec<String> {
+    let mut v: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.within("NvPage"))
+        .collect();
+    v.sort_by(|a, b| a.rect.1.partial_cmp(&b.rect.1).unwrap());
+    v.into_iter().map(|t| t.text).collect()
+}
+
+fn page_buttons(app: &AppWindow) -> Vec<String> {
+    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "NvPage")
+        .flat_map(|p| {
+            let mut out = Vec::new();
+            let (px, py, pw, ph) = (
+                p.absolute_position().x,
+                p.absolute_position().y,
+                p.size().width,
+                p.size().height,
+            );
+            for l in ["Recovery manual", "Glossary", "Finding your way", "Close"] {
+                for e in ElementHandle::find_by_accessible_label(app, l) {
+                    let q = e.absolute_position();
+                    if e.accessible_role() == Some(AccessibleRole::Button)
+                        && q.x >= px
+                        && q.y >= py
+                        && q.x <= px + pw
+                        && q.y <= py + ph
+                    {
+                        out.push((q.y, l.to_string()));
+                    }
+                }
+            }
+            out
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    v.into_iter().map(|(_, l)| l).collect()
+}
+
+const NV: &str = "Not in this version yet.";
+
+fn rail_to(app: &AppWindow, caption: &str, r: Route) {
+    rail_item(app, caption).invoke_accessible_default_action();
+    pump_until(app, caption, |_| true);
+    assert_eq!(route(app), r, "{caption}");
+}
+
+fn esc(app: &AppWindow) {
+    common::press(app.window(), slint::platform::Key::Escape);
+    pump_until(app, "Esc", |_| true);
+}
+
+/// SP-13 (STOP-2 (a), STOP-5): each unbuilt target is a page of T-NV-01 and
+/// the button T-NV-02, with only its entry points; Close and Esc return as the
+/// spec says.
+#[test]
+fn scp_unbuilt_target_page() {
+    let app = dashboard_at(1440.0);
+    // Signers: exactly T-NV-01 and Close.
+    rail_to(&app, "Signers", Route::RailSigners);
+    assert_eq!(page_texts(&app), vec![NV.to_string(), "Close".into()], "Signers");
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::Dashboard, "Close from a rail page");
+    // Plates: a Recovery manual button at the top.
+    rail_to(&app, "Plates", Route::RailPlates);
+    assert_eq!(page_buttons(&app), names(&["Recovery manual", "Close"]), "Plates");
+    assert_eq!(page_texts(&app), names(&["Recovery manual", NV, "Close"]), "Plates texts");
+    press(&app, "Recovery manual");
+    assert_eq!(route(&app), Route::ManualPage);
+    assert_eq!(page_texts(&app), vec![NV.to_string(), "Close".into()], "the manual page");
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::RailPlates, "Close returns to Plates");
+    press(&app, "Recovery manual");
+    esc(&app);
+    assert_eq!(route(&app), Route::RailPlates, "Esc returns to Plates");
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard, "Esc from a rail page");
+    // Settings: the rows Recovery manual and Glossary.
+    rail_to(&app, "Settings", Route::RailSettings);
+    assert_eq!(page_buttons(&app), names(&["Recovery manual", "Glossary", "Close"]), "Settings");
+    assert_eq!(
+        page_texts(&app),
+        names(&[NV, "Recovery manual", "Glossary", "Close"]),
+        "Settings texts"
+    );
+    press(&app, "Glossary");
+    assert_eq!(route(&app), Route::GlossaryPage);
+    assert_eq!(page_texts(&app), vec![NV.to_string(), "Close".into()], "the glossary page");
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::RailSettings);
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::Dashboard);
+    // How Refugium works: the three entries in order.
+    press(&app, "How Refugium works");
+    assert_eq!(route(&app), Route::Tour);
+    assert_eq!(
+        page_buttons(&app),
+        names(&["Finding your way", "Recovery manual", "Glossary", "Close"]),
+        "the tour"
+    );
+    assert_eq!(
+        page_texts(&app),
+        names(&[NV, "Finding your way", "Recovery manual", "Glossary", "Close"]),
+        "the tour texts"
+    );
+    press(&app, "Glossary");
+    assert_eq!(route(&app), Route::GlossaryPage);
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::Tour, "Close returns to the tour");
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::Dashboard, "Close from the tour");
+    press(&app, "How Refugium works");
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard, "Esc from the tour");
+}
+
+/// SP-13: "Finding your way": T-FW-01, T-FW-02, thirteen items each a bold name
+/// and a line in the order T-FW-03 to T-FW-15, no crumb; Esc and Close return
+/// to "How Refugium works".
+#[test]
+fn scpp_finding_your_way_page() {
+    let app = dashboard_at(1440.0);
+    press(&app, "How Refugium works");
+    press(&app, "Finding your way");
+    assert_eq!(route(&app), Route::FindingYourWay);
+    let mut v: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.within("FindingPage"))
+        .collect();
+    v.sort_by(|a, b| a.rect.1.partial_cmp(&b.rect.1).unwrap());
+    let texts: Vec<String> = v.iter().map(|t| t.text.clone()).collect();
+    let items = [
+        ("Dashboard: home.", "Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next."),
+        ("Plates.", "Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page."),
+        ("Signers.", "Which signer has each wallet's policy registered, as this app recorded it."),
+        ("Node.", "Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it."),
+        ("Settings.", "This computer's settings, with rows for the Recovery manual and the glossary."),
+        ("Any cell opens its wallet.", "Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too."),
+        ("Recheck balance.", "Reads this Refugium from your node again. The time of the last read is beside it."),
+        ("Receive.", "Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address."),
+        ("How Refugium works.", "The short tour of Refugium. The Recovery manual and the glossary open from it too."),
+        ("The path: where you are.", "All refuges, then the refuge, then the epoch. Click All refuges to go back to the dashboard, or the refuge's name to go back with its row picked out."),
+        ("Esc goes up one level.", "From an action to its wallet, from a wallet to the dashboard."),
+        ("This wallet's actions.", "Refresh the wait and Move forward each open a screen of two steps: what changes, then save for signing. When you finish, you come back to this wallet."),
+        ("Send.", "Sends from this wallet only, the same way: build, save for signing, then back here."),
+    ];
+    let mut want: Vec<String> = vec![
+        "Finding your way in Refugium Wallet".into(),
+        "Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.".into(),
+    ];
+    for (n, l) in items {
+        want.push(n.into());
+        want.push(l.into());
+    }
+    want.push("Close".into());
+    assert_eq!(texts, want);
+    for t in &v {
+        let is_name = items.iter().any(|(n, _)| *n == t.text);
+        if is_name {
+            assert!(t.weight.unwrap_or(400) >= 600, "{:?} is bold", t.text);
+        }
+    }
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::Tour, "Close");
+    press(&app, "Finding your way");
+    esc(&app);
+    assert_eq!(route(&app), Route::Tour, "Esc");
+}
