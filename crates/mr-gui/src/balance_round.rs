@@ -733,7 +733,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
             // While its own read runs the button dims with no other text (SP-7).
             b.set_refresh_reason_shown(
                 v.refresh.reason.as_deref() != Some(&v.lines.join("\n"))
-                    && v.refresh.reason.as_deref() != Some(refugium_node::job::JobKind::BalanceRead.line()),
+                    && v.refresh.reason.as_deref()
+                        != Some(refugium_node::job::JobKind::BalanceRead.line()),
             );
             b.set_total_line(v.total_line.as_str().into());
             b.set_enter_label(v.enter_button.clone().unwrap_or_default().into());

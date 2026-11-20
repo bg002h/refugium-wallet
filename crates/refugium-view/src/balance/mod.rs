@@ -105,7 +105,11 @@ impl TitleRow {
     /// wallet. A dev-only stand-in the grid plan deletes (ruling R1).
     pub fn cell_label(&self) -> Option<String> {
         let (_, e) = self.key?;
-        Some(format!("{}, {}", self.refuge, crate::dashboard::format::epoch_title(e)))
+        Some(format!(
+            "{}, {}",
+            self.refuge,
+            crate::dashboard::format::epoch_title(e)
+        ))
     }
 
     /// [`Self::confirmed`] with 8 decimals and "sBTC".

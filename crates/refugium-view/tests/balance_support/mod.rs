@@ -48,7 +48,9 @@ pub fn read_scanning(p: u32) -> String {
 }
 
 pub fn read_line(hhmm: &str, blocks: u64) -> String {
-    format!("Read from Bitcoin Core at {hhmm}, block {blocks}. Press Recheck balance to read again.")
+    format!(
+        "Read from Bitcoin Core at {hhmm}, block {blocks}. Press Recheck balance to read again."
+    )
 }
 
 pub fn core_line(difference: &str) -> String {

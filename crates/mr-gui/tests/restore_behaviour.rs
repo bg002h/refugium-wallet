@@ -968,7 +968,8 @@ fn restore_every_step_last_control_reachable() {
 // the watch wallet holds ----------------------------------------------------------
 
 const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
-const CONTINUE_WAITS: &str = "Open your Refugium works once Bitcoin Core is watching this Refugium.";
+const CONTINUE_WAITS: &str =
+    "Open your Refugium works once Bitcoin Core is watching this Refugium.";
 const HOLDS_NONE: &str = "This Refugium's watch wallet in Bitcoin Core holds no transactions.";
 
 #[test]

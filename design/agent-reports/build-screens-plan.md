@@ -5,8 +5,20 @@ Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
-Resume 4 STOPPED at A2, nothing built, HEAD unchanged at 0d89890 plus this report commit. Rulings 1 (Continue labels) and 2 (D1 glyphs)
-are understood and unapplied. QUESTION (a name, code only): see the Resume 4 log entry. Next after the answer: A2 test-first, then A3, A4, M1.
+Resume 5 (Claude Sonnet 5.5, claude-sonnet-5-5): A2, A3, A4 GREEN (RED 722a953 / GREEN b5e8e93; RED 9fed48d / GREEN 5ee09d4;
+RED 99129bb / GREEN: see git log). Next: phase A full gate (fmt applied, clippy and the full workspace nextest running once to
+files in /scratch/cache/screens-build-logs/), M1 install (`scripts/install-mr-gui-main.sh --as mr-gui-screens <head>` from the
+coordinator dir), push build/screens-plan, DRAFT PR "Screens: shell, walk, wallet screen, Receive, Send, actions
+(SPEC_screens_plan)", then phase 0 (P1, P2) and on. Standing rules (Brian 11-19/20): STOP only on funds or safety; decide and log
+other points; keep building through compaction; plain shell commands (one per call, Write/Edit, git -C); use
+`cargo +1.92.0 ... --manifest-path <wt>/Cargo.toml` (no cd).
+Decisions logged (Brian settles at test): bold name of a Finding-your-way item = text up to its first ". "; Plates "Recovery
+manual" button above T-NV-01, Settings rows and tour entries after it, Close last; node mark in the rail is a column (dot over
+the state name), in the top bar a row; rail has no logo (the header Brand stays); Dashboard rail item only navigates (no read);
+rail pages carry no title (T-NV-01 only); Node shows the rail only when opened from an opened-Refugium screen; the stub grid lists
+funded rows then empty rows; dashboard Receive and Send buttons stay until C and D (the wallet frame has a stand-in Send);
+Route::Action is added in phase E. New texts "Continue to Plates/Signers/Settings" and "Continue to <R>, <E>" are owed as
+WORDING_REVIEW rows in mnemonic-refugium (another repo; the controller adds them).
 (Older notes follow.)
 Resume 2 stopped (context) after A1 is GREEN. Next: A2 (rail, window minimum, node mark; plan "A2" table), then A3, A4,
 M1 install (`scripts/install-mr-gui-main.sh --as mr-gui-screens <head>` from the coordinator dir), phase A full gate,

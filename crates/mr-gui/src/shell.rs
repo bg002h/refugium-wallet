@@ -151,13 +151,14 @@ pub fn install_round(
     });
     // The one open-wallet entry (SP-6): a cell's click, Enter and Space.
     let (w, v) = (app.as_weak(), view.clone());
-    app.global::<ShellBridge>().on_open_wallet(move |k, e, refuge| {
-        let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
-            return;
-        };
-        v.borrow_mut().open_wallet(k, e, refuge.as_str());
-        refresh_weak(&w, &v);
-    });
+    app.global::<ShellBridge>()
+        .on_open_wallet(move |k, e, refuge| {
+            let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
+                return;
+            };
+            v.borrow_mut().open_wallet(k, e, refuge.as_str());
+            refresh_weak(&w, &v);
+        });
     // A press on part i of the crumb (SP-5): "All refuges" opens the dashboard,
     // "<R>" the dashboard with refuge k's first cell focused, "<E>" wallet (k, e).
     let (w, v) = (app.as_weak(), view.clone());
@@ -168,7 +169,11 @@ pub fn install_round(
             (v.route(), v.wallet().cloned())
         };
         let Some(wallet) = wallet else { return };
-        let to = if i == 2 { Route::Wallet } else { Route::Dashboard };
+        let to = if i == 2 {
+            Route::Wallet
+        } else {
+            Route::Dashboard
+        };
         if v.borrow_mut().navigate(to).is_err() {
             return;
         }
@@ -258,7 +263,8 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
         sb.set_wallet_title(w.refuge.as_str().into());
         sb.set_wallet_subtitle(format!("{}{}", w.gloss(), texts::MAIN_WALLET_SUFFIX).into());
     }
-    app.global::<ShellBridge>().set_rail_shown(view.rail_shown());
+    app.global::<ShellBridge>()
+        .set_rail_shown(view.rail_shown());
     app.global::<ShellBridge>()
         .set_rail_selected(view.rail_selected() as i32);
     if view.route() != Route::Start {

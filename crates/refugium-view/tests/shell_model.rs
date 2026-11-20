@@ -327,7 +327,10 @@ fn continue_place_labels() {
                 "Continue to Open a Refugium from its plates",
             ),
         ),
-        (Route::Dashboard, (Route::Dashboard, "Continue to Dashboard")),
+        (
+            Route::Dashboard,
+            (Route::Dashboard, "Continue to Dashboard"),
+        ),
         (
             Route::RoundReceive,
             (Route::RoundReceive, "Continue to Receive"),
@@ -365,6 +368,9 @@ fn continue_place_labels() {
     app.navigate(Route::Node).unwrap();
     assert_eq!(
         app.continue_to(),
-        (Route::Wallet, "Continue to Family vault, Epoch II".to_owned())
+        (
+            Route::Wallet,
+            "Continue to Family vault, Epoch II".to_owned()
+        )
     );
 }

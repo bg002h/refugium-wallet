@@ -24,7 +24,7 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, SystemClock};
 use refugium_view::fixtures;
-use refugium_view::restore::scan_record::{ConfigEnv, config_dir};
+use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
 };
@@ -52,7 +52,6 @@ fn script() -> ScriptedCore {
     );
     sc
 }
-
 
 /// Slint's testing backend with mock time, once per test binary.
 fn init() {
@@ -376,7 +375,11 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     // Open saved work: the finished setup lands on the dashboard, Restore holding its inputs.
     let app = start_window(&dir, &knobs);
     open_saved_work(&app, &path);
-    assert_eq!(route(&app), Route::Dashboard, "a finished setup lands on the dashboard");
+    assert_eq!(
+        route(&app),
+        Route::Dashboard,
+        "a finished setup lands on the dashboard"
+    );
     assert!(has_label(&app, CHECK_AGAIN_TEXT), "no check-again text");
     // T-EN-02 opens Restore at step 5 with the item's inputs.
     press(&app, ENTER_RESTORE_LABEL);
@@ -385,7 +388,11 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     let rb = app.global::<RestoreBridge>();
     assert_eq!(rb.get_step(), 5);
     assert_eq!(rb.get_card_text().as_str(), RCARD, "the item's card");
-    assert_eq!(slint::Model::row_count(&rb.get_plates()), 2, "the item's plates");
+    assert_eq!(
+        slint::Model::row_count(&rb.get_plates()),
+        2,
+        "the item's plates"
+    );
     drop(rb);
     request_close(&app);
     drop(app);
@@ -408,7 +415,11 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     drop(app);
     let app = start_window(&dir, &knobs);
     open_saved_work(&app, &path);
-    assert_eq!(route(&app), Route::Restore, "a Restore draft opens in Restore");
+    assert_eq!(
+        route(&app),
+        Route::Restore,
+        "a Restore draft opens in Restore"
+    );
     let rb = app.global::<RestoreBridge>();
     assert_eq!(rb.get_step(), 3, "at its saved step");
     assert_eq!(rb.get_card_text().as_str(), CARD_TEXT, "its typed card");
@@ -529,14 +540,14 @@ fn enabled(app: &AppWindow, label: &str) -> bool {
 #[test]
 fn scp_step6_opens_dashboard() {
     let sc = script();
-    let release = {
-        script_run_held(&sc)
-    };
+    let release = { script_run_held(&sc) };
     let app = restore_step5(&sc);
     press(&app, "Check");
     settle(&app);
     press(&app, "Watch this Refugium");
-    pump_until(&app, "step 6", |a| a.global::<RestoreBridge>().get_step() == 6);
+    pump_until(&app, "step 6", |a| {
+        a.global::<RestoreBridge>().get_step() == 6
+    });
     assert!(
         by_role(&app, AccessibleRole::Button, "Continue").is_none(),
         "no Continue button"
@@ -575,7 +586,10 @@ fn scpp_dashboard_header() {
     script_read(&sc, "0.00200000", "0.00000000");
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
-    let total = format!("Total in this Refugium: {}", refugium_view::balance::sbtc(200_000));
+    let total = format!(
+        "Total in this Refugium: {}",
+        refugium_view::balance::sbtc(200_000)
+    );
     assert!(has_label(&app, &total), "T-DB-02 without of-which: {total}");
     let t = rect_of(&app, "Dashboard");
     let tl = rect_of(&app, &total);
@@ -587,9 +601,15 @@ fn scpp_dashboard_header() {
     let b = by_label(&app, "Recheck balance");
     let (bp, bs) = (b.absolute_position(), b.size());
     assert!(t.0 < tl.0, "title left of the total line");
-    assert!(tl.1 < read.1 && read.1 < bp.y, "total, read line, button top to bottom");
+    assert!(
+        tl.1 < read.1 && read.1 < bp.y,
+        "total, read line, button top to bottom"
+    );
     assert!(tl.0 > t.0 + t.2 / 2.0 || tl.0 >= t.0, "right column");
-    assert!((tl.0 - read.0).abs() < 1.0 && (read.0 - bp.x).abs() < 1.0, "one right column");
+    assert!(
+        (tl.0 - read.0).abs() < 1.0 && (read.0 - bp.x).abs() < 1.0,
+        "one right column"
+    );
     assert!(bs.width > 0.0);
     // Unconfirmed above zero: the of-which part.
     script_read_conf(&sc, "0.00150000", "0.00050000", 0);
@@ -618,9 +638,17 @@ fn scpp_recheck_dims_and_disabled() {
     let go = sc.hold();
     script_read(&sc, "0.00200000", "0.00000000");
     press(&app, "Recheck balance");
-    pump_until(&app, "the read runs", |a| a.global::<NodeBridge>().get_job_running());
-    assert!(!enabled(&app, "Recheck balance"), "dimmed while its read runs");
-    assert!(!has_label(&app, JobKind::BalanceRead.line()), "no reading line");
+    pump_until(&app, "the read runs", |a| {
+        a.global::<NodeBridge>().get_job_running()
+    });
+    assert!(
+        !enabled(&app, "Recheck balance"),
+        "dimmed while its read runs"
+    );
+    assert!(
+        !has_label(&app, JobKind::BalanceRead.line()),
+        "no reading line"
+    );
     go.send(()).unwrap();
     settle(&app);
     assert!(enabled(&app, "Recheck balance"));
@@ -632,9 +660,13 @@ fn scpp_recheck_dims_and_disabled() {
     pump_until(&app, "the Receive read runs", |a| {
         a.global::<NodeBridge>().get_job_running()
     });
-    app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
     pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
-    assert!(!enabled(&app, "Recheck balance"), "disabled during another job");
+    assert!(
+        !enabled(&app, "Recheck balance"),
+        "disabled during another job"
+    );
     assert!(
         has_label(&app, JobKind::ReceiveRead.line()),
         "that job's line shows"
@@ -647,14 +679,18 @@ fn scpp_recheck_dims_and_disabled() {
 /// SP-6: the real window with no read shows the panel text, T-EN-02, no sum.
 #[test]
 fn scpp_dashboard_no_sums_panel_screen() {
-    use refugium_view::balance::{ENTER_RESTORE_LABEL, TOTAL_NOT_READ_TEXT, CHECK_AGAIN_TEXT};
+    use refugium_view::balance::{CHECK_AGAIN_TEXT, ENTER_RESTORE_LABEL, TOTAL_NOT_READ_TEXT};
     let sc = script();
     let app = watching(&sc);
-    app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
     pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
     // Watching, nothing read: item 8, total line T-DB-03, no button, no sum.
     assert!(has_label(&app, TOTAL_NOT_READ_TEXT));
-    assert!(has_label(&app, "Press Recheck balance to read this Refugium's amounts."));
+    assert!(has_label(
+        &app,
+        "Press Recheck balance to read this Refugium's amounts."
+    ));
     assert!(!has_label(&app, ENTER_RESTORE_LABEL));
     assert!(!has_label(&app, "Confirmed"), "no grid, no sum");
     // No kept results: the check-again text and T-EN-02.
@@ -662,7 +698,8 @@ fn scpp_dashboard_no_sums_panel_screen() {
     rb.invoke_edit_seat_check(1, "".into());
     drop(rb);
     app.global::<ShellBridge>().invoke_navigate(Route::Restore);
-    app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
     pump_until(&app, "the panel", |a| has_label(a, CHECK_AGAIN_TEXT));
     assert!(has_label(&app, ENTER_RESTORE_LABEL), "T-EN-02");
     assert!(!has_label(&app, "Confirmed"), "no grid, no sum");
@@ -740,9 +777,16 @@ fn scp_window_min_and_top_bar() {
     let items = rail_items(&app);
     for e in &items {
         let (p, s) = (e.absolute_position(), e.size());
-        assert!(p.x >= 0.0 && p.x + s.width <= 88.5, "inside the 88 px rail: {p:?} {s:?}");
+        assert!(
+            p.x >= 0.0 && p.x + s.width <= 88.5,
+            "inside the 88 px rail: {p:?} {s:?}"
+        );
     }
-    assert!(items.windows(2).all(|w| w[0].absolute_position().y < w[1].absolute_position().y));
+    assert!(
+        items
+            .windows(2)
+            .all(|w| w[0].absolute_position().y < w[1].absolute_position().y)
+    );
     for width in [1199.0, 960.0] {
         resize(&app, width);
         assert_eq!(captions(&app), names(&CAPTIONS), "five items at {width}");
@@ -760,8 +804,14 @@ fn scp_window_min_and_top_bar() {
             .into_iter()
             .find(|t| t.within("RailNodeMark") && t.text == "Synced")
             .expect("the node mark's state name");
-        assert!(mark.rect.0 >= right - 0.5, "the mark at the right of the items at {width}");
-        assert!(mark.rect.0 + mark.rect.2 <= width, "the mark inside the window at {width}");
+        assert!(
+            mark.rect.0 >= right - 0.5,
+            "the mark at the right of the items at {width}"
+        );
+        assert!(
+            mark.rect.0 + mark.rect.2 <= width,
+            "the mark inside the window at {width}"
+        );
     }
 }
 
@@ -808,14 +858,20 @@ fn scpp_node_mark_states() {
     let state = |name: &str| {
         app.global::<NodeBridge>().set_state_name(name.into());
         pump_until(&app, name, |_| true);
-        let texts = common::text_items(&app.window().clone());
+        let texts = common::text_items(app.window());
         assert!(
-            texts.iter().any(|t| t.within("RailNodeMark") && t.text == name),
+            texts
+                .iter()
+                .any(|t| t.within("RailNodeMark") && t.text == name),
             "the state name {name} in the mark"
         );
         let discs: Vec<_> = common::boxes(app.window())
             .into_iter()
-            .filter(|b| b.within("RailNodeMark") && (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.2 - b.rect.3).abs() < 0.6)
+            .filter(|b| {
+                b.within("RailNodeMark")
+                    && (b.rect.2 - 8.0).abs() < 0.6
+                    && (b.rect.2 - b.rect.3).abs() < 0.6
+            })
             .collect();
         let xs: Vec<_> = common::paths(app.window())
             .into_iter()
@@ -826,15 +882,27 @@ fn scpp_node_mark_states() {
     let (d, x) = state("Synced");
     assert_eq!(d.len(), 1, "a disc");
     assert!(x.is_empty());
-    assert_eq!(d[0].background, slint::Color::from_rgb_u8(0x7C, 0xC4, 0xFF), "ice");
+    assert_eq!(
+        d[0].background,
+        slint::Color::from_rgb_u8(0x7C, 0xC4, 0xFF),
+        "ice"
+    );
     let (d, x) = state("Not connected");
     assert_eq!(d.len(), 1, "a disc");
     assert!(x.is_empty());
-    assert_eq!(d[0].background, slint::Color::from_rgb_u8(0x5F, 0x80, 0xAE), "dim");
+    assert_eq!(
+        d[0].background,
+        slint::Color::from_rgb_u8(0x5F, 0x80, 0xAE),
+        "dim"
+    );
     let (d, x) = state("Node not reachable");
     assert!(d.is_empty(), "no disc when the holder must act");
     assert_eq!(x.len(), 1, "an X");
-    assert_eq!(x[0].stroke, slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B), "amber");
+    assert_eq!(
+        x[0].stroke,
+        slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B),
+        "amber"
+    );
 }
 
 /// SP-3 and ruling 1: Node reached from the rail returns, by "Continue to
@@ -862,7 +930,7 @@ fn scpp_node_continue_returns() {
             script_read(&sc, "0.00200000", "0.00000000");
         }
         press(&app, label);
-        pump_until(&app, label, |a| idle(a));
+        pump_until(&app, label, idle);
         assert_eq!(route(&app), r, "{label}");
     }
 }
@@ -879,7 +947,8 @@ fn scpp_no_rail_on_start_create_restore() {
     app.global::<ShellBridge>().invoke_navigate(Route::Node);
     assert_eq!(captions(&app), Vec::<String>::new(), "Node from Start");
     app.global::<ShellBridge>().invoke_navigate(Route::Start);
-    app.global::<ShellBridge>().invoke_navigate(Route::CreateSetup);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
     assert_eq!(captions(&app), Vec::<String>::new(), "Create");
     app.global::<ShellBridge>().invoke_navigate(Route::Start);
     press(&app, "Open a Refugium from its plates");
@@ -950,16 +1019,32 @@ fn scp_unbuilt_target_page() {
     let app = dashboard_at(1440.0);
     // Signers: exactly T-NV-01 and Close.
     rail_to(&app, "Signers", Route::RailSigners);
-    assert_eq!(page_texts(&app), vec![NV.to_string(), "Close".into()], "Signers");
+    assert_eq!(
+        page_texts(&app),
+        vec![NV.to_string(), "Close".into()],
+        "Signers"
+    );
     press(&app, "Close");
     assert_eq!(route(&app), Route::Dashboard, "Close from a rail page");
     // Plates: a Recovery manual button at the top.
     rail_to(&app, "Plates", Route::RailPlates);
-    assert_eq!(page_buttons(&app), names(&["Recovery manual", "Close"]), "Plates");
-    assert_eq!(page_texts(&app), names(&["Recovery manual", NV, "Close"]), "Plates texts");
+    assert_eq!(
+        page_buttons(&app),
+        names(&["Recovery manual", "Close"]),
+        "Plates"
+    );
+    assert_eq!(
+        page_texts(&app),
+        names(&["Recovery manual", NV, "Close"]),
+        "Plates texts"
+    );
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert_eq!(page_texts(&app), vec![NV.to_string(), "Close".into()], "the manual page");
+    assert_eq!(
+        page_texts(&app),
+        vec![NV.to_string(), "Close".into()],
+        "the manual page"
+    );
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailPlates, "Close returns to Plates");
     press(&app, "Recovery manual");
@@ -969,7 +1054,11 @@ fn scp_unbuilt_target_page() {
     assert_eq!(route(&app), Route::Dashboard, "Esc from a rail page");
     // Settings: the rows Recovery manual and Glossary.
     rail_to(&app, "Settings", Route::RailSettings);
-    assert_eq!(page_buttons(&app), names(&["Recovery manual", "Glossary", "Close"]), "Settings");
+    assert_eq!(
+        page_buttons(&app),
+        names(&["Recovery manual", "Glossary", "Close"]),
+        "Settings"
+    );
     assert_eq!(
         page_texts(&app),
         names(&[NV, "Recovery manual", "Glossary", "Close"]),
@@ -977,7 +1066,11 @@ fn scp_unbuilt_target_page() {
     );
     press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
-    assert_eq!(page_texts(&app), vec![NV.to_string(), "Close".into()], "the glossary page");
+    assert_eq!(
+        page_texts(&app),
+        vec![NV.to_string(), "Close".into()],
+        "the glossary page"
+    );
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     press(&app, "Close");
@@ -992,7 +1085,13 @@ fn scp_unbuilt_target_page() {
     );
     assert_eq!(
         page_texts(&app),
-        names(&[NV, "Finding your way", "Recovery manual", "Glossary", "Close"]),
+        names(&[
+            NV,
+            "Finding your way",
+            "Recovery manual",
+            "Glossary",
+            "Close"
+        ]),
         "the tour texts"
     );
     press(&app, "Glossary");
@@ -1022,19 +1121,58 @@ fn scpp_finding_your_way_page() {
     v.sort_by(|a, b| a.rect.1.partial_cmp(&b.rect.1).unwrap());
     let texts: Vec<String> = v.iter().map(|t| t.text.clone()).collect();
     let items = [
-        ("Dashboard: home.", "Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next."),
-        ("Plates.", "Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page."),
-        ("Signers.", "Which signer has each wallet's policy registered, as this app recorded it."),
-        ("Node.", "Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it."),
-        ("Settings.", "This computer's settings, with rows for the Recovery manual and the glossary."),
-        ("Any cell opens its wallet.", "Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too."),
-        ("Recheck balance.", "Reads this Refugium from your node again. The time of the last read is beside it."),
-        ("Receive.", "Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address."),
-        ("How Refugium works.", "The short tour of Refugium. The Recovery manual and the glossary open from it too."),
-        ("The path: where you are.", "All refuges, then the refuge, then the epoch. Click All refuges to go back to the dashboard, or the refuge's name to go back with its row picked out."),
-        ("Esc goes up one level.", "From an action to its wallet, from a wallet to the dashboard."),
-        ("This wallet's actions.", "Refresh the wait and Move forward each open a screen of two steps: what changes, then save for signing. When you finish, you come back to this wallet."),
-        ("Send.", "Sends from this wallet only, the same way: build, save for signing, then back here."),
+        (
+            "Dashboard: home.",
+            "Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next.",
+        ),
+        (
+            "Plates.",
+            "Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page.",
+        ),
+        (
+            "Signers.",
+            "Which signer has each wallet's policy registered, as this app recorded it.",
+        ),
+        (
+            "Node.",
+            "Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it.",
+        ),
+        (
+            "Settings.",
+            "This computer's settings, with rows for the Recovery manual and the glossary.",
+        ),
+        (
+            "Any cell opens its wallet.",
+            "Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too.",
+        ),
+        (
+            "Recheck balance.",
+            "Reads this Refugium from your node again. The time of the last read is beside it.",
+        ),
+        (
+            "Receive.",
+            "Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address.",
+        ),
+        (
+            "How Refugium works.",
+            "The short tour of Refugium. The Recovery manual and the glossary open from it too.",
+        ),
+        (
+            "The path: where you are.",
+            "All refuges, then the refuge, then the epoch. Click All refuges to go back to the dashboard, or the refuge's name to go back with its row picked out.",
+        ),
+        (
+            "Esc goes up one level.",
+            "From an action to its wallet, from a wallet to the dashboard.",
+        ),
+        (
+            "This wallet's actions.",
+            "Refresh the wait and Move forward each open a screen of two steps: what changes, then save for signing. When you finish, you come back to this wallet.",
+        ),
+        (
+            "Send.",
+            "Sends from this wallet only, the same way: build, save for signing, then back here.",
+        ),
     ];
     let mut want: Vec<String> = vec![
         "Finding your way in Refugium Wallet".into(),
@@ -1105,9 +1243,13 @@ fn focused(app: &AppWindow) -> Option<String> {
     nodes
         .into_iter()
         .filter(|n| common::INTERACTIVE.contains(&n.role))
-        .filter(|n| n.x >= x - 1.0 && n.y >= y - 1.0 && n.x + n.w <= x + w + 1.0 && n.y + n.h <= y + h + 1.0)
+        .filter(|n| {
+            n.x >= x - 1.0 && n.y >= y - 1.0 && n.x + n.w <= x + w + 1.0 && n.y + n.h <= y + h + 1.0
+        })
         .min_by(|a, b| {
-            let gap = |n: &common::Node| (n.x - x).abs() + (n.y - y).abs() + (n.w - w).abs() + (n.h - h).abs();
+            let gap = |n: &common::Node| {
+                (n.x - x).abs() + (n.y - y).abs() + (n.w - w).abs() + (n.h - h).abs()
+            };
             gap(a).total_cmp(&gap(b))
         })
         .map(|n| n.label)
@@ -1130,7 +1272,11 @@ fn frame_texts(app: &AppWindow) -> Vec<(String, bool)> {
         .into_iter()
         .filter(|t| t.within("WalletScreen"))
         .collect();
-    v.sort_by(|a, b| (a.rect.1, a.rect.0).partial_cmp(&(b.rect.1, b.rect.0)).unwrap());
+    v.sort_by(|a, b| {
+        (a.rect.1, a.rect.0)
+            .partial_cmp(&(b.rect.1, b.rect.0))
+            .unwrap()
+    });
     v.into_iter().map(|t| (t.text, t.input)).collect()
 }
 
@@ -1147,7 +1293,11 @@ fn scpp_stub_grid_opens_wallet() {
     assert!(!cells.is_empty(), "a stub cell per wallet");
     for (label, _) in &cells {
         for how in ["click", "Enter", "Space"] {
-            let cell = stub_cells(&app).into_iter().find(|c| &c.0 == label).expect("the cell").1;
+            let cell = stub_cells(&app)
+                .into_iter()
+                .find(|c| &c.0 == label)
+                .expect("the cell")
+                .1;
             if how == "click" {
                 cell.invoke_accessible_default_action();
             } else {
@@ -1157,7 +1307,10 @@ fn scpp_stub_grid_opens_wallet() {
             pump_until(&app, how, |_| true);
             assert_eq!(route(&app), Route::Wallet, "{how} on {label}");
             let (r, e) = split_cell(label);
-            assert!(texts_of(&app).contains(&r), "the title {r} for {how} on {label}");
+            assert!(
+                texts_of(&app).contains(&r),
+                "the title {r} for {how} on {label}"
+            );
             assert!(
                 texts_of(&app).contains(&format!("{} · Main wallet", gloss(&e))),
                 "the subtitle for {how} on {label}: {:?}",
@@ -1184,21 +1337,33 @@ fn scpp_wallet_frame() {
     for w in want_first {
         assert!(texts.contains(&w.to_string()), "{w:?} in {texts:?}");
     }
-    assert!(by_role(&app, AccessibleRole::Button, "All refuges").is_some(), "All refuges is a button");
+    assert!(
+        by_role(&app, AccessibleRole::Button, "All refuges").is_some(),
+        "All refuges is a button"
+    );
     assert!(
         ElementHandle::find_by_accessible_label(&app, &r)
             .any(|x| x.accessible_role() == Some(AccessibleRole::Button)),
         "<R> is a button"
     );
     assert!(
-        !ElementHandle::find_by_accessible_label(&app, &e)
-            .any(|x| x.accessible_role() == Some(AccessibleRole::Button)
-                && x.accessible_label().as_deref() == Some(e.as_str())
-                && !stub_cells(&app).iter().any(|c| c.1.absolute_position() == x.absolute_position())),
+        !ElementHandle::find_by_accessible_label(&app, &e).any(|x| x.accessible_role()
+            == Some(AccessibleRole::Button)
+            && x.accessible_label().as_deref() == Some(e.as_str())
+            && !stub_cells(&app)
+                .iter()
+                .any(|c| c.1.absolute_position() == x.absolute_position())),
         "<E>, the last part, is no button"
     );
-    assert!(texts.contains(&format!("{} · Main wallet", gloss(&e))), "{texts:?}");
-    assert_eq!(checked(&app), names(&["Dashboard"]), "Dashboard marked in the rail");
+    assert!(
+        texts.contains(&format!("{} · Main wallet", gloss(&e))),
+        "{texts:?}"
+    );
+    assert_eq!(
+        checked(&app),
+        names(&["Dashboard"]),
+        "Dashboard marked in the rail"
+    );
 }
 
 /// SP-5: Esc goes up one level (wallet to dashboard; on the dashboard nothing);
@@ -1208,20 +1373,37 @@ fn scpp_wallet_frame() {
 fn scp_breadcrumb_and_esc() {
     let app = dashboard_at(1440.0);
     esc(&app);
-    assert_eq!(route(&app), Route::Dashboard, "Esc on the dashboard does nothing");
+    assert_eq!(
+        route(&app),
+        Route::Dashboard,
+        "Esc on the dashboard does nothing"
+    );
     let cells = stub_cells(&app);
     let (label, cell) = cells.last().cloned().expect("a cell");
     let (r, _) = split_cell(&label);
-    let first_of_r = cells.iter().find(|c| split_cell(&c.0).0 == r).expect("first cell").0.clone();
+    let first_of_r = cells
+        .iter()
+        .find(|c| split_cell(&c.0).0 == r)
+        .expect("first cell")
+        .0
+        .clone();
     cell.invoke_accessible_default_action();
     pump_until(&app, "the wallet", |_| true);
     esc(&app);
     assert_eq!(route(&app), Route::Dashboard, "Esc from a wallet");
-    stub_cells(&app).last().unwrap().1.invoke_accessible_default_action();
+    stub_cells(&app)
+        .last()
+        .unwrap()
+        .1
+        .invoke_accessible_default_action();
     pump_until(&app, "the wallet", |_| true);
     press(&app, "All refuges");
     assert_eq!(route(&app), Route::Dashboard, "All refuges");
-    stub_cells(&app).last().unwrap().1.invoke_accessible_default_action();
+    stub_cells(&app)
+        .last()
+        .unwrap()
+        .1
+        .invoke_accessible_default_action();
     pump_until(&app, "the wallet", |_| true);
     ElementHandle::find_by_accessible_label(&app, &r)
         .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
@@ -1229,7 +1411,11 @@ fn scp_breadcrumb_and_esc() {
         .invoke_accessible_default_action();
     pump_until(&app, "the dashboard", |_| true);
     assert_eq!(route(&app), Route::Dashboard, "<R> opens the dashboard");
-    assert_eq!(focused(&app), Some(first_of_r), "the first cell of the refuge has the focus");
+    assert_eq!(
+        focused(&app),
+        Some(first_of_r),
+        "the first cell of the refuge has the focus"
+    );
 }
 
 /// SP-10 (A4): from wallet (k, e), Send shows a fourth crumb part T-SD-01; its
@@ -1251,9 +1437,15 @@ fn scpp_send_fourth_crumb_back() {
             "{part:?} is a crumb button"
         );
     }
-    let sends: Vec<_> = common::text_items(app.window()).into_iter().filter(|t| t.text == "Send" && t.within("Crumb")).collect();
+    let sends: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == "Send" && t.within("Crumb"))
+        .collect();
     assert_eq!(sends.len(), 1, "the fourth part T-SD-01");
-    assert!(by_role(&app, AccessibleRole::Button, "Cancel").is_none(), "no Cancel button");
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Cancel").is_none(),
+        "no Cancel button"
+    );
     assert_eq!(
         ElementHandle::find_by_accessible_label(&app, "Back").count(),
         1,
@@ -1279,10 +1471,19 @@ fn scpp_send_fourth_crumb_back() {
 #[test]
 fn scpp_modal_esc_closes_modal_only() {
     let app = dashboard_at(1440.0);
-    stub_cells(&app).into_iter().next().unwrap().1.invoke_accessible_default_action();
+    stub_cells(&app)
+        .into_iter()
+        .next()
+        .unwrap()
+        .1
+        .invoke_accessible_default_action();
     pump_until(&app, "the wallet", |_| true);
     app.global::<CreateBridge>().set_close_asking(true);
     pump_until(&app, "the question", |_| true);
     esc(&app);
-    assert_eq!(route(&app), Route::Wallet, "the screen stays under the modal");
+    assert_eq!(
+        route(&app),
+        Route::Wallet,
+        "the screen stays under the modal"
+    );
 }

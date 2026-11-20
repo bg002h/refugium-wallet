@@ -675,7 +675,8 @@ fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
             && with_restore(&restore, |r| r.current_step()) == 5
     };
     if to_dashboard {
-        app.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
+        app.global::<ShellBridge>()
+            .invoke_navigate(Route::Dashboard);
         redraw_restore(app, c);
     } else if on_restore {
         app.global::<ShellBridge>().invoke_navigate(Route::Restore);

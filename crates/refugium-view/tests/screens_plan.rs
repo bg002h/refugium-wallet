@@ -61,7 +61,10 @@ fn scpp_dashboard_no_sums_panel() {
     let (m, node, _) = watching_fast();
     let b = BalanceModel::new();
     let v = view(&b, &m, &node);
-    assert_eq!(v.total_line, "Total in this Refugium: not read yet", "T-DB-03");
+    assert_eq!(
+        v.total_line, "Total in this Refugium: not read yet",
+        "T-DB-03"
+    );
     assert_eq!(v.item, Some(8));
     assert!(v.sums.is_none(), "no read line, no sums");
     assert_eq!(v.enter_button, None, "T-EN-02 only with no kept results");
@@ -73,7 +76,11 @@ fn scpp_dashboard_no_sums_panel() {
     assert_eq!(v.item, Some(2));
     assert_eq!(v.lines, vec![CHECK_AGAIN.to_owned()], "Q-03");
     assert_eq!(v.total_line, "Total in this Refugium: not read yet");
-    assert_eq!(v.enter_button.as_deref(), Some("Open Restore, step 5"), "T-EN-02");
+    assert_eq!(
+        v.enter_button.as_deref(),
+        Some("Open Restore, step 5"),
+        "T-EN-02"
+    );
     // With amounts (0.00150000 confirmed): T-DB-02, no "of which" at zero unconfirmed.
     let (b, m, node, _) = amounts_a();
     let v = view(&b, &m, &node);
