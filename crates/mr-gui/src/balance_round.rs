@@ -210,6 +210,11 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
         .on_send_opened(move || redraw(&w, &c));
     let (c, w) = (ctl.clone(), app.as_weak());
     s.on_opened(move || redraw(&w, &c));
+    {
+        let (w, c) = (app.as_weak(), ctl.clone());
+        app.global::<BalanceBridge>()
+            .on_wallet_changed(move || redraw(&w, &c));
+    }
     let (c, w) = (ctl.clone(), app.as_weak());
     s.on_drop_result(move || {
         c.borrow_mut().send.drop_result();
@@ -749,6 +754,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_lines_rest(rest_block(&v.lines, v.amber));
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
+            wallet_body(app, model, r, n);
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
@@ -796,4 +802,39 @@ fn refresh(app: &AppWindow, c: &Shared) {
             refresh_send(app, &sv, send_drawn);
         })
     });
+}
+
+/// The wallet screen's body (SP-8): drawn only while the wallet screen is shown and a read
+/// with amounts exists; cleared otherwise.
+fn wallet_body(
+    app: &AppWindow,
+    model: &BalanceModel,
+    r: &refugium_view::restore::RestoreModel,
+    n: &Node,
+) {
+    let sb = app.global::<crate::ui::ShellBridge>();
+    let screen = (sb.get_route() == crate::ui::Route::Wallet && sb.get_wallet_k() >= 0)
+        .then(|| {
+            model.wallet_screen(
+                r,
+                n,
+                usize::try_from(sb.get_wallet_k()).unwrap_or(0),
+                u64::try_from(sb.get_wallet_e()).unwrap_or(0),
+                sb.get_wallet_title().as_str(),
+            )
+        })
+        .flatten();
+    sb.set_wallet_body(screen.is_some());
+    let s = screen.unwrap_or_default();
+    sb.set_wallet_subtitle_full(s.subtitle.as_str().into());
+    sb.set_wallet_plain(s.plain.clone().unwrap_or_default().into());
+    sb.set_wallet_label(s.label.as_str().into());
+    sb.set_wallet_has_note(s.note.is_some());
+    let note = s.note.unwrap_or_default();
+    sb.set_wallet_note_heading(note.heading.unwrap_or_default().into());
+    sb.set_wallet_note(note.body.as_str().into());
+    sb.set_wallet_note_solid(note.solid);
+    sb.set_wallet_card(strings(&s.card));
+    sb.set_wallet_deposits(strings(&s.deposits));
+    sb.set_wallet_rows(strings(&s.rows));
 }

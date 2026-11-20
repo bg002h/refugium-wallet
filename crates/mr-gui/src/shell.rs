@@ -261,6 +261,8 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
     sb.set_send_from_wallet(view.send_from_wallet());
     if let Some(w) = view.wallet() {
         sb.set_wallet_title(w.refuge.as_str().into());
+        sb.set_wallet_k(i32::try_from(w.k).unwrap_or(-1));
+        sb.set_wallet_e(i32::try_from(w.e).unwrap_or(0));
         sb.set_wallet_subtitle(format!("{}{}", w.gloss(), texts::MAIN_WALLET_SUFFIX).into());
     }
     app.global::<ShellBridge>()
@@ -278,6 +280,10 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
         .set_continue_label(view.continue_to().1.into());
     dashboard::refresh(app, view);
     wizard::refresh(app, view);
+    if view.route() == Route::Wallet {
+        app.global::<crate::ui::BalanceBridge>()
+            .invoke_wallet_changed();
+    }
 }
 
 /// A profile as the Slint struct; every string computed in refugium-view.

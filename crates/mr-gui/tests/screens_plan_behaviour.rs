@@ -1312,7 +1312,9 @@ fn scpp_stub_grid_opens_wallet() {
                 "the title {r} for {how} on {label}"
             );
             assert!(
-                texts_of(&app).contains(&format!("{} · Main wallet", gloss(&e))),
+                texts_of(&app)
+                    .iter()
+                    .any(|t| t.starts_with(&format!("{} · Main wallet", gloss(&e)))),
                 "the subtitle for {how} on {label}: {:?}",
                 texts_of(&app)
             );
@@ -1356,7 +1358,9 @@ fn scpp_wallet_frame() {
         "<E>, the last part, is no button"
     );
     assert!(
-        texts.contains(&format!("{} · Main wallet", gloss(&e))),
+        texts
+            .iter()
+            .any(|t| t.starts_with(&format!("{} · Main wallet", gloss(&e)))),
         "{texts:?}"
     );
     assert_eq!(
@@ -1485,5 +1489,43 @@ fn scpp_modal_esc_closes_modal_only() {
         route(&app),
         Route::Wallet,
         "the screen stays under the modal"
+    );
+}
+
+/// SP-8: each T-WS text of the wallet's cases is found on the real wallet screen, verbatim:
+/// the kind in the subtitle, the plain line, the date card (T-WS-09 on the restore set's
+/// date wallet) and no note for an epoch that takes deposits.
+#[test]
+fn scpp_wallet_texts_on_screen() {
+    let app = dashboard_at(1440.0);
+    let (label, cell) = stub_cells(&app)
+        .into_iter()
+        .find(|(l, _)| l.ends_with("Origin"))
+        .expect("the Origin cell");
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    let (r, _) = split_cell(&label);
+    let texts = texts_of(&app);
+    assert!(texts.contains(&r), "the title {r} in {texts:?}");
+    assert!(
+        texts.contains(&"Origin (epoch 0 in mr) · Main wallet · opens on a date".to_string()),
+        "T-WS-03 in {texts:?}"
+    );
+    assert!(
+        texts
+            .iter()
+            .any(|t| t
+                .starts_with("Every coin in this wallet opens to your heirs at block 1,260,000,")),
+        "T-WS-09 in {texts:?}"
+    );
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t == "Your heirs can spend these coins now"),
+        "no open note while the epoch takes deposits: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t == "Show details"),
+        "the plain line's Show details in {texts:?}"
     );
 }

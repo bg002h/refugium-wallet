@@ -45,6 +45,7 @@ export component Crumb inherits HorizontalLayout {
 }
 
 export component WalletScreen inherits RoundPage {
+    in-out property <bool> details-open: false;
     content-height: body.preferred-height;
     body := VerticalLayout {
         padding: 32px;
@@ -53,9 +54,82 @@ export component WalletScreen inherits RoundPage {
         Crumb { }
         PageTitle { text: ShellBridge.wallet-title; }
         Text {
-            text: ShellBridge.wallet-subtitle;
+            text: ShellBridge.wallet-body ? ShellBridge.wallet-subtitle-full : ShellBridge.wallet-subtitle;
             font-family: Theme.body;
             font-size: Theme.body-size;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        // The plain line of the label and "Show details" holding it, or the label itself,
+        // unfolded, when the rule reads none (SP-8 item 1).
+        if ShellBridge.wallet-body: VerticalLayout {
+            spacing: 8px;
+            if ShellBridge.wallet-plain != "": Text {
+                text: ShellBridge.wallet-plain;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if ShellBridge.wallet-plain != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: root.details-open ? "Hide details" : "Show details";
+                    expandable: true;
+                    expanded: root.details-open;
+                    clicked => { root.details-open = !root.details-open; }
+                }
+            }
+            if ShellBridge.wallet-plain == "" || root.details-open: Text {
+                text: ShellBridge.wallet-label;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        if ShellBridge.wallet-has-note: Rectangle {
+            border-width: 1px;
+            border-color: Theme.amber;
+            background: ShellBridge.wallet-note-solid ? Theme.amber-ground : transparent;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 6px;
+                if ShellBridge.wallet-note-heading != "": Text {
+                    text: ShellBridge.wallet-note-heading;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    font-weight: 600;
+                    color: Theme.amber;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: ShellBridge.wallet-note;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        for line in ShellBridge.wallet-card: Text {
+            text: line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        for line in ShellBridge.wallet-deposits: Text {
+            text: line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        for line in ShellBridge.wallet-rows: Text {
+            text: line;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
             color: Theme.text-muted;
             wrap: word-wrap;
         }

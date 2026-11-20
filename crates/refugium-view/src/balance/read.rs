@@ -22,6 +22,7 @@ use super::receive::{AddressApi, FirstEpoch};
 use crate::epoch::{EpochValues, LEAD_DAYS};
 use crate::restore::WatchStamp;
 use crate::restore::check::mr_network;
+use crate::wallet::Coin;
 
 /// A Balance read, started: the lock it holds, N, the kept results' export
 /// it counts with, and the run's Watching it reads after.
@@ -91,6 +92,8 @@ pub(crate) struct Counted {
     /// The members' outputs with 1 confirmation or more, as (txid, vout)
     /// (Send: a Review is withheld when one it spends is not here).
     pub(crate) confirmed_outpoints: BTreeSet<(String, u64)>,
+    /// Each member's counted outputs (amount and confirmations), in the same order (the wallet screen).
+    pub(crate) coins: Vec<Vec<Coin>>,
     /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
     pub(crate) difference: i128,
     /// d(k), o(k) and the tip of this read (SP-7).
@@ -200,12 +203,18 @@ fn core_total(raw: &RawValue) -> Option<u64> {
 /// The split (§12.2): an output counts when its `parent_descs` include the
 /// `descriptor` (with its checksum) of one of the export's
 /// `WatchDescriptor`s, for that descriptor's member.
-type Split = (Vec<MemberRow>, Vec<usize>, BTreeSet<(String, u64)>);
+type Split = (
+    Vec<MemberRow>,
+    Vec<usize>,
+    BTreeSet<(String, u64)>,
+    Vec<Vec<Coin>>,
+);
 
 fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
     let (labels, of) = members(descs);
     let mut confirmed_outputs = vec![0; labels.len()];
     let mut confirmed_outpoints = BTreeSet::new();
+    let mut coins: Vec<Vec<Coin>> = vec![Vec::new(); labels.len()];
     let mut rows: Vec<MemberRow> = labels
         .into_iter()
         .map(|label| MemberRow {
@@ -221,6 +230,12 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
         let Some(row) = rows.get_mut(i) else {
             continue;
         };
+        if let Some(c) = coins.get_mut(i) {
+            c.push(Coin {
+                sats: o.sats,
+                confirmations: o.confirmations,
+            });
+        }
         if o.confirmations >= 1 {
             row.confirmed = row.confirmed.saturating_add(o.sats);
             if let Some(n) = confirmed_outputs.get_mut(i) {
@@ -233,7 +248,7 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
             row.unconfirmed = row.unconfirmed.saturating_add(o.sats);
         }
     }
-    (rows, confirmed_outputs, confirmed_outpoints)
+    (rows, confirmed_outputs, confirmed_outpoints, coins)
 }
 
 fn tip_blocks(raw: &RawValue) -> Option<u64> {
@@ -284,7 +299,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
     let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
     let raw = send(n, Method::GetBalances, vec![])?;
     let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
-    let (members, confirmed_outputs, confirmed_outpoints) = count(&call.descriptors, &outs);
+    let (members, confirmed_outputs, confirmed_outpoints, coins) = count(&call.descriptors, &outs);
     let total: u128 = members
         .iter()
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
@@ -297,6 +312,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
         roles_known: call.roles_known,
         confirmed_outputs,
         confirmed_outpoints,
+        coins,
         difference,
         epochs: epoch_calls(
             &call.card,

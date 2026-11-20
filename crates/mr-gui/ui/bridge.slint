@@ -83,6 +83,21 @@ export global ShellBridge {
     callback crumb-pressed(int);
     in property <string> wallet-title;
     in property <string> wallet-subtitle;
+    // The wallet being shown (SP-5) and its body (SP-8 items 1 to 5), drawn by balance_round from
+    // the latest read: `wallet-body` is false until a read with amounts exists.
+    in property <int> wallet-k: -1;
+    in property <int> wallet-e;
+    in property <bool> wallet-body;
+    in property <string> wallet-subtitle-full;
+    in property <string> wallet-plain;
+    in property <string> wallet-label;
+    in property <bool> wallet-has-note;
+    in property <string> wallet-note-heading;
+    in property <string> wallet-note;
+    in property <bool> wallet-note-solid;
+    in property <[string]> wallet-card;
+    in property <[string]> wallet-deposits;
+    in property <[string]> wallet-rows;
     in property <string> esc-hint;
     in property <bool> send-from-wallet;
     // The one open-wallet entry (k, e, <R>) a click, Enter or Space on a cell uses.

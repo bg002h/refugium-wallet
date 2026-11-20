@@ -546,6 +546,46 @@ impl BalanceModel {
         self.latest_counted(restore, node).map(|c| &c.epochs)
     }
 
+    /// What wallet (k, e) of refuge `refuge` shows (SP-8 items 1, 2, 4, 5), from the latest read
+    /// with amounts; `None` without one or without that wallet's receive descriptor.
+    pub fn wallet_screen(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        e: u64,
+        refuge: &str,
+    ) -> Option<crate::wallet::WalletScreen> {
+        let c = self.latest_counted(restore, node)?;
+        let kept = restore.kept(node)?;
+        let desc = crate::wallet::wallet_descriptor(&kept.descriptors, k, e)?;
+        let (labels, _) = read::members(&kept.descriptors);
+        let member = labels.iter().position(|l| *l == desc.label)?;
+        let coins = c.coins.get(member)?;
+        let v = &c.epochs;
+        let d = v.d.get(k)?;
+        // Move forward has a target: the export lists a member of refuge k at an epoch other
+        // than 0, and d(k) is an epoch.
+        let move_target = matches!(d, FirstEpoch::Epoch(_))
+            && kept.descriptors.iter().any(|w| {
+                !w.change
+                    && title::shape_of(&w.label) == Some(k)
+                    && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
+            });
+        Some(crate::wallet::wallet_screen(&crate::wallet::WalletInput {
+            refuge,
+            e,
+            label: &desc.label,
+            roles_known: kept.roles_known,
+            coins,
+            blocks: v.blocks,
+            mediantime: v.mediantime,
+            kind: v.kind(k, e),
+            d,
+            move_target,
+        }))
+    }
+
     /// Open Balance: a read when Refresh is enabled; otherwise no call.
     pub fn open(
         &mut self,

@@ -105,6 +105,8 @@ export global BalanceBridge {
     callback receive-opened();
     // Send is opened from Balance: no call (MD24-10).
     callback send-opened();
+    // The wallet screen shown changed (shell.rs): draw its body from the latest read.
+    callback wallet-changed();
     callback receive-refresh();
     // Copy the address (§8 step 9's clipboard rule).
     callback copy();
