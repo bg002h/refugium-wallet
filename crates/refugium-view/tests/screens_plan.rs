@@ -596,6 +596,11 @@ struct FakeEpochs {
     log: EpochLog,
     answer: Arc<dyn Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync>,
     core: Option<refugium_node::fake::ScriptedCore>,
+    /// Every `api::address` request seen: (epoch, shape, change, min_lead, accept_deadline).
+    sent: Arc<Mutex<Vec<(u64, Option<usize>, bool, u32, bool)>>>,
+    /// What `api::address` answers: `Ok(address)` or `Err(failure message)`; `None` is the old
+    /// "no address in this fake".
+    address: Option<Result<String, String>>,
 }
 
 impl FakeEpochs {
@@ -604,7 +609,12 @@ impl FakeEpochs {
             log: Arc::default(),
             answer: Arc::new(answer),
             core: None,
+            sent: Arc::default(),
+            address: None,
         }
+    }
+    fn sent(&self) -> Vec<(u64, Option<usize>, bool, u32, bool)> {
+        self.sent.lock().unwrap().clone()
     }
     fn requests(&self) -> Vec<(Option<usize>, u32, u32, u32, usize)> {
         self.log.lock().unwrap().clone()
@@ -614,13 +624,25 @@ impl FakeEpochs {
 impl AddressApi for FakeEpochs {
     fn address(
         &self,
-        _: mr_codec::api::AddressRequest,
+        req: mr_codec::api::AddressRequest,
         _: Network,
         _: &mut dyn Io,
     ) -> MrOutcome<Option<String>> {
+        self.sent.lock().unwrap().push((
+            req.epoch,
+            req.shape,
+            req.change,
+            req.guards.min_lead,
+            req.guards.accept_deadline,
+        ));
+        let result = match &self.address {
+            Some(Ok(a)) => Ok((0, Some(a.clone()))),
+            Some(Err(m)) => Err(mr_codec::api::Failure::fail(m)),
+            None => Err(mr_codec::api::Failure::fail("no address in this fake")),
+        };
         MrOutcome {
             report: Default::default(),
-            result: Err(mr_codec::api::Failure::fail("no address in this fake")),
+            result,
         }
     }
     fn first_receivable_epoch(
@@ -2199,4 +2221,320 @@ fn scpp_send_from_card() {
         format!("{refuge}, Origin, Main wallet: 0.00150000 sBTC")
     );
     assert!(card.stays.is_empty(), "{:?}", card.stays);
+}
+
+// ---- D2: the change goes to the deposit epoch ----------------------------------------------
+
+use refugium_node::fake::{Event, ScriptedCore};
+use refugium_view::send::SendModel;
+use serde_json::json;
+
+type SendFixture = (SendModel, BalanceModel, Restore, Node, ScriptedCore);
+
+/// The receive and change descriptors of wallet (k, e), as a Send From member lists them
+/// (`wsh(`, an "any time" part, the shape part).
+fn send_descs(k: usize, e: u64) -> Vec<mr_codec::api::WatchDescriptor> {
+    let label = format!("member ({e}, 0) @0 any time; shape {k} (id 4452bccb)");
+    vec![
+        send_support::wd(&label, &format!("wsh(k{k}e{e})#aaaaaaaa"), false),
+        send_support::wd("", &format!("wsh(k{k}e{e}c)#aaaaaaab"), true),
+    ]
+}
+
+/// A restore set holding these wallets, with 0.0015 sBTC confirmed on wallet `coins`.
+fn send_wallets(wallets: &[(usize, u64)], coins: (usize, u64)) -> SendFixture {
+    let descs = wallets
+        .iter()
+        .flat_map(|&(k, e)| send_descs(k, e))
+        .collect();
+    let parent = format!("wsh(k{}e{})#aaaaaaaa", coins.0, coins.1);
+    let out = send_support::out(1, 0, "0.00150000", 3, &[&parent]);
+    send_support::watching_set(descs, &[out])
+}
+
+const CHANGE: &str = "tb1qchangeaddressofd2";
+
+/// Core's replies of a Build from `coins`' wallet; `change` adds the change address's calls
+/// (the first change address unused) and the change output.
+fn script_d2(sc: &ScriptedCore, coins: (usize, u64), change: bool) {
+    send_support::script_tip(sc);
+    send_support::script_validate(sc, send_support::PAY, true);
+    send_support::script_addressinfo(sc, send_support::PAY, false);
+    if change {
+        sc.reply(Method::DeriveAddresses, json!([CHANGE]));
+        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    }
+    let parent = format!("wsh(k{}e{})#aaaaaaaa", coins.0, coins.1);
+    send_support::script_unspent(sc, &[send_support::out(1, 0, "0.00150000", 3, &[&parent])]);
+    if change {
+        send_support::script_funded(sc, "0.00000141", 1);
+        send_support::script_decode(
+            sc,
+            &[(send_support::PAY, "0.00100000"), (CHANGE, "0.00049859")],
+            &["0.00150000"],
+            "0.00000141",
+        );
+    } else {
+        send_support::script_funded(sc, "0.00000141", -1);
+        send_support::script_decode(
+            sc,
+            &[(send_support::PAY, "0.00149859")],
+            &["0.00150000"],
+            "0.00000141",
+        );
+    }
+}
+
+/// Build from wallet `from` of `wallets`, d answered by `d` per shape (at `min_lead` 180),
+/// `address` the answer of the change `api::address`.
+fn d2_build(
+    wallets: &[(usize, u64)],
+    from: (usize, u64),
+    d: impl Fn(Option<usize>) -> FirstEpoch + Send + Sync + 'static,
+    everything: bool,
+    address: Option<Result<String, String>>,
+) -> (FakeEpochs, SendFixture) {
+    let (mut s, b, m, mut node, sc) = send_wallets(wallets, from);
+    s.open_wallet(&b, &m, &node, from.0, from.1);
+    assert!(!s.edit_pay_to(send_support::PAY));
+    if everything {
+        s.set_everything(true);
+    } else {
+        assert!(!s.edit_amount("0.001"));
+    }
+    assert!(!s.edit_fee("1.5"));
+    assert!(s.build_gate(&b, &m, &node).enabled);
+    script_d2(&sc, from, !everything);
+    let mut fake = FakeEpochs::new(move |shape, lead| {
+        if lead == 180 {
+            d(shape)
+        } else {
+            FirstEpoch::None
+        }
+    });
+    fake.core = Some(sc.clone());
+    fake.address = address;
+    send_support::build(&mut s, &b, &m, &mut node, &sc, &fake).unwrap();
+    (fake, (s, b, m, node, sc))
+}
+
+/// SP-10 Change: the request has `epoch` c = max(e, d(k)), `change` true, `shape` k (`None` for
+/// 0), `guards.min_lead` 180, `guards.accept_deadline` false; the change descriptor is wallet
+/// (k, c)'s; d is read after Build's tip call and before the change step.
+#[test]
+fn scp_send_change_in_deposit_epoch() {
+    // (wallets, from, d(0), d(1), the change request's epoch and shape)
+    let legs: [(
+        &[(usize, u64)],
+        (usize, u64),
+        u64,
+        u64,
+        (u64, Option<usize>),
+    ); 5] = [
+        (&[(0, 0), (0, 2)], (0, 0), 2, 9, (2, None)),
+        (&[(0, 1), (0, 2)], (0, 1), 2, 9, (2, None)),
+        (&[(0, 4)], (0, 4), 2, 9, (4, None)),
+        (&[(0, 2)], (0, 2), 2, 9, (2, None)),
+        // the refuge 1 leg of the plan: two refuges, d(1) = 3, Build from wallet (1, 1)
+        (&[(0, 0), (1, 1), (1, 3)], (1, 1), 2, 3, (3, Some(1))),
+    ];
+    for (wallets, from, d0, d1, (epoch, shape)) in legs {
+        let (fake, (s, b, m, node, sc)) = d2_build(
+            wallets,
+            from,
+            move |shape| FirstEpoch::Epoch(if shape == Some(1) { d1 } else { d0 }),
+            false,
+            Some(Ok(CHANGE.to_owned())),
+        );
+        assert_eq!(
+            fake.sent(),
+            [(epoch, shape, true, 180, false)],
+            "the change request of Build from {from:?}"
+        );
+        let asked = fake.requests();
+        assert_eq!(asked.len(), 1, "one epoch call: {asked:?}");
+        assert_eq!((asked[0].0, asked[0].1), (shape, 180), "d of refuge k");
+        let events = sc.events();
+        let derive = events
+            .iter()
+            .position(|e| {
+                matches!(
+                    e,
+                    Event::Call {
+                        method: Method::DeriveAddresses,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let tip_call = events
+            .iter()
+            .position(|e| {
+                matches!(
+                    e,
+                    Event::Call {
+                        method: Method::GetBlockchainInfo,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        assert!(
+            tip_call < asked[0].4 && asked[0].4 <= derive,
+            "d is read after the tip call and before the change step"
+        );
+        let Event::Call { params, .. } = &events[derive] else {
+            unreachable!()
+        };
+        assert_eq!(
+            params[0],
+            json!(format!("wsh(k{}e{}c)#aaaaaaab", from.0, epoch)),
+            "the change descriptor of wallet ({}, {epoch})",
+            from.0
+        );
+        assert!(
+            send_support::view(&s, &b, &m, &node).review.is_some(),
+            "built from {from:?}"
+        );
+    }
+}
+
+/// SP-2, SP-10: d refused stops a Build that needs change before any hand-out, with mr's line;
+/// with the everything choice on, Build needs no d and builds.
+#[test]
+fn scp_send_change_d_refused() {
+    let line = "mr: the tip's lead overflows".to_owned();
+    let l = line.clone();
+    let (fake, (s, b, m, node, sc)) = d2_build(
+        &[(0, 0)],
+        (0, 0),
+        move |_| FirstEpoch::Refused(l.clone()),
+        false,
+        Some(Ok(CHANGE.to_owned())),
+    );
+    assert!(fake.sent().is_empty(), "no AddressRequest");
+    let v = send_support::view(&s, &b, &m, &node);
+    assert_eq!(v.result, [line.clone()]);
+    assert!(v.review.is_none());
+    let calls = sc.calls();
+    assert!(!calls.contains(&Method::DeriveAddresses), "{calls:?}");
+    assert!(!calls.contains(&Method::ListUnspent), "{calls:?}");
+
+    let l = line.clone();
+    let (fake, (s, b, m, node, _)) = d2_build(
+        &[(0, 0)],
+        (0, 0),
+        move |_| FirstEpoch::Refused(l.clone()),
+        true,
+        None,
+    );
+    assert!(fake.sent().is_empty() && fake.requests().is_empty());
+    assert!(send_support::view(&s, &b, &m, &node).review.is_some());
+}
+
+/// SP-10: with the everything choice on, Build sends no epoch call and no change request and
+/// builds with no change.
+#[test]
+fn scpp_send_change_everything_no_change() {
+    let (fake, (s, b, m, node, sc)) = d2_build(
+        &[(0, 0), (0, 2)],
+        (0, 0),
+        |_| FirstEpoch::Epoch(2),
+        true,
+        Some(Ok(CHANGE.to_owned())),
+    );
+    assert!(fake.requests().is_empty(), "no epoch call");
+    assert!(fake.sent().is_empty(), "no change request");
+    let calls = sc.calls();
+    assert!(!calls.contains(&Method::DeriveAddresses), "{calls:?}");
+    let v = send_support::view(&s, &b, &m, &node);
+    let review = v.review.expect("built");
+    assert_eq!(review.outputs.len(), 1);
+    assert!(!review.outputs[0].change);
+}
+
+/// SP-10: a refusal of the epoch-2 change request stops Build with mr's refusal and sends no
+/// second request (no retry at epoch e).
+#[test]
+fn scp_send_change_refusal_is_not_fallback() {
+    let (fake, (s, b, m, node, _)) = d2_build(
+        &[(0, 0), (0, 2)],
+        (0, 0),
+        |_| FirstEpoch::Epoch(2),
+        false,
+        Some(Err(
+            "mr: epoch 2 is beyond the heir's default scan".to_owned()
+        )),
+    );
+    assert_eq!(
+        fake.sent(),
+        [(2, None, true, 180, false)],
+        "one request, epoch 2"
+    );
+    let v = send_support::view(&s, &b, &m, &node);
+    assert!(v.review.is_none());
+    assert!(v.shown.is_some(), "mr's refusal panel");
+}
+
+/// SP-10: the change mark stays the built text; the states name wallet (k, c).
+#[test]
+fn scpp_send_change_mark_stays() {
+    // the mark
+    let (_, (s, b, m, node, _)) = d2_build(
+        &[(0, 0), (0, 2)],
+        (0, 0),
+        |_| FirstEpoch::Epoch(2),
+        false,
+        Some(Ok(CHANGE.to_owned())),
+    );
+    let v = send_support::view(&s, &b, &m, &node);
+    let review = v.review.expect("built");
+    assert!(
+        review
+            .lines
+            .iter()
+            .any(|l| l == &format!("{CHANGE}: 0.00049859 sBTC (Change, back to this Refugium)")),
+        "{:?}",
+        review.lines
+    );
+    // The wallet's name: the From card's, with c's epoch title.
+    let card = v.from_card.expect("the From card");
+    let tail = format!(", {}, Main wallet: 0.00150000 sBTC", fmt::epoch_title(0));
+    let refuge = card
+        .line
+        .strip_suffix(&tail)
+        .expect("the card line")
+        .to_owned();
+    let w = |c: u64| format!("{refuge}, {}", fmt::epoch_title(c));
+
+    // T-RH-06: no member (0, 2) in the export.
+    let (_, (s, b, m, node, _)) = d2_build(
+        &[(0, 0)],
+        (0, 0),
+        |_| FirstEpoch::Epoch(2),
+        false,
+        Some(Ok(CHANGE.to_owned())),
+    );
+    assert_eq!(
+        send_support::view(&s, &b, &m, &node).result,
+        [format!(
+            "mr listed no receive descriptor for {}. This version cannot hand out an address for it.",
+            w(2)
+        )]
+    );
+    // T-RH-05: mr and Core disagree.
+    let (_, (s, b, m, node, _)) = d2_build(
+        &[(0, 0), (0, 2)],
+        (0, 0),
+        |_| FirstEpoch::Epoch(2),
+        false,
+        Some(Ok("tb1qnotcore".to_owned())),
+    );
+    assert_eq!(
+        send_support::view(&s, &b, &m, &node).result,
+        [format!(
+            "Refugium Wallet (mr) and Bitcoin Core derived different addresses for {}, address 0. Do not deposit to either. This is a bug in Refugium Wallet.",
+            w(2)
+        )]
+    );
 }
