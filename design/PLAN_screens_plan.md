@@ -86,7 +86,7 @@ No step below is built behind one without the ruling. Each is also in the report
 |---|---|---|---|
 | R1 | the stub cell's label (SP-14 has no text for a cell; the grid replaces it) | A4 | RULED (architect 2026-11-19): `<W>` of SP-2, a dev-only stand-in the grid plan deletes; no new text id; rows reach a cell through the open-wallet entry, never by its label |
 | R2 | `<DAYS TO DATE>` when H equals `blocks` (FOLLOWUPS `screens-plan-r1-m4-days-to-date-zero`: `blocks_wait_text` is defined for 1 or more) | B3a (T-WS-06, T-WS-29, row `scpp_days_to_date`) | RULED (Brian 2026-11-19, the architect's option (a)): mr changes so a height deadline equal to the tip is reached and past (`v <= now` for heights; time locks keep `v < now`); with that mr at the pin, H minus `blocks` is 1 or more inside the lead and no call passes `wait_text` less than 1; until the pin carries it, the equal case of B3a (and of D3's T-SD-12 and E1's T-AC-27 and T-AC-28) is not built or tested; the spec is unchanged |
-| R3 | Continue finds the action now off (d moved to none or refused between step 1 and Continue; entry `screens-plan-r2-m7-continue-action-off-screen`): which screen shows | E2 | RULED (Brian 2026-11-19): leave step 1, show wallet (k, e) with the action off and T-AC-33's text in place of that button's own off reason (T-SD-10 or T-WS-19); row `scpp_continue_action_off_to_wallet` |
+| R3 | Continue finds the action now off (d moved to none or refused between step 1 and Continue; entry `screens-plan-r2-m7-continue-action-off-screen`): which screen shows | E2 | RULED (Brian 2026-11-19, revised): leave step 1, show wallet (k, e) drawn for the new read with the action's button off and its own off reason (T-SD-10 or T-WS-19); T-AC-33 does not show there; row `scpp_continue_action_off_to_wallet` |
 | R4 | the four `lock-kind-*` rows say "on signet coins"; an agent has no signet node | G1 | RULED (architect 2026-11-19): regtest rows on Core 31.1; signet cannot reach the rows' heights (signet tip 331,615 on 2026-11-19, after(1260000), a 65,535-block wait); each GREEN commit's FOLLOWUPS close names regtest and this ruling |
 | R5 | every `screens-plan-*` FOLLOWUPS entry is `deferred-minor` while the brief's owed-to-build list names them | the FOLLOWUPS table | RULED (architect 2026-11-19): deferred minors are listed, not planned; `screens-plan-r2-m7-continue-action-off-screen` is closed by GREEN E2 (ruling R3) and `screens-plan-r1-m4-days-to-date-zero` by the B3a commit made once the pin carries the mr fix of ruling R2, Brian 2026-11-19 |
 
@@ -269,14 +269,14 @@ and d only; the values and tip held until the next Recheck balance read (a Recei
 | scp_epoch_reads_in_read_job | B2 | TRACE | the job makes no epoch call | calling per press instead of in the job; showing amounts before the calls end; aborting on a refusal |
 | scpp_epoch_answers_three_typed | B2 | the fake's epoch, none and refused answers give d some, d none, d refused, and o likewise; no message text is read (a refusal whose text says "no receivable epoch" is still refused) | stub treats all answers as an epoch | reading mr's text to find none |
 | scpp_kinds_when_d_none | B2 | d none, o = 1: epoch 0 open, 1 and later inside the lead; with o none or refused, every epoch open | stub gives "takes deposits" | giving an epoch the deposits kind with no d |
-| scpp_epoch_values_until_next_recheck | B2 | the d, o and tip of the latest Recheck balance read stay in use by every screen until the next one; a Receive read and a Build do not replace them (a Build reads its own tip, SP-10, SP-11) | stub forgets the values | refreshing them on a Receive read |
+| scpp_epoch_values_until_next_recheck | B2 | the d, o and tip of the latest Recheck balance read stay in use by every screen until the next one; a Receive read and a Send Build do not replace them (a Build reads its own tip, SP-10, SP-11); a Continue whose reads leave the action off replaces refuge k's d, o and tip with its own (ruling R3) | stub forgets the values | refreshing them on a Receive read |
 | scpp_no_epoch_axis_card | B2 | a card with no `after()` lock: o = d = 0 at every tip, epoch 0 takes deposits | stub gives epoch 1 | treating an absent deadline as past |
 
 FILTER B2 refugium-view screens_plan 7 scp_deposit_epoch_at_lead_180 scp_epoch_kinds_from_o_and_d scp_epoch_reads_in_read_job scpp_epoch_answers_three_typed scpp_kinds_when_d_none scpp_epoch_values_until_next_recheck scpp_no_epoch_axis_card
 
 **B3a: the wallet screen's content.** Header kind part and plain line (SP-8 item 1; E1 text done in A4), notes by kind
 (item 2), the saved-PSBT slot left empty (F), the wait or date card (item 4), the deposits (item 5). Display only.
-Its H-equal-to-`blocks` case waits on the mr fix of ruling R2, Brian 2026-11-19 (a height deadline equal to the tip is past) and the pin that carries it, as do D3's T-SD-12 and E1's T-AC-27 and T-AC-28 in that case; no step asserts H above `blocks`.
+Its H-equal-to-`blocks` case waits on the mr fix of ruling R2, Brian 2026-11-19 (a height deadline equal to the tip is past) and the pin that carries it, as do D3's T-SD-12 and E1's T-AC-27 and T-AC-28 in that case; every row asserts H above `blocks` only, and no step builds or asserts H equal to `blocks` until that pin.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -447,7 +447,7 @@ to 4 on the target wallet, `epoch` the target's, slot 0, shape k, `change` false
 confirmed output of (k, e) as inputs and one output of their sum, `subtractFeeFromOutputs` [0], no change address and
 no `getaddressinfo`; first the tip and d, o again; a changed kind or target stops before any hand-out, redraws step 1
 with the acknowledgement cleared and shows T-AC-33; a refusal leaves step 1 with its text and fields. Erratum E8 in E3.
-When Continue's reads leave the action off (d moved to none or refused since step 1), Build stops before any hand-out, leaves step 1 and shows wallet (k, e) drawn for the new read, the action's button off and T-AC-33's text in place of that button's own off reason (T-SD-10 or T-WS-19) (ruling R3, Brian 2026-11-19).
+When Continue's reads leave the action off (d moved to none or refused since step 1), Build stops before any hand-out, leaves step 1 and shows wallet (k, e) drawn for the new read (its d, o and tip now replace refuge k's held values for every screen until the next Recheck balance read), the action's button off with its own off reason (T-SD-10 or T-WS-19) and no T-AC-33 (ruling R3, Brian 2026-11-19, revised).
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -457,7 +457,7 @@ When Continue's reads leave the action off (d moved to none or refused since ste
 | scp_r14_names_pressed_button | E2 | TRACE | button name "Refresh" | one name per job kind |
 | scpp_continue_target_hand_out | E2 | Move forward from (0, 0) with d = 2 sends its hand-out for epoch 2, from (0, 2) for epoch 3; a refresh sends its own epoch; every request has slot 0, shape k (Some(1) for refuge 1), change false, min_lead 180 | stub sends nothing | epoch e + 1 for e below d |
 | scpp_continue_refusal_keeps_step1 | E2 | an mr refusal or error leaves step 1 with that state's text under the buttons, its fields and the acknowledgement kept | step 1 is cleared | clearing the acknowledgement on a refusal |
-| scpp_continue_action_off_to_wallet | E2 | Move forward from (0, 1) with d = 2 at step 1 and d none at Continue's calls, and a refresh of (0, 1) with d refused at Continue's calls: no AddressRequest is sent, wallet (0, 1) shows for the new read, the action's button is off and T-AC-33's text shows in place of its off reason (no T-SD-10, no T-WS-19 there) | Build hands out to step 1's target | staying on step 1; the button left on; the off reason shown with or instead of T-AC-33 |
+| scpp_continue_action_off_to_wallet | E2 | Move forward from (0, 1) with d = 2 at step 1 and d none at Continue's calls, and a refresh of (0, 1) with d refused at Continue's calls: no AddressRequest is sent, wallet (0, 1) shows for the new read, the action's button is off with its own off reason (T-SD-10 for d none, T-WS-19 for d refused) and T-AC-33 is not shown; then Back to the dashboard and wallet (0, 1) opened again: Move forward is still off with T-SD-10 (Continue's values replaced refuge 0's held values, SP-7) | Build hands out to step 1's target | staying on step 1; the button left on; T-AC-33 shown on the wallet; the wallet opened again shows Move forward on |
 
 FILTER E2 refugium-view screens_plan 7 scp_refresh_accept_deadline_only_when_acknowledged scp_continue_rereads_kind scp_action_psbt_call scp_r14_names_pressed_button scpp_continue_target_hand_out scpp_continue_refusal_keeps_step1 scpp_continue_action_off_to_wallet
 
@@ -510,13 +510,14 @@ Open your Refugium, dashboard, stub cell, wallet, Receive here, Send, Back, Refr
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
-| scpp_regtest_coin_opening | G1 | on a funded 3of5-2heirs card (older(65535), after(1260000)) and a Build-my-own card: T-WS-07, the T-WS-13 rows, T-RC-12 and T-WS-34 name heights at which `testmempoolaccept` of an heir spend succeeds, and fails one block earlier | the planted h + N minus 1 is accepted | opening one block early |
+| scpp_regtest_coin_opening | G1 | on a funded 3of5-2heirs card (older(65535), after(1260000)) and a Build-my-own card: T-WS-07, the T-WS-13 rows, T-RC-12 and T-WS-34 name heights X such that `testmempoolaccept` (which judges the next block, tip + 1) of an heir spend succeeds with the tip at X - 1 and fails with the tip at X - 2 for a block wait (BIP 68: final in block h + N), and succeeds with the tip at X and fails with the tip at X - 1 for a `from height` lock (`IsFinalTx`: nLockTime below the block's height) | the planted h + N minus 1 is accepted | opening one block early |
 | scpp_regtest_refresh_recompute | G1 | after refreshing the oldest coin the next read's T-WS-07 names the next-oldest coin's opening (no carried value) | the old value stays | caching the card |
 | scpp_regtest_height_floor | G1 | the S2 label: the open height is the later of h + N and the floor; T-WS-34, T-SD-21 | opens at h + N | the earlier of the two |
 | scpp_regtest_unordered | G1 | the B1, B2 and S4 cards: both texts while unreached, the one answer after each lock is reached (a date in the past at creation, a height ahead) | one text only | picking one lock |
 | scpp_walk_start_to_finish (gui) | G1 | the walk above, each screen found by its title and each step's route | a step is missing | a route that never leaves a screen |
 
 FILTER G1 refugium-view regtest_screens 4 scpp_regtest_coin_opening scpp_regtest_refresh_recompute scpp_regtest_height_floor scpp_regtest_unordered
+G1's RED and GREEN command for these four rows (Core 31.1 from `ci/regtest/get-core.sh 31.1`; without `RW_REQUIRE_BITCOIND=1` a missing node passes): `RW_BITCOIN_BIN=<core 31.1 bin dir> RW_REQUIRE_BITCOIND=1 RW_CORE_VERSION=310100 cargo nextest run --locked -p refugium-view --features test-regtest --run-ignored only --test regtest_screens -E 'test(=scpp_regtest_coin_opening) | test(=scpp_regtest_refresh_recompute) | test(=scpp_regtest_height_floor) | test(=scpp_regtest_unordered)'`, expected "4 tests run, 4 failed" at RED; then `scripts/regtest.sh <core 31.1 bin dir>` at GREEN.
 FILTER G1 mr-gui screens_plan_behaviour 1 scpp_walk_start_to_finish
 
 ## UI spec errata (SP-17): where each is applied

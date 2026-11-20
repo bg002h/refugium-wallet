@@ -92,7 +92,9 @@ built() {
   if in_steps G1 && [ -f scripts/regtest.sh ]; then
     n=$(grep -E '^FILTER G1 refugium-view regtest_screens ' "$PLAN" | awk '{print $5}')
     e=$(grep -E '^EXPECT_310100=' scripts/regtest.sh | cut -d= -f2)
-    [ "$e" -ge "$n" ] && ok "regtest.sh EXPECT_310100=$e covers the $n new rows" || fail "regtest.sh EXPECT_310100=$e is below the $n new G1 rows"
+    b=$(git show "${BASE:-origin/main}":scripts/regtest.sh | grep -E '^EXPECT_310100=' | cut -d= -f2)
+    [ "$e" -eq $((b + n)) ] && ok "regtest.sh EXPECT_310100=$e is the base's $b plus the $n new rows" || fail "regtest.sh EXPECT_310100=$e, expected $((b + n)) (base $b plus $n)"
+    grep -qF 'test(/^scpp_regtest_/)' scripts/regtest.sh && ok "regtest.sh's Core 31.1 FILTER selects scpp_regtest_" || fail "regtest.sh's FILTER does not select the scpp_regtest_ rows"
   fi
   base=${BASE:-origin/main}
   if git rev-parse --verify -q "$base" >/dev/null; then
