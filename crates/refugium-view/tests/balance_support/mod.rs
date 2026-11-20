@@ -224,6 +224,20 @@ pub fn receive_read(
     big(|| b.receive_read(m, node, &mut core, &CLOCK, api))
 }
 
+/// A Receive read for wallet (k, e), started by `start`, run on a `STACK_BYTES` thread.
+pub fn receive_read_wallet(
+    b: &mut BalanceModel,
+    m: &RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &dyn AddressApi,
+    (k, e): (usize, u64),
+    start: refugium_view::balance::ReceiveStart,
+) -> Result<(), Gate> {
+    let mut core = sc.clone();
+    big(|| b.receive_read_wallet(m, node, &mut core, &CLOCK, api, k, e, start))
+}
+
 /// The real `api::address`.
 pub const REAL: RealAddressApi = RealAddressApi;
 
@@ -242,6 +256,8 @@ pub struct Recorded {
     pub accept_tip: bool,
     pub change: bool,
     pub guards_default: bool,
+    pub min_lead: u32,
+    pub accept_deadline: bool,
     pub accept_stub_mismatch: bool,
     pub accept_unconfirmed_seeds: bool,
     pub seat_checks: Vec<mr_codec::seatcheck::SeatCheckArg>,
@@ -306,6 +322,8 @@ impl AddressApi for Recording {
             change,
             guards_default: format!("{guards:?}")
                 == format!("{:?}", mr_codec::api::GuardRequest::default()),
+            min_lead: guards.min_lead,
+            accept_deadline: guards.accept_deadline,
             accept_stub_mismatch,
             accept_unconfirmed_seeds,
             seat_checks: seat_checks.seat_check.clone(),

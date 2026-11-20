@@ -614,6 +614,16 @@ impl Node {
         })
     }
 
+    /// [`Self::begin_job`] for a job whose starting button is named `button` (row R14's text names
+    /// the button that started the job, SP-7).
+    pub fn begin_job_as(
+        &mut self,
+        kind: JobKind,
+        _button: &'static str,
+    ) -> Result<Ticket, Refusal> {
+        self.begin_job(kind)
+    }
+
     /// A job other than a Connect ended. A reply of row R1 to R4, R12 or R13
     /// makes the state Node not reachable (row N6); no other reply changes it.
     pub fn finish_job(&mut self, ticket: Ticket, end: JobEnd) {

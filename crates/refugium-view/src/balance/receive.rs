@@ -146,6 +146,15 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
     out
 }
 
+/// What started a Receive read (SP-7: row R14 names the starting button).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReceiveStart {
+    /// A Recheck balance press on a wallet that shows an address.
+    Recheck,
+    /// T-RH-02, "Show the next address".
+    ShowNext,
+}
+
 /// A Receive read, started.
 #[derive(Debug)]
 pub struct ReceiveCall {

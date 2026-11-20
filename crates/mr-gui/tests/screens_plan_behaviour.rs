@@ -18,7 +18,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    AppWindow, BalanceBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
+    ShellBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -2103,4 +2104,151 @@ fn scpp_picker_none_row() {
         "wallet (0, d(0))"
     );
     assert!(sb.get_receive_pressed());
+}
+
+// ---- C2: Receive here and the hand-out ----------------------------------------------------
+
+const T_RH_01: &str = "Receive here";
+const T_RH_02: &str = "Show the next address";
+const T_RH_03: &str = "Press Show the next address to see where to send coins into this wallet.";
+const T_RB_06: &str = "Shown until a payment to it arrives. Before you give it to a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new address.";
+
+/// Core's and mr's address of index `i` of wallet (0, 0) of the restore set (signet).
+fn a_of(i: u32) -> String {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            mr_codec::export::addresses(
+                &set_descs()[0],
+                [u64::from(i), u64::from(i)],
+                mr_codec::api::Network::Signet,
+            )
+            .unwrap()[0]
+                .clone()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// A Receive read that finds index 0 unused on wallet (0, 0).
+fn add_receive_read(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([a_of(0)]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+}
+
+/// SP-9: two refuges, the picker lists both with T-RC rows; one refuge, Receive opens wallet
+/// (0, d) with the hand-out started (the address shows on that wallet's screen).
+#[test]
+fn scp_header_receive_picker() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(0)]);
+    open_picker(&app);
+    let rows = picker_rows(&app);
+    assert_eq!(rows.len(), 2, "both refuges: {rows:?}");
+    assert!(
+        rows.iter()
+            .all(|(t, on)| *on && t.contains(": deposits go to Origin")),
+        "T-RC rows: {rows:?}"
+    );
+    press(&app, "Cancel");
+    picker_closed(&app);
+    // One refuge: the hand-out starts with the click.
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    add_receive_read(&sc);
+    press(&app, "Receive");
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(
+        app.global::<BalanceBridge>().get_address().as_str(),
+        a_of(0),
+        "wallet (0, 0)'s first address"
+    );
+}
+
+/// SP-9: the section's order is heading, button, box, Copy, the amber lines, T-RB-06, mr's panel;
+/// at rest the box holds T-RH-03; off, the section shows the off reason instead of button and box.
+#[test]
+fn scpp_receive_section() {
+    use refugium_view::balance::{NO_SIGNER_TEXT, SIGNER_TRAILER};
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    let y = |t: &str| rect_of(&app, t).1;
+    let at_rest = [T_RH_01, T_RH_03];
+    assert!(y(at_rest[0]) < y(at_rest[1]), "heading above the empty box");
+    assert!(
+        button(&app, T_RH_02).absolute_position().y > y(T_RH_01)
+            && button(&app, T_RH_02).absolute_position().y < y(T_RH_03),
+        "the button between heading and box"
+    );
+    add_receive_read(&sc);
+    press(&app, T_RH_02);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    let address = a_of(0);
+    let order = [
+        y(T_RH_01),
+        button(&app, T_RH_02).absolute_position().y,
+        y(&address),
+        button(&app, "Copy").absolute_position().y,
+        y(SIGNER_TRAILER),
+        y(NO_SIGNER_TEXT),
+        y(T_RB_06),
+        y("What mr printed"),
+    ];
+    assert!(
+        order.windows(2).all(|w| w[0] < w[1]),
+        "heading, button, box, Copy, amber lines, T-RB-06, mr's panel: {order:?}"
+    );
+    assert_eq!(count_of(&app, T_RH_03), 0, "the empty-box text is gone");
+    // Off (e is not d(k)): the reason instead of button and box.
+    let app = wallet_with(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    assert!(
+        by_role(&app, AccessibleRole::Button, T_RH_02).is_none(),
+        "no button while off"
+    );
+    assert_eq!(count_of(&app, T_RH_03), 0, "no box while off");
+    let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
+    assert_eq!(count_of(&app, &reason), 2, "the card's and the section's");
+}
+
+/// SP-9: the actions card's Receive scrolls to the section, focuses its button and presses it only
+/// when no address shows.
+#[test]
+fn scpp_receive_scroll_focus_press() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 300.0));
+    pump_until(&app, "the resize", |_| true);
+    let h = rect_of(&app, T_RH_01);
+    assert!(h.1 > 300.0, "the section starts below the window: {h:?}");
+    add_receive_read(&sc);
+    button(&app, "Receive").invoke_accessible_default_action();
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    let h = rect_of(&app, T_RH_01);
+    assert!(
+        h.1 >= 0.0 && h.1 + h.3 <= 300.0,
+        "scrolled into view: {h:?}"
+    );
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some(T_RH_02),
+        "its button is focused"
+    );
+    // With an address showing, the card's Receive scrolls and focuses but does not press.
+    add_receive_read(&sc);
+    let events = sc.events().len();
+    button(&app, "Receive").invoke_accessible_default_action();
+    pump_until(&app, "nothing runs", |_| true);
+    assert_eq!(sc.events().len(), events, "no second hand-out");
+    assert!(!app.global::<NodeBridge>().get_job_running());
 }

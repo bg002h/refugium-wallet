@@ -5,6 +5,18 @@ Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
+Resume 8 (Claude Sonnet 5.5, claude-sonnet-5-5): C1 GREEN. RED 125b62b / GREEN 4664030. Rows: refugium-view scpp_picker_rows,
+scp_label_parts_split_date, scp_coin_opening_oldest 3/3 (c1-green-view.log); mr-gui scpp_picker_choose,
+scpp_dashboard_header_buttons, scpp_picker_none_row 3/3 (c1-green-gui.log). Mutants (greyed row enabled, newest coin as oldest,
+wallet (k, 0), Receive on with no read) each failed their row (c1-mut-view.log, c1-mut-gui.log); reverted. Decisions: picker rows
+in the stub grid's cell order (first row of each refuge); a refuge whose wallet (k, d(k)) the export lacks reads T-RC-06; a wait
+wallet with an epoch date but no open height (seconds wait) reads T-RC-05; Cancel is the button's word (spec: "then Cancel"); the
+picker is a Modal in shell.slint, first row focused, Esc/Cancel close it only; header Receive is a WizButton (disabled reason =
+panel text); the bright border of Recheck is `primary`, not observable in the accessibility tree (row checks order and column
+only); the old bottom Receive button is removed in C1, so dashboard tests pressing "Receive" for Route::RoundReceive are broken until
+C2 (its SP-19 list, plus balance_behaviour:249, w2_receive_warns_screen:324 and scpp_recheck_dims_and_disabled's Receive step).
+The two-refuge gui fixture is the regtest_send card (TCARD, set d61ec478) with `ShapeFake` (d per shape). New wording for the
+coordinator's WORDING_REVIEW: T-RC-01..T-RC-12 verbatim from SP-14 plus "Cancel" on the picker. NEXT: C2.
 Resume 7 (Claude Sonnet 5.5, claude-sonnet-5-5): B3b GREEN. RED 9b0c3b8 (the three (gui) rows failed: "no button Receive";
 log /scratch/cache/screens-build-logs/b3b-red.log; adds the debug-build seam `balance_round::set_test_api`) / GREEN a0d7a19
 (the actions card in Slint: four WizButtons each with its line or reason beside it, Receive's "Open <D>" button and T-WS-18,

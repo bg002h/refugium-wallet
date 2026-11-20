@@ -26,7 +26,7 @@ pub use amount::{UNIT, sats, sbtc};
 pub use read::{MemberRow, ReadCall, ReadDone, epoch_calls, run_read};
 pub use receive::{
     AddressApi, FirstEpoch, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
-    receive_descriptor, receive_warnings, run_receive,
+    ReceiveStart, receive_descriptor, receive_warnings, run_receive,
 };
 pub use texts::*;
 
@@ -274,6 +274,8 @@ pub struct ReceiveView {
     pub until: Option<&'static str>,
     /// Refresh.
     pub refresh: Gate,
+    /// The wallet (k, e) the read handed out for; `None` while no read shows.
+    pub wallet: Option<(usize, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -808,6 +810,60 @@ impl BalanceModel {
         self.recv = Some(RecvAt { stamp, recv });
     }
 
+    /// Start a Receive read for wallet (k, e) (SP-9), started by `start`.
+    pub fn begin_receive_wallet(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        _k: usize,
+        _e: u64,
+        _start: ReceiveStart,
+    ) -> Result<ReceiveCall, Gate> {
+        self.begin_receive(restore, node)
+    }
+
+    /// [`Self::begin_receive_wallet`] and the read, on this thread (which the caller gives
+    /// `STACK_BYTES` of stack).
+    #[allow(clippy::too_many_arguments)]
+    pub fn receive_read_wallet(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn AddressApi,
+        k: usize,
+        e: u64,
+        start: ReceiveStart,
+    ) -> Result<(), Gate> {
+        let call = self.begin_receive_wallet(restore, node, k, e, start)?;
+        let done = run_receive(call, core, clock, api);
+        self.finish_receive(node, done);
+        Ok(())
+    }
+
+    /// The holder left the screen the address shows on: it goes (SP-9).
+    pub fn forget_receive(&mut self) {}
+
+    /// The wallet whose address shows now, which a Recheck balance press runs the Receive read
+    /// for after its Balance read (SP-7).
+    pub fn chain_wallet(&self, _restore: &RestoreModel, _node: &Node) -> Option<(usize, u64)> {
+        None
+    }
+
+    /// Remember the wallet a Recheck balance press chains its Receive read to.
+    pub fn set_chain(&mut self, _wallet: Option<(usize, u64)>) {}
+
+    /// After a chained Balance read ended: the wallet to run the Receive read for when the read
+    /// ended with amounts; `None` (and the chain dropped) otherwise.
+    pub fn chain_follow_up(
+        &mut self,
+        _restore: &RestoreModel,
+        _node: &Node,
+    ) -> Option<(usize, u64)> {
+        None
+    }
+
     /// Open Receive, or press its Refresh, and run the read on this thread
     /// (which the caller gives `STACK_BYTES` of stack).
     pub fn receive_read(
@@ -852,6 +908,7 @@ impl BalanceModel {
             amber_block: Vec::new(),
             until: None,
             refresh: self.receive_gate(restore, node),
+            wallet: None,
         };
         if b.item.is_some() {
             v.state = ReceiveState::BalanceText;

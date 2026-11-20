@@ -1881,3 +1881,250 @@ fn scp_coin_opening_oldest() {
         "T-WS-07 names block 1,260,000 at the next read"
     );
 }
+
+// ---- C2: Receive here and the hand-out -------------------------------------------------
+
+use refugium_node::core::Method;
+use refugium_view::balance::ReceiveState;
+use refugium_view::restore::{RestoreModel as Restore, Step6State};
+
+/// A constructed setup of the restore set's set id with these descriptors, checked and watched
+/// (an import), Balance showing amounts of none.
+fn watching_descs(
+    descs: Vec<mr_codec::api::WatchDescriptor>,
+) -> (
+    BalanceModel,
+    Restore,
+    Node,
+    refugium_node::fake::ScriptedCore,
+) {
+    let (mut node, sc) = connected();
+    let mut m = restore_set();
+    let n = descs.len();
+    let api = SetApi {
+        set_id: SET_ID.to_owned(),
+        last_line: "verify: passed".to_owned(),
+        descriptors: descs,
+    };
+    check_other(&mut m, &mut node, &sc, &api);
+    listed(&sc);
+    items_4_5(&sc, &[]);
+    import_all(&sc, n);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
+    let mut b = BalanceModel::new();
+    script_empty_read(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(b.balance(&m, &node, Duration::ZERO).sums.is_some());
+    (b, m, node, sc)
+}
+
+/// The receive and change descriptors of wallet (k, e) of the constructed card.
+fn wallet_descs(k: usize, e: u64) -> Vec<mr_codec::api::WatchDescriptor> {
+    let label = format!(
+        "member ({e}, 0) [card 7cd98b1f]: chain 0, change chain 1; shape {k} (id 4452bccb)"
+    );
+    let mut recv = wd(&label, false);
+    recv.descriptor = format!("addr(tb1qw{k}e{e})#aaaaaaaa");
+    let mut change = wd("", true);
+    change.descriptor = format!("addr(tb1qw{k}e{e}c)#aaaaaaab");
+    vec![recv, change]
+}
+
+fn receive_view(b: &BalanceModel, m: &Restore, node: &Node) -> refugium_view::balance::ReceiveView {
+    b.receive(m, node, Duration::ZERO)
+}
+
+/// SP-9: a press of T-RH-02 sends `epoch` d(k), `slot` 0, `shape` k (`None` for 0), `change` false,
+/// `guards.min_lead` 180 and `guards.accept_deadline` false. Two refuges: wallet (0, 2) with
+/// d = 2 (the TRACE leg) and wallet (1, 3) with d(1) = 3.
+#[test]
+fn scp_receive_hands_out_deposit_epoch() {
+    let mut descs = wallet_descs(0, 2);
+    descs.extend(wallet_descs(1, 3));
+    let (mut b, m, mut node, sc) = watching_descs(descs);
+    for (wallet, shape) in [((0usize, 2u64), None), ((1, 3), Some(1usize))] {
+        sc.clear();
+        script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+        let rec = Recording::default();
+        receive_read_wallet(
+            &mut b,
+            &m,
+            &mut node,
+            &sc,
+            &rec,
+            wallet,
+            refugium_view::balance::ReceiveStart::ShowNext,
+        )
+        .unwrap();
+        let v = rec.0.lock().unwrap();
+        assert_eq!(v.len(), 1, "one api::address request for {wallet:?}");
+        let r = &v[0];
+        assert_eq!(
+            (r.epoch, r.slot, r.shape, r.change, r.index),
+            (wallet.1, 0, shape, false, 0),
+            "the request of wallet {wallet:?}"
+        );
+        assert_eq!(
+            (r.min_lead, r.accept_deadline),
+            (180, false),
+            "guards of {wallet:?}"
+        );
+    }
+}
+
+/// SP-9: No unused address (T-RH-04), Addresses disagree (T-RH-05) and No member (T-RH-06) each
+/// name the wallet `<W>` ("<R>, <E>").
+#[test]
+fn scpp_receive_state_texts() {
+    let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 0));
+    let w = |e: u64| {
+        let rows = b.balance(&m, &node, Duration::ZERO).sums.unwrap();
+        let row = rows
+            .rows
+            .iter()
+            .chain(&rows.empty_rows)
+            .find(|r| r.key == Some((0, 0)))
+            .expect("the row of wallet (0, 0)")
+            .clone();
+        format!("{}, {}", row.refuge, fmt::epoch_title(e))
+    };
+    let (w0, w5) = (w(0), w(5));
+    assert!(!w0.starts_with(", "), "a refuge name: {w0}");
+    use refugium_view::balance::ReceiveStart::ShowNext;
+    // T-RH-06: no receive descriptor for wallet (0, 5): no Core call, no api::address call.
+    let rec = Recording::default();
+    receive_read_wallet(&mut b, &m, &mut node, &sc, &rec, (0, 5), ShowNext).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NoMember00);
+    assert_eq!(
+        r.lines,
+        [format!(
+            "mr listed no receive descriptor for {w5}. This version cannot hand out an address for it."
+        )]
+    );
+    assert_eq!(rec.count(), 0);
+    // T-RH-04: every address 0 to 999 has received a payment.
+    let addresses: Vec<String> = (0..1000).map(|i| format!("tb1qused{i:04}")).collect();
+    script_receive(&sc, TIP_HEIGHT, &addresses, &["0.00010000"; 1000]);
+    receive_read_wallet(&mut b, &m, &mut node, &sc, &rec, (0, 0), ShowNext).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NoUnusedAddress);
+    assert_eq!(
+        r.lines,
+        [format!(
+            "Every address 0 to 999 of {w0} has received a payment. This version cannot hand out another."
+        )]
+    );
+    // T-RH-05: mr and Core derived different addresses.
+    sc.clear();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let other = Constructed::address("tb1qnotcore");
+    receive_read_wallet(&mut b, &m, &mut node, &sc, &other, (0, 0), ShowNext).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressesDisagree);
+    assert_eq!(
+        r.lines,
+        [format!(
+            "Refugium Wallet (mr) and Bitcoin Core derived different addresses for {w0}, address 0. Do not deposit to either. This is a bug in Refugium Wallet."
+        )]
+    );
+}
+
+/// SP-7: with an address shown, one Recheck balance press runs the Balance read then, when it
+/// ends with amounts, the Receive read for the same wallet; the button stays dimmed until the
+/// second ends. A Balance read that ends without amounts runs no Receive read.
+#[test]
+fn scpp_recheck_reruns_receive() {
+    use refugium_view::balance::ReceiveStart::Recheck;
+    let (mut b, m, mut node, sc, address) = address_ready();
+    assert_eq!(b.chain_wallet(&m, &node), Some((0, 0)), "an address shows");
+    let wallet = b.chain_wallet(&m, &node);
+    b.set_chain(wallet);
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(
+        b.chain_follow_up(&m, &node),
+        Some((0, 0)),
+        "the Balance read ended with amounts: the Receive read follows"
+    );
+    script_receive_at(&sc, 1);
+    let call = b
+        .begin_receive_wallet(&m, &mut node, 0, 0, Recheck)
+        .unwrap();
+    let gate = b.refresh_gate(&m, &node);
+    assert_eq!(
+        (gate.enabled, gate.reason.as_deref()),
+        (false, Some(JobKind::BalanceRead.line())),
+        "dimmed with no other text while the second job runs"
+    );
+    let mut core = sc.clone();
+    let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &REAL));
+    b.finish_receive(&mut node, done);
+    assert!(
+        b.refresh_gate(&m, &node).enabled,
+        "on again when the second ends"
+    );
+    assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(
+        r.address,
+        Some(addr(0, 0)),
+        "the same index until a payment"
+    );
+    assert_ne!(r.address, None);
+    let _ = address;
+    // A Balance read that ends without amounts: no Receive read.
+    b.set_chain(Some((0, 0)));
+    script_read_scanning(&sc, "0.4");
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(
+        b.chain_follow_up(&m, &node),
+        None,
+        "no amounts, no Receive read"
+    );
+    assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// SP-9: the address stays across a Balance read that does not re-run Receive and goes when the
+/// holder leaves the screen.
+#[test]
+fn scpp_receive_address_stays() {
+    let (mut b, m, mut node, sc, address) = address_ready();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.address.as_deref(), Some(address.as_str()), "stays");
+    assert_eq!(r.wallet, Some((0, 0)));
+    b.forget_receive();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!((r.address, r.state), (None, ReceiveState::Waiting), "gone");
+}
+
+/// SP-7, row R14: a Syncing reply to a Receive read names the button that started it: T-RH-02's
+/// "Show the next address", or "Recheck balance" for a Recheck-started read.
+#[test]
+fn scpp_r14_receive_buttons() {
+    use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
+    for (start, button) in [
+        (ShowNext, "Show the next address"),
+        (Recheck, "Recheck balance"),
+    ] {
+        let (mut b, m, mut node, sc) = amounts_a();
+        sc.reply(
+            Method::GetBlockchainInfo,
+            chain_info("signet", 10, 20, NOW, TIP_TIME),
+        );
+        receive_read_wallet(&mut b, &m, &mut node, &sc, &REAL, (0, 0), start).unwrap();
+        let r = receive_view(&b, &m, &node);
+        assert_eq!(
+            r.lines,
+            [format!(
+                "Your node is still syncing (block 10 of 20). Press {button} when it has caught up."
+            )],
+            "{start:?}"
+        );
+    }
+}
