@@ -158,7 +158,7 @@ build's base), E6 (R14 list text; its Build and Continue names are exercised in 
 | scpp_dashboard_header (gui) | A1 | with a read with amounts: title T-DB-01 left; right top to bottom the total line T-DB-02 (the "of which" part only when unconfirmed is above 0), the read line T-RB-02 with the clock time and block, then the T-RB-01 button with the bright border; amounts in the built `sbtc` form; the getbalances check line (Q-07) under the panel | stub header is blank | showing "of which" at zero; summing only confirmed outputs |
 | scpp_dashboard_no_sums_panel | A1 | no read with amounts: total line T-DB-03, no read line, the panel shows the first applicable text of UI 12.2 items 1 to 8 (item 8 T-RB-03, item 6 T-RB-04 with the elapsed display), nothing else; with no kept results it adds T-EN-02 and the built check-again text (Q-03); T-EN-02 opens Restore step 5 with the item's inputs; Recheck balance enabled exactly when Refresh was | stub panel shows no text | showing the grid or a sum without a read; a second applicable item |
 | scpp_recheck_dims_and_disabled (gui) | A1 | while its own read runs the button is dimmed with no other text; while another job runs it is disabled with that job's line | stub never dims | showing a "reading" line; enabling during another job |
-| scpp_open_saved_work_lands_on_dashboard (gui) | A1 | opening a Restore item from Open saved work lands on `Route::Dashboard`; "Back to Start" is the built close question; the built `switch-profile` path is unchanged | the route is still Balance | a Start item in the rail |
+| scpp_open_saved_work_lands_on_dashboard (gui) | A1 | opening a finished setup Restore made (it holds plate records) from Open saved work lands on `Route::Dashboard` with the check-again text (Q-03); T-EN-02 then shows `Route::Restore` on step 5 with the item's card and both plates; a Restore draft saved on step 3 opens `Route::Restore` on step 3 with its typed card; T30's "Open in Restore" still opens Restore on step 3 (`sl5_gui_reopen_question`, unchanged); "Back to Start" is the built close question; the built `switch-profile` path is unchanged | the route is still Restore | landing a draft or an "Open in Restore" answer on the dashboard; a Start item in the rail |
 | scpp_dashboard_no_sums_panel_screen (gui) | A1 | the real window shows the same panel text, the T-EN-02 button (with no kept results) and no grid, no sum | the model holds the text but the window shows none | text only in the model |
 | scpp_r14_balance_button | A1 | a Syncing reply to a Balance read, and to the Receive read a Recheck balance press started, names "Recheck balance" in the job's button name | job kinds still map to "Refresh" | one fixed button per job kind |
 
@@ -175,6 +175,8 @@ Receive rows; the "Show the next address" row in C2, "Build PSBT" in D2, "Contin
 
 Also changes in A1: `round_screens_selectable_blocks` (mr-gui round_screens), reason "D24-E30: the dashboard total line is a selectable value block" (its inventory gains `dashboard-total`).
 
+Also changes in A1: `w2_receive_warns_on_screen` (mr-gui w2_receive_warns_screen, its helper `to_receive`), reason "SP-4 item 2: its file holds a finished setup with plates, so Open saved work lands on `Route::Dashboard`; the test then presses T-EN-02 to reach Restore step 5".
+
 CHANGE A1 refugium-view balance 2 balance_shown_only_when balance_node_not_reachable
 CHANGE A1 refugium-node replies 1 reply_r14_tip_check
 CHANGE A1 refugium-view restore_run 1 run_e34_r14_tip_check
@@ -182,8 +184,10 @@ CHANGE A1 mr-gui round_screens 4 round_entry_points round_no_call_on_mock_time w
 CHANGE A1 mr-gui restore_behaviour 2 restore_rail_six_steps rescan_ruling_offer_on_step6
 CHANGE A1 mr-gui balance_behaviour 1 receive_copy_clipboard_rule
 CHANGE A1 mr-gui send_behaviour 2 send_screen_builds_and_saves send_replace_writes_only_the_file_asked
+CHANGE A1 mr-gui w2_receive_warns_screen 1 w2_receive_warns_on_screen
 HELPER A1 mr-gui round_screens 1 balance
 HELPER A1 mr-gui send_behaviour 1 to_balance
+HELPER A1 mr-gui w2_receive_warns_screen 1 to_receive
 HELPER A1 mr-gui monkey 1 prepare
 
 (The two `round_screens.rs` helpers and `monkey.rs` `prepare` are not tests; the gate checks they exist, nextest does

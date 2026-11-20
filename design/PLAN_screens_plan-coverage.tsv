@@ -77,8 +77,9 @@
 95	SP-4	**Restore step 6.** Its last button reads T-EN-01 (was "Continue", Q-02).	scp_step6_opens_dashboard
 95	SP-4	Enabled exactly when the built Continue is (the run ended at Watching).	scp_step6_opens_dashboard
 95	SP-4	It opens the dashboard and starts a Recheck balance read there (as "Continue"	scp_step6_opens_dashboard
-96	SP-4	**Open saved work, a Restore item.** Opening it lands on the dashboard (GRID	scpp_open_saved_work_lands_on_dashboard,scpp_dashboard_no_sums_panel
+96	SP-4	**Open saved work, a finished setup.** A finished setup that opens with no question and holds a plate record	scpp_open_saved_work_lands_on_dashboard,scpp_dashboard_no_sums_panel
 96	SP-4	Without kept results the dashboard shows the no-sums panel (SP-6) with the	scpp_open_saved_work_lands_on_dashboard,scpp_dashboard_no_sums_panel
+96	SP-4	Every other opened item opens as the save-load spec says	scpp_open_saved_work_lands_on_dashboard
 97	SP-4	**Create's finish** (Create step 9, not built): its last button reads T-EN-01,	NOT:Create steps 6-9 (SP-22)
 97	SP-4	It is built with Create step 9 (SP-22), not in this spec's build.	NOT:Create steps 6-9 (SP-22)
 98	SP-4	From the dashboard, Back to Start is the built close question path: the rail	scpp_open_saved_work_lands_on_dashboard
