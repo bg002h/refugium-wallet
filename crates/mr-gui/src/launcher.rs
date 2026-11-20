@@ -110,13 +110,48 @@ pub enum Verdict {
     },
 }
 
+/// The window-system environment the renderer choice depends on (walk H-8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HostEnv {
+    /// `WAYLAND_DISPLAY` is set and not empty.
+    pub wayland: bool,
+    /// `DISPLAY` is set and not empty (Xwayland on a Wayland desktop).
+    pub display: bool,
+    /// `REFUGIUM_FEMTOVG_WAYLAND=1`: keep femtovg on native Wayland.
+    pub keep_wayland: bool,
+}
+
+impl HostEnv {
+    /// Read the three values from the process environment.
+    pub fn from_env() -> Self {
+        let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+        HostEnv {
+            wayland: set("WAYLAND_DISPLAY"),
+            display: set("DISPLAY"),
+            keep_wayland: std::env::var_os(crate::args::KEEP_WAYLAND_VAR).is_some_and(|v| v == "1"),
+        }
+    }
+}
+
 /// The renderers to try, in order (G-4).
-pub fn renderers(opts: LaunchOptions, libs: &LibCheck) -> Vec<Renderer> {
-    if opts.software_only || !libs.gl {
+///
+/// Walk H-8 interim, until the Wayland root cause is fixed: femtovg on native
+/// Wayland leaves ghost glyphs, while femtovg under X11 (Xwayland) and the
+/// software renderer on Wayland are clean. So with Wayland and no `DISPLAY`
+/// the order is software only, unless the holder opted out.
+pub fn renderers(opts: LaunchOptions, libs: &LibCheck, host: HostEnv) -> Vec<Renderer> {
+    let wayland_only = host.wayland && !host.display && !host.keep_wayland;
+    if opts.software_only || !libs.gl || wayland_only {
         vec![Renderer::Software]
     } else {
         vec![Renderer::Femtovg, Renderer::Software]
     }
+}
+
+/// Whether the UI child runs without `WAYLAND_DISPLAY`, so winit uses X11
+/// (walk H-8 interim, see [`renderers`]). Only femtovg is moved.
+pub fn drops_wayland(renderer: Renderer, host: HostEnv) -> bool {
+    renderer == Renderer::Femtovg && host.wayland && host.display && !host.keep_wayland
 }
 
 /// Decide from the children's ends, in the order they ran. Pure.
@@ -186,8 +221,9 @@ pub fn run(opts: LaunchOptions) -> ExitCode {
     }
     let timeout = test_hooks::first_frame_timeout().unwrap_or(FIRST_FRAME_TIMEOUT);
     let mut ends = Vec::new();
-    for renderer in renderers(opts, &libs) {
-        let end = match ui_child_command(renderer, opts.diagnostic) {
+    let host = HostEnv::from_env();
+    for renderer in renderers(opts, &libs, host) {
+        let end = match ui_child_command(renderer, opts.diagnostic, host) {
             Ok(cmd) => supervise(cmd, timeout),
             Err(e) => {
                 diag!("cannot find own executable: {e}");
@@ -223,7 +259,11 @@ fn own_exe() -> std::io::Result<Command> {
 }
 
 /// The UI child's command line and environment (G-4).
-fn ui_child_command(renderer: Renderer, diagnostic: bool) -> std::io::Result<Command> {
+fn ui_child_command(
+    renderer: Renderer,
+    diagnostic: bool,
+    host: HostEnv,
+) -> std::io::Result<Command> {
     let mut cmd = own_exe()?;
     cmd.arg(crate::args::UI_CHILD).arg(renderer.name());
     if diagnostic {
@@ -239,6 +279,10 @@ fn ui_child_command(renderer: Renderer, diagnostic: bool) -> std::io::Result<Com
         .env("MESA_SHADER_CACHE_DISABLE", "true")
         .env("MESA_GLSL_CACHE_DISABLE", "true")
         .env("__GL_SHADER_DISK_CACHE", "0");
+    // Walk H-8 interim: femtovg ghosts on native Wayland, so the child uses X11.
+    if drops_wayland(renderer, host) {
+        cmd.env_remove("WAYLAND_DISPLAY");
+    }
     Ok(cmd)
 }
 
@@ -750,26 +794,110 @@ mod tests {
         );
     }
 
-    #[test]
-    fn software_only_or_no_gl_skips_femtovg() {
-        let libs = LibCheck {
+    fn x11_libs() -> LibCheck {
+        LibCheck {
             session: libcheck::Session::X11,
             missing: vec![],
             gl: true,
-        };
+        }
+    }
+
+    const X11_HOST: HostEnv = HostEnv {
+        wayland: false,
+        display: true,
+        keep_wayland: false,
+    };
+    const XWAYLAND: HostEnv = HostEnv {
+        wayland: true,
+        display: true,
+        keep_wayland: false,
+    };
+
+    #[test]
+    fn software_only_or_no_gl_skips_femtovg() {
+        let libs = x11_libs();
         assert_eq!(
-            renderers(LaunchOptions::default(), &libs),
+            renderers(LaunchOptions::default(), &libs, X11_HOST),
             [Renderer::Femtovg, Renderer::Software]
         );
         let soft = LaunchOptions {
             software_only: true,
             diagnostic: false,
         };
-        assert_eq!(renderers(soft, &libs), [Renderer::Software]);
+        assert_eq!(renderers(soft, &libs, X11_HOST), [Renderer::Software]);
         let no_gl = LibCheck { gl: false, ..libs };
         assert_eq!(
-            renderers(LaunchOptions::default(), &no_gl),
+            renderers(LaunchOptions::default(), &no_gl, X11_HOST),
             [Renderer::Software]
+        );
+    }
+
+    #[test]
+    fn h8_femtovg_child_drops_wayland_display_when_display_is_set() {
+        assert!(drops_wayland(Renderer::Femtovg, XWAYLAND));
+        assert!(!drops_wayland(Renderer::Software, XWAYLAND));
+        assert!(!drops_wayland(Renderer::Femtovg, X11_HOST));
+        let cmd = ui_child_command(Renderer::Femtovg, false, XWAYLAND).unwrap();
+        let removed = |c: &Command| {
+            c.get_envs()
+                .any(|(k, v)| k == "WAYLAND_DISPLAY" && v.is_none())
+        };
+        assert!(removed(&cmd));
+        let soft = ui_child_command(Renderer::Software, false, XWAYLAND).unwrap();
+        assert!(!removed(&soft));
+    }
+
+    #[test]
+    fn h8_wayland_without_display_runs_software_only() {
+        let host = HostEnv {
+            display: false,
+            ..XWAYLAND
+        };
+        assert_eq!(
+            renderers(LaunchOptions::default(), &x11_libs(), host),
+            [Renderer::Software]
+        );
+        assert!(!drops_wayland(Renderer::Femtovg, host));
+        // Xwayland present: femtovg first, software second, as before.
+        assert_eq!(
+            renderers(LaunchOptions::default(), &x11_libs(), XWAYLAND),
+            [Renderer::Femtovg, Renderer::Software]
+        );
+    }
+
+    #[test]
+    fn h8_opt_out_keeps_native_wayland_femtovg() {
+        let with = HostEnv {
+            keep_wayland: true,
+            ..XWAYLAND
+        };
+        assert!(!drops_wayland(Renderer::Femtovg, with));
+        let cmd = ui_child_command(Renderer::Femtovg, false, with).unwrap();
+        assert!(
+            !cmd.get_envs()
+                .any(|(k, v)| k == "WAYLAND_DISPLAY" && v.is_none())
+        );
+        let no_display = HostEnv {
+            display: false,
+            ..with
+        };
+        assert_eq!(
+            renderers(LaunchOptions::default(), &x11_libs(), no_display),
+            [Renderer::Femtovg, Renderer::Software]
+        );
+    }
+
+    #[test]
+    fn h8_software_switch_keeps_its_meaning() {
+        let soft = LaunchOptions {
+            software_only: true,
+            diagnostic: false,
+        };
+        assert_eq!(renderers(soft, &x11_libs(), XWAYLAND), [Renderer::Software]);
+        let cmd = ui_child_command(Renderer::Software, false, XWAYLAND).unwrap();
+        assert!(
+            cmd.get_envs()
+                .any(|(k, v)| k == crate::args::SOFTWARE_RENDER_VAR && v.is_none())
         );
     }
 }
