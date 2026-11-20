@@ -67,6 +67,8 @@ pub struct Fx {
     pub tip: u64,
     /// H(0) and delta of each refuge, for the default labels, o and d.
     pub anchors: Vec<(i64, i64, Kind)>,
+    /// How many epochs each refuge has wallets for.
+    pub epochs: u64,
     next_tx: u32,
 }
 
@@ -97,6 +99,7 @@ impl Fx {
             },
             tip,
             anchors,
+            epochs: EPOCHS,
             next_tx: 0,
         };
         fx.rebuild();
@@ -127,7 +130,7 @@ impl Fx {
         let old = std::mem::take(&mut self.read.wallets);
         let mut wallets = vec![];
         for k in 0..self.anchors.len() {
-            for e in 0..EPOCHS {
+            for e in 0..self.epochs {
                 let coins = old
                     .iter()
                     .find(|w| w.k == k && w.e == e && w.s == 0)
@@ -153,7 +156,7 @@ impl Fx {
         let tip = self.tip as i64;
         for k in 0..self.anchors.len() {
             let first = |lead: i64| {
-                (0..EPOCHS)
+                (0..self.epochs)
                     .find(|e| self.h(k, *e) - tip > lead)
                     .map_or(FirstEpoch::None, FirstEpoch::Epoch)
             };
@@ -162,6 +165,30 @@ impl Fx {
         }
         self.read.epochs.o = o;
         self.read.epochs.d = d;
+    }
+
+    /// Add a refuge (k = the next number) with default labels from `h0` and `delta`.
+    pub fn add_refuge(&mut self, name: &str, h0: i64, delta: i64, kind: Kind) -> usize {
+        self.anchors.push((h0, delta, kind));
+        self.read.refuges.push(name.to_owned());
+        self.rebuild();
+        self.anchors.len() - 1
+    }
+
+    /// Re-anchor refuge k: its default labels, o and d follow `h0` and `delta`.
+    pub fn reanchor(&mut self, k: usize, h0: i64, delta: i64) -> &mut Fx {
+        self.anchors[k].0 = h0;
+        self.anchors[k].1 = delta;
+        self.read.wallets.retain(|w| !(w.k == k && w.s == 0));
+        self.rebuild();
+        self
+    }
+
+    /// Give every refuge `n` epochs of wallets.
+    pub fn with_epochs(&mut self, n: u64) -> &mut Fx {
+        self.epochs = n;
+        self.rebuild();
+        self
     }
 
     pub fn set_o(&mut self, k: usize, o: FirstEpoch) -> &mut Fx {

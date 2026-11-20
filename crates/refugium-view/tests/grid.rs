@@ -922,3 +922,572 @@ fn grp_a11y_names() {
         "Family vault: more epochs to the right, funded, past its deadline, your heirs can spend"
     );
 }
+
+// ---- step 1.3: the window, the scale, the placement and the footer sums ----------------------
+
+use refugium_view::dashboard::grid::layout::{Layout, MarkKind, tick_step};
+
+fn near(a: f64, b: f64, what: &str) {
+    assert!((a - b).abs() < 0.05, "{what}: {a} is not {b}");
+}
+
+/// The x in px of block height `h` in `l`.
+fn at(l: &Layout, h: f64) -> f64 {
+    (h - l.edge) * l.scale
+}
+
+const YEAR: f64 = 52_560.0;
+
+#[test]
+fn grid_window_starts_at_oldest_funded_epoch() {
+    let tip = TIP as f64;
+    let mut fx = Fx::new();
+    fx.coin(0, 1, 0, TIP - 5, 10).coin(0, 2, 0, TIP - 5, 10);
+    let g = fx.grid();
+    let l = g.layout(false);
+    near(l.edge, tip + 32_560.0 - 45_990.0, "0.875 pitch before H(1)");
+    assert!(
+        l.cell(0, 0).is_none() && l.cell(1, 0).is_none(),
+        "epoch 0 of Family vault and Long horizon not drawn"
+    );
+    assert!(l.cell(2, 0).is_some(), "Rainy-day's epoch 0 is drawn");
+    assert_eq!(l.earlier_button.as_deref(), Some("Show 1 earlier epoch"));
+    let l = g.layout(true);
+    assert!(
+        l.cell(0, 0).is_some() && l.cell(1, 0).is_some(),
+        "pressing it draws the two cells"
+    );
+    assert_eq!(l.earlier_button.as_deref(), Some("Hide earlier epochs"));
+    let mut fx = Fx::new();
+    fx.coin(0, 3, 0, TIP - 5, 10);
+    let l = fx.grid().layout(false);
+    near(l.edge, tip + 91_690.0, "the left edge");
+    assert!(
+        l.tip_x.is_none() && l.today.is_none(),
+        "the tip lies left of the edge: no today line"
+    );
+    assert_eq!(l.earlier_button.as_deref(), Some("Show 3 earlier epochs"));
+    assert_eq!(l.earlier, 3, "epoch indices 0, 1 and 2");
+}
+
+#[test]
+fn grid_no_funded_cell_subtitle() {
+    let l = Fx::new().grid().layout(false);
+    assert_eq!(l.subtitle, "Starts today: no epoch holds coins yet");
+    assert_eq!(l.earlier_button, None);
+    near(l.edge, TIP as f64 - 45_990.0, "the tip minus 0.875 pitch");
+    near(at(&l, TIP as f64), 114.625, "114.6 px");
+    let mut fx = Fx::new();
+    fx.coin(0, 0, 0, TIP - 5, 10);
+    assert_eq!(
+        fx.grid().layout(false).subtitle,
+        "Starts at the oldest epoch still holding coins"
+    );
+}
+
+#[test]
+fn grid_window_shows_due_wait_cell() {
+    let mut fx = Fx::new();
+    fx.reanchor(2, TIP as i64 + 52_560, 52_560);
+    fx.coin(2, 1, 0, TIP - 105_120, 10);
+    let g = fx.grid();
+    assert_eq!(
+        g.cell(2, 1).and_then(|c| c.first).map(|f| f.f),
+        Some(TIP - 52_560)
+    );
+    let l = g.layout(false);
+    let c = l.cell(2, 1).expect("the Epoch I cell is drawn");
+    near(
+        c.ideal_x,
+        at(&l, TIP as f64 + 105_120.0),
+        "the cell sits at H(I)'s x",
+    );
+    let m = c.mark.as_ref().expect("its amber X");
+    assert_eq!(m.kind, MarkKind::X);
+    near(m.x, at(&l, TIP as f64 - 52_560.0), "at F");
+    assert!(
+        m.x > 0.0 && m.x < l.tip_x.unwrap_or(0.0),
+        "inside the panel, left of the today line"
+    );
+    assert!(c.leader, "joined by its leader");
+}
+
+#[test]
+fn grid_rows_draw_to_one_epoch_past() {
+    let mut fx = Fx::new();
+    fx.set_d(0, Epoch(2));
+    fx.coin(0, 0, 0, TIP - 5, 10).coin(0, 1, 0, TIP - 5, 10);
+    assert_eq!(fx.grid().layout(true).drawn(0), vec![0, 1, 2, 3]);
+    let mut fx = Fx::new();
+    fx.set_d(0, Epoch(2));
+    fx.coin(0, 4, 0, TIP - 5, 10);
+    assert_eq!(fx.grid().layout(true).drawn(0), vec![0, 1, 2, 3, 4, 5]);
+    let mut fx = Fx::new();
+    fx.set_d(0, FirstEpoch::None);
+    assert_eq!(
+        fx.grid().layout(false).drawn(0),
+        vec![0, 1],
+        "no funded cell and d none"
+    );
+    fx.set_d(0, Refused("x".to_owned()));
+    assert_eq!(
+        fx.grid().layout(false).drawn(0),
+        vec![0, 1],
+        "a refused d(k) counts as 0"
+    );
+    let mut fx = Fx::new();
+    fx.with_epochs(3);
+    fx.set_d(0, Epoch(2));
+    fx.coin(0, 2, 0, TIP - 5, 10);
+    assert_eq!(
+        fx.grid().layout(true).drawn(0),
+        vec![0, 1, 2],
+        "never past mr's last valid epoch"
+    );
+}
+
+#[test]
+fn grid_scale_per_shortest_delta() {
+    let l = Fx::new().grid().layout(false);
+    assert_eq!(l.p, 52_560, "yearly refuges only");
+    near(l.scale * YEAR, 131.0, "131 px per 52,560 blocks");
+    // one refuge with delta 367,920.
+    let mut fx = Fx::new();
+    fx.reanchor(0, TIP as i64 - 20_000, 367_920);
+    fx.trim(1, 0).trim(2, 0);
+    let l = fx.grid().layout(false);
+    assert_eq!(l.p, 367_920);
+    near(l.scale * 367_920.0, 131.0, "131 px per 367,920 blocks");
+    near(l.tau, 18.714, "ticks 18.7 px apart");
+    let labelled: Vec<&refugium_view::dashboard::grid::layout::Tick> =
+        l.ticks.iter().filter(|t| t.label.is_some()).collect();
+    assert_eq!(
+        labelled.first().and_then(|t| t.label.clone()).as_deref(),
+        Some("+5 yr")
+    );
+    assert_eq!(
+        labelled.get(1).and_then(|t| t.label.clone()).as_deref(),
+        Some("+10 yr")
+    );
+    near(labelled[1].x - labelled[0].x, 93.57, "93.6 px apart");
+    // a 1-year and a 7-year refuge.
+    let mut fx = Fx::new();
+    fx.reanchor(1, TIP as i64 - 40_000, 367_920);
+    let l = fx.grid().layout(false);
+    assert_eq!(l.p, 52_560);
+    let (a, b) = (l.cell(1, 0), l.cell(1, 1));
+    near(
+        b.map_or(0.0, |c| c.ideal_x) - a.map_or(0.0, |c| c.ideal_x),
+        917.0,
+        "the 7-year row's cells 917 px apart",
+    );
+    // no refuge with a delta.
+    let mut fx = Fx::new();
+    fx.trim(0, 0).trim(1, 0).trim(2, 0);
+    let l = fx.grid().layout(false);
+    assert_eq!(l.p, 52_560);
+}
+
+#[test]
+fn grid_tick_labels_thin() {
+    for (tau, k) in [
+        (131.0, 1),
+        (65.5, 2),
+        (37.4, 2),
+        (18.7, 5),
+        (13.1, 10),
+        (1.0, 50),
+    ] {
+        assert_eq!(tick_step(tau), k, "tau {tau}");
+    }
+    let l = Fx::new().grid().layout(false);
+    assert!(l.ticks.len() >= 3);
+    for t in &l.ticks {
+        assert_eq!(
+            t.label,
+            Some(format!("+{} yr", t.n)),
+            "k = 1 labels every tick"
+        );
+    }
+    near(
+        l.ticks[1].x - l.ticks[0].x,
+        131.0,
+        "a tick every 52,560 blocks",
+    );
+    near(
+        l.ticks[0].x,
+        at(&l, TIP as f64 + YEAR),
+        "the first tick after the tip",
+    );
+    let mut fx = Fx::new();
+    fx.reanchor(0, TIP as i64 - 20_000, 367_920);
+    fx.trim(1, 0).trim(2, 0);
+    let l = fx.grid().layout(false);
+    for t in &l.ticks {
+        assert_eq!(t.label.is_some(), t.n % 5 == 0, "tick {}", t.n);
+    }
+}
+
+#[test]
+fn grid_scale_counts_time_lock_delta() {
+    let mut fx = Fx::new();
+    let k = fx.add_refuge("Time lock", TIP as i64, 0, Kind::Date);
+    fx.trim(k, 1);
+    fx.paths(k, 0, 0, "@0 any time; @1 from 2030-01-01");
+    fx.paths(k, 1, 0, "@0 any time; @1 from 2030-07-02");
+    fx.reanchor(0, TIP as i64 - 20_000, 105_120);
+    fx.trim(1, 0).trim(2, 0);
+    let l = fx.grid().layout(false);
+    assert_eq!(l.p, 26_208, "182 x 86,400 / 600");
+    near(l.tau, 262.73, "tau");
+    assert_eq!(l.step, 1);
+}
+
+fn calendar_fixture(first: &str, second: &str, fund_first: bool, fund_second: bool) -> (Fx, usize) {
+    let mut fx = Fx::new();
+    let k = fx.add_refuge("Calendar refuge", TIP as i64, 0, Kind::Date);
+    fx.trim(k, 1);
+    fx.paths(k, 0, 0, &format!("@0 any time; @1 from {first}"));
+    fx.paths(k, 1, 0, &format!("@0 any time; @1 from {second}"));
+    fx.coin(0, 0, 0, TIP - 5, 10);
+    if fund_first {
+        fx.coin(k, 0, 0, TIP - 5, 10);
+    }
+    if fund_second {
+        fx.coin(k, 1, 0, TIP - 5, 10);
+    }
+    fx.set_o(k, Epoch(0)).set_d(k, Epoch(0));
+    (fx, k)
+}
+
+#[test]
+fn grid_calendar_date_placement_future() {
+    let (fx, k) = calendar_fixture("2031-01-01", "2033-01-01", true, false);
+    let g = fx.grid();
+    assert_eq!(
+        g.cell(k, 0).and_then(|c| c.calendar.clone()).map(|c| c.hp),
+        Some(TIP as i64 + 52_560)
+    );
+    assert_eq!(
+        g.cell(k, 1).and_then(|c| c.calendar.clone()).map(|c| c.hp),
+        Some(TIP as i64 + 157_824)
+    );
+    let l = g.layout(false);
+    near(l.edge, TIP as f64 - 20_000.0 - 45_990.0, "the left edge");
+    let today = l.tip_x.expect("the today line");
+    let (c0, c1) = (l.cell(k, 0).expect("cell 0"), l.cell(k, 1).expect("cell 1"));
+    near(
+        c0.ideal_x - today,
+        131.0,
+        "cell 0 is centred 131 px right of the today line",
+    );
+    assert!(
+        (c1.ideal_x - today - 393.0).abs() < 0.5,
+        "cell 1 about 393 px right: {}",
+        c1.ideal_x - today
+    );
+    assert!(
+        c0.mark.is_none() && c1.mark.is_none() && !c0.leader && !c1.leader,
+        "no rail mark or leader"
+    );
+    assert_eq!(tag(&g, k, 0), Some(Tag::Funded));
+    assert_eq!(tag(&g, k, 1), Some(Tag::Empty));
+    assert_eq!(
+        g.rule_line(k),
+        "Opens on dates mr counts in time, not blocks."
+    );
+}
+
+#[test]
+fn grid_calendar_date_placement_past() {
+    let (fx, k) = calendar_fixture("2025-01-01", "2029-12-22", false, true);
+    let g = fx.grid();
+    assert_eq!(
+        g.cell(k, 1).and_then(|c| c.calendar.clone()).map(|c| c.hp),
+        Some(TIP as i64 - 1_440)
+    );
+    assert_eq!(
+        g.cell(k, 0).and_then(|c| c.calendar.clone()).map(|c| c.hp),
+        Some(TIP as i64 - 262_944)
+    );
+    let l = g.layout(false);
+    near(l.edge, TIP as f64 - 65_990.0, "the left edge");
+    let c1 = l.cell(k, 1).expect("cell 1");
+    near(
+        l.tip_x.unwrap_or(0.0) - c1.ideal_x,
+        3.589,
+        "3.589 px left of the today line",
+    );
+    assert!(
+        l.cell(k, 0).is_none(),
+        "cell 0 lies left of the edge: not drawn"
+    );
+    assert_eq!(l.earlier_button.as_deref(), Some("Show 1 earlier epoch"));
+    let mut fx = Fx::new();
+    fx.paths(0, 0, 0, "@0 any time; @1 from 2030-01-01");
+    assert_eq!(
+        fx.grid()
+            .cell(0, 0)
+            .and_then(|c| c.calendar.clone())
+            .map(|c| c.hp),
+        Some(TIP as i64),
+        "a date equal to the tip's date maps to the tip"
+    );
+}
+
+#[test]
+fn grid_empty_cell_ideal_x() {
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(1));
+    // an empty wait cell with an epoch date sits at that date's x; one without at tip + N.
+    let l = fx.grid().layout(false);
+    near(
+        l.cell(2, 0).map_or(0.0, |c| c.ideal_x),
+        at(&l, TIP as f64 + 10_000.0),
+        "epoch date",
+    );
+    fx.paths(2, 0, 0, &paths_of("wait_plain"));
+    let l = fx.grid().layout(false);
+    near(
+        l.cell(2, 0).map_or(0.0, |c| c.ideal_x),
+        at(&l, TIP as f64 + YEAR),
+        "tip + N",
+    );
+    // only unconfirmed wait coins: tip + N, no mark, no leader.
+    fx.unconfirmed(2, 0, 0, 10);
+    let l = fx.grid().layout(false);
+    let c = l.cell(2, 0).expect("cell");
+    near(c.ideal_x, at(&l, TIP as f64 + YEAR), "tip + N");
+    assert!(c.mark.is_none() && !c.leader);
+    // the dashed dot of an empty d(k) wait cell is at min(tip + N, H(d(k))).
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(1));
+    let l = fx.grid().layout(false);
+    let m = l
+        .cell(2, 1)
+        .and_then(|c| c.mark.clone())
+        .expect("a dashed dot");
+    assert_eq!(m.kind, MarkKind::DashedDot);
+    near(
+        m.x,
+        at(&l, TIP as f64 + YEAR),
+        "H(d) is tip + 62,560, tip + N is lower",
+    );
+    fx.paths(2, 1, 0, "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,322,560 (estimated between 2034-11-27 and 2035-05-26)");
+    let l = fx.grid().layout(false);
+    let m = l
+        .cell(2, 1)
+        .and_then(|c| c.mark.clone())
+        .expect("a dashed dot");
+    near(m.x, at(&l, TIP as f64 + 20_000.0), "H = tip + 20,000");
+}
+
+#[test]
+fn grid_no_opening_cell() {
+    let mut fx = Fx::new();
+    fx.trim(0, 1);
+    fx.paths(0, 0, 0, &paths_of("no_lock"));
+    fx.paths(0, 1, 0, &paths_of("no_lock"));
+    fx.set_o(0, Epoch(0)).set_d(0, Epoch(0));
+    fx.coin(0, 0, 0, TIP - 5, 10);
+    let g = fx.grid();
+    assert_eq!(g.row(0).map(|r| r.axis), Some(Axis::NoLock));
+    for e in 0..2 {
+        assert_eq!(tag(&g, 0, e), None, "no tag");
+    }
+    let t = g.cell_text(0, 0, fx.dating()).unwrap_or_default();
+    assert_eq!(t.reading, vec!["any time".to_owned()], "T-GR-111");
+    assert_eq!(
+        t.hover[2], "No path of this wallet waits for a time: these coins can be spent now.",
+        "T-GR-112"
+    );
+    assert_eq!(
+        g.cell_text(0, 1, fx.dating()).unwrap_or_default().hover[2],
+        "This wallet holds no coins.",
+        "T-WS-10"
+    );
+    assert_eq!(g.rule_line(0), "No path waits for a time");
+    let l = g.layout(false);
+    let (c0, c1) = (l.cell(0, 0).expect("c0"), l.cell(0, 1).expect("c1"));
+    assert!(c0.mark.is_none() && !c0.leader && c1.mark.is_none() && !c1.leader);
+    near(c0.ideal_x, 114.625, "the left edge plus 0.875 pitch");
+    near(c1.ideal_x - c0.ideal_x, 131.0, "one pitch on");
+    // Family vault is not a no-lock refuge.
+    let mut fx = Fx::new();
+    fx.paths(0, 0, 0, &date_paths(1_282_560));
+    let g = fx.grid();
+    assert_eq!(g.row(0).map(|r| r.axis), Some(Axis::Blocks));
+    assert_eq!(
+        g.rule_line(0),
+        "Opens on a date, one epoch every 52,560 blocks (328 to 402 days)"
+    );
+}
+
+#[test]
+fn grid_footer_cells_131_wide() {
+    let mut fx = Fx::new();
+    fx.with_epochs(30);
+    fx.set_d(0, Epoch(28));
+    fx.coin(0, 0, 0, TIP - 5, 10);
+    let l = fx.grid().layout(false);
+    assert_eq!(l.footer.len(), 30, "30 epoch indices");
+    for (i, f) in l.footer.iter().enumerate() {
+        assert_eq!(f.e, i as u64, "epoch order");
+        near(f.width, 131.0, "131 px wide");
+        near(
+            f.x,
+            131.0 * i as f64,
+            "from the track's left edge, not aligned to the time line",
+        );
+    }
+    near(
+        l.scroll_width,
+        l.extent.max(30.0 * 131.0),
+        "the larger of the extent and the footer's total",
+    );
+    assert!(l.extent > 0.0);
+}
+
+#[test]
+fn grp_cell_placement_and_leaders() {
+    let mut fx = Fx::new();
+    fx.set_o(0, Epoch(1)).set_d(0, Epoch(2));
+    // epoch 2 sits 10,000 blocks (about 25 px) after epoch 1's date: pushed right.
+    fx.paths(0, 2, 0, &date_paths(fx.h(0, 1) + 10_000));
+    for e in 0..4 {
+        fx.coin(0, e, 0, TIP - 5, 10);
+    }
+    let g = fx.grid();
+    let l = g.layout(false);
+    let c: Vec<_> = (0..4)
+        .map(|e| l.cell(0, e).cloned().expect("drawn"))
+        .collect();
+    near(c[1].x - c[0].x, 131.0, "a yearly row has 7 px gaps");
+    near(
+        c[2].x,
+        c[1].x + 124.0 + 8.0,
+        "pushed to the previous right edge plus 8 px",
+    );
+    assert!(
+        c[2].leader,
+        "its top centre and rail mark differ by more than 1 px"
+    );
+    assert!(!c[1].leader, "an unpushed cell has none");
+    assert!(c.windows(2).all(|w| w[0].x < w[1].x), "epoch order");
+    for cell in &c {
+        let off = cell
+            .mark
+            .as_ref()
+            .map_or(0.0, |m| (cell.x + 62.0 - m.x).abs());
+        assert_eq!(
+            cell.leader,
+            off > 1.0,
+            "a leader exactly when the offset exceeds 1 px"
+        );
+    }
+    let right = c.iter().map(|c| c.x + 124.0).fold(0.0, f64::max);
+    near(
+        l.extent,
+        right + 16.0,
+        "the track ends 16 px right of the rightmost cell",
+    );
+}
+
+#[test]
+fn grp_rail_marks() {
+    let mut fx = Fx::new();
+    let k3 = fx.add_refuge("Calendar refuge", TIP as i64, 0, Kind::Date);
+    let k4 = fx.add_refuge("No lock", TIP as i64, 0, Kind::Date);
+    fx.set_o(0, Epoch(1)).set_d(0, Epoch(2));
+    for e in 0..3 {
+        fx.coin(0, e, 0, TIP - 5, 10);
+    }
+    fx.set_d(2, Epoch(1));
+    fx.paths(2, 0, 0, &paths_of("wait_plain"));
+    fx.set_o(2, Epoch(0));
+    fx.coin(2, 0, 0, TIP - 43_800, 10);
+    fx.trim(k3, 0);
+    fx.paths(k3, 0, 0, "@0 any time; @1 from 2031-01-01");
+    fx.coin(k3, 0, 0, TIP - 5, 10);
+    fx.trim(k4, 0);
+    fx.paths(k4, 0, 0, &paths_of("no_lock"));
+    fx.coin(k4, 0, 0, TIP - 5, 10);
+    fx.coin(1, 0, 0, TIP - 5, 10);
+    fx.set_d(1, Refused("x".to_owned()));
+    let l = fx.grid().layout(true);
+    let mark = |k: usize, e: u64| l.cell(k, e).and_then(|c| c.mark.clone());
+    let h = |k: usize, e: u64| fx.h(k, e) as f64;
+    let m = mark(0, 0).expect("Open to heir");
+    assert_eq!(m.kind, MarkKind::X);
+    near(m.x, at(&l, h(0, 0)), "at F");
+    assert_eq!(mark(0, 1).map(|m| m.kind), Some(MarkKind::X), "Move soon");
+    let m = mark(0, 2).expect("Funded");
+    assert_eq!(m.kind, MarkKind::IceDot);
+    near(m.x, at(&l, h(0, 2)), "at F");
+    let m = mark(0, 3).expect("an empty date cell");
+    assert_eq!(m.kind, MarkKind::DimDot);
+    near(m.x, at(&l, h(0, 3)), "at its date's x");
+    assert_eq!(
+        mark(2, 0).map(|m| m.kind),
+        Some(MarkKind::X),
+        "Refresh soon"
+    );
+    assert_eq!(
+        mark(2, 1).map(|m| m.kind),
+        Some(MarkKind::DashedDot),
+        "the empty d(k) wait cell"
+    );
+    assert_eq!(mark(2, 2), None, "an empty wait cell that is not d(k)");
+    assert_eq!(mark(k3, 0), None, "a calendar cell");
+    assert_eq!(mark(k4, 0), None, "a no-opening cell");
+    assert_eq!(mark(1, 0), None, "a refused row");
+    let mut fx = Fx::new();
+    fx.paths(2, 0, 0, &paths_of("wait_plain"));
+    fx.unconfirmed(2, 0, 0, 10);
+    assert_eq!(
+        fx.grid()
+            .layout(true)
+            .cell(2, 0)
+            .and_then(|c| c.mark.clone()),
+        None,
+        "a funded cell with no F"
+    );
+}
+
+#[test]
+fn grp_axis_and_heading_texts() {
+    let mut fx = Fx::new();
+    fx.set_o(0, Epoch(1)).set_d(0, Epoch(2));
+    fx.set_o(1, Epoch(0)).set_d(1, Epoch(0));
+    fx.coin(0, 0, 0, TIP - 5, 50)
+        .coin(1, 0, 0, TIP - 5, 20)
+        .coin(2, 0, 0, TIP - 5, 5);
+    let g = fx.grid();
+    let l = g.layout(false);
+    assert_eq!(l.subtitle, "Starts at the oldest epoch still holding coins");
+    assert_eq!(
+        l.today,
+        Some(("Today".to_owned(), "block 1,302,560".to_owned())),
+        "T-GR-07 and T-GR-08"
+    );
+    assert_eq!(l.total_chip, format!("Total {}", sbtc(75)));
+    let f0 = l.footer.first().expect("footer cell 0");
+    assert_eq!(
+        (f0.e, f0.sum, f0.open_sum),
+        (0, 75, Some(50)),
+        "sums and open-to-heir sums"
+    );
+    assert!(
+        l.footer
+            .iter()
+            .skip(1)
+            .all(|f| f.open_sum.is_none() && f.sum == 0)
+    );
+    // ticks: "+<n> yr" on the multiples of k.
+    assert_eq!(
+        l.ticks.first().and_then(|t| t.label.clone()).as_deref(),
+        Some("+1 yr")
+    );
+    // the footer totals are the header total.
+    assert_eq!(g.rows.iter().map(|r| r.total).sum::<u64>(), 75);
+}

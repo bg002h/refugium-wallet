@@ -4,6 +4,7 @@
 
 #![allow(missing_docs)] // the fields are named by GR-2 and listed in the doc of their type
 
+pub mod layout;
 pub mod texts;
 
 use crate::balance::FirstEpoch;
