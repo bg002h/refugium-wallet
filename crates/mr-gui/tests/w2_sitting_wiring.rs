@@ -1140,3 +1140,23 @@ fn w2_receive_warns_unsaved() {
     let (r, _d) = minted(Arc::new(Spy::default()));
     assert!(r.create.receive_warnings(&card_of(&r)).is_empty());
 }
+
+/// W2-10 "Receive", text (4'): an edit that clears the card from the screen does not end
+/// the warning of the card Minted in this window.
+#[test]
+fn w2_receive_warns_cleared() {
+    let (r, _d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let card = card_of(&r);
+    assert!(!card.is_empty(), "a Minted card");
+    r.create.with_model(&r.app, |m| {
+        let a = m.people()[0];
+        let name = m.person_name(a);
+        m.set_person_name(a, &format!("{name}x"));
+        m.set_person_name(a, &name);
+        assert!(m.minted().is_none(), "the edit cleared the card");
+    });
+    assert_eq!(
+        r.create.receive_warnings(&card),
+        ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
+    );
+}
