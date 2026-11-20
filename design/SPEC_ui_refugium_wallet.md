@@ -3932,8 +3932,14 @@ text holds).
 
 ### 5.4 Numbers, dates and epochs [A-I9, A-M4, B-I14, B2-M12]
 
-- Every date, duration and block-to-time conversion comes from the library, with mr's
-  rules (durations rounded down in the "after N days" family). The height is shown beside every date. The UI never converts blocks to time.
+- Every date, duration and block-to-time figure the holder reads comes from the library, verbatim,
+  with mr's rules (durations rounded down in the "after N days" family). A wait of N blocks always
+  shows the block count and a range at 9 and 11 minutes a block, mr's `hot::blocks_wait_text`
+  verbatim: "52,560 blocks (328 to 402 days)" (low end rounded down, high end rounded up; hours,
+  then minutes, when the low end is under a day, then under an hour). The height is shown beside
+  every date, except a calendar lock's date, which has no height. The UI may convert between dates
+  and heights only to place something on an axis (a position, never printed text), using mr's own
+  block-rate constants.
 - A block height's date is mr's, verbatim (`mr_codec::tip::height_when`): 'estimated
   between YYYY-MM-DD and YYYY-MM-DD' (UTC), 'estimated after the year 9999', 'reached',
   or 'any time, an open row'. A record's date stays 'D Mon YYYY' (`record_date`).

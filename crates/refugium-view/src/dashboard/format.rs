@@ -127,15 +127,24 @@ pub fn wait_text(blocks: u32) -> String {
 
 /// `<ABOUT WHEN>` of a date mr printed (GR-18, GR-21 item 12): "2036-02-21" reads
 /// "about Feb 2036"; "after the year 9999" stays as it is; anything else is passed through.
-pub fn about_date(_date: &str) -> String {
-    String::new()
+pub fn about_date(date: &str) -> String {
+    let month = date
+        .get(5..7)
+        .and_then(|m| m.parse::<usize>().ok())
+        .and_then(|m| m.checked_sub(1))
+        .and_then(|i| MONTHS.get(i));
+    match (date.get(0..4), month, date.len() == 10) {
+        (Some(year), Some(month), true) => format!("about {month} {year}"),
+        _ => date.to_owned(),
+    }
 }
 
 /// `<ABOUT WHEN>` for a height with a tip: the month and year of the early edge of mr's date band
 /// (`height_band(H, tip).0`); `None` with no tip at all (the caller prints T-GR-96). A stored tip
 /// gives the same short form: the label is in the card's full text.
-pub fn about_when(_height: i64, _dating: Dating) -> Option<String> {
-    None
+pub fn about_when(height: i64, dating: Dating) -> Option<String> {
+    let t = dating.tip()?;
+    Some(about_date(&tip::height_band(height, t).0))
 }
 
 /// The epoch's numeral: Roman up to XXXIX, Arabic above (UI §5.4). Epoch 0 has

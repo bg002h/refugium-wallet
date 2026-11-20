@@ -223,7 +223,8 @@ impl Grid {
             let axis = axis_of(read, k);
             let d = read.epochs.d.get(k).cloned().unwrap_or(FirstEpoch::None);
             let o = read.epochs.o.get(k).cloned().unwrap_or(FirstEpoch::None);
-            let refused = matches!(d, FirstEpoch::Refused(_)) || matches!(o, FirstEpoch::Refused(_));
+            let refused =
+                matches!(d, FirstEpoch::Refused(_)) || matches!(o, FirstEpoch::Refused(_));
             let is_wait_at = |e: u64| {
                 read.wallets
                     .iter()
@@ -475,7 +476,12 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         .then(|| {
             let r = r0.as_ref()?;
             let n = r.wait_blocks?;
-            let c = slot0?.coins.iter().map(|c| c.confirmations).max().filter(|c| *c > 0)?;
+            let c = slot0?
+                .coins
+                .iter()
+                .map(|c| c.confirmations)
+                .max()
+                .filter(|c| *c > 0)?;
             matches!(r.floor, crate::wallet::Floor::Calendar(_))
                 .then(|| (blocks + 1).saturating_sub(c).saturating_add(n))
         })
