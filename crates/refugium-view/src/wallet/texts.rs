@@ -139,6 +139,12 @@ pub fn d_unknown(refuge: &str) -> String {
         "Refugium Wallet cannot tell which epoch of {refuge} takes deposits: mr refused, as shown below."
     )
 }
+/// T-SD-10.
+pub fn none_receivable(refuge: &str) -> String {
+    format!(
+        "Every epoch of {refuge} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+    )
+}
 /// T-WS-16.
 pub fn not_deposit_epoch(refuge: &str, d: &str) -> String {
     format!("{refuge} takes deposits in {d} now, not here.")

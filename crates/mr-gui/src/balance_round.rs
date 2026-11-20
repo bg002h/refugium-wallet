@@ -31,6 +31,7 @@ use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::saveload::file::{self, StdOps};
 use refugium_view::saveload::texts;
 use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
+use refugium_view::wallet::ReceiveEntry;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clock::MonotonicClock;
@@ -177,6 +178,30 @@ pub fn install(
     };
     b.on_receive_opened(receive(ctl.clone(), app.as_weak()));
     b.on_receive_refresh(receive(ctl.clone(), app.as_weak()));
+    // The header's Receive (SP-9): the picker, or wallet (0, d(0)) with Receive pressed.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_header_receive(move || {
+        let Some(app) = w.upgrade() else { return };
+        match receive_entry(&c) {
+            ReceiveEntry::Open { k, e, refuge } => open_with_receive(&app, k, e, &refuge),
+            ReceiveEntry::Pick(_) => app.global::<BalanceBridge>().set_picker_open(true),
+            ReceiveEntry::Off(_) => {}
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_choose(move |i| {
+        let Some(app) = w.upgrade() else { return };
+        let ReceiveEntry::Pick(p) = receive_entry(&c) else {
+            return;
+        };
+        let Some(row) = usize::try_from(i).ok().and_then(|i| p.rows.get(i)) else {
+            return;
+        };
+        if row.enabled {
+            app.global::<BalanceBridge>().set_picker_open(false);
+            open_with_receive(&app, row.k, row.e, &row.refuge);
+        }
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_copy(move || {
         let Some(app) = w.upgrade() else { return };
@@ -210,6 +235,23 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     restore.on_change(Rc::new(move || redraw(&w, &c)));
     refresh(app, &ctl);
+}
+
+/// What the header's Receive does now (SP-9).
+fn receive_entry(c: &Shared) -> ReceiveEntry {
+    let ctl = c.borrow();
+    ctl.restore
+        .with_model(|r| ctl.node.with_ref(|n| ctl.model.receive_entry(r, n)))
+}
+
+/// Open wallet (k, e) of `refuge` with Receive pressed (the shell's entry).
+fn open_with_receive(app: &AppWindow, k: usize, e: u64, refuge: &str) {
+    app.global::<crate::ui::ShellBridge>()
+        .invoke_open_wallet_receive(
+            i32::try_from(k).unwrap_or(-1),
+            i32::try_from(e).unwrap_or(0),
+            refuge.into(),
+        );
 }
 
 /// Send's texts and actions (D23-7, §12.3).
@@ -776,6 +818,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             wallet_body(app, model, r, n);
+            header_receive(&b, model.receive_entry(r, n));
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
@@ -823,6 +866,34 @@ fn refresh(app: &AppWindow, c: &Shared) {
             refresh_send(app, &sv, send_drawn);
         })
     });
+}
+
+/// The header's Receive (off with the panel's text, or on) and the picker's rows (SP-9); the
+/// picker closes when it is no longer what Receive opens.
+fn header_receive(b: &BalanceBridge, entry: ReceiveEntry) {
+    let (enabled, reason, picker) = match entry {
+        ReceiveEntry::Off(text) => (false, text, None),
+        ReceiveEntry::Open { .. } => (true, String::new(), None),
+        ReceiveEntry::Pick(p) => (true, String::new(), Some(p)),
+    };
+    b.set_header_receive_enabled(enabled);
+    b.set_header_receive_reason(reason.into());
+    if picker.is_none() {
+        b.set_picker_open(false);
+    }
+    let p = picker.unwrap_or_default();
+    b.set_picker_title(p.title.as_str().into());
+    b.set_picker_lead(p.lead.as_str().into());
+    b.set_picker_cancel(p.cancel.as_str().into());
+    let rows: Vec<crate::ui::PickerItem> = p
+        .rows
+        .iter()
+        .map(|r| crate::ui::PickerItem {
+            text: r.text.as_str().into(),
+            enabled: r.enabled,
+        })
+        .collect();
+    b.set_picker_rows(ModelRc::new(VecModel::from(rows)));
 }
 
 /// The wallet screen's body (SP-8): drawn only while the wallet screen is shown and a read

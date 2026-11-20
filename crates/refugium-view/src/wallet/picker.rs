@@ -1,7 +1,10 @@
 //! The Receive picker (SP-9, C1): one row per refuge naming the epoch that takes deposits.
 //! Pure over text and numbers.
 
+use super::label::{Dates, Floor, classes, read_label, wallet_open_height};
+use super::texts;
 use crate::balance::FirstEpoch;
+use crate::dashboard::format::{self, Dating, Tip, epoch_title};
 
 /// What one picker row is drawn from.
 #[derive(Clone, Debug)]
@@ -66,11 +69,85 @@ pub enum ReceiveEntry {
     },
 }
 
-/// One row of the picker for refuge `input.k`.
+/// T-RC-01.
+pub const TITLE: &str = "Receive into which refuge?";
+/// T-RC-02.
+pub const LEAD: &str = "Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen.";
+/// The picker's Cancel button.
+pub const CANCEL: &str = "Cancel";
+
+/// T-RC-06, and the head every other row starts with (`<R>: deposits go to <E>`).
+fn head(refuge: &str, e: &str) -> String {
+    format!("{refuge}: deposits go to {e}")
+}
+
+/// One row of the picker for refuge `input.k` (SP-9): the row's text by the wallet's kind.
+/// Decisions the spec leaves open: a refuge whose wallet (k, d(k)) the kept export lacks reads
+/// T-RC-06; a wait wallet whose wait has no words (none read) reads T-RC-06; a wait wallet with a
+/// date but no open height (a seconds wait) reads T-RC-05.
 pub fn picker_row(input: &PickerRowInput<'_>) -> PickerRow {
-    PickerRow {
+    let mut row = PickerRow {
         k: input.k,
         refuge: input.refuge.to_owned(),
         ..PickerRow::default()
-    }
+    };
+    let e = match input.d {
+        FirstEpoch::None => {
+            row.text = texts::none_receivable(input.refuge);
+            return row;
+        }
+        FirstEpoch::Refused(_) => {
+            row.text = texts::d_unknown(input.refuge);
+            return row;
+        }
+        FirstEpoch::Epoch(e) => *e,
+    };
+    row.e = e;
+    row.enabled = true;
+    let head = head(input.refuge, &epoch_title(e));
+    let tip = Tip {
+        height: i64::try_from(input.blocks).unwrap_or(i64::MAX),
+        time: i64::try_from(input.mediantime).unwrap_or(i64::MAX),
+    };
+    let when = |h: i64| format::when(h, Dating::Live(tip));
+    let Some(r) = input.label.and_then(read_label) else {
+        row.text = format!("{head}.");
+        return row;
+    };
+    let c = classes(&r);
+    row.text = if !r.is_wait {
+        match &c.dates {
+            Dates::Epoch(h) => format!("{head}, which opens to your heirs at {}.", when(*h)),
+            Dates::Calendar(d) => format!("{head}, which opens to your heirs on {d}."),
+            Dates::Both(h, d) => format!(
+                "{head}, which opens to your heirs at {} or on {d}, whichever comes first.",
+                when(*h)
+            ),
+            Dates::None => format!("{head}."),
+        }
+    } else if let Some(wait) = r.wait_words.as_deref() {
+        let new_when = wallet_open_height(&r, input.blocks, None)
+            .and_then(|h| i64::try_from(h).ok())
+            .map(when);
+        match (&r.floor, &c.dates) {
+            (Floor::Calendar(d), _) => format!(
+                "{head}. Each deposit opens to your heirs {wait} after it arrives or on {d}, whichever comes later."
+            ),
+            (_, Dates::Both(h, d)) => format!(
+                "{head}. Each deposit opens to your heirs {wait} after it arrives, at {} or on {d}, whichever comes first.",
+                when(*h)
+            ),
+            _ if r.ordered && new_when.is_some() => format!(
+                "{head}. A deposit confirmed in the next block opens to your heirs at {}.",
+                new_when.unwrap_or_default()
+            ),
+            (_, Dates::Calendar(d)) => format!(
+                "{head}. Each deposit opens to your heirs {wait} after it arrives, or on {d} if that comes first."
+            ),
+            _ => format!("{head}. Each deposit opens to your heirs {wait} after it arrives."),
+        }
+    } else {
+        format!("{head}.")
+    };
+    row
 }

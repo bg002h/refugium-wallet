@@ -41,6 +41,8 @@ pub struct AppView {
     /// Whether Send was opened from a wallet screen (its crumb has a fourth
     /// part and Back returns there) rather than from the dashboard.
     send_from_wallet: bool,
+    /// Whether the wallet screen was opened with Receive pressed (SP-9).
+    receive_pressed: bool,
 }
 
 /// The wallet (k, e) of refuge `refuge` (`<R>`).
@@ -77,6 +79,7 @@ impl AppView {
             page_opened_from: None,
             wallet: None,
             send_from_wallet: false,
+            receive_pressed: false,
         }
     }
 
@@ -136,6 +139,7 @@ impl AppView {
             self.page_opened_from = Some(self.route);
         }
         self.route = route;
+        self.receive_pressed = false;
         Ok(())
     }
 
@@ -239,6 +243,19 @@ impl AppView {
             refuge: refuge.to_owned(),
         });
         self.route = Route::Wallet;
+        self.receive_pressed = false;
+    }
+
+    /// Open wallet (k, e) with Receive pressed (SP-9: the picker's rows and a one-refuge
+    /// Receive). The press itself is the wallet screen's.
+    pub fn open_wallet_receive(&mut self, k: usize, e: u64, refuge: &str) {
+        self.open_wallet(k, e, refuge);
+        self.receive_pressed = true;
+    }
+
+    /// Whether the wallet screen was opened with Receive pressed and not left since.
+    pub fn receive_pressed(&self) -> bool {
+        self.receive_pressed
     }
 
     /// The wallet the wallet screen shows.

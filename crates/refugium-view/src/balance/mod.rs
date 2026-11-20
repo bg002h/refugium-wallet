@@ -662,12 +662,63 @@ impl BalanceModel {
     }
 
     /// What the dashboard header's Receive does (SP-9).
+    ///
+    /// Off with the panel's text (SP-6) while no read with amounts exists; otherwise one picker row
+    /// per refuge in the grid's row order (the order of the stub grid's cells: funded rows, then
+    /// empty ones, a refuge at its first row). A Refugium with one refuge whose d(0) is an epoch
+    /// skips the picker (wallet (0, d(0)) with Receive pressed); a refuge whose d is none or
+    /// refused shows its row greyed.
     pub fn receive_entry(
         &self,
-        _restore: &RestoreModel,
-        _node: &Node,
+        restore: &RestoreModel,
+        node: &Node,
     ) -> crate::wallet::ReceiveEntry {
-        crate::wallet::ReceiveEntry::Off(String::new())
+        use crate::wallet::{Picker, ReceiveEntry, picker, picker_row};
+        let shown = self.shown(restore, node, Duration::ZERO);
+        let (Some(c), Some(sums), Some(kept)) = (
+            self.latest_counted(restore, node),
+            &shown.sums,
+            restore.kept(node),
+        ) else {
+            return ReceiveEntry::Off(shown.lines.join("\n"));
+        };
+        let v = &c.epochs;
+        let mut seen: Vec<usize> = Vec::new();
+        let mut rows = Vec::new();
+        for r in sums.rows.iter().chain(&sums.empty_rows) {
+            let Some((k, _)) = r.key else { continue };
+            if seen.contains(&k) {
+                continue;
+            }
+            seen.push(k);
+            let Some(d) = v.d.get(k) else { continue };
+            let label = match d {
+                FirstEpoch::Epoch(e) => crate::wallet::wallet_descriptor(&kept.descriptors, k, *e)
+                    .map(|w| w.label.as_str()),
+                _ => None,
+            };
+            rows.push(picker_row(&crate::wallet::PickerRowInput {
+                k,
+                refuge: &r.refuge,
+                d,
+                label,
+                blocks: v.blocks,
+                mediantime: v.mediantime,
+            }));
+        }
+        match rows.as_slice() {
+            [only] if only.enabled => ReceiveEntry::Open {
+                k: only.k,
+                e: only.e,
+                refuge: only.refuge.clone(),
+            },
+            _ => ReceiveEntry::Pick(Picker {
+                title: picker::TITLE.to_owned(),
+                lead: picker::LEAD.to_owned(),
+                rows,
+                cancel: picker::CANCEL.to_owned(),
+            }),
+        }
     }
 
     /// Open Balance: a read when Refresh is enabled; otherwise no call.

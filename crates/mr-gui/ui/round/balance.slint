@@ -33,8 +33,26 @@ export struct StubCellItem {
     first: bool,
 }
 
+// One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
+export struct PickerItem {
+    text: string,
+    enabled: bool,
+}
+
 export global BalanceBridge {
     in property <[StubCellItem]> cells;
+    // The header's Receive (SP-9, C1): off with the panel's text while no read with amounts
+    // exists; a press opens the picker, or the wallet that takes deposits when one refuge does.
+    in property <bool> header-receive-enabled;
+    in property <string> header-receive-reason;
+    callback header-receive();
+    // The picker over the dashboard: rows set by Rust, closed by Cancel, Esc or a choice.
+    in-out property <bool> picker-open;
+    in property <string> picker-title;
+    in property <string> picker-lead;
+    in property <string> picker-cancel;
+    in property <[PickerItem]> picker-rows;
+    callback picker-choose(int);
     // The texts (refugium-view's `balance::texts`).
     in property <string> balance-title;
     in property <string> receive-label;
@@ -259,7 +277,17 @@ export component BalanceScreen inherits RoundPage {
                     show-reason: BalanceBridge.refresh-reason-shown;
                     pressed => { BalanceBridge.refresh(); }
                 }
-                // SP-6: the third of the stacked buttons (Receive's header place is C1).
+                // SP-6: Receive, the second of the three stacked buttons (SP-9).
+                HorizontalLayout {
+                    alignment: start;
+                    WizButton {
+                        label: BalanceBridge.receive-label;
+                        enabled: BalanceBridge.header-receive-enabled;
+                        reason: BalanceBridge.header-receive-reason;
+                        clicked => { BalanceBridge.header-receive(); }
+                    }
+                }
+                // SP-6: the third of the stacked buttons.
                 HorizontalLayout {
                     alignment: start;
                     IceButton {
@@ -334,13 +362,6 @@ export component BalanceScreen inherits RoundPage {
         HorizontalLayout {
             alignment: start;
             spacing: 12px;
-            IceButton {
-                label: BalanceBridge.receive-label;
-                clicked => {
-                    BalanceBridge.receive-opened();
-                    ShellBridge.navigate(Route.round-receive);
-                }
-            }
             WizButton {
                 label: BalanceBridge.send-label;
                 enabled: BalanceBridge.send-enabled;

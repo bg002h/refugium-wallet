@@ -159,6 +159,16 @@ pub fn install_round(
             v.borrow_mut().open_wallet(k, e, refuge.as_str());
             refresh_weak(&w, &v);
         });
+    // The same entry with Receive pressed (SP-9): the picker's rows and a one-refuge Receive.
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>()
+        .on_open_wallet_receive(move |k, e, refuge| {
+            let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
+                return;
+            };
+            v.borrow_mut().open_wallet_receive(k, e, refuge.as_str());
+            refresh_weak(&w, &v);
+        });
     // A press on part i of the crumb (SP-5): "All refuges" opens the dashboard,
     // "<R>" the dashboard with refuge k's first cell focused, "<E>" wallet (k, e).
     let (w, v) = (app.as_weak(), view.clone());
@@ -259,6 +269,7 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .collect::<Vec<_>>(),
     )));
     sb.set_send_from_wallet(view.send_from_wallet());
+    sb.set_receive_pressed(view.receive_pressed());
     if let Some(w) = view.wallet() {
         sb.set_wallet_title(w.refuge.as_str().into());
         sb.set_wallet_k(i32::try_from(w.k).unwrap_or(-1));

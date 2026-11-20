@@ -1867,7 +1867,10 @@ impl refugium_view::balance::AddressApi for ShapeFake {
 fn dashboard_two(d: Vec<FirstEpoch>) -> AppWindow {
     let sc = script();
     script_run_two(&sc);
+    // The window takes the address API at its installation.
+    mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake { d })));
     let app = app_with(&sc, None);
+    mr_gui::balance_round::set_test_api(None);
     shell::start_up_connect(&app);
     settle(&app);
     press(&app, "Open a Refugium from its plates");
@@ -1890,10 +1893,8 @@ fn dashboard_two(d: Vec<FirstEpoch>) -> AppWindow {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
     script_read_two(&sc);
-    mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake { d })));
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
-    mr_gui::balance_round::set_test_api(None);
     resize(&app, 1440.0);
     app
 }
