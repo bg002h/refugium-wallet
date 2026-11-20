@@ -77,10 +77,11 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
                 .filter(|l| matches!(l.kind, LockKind::Blocks | LockKind::Seconds))
                 .max_by_key(|l| wait_seconds(l.kind, l.value))
             {
-                lead.push_str(&format!(
-                    ", wait {}",
-                    mr_codec::hot::days_text(wait_seconds(l.kind, l.value))
-                ));
+                let wait = match l.kind {
+                    LockKind::Blocks => mr_codec::hot::blocks_wait_text(i128::from(l.value)),
+                    _ => mr_codec::hot::days_text(wait_seconds(l.kind, l.value)),
+                };
+                lead.push_str(&format!(", wait {wait}"));
             }
         } else if n == 1 {
             one_key += 1;
