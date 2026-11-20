@@ -2260,3 +2260,141 @@ fn scpp_receive_scroll_focus_press() {
     assert_eq!(sc.events().len(), events, "no second hand-out");
     assert!(!app.global::<NodeBridge>().get_job_running());
 }
+
+// ---- Phase D: Send in the new shell --------------------------------------------------------
+
+const SEND_PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+const SEND_PSBT: &str = "cHNidP8BAA==";
+
+/// The address of the restore set's descriptor `d` at index `i`.
+fn addr_of(d: usize, i: u32) -> String {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            mr_codec::export::addresses(
+                &set_descs()[d],
+                [u64::from(i), u64::from(i)],
+                mr_codec::api::Network::Signet,
+            )
+            .unwrap()[0]
+                .clone()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// One Build over the restore set's two funded chains: the tip, Pay to, the change address (the
+/// first unused index of the change chain), the coins, the funded PSBT and its decoding.
+fn script_send_build(sc: &ScriptedCore) {
+    let d = set_descs();
+    let change = addr_of(1, 0);
+    let utxo = |n: u64, amount: &str, parent: &str| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(
+        Method::ValidateAddress,
+        json!({ "isvalid": true, "address": SEND_PAY }),
+    );
+    sc.reply(
+        Method::GetAddressInfo,
+        json!({ "address": SEND_PAY, "ismine": false }),
+    );
+    sc.reply(Method::DeriveAddresses, json!([change]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    sc.reply_text(
+        Method::ListUnspent,
+        &format!(
+            "[{}, {}]",
+            utxo(1, "0.00150000", &d[0]),
+            utxo(2, "0.00050000", &d[1])
+        ),
+    );
+    sc.reply_text(
+        Method::WalletCreateFundedPsbt,
+        &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": 1}}"),
+    );
+    sc.reply_text(
+        Method::DecodePsbt,
+        &format!(
+            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+             {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{SEND_PAY}\"}}}}, \
+             {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
+             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+        ),
+    );
+}
+
+/// SP-10 (erratum E7): the lead T-SD-02 heads the screen, the From card and T-SD-04 show, the
+/// everything choice reads T-SD-06 and, after a save, T-SD-07 shows.
+#[test]
+fn scpp_send_texts_on_screen() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    let t_sd_02 = "Refugium builds the transaction and saves it as an unsigned PSBT file. Sign it on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.";
+    assert!(common::shows_line(&app, t_sd_02), "T-SD-02 is on the screen");
+    assert!(
+        common::shows_line(
+            &app,
+            "Send spends only from this wallet. To send from another one, open it from the dashboard."
+        ),
+        "T-SD-04"
+    );
+    assert!(
+        by_role(
+            &app,
+            AccessibleRole::Checkbox,
+            "Send everything from this wallet"
+        )
+        .is_some(),
+        "T-SD-06 is the everything choice"
+    );
+    assert!(
+        by_role(
+            &app,
+            AccessibleRole::Checkbox,
+            "Send everything from this epoch"
+        )
+        .is_none(),
+        "the old label is gone"
+    );
+
+    // Build and save: T-SD-07 shows under "Saved to <path>.".
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
+    });
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the save dialog", |a| {
+        a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("mr-gui-scpp-send")
+        .join(std::process::id().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("unsigned.psbt");
+    s.set_save_path(path.display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| {
+        !a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    let t_sd_07 = "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
+    assert!(common::shows_line(&app, t_sd_07), "T-SD-07 after a save");
+}
