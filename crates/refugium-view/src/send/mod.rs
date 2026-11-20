@@ -21,6 +21,7 @@
 
 mod amounts;
 mod build;
+pub mod fallback;
 pub mod texts;
 
 use std::path::{Path, PathBuf};
@@ -117,9 +118,46 @@ pub struct Review {
     pub lines: Vec<String>,
 }
 
+/// The change fallback's amber block, between Fee rate and Build (SP-10, D3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FallbackView {
+    /// T-SD-09.
+    pub heading: String,
+    /// T-SD-10, then the case's body text.
+    pub lines: Vec<String>,
+    /// The typed sentence (an open epoch), else `None`.
+    pub sentence: Option<SentenceView>,
+    /// The tick box (inside the lead), else `None`.
+    pub tick: Option<TickView>,
+}
+
+/// The typed sentence's field.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentenceView {
+    /// T-SD-13.
+    pub label: &'static str,
+    /// T-AC-22, shown once.
+    pub sentence: &'static str,
+    /// What the field holds.
+    pub text: String,
+    /// T-AC-23 until it matches, T-AC-24 once it matches.
+    pub hint: &'static str,
+}
+
+/// The tick box.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TickView {
+    /// T-AC-28, T-AC-38 or T-AC-42.
+    pub label: String,
+    /// Ticked.
+    pub ticked: bool,
+}
+
 /// What Send shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SendView {
+    /// The change fallback's block, shown after a Build found no deposit epoch.
+    pub fallback: Option<FallbackView>,
     /// Send: enabled only while Balance shows amounts; otherwise disabled
     /// with Balance's text.
     pub gate: Gate,
@@ -446,6 +484,7 @@ impl SendModel {
             None => self.pay_to_invalid.then(|| PAY_TO_REFUSED_TEXT.to_owned()),
         };
         let mut v = SendView {
+            fallback: None,
             gate: if enabled {
                 Gate::on()
             } else {
@@ -567,6 +606,16 @@ impl SendModel {
         {
             self.from = Some(row.label.clone());
         }
+    }
+
+    /// Type into the fallback block's sentence field (an open epoch).
+    pub fn edit_sentence(&mut self, raw: &str) {
+        let _ = raw;
+    }
+
+    /// Tick or untick the fallback block's box (inside the lead).
+    pub fn set_tick(&mut self, on: bool) {
+        let _ = on;
     }
 
     /// Send opened from the dashboard's own Send button (no wallet): From is the list.

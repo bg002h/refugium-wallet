@@ -2234,7 +2234,15 @@ type SendFixture = (SendModel, BalanceModel, Restore, Node, ScriptedCore);
 /// The receive and change descriptors of wallet (k, e), as a Send From member lists them
 /// (`wsh(`, an "any time" part, the shape part).
 fn send_descs(k: usize, e: u64) -> Vec<mr_codec::api::WatchDescriptor> {
-    let label = format!("member ({e}, 0) @0 any time; shape {k} (id 4452bccb)");
+    send_descs_paths(k, e, "@0 any time")
+}
+
+/// [`send_descs`] with the label's spending paths given (the `; `-joined parts between the head
+/// and the shape part).
+fn send_descs_paths(k: usize, e: u64, paths: &str) -> Vec<mr_codec::api::WatchDescriptor> {
+    let label = format!(
+        "member ({e}, 0) [card 0011aabb]: chain 0, change chain 1; {paths}; shape {k} (id 01020304)"
+    );
     vec![
         send_support::wd(&label, &format!("wsh(k{k}e{e})#aaaaaaaa"), false),
         send_support::wd("", &format!("wsh(k{k}e{e}c)#aaaaaaab"), true),
@@ -2257,9 +2265,19 @@ const CHANGE: &str = "tb1qchangeaddressofd2";
 /// Core's replies of a Build from `coins`' wallet; `change` adds the change address's calls
 /// (the first change address unused) and the change output.
 fn script_d2(sc: &ScriptedCore, coins: (usize, u64), change: bool) {
+    script_d2_head(sc);
+    script_d2_rest(sc, coins, change);
+}
+
+/// Core's replies up to `getaddressinfo`.
+fn script_d2_head(sc: &ScriptedCore) {
     send_support::script_tip(sc);
     send_support::script_validate(sc, send_support::PAY, true);
     send_support::script_addressinfo(sc, send_support::PAY, false);
+}
+
+/// Core's replies after `getaddressinfo`.
+fn script_d2_rest(sc: &ScriptedCore, coins: (usize, u64), change: bool) {
     if change {
         sc.reply(Method::DeriveAddresses, json!([CHANGE]));
         sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
@@ -2546,4 +2564,461 @@ fn scpp_send_change_mark_stays() {
             w(2)
         )]
     );
+}
+
+// ---- D3: the change fallback ---------------------------------------------------------------
+
+use refugium_view::dashboard::format::Tip as FmtTip;
+use refugium_view::send::fallback::{Ack, FallbackKind, fallback_text};
+
+const SENTENCE: &str = "I know my heir can spend this immediately";
+const FB_T_SD_10: &str = "Every epoch of Refuge has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+
+fn fb_label(paths: &str) -> String {
+    format!(
+        "member (0, 0) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020304)"
+    )
+}
+
+/// The block's heading and body for a wallet of refuge "Refuge", epoch `e`.
+fn fb(paths: &str, e: u64, kind: FallbackKind) -> refugium_view::send::fallback::FallbackText {
+    fallback_text(
+        "Refuge",
+        e,
+        &fb_label(paths),
+        kind,
+        u64::from(support::TIP_HEIGHT),
+        u64::from(support::TIP_TIME),
+    )
+}
+
+fn at(h: i64) -> String {
+    fmt::when(
+        h,
+        Dating::Live(FmtTip {
+            height: i64::from(support::TIP_HEIGHT),
+            time: i64::from(support::TIP_TIME),
+        }),
+    )
+}
+
+/// SP-10 (T-SD-16 to T-SD-21): the body text by case; each date text names `<DATE>` and no
+/// height when the date is a calendar date.
+#[test]
+fn scpp_fallback_texts_calendar() {
+    use FallbackKind::{InsideLead, Open};
+    let e = |n: u64| fmt::epoch_title(n);
+    let heading = |n: u64| {
+        format!(
+            "No epoch of Refuge takes deposits now, so the change goes back to {}",
+            e(n)
+        )
+    };
+    let cal = "@0 any time; @1 from 2033-05-18";
+    let both = format!("@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18");
+    let both_ahead = both.clone();
+    let h = 1_260_000;
+    let days = wallet::days_to_date(h, u64::from(support::TIP_HEIGHT)).unwrap();
+
+    // T-SD-16: open, calendar date.
+    let t = fb(cal, 0, Open);
+    assert_eq!(t.heading, heading(0));
+    assert_eq!(
+        t.lines,
+        [
+            FB_T_SD_10.to_owned(),
+            format!(
+                "{} opened to your heirs on 2033-05-18: your heirs can spend this payment's change at once.",
+                e(0)
+            )
+        ]
+    );
+    assert!(t.lines.iter().all(|l| !l.contains("block")), "no height");
+    assert_eq!(t.ack, Ack::Sentence);
+    // T-SD-17 and the calendar tick box T-AC-38.
+    let t = fb(cal, 1, InsideLead);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} opens to your heirs on 2033-05-18: from that date your heirs can spend this payment's change.",
+            e(1)
+        )
+    );
+    assert_eq!(
+        t.ack,
+        Ack::Tick("I know my heir can spend this from 2033-05-18.".to_owned())
+    );
+    // T-SD-19 and T-AC-42: both dates, inside the lead.
+    let t = fb(&both, 1, InsideLead);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} opens to your heirs at {} or on 2033-05-18, whichever comes first: from then your heirs can spend this payment's change.",
+            e(1),
+            at(h)
+        )
+    );
+    assert_eq!(
+        t.ack,
+        Ack::Tick(
+            "I know my heir can spend this from block 1,260,000 or 2033-05-18, whichever comes first."
+                .to_owned()
+        )
+    );
+    // T-SD-18: both dates, open, the height date reached (the tip is above it); with none
+    // reached the calendar text T-SD-16.
+    let past = format!("@0 any time; @1 from height 300,000 {BAND}; @1 from 2033-05-18");
+    let t = fb(&past, 0, Open);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} opened to your heirs at block 300,000 or on 2033-05-18, whichever came first: your heirs can spend this payment's change at once.",
+            e(0)
+        )
+    );
+    let t = fb(&both_ahead, 0, Open);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} opened to your heirs on 2033-05-18: your heirs can spend this payment's change at once.",
+            e(0)
+        )
+    );
+    // T-SD-20: a calendar floor, no sentence or tick.
+    let floor = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks";
+    let t = fb(floor, 1, InsideLead);
+    let wait = wallet::read_label(&fb_label(floor))
+        .unwrap()
+        .wait_words
+        .unwrap();
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} holds this payment's change: it opens to your heirs {wait} after it confirms or on 2033-05-18, whichever comes later.",
+            e(1)
+        )
+    );
+    assert_eq!(t.ack, Ack::Nothing);
+    // T-SD-21: a height floor: a deposit confirmed in the next block opens at the floor's height.
+    let hfloor = format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+    );
+    let t = fb(&hfloor, 1, InsideLead);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} holds this payment's change: confirmed in the next block, it opens to your heirs at {}.",
+            e(1),
+            at(h)
+        )
+    );
+    assert_eq!(t.ack, Ack::Nothing);
+    // T-SD-12 and T-AC-28 for a height date.
+    let hd = format!("@0 any time; @1 from height 1,260,000 {BAND}");
+    let t = fb(&hd, 1, InsideLead);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} opens to your heirs at {}, {days} from now: from block 1,260,000 your heirs can spend this payment's change.",
+            e(1),
+            at(h)
+        )
+    );
+    assert_eq!(
+        t.ack,
+        Ack::Tick(format!(
+            "I know my heir can spend this from block 1,260,000, {days} from now."
+        ))
+    );
+    // T-SD-11 for a height date, open.
+    let t = fb(&hd, 0, Open);
+    assert_eq!(
+        t.lines[1],
+        format!(
+            "{} opened to your heirs at block 1,260,000: your heirs can spend this payment's change at once.",
+            e(0)
+        )
+    );
+}
+
+struct Fb {
+    s: SendModel,
+    b: BalanceModel,
+    m: Restore,
+    node: Node,
+    sc: ScriptedCore,
+    fake: FakeEpochs,
+    /// (d, o) as the fake answers them at `min_lead` 180 and 0.
+    ask: Arc<Mutex<(FirstEpoch, FirstEpoch)>>,
+    from: (usize, u64),
+}
+
+/// Wallets (k, e, label paths); Send opened from `from`, Pay to and Fee rate typed, Amount 0.001
+/// (or the everything choice).
+fn fb_session(
+    wallets: &[(usize, u64, &str)],
+    from: (usize, u64),
+    d: FirstEpoch,
+    o: FirstEpoch,
+    everything: bool,
+) -> Fb {
+    let descs = wallets
+        .iter()
+        .flat_map(|&(k, e, paths)| send_descs_paths(k, e, paths))
+        .collect();
+    let parent = format!("wsh(k{}e{})#aaaaaaaa", from.0, from.1);
+    let out = send_support::out(1, 0, "0.00150000", 3, &[&parent]);
+    let (mut s, b, m, node, sc) = send_support::watching_set(descs, &[out]);
+    s.open_wallet(&b, &m, &node, from.0, from.1);
+    assert!(!s.edit_pay_to(send_support::PAY));
+    if everything {
+        s.set_everything(true);
+    } else {
+        assert!(!s.edit_amount("0.001"));
+    }
+    assert!(!s.edit_fee("1.5"));
+    let ask = Arc::new(Mutex::new((d, o)));
+    let a = ask.clone();
+    let mut fake = FakeEpochs::new(move |_, lead| {
+        let a = a.lock().unwrap();
+        if lead == 180 {
+            a.0.clone()
+        } else {
+            a.1.clone()
+        }
+    });
+    fake.core = Some(sc.clone());
+    fake.address = Some(Ok(CHANGE.to_owned()));
+    Fb {
+        s,
+        b,
+        m,
+        node,
+        sc,
+        fake,
+        ask,
+        from,
+    }
+}
+
+impl Fb {
+    /// A Build that stops at the epoch step (Core's replies up to `getaddressinfo` only).
+    fn build_stops(&mut self) {
+        script_d2_head(&self.sc);
+        send_support::build(
+            &mut self.s,
+            &self.b,
+            &self.m,
+            &mut self.node,
+            &self.sc,
+            &self.fake,
+        )
+        .unwrap();
+    }
+    /// A Build that goes through (all of Core's replies, with change).
+    fn build_through(&mut self) {
+        script_d2(&self.sc, self.from, true);
+        send_support::build(
+            &mut self.s,
+            &self.b,
+            &self.m,
+            &mut self.node,
+            &self.sc,
+            &self.fake,
+        )
+        .unwrap();
+    }
+    fn view(&self) -> refugium_view::send::SendView {
+        send_support::view(&self.s, &self.b, &self.m, &self.node)
+    }
+}
+
+/// SP-10 Change fallback: d none stops the first Build before any hand-out, shows the block;
+/// the acknowledgement turns Build on; the next Build asks for (k, e) with accept_deadline true.
+#[test]
+fn scp_send_change_fallback() {
+    let hd = format!("@0 any time; @1 from height 1,260,000 {BAND}");
+    let e0 = fmt::epoch_title(0);
+    let e1 = fmt::epoch_title(1);
+    // Open: wallet (0, 0), o = 1.
+    let mut f = fb_session(
+        &[(0, 0, &hd)],
+        (0, 0),
+        FirstEpoch::None,
+        FirstEpoch::Epoch(1),
+        false,
+    );
+    assert!(f.view().fallback.is_none(), "no block before a Build");
+    f.build_stops();
+    assert!(f.fake.sent().is_empty(), "no AddressRequest");
+    let calls = f.sc.calls();
+    assert_eq!(
+        calls.last(),
+        Some(&Method::GetAddressInfo),
+        "stops before any hand-out"
+    );
+    let v = f.view();
+    let block = v.fallback.expect("the block");
+    assert!(
+        block.heading.starts_with("No epoch of "),
+        "{}",
+        block.heading
+    );
+    assert!(
+        block
+            .heading
+            .ends_with(&format!("so the change goes back to {e0}"))
+    );
+    assert_eq!(
+        block.lines[1],
+        format!(
+            "{e0} opened to your heirs at block 1,260,000: your heirs can spend this payment's change at once."
+        )
+    );
+    assert!(block.tick.is_none());
+    let sentence = block.sentence.expect("the sentence field");
+    assert_eq!(
+        sentence.label,
+        "To build with this change, type this sentence:"
+    );
+    assert_eq!(sentence.sentence, SENTENCE);
+    assert_eq!(sentence.text, "");
+    assert_eq!(
+        sentence.hint,
+        "Type the sentence above. Letter case and extra spaces do not matter."
+    );
+    assert!(!v.build.enabled);
+    assert_eq!(
+        v.build.reason.as_deref(),
+        Some("Build turns on when the sentence matches.")
+    );
+    // A near miss does not match; case and spaces do not matter.
+    f.s.edit_sentence("I know my heir can spend this");
+    assert!(!f.view().build.enabled);
+    f.s.edit_sentence("  i KNOW my   heir can spend this immediately ");
+    let v = f.view();
+    assert!(v.build.enabled);
+    assert_eq!(
+        v.fallback.unwrap().sentence.unwrap().hint,
+        "The sentence matches."
+    );
+    // Changing Amount keeps the acknowledgement.
+    assert!(!f.s.edit_amount("0.0011"));
+    assert!(f.view().build.enabled, "Amount keeps the acknowledgement");
+    assert!(!f.s.edit_amount("0.001"));
+    // The next Build: the change of (0, 0) with accept_deadline true.
+    f.build_through();
+    assert_eq!(f.fake.sent(), [(0, None, true, 180, true)]);
+    assert!(f.view().review.is_some());
+    // Back and reopening Send drops the acknowledgement and the block.
+    f.s.open_wallet(&f.b, &f.m, &f.node, 0, 0);
+    assert!(f.view().fallback.is_none());
+
+    // Inside the lead: wallet (0, 1), o = 1.
+    let mut f = fb_session(
+        &[(0, 0, &hd), (0, 1, &hd)],
+        (0, 1),
+        FirstEpoch::None,
+        FirstEpoch::Epoch(1),
+        false,
+    );
+    f.build_stops();
+    let v = f.view();
+    let block = v.fallback.expect("the block");
+    let days = wallet::days_to_date(1_260_000, u64::from(support::TIP_HEIGHT)).unwrap();
+    assert_eq!(
+        block.lines[1],
+        format!(
+            "{e1} opens to your heirs at {}, {days} from now: from block 1,260,000 your heirs can spend this payment's change.",
+            at(1_260_000)
+        )
+    );
+    assert!(block.sentence.is_none());
+    let tick = block.tick.expect("the tick box");
+    assert_eq!(
+        tick.label,
+        format!("I know my heir can spend this from block 1,260,000, {days} from now.")
+    );
+    assert!(!tick.ticked);
+    assert_eq!(
+        v.build.reason.as_deref(),
+        Some("Build turns on when the box is ticked.")
+    );
+    f.s.set_tick(true);
+    assert!(f.view().build.enabled);
+    f.build_through();
+    assert_eq!(f.fake.sent(), [(1, None, true, 180, true)]);
+
+    // A refusing o call gives the open block.
+    let mut f = fb_session(
+        &[(0, 1, &hd)],
+        (0, 1),
+        FirstEpoch::None,
+        FirstEpoch::Refused("mr: refused".to_owned()),
+        false,
+    );
+    f.build_stops();
+    assert!(
+        f.view().fallback.unwrap().sentence.is_some(),
+        "the open block"
+    );
+
+    // The everything choice: no block and no change request.
+    let mut f = fb_session(
+        &[(0, 0, &hd)],
+        (0, 0),
+        FirstEpoch::None,
+        FirstEpoch::Epoch(1),
+        true,
+    );
+    script_d2(&f.sc, f.from, false);
+    send_support::build(&mut f.s, &f.b, &f.m, &mut f.node, &f.sc, &f.fake).unwrap();
+    assert!(f.view().fallback.is_none());
+    assert!(f.fake.sent().is_empty());
+    assert!(f.view().review.is_some());
+}
+
+/// SP-10: the next Build reads d and o again.
+#[test]
+fn scpp_fallback_next_build_cases() {
+    let hd = format!("@0 any time; @1 from height 1,260,000 {BAND}");
+    let new =
+        |d: FirstEpoch, o: FirstEpoch| fb_session(&[(0, 0, &hd), (0, 2, &hd)], (0, 0), d, o, false);
+    // d still none, e of the same kind: the change of (0, 0) with accept_deadline true; d and o
+    // were read again by that Build (four epoch calls over two Builds).
+    let mut f = new(FirstEpoch::None, FirstEpoch::Epoch(1));
+    f.build_stops();
+    f.s.edit_sentence(SENTENCE);
+    f.build_through();
+    assert_eq!(f.fake.sent(), [(0, None, true, 180, true)]);
+    let asked: Vec<u32> = f.fake.requests().iter().map(|r| r.1).collect();
+    assert_eq!(asked, [180, 0, 180, 0], "d and o read by each Build");
+
+    // e of the other kind: the block is drawn again, unacknowledged, and Build stops.
+    let mut f = new(FirstEpoch::None, FirstEpoch::Epoch(1));
+    f.build_stops();
+    f.s.edit_sentence(SENTENCE);
+    *f.ask.lock().unwrap() = (FirstEpoch::None, FirstEpoch::Epoch(0));
+    f.build_stops();
+    assert!(f.fake.sent().is_empty(), "no change request");
+    let v = f.view();
+    let block = v.fallback.expect("the block, drawn again");
+    assert!(
+        block.sentence.is_none() && block.tick.is_some(),
+        "inside the lead now"
+    );
+    assert!(!block.tick.unwrap().ticked, "not acknowledged");
+    assert!(!v.build.enabled);
+
+    // d now present: the block goes and the Change rule applies (epoch max(e, d), no accepted
+    // deadline).
+    let mut f = new(FirstEpoch::None, FirstEpoch::Epoch(1));
+    f.build_stops();
+    f.s.edit_sentence(SENTENCE);
+    *f.ask.lock().unwrap() = (FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    f.build_through();
+    assert_eq!(f.fake.sent(), [(2, None, true, 180, false)]);
+    let v = f.view();
+    assert!(v.fallback.is_none(), "the block is dropped");
+    assert!(v.review.is_some());
 }
