@@ -198,6 +198,8 @@ struct Latest {
 #[derive(Debug, Default)]
 pub struct SendModel {
     from: Option<String>,
+    /// The wallet (k, e) Send was opened from ([`Self::open_wallet`]).
+    wallet: Option<(usize, u64)>,
     pay_to: GuardedText,
     amount: GuardedText,
     everything: bool,
@@ -219,6 +221,11 @@ fn any_time_parts(label: &str) -> Vec<String> {
         .filter(|p| p.ends_with(" any time"))
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether `label` is wallet (k, e)'s member: `member (e, 0) ...`, shape k (SP-2).
+fn is_wallet_member(label: &str, k: usize, e: u64) -> bool {
+    crate::balance::title::member_of(label) == Some((e, 0)) && shape_of(label) == Some(k)
 }
 
 /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
@@ -450,7 +457,11 @@ impl SendModel {
             elapsed: Vec::new(),
             from_none: (enabled && from.is_empty()).then_some(FROM_NONE_TEXT),
             chosen: chosen.map(|(i, _)| i),
-            from_card: None,
+            from_card: if enabled {
+                self.from_card(balance, restore, node)
+            } else {
+                None
+            },
             from: from.clone(),
             pay_to: FieldView {
                 text: self.pay_to.text().to_owned(),
@@ -545,7 +556,58 @@ impl SendModel {
         k: usize,
         e: u64,
     ) {
-        let _ = (balance, restore, node, k, e);
+        self.wallet = Some((k, e));
+        self.from = None;
+        self.sum_short = None;
+        self.changed();
+        if let Some(counted) = balance.latest_counted(restore, node)
+            && let Some(row) = counted
+                .members
+                .iter()
+                .find(|r| is_wallet_member(&r.label, k, e))
+        {
+            self.from = Some(row.label.clone());
+        }
+    }
+
+    /// Send opened from the dashboard's own Send button (no wallet): From is the list.
+    pub fn open_without_wallet(&mut self) {
+        self.wallet = None;
+    }
+
+    /// SP-10's From card for the wallet Send was opened from: T-SD-03, its plain line and label,
+    /// T-SD-04 and one T-SD-05 line per hidden variant member of refuge k in epoch e holding
+    /// counted coins (confirmed or not).
+    fn from_card(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<FromCard> {
+        let (k, e) = self.wallet?;
+        let counted = balance.latest_counted(restore, node)?;
+        let row = counted
+            .members
+            .iter()
+            .find(|r| is_wallet_member(&r.label, k, e))?;
+        let refuge = counted.refuges.get(k).map_or("", String::as_str);
+        let stays = counted
+            .members
+            .iter()
+            .filter_map(|r| {
+                let (me, s) = crate::balance::title::member_of(&r.label)?;
+                let counted_sats = r.confirmed.saturating_add(r.unconfirmed);
+                (me == e && s > 0 && shape_of(&r.label) == Some(k) && counted_sats > 0)
+                    .then(|| stays_line(s, counted_sats))
+            })
+            .collect();
+        Some(FromCard {
+            line: from_line(&crate::balance::wallet_name(refuge, e), row.confirmed),
+            plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
+            label: row.label.clone(),
+            note: FROM_NOTE,
+            stays,
+        })
     }
 
     /// Choose From's member at `i` (its place in [`SendView::from`]).

@@ -14,13 +14,14 @@ pub const PAY_TO_LABEL: &str = "Pay to";
 /// Amount.
 pub const AMOUNT_LABEL: &str = "Amount";
 /// T-SD-02: the lead.
-pub const LEAD_TEXT: &str = "";
+pub const LEAD_TEXT: &str = "Refugium builds the transaction and saves it as an unsigned PSBT file. Sign it on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.";
 /// T-SD-04: under the From card.
-pub const FROM_NOTE: &str = "";
+pub const FROM_NOTE: &str =
+    "Send spends only from this wallet. To send from another one, open it from the dashboard.";
 /// Fee rate.
 pub const FEE_LABEL: &str = "Fee rate";
 /// Amount's other choice.
-pub const EVERYTHING_LABEL: &str = "Send everything from this epoch";
+pub const EVERYTHING_LABEL: &str = "Send everything from this wallet";
 /// Build's button.
 pub const BUILD_LABEL: &str = "Build PSBT";
 /// While a Build runs.
@@ -50,12 +51,25 @@ pub const CHANGE_MARK: &str = "Change, back to this Refugium";
 pub const FEE_WARNING_TEXT: &str = "The fee is more than a tenth of the amount.";
 /// After Save.
 pub const SAME_COINS_TEXT: &str =
-    "Building another PSBT may spend the same coins; only one of them can confirm.";
+    "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
 
 /// In place of a Review whose coins Balance's latest read no longer shows
 /// as confirmed (architect xr-send-stale-review-s1).
 pub const COINS_GONE_TEXT: &str = "Balance's latest read no longer shows every coin this PSBT \
-spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one.";
+spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, is refused by Bitcoin Core; build a new one.";
+
+/// T-SD-03: the From card's line; `wallet` is `<W>`.
+pub fn from_line(wallet: &str, confirmed: u64) -> String {
+    format!("{wallet}, Main wallet: {}", sbtc(confirmed))
+}
+
+/// T-SD-05: a hidden variant member's coins that stay.
+pub fn stays_line(variant: usize, sats: u64) -> String {
+    format!(
+        "Variant {variant}'s {} in this epoch stays where it is.",
+        sbtc(sats)
+    )
+}
 
 /// Amount's refusal text, `sum` in satoshis (From's confirmed sum, or the
 /// sum Build's `listunspent` found).

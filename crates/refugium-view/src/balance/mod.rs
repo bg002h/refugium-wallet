@@ -322,7 +322,7 @@ pub struct BalanceModel {
 }
 
 /// `<W>` (SP-2): "<R>, <E>"; `<E>` alone when the refuge has no name.
-fn wallet_name(refuge: &str, e: u64) -> String {
+pub(crate) fn wallet_name(refuge: &str, e: u64) -> String {
     let e = crate::dashboard::format::epoch_title(e);
     if refuge.is_empty() {
         e
