@@ -3098,20 +3098,42 @@ fn act_outs(
     o: FirstEpoch,
     kind: ActionKind,
 ) -> ActFx {
+    let answer: Answer = Arc::new(move |_, lead| if lead == 180 { d.clone() } else { o.clone() });
+    act_in(restore_set(), wallets, extra, outs, from, answer, kind)
+}
+
+/// The restore set of `card` alone: no plates, no seat checks.
+fn restore_set_in(card: &str) -> Restore {
+    crate::watch_support::model(card, &[], &[])
+}
+
+/// What `api::first_receivable_epoch` answers: by shape (`None` for 0) and `min_lead`.
+type Answer = Arc<dyn Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync>;
+
+/// [`act_outs`] on the restore set `set`, with the epochs answered per refuge by `answer`.
+fn act_in(
+    set: Restore,
+    wallets: &[(usize, u64, &str)],
+    extra: Vec<mr_codec::api::WatchDescriptor>,
+    outs: &[String],
+    from: (usize, u64),
+    answer: Answer,
+    kind: ActionKind,
+) -> ActFx {
     let mut descs: Vec<mr_codec::api::WatchDescriptor> = wallets
         .iter()
         .flat_map(|&(k, e, paths)| send_descs_paths(k, e, paths))
         .collect();
     descs.extend(extra);
     let outs = outs.to_vec();
-    let (_, mut b, m, mut node, sc) = send_support::watching_set(descs, &outs);
+    let (_, mut b, m, mut node, sc) = send_support::watching_set_in(set, descs, &outs);
     script_read(
         &sc,
         TIP_HEIGHT,
         &unspent(&outs),
         &balances("0.00000000", "0.00000000"),
     );
-    let fake = FakeEpochs::new(move |_, lead| if lead == 180 { d.clone() } else { o.clone() });
+    let fake = FakeEpochs::new(move |shape, lead| answer(shape, lead));
     b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &fake)
         .unwrap();
     let mut a = ActionModel::new();
@@ -3761,29 +3783,47 @@ fn tip_reply_syncing() -> serde_json::Value {
     v
 }
 
-/// SP-11: Move forward from (0, 0) with d = 2 hands out for epoch 2, from (0, 2) for epoch 3; a
-/// refresh for its own epoch; every request has slot 0 and `change` false at `min_lead` 180.
+/// SP-11: on a card of two refuges (d(0) = 2, d(1) = 3), Move forward from (0, 0) hands out for
+/// epoch 2, from (0, 2) for epoch 3, from (1, 2) for epoch 3 and from (1, 3) for epoch 4; a
+/// refresh of the deposit epoch (0, 2) or (1, 3) for its own epoch (a refresh below d is inside the
+/// lead and asks the tick, SP-11: the legs here ask no acknowledgement); every request has slot 0, shape k (`None` for 0, `Some(1)` for
+/// refuge 1), `change` false at `min_lead` 180 and no deadline accepted.
 #[test]
 fn scpp_continue_target_hand_out() {
     let paths = wait_dated();
-    let wallets = e2_wallets(&paths);
-    // (kind, from epoch, target epoch)
-    for (kind, e, t) in [
-        (ActionKind::Move, 0_u64, 2_u64),
-        (ActionKind::Move, 2, 3),
-        (ActionKind::Refresh, 2, 2),
+    let wallets: Vec<(usize, u64, &str)> = (0..2)
+        .flat_map(|k| (0..5).map(move |e| (k, e, "")))
+        .map(|(k, e, _)| (k, e, paths.as_str()))
+        .collect();
+    // (kind, refuge, from epoch, target epoch)
+    for (kind, k, e, t) in [
+        (ActionKind::Move, 0_usize, 0_u64, 2_u64),
+        (ActionKind::Move, 0, 2, 3),
+        (ActionKind::Refresh, 0, 2, 2),
+        (ActionKind::Move, 1, 2, 3),
+        (ActionKind::Move, 1, 3, 4),
+        (ActionKind::Refresh, 1, 3, 3),
     ] {
-        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
-        let fake = e2_fake(&ask);
-        let parent = format!("wsh(k0e{e})#aaaaaaaa");
+        // d answered per refuge: a read of the wrong refuge's d changes the target.
+        let answer: Answer = Arc::new(|shape, lead| match (shape, lead) {
+            (None, 180) => FirstEpoch::Epoch(2),
+            (Some(1), 180) => FirstEpoch::Epoch(3),
+            _ => FirstEpoch::Epoch(1),
+        });
+        let mut fake = FakeEpochs::new({
+            let a = answer.clone();
+            move |shape, lead| a(shape, lead)
+        });
+        fake.address = Some(Ok(TARGET.to_owned()));
+        let parent = format!("wsh(k{k}e{e})#aaaaaaaa");
         let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
-        let mut f = act_outs(
+        let mut f = act_in(
+            restore_set_in(send_support::TWO_CARD),
             &wallets,
             Vec::new(),
             &outs,
-            (0, e),
-            FirstEpoch::Epoch(2),
-            FirstEpoch::Epoch(1),
+            (k, e),
+            answer,
             kind,
         );
         assert!(!f.a.edit_fee("1.5"));
@@ -3791,10 +3831,11 @@ fn scpp_continue_target_hand_out() {
         f.go(&fake).unwrap();
         let sent = fake.sent();
         assert_eq!(sent.len(), 1);
+        let shape = if k == 0 { None } else { Some(k) };
         assert_eq!(
             (sent[0].0, sent[0].1, sent[0].2, sent[0].3, sent[0].4),
-            (t, None, false, 180, false),
-            "no deadline is accepted for {kind:?} from epoch {e}"
+            (t, shape, false, 180, false),
+            "{kind:?} from wallet ({k}, {e}): epoch, shape, change, min_lead, no deadline"
         );
         assert_eq!(*fake.slots.lock().unwrap(), [0], "slot 0");
     }
