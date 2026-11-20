@@ -7866,7 +7866,8 @@ fn create_minted_save_on_screen() {
     let items = shown_items(&app);
     let last_input = items
         .iter()
-        .filter(|t| t.within("Step5"))
+        // Create's finish (SP-4 item 3) is the step's last block, below the saved-to input.
+        .filter(|t| t.within("Step5") && !t.within("FinishBlock"))
         .max_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
     match last_input {
         Some(t) if t.input && t.text == saved => {}
@@ -8281,7 +8282,8 @@ fn create_step5_kits_on_screen() {
     let end = label(refugium_view::create::END_NOTE).unwrap_or(0.0);
     if items
         .iter()
-        .any(|t| t.within("Step5") && t.rect.1 > end + 0.5)
+        // Create's finish (SP-4 item 3) is the step's last block, below the end note.
+        .any(|t| t.within("Step5") && !t.within("FinishBlock") && t.rect.1 > end + 0.5)
     {
         failures.push("a text below the end note".to_owned());
     }
