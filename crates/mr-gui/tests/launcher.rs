@@ -467,3 +467,27 @@ fn h8_empty_wayland_display_is_not_wayland() {
     // Empty `WAYLAND_DISPLAY` with no `DISPLAY`: not Wayland, so femtovg is tried.
     assert!(femtovg_tried(&[("WAYLAND_DISPLAY", "")], "h8-empty-wl"));
 }
+
+/// Walk H-8 interim, I-A: `run` hands the host's `WAYLAND_DISPLAY` to the femtovg child
+/// under the carrier name and takes the real name away; the software child gets neither
+/// change. The debug-only hook prints each child's view of both variables.
+#[test]
+fn h8_run_carries_host_wayland_display_to_the_femtovg_child() {
+    let s = Sandbox::new("h8-carrier");
+    s.helper("zenity", 0);
+    let o = s.run(
+        "assume-window-system,ui-femtovg-fails",
+        &["--diagnostic"],
+        &[("WAYLAND_DISPLAY", "wayland-x"), ("DISPLAY", ":0")],
+    );
+    assert!(o.status.success(), "{}", stderr(&o));
+    let err = stderr(&o);
+    assert!(
+        err.contains("femtovg child env: carrier=Some(\"wayland-x\") wayland=None"),
+        "{err}"
+    );
+    assert!(
+        err.contains("software child env: carrier=None wayland=Some(\"wayland-x\")"),
+        "{err}"
+    );
+}

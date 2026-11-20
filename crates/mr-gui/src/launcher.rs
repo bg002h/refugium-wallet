@@ -286,6 +286,8 @@ fn ui_child_command(
     cmd.env_remove("SLINT_BACKEND")
         .env_remove("SLINT_DEFAULT_FONT")
         .env_remove(crate::args::SOFTWARE_RENDER_VAR)
+        // A carrier the launcher itself inherited is stale: only this launcher sets it.
+        .env_remove(crate::args::HOST_WAYLAND_DISPLAY_VAR)
         // G-4 "Caches the child would write": no shader disk caches.
         .env("MESA_SHADER_CACHE_DISABLE", "true")
         .env("MESA_GLSL_CACHE_DISABLE", "true")
@@ -874,8 +876,24 @@ mod tests {
         assert!(
             !soft
                 .get_envs()
-                .any(|(k, _)| k == crate::args::HOST_WAYLAND_DISPLAY_VAR)
+                .any(|(k, v)| k == crate::args::HOST_WAYLAND_DISPLAY_VAR && v.is_some())
         );
+    }
+
+    /// Walk H-8 interim, M-B: a carrier inherited by the launcher is removed from
+    /// every child, so a stale one never overrides the real `WAYLAND_DISPLAY`.
+    #[test]
+    fn h8_inherited_carrier_is_removed_from_every_child() {
+        let removed = |c: &Command| {
+            c.get_envs()
+                .any(|(k, v)| k == crate::args::HOST_WAYLAND_DISPLAY_VAR && v.is_none())
+        };
+        let soft = ui_child_command(Renderer::Software, false, XWAYLAND, None).unwrap();
+        assert!(removed(&soft));
+        let femto = ui_child_command(Renderer::Femtovg, false, X11_HOST, None).unwrap();
+        assert!(removed(&femto));
+        let dropped = ui_child_command(Renderer::Femtovg, false, XWAYLAND, None).unwrap();
+        assert!(removed(&dropped));
     }
 
     #[test]

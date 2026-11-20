@@ -8458,3 +8458,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed: (M-1 CLOSED in fold r1: `WAYLAND_SOCKET` counts as Wayland and is removed from the femtovg child with `WAYLAND_DISPLAY`.)
   - M-2. `libcheck` on Wayland checks only the Wayland set and `WAYLAND_GL`; the femtovg child, now on X11, needs `X11_SET` and libEGL/libGL. If they are missing it fails before the first frame and falls to software (safe, but a failed start or a 20 s timeout), and `--check-libs` still says "Session: Wayland". Fix: check the X11 set when `HostEnv` sends femtovg to X11.
   - M-3. Under `--diagnostic` nothing prints the `HostEnv` decision or that `WAYLAND_DISPLAY` was removed for femtovg. Fix: `diag!("host env: {host:?}")` after `HostEnv::from_env()` in `launcher::run`.
+
+## h8-interim-rereview-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 re-review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/rereview-rw148-fold1.md (Sonnet 5.5), fold r2; branch fix/h8-x11-interim
+- Owed: (I-A and M-B CLOSED in fold r2: the `run` carrier wiring has an integration row, and the launcher removes an inherited `REFUGIUM_HOST_WAYLAND_DISPLAY` from every child.)
+  - M-A. `libcheck` (libcheck.rs ~111) checks only `WAYLAND_DISPLAY`, while `HostEnv.wayland` also counts `WAYLAND_SOCKET`; with SOCKET only, libcheck picks the X11 set while `renderers()` treats the host as Wayland. Harmless today (SOCKET-only plus DISPLAY drops it; SOCKET-only without DISPLAY goes software). Fix: make both read the same source.
+  - M-C. A WAYLAND_SOCKET-only host with an empty `WAYLAND_DISPLAY` makes the carrier `Some("")`, so the sitting terminal gets an empty `WAYLAND_DISPLAY` (set but empty). Fix: skip the carrier when the value is empty.
+  - N-A. Process notes only (the r1 fold report's "not re-run for terminal-spawn sanity" and an unfenced final batch); no action.
