@@ -178,6 +178,9 @@ fn rig() -> Rig {
     r.create.set_picker(r.picker.clone());
     r.create.set_api(Arc::new(PathApi));
     r.create.set_clock(Arc::new(FixedClock(EXPORT_T)));
+    // Hermetic: the default snapshot is the host's environment, which reaches the real
+    // x-terminal-emulator and mr-sitting. An empty snapshot has no PATH: nothing is found.
+    r.create.set_env(EnvSnapshot::default());
     r
 }
 
