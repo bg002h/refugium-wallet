@@ -2272,6 +2272,42 @@ fn scpp_receive_scroll_focus_press() {
     assert!(!app.global::<NodeBridge>().get_job_running());
 }
 
+/// SP-7, SP-8 item 7: a wallet screen has its own Recheck balance button (T-RB-06 tells the holder
+/// to press it); with an address showing, one press runs the Balance read and then the Receive read
+/// for the same wallet (one press, two jobs).
+#[test]
+fn scpp_recheck_reruns_receive_on_screen() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    add_receive_read(&sc);
+    press(&app, T_RH_02);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert!(
+        count_of(&app, T_RB_06) > 0,
+        "T-RB-06 shows with the address"
+    );
+    // The Balance read, then the Receive read the press chains behind it.
+    script_read(&sc, "0.00200000", "0.00000000");
+    add_receive_read(&sc);
+    press(&app, "Recheck balance");
+    pump_until(&app, "both reads", |a| {
+        idle(a) && sc.calls().last() == Some(&Method::GetReceivedByAddress)
+    });
+    let methods = sc.calls();
+    assert_eq!(
+        methods.last(),
+        Some(&Method::GetReceivedByAddress),
+        "the Receive read ran after the Balance read: {methods:?}"
+    );
+    assert!(
+        methods.contains(&Method::GetBalances),
+        "the Balance read ran: {methods:?}"
+    );
+}
+
 // ---- Phase D: Send in the new shell --------------------------------------------------------
 
 const SEND_PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";

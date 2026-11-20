@@ -170,7 +170,7 @@ export component TextLines inherits VerticalLayout {
     for e in root.elapsed: Muted { text: e; }
 }
 
-component RefreshRow inherits VerticalLayout {
+export component RefreshRow inherits VerticalLayout {
     in property <bool> enabled;
     in property <string> reason;
     // The dashboard's one bright-bordered button (SP-6).
