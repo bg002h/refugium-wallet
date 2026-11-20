@@ -18,6 +18,7 @@ use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
 use refugium_view::create::{CreateApi, PathLine};
+use refugium_view::create::phone::{PHONE_NO, PHONE_YES};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
 
@@ -158,6 +159,7 @@ fn w2_page_parts() {
             "Letters and key order",
             "Your seeds",
             "The root",
+            "Phone wallet",
             "Plates",
             "The sitting",
             "Each seat's key"
@@ -171,6 +173,7 @@ fn w2_page_parts() {
             "Your seeds",
             "Make each seed",
             "The root",
+            "Phone wallet",
             "Plates",
             "The sitting",
             "Each seat's key"
@@ -319,6 +322,17 @@ fn w2_plate_count() {
         "Blank plates for the sitting: 3 (1 root plate, 2 seed plates)."
     );
     assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds)."
+    );
+    // B1 (leg L12): a phone wallet with its plate counts one more; with the tick off it does not.
+    assert!(ex.m.set_phone_wallet(true));
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 4 (1 root plate, 1 seed plate, up to 1 for brought seeds, 1 phone wallet plate)."
+    );
+    assert!(ex.m.set_phone_plate(false));
     assert_eq!(
         line(&ex.m),
         "Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds)."
@@ -1379,6 +1393,26 @@ fn w2_not_linux_text() {
              --hand-back ./refugium-handback-2290d2c2.txt"
         )
     );
+    // B1: a plan with a `hot` block adds the closing pair.
+    let mut ex = example_at(EXPORT_T);
+    ex.m.set_platform(Platform::Other);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05]);
+    let id = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    assert_eq!(
+        t.command,
+        Some(format!(
+            "mr-sitting sit --plan ./refugium-plan-{id}.txt --hand-back ./refugium-handback-{id}.txt \
+             --closing-in ./refugium-closing-in-{id}.txt --closing-out ./refugium-closing-out-{id}.txt"
+        ))
+    );
 }
 
 #[test]
@@ -2201,9 +2235,11 @@ fn w2_draft_schema2() {
     assert_eq!(s["plates"], json!({}));
     assert_eq!(s["mint_at"], Value::Null);
     assert_eq!(s["label"], json!(false));
-    assert!(
-        s.get("hot").is_none(),
-        "phase A writes no `hot` (STOP-P1 (b))"
+    // B1: the `hot` object is written, with the phase-B defaults (STOP-P1 (b)).
+    assert_eq!(
+        s["hot"],
+        json!({"on": false, "holder": null, "parent": null, "words": 24, "plate": true,
+               "declined": false, "closing": null, "use": null, "account": null})
     );
     let make = s["make"].as_array().unwrap();
     assert_eq!(make.len(), ex.m.build_seeds().len());
@@ -2644,4 +2680,242 @@ fn w2_read_skips_seed_no_longer_brought() {
         Some('K'),
         "a drawn seed keeps its own letter"
     );
+}
+
+// ---- phase B, step B1: the phone wallet question and I1's `hot` block (§W2-12) ----------
+
+fn h_02(parent: &str, l: char, len: u8) -> String {
+    format!(
+        "The phone wallet's seed is a BIP-85 child of {parent} (seed {l}), at m/83696968'/39'/0'/{len}'/<index>', the index found in the sitting. More phone wallets can be added later, each on a new card, in another sitting with {parent}."
+    )
+}
+
+fn h_06(parent: &str, l: Option<char>) -> String {
+    let seed = l.map_or(String::new(), |l| format!(" (seed {l})"));
+    format!(
+        "The phone wallet's plate is optional: its seed can be made again from {parent}'s plate{seed} and the index the sitting records on the card."
+    )
+}
+
+fn h_08(holder: &str, parent: &str) -> String {
+    format!(
+        "{holder} brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of {parent}, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own."
+    )
+}
+
+const H_01: &str = "Make a phone wallet in this sitting?";
+const HOT_PATHS: [&str; 4] = [
+    "hot-path m/86h/1h/0h",
+    "hot-path m/84h/1h/0h",
+    "hot-path m/49h/1h/0h",
+    "hot-path m/44h/1h/0h",
+];
+
+/// I1's lines from the `hot` block on.
+fn hot_tail(bytes: &[u8]) -> Vec<String> {
+    plan_text(bytes)
+        .lines()
+        .skip_while(|l| !l.starts_with("hot "))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn tail_of(head: &[&str]) -> Vec<String> {
+    head.iter()
+        .copied()
+        .chain(HOT_PATHS)
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn w2_hot_plan_block() {
+    let mut ex = example_at(EXPORT_T);
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(!ex.m.set_phone_holder(ex.a), "Alice is the first: no change");
+    let s = ex.m.phone_section().expect("the section is shown");
+    assert_eq!(s.question, H_01);
+    assert!(s.on);
+    assert_eq!(s.parents.iter().map(|p| p.id).collect::<Vec<_>>(), [alice]);
+    assert_eq!(s.words.iter().map(|w| (w.id, w.chosen)).collect::<Vec<_>>(), [(24, true), (12, false)]);
+    assert!(s.plate, "the plate tick is on by default");
+    assert_eq!(s.plate_hint, h_06("Alice", Some('B')), "W2-H-06 with `(seed B)`");
+    assert_eq!(s.hint, h_02("Alice", 'B', 24));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&["hot B 24", "hot-holder creator", "hot-floor none", "hot-taken C,D", "hot-plate yes"])
+    );
+    assert!(!plan_text(&bytes).contains("hot-seat"), "Build my own makes no hot seat");
+    plan::parse(&bytes).expect("mr-sitting parses the plan");
+    // L11: Words 12 and the plate tick off.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_words(12));
+    assert!(ex.m.set_phone_plate(false));
+    assert_eq!(ex.m.phone_section().unwrap().hint, h_02("Alice", 'B', 12));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&["hot B 12", "hot-holder creator", "hot-floor none", "hot-taken C,D", "hot-plate no"])
+    );
+}
+
+#[test]
+fn w2_hot_brought_plan_block() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    assert!(ex.m.set_phone_parent(bob) || ex.m.phone_parent() == Some(bob));
+    let s = ex.m.phone_section().unwrap();
+    assert!(s.words.is_empty(), "a brought parent has no Words select");
+    assert_eq!(s.hint, h_08("Bob", "Bob"), "W2-H-08 in place of W2-H-02");
+    assert_eq!(s.plate_hint, h_06("Bob", None), "no `(seed <L>)`");
+    assert!(!ex.m.set_phone_words(12), "no Words for a brought parent");
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&[
+            "hot ?",
+            "hot-holder cosigner1",
+            "hot-parent cosigner1 cosigner",
+            "hot-taken B,D",
+            "hot-plate yes"
+        ])
+    );
+    let text = plan_text(&bytes);
+    assert!(!text.contains("hot-floor"), "no floor line for `hot ?`");
+    plan::parse(&bytes).expect("mr-sitting parses the plan");
+}
+
+#[test]
+fn w2_hot_offer_list() {
+    let mut ex = example();
+    let (a, b, c, vault) = (ex.a, ex.b, ex.c, ex.vault);
+    let d = person(&mut ex.m, "Dave", &[Role::Cosigner, Role::Heir]);
+    add_path(&mut ex.m, vault, &[a, b, d], PathKind::Multisig);
+    add_path(&mut ex.m, vault, &[d], PathKind::SecondaryHeir);
+    assert!(ex.m.set_phone_wallet(true));
+    let whose = |m: &CreateModel| {
+        m.phone_section()
+            .map(|s| s.whose.iter().map(|p| p.id).collect::<Vec<_>>())
+    };
+    assert_eq!(whose(&ex.m), Some(vec![a, b, d]), "no Heir (Carol) is listed");
+    assert!(ex.m.set_phone_holder(d));
+    let s = ex.m.phone_section().unwrap();
+    assert_eq!(
+        s.parents.iter().map(|p| p.id).collect::<Vec<_>>(),
+        [seed(d, SeedKind::Cosigner)],
+        "Dave's Co-signer seed only"
+    );
+    assert!(!s.parents.iter().any(|p| p.id == seed(c, SeedKind::Heir)));
+    // A seed made elsewhere is not offered: Bob has no sitting seed left.
+    assert!(ex.m.set_seed_make(seed(b, SeedKind::Cosigner), Make::Record));
+    assert_eq!(whose(&ex.m), Some(vec![a, d]));
+    // No eligible person: no section and no `hot` block.
+    for s in [seed(a, SeedKind::Creator), seed(d, SeedKind::Cosigner), seed(d, SeedKind::Heir)] {
+        ex.m.set_seed_make(s, Make::Record);
+    }
+    assert_eq!(ex.m.phone_section(), None);
+    assert!(!headings(&ex.m).contains(&"Phone wallet"));
+    assert_eq!(ex.m.phone_parent(), None);
+}
+
+#[test]
+fn w2_hot_emergency_parent() {
+    let mut ex = example_at(EXPORT_T);
+    let (a, vault) = (ex.a, ex.vault);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    let emergency = seed(a, SeedKind::Emergency);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_parent(emergency));
+    assert_eq!(ex.m.phone_parent(), Some(emergency));
+    let s = ex.m.phone_section().unwrap();
+    assert_eq!(s.parents.len(), 2, "Alice's seed and her emergency key");
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&[
+            "hot E 24",
+            "hot-holder creator-emergency",
+            "hot-floor none",
+            "hot-taken B,C,D",
+            "hot-plate yes"
+        ])
+    );
+    plan::parse(&bytes).expect("ST-PLAN-20: `hot-holder` is the parent's person");
+}
+
+#[test]
+fn w2p_hot_words() {
+    let mut ex = example();
+    assert!(ex.m.set_phone_wallet(true));
+    let words = |m: &CreateModel| {
+        m.phone_section()
+            .unwrap()
+            .words
+            .iter()
+            .map(|w| (w.id, w.chosen))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(words(&ex.m), [(24, true), (12, false)], "24 is the default; 12 is offered");
+    assert!(!ex.m.set_phone_words(24), "no change");
+    assert!(!ex.m.set_phone_words(18), "only 12 or 24");
+    assert!(ex.m.set_phone_words(12));
+    assert_eq!(words(&ex.m), [(24, false), (12, true)]);
+    ex.m.set_now(EXPORT_T);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(hot_tail(&bytes)[0], "hot B 12");
+    assert!(ex.m.set_phone_wallet(false));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(!plan_text(&bytes).contains("hot "), "12 is in no I1 once the answer is No");
+}
+
+#[test]
+fn w2p_hot_default_no() {
+    let mut ex = example_at(EXPORT_T);
+    let s = ex.m.phone_section().expect("the section is shown");
+    assert!(!s.on, "the answer is No by default");
+    assert_eq!((PHONE_NO, PHONE_YES), ("No", "Yes"));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(!plan_text(&bytes).lines().any(|l| l.starts_with("hot")));
+    assert_eq!(ex.m.phone_parent(), None);
+}
+
+#[test]
+fn w2p_hot_draft_keys() {
+    let mut ex = example_at(EXPORT_T);
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_words(12));
+    assert!(ex.m.set_phone_plate(false));
+    let v = draft_json(&ex.m);
+    let hot = v["sitting"]["hot"].as_object().unwrap();
+    let mut keys: Vec<&str> = hot.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        ["account", "closing", "declined", "holder", "on", "parent", "plate", "use", "words"]
+    );
+    assert_eq!(hot["on"], json!(true));
+    assert_eq!(hot["holder"], json!(ex.a.0));
+    assert_eq!(hot["parent"], v["sitting"]["make"][0]["seed"]);
+    assert_eq!(hot["words"], json!(12));
+    assert_eq!(hot["plate"], json!(false));
+    // Reload: the answers come back; a draft with no `hot` loads with the defaults.
+    let mut m2 = CreateModel::new();
+    m2.set_now(EXPORT_T);
+    assert!(m2.from_draft(&ex.m.to_draft()));
+    assert_eq!(m2.phone_parent(), Some(alice));
+    assert_eq!(m2.to_draft(), ex.m.to_draft(), "written back unchanged");
+    let mut w = v;
+    w["sitting"].as_object_mut().unwrap().remove("hot");
+    let mut m3 = CreateModel::new();
+    assert!(m3.from_draft(w.to_string().as_bytes()));
+    let s = m3.phone_section().unwrap();
+    assert!(!s.on && s.plate);
+    assert_eq!(draft_json(&m3)["sitting"]["hot"]["words"], json!(24));
 }

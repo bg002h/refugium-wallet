@@ -876,3 +876,19 @@ pub const W2_L_02: &str = "Adding the label changed the card, so it was not adde
 /// W2-L-03 (body).
 pub const W2_L_03: &str =
     "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
+
+// ---- W2 phase B, step B1: the phone wallet question (§W2-12, §W2-17).
+/// W2-H-01 (body).
+pub const W2_H_01: &str = "";
+/// W2-H-02 (hint); `<index>` stays as written (the sitting finds it).
+pub fn w2_h_02(_parent_title: &str, _l: char, _len: u8) -> String {
+    String::new()
+}
+/// W2-H-06 (hint); `l` is `None` for a brought parent.
+pub fn w2_h_06(_parent_title: &str, _l: Option<char>) -> String {
+    String::new()
+}
+/// W2-H-08 (hint).
+pub fn w2_h_08(_holder: &str, _parent_title: &str) -> String {
+    String::new()
+}

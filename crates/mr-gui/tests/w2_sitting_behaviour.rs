@@ -220,6 +220,33 @@ fn w2_spawn_argv() {
         term.keys().all(|k| allowed.contains(&k.as_str())),
         "{term:?}"
     );
+    // B1: the plan with a `hot` block adds the closing pair to `mr-sitting sit`.
+    let d4 = stubs();
+    let (m, dir) = exported_model_with(Platform::Linux, true);
+    let hot_cmd = m.sit_command().unwrap();
+    let id = hot_cmd
+        .plan
+        .file_stem()
+        .unwrap()
+        .to_string_lossy()
+        .trim_start_matches("refugium-plan-")
+        .to_owned();
+    let env = snapshot(&search(&d4), &[]);
+    assert_eq!(sitting_spawn::launch(&env, &hot_cmd), Launch::Started);
+    let at = |name: &str| dir.0.join(format!("{name}-{id}.txt")).display().to_string();
+    let want: Vec<String> = [
+        "sit".to_owned(),
+        "--plan".to_owned(),
+        at("refugium-plan"),
+        "--hand-back".to_owned(),
+        at("refugium-handback"),
+        "--closing-in".to_owned(),
+        at("refugium-closing-in"),
+        "--closing-out".to_owned(),
+        at("refugium-closing-out"),
+    ]
+    .to_vec();
+    assert_eq!(lines(&d4.0.join("sit.argv")), want);
 }
 
 #[test]
@@ -416,6 +443,11 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 
 /// S4's example, exported to a folder; the model and the folder.
 fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
+    exported_model_with(platform, false)
+}
+
+/// The same, with the phone wallet question answered Yes when `phone`.
+fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir) {
     let mut m = CreateModel::new();
     assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
@@ -427,6 +459,9 @@ fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
     add_path(&mut m, v, &[a, b], PathKind::Multisig);
     add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
     m.set_platform(platform);
+    if phone {
+        assert!(m.set_phone_wallet(true));
+    }
     let dir = TempDir::new();
     m.choose_sitting_folder(dir.0.clone());
     let node = Node::new(

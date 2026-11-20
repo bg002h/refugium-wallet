@@ -328,6 +328,8 @@ pub(super) struct State {
     pub(super) label: bool,
     /// W2-L-02 after a label run that changed the card (not kept in the draft).
     pub(super) label_refusal: Option<String>,
+    /// The phone wallet answers (§W2-15 `hot`, phase B).
+    pub(super) hot: super::phone::Hot,
 }
 
 /// The plates' states and the hand-back bytes they belong to.

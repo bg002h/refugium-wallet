@@ -29,6 +29,7 @@ mod keys;
 pub mod kits;
 pub mod menu;
 pub mod minted;
+pub mod phone;
 pub mod refusal;
 pub mod replay;
 pub mod run;
