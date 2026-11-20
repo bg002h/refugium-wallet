@@ -210,9 +210,6 @@ impl ActionModel {
         node: &Node,
     ) -> Option<ActionView> {
         let (k, e) = self.wallet;
-        if std::hint::black_box(true) {
-            return None; // RED stub: no screen
-        }
         let f = facts(balance, restore, node, k, e)?;
         let confirmed: u64 = f
             .coins

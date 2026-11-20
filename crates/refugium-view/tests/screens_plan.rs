@@ -2253,7 +2253,7 @@ fn send_descs(k: usize, e: u64) -> Vec<mr_codec::api::WatchDescriptor> {
 /// and the shape part).
 fn send_descs_paths(k: usize, e: u64, paths: &str) -> Vec<mr_codec::api::WatchDescriptor> {
     let label = format!(
-        "member ({e}, 0) [card 0011aabb]: chain 0, change chain 1; {paths}; shape {k} (id 01020304)"
+        "member ({e}, 0) [card 0011aabb]: chain 0, change chain 1; {paths}; shape {k} (id 0102030{k})"
     );
     vec![
         send_support::wd(&label, &format!("wsh(k{k}e{e})#aaaaaaaa"), false),
@@ -3171,18 +3171,18 @@ fn scp_move_forward_target() {
     assert_eq!(target_epoch(ActionKind::Move, 4, &d(2)), Some(5));
     assert_eq!(target_epoch(ActionKind::Move, 0, &FirstEpoch::None), None);
     assert_eq!(target_epoch(ActionKind::Refresh, 3, &d(2)), Some(3));
-    // The view's target, for refuge 1 as well.
+    // The view's target (the restore set has one refuge).
     let paths = wait_dated();
     let f = act(
-        &[(0, 0, &paths), (1, 0, &paths)],
-        (1, 0),
+        &[(0, 0, &paths)],
+        (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
         FirstEpoch::Epoch(1),
         ActionKind::Move,
     );
     let v = f.view();
-    assert_eq!(v.target, Some((1, 2)));
+    assert_eq!(v.target, Some((0, 2)));
     assert!(v.block.is_none(), "Move forward never has a block");
     assert_eq!(
         v.lead,
@@ -3376,6 +3376,10 @@ fn scpp_typed_match_rules() {
     ));
     assert!(!sentence_matches(
         "I know my heir can spend this immediately."
+    ));
+    // Unicode lower case, not ASCII only: the Kelvin sign lower-cases to `k`.
+    assert!(sentence_matches(
+        "I \u{212A}now my heir can spend this immediately"
     ));
     assert!(!sentence_matches(""));
     let paths = wait_dated();
