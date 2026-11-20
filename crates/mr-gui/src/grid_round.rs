@@ -8,7 +8,7 @@ use refugium_view::dashboard::grid::layout::{CELL_W, Layout, MarkKind};
 use refugium_view::dashboard::grid::{Cell, Grid, GridRead, Tag};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::ui::{AppWindow, GridBridge, GridCellItem, GridRowItem, GridTickItem};
+use crate::ui::{AppWindow, GridBridge, GridCard, GridCellItem, GridRowItem, GridTickItem};
 
 /// The row's height without a taller cell (GR-4.1).
 const ROW_H: f32 = 222.0;
@@ -50,6 +50,14 @@ fn lines(s: &str) -> usize {
 
 /// Push the grid of `read` (or nothing) into `GridBridge`.
 pub fn show(app: &AppWindow, read: Option<&GridRead>) {
+    // GR-8.1: a read ending closes the card; no cell of the old read survives it.
+    let card = app.global::<GridCard>();
+    card.set_shown_key(-1);
+    card.set_ptr_key(-1);
+    card.set_foc_key(-1);
+    card.set_esc_key(-1);
+    card.set_card_over(false);
+    card.set_dismissed(false);
     let b = app.global::<GridBridge>();
     let Some(read) = read else {
         b.set_shown(false);
@@ -158,6 +166,20 @@ pub fn show(app: &AppWindow, read: Option<&GridRead>) {
                     tag_kind: tag_kind(c.tag),
                     name: t.name.as_str().into(),
                     desc: t.hover.join(" ").into(),
+                    hover: ModelRc::new(VecModel::from(
+                        t.hover
+                            .iter()
+                            .map(|l| l.as_str().into())
+                            .collect::<Vec<slint::SharedString>>(),
+                    )),
+                    last: n + 1 == k_total,
+                    variants: i32::try_from(c.variant_count).unwrap_or(i32::MAX),
+                    chip: if c.variant_count > 99 {
+                        "99+".to_owned()
+                    } else {
+                        c.variant_count.to_string()
+                    }
+                    .into(),
                     mark_kind,
                     mark_x,
                     leader: l.leader,

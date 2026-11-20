@@ -36,6 +36,13 @@ export struct GridCellItem {
     mark-x: length,
     leader: bool,
     leader-path: string,
+    // The hover card's lines, top to bottom (GR-8.4); the first is the heading.
+    hover: [string],
+    // Whether the cell is in the last row (its card opens above, GR-8.2).
+    last: bool,
+    // The variant wallets holding coins in the epoch (GR-17.3) and the chip's text.
+    variants: int,
+    chip: string,
 }
 
 // A row (GR-4).
@@ -78,6 +85,102 @@ export global GridBridge {
     // drawn, in px, set by the cells as they are drawn.
     in-out property <length> value-w: 0px;
     in-out property <length> tag-w: 0px;
+}
+
+// The hover card's state (GR-8.1): which cell's card shows. The pointer and the focus each name a
+// cell; the latest of the two events wins; Esc closes the card with focus kept; the pointer on the
+// card keeps it open. `reconcile` is a function of the stored facts only, so the order in which
+// the cell's and the card's change handlers run does not matter.
+export global GridCard {
+    in-out property <int> shown-key: -1;
+    in-out property <int> ptr-key: -1;
+    in-out property <int> foc-key: -1;
+    in-out property <int> esc-key: -1;
+    // Set by Esc, cleared by the next pointer or focus entering a cell (Q6).
+    in-out property <bool> dismissed: false;
+    // The latest event was the pointer's: its card shows, and its selected look eases (GR-15).
+    in-out property <bool> latest-ptr: false;
+    // The pointer is on the card.
+    in-out property <bool> card-over: false;
+    // The cell whose card was last shown (the card stays while the pointer moves onto it).
+    in-out property <int> last-key: -1;
+    // The shown card's cell and place, the pointer cell's and the focus cell's.
+    in-out property <GridCellItem> c;
+    in-out property <length> cx;
+    in-out property <length> cy;
+    in-out property <GridCellItem> p-c;
+    in-out property <length> p-x;
+    in-out property <length> p-y;
+    in-out property <GridCellItem> f-c;
+    in-out property <length> f-x;
+    in-out property <length> f-y;
+
+    public function reconcile() {
+        if (!root.dismissed && root.ptr-key >= 0 && (root.latest-ptr || root.foc-key < 0 || root.foc-key == root.esc-key)) {
+            root.shown-key = root.ptr-key;
+            root.last-key = root.ptr-key;
+            root.c = root.p-c;
+            root.cx = root.p-x;
+            root.cy = root.p-y;
+        } else if (!root.dismissed && root.card-over && root.last-key >= 0 && root.latest-ptr) {
+            // The pointer is on the card: it stays (its cell, place and lines are the last shown).
+            root.shown-key = root.last-key;
+        } else if (root.foc-key >= 0 && root.foc-key != root.esc-key) {
+            root.shown-key = root.foc-key;
+            root.last-key = root.foc-key;
+            root.c = root.f-c;
+            root.cx = root.f-x;
+            root.cy = root.f-y;
+        } else {
+            root.shown-key = -1;
+        }
+    }
+
+    public function pointer(c: GridCellItem, key: int, on: bool, x: length, y: length) {
+        if (on) {
+            root.ptr-key = key;
+            root.p-c = c;
+            root.p-x = x;
+            root.p-y = y;
+            root.latest-ptr = true;
+            root.dismissed = false;
+        } else if (root.ptr-key == key) {
+            root.ptr-key = -1;
+        }
+        root.reconcile();
+    }
+
+    public function focus(c: GridCellItem, key: int, on: bool, x: length, y: length) {
+        if (on) {
+            root.foc-key = key;
+            root.f-c = c;
+            root.f-x = x;
+            root.f-y = y;
+            root.latest-ptr = false;
+            root.dismissed = false;
+            root.esc-key = -1;
+        } else if (root.foc-key == key) {
+            root.foc-key = -1;
+            root.esc-key = -1;
+        }
+        root.reconcile();
+    }
+
+    public function over(on: bool) {
+        root.card-over = on;
+        root.reconcile();
+    }
+
+    // Esc: true when a card was open (the key is taken).
+    public function esc() -> bool {
+        if (root.shown-key < 0) {
+            return false;
+        }
+        root.esc-key = root.foc-key;
+        root.dismissed = true;
+        root.shown-key = -1;
+        return true;
+    }
 }
 
 // The tag pill's icon path (24 x 24).
@@ -126,16 +229,147 @@ component TagPill inherits Rectangle {
     }
 }
 
+// The count chip (GR-17.3): `radius-pill`, 1 px `control-edge`, `surface-100` fill, padding 1 px 5 px,
+// 3 px gap, the stack icon (`ice-200`, 12 px) then the count in 12 px Plex Mono `ink`. Decorative.
+component VariantChip inherits Rectangle {
+    in property <string> text;
+    height: 12px + 2px + 2px;
+    width: chip-row.preferred-width + 10px + 2px;
+    border-radius: 999px;
+    background: Theme.panel-deep;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    accessible-role: none;
+    chip-row := HorizontalLayout {
+        x: 6px;
+        padding-top: 1px;
+        padding-bottom: 1px;
+        spacing: 3px;
+        alignment: start;
+        Icon {
+            d: "M12 3 L21 8 L12 13 L3 8 Z M3 12 L12 17 L21 12 M3 16 L12 21 L21 16";
+            width: 12px;
+            height: 12px;
+            stroke-width: 2px;
+            stroke: Theme.ice-light;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-family: Theme.mono;
+            font-size: Theme.tag-min;
+            color: Theme.text;
+            accessible-role: none;
+        }
+    }
+}
+
+// A shelf under a marked cell (GR-17.3): 12 px tall, `surface-selected` fill, a 1.5 px `control-edge`
+// border on its left, right and bottom sides and none on top, its bottom corners 14 px, its top
+// corners square. Decorative.
+component VariantShelf inherits Rectangle {
+    height: 12px;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+    background: Theme.control-edge;
+    accessible-role: none;
+    Rectangle {
+        x: 1.5px;
+        width: parent.width - 3px;
+        height: parent.height - 1.5px;
+        border-bottom-left-radius: 12.5px;
+        border-bottom-right-radius: 12.5px;
+        background: Theme.panel-raised;
+        accessible-role: none;
+    }
+}
+
+// The hover card (GR-8.2): 320 px wide, `surface-300`, 1 px `control-edge` (line-strong), 14 px radius,
+// the board's shadow, padding 10 px 12 px, 15 px text, a 12 px point aimed at the cell's centre.
+// It is a tooltip, never focusable, and appears and goes at once (GR-15).
+component HoverCard inherits Rectangle {
+    // Where the cell's centre is, in the parent's coordinates, and the cell's top and bottom.
+    in property <length> centre;
+    in property <length> cell-top;
+    in property <length> cell-bottom;
+    in property <length> bound;
+    in property <bool> above;
+    in property <[string]> lines;
+    in property <string> spoken;
+    out property <length> point-x: root.centre - root.x;
+    width: 320px;
+    height: card-lines.preferred-height + 20px;
+    x: max(0px, min(root.centre - 160px, root.bound - 320px));
+    y: root.above ? root.cell-top - 12px - root.height : root.cell-bottom + 12px;
+    background: Theme.card;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    drop-shadow-blur: 32px;
+    drop-shadow-color: Theme.ground.transparentize(0.45);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 12px;
+    // Slint 1.18 has no `tooltip` role (GR-8.2 names it): the nearest is `text`, a read-only node.
+    accessible-role: text;
+    accessible-label: root.spoken;
+    // The pointer on the card (or its point) keeps it open.
+    TouchArea {
+        y: root.above ? 0px : -12px;
+        height: parent.height + 12px;
+        changed has-hover => { GridCard.over(self.has-hover); }
+    }
+    Path {
+        x: root.point-x - 6px;
+        y: root.above ? root.height - 1px : -11px;
+        width: 12px;
+        height: 12px;
+        viewbox-width: 12;
+        viewbox-height: 12;
+        commands: root.above ? "M0 0 L6 11 L12 0" : "M0 11 L6 0 L12 11";
+        fill: Theme.card;
+        stroke-width: 1px;
+        stroke: Theme.control-edge;
+        accessible-role: none;
+    }
+    card-lines := VerticalLayout {
+        x: 12px;
+        y: 10px;
+        width: parent.width - 24px;
+        spacing: 4px;
+        for l[i] in root.lines: Text {
+            text: l;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: i == 0 ? 700 : 400;
+            color: Theme.text;
+            accessible-role: none;
+        }
+    }
+}
+
 // One cell (GR-5.2): a button 124 px wide, the row's height tall.
 export component GridCell inherits Rectangle {
     in property <GridCellItem> c;
     out property <bool> focused: focus.has-focus;
+    property <int> key: root.c.k * 100000 + root.c.e;
+    // The cell whose hover card shows takes the selected look (GR-5.3, GR-8.1); by pointer it
+    // eases in over 180 ms (GR-15, M10's recipe: colour only, the glow's blur does not grow).
+    out property <bool> selected: GridCard.shown-key == root.key;
+    property <duration> ease: GridCard.latest-ptr ? 180ms : 0ms;
     width: 124px;
     height: root.c.h;
     border-radius: 14px;
-    background: touch.has-hover ? Theme.nav-active : Theme.card;
+    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.card;
     border-width: 1px;
-    border-color: Theme.control-edge;
+    border-color: root.selected ? Theme.ice : Theme.control-edge;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 0px;
+    animate background { duration: root.ease; easing: Motion.strong; }
+    animate border-color { duration: root.ease; easing: Motion.strong; }
+    animate drop-shadow-color { duration: root.ease; easing: Motion.strong; }
     accessible-role: button;
     accessible-label: root.c.name;
     accessible-description: root.c.desc;
@@ -146,7 +380,13 @@ export component GridCell inherits Rectangle {
         y: -12px;
         width: parent.width + 24px;
         height: parent.height + 24px;
+        changed has-focus => {
+            GridCard.focus(root.c, root.key, self.has-focus, root.absolute-position.x, root.absolute-position.y);
+        }
         key-pressed(e) => {
+            if (e.text == Key.Escape && GridCard.esc()) {
+                return accept;
+            }
             if (e.text == " " || e.text == Key.Return) {
                 ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge);
                 return accept;
@@ -159,6 +399,9 @@ export component GridCell inherits Rectangle {
         clicked => {
             focus.focus();
             ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge);
+        }
+        changed has-hover => {
+            GridCard.pointer(root.c, root.key, self.has-hover, root.absolute-position.x, root.absolute-position.y);
         }
         mouse-cursor: pointer;
     }
@@ -319,6 +562,12 @@ export component GridCell inherits Rectangle {
             }
         }
     }
+    // The variant count chip (GR-17.3): 5 px from the top and right edges, decorative.
+    if root.c.variants > 0: VariantChip {
+        x: root.width - self.width - 5px;
+        y: 5px;
+        text: root.c.chip;
+    }
     if focus.has-focus: FocusRing {
         x: -4px;
         y: -4px;
@@ -413,7 +662,8 @@ component GridRow inherits Rectangle {
         x: 240px;
         y: 0px;
         width: root.track-w;
-        height: root.height;
+        // 12 px taller than the row so the variant shelves under a tall cell are not clipped.
+        height: root.height + 12px;
         clip: true;
         // Leaders and rail marks are on the rail, under the cells.
         for c in root.r.cells: Rectangle {
@@ -454,6 +704,19 @@ component GridRow inherits Rectangle {
                 border-width: c.mark-kind == 4 ? 1.5px : 0px;
                 border-color: Theme.caption;
                 accessible-role: none;
+            }
+        }
+        // The variant shelves (GR-17.3): under every cell, no placement space; the upper one over the lower.
+        for c in root.r.cells: Rectangle {
+            if c.variants > 0: VariantShelf {
+                x: c.x + 14px;
+                y: 27px + c.h - 2px;
+                width: 96px;
+            }
+            if c.variants > 0: VariantShelf {
+                x: c.x + 7px;
+                y: 27px + c.h - 7px;
+                width: 110px;
             }
         }
         for c in root.r.cells: GridCell {
@@ -602,5 +865,18 @@ export component GridPanel inherits Rectangle {
                 accessible-role: none;
             }
         }
+    }
+    // The hover card, over everything (GR-8.2).
+    // Always present, shown by `visible`: the pointer reaching the card is seen even when the
+    // cell's leaving closes it first (the two change handlers run in either order).
+    HoverCard {
+        visible: GridCard.shown-key >= 0;
+        centre: GridCard.cx - root.absolute-position.x + 62px;
+        cell-top: GridCard.cy - root.absolute-position.y;
+        cell-bottom: GridCard.cy - root.absolute-position.y + GridCard.c.h;
+        bound: root.width;
+        above: GridCard.c.last;
+        lines: GridCard.c.hover;
+        spoken: GridCard.c.desc;
     }
 }
