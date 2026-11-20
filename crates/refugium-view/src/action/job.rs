@@ -52,8 +52,8 @@ impl ActionCall {
 /// How a Continue ended.
 #[derive(Debug)]
 pub(crate) enum Outcome {
-    /// The PSBT, built and decoded.
-    Built(Built),
+    /// The PSBT, built and decoded, mr's panel of the hand-out and the target wallet's name.
+    Built(Built, Shown, String),
     /// The kind of wallet (k, e), or the target, differs from what step 1 showed.
     Changed,
     /// The action is off now (d(k) refused, or a Move forward with no target).
@@ -149,7 +149,7 @@ fn calls(
         _ => return Ok(Outcome::Refused { shown }),
     };
     match sweep(job, &call.wallet, &call.from, &address, call.fee) {
-        Ok(b) => Ok(Outcome::Built(b)),
+        Ok(b) => Ok(Outcome::Built(b, shown, name)),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
     }

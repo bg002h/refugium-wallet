@@ -111,6 +111,8 @@ pub struct ActionView {
     pub result: Vec<String>,
     /// mr's panel of a refused or disagreeing hand-out.
     pub shown: Option<crate::mr_panel::Shown>,
+    /// Step 2, "Save for signing", while a PSBT is held.
+    pub step2: Option<Step2View>,
 }
 
 /// T-AC-33.
@@ -165,8 +167,55 @@ pub struct ActionModel {
     result: Vec<String>,
     /// mr's panel of a refused or disagreeing hand-out.
     shown: Option<crate::mr_panel::Shown>,
-    /// The PSBT the latest Continue built, for step 2.
-    pub(crate) built: Option<crate::send::build::Built>,
+    /// Step 2: the PSBT the latest Continue built.
+    step2: Option<Step2>,
+}
+
+/// What step 2 holds.
+#[derive(Debug)]
+struct Step2 {
+    built: crate::send::build::Built,
+    /// mr's panel of the hand-out.
+    panel: crate::mr_panel::Shown,
+    /// `<W>`: the target wallet's name.
+    name: String,
+    /// The source wallet's label parts that end ` any time`.
+    any_time: Vec<String>,
+    saved: Option<std::path::PathBuf>,
+}
+
+/// Where Esc and the back button go from step 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Back {
+    /// Before a save: step 1, its fields and acknowledgement kept, the PSBT dropped.
+    Step1,
+    /// After a save: wallet (k, e).
+    Wallet,
+}
+
+/// T-AC-31's lead; the epoch title follows.
+pub const BACK_AFTER_SAVE: &str = "Back to ";
+/// T-AC-32.
+pub const BACK_TO_STEP1: &str = "Back to What changes";
+/// T-AC-30: the mark on the one output; the target wallet's name goes in the brackets.
+pub fn output_mark(name: &str) -> String {
+    format!("({name})")
+}
+
+/// Step 2, "Save for signing".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step2View {
+    /// The Review's lines: the output marked T-AC-30, the fee, the inputs, the fee warning when
+    /// it applies, then "Not signed".
+    pub lines: Vec<String>,
+    /// mr's panel of the hand-out.
+    pub panel: crate::mr_panel::Shown,
+    /// "Save unsigned PSBT…".
+    pub save_label: &'static str,
+    /// After a save: "Saved to <path>." and T-SD-07.
+    pub saved: Vec<String>,
+    /// T-AC-32 before a save, T-AC-31 after.
+    pub back: String,
 }
 
 impl Default for ActionModel {
@@ -181,7 +230,7 @@ impl Default for ActionModel {
             left: false,
             result: Vec::new(),
             shown: None,
-            built: None,
+            step2: None,
         }
     }
 }
@@ -318,11 +367,26 @@ impl ActionModel {
         if let Some((d, o, tip)) = values {
             balance.replace_epochs(restore, node, at.0, d, o, tip);
         }
-        self.built = None;
+        self.step2 = None;
         match (outcome, reply) {
             (_, Some(Reply::NotReachable { .. })) => self.left = true,
             (_, Some(r)) => self.result = r.text().into_iter().collect(),
-            (job::Outcome::Built(b), None) => self.built = Some(b),
+            (job::Outcome::Built(built, panel, name), None) => {
+                let any_time = restore
+                    .kept(node)
+                    .and_then(|kept| {
+                        wallet_descriptor(&kept.descriptors, at.0, at.1)
+                            .map(|d| crate::send::any_time_parts(&d.label))
+                    })
+                    .unwrap_or_default();
+                self.step2 = Some(Step2 {
+                    built,
+                    panel,
+                    name,
+                    any_time,
+                    saved: None,
+                });
+            }
             (job::Outcome::Changed, None) => {
                 self.changed = true;
                 self.sentence.clear();
@@ -367,6 +431,92 @@ impl ActionModel {
     /// new read (SP-11, ruling R3).
     pub fn left(&self) -> bool {
         self.left
+    }
+
+    /// Whether step 2 shows (a PSBT is held).
+    pub fn at_step2(&self) -> bool {
+        self.step2.is_some()
+    }
+
+    /// The PSBT held, while step 2 shows.
+    pub fn psbt(&self) -> Option<&[u8]> {
+        self.step2.as_ref().map(|s| s.built.psbt.as_slice())
+    }
+
+    /// The save dialog's starting path: `unsigned.psbt` in `home` (PMD-4).
+    pub fn save_dialog_path(&self, home: &std::path::Path) -> std::path::PathBuf {
+        home.join(crate::send::SAVE_DEFAULT_NAME)
+    }
+
+    /// "Save" in the save dialog (and, with `replace`, the replace question's "Replace"): the
+    /// PSBT's bytes, the BIP 174 binary form.
+    pub fn save(&mut self, path: &std::path::Path, replace: bool) -> crate::create::SaveResult {
+        use crate::create::SaveResult;
+        let Some(s) = self.step2.as_mut() else {
+            return SaveResult::NothingToSave;
+        };
+        if !replace && path.exists() {
+            return SaveResult::AskReplace;
+        }
+        match std::fs::write(path, &s.built.psbt) {
+            Ok(()) => {
+                s.saved = Some(path.to_path_buf());
+                SaveResult::Saved
+            }
+            Err(e) => SaveResult::Failed(crate::create::save_failed(
+                &path.display().to_string(),
+                &e.to_string(),
+            )),
+        }
+    }
+
+    /// Esc, or the back button, at step 2: the PSBT is dropped either way. Before a save step 1
+    /// shows again with its fields and acknowledgement kept; after a save the caller opens wallet
+    /// (k, e).
+    pub fn back(&mut self) -> Back {
+        let saved = self.step2.as_ref().is_some_and(|s| s.saved.is_some());
+        self.step2 = None;
+        self.result.clear();
+        self.shown = None;
+        if saved { Back::Wallet } else { Back::Step1 }
+    }
+
+    fn step2_view(&self, s: &Step2) -> Step2View {
+        let paid: u64 = s.built.outputs.iter().map(|o| o.sats).sum();
+        let fee_warning = (u128::from(s.built.fee) * 10 > u128::from(paid))
+            .then_some(crate::send::FEE_WARNING_TEXT);
+        let mut lines: Vec<String> = s
+            .built
+            .outputs
+            .iter()
+            .map(|o| format!("{}: {} {}", o.address, sbtc(o.sats), output_mark(&s.name)))
+            .collect();
+        lines.push(crate::send::fee_line(s.built.fee));
+        lines.push(crate::send::inputs_line(s.built.inputs, s.built.inputs_sum));
+        if let Some(w) = fee_warning {
+            lines.push(w.to_owned());
+        }
+        lines.push(crate::send::not_signed(&s.any_time));
+        let (saved, back) = match &s.saved {
+            Some(p) => (
+                vec![
+                    crate::send::saved_to(&p.display().to_string()),
+                    crate::send::SAME_COINS_TEXT.to_owned(),
+                ],
+                format!(
+                    "{BACK_AFTER_SAVE}{}",
+                    crate::dashboard::format::epoch_title(self.wallet.1)
+                ),
+            ),
+            None => (Vec::new(), BACK_TO_STEP1.to_owned()),
+        };
+        Step2View {
+            lines,
+            panel: s.panel.clone(),
+            save_label: crate::send::SAVE_LABEL,
+            saved,
+            back,
+        }
     }
 
     fn fee_value(&self) -> Option<u64> {
@@ -478,6 +628,7 @@ impl ActionModel {
             changed: self.changed.then_some(CHANGED_TEXT),
             result: self.result.clone(),
             shown: self.shown.clone(),
+            step2: self.step2.as_ref().map(|s| self.step2_view(s)),
         })
     }
 

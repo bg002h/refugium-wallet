@@ -616,6 +616,8 @@ struct FakeEpochs {
     /// What `api::address` answers: `Ok(address)` or `Err(failure message)`; `None` is the old
     /// "no address in this fake".
     address: Option<Result<String, String>>,
+    /// Warnings `api::address` prints (mr's panel of the hand-out).
+    warnings: Vec<String>,
 }
 
 impl FakeEpochs {
@@ -627,6 +629,7 @@ impl FakeEpochs {
             sent: Arc::default(),
             slots: Arc::default(),
             address: None,
+            warnings: Vec::new(),
         }
     }
     fn sent(&self) -> Vec<SentRequest> {
@@ -657,10 +660,12 @@ impl AddressApi for FakeEpochs {
             Some(Err(m)) => Err(mr_codec::api::Failure::fail(m)),
             None => Err(mr_codec::api::Failure::fail("no address in this fake")),
         };
-        MrOutcome {
+        let mut out = MrOutcome {
             report: Default::default(),
             result,
-        }
+        };
+        out.report.warnings.extend(self.warnings.iter().cloned());
+        out
     }
     fn first_receivable_epoch(
         &self,
@@ -3952,4 +3957,127 @@ fn scpp_continue_kind_changed_replaces_held() {
         f.view().changed.is_none(),
         "no T-AC-33 on the second Continue"
     );
+}
+
+// ---- E3: step 2, "Save for signing" --------------------------------------------------------
+
+const T_AC_31_LEAD: &str = "Back to ";
+const T_AC_32: &str = "Back to What changes";
+const M_WARNING: &str = "the deadline is near";
+
+/// A refresh of wallet (0, 0) (open: the sentence typed), Continue run with a hand-out that
+/// prints [`M_WARNING`]; step 2 holds the PSBT.
+fn step2_fixture() -> (ActFx, FakeEpochs) {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let mut fake = e2_fake(&ask);
+    fake.warnings = vec![M_WARNING.to_owned()];
+    let outs = [send_support::out(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &["wsh(k0e0)#aaaaaaaa"],
+    )];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.edit_sentence(T_AC_22);
+    f.script_continue(Some((&outs, &["0.00150000"], "0.00149859")));
+    f.go(&fake).unwrap();
+    (f, fake)
+}
+
+/// SP-11 step 2: the Review shows the output, the fee, the inputs and "Not signed"; the one
+/// output carries T-AC-30 (the target wallet's name), not the change mark; mr's panel holds the
+/// lines the hand-out printed.
+#[test]
+fn scpp_action_step2_review() {
+    let (f, _) = step2_fixture();
+    let v = f.view();
+    let s = v.step2.expect("step 2");
+    assert_eq!(
+        s.lines[0],
+        format!("{TARGET}: 0.00149859 sBTC (Owner and heir or emergency key, Origin)")
+    );
+    assert!(!s.lines[0].contains("change"), "not the change mark");
+    assert_eq!(s.lines[1], "Fee: 0.00000141 sBTC");
+    assert_eq!(s.lines[2], "Inputs: 1, 0.00150000 sBTC");
+    assert!(
+        s.lines.last().unwrap().starts_with("Not signed."),
+        "{:?}",
+        s.lines
+    );
+    assert!(
+        s.panel
+            .panel()
+            .lines()
+            .iter()
+            .any(|l| l.text.contains(M_WARNING)),
+        "mr's lines"
+    );
+    assert_eq!(s.save_label, "Save unsigned PSBT…");
+    assert!(s.saved.is_empty());
+    assert_eq!(s.back, T_AC_32);
+}
+
+/// SP-11 step 2: after a save, "Saved to <path>.", T-SD-07 and T-AC-31; before a save T-AC-32
+/// and Esc return to step 1 with the fields and acknowledgement kept and the PSBT dropped; after
+/// a save the way back opens wallet (k, e).
+#[test]
+fn scpp_action_save_lines() {
+    use refugium_view::action::Back;
+    use refugium_view::create::SaveResult;
+    let home = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("refugium-view-e3-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    // Before a save: back drops the PSBT, keeps the rest.
+    let (mut f, _) = step2_fixture();
+    assert!(f.a.at_step2() && f.a.psbt().is_some());
+    assert_eq!(f.a.back(), Back::Step1);
+    assert!(
+        !f.a.at_step2() && f.a.psbt().is_none(),
+        "the PSBT is dropped"
+    );
+    let v = f.view();
+    assert!(v.step2.is_none());
+    assert_eq!(v.fee.text, "1.5", "the fee is kept");
+    assert_eq!(
+        v.block.unwrap().sentence.unwrap().text,
+        T_AC_22,
+        "the acknowledgement is kept"
+    );
+    assert_eq!(
+        f.a.save(&home.join("none.psbt"), false),
+        SaveResult::NothingToSave
+    );
+    // After a save.
+    let (mut f, _) = step2_fixture();
+    let path = f.a.save_dialog_path(&home);
+    assert_eq!(path, home.join("unsigned.psbt"));
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(f.a.save(&path, false), SaveResult::Saved);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        f.a.psbt().unwrap(),
+        "the PSBT's bytes"
+    );
+    let s = f.view().step2.unwrap();
+    assert_eq!(s.saved[0], format!("Saved to {}.", path.display()));
+    assert_eq!(
+        s.saved[1],
+        "A PSBT you build before this one confirms spends the same coins: only one of them can confirm."
+    );
+    assert_eq!(s.back, format!("{T_AC_31_LEAD}Origin"), "T-AC-31");
+    assert_eq!(f.a.save(&path, false), SaveResult::AskReplace);
+    assert_eq!(f.a.back(), Back::Wallet);
+    assert!(!f.a.at_step2());
 }
