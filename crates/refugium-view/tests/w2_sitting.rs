@@ -3187,6 +3187,18 @@ fn w2_hot_request() {
 }
 
 #[test]
+fn w2_hot_parent_passphrase_yes() {
+    // I2's `hot-parent-passphrase yes` reaches `create` as `yes`, not a fixed `no`.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let mut h = hot_block('B', 12, 3, "L");
+    h.parent_passphrase = true;
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(h));
+    let s = mint_once(&mut ex);
+    assert_eq!(s.hot_parent_passphrase.as_deref(), Some("yes"));
+}
+
+#[test]
 fn w2_hot_brought_request() {
     let mut ex = example_at(EXPORT_T);
     let bob = seed(ex.b, SeedKind::Cosigner);
@@ -3198,6 +3210,16 @@ fn w2_hot_brought_request() {
     let s = mint_once(&mut ex);
     assert_eq!(s.hot_child.as_deref(), Some("K:24"));
     assert_eq!(s.hot_record, ["K/24/0=E"]);
+    let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
+    let fp_k = hb
+        .keys
+        .iter()
+        .find(|k| k.letter == 'K')
+        .unwrap()
+        .fingerprint
+        .clone();
+    assert_ne!(hb.keys[0].fingerprint, fp_k, "K is not the first key");
+    assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_k.as_str()));
     assert_eq!(s.first_hot_child, ["K"]);
     assert!(
         s.role.iter().any(|r| r == "cosigner1=cosigner:K,hot"),
@@ -3431,6 +3453,35 @@ fn w2_closing_files() {
                 .replace("<plan-id, plan-sha256 or network>", "plan-id")
         )
     );
+    // Another plan-sha256, then another network, each with the right plan-id: W2-C-04 names it,
+    // no result is kept.
+    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
+    let plan_id = plan::parse(&plan_bytes).unwrap().plan_id;
+    for (what, network, sha) in [
+        ("plan-sha256", "signet", sha_hex(b"another plan")),
+        ("network", "main", sha_hex(&plan_bytes)),
+    ] {
+        let c = closing::ClosingOut {
+            network: network.to_owned(),
+            plan_id: plan_id.clone(),
+            plan_sha256: sha,
+            closing_in_sha256: sha_hex(&std::fs::read(closing_in_path(&ex)).unwrap()),
+            pass: true,
+        };
+        std::fs::write(closing_out_path(&ex), closing::write_i9(&c)).unwrap();
+        assert_eq!(
+            ex.m.read_closing_result(),
+            ClosingRead::Refused(
+                C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
+                    .replace("<plan-id, plan-sha256 or network>", what)
+            )
+        );
+        assert_eq!(
+            draft_json(&ex.m)["sitting"]["hot"]["closing"],
+            Value::Null,
+            "{what}: no result is kept"
+        );
+    }
     std::fs::remove_file(closing_out_path(&ex)).unwrap();
     let ClosingRead::Refused(t) = ex.m.read_closing_result() else {
         panic!("a missing file is refused")
@@ -3631,6 +3682,54 @@ fn w2_spend_or_watch() {
 }
 
 #[test]
+fn w2_closing_record_seat() {
+    // §W2-12: a seat no key of the hand-back fills (Bob's seed is a record typed in mr-gui)
+    // gets one `record @<j>=<record>` line, in I8.
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    let bob_record = format!(
+        "@1={}",
+        HANDBACK_FIXTURE
+            .lines()
+            .find_map(|l| l.strip_prefix("record @1="))
+            .unwrap()
+    );
+    assert!(!ex.m.edit_key(1, &bob_record));
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "D")));
+    mint_card(&mut ex, k16_line(false, false));
+    let i8 = closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap();
+    assert_eq!(i8.records, [bob_record]);
+}
+
+#[test]
+fn w2_closing_reset_on_remint() {
+    // A second card is not the checked one: W2-C-05, the watch choice and the account go.
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.exchange_complete());
+    mint_card(&mut ex, k16_with_addresses());
+    assert_eq!(lines_of(&ex)[0], C_01, "W2-C-01 again");
+    assert_eq!(ex.m.spend_or_watch(), None);
+    assert!(!ex.m.exchange_complete());
+    let v = draft_json(&ex.m);
+    assert_eq!(
+        (
+            &v["sitting"]["hot"]["closing"],
+            &v["sitting"]["hot"]["use"],
+            &v["sitting"]["hot"]["account"]
+        ),
+        (&Value::Null, &Value::Null, &Value::Null)
+    );
+}
+
+#[test]
 fn w2p_exchange_complete() {
     // Text (5) of D1's ruling: the exchange is complete at W2-C-05 with an account kept;
     // "Make the card without a phone wallet" completes it at Minted; W2-C-06, no result,
@@ -3642,6 +3741,15 @@ fn w2p_exchange_complete() {
     write_i9(&ex, false, None);
     assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
     assert!(!ex.m.exchange_complete(), "W2-C-06");
+    assert_eq!(
+        ex.m.spend_or_watch(),
+        None,
+        "no spend or watch after W2-C-06"
+    );
+    assert!(
+        !ex.m.choose_watch(true),
+        "Watch only cannot be chosen after W2-C-06"
+    );
     // A hand-back with no `hot` block: incomplete until the action is taken.
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
