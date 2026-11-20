@@ -2361,9 +2361,9 @@ fn continue_after_synced_connect() {
     let (sc, app) = watching_then(lost_on_balance);
     press(&app, "Connect to your node");
     connect_synced(&app, &sc, "Retry", nothing);
-    focus_on(&app, "Continue to Balance", "Balance");
+    focus_on(&app, "Continue to Dashboard", "Balance");
     let before = sc.calls().len();
-    press(&app, "Continue to Balance");
+    press(&app, "Continue to Dashboard");
     assert_eq!(route(&app), Route::Dashboard);
     pump_for(Duration::from_millis(200));
     assert_eq!(sc.calls().len(), before, "Balance: no Core call");
@@ -3073,6 +3073,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
         },
         Route::Dashboard => {
             let b = app.global::<BalanceBridge>();
+            some("dashboard-total", b.get_total_line(), &mut out);
             some("offer-note", b.get_offer_note(), &mut out);
             if b.get_has_sums() {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));

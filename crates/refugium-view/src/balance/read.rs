@@ -4,8 +4,8 @@
 //! `minconf` 0 and `getbalances`, each through "Replies after Connect"
 //! ([`JobRun`]). It runs on a worker thread; the model takes the result
 //! back ([`super::BalanceModel::finish_read`]). No timer, no clock of its
-//! own (ruling S1): it runs only when the holder opens Balance or presses
-//! Refresh.
+//! own (ruling S1): it runs only when the holder opens the dashboard or presses
+//! Recheck balance.
 
 use std::collections::{BTreeSet, HashMap};
 

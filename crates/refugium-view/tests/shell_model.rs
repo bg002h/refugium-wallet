@@ -323,7 +323,7 @@ fn continue_place_labels() {
                 "Continue to Open a Refugium from its plates",
             ),
         ),
-        (Route::Dashboard, (Route::Dashboard, "Continue to Balance")),
+        (Route::Dashboard, (Route::Dashboard, "Continue to Dashboard")),
         (
             Route::RoundReceive,
             (Route::RoundReceive, "Continue to Receive"),

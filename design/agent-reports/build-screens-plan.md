@@ -5,24 +5,24 @@
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
-STOPPED in A1 on a test not on the "Tests that change" list.
-Done: RED 74033f2 (3 model rows + rewrites fail as stated, /scratch/cache/screens-logs/a1-red.log). WIP commit
-(not GREEN) holds the model GREEN (refugium-view + refugium-node: 885 passed, 1 skipped,
-/scratch/cache/screens-logs/a1-green-model.log) and the mr-gui wiring (Route::Dashboard, "Open your Refugium",
-total line T-DB-02/03, T-EN-02 button, own-read dim). mr-gui run of six test files
-(/scratch/cache/screens-logs/a1-green-gui.log): 104 passed, 2 failed; `walk1_n2_not_reachable_text_once_on_the_page`
-(on the list) rewritten and now passes (a1-n2.log); `round_screens_selectable_blocks` (NOT on A1's list) fails:
-the new dashboard total line is a SelectableText ("Total in this Refugium: ...") that the test's block inventory
-does not list.
-QUESTION for the coordinator: (a) add the total line (id `dashboard-total`) to that test's inventory and to A1's
-"Tests that change" list, or (b) make the total line a plain Text. I chose neither.
-Not built: the five A1 gui rows in crates/mr-gui/tests/screens_plan_behaviour.rs (scp_step6_opens_dashboard,
-scpp_dashboard_header, scpp_recheck_dims_and_disabled, scpp_open_saved_work_lands_on_dashboard,
-scpp_dashboard_no_sums_panel_screen; need the balance_behaviour.rs harness) and the dashboard header layout (title
-left, stacked buttons right; no "Receive" disabled-with-reason yet); `CONTINUE_BALANCE` ("Continue to Balance")
-and restore/texts.rs:104 ("Continue opens Balance once ...") left unchanged (no spec text decides them: another
-question). A1 step gate, install at M1, A2-A4, phase 0, B-E, G: untouched. No PR opened (phase A full gate not run).
-Minors touched: none.
+STOPPED in A1 (resume 1) on an undecided product point (QUESTION 1 below). Resume 0's STOP is ruled and folded.
+Done in resume 1 (uncommitted until the WIP commit below; see `git log`): rulings 1-3 applied: spec E3 appended
+(spec gate PASS); plan A1 CHANGE line now 4 tests with `round_screens_selectable_blocks` and its reason line;
+`dashboard-total` added to that test's inventory; `CONTINUE_BALANCE` renamed `CONTINUE_DASHBOARD`, reads
+"Continue to Dashboard" (texts.rs, app.rs, shell_model.rs, round_screens.rs); step 6's waiting line and its test
+constant read "Open your Refugium works once Bitcoin Core is watching this Refugium."; stale comments fixed; dead
+`BALANCE_TITLE` ("Balance") removed; the remaining "Balance" strings are test case names, diag lines and
+test-hook stderr, none holder-visible. Dashboard header layout done in balance.slint (title left; right: total
+line, read line only with amounts, Recheck balance with the primary look; the Receive button demoted from primary).
+Not done: the five gui rows (file crates/mr-gui/tests/screens_plan_behaviour.rs does not exist yet), A1 step gate,
+A2-A4, M1 install, phase A full gate, PR, phase 0 onward.
+QUESTION 1 (STOP): row scpp_open_saved_work_lands_on_dashboard. SP-4 item 2 says opening "a Restore item" from Open
+saved work lands on the dashboard (no kept results: check-again panel + T-EN-02 -> Restore step 5 "with the item's
+inputs"). Built code (crates/mr-gui/src/save_load.rs `show_opened_item`) navigates to Route::Restore for BOTH Shape::Restore
+(a Restore draft, opened where it was saved) and Shape::SetupRestore (the Mint question's "Open in Restore", SL-10).
+Tests asserting Route::Restore there, none on the plan's list: save_load_behaviour.rs:1387, 1458, 1748, 2204 (step 3).
+Undecided: which shapes land on the dashboard (draft, finished setup, both), what happens to a draft's step and typed
+inputs, and which of those four tests change. I changed nothing in save_load.rs.
 
 ## Log
 
@@ -30,5 +30,7 @@ Minors touched: none.
   reply_r14_tip_check, run_e34_r14_tip_check, balance_* (4) FAIL on old text.
 - A1 WIP: see Resume at.
 
-Model: Claude Sonnet 5.5 (claude-sonnet-5-5).
-Counts: 0 Critical, 0 Important, 2 questions (selectable-blocks test; two stale "Continue ... Balance" texts), A1 partial of 18 steps.
+- Resume 1: rulings 1-3 applied (see Resume at); a1-sel.log: round_screens_selectable_blocks and round_entry_points pass (2 run, 2 passed) with the new header layout. STOP on QUESTION 1.
+
+Model: Claude Sonnet 5.5 (claude-sonnet-5-5), id claude-sonnet-5-5.
+Counts: 0 Critical, 0 Important, 1 question (saved Restore item shapes), A1 partial of 18 steps.

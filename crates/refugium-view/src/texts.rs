@@ -113,7 +113,7 @@ pub const CONTINUE_CREATE: &str = "Continue to Create a Refugium";
 /// The place Restore (UI §12.1).
 pub const CONTINUE_RESTORE: &str = "Continue to Open a Refugium from its plates";
 /// The place Balance.
-pub const CONTINUE_BALANCE: &str = "Continue to Balance";
+pub const CONTINUE_DASHBOARD: &str = "Continue to Dashboard";
 /// The place Receive.
 pub const CONTINUE_RECEIVE: &str = "Continue to Receive";
 /// The place Send.

@@ -2,9 +2,7 @@
 
 use super::ClockTime;
 
-/// The screens' titles.
-pub const BALANCE_TITLE: &str = "Balance";
-/// Receive: the button on the Balance screen and its screen's title.
+/// Receive: the button on the dashboard and its screen's title.
 pub const RECEIVE_LABEL: &str = "Receive";
 /// Address ready's button.
 pub const COPY_LABEL: &str = "Copy";

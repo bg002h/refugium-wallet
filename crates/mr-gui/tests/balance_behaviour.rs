@@ -234,7 +234,7 @@ fn receive_copy_clipboard_rule() {
     press(&app, "Watch this Refugium");
     pump_until(&app, "Watching", |a| idle(a) && has_label(a, "Watching"));
 
-    // Step 6's Continue opens Balance, which reads; its Receive opens
+    // Step 6's Open your Refugium opens the dashboard, which reads; its Receive opens
     // Receive, which reads: Address ready.
     press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {

@@ -137,6 +137,8 @@ component TextLines inherits VerticalLayout {
 component RefreshRow inherits VerticalLayout {
     in property <bool> enabled;
     in property <string> reason;
+    // The dashboard's one bright-bordered button (SP-6).
+    in property <bool> primary: false;
     // False when the reason is the screen's text in place of its amounts
     // or address, shown just under Refresh: §12.2's "disabled with the text
     // above" is that one text, so it is not shown twice (walk1 N-2). The
@@ -148,6 +150,7 @@ component RefreshRow inherits VerticalLayout {
         alignment: start;
         WizButton {
             label: BalanceBridge.refresh-label;
+            primary: root.primary;
             enabled: root.enabled;
             reason: root.reason;
             clicked => { root.pressed(); }
@@ -202,20 +205,36 @@ export component BalanceScreen inherits RoundPage {
         padding: 32px;
         spacing: 18px;
         alignment: start;
-        PageTitle { text: BalanceBridge.balance-title; }
-        dashboard-total := SelectableText {
-            text: BalanceBridge.total-line;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            color: Theme.text;
+        // SP-6 header: the title at the left; at the right the total line,
+        // the read line (only with amounts) and the Recheck balance button.
+        HorizontalLayout {
+            spacing: 24px;
+            PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
+            VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                dashboard-total := SelectableText {
+                    text: BalanceBridge.total-line;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                }
+                if BalanceBridge.has-sums: balance-read-line := SelectableText {
+                    text: BalanceBridge.read-line;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                }
+                RefreshRow {
+                    primary: true;
+                    enabled: BalanceBridge.refresh-enabled;
+                    reason: BalanceBridge.refresh-reason;
+                    show-reason: BalanceBridge.refresh-reason-shown;
+                    pressed => { BalanceBridge.refresh(); }
+                }
+            }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
-        RefreshRow {
-            enabled: BalanceBridge.refresh-enabled;
-            reason: BalanceBridge.refresh-reason;
-            show-reason: BalanceBridge.refresh-reason-shown;
-            pressed => { BalanceBridge.refresh(); }
-        }
         if !BalanceBridge.has-sums: TextLines {
             lines: BalanceBridge.lines;
             amber: BalanceBridge.amber;
@@ -272,19 +291,12 @@ export component BalanceScreen inherits RoundPage {
                 font-size: Theme.body-size;
                 color: Theme.text;
             }
-            balance-read-line := SelectableText {
-                text: BalanceBridge.read-line;
-                font-family: Theme.body;
-                font-size: Theme.body-min;
-                color: Theme.text-muted;
-            }
         }
         HorizontalLayout {
             alignment: start;
             spacing: 12px;
             IceButton {
                 label: BalanceBridge.receive-label;
-                primary: true;
                 clicked => {
                     BalanceBridge.receive-opened();
                     ShellBridge.navigate(Route.round-receive);

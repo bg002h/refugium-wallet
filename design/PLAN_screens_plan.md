@@ -173,10 +173,12 @@ SP-19 changes in A1 (rewritten in the RED commit): the `balance_support/mod.rs` 
 Receive rows; the "Show the next address" row in C2, "Build PSBT" in D2, "Continue" in E2), `round_screens.rs` 6060, 6110,
 6131 (find and press "Recheck balance").
 
+Also changes in A1: `round_screens_selectable_blocks` (mr-gui round_screens), reason "D24-E30: the dashboard total line is a selectable value block" (its inventory gains `dashboard-total`).
+
 CHANGE A1 refugium-view balance 2 balance_shown_only_when balance_node_not_reachable
 CHANGE A1 refugium-node replies 1 reply_r14_tip_check
 CHANGE A1 refugium-view restore_run 1 run_e34_r14_tip_check
-CHANGE A1 mr-gui round_screens 3 round_entry_points round_no_call_on_mock_time walk1_n2_not_reachable_text_once_on_the_page
+CHANGE A1 mr-gui round_screens 4 round_entry_points round_no_call_on_mock_time walk1_n2_not_reachable_text_once_on_the_page round_screens_selectable_blocks
 CHANGE A1 mr-gui restore_behaviour 2 restore_rail_six_steps rescan_ruling_offer_on_step6
 CHANGE A1 mr-gui balance_behaviour 1 receive_copy_clipboard_rule
 CHANGE A1 mr-gui send_behaviour 2 send_screen_builds_and_saves send_replace_writes_only_the_file_asked

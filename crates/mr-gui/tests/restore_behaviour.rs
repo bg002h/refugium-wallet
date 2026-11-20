@@ -646,7 +646,7 @@ fn rescan_ruling_offer_on_step6() {
     assert!(!has_label(&app, OFFER), "no offer once the rescan ended");
     assert!(by_role(&app, AccessibleRole::Button, "Rescan the chain").is_none());
 
-    // Declined: Continue opens Balance, which reads and shows the note.
+    // Declined: Open your Refugium opens the dashboard, which reads and shows the note.
     let sc = script();
     script_all_present(&sc);
     let tip = json!({
@@ -968,7 +968,7 @@ fn restore_every_step_last_control_reachable() {
 // the watch wallet holds ----------------------------------------------------------
 
 const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
-const CONTINUE_WAITS: &str = "Continue opens Balance once Bitcoin Core is watching this Refugium.";
+const CONTINUE_WAITS: &str = "Open your Refugium works once Bitcoin Core is watching this Refugium.";
 const HOLDS_NONE: &str = "This Refugium's watch wallet in Bitcoin Core holds no transactions.";
 
 #[test]
