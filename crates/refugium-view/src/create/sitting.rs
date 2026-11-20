@@ -1355,6 +1355,7 @@ impl CreateModel {
             plan_id: plan_id.to_owned(),
             roots,
             keys,
+            records: Vec::new(),
             hot: None,
             key_a_line: None,
         })
