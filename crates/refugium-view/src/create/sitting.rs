@@ -1606,6 +1606,24 @@ impl CreateModel {
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
             .collect()
     }
+
+    /// W2-V-07 for a Receive read of `card` (its strings) when `card` is the card this window
+    /// shows Minted (W2-10 "Receive", architect D1 text (4)): [`Self::receive_plate_warnings`];
+    /// empty for any other card or while no card is Minted.
+    pub fn receive_warnings_for(&self, card: &[String]) -> Vec<String> {
+        let lines = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .map(|l| l.trim().to_owned())
+                .filter(|l| !l.is_empty())
+                .collect()
+        };
+        match self.minted() {
+            Some(m) if !m.strings.is_empty() && lines(&m.strings) == lines(card) => {
+                self.receive_plate_warnings()
+            }
+            _ => Vec::new(),
+        }
+    }
 }
 
 #[cfg(test)]
