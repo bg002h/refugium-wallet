@@ -306,7 +306,7 @@ fn to_receive(app: &AppWindow, a0: &str) {
     });
     press(app, "Watch this Refugium");
     pump_until(app, "Watching", |a| idle(a) && has_label(a, "Watching"));
-    press(app, "Continue");
+    press(app, "Open your Refugium");
     pump_until(app, "Balance's read", |a| {
         idle(a) && has_label(a, "Confirmed")
     });

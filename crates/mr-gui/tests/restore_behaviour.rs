@@ -353,7 +353,7 @@ fn restore_rail_six_steps() {
     settle(&app);
     assert!(!has_label(&app, WALLET_FILE));
     assert!(has_label(&app, "Watching"), "the state Watching");
-    let c = by_role(&app, AccessibleRole::Button, "Continue").unwrap();
+    let c = by_role(&app, AccessibleRole::Button, "Open your Refugium").unwrap();
     assert!(
         c.accessible_enabled().unwrap_or(false),
         "Continue enabled at Watching"
@@ -630,7 +630,7 @@ fn rescan_ruling_offer_on_step6() {
     let app = offered_window(&sc);
     let r = by_role(&app, AccessibleRole::Button, "Rescan the chain").expect("the offer's button");
     assert!(r.accessible_enabled().unwrap_or(false), "enabled");
-    let c = by_role(&app, AccessibleRole::Button, "Continue").unwrap();
+    let c = by_role(&app, AccessibleRole::Button, "Open your Refugium").unwrap();
     assert!(c.accessible_enabled().unwrap_or(false), "Continue enabled");
     script_all_present(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
@@ -661,9 +661,9 @@ fn rescan_ruling_offer_on_step6() {
         "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
     );
     let app = offered_window(&sc);
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     settle(&app);
-    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(route(&app), Route::Dashboard);
     assert!(has_label(&app, NOTE), "the offer note on Balance");
     assert!(has_label(&app, "Confirmed"), "Balance shows amounts");
     assert_eq!(rescan_calls(&sc), 0, "declined: nothing rescans");

@@ -443,7 +443,7 @@ export component AppWindow inherits Window {
             }
         }
         // Balance and the round's Receive (D23-6), with the same status bar.
-        if ShellBridge.route == Route.balance: balance-keys := PageKeys {
+        if ShellBridge.route == Route.dashboard: balance-keys := PageKeys {
             paged(k) => { balance-screen.page(k); }
             VerticalLayout {
                 StartFlowHeader { back => { root.switch-profile(); } }
@@ -490,7 +490,7 @@ export component AppWindow inherits Window {
         }
         if ShellBridge.route != Route.start && ShellBridge.route != Route.node
             && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
-            && ShellBridge.route != Route.balance && ShellBridge.route != Route.round-receive
+            && ShellBridge.route != Route.dashboard && ShellBridge.route != Route.round-receive
             && ShellBridge.route != Route.round-send
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }

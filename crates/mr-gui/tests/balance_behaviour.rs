@@ -236,7 +236,7 @@ fn receive_copy_clipboard_rule() {
 
     // Step 6's Continue opens Balance, which reads; its Receive opens
     // Receive, which reads: Address ready.
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && has_label(a, "Confirmed")
     });

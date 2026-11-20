@@ -487,8 +487,8 @@ fn watching(app: &AppWindow) {
 
 /// Balance from step 6's Continue, its read ended.
 fn balance(app: &AppWindow) {
-    press(app, "Continue");
-    assert_eq!(route(app), Route::Balance);
+    press(app, "Open your Refugium");
+    assert_eq!(route(app), Route::Dashboard);
     pump_until(app, "Balance's read", idle);
 }
 
@@ -1289,14 +1289,14 @@ fn round_entry_points() {
     start_up(&app);
     watching(&app);
     let before = sc.calls().len();
-    let cont = by_role(&app, AccessibleRole::Button, "Continue").unwrap();
+    let cont = by_role(&app, AccessibleRole::Button, "Open your Refugium").unwrap();
     assert_eq!(
         cont.accessible_enabled(),
         Some(true),
         "Continue at Watching"
     );
     balance(&app);
-    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(route(&app), Route::Dashboard);
     assert_eq!(
         sc.calls()[before..],
         [
@@ -1361,7 +1361,7 @@ fn round_entry_points() {
     fn hook(app: &AppWindow, r: Route) {
         let b = app.global::<BalanceBridge>();
         match r {
-            Route::Balance => b.invoke_opened(),
+            Route::Dashboard => b.invoke_opened(),
             Route::RoundReceive => b.invoke_receive_opened(),
             _ => b.invoke_send_opened(),
         }
@@ -1377,7 +1377,7 @@ fn round_entry_points() {
         ),
         (
             "Balance, Not connected (the navigate hook)",
-            not_connected(|a| hook(a, Route::Balance)),
+            not_connected(|a| hook(a, Route::Dashboard)),
         ),
         (
             "Receive, Not connected (the navigate hook)",
@@ -1454,7 +1454,7 @@ fn strings(m: slint::ModelRc<slint::SharedString>) -> Vec<String> {
 /// The text the screen shows in place of its amounts, address or fields.
 fn node_data_text(app: &AppWindow) -> Vec<String> {
     match route(app) {
-        Route::Balance => strings(app.global::<BalanceBridge>().get_lines()),
+        Route::Dashboard => strings(app.global::<BalanceBridge>().get_lines()),
         Route::RoundReceive => strings(app.global::<BalanceBridge>().get_recv_lines()),
         Route::RoundSend => strings(app.global::<SendBridge>().get_lines()),
         r => panic!("not a screen that shows node data: {r:?}"),
@@ -1578,7 +1578,7 @@ fn stop_1_retry_beside_node_text() {
     // §4.2.1 Node not reachable: "in place of every amount and address on
     // every screen that shows node data, its text is …, with 'Retry'" (BOUND).
     for (case, then, at) in [
-        ("Balance", lost_on_balance as Then, Route::Balance),
+        ("Balance", lost_on_balance as Then, Route::Dashboard),
         ("Receive", lost_on_receive, Route::RoundReceive),
         ("Send", lost_on_send, Route::RoundSend),
     ] {
@@ -1937,7 +1937,7 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
     // Balance, a screen that shows node data: the status bar's Retry beside
     // the screen's own; it keeps Balance open.
     let (sc, app) = watching_then(lost_on_balance);
-    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(route(&app), Route::Dashboard);
     assert_eq!(state_name(&app), "Node not reachable");
     assert_eq!(
         bar_texts(&app)
@@ -1962,7 +1962,7 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
         ],
         "Balance: the status bar's Retry runs a Connect"
     );
-    assert_eq!(route(&app), Route::Balance, "Balance: the open screen");
+    assert_eq!(route(&app), Route::Dashboard, "Balance: the open screen");
     assert_eq!(
         node_data_text(&app),
         [CHECK_AGAIN_TEXT],
@@ -2240,7 +2240,7 @@ fn status_bar_name_only_on_node_form() {
     }
     // Balance: the node lost (U2), then a Retry giving Wrong network.
     let (sc, app) = watching_then(lost_on_balance);
-    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(route(&app), Route::Dashboard);
     with_text(&app, "Node not reachable", "Node not reachable, Balance");
     let _ = sc.clone().synced_but(
         now(),
@@ -2250,7 +2250,7 @@ fn status_bar_name_only_on_node_form() {
     bar_retry(&app).unwrap().invoke_accessible_default_action();
     pump_until(&app, "the Connect", idle);
     assert_eq!(state_name(&app), "Wrong network");
-    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(route(&app), Route::Dashboard);
     with_text(&app, "Wrong network", "Wrong network, Balance");
     // Synced and Not connected: the name only everywhere, each on a new
     // window (Create keeps its entries through Back to start).
@@ -2364,7 +2364,7 @@ fn continue_after_synced_connect() {
     focus_on(&app, "Continue to Balance", "Balance");
     let before = sc.calls().len();
     press(&app, "Continue to Balance");
-    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(route(&app), Route::Dashboard);
     pump_for(Duration::from_millis(200));
     assert_eq!(sc.calls().len(), before, "Balance: no Core call");
     assert_eq!(node_data_text(&app), [CHECK_AGAIN_TEXT], "Balance");
@@ -3071,7 +3071,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             }
             _ => {}
         },
-        Route::Balance => {
+        Route::Dashboard => {
             let b = app.global::<BalanceBridge>();
             some("offer-note", b.get_offer_note(), &mut out);
             if b.get_has_sums() {
@@ -4630,7 +4630,7 @@ fn round_no_call_on_mock_time() {
         at_rest(ScriptedCore::new().synced(now()), |a| {
             start_up(a);
             a.global::<BalanceBridge>().invoke_opened();
-            a.global::<ShellBridge>().invoke_navigate(Route::Balance);
+            a.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
             assert!(common::shows_line(
                 a,
                 "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'."
@@ -4662,7 +4662,7 @@ fn round_no_call_on_mock_time() {
                     idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
                 });
                 a.global::<BalanceBridge>().invoke_opened();
-                a.global::<ShellBridge>().invoke_navigate(Route::Balance);
+                a.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
                 assert!(common::shows_line(a, "Open step 6 to go on."));
             })
         },
@@ -4683,7 +4683,7 @@ fn round_no_call_on_mock_time() {
                 balance(a);
                 assert!(common::shows_line(
                     a,
-                    "Bitcoin Core is scanning this Refugium's wallet: 42 %. Press Refresh when it has finished."
+                    "Bitcoin Core is scanning this Refugium's wallet: 42 %. Press Recheck balance when it has finished."
                 ));
             },
         ),
@@ -4699,7 +4699,7 @@ fn round_no_call_on_mock_time() {
                 balance(a);
                 assert!(common::shows_line(
                     a,
-                    "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
+                    "Your node is still syncing (block 10 of 20). Press Recheck balance when it has caught up."
                 ));
             },
         ),
@@ -4710,10 +4710,10 @@ fn round_no_call_on_mock_time() {
         at_watching(
             |_| {},
             |a| {
-                a.global::<ShellBridge>().invoke_navigate(Route::Balance);
+                a.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
                 assert!(common::shows_line(
                     a,
-                    "Press Refresh to read this Refugium's amounts."
+                    "Press Recheck balance to read this Refugium's amounts."
                 ));
             },
         ),
@@ -4750,7 +4750,7 @@ fn round_no_call_on_mock_time() {
                 pump_until(a, "Receive's read", idle);
                 assert!(common::shows_line(
                     a,
-                    "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
+                    "Your node is still syncing (block 10 of 20). Press Recheck balance when it has caught up."
                 ));
             },
         ),
@@ -4850,7 +4850,7 @@ fn round_no_call_on_mock_time() {
             held_job(sc, go, Method::GetBlockchainInfo, 3, |a| {
                 start_up(a);
                 watching(a);
-                press(a, "Continue");
+                press(a, "Open your Refugium");
             }),
             &mut failures,
         );
@@ -4949,14 +4949,14 @@ fn round_no_call_on_mock_time() {
         (Held::Import, "item 4's run line"),
     ] {
         for (screen_name, r) in [
-            ("Balance", Route::Balance),
+            ("Balance", Route::Dashboard),
             ("Receive", Route::RoundReceive),
             ("Send", Route::RoundSend),
         ] {
             let (app, sc, clock, go) = held_run(held);
             let b = app.global::<BalanceBridge>();
             match r {
-                Route::Balance => b.invoke_opened(),
+                Route::Dashboard => b.invoke_opened(),
                 Route::RoundReceive => b.invoke_receive_opened(),
                 _ => b.invoke_send_opened(),
             }
@@ -6061,7 +6061,7 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         }
         match page
             .iter()
-            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Recheck balance")
         {
             Some(n) if n.description == text => {}
             other => failures.push(format!(
@@ -6111,7 +6111,7 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         } else {
             4
         };
-        press(&app, "Refresh");
+        press(&app, "Recheck balance");
         let s2 = sc.clone();
         pump_until(&app, &format!("{case}: the held Refresh"), move |a| {
             s2.calls()
@@ -6132,7 +6132,7 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         let page = page_nodes(&app);
         match page
             .iter()
-            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Recheck balance")
         {
             Some(n) if n.description == line => {}
             other => failures.push(format!(

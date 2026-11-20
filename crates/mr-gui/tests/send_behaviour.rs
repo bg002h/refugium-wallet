@@ -255,7 +255,7 @@ fn send_screen_builds_and_saves() {
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && common::shows_line(a, "Confirmed")
     });
@@ -373,7 +373,7 @@ fn send_replace_writes_only_the_file_asked() {
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && common::shows_line(a, "Confirmed")
     });
@@ -484,7 +484,7 @@ fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && common::shows_line(a, "Confirmed")
     });

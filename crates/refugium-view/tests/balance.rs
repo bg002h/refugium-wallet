@@ -316,7 +316,7 @@ fn balance_shown_only_when() {
         );
         read(&mut b, &m, &mut node, &sc).unwrap();
         let text =
-            "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up.";
+            "Your node is still syncing (block 10 of 20). Press Recheck balance when it has caught up.";
         assert_item(&view(&b, &m, &node), 7, &owned(&[text]), "(7) row R14");
     }
 
@@ -970,7 +970,7 @@ fn balance_node_not_reachable() {
         let v = view(&b, &m, &node);
         assert_eq!(
             v.lines,
-            ["Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."]
+            ["Your node is still syncing (block 10 of 20). Press Recheck balance when it has caught up."]
         );
         assert!(v.refresh.enabled, "R14: Refresh enabled again");
         assert_eq!(node.state(), &NodeState::Synced);

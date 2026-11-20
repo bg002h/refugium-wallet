@@ -194,7 +194,7 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::Node => ui::Route::Node,
         Route::CreateSetup => ui::Route::CreateSetup,
         Route::Restore => ui::Route::Restore,
-        Route::Balance => ui::Route::Balance,
+        Route::Dashboard => ui::Route::Dashboard,
         Route::RoundReceive => ui::Route::RoundReceive,
         Route::Send => ui::Route::RoundSend,
     }
@@ -217,7 +217,7 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::Node => Route::Node,
         ui::Route::CreateSetup => Route::CreateSetup,
         ui::Route::Restore => Route::Restore,
-        ui::Route::Balance => Route::Balance,
+        ui::Route::Dashboard => Route::Dashboard,
         ui::Route::RoundReceive => Route::RoundReceive,
         ui::Route::RoundSend => Route::Send,
     }
@@ -244,7 +244,7 @@ mod tests {
             Route::Node,
             Route::CreateSetup,
             Route::Restore,
-            Route::Balance,
+            Route::Dashboard,
             Route::RoundReceive,
             Route::Send,
         ] {

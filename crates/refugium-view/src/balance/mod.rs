@@ -198,8 +198,12 @@ pub struct BalanceView {
     pub elapsed: Vec<String>,
     /// The amounts, when it shows them.
     pub sums: Option<Sums>,
-    /// Refresh.
+    /// Recheck balance.
     pub refresh: Gate,
+    /// The dashboard's total line (T-DB-02, or T-DB-03 with no read with amounts).
+    pub total_line: String,
+    /// The dashboard panel's button (T-EN-02) when no kept results exist.
+    pub enter_button: Option<String>,
 }
 
 /// Receive's state.
@@ -351,6 +355,8 @@ impl BalanceModel {
             elapsed: Vec::new(),
             sums: None,
             refresh: Gate::on(),
+            total_line: String::new(),
+            enter_button: None,
         };
         let (item, lines) = match restore.amounts(node) {
             Amounts::NodeText(t) => (1, vec![t]),

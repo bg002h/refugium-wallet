@@ -101,7 +101,7 @@ impl AppView {
         match self.node_opened_from {
             Some(Route::CreateSetup) => (Route::CreateSetup, texts::CONTINUE_CREATE),
             Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE),
-            Some(Route::Balance) => (Route::Balance, texts::CONTINUE_BALANCE),
+            Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_BALANCE),
             Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND),
             _ => (Route::Start, texts::CONTINUE_START),

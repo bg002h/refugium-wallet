@@ -340,7 +340,7 @@ fn continue_pressed(c: &Shared, app: &AppWindow) {
     shell::refresh(app, &view.borrow());
     let balance = app.global::<BalanceBridge>();
     match to {
-        Route::Balance => balance.invoke_opened(),
+        Route::Dashboard => balance.invoke_opened(),
         Route::RoundReceive => balance.invoke_receive_opened(),
         Route::Send => balance.invoke_send_opened(),
         _ => {}

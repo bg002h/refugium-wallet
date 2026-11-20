@@ -26,7 +26,7 @@ use crate::watch_support::*;
 pub const CHECK_AGAIN: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
 pub const AMOUNTS_SHOW: &str = "Amounts show when it ends.";
 pub const OPEN_STEP6: &str = "Open step 6 to go on.";
-pub const PRESS_REFRESH: &str = "Press Refresh to read this Refugium's amounts.";
+pub const PRESS_REFRESH: &str = "Press Recheck balance to read this Refugium's amounts.";
 pub const BALANCE_LINE: &str =
     "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.";
 pub const RECEIVE_LINE: &str = "Refugium Wallet is finding an unused address.";
@@ -43,12 +43,12 @@ address.";
 
 pub fn read_scanning(p: u32) -> String {
     format!(
-        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Refresh when it has finished."
+        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Recheck balance when it has finished."
     )
 }
 
 pub fn read_line(hhmm: &str, blocks: u64) -> String {
-    format!("Read from Bitcoin Core at {hhmm}, block {blocks}. Press Refresh to read again.")
+    format!("Read from Bitcoin Core at {hhmm}, block {blocks}. Press Recheck balance to read again.")
 }
 
 pub fn core_line(difference: &str) -> String {

@@ -70,3 +70,14 @@ pub const NO_SIGNER_TEXT: &str =
 pub const SHOWN_UNTIL_TEXT: &str = "Shown until a payment to it arrives. Before you give it to \
 a second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh gives a new \
 address.";
+
+/// T-RB-01: the read button.
+pub const RECHECK_LABEL: &str = "";
+/// T-DB-01: the dashboard title.
+pub const DASHBOARD_TITLE: &str = "";
+/// T-DB-03: the total line with no read with amounts.
+pub const TOTAL_NOT_READ_TEXT: &str = "";
+/// T-EN-01: Restore step 6's last button.
+pub const ENTER_LABEL: &str = "";
+/// T-EN-02: the dashboard panel's button with no kept results.
+pub const ENTER_RESTORE_LABEL: &str = "";
