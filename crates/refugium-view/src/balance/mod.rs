@@ -620,6 +620,7 @@ impl BalanceModel {
             refuges: c.refuges.clone(),
             wallets,
             epochs: c.epochs.clone(),
+            set_id: kept.set_id.clone(),
         })
     }
 

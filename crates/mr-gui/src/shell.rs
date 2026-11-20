@@ -134,12 +134,18 @@ pub fn install_round(
     let (w, v) = (app.as_weak(), view.clone());
     app.global::<ShellBridge>().on_close_page(move || {
         let Some(app) = w.upgrade() else { return };
-        let (from, from_wallet) = {
+        let (from, from_wallet, wallet) = {
             let v = v.borrow();
-            (v.route(), v.send_from_wallet())
+            (v.route(), v.send_from_wallet(), v.wallet().cloned())
         };
         let moved = v.borrow_mut().close_page();
         if moved {
+            // GR-10.6: back from a wallet, focus is on its cell, in view.
+            if from == Route::Wallet {
+                if let Some(wallet) = wallet {
+                    crate::grid_round::returning(&app, wallet.k, wallet.e);
+                }
+            }
             if from == Route::Send {
                 app.global::<crate::ui::SendBridge>().invoke_drop_result();
             }
@@ -193,6 +199,9 @@ pub fn install_round(
         let sb = app.global::<ShellBridge>();
         if i == 1 {
             sb.set_focus_k(i32::try_from(wallet.k).unwrap_or(-1));
+        } else if i == 0 {
+            // GR-10.6: "All refuges" lands on the wallet's cell too.
+            crate::grid_round::returning(&app, wallet.k, wallet.e);
         }
         refresh_weak(&w, &v);
     });

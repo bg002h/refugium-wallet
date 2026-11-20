@@ -4,7 +4,10 @@
 
 #![allow(missing_docs)] // the fields are named by GR-2 and listed in the doc of their type
 
+pub mod banner;
 pub mod layout;
+pub mod order;
+pub mod settings;
 pub mod texts;
 
 use crate::balance::FirstEpoch;
@@ -48,6 +51,8 @@ pub struct GridRead {
     pub wallets: Vec<GridWallet>,
     /// The tip, d(k) and o(k) of the read (SP-7).
     pub epochs: EpochValues,
+    /// The set id as mr prints it: the settings file's key (GR-21 item 6); empty keeps nothing.
+    pub set_id: String,
 }
 
 /// The opening path of a cell.

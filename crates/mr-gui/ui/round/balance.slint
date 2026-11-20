@@ -10,7 +10,7 @@ import { DetailsButton, MrPanel, PanelView, RoundBridge, RoundPage, SelectableNo
 import { PageTitle, TitleLine } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
-import { GridBridge, GridPanel } from "../dashboard/grid.slint";
+import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.slint";
 
 // One row (a refuge and epoch; D24-E38): its title line, the labels of its
 // members (each verbatim, smaller) and its two sums.
@@ -292,7 +292,10 @@ export component BalanceScreen inherits RoundPage {
         }
         if !NodeBridge.synced: NodeActions { }
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
+        // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
+        if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
         if GridBridge.shown: GridPanel { }
+        if GridBridge.shown: GridKey { }
         if BalanceBridge.has-sums: VerticalLayout {
             spacing: 14px;
             HorizontalLayout {

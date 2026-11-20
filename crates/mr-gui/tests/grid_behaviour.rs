@@ -237,6 +237,8 @@ fn watching(sc: &ScriptedCore) -> AppWindow {
 }
 
 fn dashboard_at(width: f32) -> AppWindow {
+    let dir = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
+    mr_gui::grid_round::set_settings_dir(Some(dir));
     let sc = script();
     let app = watching(&sc);
     script_read(&sc, "0.00200000", "0.00000000");
@@ -1027,6 +1029,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             d: vec![FirstEpoch::Epoch(0)],
             o: vec![FirstEpoch::Epoch(0)],
         },
+        set_id: "2137a84b584e5429".to_owned(),
     }
 }
 
@@ -1059,10 +1062,11 @@ fn grid_variant_coins_lead_the_cell() {
         hover.iter().any(|l| l.contains("0.00010000")),
         "T-GR-43 names the variant amount: {hover:?}"
     );
-    assert_eq!(
-        ElementHandle::find_by_element_type_name(&app, "VariantChip").count(),
-        1
+    assert!(
+        ElementHandle::find_by_element_type_name(&app, "VariantChip").count() >= 1,
+        "the cell's chip (and the key's sample when it is in the window)"
     );
+    assert!(app.global::<GridBridge>().get_key_stack(), "the key shows the stack line");
     assert_eq!(
         ElementHandle::find_by_element_type_name(&app, "VariantShelf").count(),
         2
@@ -1070,4 +1074,1112 @@ fn grid_variant_coins_lead_the_cell() {
     mr_gui::grid_round::show(&app, Some(&variant_read(30_000, 100, 1_000)));
     pump_until(&app, "the grid", |_| true);
     assert!(texts(&app).contains(&"99+".to_owned()), "n = 100 reads 99+");
+}
+
+// ---- phase 2: wide grids ----------------------------------------------------------------------
+
+fn bridge(app: &AppWindow) -> GridBridge<'_> {
+    app.global::<GridBridge>()
+}
+
+/// Change cell (k, e) of the bridge's rows in place.
+fn edit_cell(app: &AppWindow, k: i32, e: i32, f: impl FnOnce(&mut mr_gui::ui::GridCellItem)) {
+    let rows = app.global::<GridBridge>().get_rows();
+    for i in 0..rows.row_count() {
+        let row = rows.row_data(i).unwrap();
+        if row.k != k {
+            continue;
+        }
+        for j in 0..row.cells.row_count() {
+            let mut c = row.cells.row_data(j).unwrap();
+            if c.e == e {
+                f(&mut c);
+                row.cells.set_row_data(j, c);
+                return;
+            }
+        }
+    }
+    panic!("no cell ({k}, {e})");
+}
+
+fn scroll_x(app: &AppWindow) -> f32 {
+    app.global::<GridBridge>().get_scroll_x()
+}
+
+fn key(app: &AppWindow, k: slint::platform::Key) {
+    common::press(app.window(), k);
+    pump_until(app, "a key", |_| true);
+}
+
+/// A read of one refuge with epochs 0 to 5 (dates one year apart, H(1) = the tip); only the epochs in `funded`
+/// hold coins (10,000 sats each); d(0) = `d`.
+fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRead {
+    use refugium_view::balance::FirstEpoch;
+    use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
+    use refugium_view::epoch::EpochValues;
+    let tip = 1_302_560_i64;
+    let n = |v: i64| {
+        let s = v.to_string();
+        let mut out = String::new();
+        for (i, ch) in s.chars().enumerate() {
+            if i > 0 && (s.len() - i) % 3 == 0 {
+                out.push(',');
+            }
+            out.push(ch);
+        }
+        out
+    };
+    let wallets = (0..6_u64)
+        .map(|e| GridWallet {
+            k: 0,
+            e,
+            s: 0,
+            label: format!(
+                "member ({e}, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height {} (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 01020300)",
+                n(tip + 52_560 * (e as i64 - 1))
+            ),
+            coins: if funded.contains(&e) {
+                vec![GridCoin {
+                    sats: 10_000,
+                    confirmations: 10,
+                    txid: format!("{e:064x}"),
+                    vout: 0,
+                }]
+            } else {
+                vec![]
+            },
+        })
+        .collect();
+    GridRead {
+        refuges: vec!["Rainy-day refuge".to_owned()],
+        wallets,
+        epochs: EpochValues {
+            blocks: tip as u64,
+            mediantime: 1_893_456_000,
+            d: vec![FirstEpoch::Epoch(d)],
+            o: vec![FirstEpoch::Epoch(d)],
+        },
+        set_id: "2137a84b584e5429".to_owned(),
+    }
+}
+
+/// GR-3.7 (STOP-G3): the marker's look follows its most urgent hidden cell; Enter scrolls it in and focuses it.
+#[test]
+fn grid_more_marker_looks() {
+    let app = dashboard_at(960.0);
+    synth(
+        &app,
+        &[&[Syn("R, A", 0.0, 190.0, 0), Syn("R, B", 900.0, 190.0, 0), Syn("R, C", 1100.0, 190.0, 0)]],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1300.0);
+    let look = |app: &AppWindow| {
+        mr_gui::grid_round::refresh_markers(app);
+        pump_until(app, "markers", |_| true);
+        let r = app.global::<GridBridge>().get_rows().row_data(0).unwrap();
+        (r.marker_kind, r.marker_name.to_string())
+    };
+    // No hidden cell: no marker.
+    edit_cell(&app, 0, 1, |c| c.x = 100.0);
+    edit_cell(&app, 0, 2, |c| c.x = 200.0);
+    assert_eq!(look(&app).0, 0, "no hidden cell, no marker");
+    edit_cell(&app, 0, 1, |c| c.x = 900.0);
+    edit_cell(&app, 0, 2, |c| c.x = 1100.0);
+    for (kind, empty, want, what) in [
+        (1, true, 1, "all empty: the Empty look"),
+        (5, false, 5, "one Funded: the Funded look"),
+        (3, false, 3, "Move soon: the amber outline"),
+        (4, false, 4, "Refresh soon: the amber outline"),
+        (2, false, 2, "Open to heir: solid amber"),
+    ] {
+        edit_cell(&app, 0, 1, |c| {
+            c.tag_kind = kind;
+            c.empty = empty;
+        });
+        edit_cell(&app, 0, 2, |c| {
+            c.tag_kind = 1;
+            c.empty = true;
+        });
+        assert_eq!(look(&app).0, want, "{what}");
+    }
+    // Funded and Open to heir together: the Open to heir look.
+    edit_cell(&app, 0, 1, |c| {
+        c.tag_kind = 5;
+        c.empty = false;
+    });
+    edit_cell(&app, 0, 2, |c| {
+        c.tag_kind = 2;
+        c.empty = false;
+    });
+    let (kind, name) = look(&app);
+    assert_eq!(kind, 2, "Open to heir wins");
+    let rname = app.global::<GridBridge>().get_rows().row_data(0).unwrap().name.to_string();
+    assert_eq!(name, format!("{rname}: more epochs to the right, funded, past its deadline, your heirs can spend"), "T-GR-93");
+    // Enter on it: the most urgent hidden cell (C) scrolls in and takes the focus, its card open.
+    press(&app, &name);
+    // A change handler runs when the window next updates (the test backend draws nothing).
+    ms(1);
+    for _ in 0..3 {
+        pump_until(&app, "the focus", |_| true);
+    }
+    assert_eq!(focused(&app).as_deref(), Some("R, C"));
+    assert!(g.get_scroll_x() + g.get_track_w() >= 1100.0 + 124.0, "cell C shows whole");
+    assert_eq!(card_text(&app).as_deref(), Some("R, C"), "its hover card is open");
+    // The most urgent one is in view now; B is still hidden? (it is left of C): the marker is gone.
+    assert_eq!(look(&app).0, 0, "no hidden cell left: the marker is gone");
+}
+
+/// GR-14.2: at 960 px with a track wider than the panel, Tab to the last cell of row 1 scrolls the track so the cell
+/// shows; the label column's x is unchanged.
+#[test]
+fn grid_sticky_column_scrolls_sideways() {
+    let app = dashboard_at(960.0);
+    synth(&app, &[&[Syn("S first", 0.0, 190.0, 0), Syn("S last", 1500.0, 190.0, 0)]]);
+    let g = bridge(&app);
+    g.set_scroll_width(1640.0);
+    pump_until(&app, "the width", |_| true);
+    let card_x = ElementHandle::find_by_element_type_name(&app, "LabelCard")
+        .next()
+        .unwrap()
+        .absolute_position()
+        .x;
+    assert_eq!(scroll_x(&app), 0.0);
+    tab_to(&app, "S last");
+    let s = scroll_x(&app);
+    assert!(s > 0.0, "the track scrolled: {s}");
+    assert!(s + g.get_track_w() >= 1500.0 + 124.0, "the cell shows whole");
+    let cell = cell_named(&app, "S last");
+    let right = cell.absolute_position().x + cell.size().width;
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel").next().unwrap();
+    assert!(right <= panel.absolute_position().x + panel.size().width + 0.5, "inside the panel");
+    let after = ElementHandle::find_by_element_type_name(&app, "LabelCard")
+        .next()
+        .unwrap()
+        .absolute_position()
+        .x;
+    assert_eq!(card_x, after, "the label column stays");
+}
+
+/// GR-14.2: Shift with the wheel, a sideways wheel and a drag on the track pan it; the scroll is not remembered;
+/// a press on a cell moved more than 4 px pans and opens no wallet, 4 px or less opens it (Q4).
+#[test]
+fn grp_scroll_inputs() {
+    let app = dashboard_at(960.0);
+    synth(&app, &[&[Syn("P cell", 300.0, 190.0, 0), Syn("P far", 1500.0, 190.0, 0)]]);
+    let g = bridge(&app);
+    g.set_scroll_width(1640.0);
+    pump_until(&app, "the width", |_| true);
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel").next().unwrap();
+    let on_track = slint::LogicalPosition::new(
+        panel.absolute_position().x + 22.0 + 240.0 + 150.0,
+        cell_named(&app, "P cell").absolute_position().y - 12.0,
+    );
+    let wheel = |dx: f32, dy: f32| {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: on_track,
+            delta_x: dx,
+            delta_y: dy,
+        });
+        pump_until(&app, "the wheel", |_| true);
+    };
+    // A plain wheel is the page's.
+    wheel(0.0, -50.0);
+    assert_eq!(scroll_x(&app), 0.0, "a plain wheel does not pan");
+    // A sideways wheel pans.
+    wheel(-60.0, 0.0);
+    assert_eq!(scroll_x(&app), 60.0, "a sideways wheel pans");
+    // Shift with the wheel pans.
+    app.window().dispatch_event(WindowEvent::KeyPressed {
+        text: slint::platform::Key::Shift.into(),
+    });
+    wheel(0.0, -40.0);
+    app.window().dispatch_event(WindowEvent::KeyReleased {
+        text: slint::platform::Key::Shift.into(),
+    });
+    assert_eq!(scroll_x(&app), 100.0, "Shift with the wheel pans");
+    // A drag on the track pans (and goes back left when dragged right).
+    let drag = |from: slint::LogicalPosition, to_x: f32| {
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: from });
+        app.window().dispatch_event(WindowEvent::PointerPressed {
+            position: from,
+            button: slint::platform::PointerEventButton::Left,
+        });
+        // The page's flickable holds a press back until it sees where the pointer goes.
+        ms(600);
+        pump_until(&app, "the press", |_| true);
+        let to = slint::LogicalPosition::new(to_x, from.y);
+        app.window().dispatch_event(WindowEvent::PointerMoved { position: to });
+        app.window().dispatch_event(WindowEvent::PointerReleased {
+            position: to,
+            button: slint::platform::PointerEventButton::Left,
+        });
+        pump_until(&app, "the drag", |_| true);
+    };
+    drag(on_track, on_track.x - 70.0);
+    assert_eq!(scroll_x(&app), 170.0, "a drag on the track pans it");
+    // A press on a cell moved more than 4 px pans and opens no wallet.
+    let c = centre(&cell_named(&app, "P cell"));
+    drag(c, c.x - 30.0);
+    assert_eq!(route(&app), Route::Dashboard, "a pan opens no wallet");
+    assert_eq!(scroll_x(&app), 200.0, "the track panned");
+    // 4 px or less opens it.
+    let c = centre(&cell_named(&app, "P cell"));
+    drag(c, c.x - 3.0);
+    assert_eq!(route(&app), Route::Wallet, "a press moved 4 px or less opens the wallet");
+    assert!(!GRID_SRC.contains("ScrollView") && !GRID_SRC.contains("Scrollbar"), "no scroll bar");
+    // The position is not remembered.
+    esc(&app);
+    let app2 = dashboard_at(960.0);
+    assert_eq!(scroll_x(&app2), 0.0, "a new dashboard starts at the left");
+}
+
+/// GR-3.2: T-GR-03 (T-GR-27 for one) shows only when an epoch lies before the window; pressing it draws the cells
+/// and reads T-GR-05, pressing again hides them; the choice is forgotten at the next dashboard opening.
+#[test]
+fn grp_earlier_button_on_screen() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
+    pump_until(&app, "the grid", |_| true);
+    let n_cells = |app: &AppWindow| cells(app).len();
+    let before = n_cells(&app);
+    let b = app.global::<GridBridge>().get_earlier_button().to_string();
+    assert_eq!(b, "Show 3 earlier epochs", "T-GR-03 with N");
+    press(&app, &b);
+    pump_until(&app, "the earlier epochs", |_| true);
+    assert_eq!(app.global::<GridBridge>().get_earlier_button().as_str(), "Hide earlier epochs", "T-GR-05");
+    assert_eq!(n_cells(&app), before + 3, "the earlier cells are drawn");
+    press(&app, "Hide earlier epochs");
+    pump_until(&app, "hidden", |_| true);
+    assert_eq!(n_cells(&app), before, "pressing again hides them");
+    assert!(!GRID_SRC.contains("earlier-remembered"));
+    // Nothing earlier: no button.
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[0, 1], 0)));
+    pump_until(&app, "the grid", |_| true);
+    assert_eq!(app.global::<GridBridge>().get_earlier_button().as_str(), "", "no button when nothing lies earlier");
+    assert!(by_role(&app, AccessibleRole::Button, "Show 1 earlier epoch").is_none());
+}
+
+/// GR-10.2 (STOP-G13): Right moves to the next cell of the row and scrolls it in, Left back; Left on the first and
+/// Right on the last do nothing.
+#[test]
+fn grid_left_right_move_focus_in_row() {
+    let app = dashboard_at(960.0);
+    synth(
+        &app,
+        &[&[Syn("L one", 0.0, 190.0, 0), Syn("L two", 400.0, 190.0, 0), Syn("L three", 1500.0, 190.0, 0)]],
+    );
+    bridge(&app).set_scroll_width(1640.0);
+    tab_to(&app, "L one");
+    key(&app, slint::platform::Key::LeftArrow);
+    assert_eq!(focused(&app).as_deref(), Some("L one"), "Left on the first does nothing");
+    key(&app, slint::platform::Key::RightArrow);
+    assert_eq!(focused(&app).as_deref(), Some("L two"));
+    key(&app, slint::platform::Key::RightArrow);
+    assert_eq!(focused(&app).as_deref(), Some("L three"));
+    let g = bridge(&app);
+    assert!(g.get_scroll_x() + g.get_track_w() >= 1500.0 + 124.0, "scrolled so it shows whole");
+    key(&app, slint::platform::Key::RightArrow);
+    assert_eq!(focused(&app).as_deref(), Some("L three"), "Right on the last does nothing");
+    key(&app, slint::platform::Key::LeftArrow);
+    assert_eq!(focused(&app).as_deref(), Some("L two"));
+}
+
+/// GR-10.2 (STOP-G13): Down moves to the cell of the row below whose centre is nearest in x (a tie goes left), Up
+/// likewise; the ends do nothing; the row order is unchanged.
+#[test]
+fn grid_up_down_move_between_rows() {
+    let app = dashboard_at(1440.0);
+    synth(
+        &app,
+        &[
+            &[Syn("U a1", 0.0, 190.0, 0), Syn("U a2", 300.0, 190.0, 0)],
+            &[Syn("U b1", 20.0, 190.0, 0), Syn("U b2", 200.0, 190.0, 0), Syn("U b3", 400.0, 190.0, 0)],
+            &[Syn("U c1", 150.0, 190.0, 0)],
+        ],
+    );
+    tab_to(&app, "U a1");
+    key(&app, slint::platform::Key::UpArrow);
+    assert_eq!(focused(&app).as_deref(), Some("U a1"), "Up on the top row does nothing");
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("U b1"), "nearest centre in x (62 vs 20 + 62)");
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("U c1"));
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("U c1"), "Down on the last row does nothing");
+    key(&app, slint::platform::Key::UpArrow);
+    assert_eq!(focused(&app).as_deref(), Some("U b2"), "centre 212 is nearest to 212");
+    // A tie goes to the left cell: centre 262 lies between 124 and 400 + ... (a2 at 362): row b has 82, 262, 462.
+    tab_to(&app, "U a2");
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("U b2"), "centre 362 is 100 from 262 and 100 from 462: the left one");
+    let names: Vec<String> = cells(&app).into_iter().map(|c| c.0).collect();
+    assert_eq!(names[0], "U a1", "the row order is unchanged");
+}
+
+/// GR-14.2: the paging keys page the page, never the grid sideways.
+#[test]
+fn grp_paging_keys_page_the_page() {
+    let app = dashboard_at(960.0);
+    synth(&app, &[&[Syn("K one", 0.0, 190.0, 0), Syn("K far", 1500.0, 190.0, 0)]]);
+    bridge(&app).set_scroll_width(1640.0);
+    tab_to(&app, "K one");
+    for k in [
+        slint::platform::Key::PageDown,
+        slint::platform::Key::PageUp,
+        slint::platform::Key::End,
+        slint::platform::Key::Home,
+    ] {
+        key(&app, k);
+        assert_eq!(scroll_x(&app), 0.0, "{k:?} does not pan the grid");
+    }
+}
+
+/// GR-10.6: Esc and the crumb part "All refuges" from a wallet land on its cell; a wallet opened after T-GR-03 was
+/// pressed: back, its earlier epochs are shown; the dashboard from elsewhere starts at the window's start.
+#[test]
+fn grid_esc_from_wallet_focuses_its_cell() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
+    pump_until(&app, "the grid", |_| true);
+    let name3 = cells(&app).last().unwrap().0.clone();
+    cell_named(&app, &name3).invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(focused(&app), Some(name3.clone()), "Esc: the cell has the focus");
+    // The crumb's "All refuges".
+    cell_named(&app, &name3).invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
+    press(&app, "All refuges");
+    pump_until(&app, "the dashboard", |_| true);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(focused(&app), Some(name3.clone()), "All refuges: the cell has the focus");
+    // After T-GR-03: an earlier cell opens; back, the earlier epochs are shown and the cell has the focus.
+    press(&app, "Show 3 earlier epochs");
+    pump_until(&app, "the earlier epochs", |_| true);
+    let first = cells(&app).first().unwrap().0.clone();
+    cell_named(&app, &first).invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
+    esc(&app);
+    assert_eq!(app.global::<GridBridge>().get_earlier_button().as_str(), "Hide earlier epochs");
+    assert_eq!(focused(&app), Some(first), "an earlier cell has the focus");
+}
+
+/// GR-10.6, Q3: wallet (0, 5) is the row's only funded cell past epoch 2 (d(0) = 2); it is opened, then a read finds it
+/// empty; Esc back: focus is on cell (0, 3), X + 1 (GR-3.6).
+#[test]
+fn grp_back_past_row_end() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[5], 2)));
+    pump_until(&app, "the grid", |_| true);
+    let last = cells(&app).last().unwrap().0.clone();
+    cell_named(&app, &last).invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[], 2)));
+    pump_until(&app, "the read", |_| true);
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard);
+    let drawn: Vec<String> = cells(&app).into_iter().map(|c| c.0).collect();
+    let want = drawn.last().unwrap().clone();
+    assert!(want.contains("Epoch III") || want.contains("epoch 3") || want.contains("Epoch 3"), "the last drawn cell is epoch 3: {want}");
+    assert_eq!(focused(&app), Some(want), "focus is on cell (0, 3)");
+}
+
+// ---- phase 3: order ---------------------------------------------------------------------------
+
+/// A read of `names.len()` refuges, three epochs each; `funded` is (k, e, sats).
+fn multi_read(names: &[&str], funded: &[(usize, u64, u64)]) -> refugium_view::dashboard::grid::GridRead {
+    use refugium_view::balance::FirstEpoch;
+    use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
+    use refugium_view::epoch::EpochValues;
+    let tip = 1_302_560_i64;
+    let mut wallets = vec![];
+    for k in 0..names.len() {
+        for e in 0..3_u64 {
+            let h = tip + 52_560 * (e as i64 - 1) + 1_000 * k as i64;
+            let digits = h.to_string();
+            let mut h_text = String::new();
+            for (i, ch) in digits.chars().enumerate() {
+                if i > 0 && (digits.len() - i) % 3 == 0 {
+                    h_text.push(',');
+                }
+                h_text.push(ch);
+            }
+            wallets.push(GridWallet {
+                k,
+                e,
+                s: 0,
+                label: format!(
+                    "member ({e}, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height {h_text} (estimated between 2034-11-27 and 2035-05-26); shape {k} (id 0102030{k})"
+                ),
+                coins: funded
+                    .iter()
+                    .filter(|f| f.0 == k && f.1 == e)
+                    .map(|f| GridCoin {
+                        sats: f.2,
+                        confirmations: 10,
+                        txid: format!("{:064x}", k * 10 + e as usize),
+                        vout: 0,
+                    })
+                    .collect(),
+            });
+        }
+    }
+    GridRead {
+        refuges: names.iter().map(|n| (*n).to_owned()).collect(),
+        wallets,
+        epochs: EpochValues {
+            blocks: tip as u64,
+            mediantime: 1_893_456_000,
+            d: vec![FirstEpoch::Epoch(1); names.len()],
+            o: vec![FirstEpoch::Epoch(1); names.len()],
+        },
+        set_id: "2137a84b584e5429".to_owned(),
+    }
+}
+
+fn three(app: &AppWindow) {
+    app.window().set_size(slint::LogicalSize::new(1440.0, 3000.0));
+    mr_gui::grid_round::show(
+        app,
+        Some(&multi_read(
+            &["Alpha", "Beta", "Gamma"],
+            &[(0, 1, 100_000), (1, 1, 300_000), (2, 0, 200_000)],
+        )),
+    );
+    pump_until(app, "the grid", |_| true);
+}
+
+fn row_names(app: &AppWindow) -> Vec<String> {
+    let g = app.global::<GridBridge>();
+    let mut rows: Vec<_> = g.get_rows().iter().collect();
+    rows.sort_by(|a, b| a.y.total_cmp(&b.y));
+    rows.into_iter().map(|r| r.name.to_string()).collect()
+}
+
+fn menu(app: &AppWindow) -> Option<ElementHandle> {
+    ElementHandle::find_by_element_type_name(app, "OrderMenu").next()
+}
+
+fn menu_items(app: &AppWindow) -> Vec<(String, bool)> {
+    let mut v: Vec<(f32, String, bool)> = ElementHandle::find_by_element_type_name(app, "OrderMenuItem")
+        .map(|e| {
+            (
+                e.absolute_position().y,
+                e.accessible_label().unwrap_or_default().to_string(),
+                e.accessible_checked().unwrap_or(false),
+            )
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v.into_iter().map(|(_, l, c)| (l, c)).collect()
+}
+
+fn right_click(app: &AppWindow, at: slint::LogicalPosition) {
+    let right = slint::platform::PointerEventButton::Right;
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    app.window().dispatch_event(WindowEvent::PointerPressed { position: at, button: right });
+    ms(600);
+    app.window().dispatch_event(WindowEvent::PointerReleased { position: at, button: right });
+    ms(1);
+    pump_until(app, "the right click", |_| true);
+}
+
+fn shift_f10(app: &AppWindow) {
+    let w = app.window();
+    w.dispatch_event(WindowEvent::KeyPressed { text: slint::platform::Key::Shift.into() });
+    w.dispatch_event(WindowEvent::KeyPressed { text: slint::platform::Key::F10.into() });
+    w.dispatch_event(WindowEvent::KeyReleased { text: slint::platform::Key::F10.into() });
+    w.dispatch_event(WindowEvent::KeyReleased { text: slint::platform::Key::Shift.into() });
+    ms(1);
+    pump_until(app, "Shift+F10", |_| true);
+}
+
+const ORDER_BUTTON: &str = "Row order: Creation order. Change the order";
+
+fn card_pos(app: &AppWindow, name: &str) -> slint::LogicalPosition {
+    let c = ElementHandle::find_by_element_type_name(app, "LabelCard")
+        .find(|c| c.accessible_label().unwrap_or_default().starts_with(name))
+        .unwrap_or_else(|| panic!("no label card {name:?}"));
+    centre(&c)
+}
+
+/// GR-9.3: a right-click in the first column opens the menu with the heading and the four items, Creation order
+/// checked; a right-click on a cell opens nothing.
+#[test]
+fn grid_order_menu_items() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    assert!(menu(&app).is_none());
+    right_click(&app, centre(&cell_named(&app, &cells(&app)[0].0)));
+    assert!(menu(&app).is_none(), "a right-click on a cell opens nothing");
+    right_click(&app, card_pos(&app, "Alpha"));
+    assert!(menu(&app).is_some(), "a right-click on a label card opens the menu");
+    assert_eq!(
+        menu_items(&app),
+        vec![
+            ("Creation order".to_owned(), true),
+            ("Your order".to_owned(), false),
+            ("Soonest to open".to_owned(), false),
+            ("Largest balance".to_owned(), false),
+        ]
+    );
+    assert!(texts(&app).contains(&"Order the refuges".to_owned()), "the heading T-GR-51");
+    assert!(
+        !common::dump(&app).iter().any(|n| n.label == "Order the refuges" && common::INTERACTIVE.contains(&n.role)),
+        "the heading is not an item"
+    );
+}
+
+/// GR-10.2 (STOP-G6): opened with Shift+F10: focus is on the checked item; Down and Up move between items without
+/// wrapping; Enter chooses; Tab closes with focus back on the opener.
+#[test]
+fn grid_order_menu_up_down() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    tab_to(&app, ORDER_BUTTON);
+    shift_f10(&app);
+    assert!(menu(&app).is_some());
+    assert_eq!(focused(&app).as_deref(), Some("Creation order"), "focus starts on the checked item");
+    key(&app, slint::platform::Key::UpArrow);
+    assert_eq!(focused(&app).as_deref(), Some("Creation order"), "Up on the first does nothing");
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("Your order"));
+    key(&app, slint::platform::Key::DownArrow);
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("Largest balance"));
+    key(&app, slint::platform::Key::DownArrow);
+    assert_eq!(focused(&app).as_deref(), Some("Largest balance"), "Down on the last does nothing");
+    key(&app, slint::platform::Key::UpArrow);
+    assert_eq!(focused(&app).as_deref(), Some("Soonest to open"));
+    common::press(app.window(), "\n");
+    ms(1);
+    pump_until(&app, "chosen", |_| true);
+    assert!(menu(&app).is_none(), "choosing closes it");
+    assert_eq!(row_names(&app), vec!["Alpha", "Gamma", "Beta"], "Soonest to open applies at once");
+    assert_eq!(focused(&app).as_deref(), Some("Row order: Soonest to open. Change the order"), "focus returns");
+    shift_f10(&app);
+    assert_eq!(focused(&app).as_deref(), Some("Soonest to open"), "the checked item");
+    common::tab(app.window());
+    ms(1);
+    pump_until(&app, "Tab", |_| true);
+    assert!(menu(&app).is_none(), "Tab closes the menu");
+    assert_eq!(focused(&app).as_deref(), Some("Row order: Soonest to open. Change the order"), "focus is back on the opener");
+}
+
+/// GR-10.2: Shift+F10 or the Menu key on the order button or an arrow opens the menu; Esc closes it, focus back on the
+/// opener.
+#[test]
+fn grid_shift_f10_opens_menu() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    tab_to(&app, ORDER_BUTTON);
+    shift_f10(&app);
+    assert!(menu(&app).is_some(), "on the order button");
+    esc(&app);
+    ms(1);
+    assert!(menu(&app).is_none(), "Esc closes it");
+    assert_eq!(focused(&app).as_deref(), Some(ORDER_BUTTON));
+    tab_to(&app, "Move Beta down");
+    shift_f10(&app);
+    assert!(menu(&app).is_some(), "on an arrow");
+    esc(&app);
+    ms(1);
+    assert_eq!(focused(&app).as_deref(), Some("Move Beta down"), "focus back on the arrow");
+}
+
+/// GR-9.2, GR-9.3: the button 224 x 44, the menu 196 wide, items 44 tall, role `list-item` with the check; choosing applies
+/// at once, closes, focus returns, and the button's description is T-GR-58 until the next focus change; a right-click
+/// opens at the pointer; Esc and a click outside close it.
+#[test]
+fn grp_order_button_and_menu_look() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let b = by_role(&app, AccessibleRole::Button, ORDER_BUTTON).expect("the order button");
+    assert_eq!((b.size().width, b.size().height), (224.0, 44.0));
+    let at = card_pos(&app, "Beta");
+    right_click(&app, at);
+    let m = menu(&app).expect("the menu");
+    assert_eq!(m.size().width, 196.0);
+    assert!((m.absolute_position().x - at.x).abs() < 1.5 && (m.absolute_position().y - at.y).abs() < 1.5, "at the pointer");
+    for it in ElementHandle::find_by_element_type_name(&app, "OrderMenuItem") {
+        assert_eq!(it.size().height, 44.0);
+        assert_eq!(it.accessible_role(), Some(AccessibleRole::ListItem));
+    }
+    // A click outside closes it.
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel").next().expect("the panel");
+    let outside = slint::LogicalPosition::new(
+        panel.absolute_position().x + panel.size().width - 40.0,
+        panel.absolute_position().y + 12.0,
+    );
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: outside });
+    app.window().dispatch_event(WindowEvent::PointerPressed { position: outside, button: slint::platform::PointerEventButton::Left });
+    ms(600);
+    app.window().dispatch_event(WindowEvent::PointerReleased { position: outside, button: slint::platform::PointerEventButton::Left });
+    ms(1);
+    pump_until(&app, "outside", |_| true);
+    assert!(menu(&app).is_none(), "a click outside closes it");
+    // Choose Largest balance by Tab, Enter on the button.
+    tab_to(&app, ORDER_BUTTON);
+    common::press(app.window(), "\n");
+    ms(1);
+    pump_until(&app, "open", |_| true);
+    key(&app, slint::platform::Key::DownArrow);
+    key(&app, slint::platform::Key::DownArrow);
+    key(&app, slint::platform::Key::DownArrow);
+    common::press(app.window(), " ");
+    ms(1);
+    pump_until(&app, "chosen", |_| true);
+    assert_eq!(row_names(&app), vec!["Beta", "Gamma", "Alpha"], "Largest balance");
+    let b = by_role(&app, AccessibleRole::Button, "Row order: Largest balance. Change the order").expect("the button");
+    assert_eq!(b.accessible_description().as_deref(), Some("Rows in Largest balance"), "T-GR-58");
+    assert_eq!(focused(&app).as_deref(), Some("Row order: Largest balance. Change the order"));
+    common::tab(app.window());
+    ms(1);
+    pump_until(&app, "tab", |_| true);
+    let b = by_role(&app, AccessibleRole::Button, "Row order: Largest balance. Change the order").expect("the button");
+    assert_eq!(b.accessible_description().unwrap_or_default().as_str(), "", "gone at the next focus change");
+}
+
+/// GR-10.5: after a read the focused cell keeps focus when it is still drawn; a cell no longer drawn passes focus to the
+/// order button.
+#[test]
+fn grp_focus_after_read() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let name = cells(&app)[0].0.clone();
+    tab_to(&app, &name);
+    // The focus handler runs when the window next updates.
+    ms(5);
+    pump_until(&app, "the focus", |_| true);
+    three(&app);
+    ms(5);
+    pump_until(&app, "the read", |_| true);
+    ms(5);
+    pump_until(&app, "the focus", |_| true);
+    assert_eq!(focused(&app), Some(name), "the cell keeps the focus");
+    let last = cells(&app).last().unwrap().0.clone();
+    tab_to(&app, &last);
+    ms(5);
+    pump_until(&app, "the focus", |_| true);
+    mr_gui::grid_round::show(&app, Some(&multi_read(&["Alpha", "Beta", "Gamma"], &[])));
+    ms(5);
+    pump_until(&app, "the read", |_| true);
+    ms(5);
+    pump_until(&app, "the focus", |_| true);
+    let f = focused(&app).expect("a focus");
+    assert!(f == ORDER_BUTTON || f.starts_with("Alpha, ") || f.starts_with("Beta, ") || f.starts_with("Gamma, "), "{f}");
+}
+
+/// GR-9.5, GR-10: Move down keeps focus on the same arrow of the moved row; at an end the arrow disables itself and
+/// focus moves to the row's other arrow.
+#[test]
+fn grid_arrows_focus_and_ends() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    tab_to(&app, "Move Alpha down");
+    common::press(app.window(), "\n");
+    ms(1);
+    pump_until(&app, "moved", |_| true);
+    assert_eq!(row_names(&app), vec!["Beta", "Alpha", "Gamma"]);
+    assert_eq!(focused(&app).as_deref(), Some("Move Alpha down"), "the same arrow of the moved row");
+    common::press(app.window(), " ");
+    ms(1);
+    pump_until(&app, "moved", |_| true);
+    assert_eq!(row_names(&app), vec!["Beta", "Gamma", "Alpha"]);
+    assert_eq!(focused(&app).as_deref(), Some("Move Alpha up"), "the disabled arrow passes focus to the other");
+}
+
+/// GR-9.4, GR-16: the strip is 44 px wide with Move up and Move down 44 x 44; the top row's Move up and the bottom row's
+/// Move down are disabled with their reasons; no other control is disabled.
+#[test]
+fn grp_handle_strip_and_disabled() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let arrow = |name: &str| by_role(&app, AccessibleRole::Button, name).unwrap_or_else(|| panic!("no {name}"));
+    for n in ["Move Alpha up", "Move Alpha down", "Move Gamma up", "Move Gamma down"] {
+        let a = arrow(n);
+        assert_eq!((a.size().width, a.size().height), (44.0, 44.0), "{n}");
+    }
+    assert_eq!(arrow("Move Alpha up").accessible_description().as_deref(), Some("Alpha is already the top row."));
+    assert_eq!(arrow("Move Gamma down").accessible_description().as_deref(), Some("Gamma is already the bottom row."));
+    assert_eq!(arrow("Move Alpha down").accessible_description().unwrap_or_default().as_str(), "");
+    assert!(GRID_SRC.contains("MouseCursor.not-allowed") && GRID_SRC.contains("opacity: root.off ? 0.5 : 1;"));
+    let b = by_role(&app, AccessibleRole::Button, ORDER_BUTTON).expect("the order button");
+    assert_ne!(b.accessible_enabled(), Some(false), "the order button is never disabled");
+    // One refuge: no order button, no strip.
+    mr_gui::grid_round::show(&app, Some(&multi_read(&["Solo"], &[(0, 1, 5_000)])));
+    pump_until(&app, "one refuge", |_| true);
+    assert!(by_role(&app, AccessibleRole::Button, "Move Solo up").is_none(), "no strip for one refuge");
+    assert!(by_role(&app, AccessibleRole::Button, "Row order: Creation order. Change the order").is_none(), "no order button for one refuge");
+}
+
+fn drag_card(app: &AppWindow, from: slint::LogicalPosition, to: slint::LogicalPosition, release: bool) {
+    let left = slint::platform::PointerEventButton::Left;
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: from });
+    app.window().dispatch_event(WindowEvent::PointerPressed { position: from, button: left });
+    ms(600);
+    pump_until(app, "the press", |_| true);
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: to });
+    pump_until(app, "the move", |_| true);
+    if release {
+        app.window().dispatch_event(WindowEvent::PointerReleased { position: to, button: left });
+        ms(1);
+        pump_until(app, "the release", |_| true);
+    }
+}
+
+/// GR-9.6: Esc while a row is held puts it back; a click on the card does not pick it up.
+#[test]
+fn grid_drag_esc_puts_back() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = app.global::<GridBridge>();
+    let from = card_pos(&app, "Alpha");
+    // A press without movement does nothing.
+    drag_card(&app, from, from, true);
+    assert_eq!(g.get_drag_k(), -1, "a click does not pick the row up");
+    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
+    // Held: more than 4 px.
+    drag_card(&app, from, slint::LogicalPosition::new(from.x, from.y + 300.0), false);
+    assert_eq!(g.get_drag_k(), 0, "the row is held");
+    esc(&app);
+    ms(1);
+    pump_until(&app, "Esc", |_| true);
+    assert_eq!(g.get_drag_k(), -1, "Esc puts it back");
+    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
+}
+
+/// GR-9.5, GR-11: after a move the arrow's description is T-GR-57 until the next focus change.
+#[test]
+fn grid_move_announcement() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    tab_to(&app, "Move Alpha down");
+    common::press(app.window(), "\n");
+    ms(1);
+    pump_until(&app, "moved", |_| true);
+    let a = by_role(&app, AccessibleRole::Button, "Move Alpha down").expect("the arrow");
+    assert_eq!(a.accessible_description().as_deref(), Some("Alpha moved to row 2 of 3"), "T-GR-57");
+    common::tab(app.window());
+    ms(1);
+    pump_until(&app, "tab", |_| true);
+    let a = by_role(&app, AccessibleRole::Button, "Move Alpha down").expect("the arrow");
+    assert_eq!(a.accessible_description().unwrap_or_default().as_str(), "", "gone after the next focus change");
+}
+
+/// GR-10.5: a read that ends while a row is held cancels the drag (no drop) and the new values show.
+#[test]
+fn grid_read_ends_during_drag() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = app.global::<GridBridge>();
+    let from = card_pos(&app, "Alpha");
+    drag_card(&app, from, slint::LogicalPosition::new(from.x, from.y + 300.0), false);
+    assert_eq!(g.get_drag_k(), 0);
+    three(&app);
+    assert_eq!(g.get_drag_k(), -1, "the drag is cancelled");
+    ms(1);
+    pump_until(&app, "the release", |_| true);
+    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"], "no drop after the read");
+}
+
+/// GR-15: nothing a key does animates: a keyboard reorder shows its rows at once.
+#[test]
+fn grid_keyboard_changes_instant() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    tab_to(&app, "Move Alpha down");
+    common::press(app.window(), "\n");
+    pump_until(&app, "moved", |_| true);
+    assert_eq!(row_names(&app), vec!["Beta", "Alpha", "Gamma"], "the rows are in place with no time passing");
+    let ys: Vec<f32> = ElementHandle::find_by_element_type_name(&app, "LabelCard")
+        .map(|c| c.absolute_position().y)
+        .collect();
+    assert!(ys.windows(2).all(|w| w[0] != w[1]));
+    assert!(!GRID_SRC.contains("animate y"), "no animated reorder");
+}
+
+/// GR-9.6: a ghost 56 px tall and a 2 px drop line while held; a release outside the panel puts the row back; a release
+/// over the grid takes the new order at once and Your order becomes the active one.
+#[test]
+fn grp_drag_ghost_and_drop_line() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = app.global::<GridBridge>();
+    let from = card_pos(&app, "Alpha");
+    let gamma = card_pos(&app, "Gamma");
+    // Held over the bottom of the last row: the gap below it.
+    drag_card(&app, from, slint::LogicalPosition::new(gamma.x, gamma.y + 90.0), false);
+    assert_eq!(g.get_drag_k(), 0);
+    assert_eq!(g.get_drop_at(), 3, "the gap below the last row");
+    // Outside the panel: back.
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(from.x, 3.0) });
+    app.window().dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(from.x, 3.0), button: slint::platform::PointerEventButton::Left });
+    ms(1);
+    pump_until(&app, "outside", |_| true);
+    assert_eq!(g.get_drag_k(), -1);
+    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"], "a release outside puts the row back");
+    // Inside: the new order, at once.
+    drag_card(&app, from, slint::LogicalPosition::new(gamma.x, gamma.y + 90.0), true);
+    assert_eq!(row_names(&app), vec!["Beta", "Gamma", "Alpha"], "the drop applies at once");
+    assert_eq!(g.get_order_checked(), 1, "Your order is active");
+}
+
+// ---- phases 4 and 5: banners, footer, key -----------------------------------------------------
+
+/// A read with a confirmed coin in wallet (0, 0) of epoch 0 (open) and a confirmed coin at slot 1 of the same cell.
+fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::GridRead {
+    use refugium_view::dashboard::grid::GridCoin;
+    let mut read = multi_read(&["Alpha", "Beta"], &[]);
+    let coin = |n: usize, sats: u64| GridCoin {
+        sats,
+        confirmations: 10,
+        txid: format!("{:064x}", 100 + n),
+        vout: 0,
+    };
+    if main {
+        read.wallets[0].coins.push(coin(1, 10_000));
+    }
+    if variant {
+        let mut w = read.wallets[0].clone();
+        w.s = 1;
+        w.label = w.label.replace("member (0, 0)", "member (0, 1)");
+        w.coins = vec![coin(2, 20_000)];
+        read.wallets.push(w);
+    }
+    read
+}
+
+fn buttons_named(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label)
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect()
+}
+
+/// GR-12.2: T-GR-70 reads "Open Origin" and opens wallet (0, 0).
+#[test]
+fn grid_banner_open_button() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, false)));
+    pump_until(&app, "the banner", |_| true);
+    let open = buttons_named(&app, "Open Origin");
+    assert_eq!(open.len(), 1, "the Main banner's Open button");
+    open[0].invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+}
+
+/// GR-12: two banners, the Main banner above the variant banner, 16 px apart; the Main banner's buttons T-GR-70 and
+/// T-GR-71, the variant banner's T-GR-71 alone; Dismiss hides its banner only and persists.
+#[test]
+fn grp_banner_on_screen() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
+    pump_until(&app, "the banners", |_| true);
+    let g = app.global::<GridBridge>();
+    assert!(g.get_main_shown() && g.get_var_shown());
+    assert_eq!(g.get_banner_heading().as_str(), "Coins arrived in an epoch that is already open to your heirs");
+    assert!(g.get_main_body().starts_with("0.00010000 sBTC reached Alpha, Origin"));
+    assert!(g.get_var_body().starts_with("0.00020000 sBTC reached a variant wallet of Alpha, Origin"));
+    let banners: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "GridBanner").collect();
+    assert_eq!(banners.len(), 2);
+    let mut ys: Vec<(f32, f32)> = banners.iter().map(|b| (b.absolute_position().y, b.size().height)).collect();
+    ys.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!((ys[1].0 - (ys[0].0 + ys[0].1) - 16.0).abs() < 0.6, "16 px apart: {ys:?}");
+    assert_eq!(buttons_named(&app, "Open Origin").len(), 1, "T-GR-70 on the Main banner only");
+    let dismiss = buttons_named(&app, "Dismiss");
+    assert_eq!(dismiss.len(), 2, "each banner has its Dismiss");
+    // The variant banner's Dismiss (the lower one) hides it only.
+    let lower = dismiss
+        .iter()
+        .max_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y))
+        .unwrap();
+    lower.invoke_accessible_default_action();
+    pump_until(&app, "dismissed", |_| true);
+    assert!(g.get_main_shown() && !g.get_var_shown(), "that banner only");
+    assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
+    let dir = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
+    let text = std::fs::read_to_string(dir.join("grid-settings")).expect("persisted");
+    assert!(text.contains("dismissed") && !text.contains("2137a84b584e5429"), "hashed: {text}");
+    // The same coins at the next read: still hidden.
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
+    pump_until(&app, "the read", |_| true);
+    assert!(g.get_main_shown() && !g.get_var_shown());
+}
+
+/// GR-13.1: All refuges equals the header total and the chip; the epoch 0 footer cell adds "<sum> open to heir" when
+/// any epoch 0 cell is Open to heir.
+#[test]
+fn grid_footer_totals() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[0, 3], 1)));
+    pump_until(&app, "the grid", |_| true);
+    let g = app.global::<GridBridge>();
+    assert_eq!(g.get_footer_total().as_str(), "0.00020000 sBTC");
+    assert!(g.get_total_chip().contains("0.00020000 sBTC"), "the chip carries the same total: {}", g.get_total_chip());
+    let f: Vec<_> = g.get_footer().iter().collect();
+    assert_eq!(f[0].sum.as_str(), "0.00010000 sBTC");
+    assert_eq!(f[0].open.as_str(), "0.00010000 sBTC open to heir", "epoch 0 is open to heir");
+    assert_eq!(f.last().unwrap().open.as_str(), "", "no open sum where no cell is open");
+    assert!(texts(&app).contains(&"All refuges\n0.00020000 sBTC".to_owned()) || texts(&app).iter().any(|t| t.contains("0.00020000 sBTC")));
+}
+
+/// GR-13.1: 54 px, a 2 px top border, "All refuges" under the label column, one 131 px cell per epoch index.
+#[test]
+fn grp_footer_on_screen() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[0, 3], 1)));
+    pump_until(&app, "the grid", |_| true);
+    let g = app.global::<GridBridge>();
+    let f: Vec<_> = g.get_footer().iter().collect();
+    assert!(f.len() >= 2);
+    for c in &f {
+        assert_eq!(c.width, 131.0, "131 px a cell");
+    }
+    assert_eq!(f[1].x - f[0].x, 131.0, "from the track's left edge in epoch order");
+    let footer = ElementHandle::find_by_element_id(&app, "GridPanel::footer-row").next().expect("the footer row");
+    assert_eq!(footer.size().height, 56.0, "54 px and its 2 px border");
+    assert!(GRID_SRC.contains("SelectableText"), "each cell one selectable block");
+    assert!(g.get_scroll_width() >= f.len() as f32 * 131.0, "the scroll width covers the footer");
+}
+
+/// GR-13.3: the key's lines in order, 14 px caption text, no Tab stops.
+#[test]
+fn grp_key_lines() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = app.global::<GridBridge>();
+    let key: Vec<String> = g.get_key().iter().map(|s| s.to_string()).collect();
+    assert_eq!(key[0], "your heirs can spend now");
+    assert_eq!(key[4], "Date refuge: each wallet opens on its own date");
+    assert_eq!(key[14].starts_with("Ticks are 52,560 blocks apart"), true);
+    let tags: Vec<String> = g.get_key_tags().iter().map(|s| s.to_string()).collect();
+    assert_eq!(tags, vec!["Open to heir", "Move soon", "Refresh soon", "Funded", "Empty"]);
+    let t = texts(&app);
+    for line in [&key[0], &key[4], &key[7], &key[10], &key[11]] {
+        assert!(t.contains(line), "the key line {line:?}");
+    }
+    assert!(!t.contains(&key[12]), "the stack line only when a drawn cell carries marks");
+    assert!(!t.contains(&key[13]), "the scroll hint only while the track is wider than the panel");
+    let ys: Vec<f32> = [&key[0], &key[4], &key[7], &key[10], &key[11], &key[14]]
+        .iter()
+        .map(|l| {
+            text_items(app.window())
+                .into_iter()
+                .find(|x| &x.text == *l)
+                .map(|x| x.rect.1)
+                .unwrap_or(f32::MAX)
+        })
+        .collect();
+    assert!(ys.windows(2).all(|w| w[0] < w[1]), "in GR-13.3's order: {ys:?}");
+    // No Tab stops among the key's elements.
+    assert!(GRID_SRC.contains("export component GridKey"));
+    let key_src = GRID_SRC.split("export component GridKey").nth(1).unwrap().split("// The panel (GR-3.1)").next().unwrap();
+    assert!(!key_src.contains("FocusScope") && !key_src.contains("TouchArea"), "no Tab stops in the key");
+    // One refuge: no grip and sort lines.
+    mr_gui::grid_round::show(&app, Some(&multi_read(&["Solo"], &[(0, 1, 5_000)])));
+    pump_until(&app, "one refuge", |_| true);
+    let t = texts(&app);
+    assert!(!t.contains(&key[10]) && !t.contains(&key[11]), "neither with K = 1");
+}
+
+/// GR-3.4: the ticks stand every 52,560 blocks and the key says so.
+#[test]
+fn grid_tick_every_52560_blocks() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = app.global::<GridBridge>();
+    let ticks: Vec<_> = g.get_ticks().iter().collect();
+    assert!(ticks.len() >= 3);
+    for w in ticks.windows(2) {
+        assert!((w[1].x - w[0].x - g.get_tau()).abs() < 0.01, "tau apart");
+    }
+    assert!(g.get_key().row_data(14).unwrap().contains("52,560 blocks"), "T-GR-94");
+}
+
+/// GR-5.4: a cell carries one tag, never a second pill or "Move now"; the key's tag words are the five.
+#[test]
+fn grid_cell_tags_by_first_coins() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, false)));
+    pump_until(&app, "the grid", |_| true);
+    for (_, e) in cells(&app) {
+        let name = e.accessible_label().unwrap_or_default().to_string();
+        assert!(!name.contains("Move now") && !name.contains("Refresh now"), "{name}");
+    }
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "GridCell").count(),
+        cells(&app).len()
+    );
+    assert!(!GRID_SRC.contains("Move now"));
+}
+
+/// GR-17.4: the code that draws T-GR-98 and the key's T-GR-86 line each carry the variant boards comment next to the text.
+#[test]
+fn grid_variant_explainer_cites_boards() {
+    let comment = "Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled; canvas https://claude.ai/artifact/W2PA3Xy4LikEyE93VHZnPt";
+    let texts_src = include_str!("../../refugium-view/src/dashboard/grid/texts.rs");
+    let at = texts_src.find("T-GR-98").expect("T-GR-98's draw");
+    let near = |src: &str, needle: &str| {
+        src.match_indices(needle).any(|(i, _)| {
+            let lo = i.saturating_sub(600);
+            let hi = (i + 600).min(src.len());
+            src[lo..hi].contains(comment)
+        })
+    };
+    assert!(at > 0 && near(texts_src, "T-GR-98"), "the card's T-GR-98 carries the comment");
+    assert!(near(GRID_SRC, "GridBridge.key[12]"), "the key's T-GR-86 line carries the comment");
+}
+
+/// GR-9.9: one refuge: no order button, no strip, no order key lines.
+#[test]
+fn grid_one_refuge_no_order_controls() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&multi_read(&["Solo"], &[(0, 1, 5_000)])));
+    pump_until(&app, "one refuge", |_| true);
+    let g = app.global::<GridBridge>();
+    assert!(g.get_single());
+    assert!(buttons_named(&app, "Move Solo up").is_empty() && buttons_named(&app, "Move Solo down").is_empty(), "arrows absent, not disabled");
+    assert!(ElementHandle::find_by_element_type_name(&app, "OrderButton").next().is_none());
+    right_click(&app, card_pos(&app, "Solo"));
+    assert!(menu(&app).is_none(), "no right-click menu for one refuge");
+}
+
+/// GR-10.1: Tab reaches the order button, row 1's Move up and Move down, its cells, row 2 ..., and the key has no stops.
+#[test]
+fn grid_tab_order() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let mut seen: Vec<String> = vec![];
+    for _ in 0..80 {
+        if let Some(f) = focused(&app) {
+            if seen.last() != Some(&f) {
+                seen.push(f);
+            }
+        }
+        common::tab(app.window());
+    }
+    let at = |label: &str| seen.iter().position(|s| s == label);
+    let (ob, up, down) = (
+        at(ORDER_BUTTON),
+        at("Move Alpha up"),
+        at("Move Alpha down"),
+    );
+    assert!(ob.is_some() && up.is_some() && down.is_some(), "{seen:?}");
+    assert!(ob < up && up < down, "order button, Move up, Move down: {seen:?}");
+    let first_cell = seen.iter().position(|s| s.starts_with("Alpha, ")).expect("Alpha's cell");
+    assert!(down.unwrap() < first_cell, "the cells follow the arrows");
+    let beta_up = at("Move Beta up").expect("row 2");
+    assert!(first_cell < beta_up, "row 2 follows row 1's cells");
+    assert!(seen.iter().all(|s| !s.contains("Ticks are")), "the key has no Tab stops");
 }

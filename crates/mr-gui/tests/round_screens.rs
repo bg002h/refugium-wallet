@@ -3050,6 +3050,25 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             let b = app.global::<BalanceBridge>();
             some("dashboard-total", b.get_total_line(), &mut out);
             some("offer-note", b.get_offer_note(), &mut out);
+            // The grid's footer blocks (GR-13.1): "All refuges" and one block per epoch cell.
+            {
+                use slint::Model;
+                let g = app.global::<mr_gui::ui::GridBridge>();
+                if g.get_shown() {
+                    out.push((
+                        "grid-footer-all",
+                        format!("{}\n{}", g.get_footer_label(), g.get_footer_total()),
+                    ));
+                    for f in g.get_footer().iter() {
+                        let open = if f.open.is_empty() {
+                            String::new()
+                        } else {
+                            format!("\n{}", f.open)
+                        };
+                        out.push(("grid-footer-cell", format!("{}\n{}{}", f.label, f.sum, open)));
+                    }
+                }
+            }
             if b.get_has_sums() {
                 out.push(("balance-confirmed", b.get_confirmed().to_string()));
                 out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
