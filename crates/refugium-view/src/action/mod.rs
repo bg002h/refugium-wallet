@@ -3,8 +3,12 @@
 //! Cancel and Continue. Continue's press (the Build job) is [`crate::action`]'s next step.
 
 pub mod block;
+mod job;
 
-use refugium_node::node::Node;
+pub use job::{ActionCall, ActionDone, run_continue};
+
+use refugium_node::core::Core;
+use refugium_node::node::{Clock, Node};
 
 use crate::balance::{BalanceModel, FirstEpoch, sbtc};
 use crate::create::Gate;
@@ -101,7 +105,17 @@ pub struct ActionView {
     pub cont: Gate,
     /// The target wallet (k, t); `None` when the action is off or nothing is read.
     pub target: Option<(usize, u64)>,
+    /// T-AC-33, under the buttons: the chain moved since step 1 was opened.
+    pub changed: Option<&'static str>,
+    /// The latest Continue's state text under the buttons (a refusal, an error).
+    pub result: Vec<String>,
+    /// mr's panel of a refused or disagreeing hand-out.
+    pub shown: Option<crate::mr_panel::Shown>,
 }
+
+/// T-AC-33.
+pub const CHANGED_TEXT: &str =
+    "The chain moved since you opened this screen. Check what changes and confirm again.";
 
 /// What a wallet's step 1 is drawn from, taken from the latest read.
 struct Facts {
@@ -195,6 +209,50 @@ impl ActionModel {
     /// Tick or untick the box (inside the lead).
     pub fn set_tick(&mut self, on: bool) {
         self.ticked = on;
+    }
+
+    /// Press Continue: the job's values and lock. RED skeleton: refuses.
+    pub fn begin_continue(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &mut Node,
+    ) -> Result<ActionCall, Gate> {
+        let _ = (balance, restore, node);
+        Err(Gate::off("not built"))
+    }
+
+    /// A Continue ended. RED skeleton.
+    pub fn finish_continue(
+        &mut self,
+        balance: &mut BalanceModel,
+        restore: &RestoreModel,
+        node: &mut Node,
+        done: ActionDone,
+    ) {
+        let _ = (balance, restore, node, done);
+    }
+
+    /// Press Continue and run the job on this thread (which has `STACK_BYTES` of stack).
+    pub fn continue_run(
+        &mut self,
+        balance: &mut BalanceModel,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn crate::balance::AddressApi,
+    ) -> Result<(), Gate> {
+        let call = self.begin_continue(balance, restore, node)?;
+        let done = run_continue(call, core, clock, api);
+        self.finish_continue(balance, restore, node, done);
+        Ok(())
+    }
+
+    /// Whether Continue found the action off and left step 1: wallet (k, e) shows, drawn for the
+    /// new read (SP-11, ruling R3).
+    pub fn left(&self) -> bool {
+        false
     }
 
     fn fee_value(&self) -> Option<u64> {
@@ -303,6 +361,9 @@ impl ActionModel {
             ],
             cont,
             target: target.map(|t| (k, t)),
+            changed: None,
+            result: Vec::new(),
+            shown: None,
         })
     }
 

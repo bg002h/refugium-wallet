@@ -611,6 +611,8 @@ struct FakeEpochs {
     core: Option<refugium_node::fake::ScriptedCore>,
     /// Every `api::address` request seen: (epoch, shape, change, min_lead, accept_deadline).
     sent: Arc<Mutex<Vec<SentRequest>>>,
+    /// The `slot` of every `api::address` request seen.
+    slots: Arc<Mutex<Vec<usize>>>,
     /// What `api::address` answers: `Ok(address)` or `Err(failure message)`; `None` is the old
     /// "no address in this fake".
     address: Option<Result<String, String>>,
@@ -623,6 +625,7 @@ impl FakeEpochs {
             answer: Arc::new(answer),
             core: None,
             sent: Arc::default(),
+            slots: Arc::default(),
             address: None,
         }
     }
@@ -641,6 +644,7 @@ impl AddressApi for FakeEpochs {
         _: Network,
         _: &mut dyn Io,
     ) -> MrOutcome<Option<String>> {
+        self.slots.lock().unwrap().push(req.slot);
         self.sent.lock().unwrap().push((
             req.epoch,
             req.shape,
@@ -3045,6 +3049,7 @@ struct ActFx {
     b: BalanceModel,
     m: Restore,
     node: Node,
+    sc: ScriptedCore,
 }
 
 /// Wallets (k, e, label paths) with `coins` (amount text, confirmations) on `from`, read twice:
@@ -3058,16 +3063,42 @@ fn act(
     o: FirstEpoch,
     kind: ActionKind,
 ) -> ActFx {
-    let descs = wallets
-        .iter()
-        .flat_map(|&(k, e, paths)| send_descs_paths(k, e, paths))
-        .collect();
     let parent = format!("wsh(k{}e{})#aaaaaaaa", from.0, from.1);
     let outs: Vec<String> = coins
         .iter()
         .enumerate()
         .map(|(n, (amount, conf))| send_support::out(n as u64 + 1, 0, amount, *conf, &[&parent]))
         .collect();
+    act_outs(wallets, Vec::new(), &outs, from, d, o, kind)
+}
+
+/// The receive and change descriptors of variant member (e, s) of refuge k.
+fn variant_descs(k: usize, e: u64, s: u64) -> Vec<mr_codec::api::WatchDescriptor> {
+    let label = format!(
+        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; @0 any time; shape {k} (id 0102030{k})"
+    );
+    vec![
+        send_support::wd(&label, &format!("wsh(k{k}e{e}v{s})#aaaaaaaa"), false),
+        send_support::wd("", &format!("wsh(k{k}e{e}v{s}c)#aaaaaaab"), true),
+    ]
+}
+
+/// [`act`] with the Core outputs given and more descriptors (the variant members).
+fn act_outs(
+    wallets: &[(usize, u64, &str)],
+    extra: Vec<mr_codec::api::WatchDescriptor>,
+    outs: &[String],
+    from: (usize, u64),
+    d: FirstEpoch,
+    o: FirstEpoch,
+    kind: ActionKind,
+) -> ActFx {
+    let mut descs: Vec<mr_codec::api::WatchDescriptor> = wallets
+        .iter()
+        .flat_map(|&(k, e, paths)| send_descs_paths(k, e, paths))
+        .collect();
+    descs.extend(extra);
+    let outs = outs.to_vec();
     let (_, mut b, m, mut node, sc) = send_support::watching_set(descs, &outs);
     script_read(
         &sc,
@@ -3080,7 +3111,8 @@ fn act(
         .unwrap();
     let mut a = ActionModel::new();
     a.open(kind, from.0, from.1);
-    ActFx { a, b, m, node }
+    sc.clear();
+    ActFx { a, b, m, node, sc }
 }
 
 impl ActFx {
@@ -3452,4 +3484,472 @@ fn scpp_continue_off_reasons() {
     assert!(!v.cont.enabled);
     assert_eq!(v.cont.reason.as_deref(), f.node.job_line());
     drop(ticket);
+}
+
+// ---- E2: Continue's Build job --------------------------------------------------------------
+
+const TARGET: &str = "tb1qtargetofe2";
+const T_AC_33: &str =
+    "The chain moved since you opened this screen. Check what changes and confirm again.";
+
+/// A fake that answers d and o from `ask` and hands out [`TARGET`].
+fn e2_fake(ask: &Arc<Mutex<(FirstEpoch, FirstEpoch)>>) -> FakeEpochs {
+    let a = ask.clone();
+    let mut fake = FakeEpochs::new(move |_, lead| {
+        let a = a.lock().unwrap();
+        if lead == 180 {
+            a.0.clone()
+        } else {
+            a.1.clone()
+        }
+    });
+    fake.address = Some(Ok(TARGET.to_owned()));
+    fake
+}
+
+/// The wallets of the E2 rows: epochs 0 to 3 of the wait card.
+fn e2_wallets(paths: &str) -> Vec<(usize, u64, &str)> {
+    (0..4).map(|e| (0, e, paths)).collect()
+}
+
+impl ActFx {
+    /// Core's replies up to the tip read; `through` adds the hand-out, `listunspent` over `outs`
+    /// and the PSBT's calls over `inputs` (amounts) with one output of `sum`, in the job's order.
+    fn script_continue(&self, through: Option<(&[String], &[&str], &str)>) {
+        send_support::script_tip(&self.sc);
+        if let Some((outs, inputs, sum)) = through {
+            self.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            self.sc
+                .reply_text(Method::GetReceivedByAddress, "0.00000000");
+            self.sc.reply_text(Method::ListUnspent, &unspent(outs));
+            send_support::script_funded(&self.sc, "0.00000141", -1);
+            send_support::script_decode(&self.sc, &[(TARGET, sum)], inputs, "0.00000141");
+        }
+    }
+
+    /// Press Continue and run the job on a `STACK_BYTES` thread.
+    fn go(&mut self, fake: &FakeEpochs) -> Result<(), refugium_view::create::Gate> {
+        let mut core = self.sc.clone();
+        big(|| {
+            self.a.continue_run(
+                &mut self.b,
+                &self.m,
+                &mut self.node,
+                &mut core,
+                &CLOCK,
+                fake,
+            )
+        })
+    }
+}
+
+/// SP-11, SP-18 item 3: the hand-out at Continue has `accept_deadline` true for epochs 0 and 1
+/// (open, inside the lead), false for epoch 2 (the deposit epoch); nothing is handed out before
+/// Continue.
+#[test]
+fn scp_refresh_accept_deadline_only_when_acknowledged() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    // (wallet epoch, the acknowledgement, the request's accept_deadline)
+    for (e, expect) in [(0_u64, true), (1, true), (2, false)] {
+        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+        let fake = e2_fake(&ask);
+        let parent = format!("wsh(k0e{e})#aaaaaaaa");
+        let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+        let mut f = act_outs(
+            &wallets,
+            Vec::new(),
+            &outs,
+            (0, e),
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        );
+        assert!(!f.a.edit_fee("1.5"));
+        match e {
+            0 => f.a.edit_sentence(T_AC_22),
+            1 => f.a.set_tick(true),
+            _ => {}
+        }
+        assert!(fake.sent().is_empty(), "no hand-out before Continue");
+        f.script_continue(Some((&outs, &["0.00150000"], "0.00149859")));
+        f.go(&fake).unwrap();
+        assert_eq!(
+            fake.sent(),
+            [(e, None, false, 180, expect)],
+            "the hand-out of a refresh of epoch {e}"
+        );
+    }
+}
+
+/// SP-11 (I-3): Continue reads the tip, d and o again; a changed kind stops Build before any
+/// hand-out, draws step 1 for the new values with the acknowledgement cleared and T-AC-33.
+#[test]
+fn scp_continue_rereads_kind() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let fake = e2_fake(&ask);
+    let parent = "wsh(k0e1)#aaaaaaaa";
+    let outs = [send_support::out(1, 0, "0.00150000", 3, &[parent])];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 1),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.set_tick(true);
+    // o moves to 2: epoch 1 is open now.
+    *ask.lock().unwrap() = (FirstEpoch::Epoch(2), FirstEpoch::Epoch(2));
+    f.script_continue(None);
+    f.go(&fake).unwrap();
+    assert!(fake.sent().is_empty(), "no AddressRequest");
+    let v = f.view();
+    assert_eq!(v.changed, Some(T_AC_33));
+    let block = v.block.expect("the block, drawn again");
+    let field = block.sentence.expect("the typed sentence (open)");
+    assert_eq!(field.text, "", "unfilled");
+    assert!(!v.cont.enabled);
+    assert_eq!(
+        f.b.epoch_values(&f.m, &f.node).unwrap().o,
+        vec![FirstEpoch::Epoch(2)],
+        "the new values replace the held ones"
+    );
+}
+
+/// SP-11 (I-8): the `walletcreatefundedpsbt` call takes exactly the confirmed outputs of the
+/// wallet (no unconfirmed, no variant's), one output of their sum, no change address, and
+/// `getaddressinfo` is not run; step 1 names the unconfirmed amount; Move forward makes the same
+/// call to wallet (0, 3)'s address.
+#[test]
+fn scp_action_psbt_call() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let parent = "wsh(k0e2)#aaaaaaaa";
+    let variant = "wsh(k0e2v1)#aaaaaaaa";
+    let outs = [
+        send_support::out(1, 0, "0.00100000", 3, &[parent]),
+        send_support::out(2, 0, "0.00050000", 5, &[parent]),
+        send_support::out(3, 0, "0.00020000", 0, &[parent]),
+        send_support::out(4, 0, "0.00300000", 3, &[variant]),
+    ];
+    for kind in [ActionKind::Refresh, ActionKind::Move] {
+        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+        let fake = e2_fake(&ask);
+        let mut f = act_outs(
+            &wallets,
+            variant_descs(0, 2, 1),
+            &outs,
+            (0, 2),
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            kind,
+        );
+        assert!(!f.a.edit_fee("1.5"));
+        let v = f.view();
+        assert_eq!(
+            v.unconfirmed.as_deref(),
+            Some(
+                "0.00020000 sBTC not confirmed yet stays here. Once it confirms, do this again for it."
+            ),
+            "T-AC-09"
+        );
+        f.script_continue(Some((&outs, &["0.00100000", "0.00050000"], "0.00149859")));
+        f.go(&fake).unwrap();
+        let (_, p) = send_support::funded_call(&f.sc);
+        let mut spent: Vec<(String, u64)> = p["inputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| {
+                (
+                    i["txid"].as_str().unwrap().to_owned(),
+                    i["vout"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        spent.sort();
+        assert_eq!(
+            spent,
+            [(send_support::txid(1), 0), (send_support::txid(2), 0)],
+            "inputs are exactly A and B"
+        );
+        assert_eq!(p["outputs"], json!([{ TARGET: "0.00150000" }]));
+        assert_eq!(p["options"]["add_inputs"], json!(false));
+        assert_eq!(p["options"]["subtractFeeFromOutputs"], json!([0]));
+        assert!(
+            p["options"].get("changeAddress").is_none(),
+            "no changeAddress"
+        );
+        assert!(!f.sc.calls().contains(&Method::GetAddressInfo));
+        let want = if kind == ActionKind::Move { 3 } else { 2 };
+        assert_eq!(fake.sent()[0].0, want, "the target's epoch");
+    }
+}
+
+/// SP-7 (I-9): row R14's text names the button that started the job: Continue for an action,
+/// "Show the next address" for T-RH-02's read, "Recheck balance" for a read a Recheck press
+/// started.
+#[test]
+fn scp_r14_names_pressed_button() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let syncing = |sc: &ScriptedCore| {
+        sc.reply(Method::GetBlockchainInfo, tip_reply_syncing());
+    };
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let fake = e2_fake(&ask);
+    let outs = [send_support::out(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &["wsh(k0e0)#aaaaaaaa"],
+    )];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.edit_sentence(T_AC_22);
+    syncing(&f.sc);
+    f.go(&fake).unwrap();
+    let v = f.view();
+    assert_eq!(
+        v.result,
+        ["Your node is still syncing (block 10 of 20). Press Continue when it has caught up."]
+    );
+    // T-RH-02's read, and a read a Recheck press started.
+    use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
+    for (start, button) in [
+        (ShowNext, "Show the next address"),
+        (Recheck, "Recheck balance"),
+    ] {
+        let sc = f.sc.clone();
+        sc.clear();
+        syncing(&sc);
+        receive_read_wallet(&mut f.b, &f.m, &mut f.node, &sc, &REAL, (0, 0), start).unwrap();
+        let r = receive_view(&f.b, &f.m, &f.node);
+        assert_eq!(
+            r.lines,
+            [format!(
+                "Your node is still syncing (block 10 of 20). Press {button} when it has caught up."
+            )],
+            "{button}"
+        );
+    }
+}
+
+fn tip_reply_syncing() -> serde_json::Value {
+    let mut v = tip_reply(TIP_HEIGHT, u64::from(support::TIP_TIME));
+    v["blocks"] = json!(10);
+    v["headers"] = json!(20);
+    v
+}
+
+/// SP-11: Move forward from (0, 0) with d = 2 hands out for epoch 2, from (0, 2) for epoch 3; a
+/// refresh for its own epoch; every request has slot 0 and `change` false at `min_lead` 180.
+#[test]
+fn scpp_continue_target_hand_out() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    // (kind, from epoch, target epoch)
+    for (kind, e, t) in [
+        (ActionKind::Move, 0_u64, 2_u64),
+        (ActionKind::Move, 2, 3),
+        (ActionKind::Refresh, 2, 2),
+    ] {
+        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+        let fake = e2_fake(&ask);
+        let parent = format!("wsh(k0e{e})#aaaaaaaa");
+        let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+        let mut f = act_outs(
+            &wallets,
+            Vec::new(),
+            &outs,
+            (0, e),
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            kind,
+        );
+        assert!(!f.a.edit_fee("1.5"));
+        f.script_continue(Some((&outs, &["0.00150000"], "0.00149859")));
+        f.go(&fake).unwrap();
+        let sent = fake.sent();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(
+            (sent[0].0, sent[0].1, sent[0].2, sent[0].3),
+            (t, None, false, 180)
+        );
+        assert_eq!(*fake.slots.lock().unwrap(), [0], "slot 0");
+    }
+}
+
+/// SP-11: an mr refusal leaves step 1 with that state's text, its fields and the acknowledgement
+/// kept.
+#[test]
+fn scpp_continue_refusal_keeps_step1() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let mut fake = e2_fake(&ask);
+    fake.address = Some(Err("mr: epoch 0 is not handed out".to_owned()));
+    let outs = [send_support::out(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &["wsh(k0e0)#aaaaaaaa"],
+    )];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.edit_sentence(T_AC_22);
+    send_support::script_tip(&f.sc);
+    f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+    f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    f.go(&fake).unwrap();
+    let v = f.view();
+    assert!(v.shown.is_some(), "mr's refusal under the buttons");
+    assert_eq!(v.fee.text, "1.5", "the fee is kept");
+    let field = v.block.unwrap().sentence.unwrap();
+    assert_eq!(field.text, T_AC_22, "the acknowledgement is kept");
+    assert!(v.cont.enabled, "Continue stays on");
+    assert!(v.changed.is_none());
+}
+
+/// SP-11 (ruling R3): when Continue's reads leave the action off, nothing is handed out, step 1
+/// is left, the held values are replaced, and T-AC-33 is not shown.
+#[test]
+fn scpp_continue_action_off_to_wallet() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let outs = [send_support::out(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &["wsh(k0e1)#aaaaaaaa"],
+    )];
+    let start = |kind: ActionKind| {
+        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+        let fake = e2_fake(&ask);
+        let mut f = act_outs(
+            &wallets,
+            Vec::new(),
+            &outs,
+            (0, 1),
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            kind,
+        );
+        assert!(!f.a.edit_fee("1.5"));
+        (ask, fake, f)
+    };
+    // Move forward, d none at Continue: Move forward is off with T-SD-10 afterwards.
+    let (ask, fake, mut f) = start(ActionKind::Move);
+    *ask.lock().unwrap() = (FirstEpoch::None, FirstEpoch::Epoch(1));
+    f.script_continue(None);
+    f.go(&fake).unwrap();
+    assert!(fake.sent().is_empty());
+    assert!(f.a.left(), "step 1 is left");
+    assert!(f.view().changed.is_none(), "no T-AC-33");
+    let actions = f.b.wallet_actions(&f.m, &f.node, 0, 1, "R");
+    let mv = &actions.controls[3];
+    assert!(!mv.enabled);
+    assert_eq!(
+        mv.line,
+        "Every epoch of R has opened to your heirs or opens within 180 days, so none of them takes deposits."
+    );
+    // Refresh, d refused at Continue: off with T-WS-19.
+    let (ask, fake, mut f) = start(ActionKind::Refresh);
+    *ask.lock().unwrap() = (
+        FirstEpoch::Refused("mr: x".to_owned()),
+        FirstEpoch::Epoch(1),
+    );
+    f.a.set_tick(true);
+    f.script_continue(None);
+    f.go(&fake).unwrap();
+    assert!(fake.sent().is_empty() && f.a.left());
+    let actions = f.b.wallet_actions(&f.m, &f.node, 0, 1, "R");
+    assert!(!actions.controls[2].enabled);
+    assert!(
+        actions.controls[2]
+            .line
+            .starts_with("Refugium Wallet cannot tell which epoch of R")
+    );
+    // Refresh of an inside-the-lead epoch with d none at Continue stays on: kind unchanged, the
+    // request goes out with accept_deadline true, no T-AC-33.
+    let (ask, fake, mut f) = start(ActionKind::Refresh);
+    *ask.lock().unwrap() = (FirstEpoch::None, FirstEpoch::Epoch(1));
+    f.a.set_tick(true);
+    f.script_continue(Some((&outs, &["0.00150000"], "0.00149859")));
+    f.go(&fake).unwrap();
+    assert_eq!(fake.sent(), [(1, None, false, 180, true)]);
+    assert!(!f.a.left());
+    assert!(f.view().changed.is_none());
+}
+
+/// SP-11: a changed kind replaces refuge k's held values; step 1 opened again is drawn for them,
+/// and its Continue (the sentence typed, o = 2 still) sends the request with no T-AC-33.
+#[test]
+fn scpp_continue_kind_changed_replaces_held() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let fake = e2_fake(&ask);
+    let outs = [send_support::out(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &["wsh(k0e1)#aaaaaaaa"],
+    )];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 1),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.set_tick(true);
+    *ask.lock().unwrap() = (FirstEpoch::Epoch(2), FirstEpoch::Epoch(2));
+    f.script_continue(None);
+    f.go(&fake).unwrap();
+    assert_eq!(f.view().changed, Some(T_AC_33));
+    // Step 1 left for wallet (0, 1) and Refresh the wait pressed again: the open block, for o = 2.
+    f.a.open(ActionKind::Refresh, 0, 1);
+    assert!(!f.a.edit_fee("1.5"));
+    let v = f.view();
+    assert!(
+        v.block.as_ref().unwrap().sentence.is_some(),
+        "the typed sentence (open)"
+    );
+    f.a.edit_sentence(T_AC_22);
+    f.script_continue(Some((&outs, &["0.00150000"], "0.00149859")));
+    f.go(&fake).unwrap();
+    assert_eq!(fake.sent(), [(1, None, false, 180, true)]);
+    assert!(
+        f.view().changed.is_none(),
+        "no T-AC-33 on the second Continue"
+    );
 }
