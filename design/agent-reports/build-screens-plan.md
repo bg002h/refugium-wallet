@@ -224,3 +224,22 @@ Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go
   shown; `<W>` in T-AC-30 is "<R>, <E>"; the Review lines are the output with the mark, Fee, Inputs, the fee warning
   when it applies, "Not signed"; the save dialog has its own state (not Send's); Esc and the back button share one
   handler; Esc is not taken by the page while the save dialog is open.
+- Phase E gate (head 836fd21f): fmt clean (egate-fmt.log); workspace nextest 1484 run, 1483 passed, 1 failed, 21 skipped
+  (egate-ws.log; the one failure, mr-gui `version::audit_a_version_line_matches_this_checkout`, compared a binary built at
+  79bc117d with the report commit 836fd21f; rebuilt, `version` 3/3 pass); clippy --workspace --all-targets -D warnings
+  clean (egate-clippy.log, no error); code-docs-check ok (311 code files; egate-docs.log); plan gate `RESULT ok (built)` for
+  E1 E2 E3 (egate-plan.log). NOT RUN here: doc tests, windows-gnu, deny/codec/decision scripts, xvfb, regtest (CI's).
+  Pushed head 836fd21f to build/screens-plan; `mr-gui-screens` installed: "OK: mr-gui 0.1.0-alpha.1 (836fd21f)"
+  (egate-install.log). No route-count fallout in monkey.rs or round_screens.rs (the full workspace run passed).
+- G1: NOT DONE, a plan-level contradiction. Rows scpp_regtest_coin_opening and scpp_regtest_height_floor need a tip of
+  1,260,000 (`after(1260000)`) and h + 65,535 (`older(65535)`) on regtest (ruling R4). Measured on Core 31.1 regtest
+  under this machine's load: 12,009 blocks in about 8 minutes with `generatetoaddress` (about 25 blocks/s), so the 65,535
+  wait is about 45 minutes and 1,260,000 blocks several hours; no CI job can mine them. The rows also need funded
+  3of5-2heirs and Build-my-own cards minted with `api::create` (no helper exists; the existing regtest card has one
+  any-time path), and `testmempoolaccept` of an heir spend without signing can only separate "non-BIP68-final" and
+  "non-final" from a later script failure, not "succeeds". Question for the architect: (a) mint custom regtest cards
+  whose heir locks are small (for example `older(50)` and `after(150)`), since the model's opening rule is label-driven and
+  the preset heights only change the numbers; or (b) accept the label-driven rows already in screens_plan.rs as the proof
+  and close the four `lock-kind-*` lines on them; or (c) mine the heights offline once and ship a datadir. I stopped
+  there (not a funds or safety point, but the choice changes four rows' fixtures and `scripts/regtest.sh`'s counts).
+  `scpp_walk_start_to_finish` (gui) is also not done: it is G1's.
