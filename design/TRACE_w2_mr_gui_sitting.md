@@ -83,6 +83,8 @@ decide reaches the screen; they add no rule.
 | w2_wire_plates_warn, w2_wire_plate_check_not_linux, w2_wire_plate_check_spawns | §W2-10 action 1: W2-V-01 and "Check this plate" |
 | w2_wire_plate_fields, w2_wire_plate_nothing_while_typing, w2_wire_plate_code_check, w2_wire_plate_holder_check, w2_wire_plate_enter_is_check, w2_wire_plate_check_button | §W2-10 actions 2 and 3 (Brian 2026-11-18): "Check" beside each field, Enter the same, the result under the field, W2-V-04 above the holder's field, nothing judged while typing |
 | w2_wire_label_offer, w2_wire_label_changed_card | §W2-11: W2-L-01 and its action, T24's warning, the second run, W2-L-03, W2-L-02 |
+| w2_wire_phone_question, w2_wire_phone_notice, w2_wire_phone_closing_and_watch, w2_wire_phone_closing_write_again | §W2-12, §W2-13 (phase B, resume 2): the phone wallet's answers, the notice and "Make the card without a phone wallet", the closing check's lines and actions, spend or watch: each control found by its accessible label and pressed |
+| w2_cross_repo_mr_sitting (`crates/mr-gui/tests/w2_cross_repo_sitting.rs`, ignored) | §W2-12, W1T §T10.1, §T19.3: the real mr-sitting at the pin reads mr-gui's plan and closing-in and writes the hand-back and closing-out that mr-gui reads |
 
 Not driven by a row (listed, not hidden): W2-HB-06 and W2-X-05 on the screen, the anchor call after a
 read, the warning roles of W2-HB-W1 and W2-HB-07, plate warnings' placement at steps 5 and 6, and

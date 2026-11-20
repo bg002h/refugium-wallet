@@ -8401,7 +8401,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: W2 (next phase)
 - Source: mr SPEC_w1t_mr_sitting_tui.md §T19.3 items 5, 6, 7, 9, 10 (a761c728)
-- Owed: the practice banner and the mainnet refusal for a `practice yes` hand-back (item 5; a practice hand-back is now read, host-test M-1), the passphrased seat's checklist route (6), mr-gui reading the hand-back by itself (7), Receive off after a failed or replaced closing check (9; phase B shows W2-C-06 on Receive only), the record seat's signer route first (10). Receive's W2-C-01/W2-C-06 are shown only for a card with a phone wallet (W1T item 2 says every plan). The cross-repo row `w2_cross_repo_w1t` runs mr's codec at the pin (the grammar both binaries share), not the mr-sitting binary (a TUI needing a terminal); a run of the real binary on the files mr-gui wrote is still owed.
+- Owed: the practice banner and the mainnet refusal for a `practice yes` hand-back (item 5; a practice hand-back is now read, host-test M-1), the passphrased seat's checklist route (6), mr-gui reading the hand-back by itself (7), Receive off after a failed or replaced closing check (9; phase B shows W2-C-06 on Receive only), the record seat's signer route first (10). Receive's W2-C-01/W2-C-06 are shown only for a card with a phone wallet (W1T item 2 says every plan). The cross-repo row `w2_cross_repo_w1t` runs mr's codec at the pin (the grammar both binaries share), not the mr-sitting binary; the real binary at the pin is run by the ignored row `w2_cross_repo_mr_sitting` (`crates/mr-gui/tests/w2_cross_repo_sitting.rs`, command in its header; not in CI: it needs mr-sitting built from mr at the pin).
 
 ## w2-b-slint-wiring
 
