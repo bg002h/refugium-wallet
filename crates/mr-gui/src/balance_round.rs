@@ -858,4 +858,57 @@ fn wallet_body(
     sb.set_wallet_card(strings(&s.card));
     sb.set_wallet_deposits(strings(&s.deposits));
     sb.set_wallet_rows(strings(&s.rows));
+    wallet_actions(&sb, model, r, n);
+}
+
+/// The actions card (SP-8 item 6) of the wallet shown; cleared on any other route.
+fn wallet_actions(
+    sb: &crate::ui::ShellBridge,
+    model: &BalanceModel,
+    r: &refugium_view::restore::RestoreModel,
+    n: &Node,
+) {
+    let card = (sb.get_route() == crate::ui::Route::Wallet && sb.get_wallet_k() >= 0).then(|| {
+        model.wallet_actions(
+            r,
+            n,
+            usize::try_from(sb.get_wallet_k()).unwrap_or(0),
+            u64::try_from(sb.get_wallet_e()).unwrap_or(0),
+            sb.get_wallet_title().as_str(),
+        )
+    });
+    let card = card.unwrap_or_default();
+    // mr's panel: the failure line d(k) was refused with, once, under the buttons.
+    let panel = if card.panel {
+        model
+            .wallet_refusal(r, n, usize::try_from(sb.get_wallet_k()).unwrap_or(0))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let controls: Vec<crate::ui::WalletControl> = card
+        .controls
+        .iter()
+        .map(|c| crate::ui::WalletControl {
+            label: c.label.as_str().into(),
+            enabled: c.enabled,
+            line: c.line.as_str().into(),
+            open_label: c
+                .open_epoch
+                .as_ref()
+                .map_or_else(Default::default, |(t, _)| t.as_str().into()),
+            open_epoch: c
+                .open_epoch
+                .as_ref()
+                .map_or(0, |(_, e)| i32::try_from(*e).unwrap_or(0)),
+            note: c.note.clone().unwrap_or_default().into(),
+        })
+        .collect();
+    sb.set_wallet_controls(slint::ModelRc::new(slint::VecModel::from(controls)));
+    sb.set_wallet_panel(mr_panel_text(&panel).into());
+    sb.set_wallet_foot(card.foot.as_str().into());
+}
+
+fn mr_panel_text(line: &str) -> String {
+    refugium_view::mr_panel::for_mono(line)
 }

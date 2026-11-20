@@ -586,6 +586,81 @@ impl BalanceModel {
         }))
     }
 
+    /// The actions card of wallet (k, e) of refuge `refuge` (SP-8 item 6): all four off with the
+    /// panel's text (SP-6) while no read with amounts exists; empty when the wallet has no
+    /// receive descriptor in the kept export.
+    pub fn wallet_actions(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        e: u64,
+        refuge: &str,
+    ) -> crate::wallet::Actions {
+        let none = FirstEpoch::None;
+        let Some(c) = self.latest_counted(restore, node) else {
+            let panel = self.shown(restore, node, Duration::ZERO).lines.join("\n");
+            return crate::wallet::actions(&crate::wallet::ActionsInput {
+                refuge,
+                e,
+                no_read: Some(&panel),
+                reading: None,
+                descriptor: "",
+                confirmed_coins: false,
+                d: &none,
+                kind: None,
+                later_member: false,
+                taproot_text: crate::send::texts::TAPROOT_TEXT,
+                no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
+            });
+        };
+        let Some(kept) = restore.kept(node) else {
+            return crate::wallet::Actions::default();
+        };
+        let Some(desc) = crate::wallet::wallet_descriptor(&kept.descriptors, k, e) else {
+            return crate::wallet::Actions::default();
+        };
+        let (labels, _) = read::members(&kept.descriptors);
+        let coins = labels
+            .iter()
+            .position(|l| *l == desc.label)
+            .and_then(|m| c.coins.get(m))
+            .map(|c| c.as_slice())
+            .unwrap_or_default();
+        let v = &c.epochs;
+        let Some(d) = v.d.get(k) else {
+            return crate::wallet::Actions::default();
+        };
+        let later_member = kept.descriptors.iter().any(|w| {
+            !w.change
+                && title::shape_of(&w.label) == Some(k)
+                && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
+        });
+        let reading = crate::wallet::read_label(&desc.label);
+        crate::wallet::actions(&crate::wallet::ActionsInput {
+            refuge,
+            e,
+            no_read: None,
+            reading: reading.as_ref(),
+            descriptor: &desc.descriptor,
+            confirmed_coins: coins.iter().any(|c| c.confirmations >= 1),
+            d,
+            kind: v.kind(k, e),
+            later_member,
+            taproot_text: crate::send::texts::TAPROOT_TEXT,
+            no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
+        })
+    }
+
+    /// mr's failure line d(k) was refused with in the latest read (the text of mr's panel under
+    /// the actions card), if it was refused.
+    pub fn wallet_refusal(&self, restore: &RestoreModel, node: &Node, k: usize) -> Option<String> {
+        match self.epoch_values(restore, node)?.d.get(k)? {
+            FirstEpoch::Refused(line) => Some(line.clone()),
+            _ => None,
+        }
+    }
+
     /// Open Balance: a read when Refresh is enabled; otherwise no call.
     pub fn open(
         &mut self,

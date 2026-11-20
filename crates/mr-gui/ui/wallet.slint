@@ -133,17 +133,62 @@ export component WalletScreen inherits RoundPage {
             color: Theme.text-muted;
             wrap: word-wrap;
         }
-        HorizontalLayout {
-            alignment: start;
-            WizButton {
-                label: BalanceBridge.send-label;
-                enabled: BalanceBridge.send-enabled;
-                reason: BalanceBridge.send-reason;
-                clicked => {
-                    BalanceBridge.send-opened();
-                    ShellBridge.navigate(Route.round-send);
+        // The actions card (SP-8 item 6): each button with its line or off reason beside it;
+        // Receive's T-WS-17 button and T-WS-18 under it; mr's panel once; then T-WS-15. Send
+        // is also off while the built Send gate is (its reason then stands).
+        for c[i] in ShellBridge.wallet-controls: VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 16px;
+                WizButton {
+                    label: c.label;
+                    enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
+                    reason: i == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
+                    clicked => {
+                        if (i == 1) {
+                            BalanceBridge.send-opened();
+                            ShellBridge.navigate(Route.round-send);
+                        }
+                    }
+                }
+                Text {
+                    text: i == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
                 }
             }
+            if c.open-label != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: c.open-label;
+                    clicked => { ShellBridge.open-wallet(ShellBridge.wallet-k, c.open-epoch, ShellBridge.wallet-title); }
+                }
+            }
+            if c.note != "": Text {
+                text: c.note;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        if ShellBridge.wallet-panel != "": Text {
+            text: ShellBridge.wallet-panel;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if ShellBridge.wallet-foot != "": Text {
+            text: ShellBridge.wallet-foot;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
         }
     }
 }

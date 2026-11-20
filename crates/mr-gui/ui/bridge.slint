@@ -60,6 +60,17 @@ export struct FindingItem {
     line: string,
 }
 
+// One button of the wallet screen's actions card (SP-8 item 6): its line when on, its reason when
+// off, and Receive's T-WS-17 button (`open-label`, empty otherwise) with T-WS-18 (`note`).
+export struct WalletControl {
+    label: string,
+    enabled: bool,
+    line: string,
+    open-label: string,
+    open-epoch: int,
+    note: string,
+}
+
 export global ShellBridge {
     // Set by Rust only.
     in property <Route> route: Route.start;
@@ -98,6 +109,11 @@ export global ShellBridge {
     in property <[string]> wallet-card;
     in property <[string]> wallet-deposits;
     in property <[string]> wallet-rows;
+    // The actions card (SP-8 item 6): the four buttons in order, mr's panel text (empty when none
+    // shows) and T-WS-15.
+    in property <[WalletControl]> wallet-controls;
+    in property <string> wallet-panel;
+    in property <string> wallet-foot;
     in property <string> esc-hint;
     in property <bool> send-from-wallet;
     // The one open-wallet entry (k, e, <R>) a click, Enter or Space on a cell uses.
