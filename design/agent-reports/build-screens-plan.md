@@ -18,7 +18,8 @@ has no descriptor in the kept export; with no read the four buttons are off with
 Phase B gate (head 0fd1064): fmt clean; workspace nextest `Summary 1407 tests run: 1407 passed (7 slow), 20 skipped`
 (bB-ws.log); clippy --workspace --all-targets -D warnings clean (bB-clippy.log); code-docs-check ok. NOT RUN (machine load
 ~100-140, one build 16 min): doc tests, the windows-gnu clippy and nextest, deny/codec/decision scripts, xvfb, regtest; they
-are CI's on the pushed head. NEXT: M2 install, then C1 (plan lines 319-337), C2, D, E, G.
+are CI's on the pushed head. M2 installed from 684634f: `mr-gui-screens` reports "mr-gui 0.1.0-alpha.1 (684634f2)"
+(m2-install.log). Stopped on context here (not on a question). NEXT: C1 (plan lines 319-337), C2, D, E, G.
 Process slips (resume 7): two heredoc appends (a test probe, the B3b gui tests) and one heredoc commit message against the shell rule; content unaffected.
 Resume 6 (Claude Sonnet 5.5, claude-sonnet-5-5): P2 GREEN (RED 448c7da / GREEN 00f87f6; the epoch seam built at P2 as ruled:
 `FirstEpoch {Epoch, None, Refused(line)}`, `AddressApi::first_receivable_epoch` default Refused, real adapter over
