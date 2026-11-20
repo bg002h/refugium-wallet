@@ -453,7 +453,7 @@ With "Yes":
   the parent). For a brought parent, W2-H-08 in its place.
 
 **I1's `hot` block** (W1 grammar §4.2): `hot <L> <len>` for a parent drawn or grown in the sitting (its letter;
-the Words answer), or `hot ?` for a brought parent, with `hot-parent <person> <role>` of that key; `hot-holder` =
+the Words answer), or `hot ?` for a brought parent, with `hot-parent <person> <creator|cosigner|executor>` of that key (mr SPEC_mr_sitting §4.2: a parent role `heir` is ST-PLAN-28, mr's refusal; an Heir is never offered as parent, below); `hot-holder` =
 the parent key's I1 `person` (`creator-emergency` when the parent is the emergency key: W1
 ST-PLAN-20 requires the parent's person); no `hot-seat` (Build my own makes no hot seat: AW 14, cheap-wallet-only); `hot-floor none`
 for `hot <L>` (a first card: no `--sibling`, `--bundle-card` or `--retire-child` names this parent, so no input
@@ -498,7 +498,7 @@ then sets no `hot_*` field and no `first_hot_child`; the phone wallet answers st
 current (the choice is kept in the draft, `hot.declined`); W2-H-05 shows in place of W2-H-03 or W2-H-07.
 
 **Closing check (I8, I9; B44, AW 16, W1 §7, §8.7; grammar: W1T §T10.1, §T19.3 items 2 to 4 and 8, mr
-`design/SPEC_w1t_mr_sitting_tui.md` at a761c728).** When Mint gives a card (every plan, with or without a
+`design/SPEC_w1t_mr_sitting_tui.md` at 570bfd18).** When Mint gives a card (every plan, with or without a
 `hot` block), step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path, atomically (`<path>.tmp`,
 write, `fsync`, rename; the sitting polls), (§W2-6) with `mr_codec::sitting::closing`: `network`, that plan's
 `plan-id` and `plan-sha256`, `handback-sha256` (the SHA-256 of the hand-back's bytes as mr-gui read them for

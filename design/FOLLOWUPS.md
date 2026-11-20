@@ -8385,7 +8385,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: W2 phase B (before merge, or the first PR after mr #199 merges)
 - Source: coordinator RULING 2 (11-19) in briefs/build-w2-phase-b.md
-- Owed: TEMP PIN of mr-codec to mr draft #199 head a761c728f429f097cfed38664e230b1bbe635468 (not on mr master): repin to mr master after #199 merges, fix the two Cargo.toml comments, rerun codec-check, plan-w2-gate, the suites.
+- Owed: TEMP PIN of mr-codec to mr draft #210 head 570bfd18342bd64d32b792e6c068db50466286aa (the I9 `closing-in-sha256` PR; not on mr master; first pinned at #199 head a761c728, repinned by rw#144 fold r1): repin to the #210 merge SHA on mr master before this PR lands, fix the two Cargo.toml comments, rerun codec-check, plan-w2-gate, the suites. The `hot-parent` role grammar line of SPEC_w2 §W2-12 was re-copied from mr SPEC_mr_sitting §4.2 (ST-PLAN-28) at this repin (s1 M-2).
 
 ## w2-b-record-seed-blocks
 

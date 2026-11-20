@@ -3386,6 +3386,8 @@ fn write_i9(ex: &Ex, pass: bool, plan_id: Option<&str>) {
         network: "signet".to_owned(),
         plan_id: plan_id.map_or_else(|| plan::parse(&plan_bytes).unwrap().plan_id, str::to_owned),
         plan_sha256: sha_hex(&plan_bytes),
+        // The I8 this card's Mint wrote (s1 I-1).
+        closing_in_sha256: sha_hex(&std::fs::read(closing_in_path(ex)).unwrap()),
         pass,
     };
     std::fs::write(closing_out_path(ex), closing::write_i9(&c)).unwrap();

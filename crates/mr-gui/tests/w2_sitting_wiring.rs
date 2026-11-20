@@ -1241,16 +1241,17 @@ fn press(r: &Rig, label: &str) {
 /// The closing-out file `pass` for the exported plan.
 fn write_i9(r: &Rig, pass: bool) {
     use mr_codec::sitting::{closing, plan};
-    let (bytes, out) = r.create.with_model(&r.app, |m| {
+    let (bytes, (cin, out)) = r.create.with_model(&r.app, |m| {
         (
             m.exported_plan().unwrap().to_vec(),
-            m.sit_command().unwrap().closing.unwrap().1,
+            m.sit_command().unwrap().closing.unwrap(),
         )
     });
     let c = closing::ClosingOut {
         network: "signet".to_owned(),
         plan_id: plan::parse(&bytes).unwrap().plan_id,
         plan_sha256: sha_hex(&bytes),
+        closing_in_sha256: sha_hex(&std::fs::read(cin).unwrap()),
         pass,
     };
     std::fs::write(out, closing::write_i9(&c)).unwrap();
