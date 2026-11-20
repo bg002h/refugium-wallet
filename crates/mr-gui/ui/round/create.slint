@@ -91,6 +91,14 @@ export struct CrPlate {
     holder-result: string,
 }
 
+// One entry of a select or radio list: its label and whether it is the chosen one.
+export struct CrPick {
+    label: string,
+    // What a screen reader says in its place when not empty ("Whose: Alice").
+    spoken: string,
+    chosen: bool,
+}
+
 // One line of a text list with its role (body, or warning).
 export struct CrLine {
     text: string,
@@ -403,6 +411,49 @@ export global CreateBridge {
     in property <string> h-phone;
     in property <bool> show-phone;
     in property <string> phone-question;
+    // The answers' controls (W2-12): No / Yes, the three selects, the plate tick, the hints.
+    in property <string> phone-no-label;
+    in property <string> phone-yes-label;
+    in property <bool> phone-on;
+    in property <string> phone-whose-label;
+    in property <string> phone-from-label;
+    in property <string> phone-words-label;
+    in property <string> phone-plate-label;
+    in property <[CrPick]> phone-whose;
+    in property <[CrPick]> phone-parents;
+    in property <[CrPick]> phone-words;
+    in property <bool> phone-plate;
+    in property <string> phone-plate-hint;
+    in property <string> phone-hint;
+    // The answer, then each select's entry by its position in the list shown.
+    callback set-phone-on(bool);
+    callback set-phone-whose(int);
+    callback set-phone-parent(int);
+    callback set-phone-words(int);
+    callback set-phone-plate(bool);
+    // W2-H-03, -05 or -07, and its action "Make the card without a phone wallet" (empty: none).
+    in property <string> phone-notice;
+    in property <string> phone-notice-action;
+    callback decline-phone();
+    // W2-12's closing check (steps 5 and 6): its lines, and its action (empty: none).
+    in property <[string]> closing-lines;
+    in property <string> closing-action;
+    callback closing-do();
+    // W2-13: spend or watch. `sw-shown` after W2-C-05; `sw-accounts` empty before Watch only;
+    // `sw-none-chosen` after "None of these". choose-account: the position in the four, -1 none.
+    in property <bool> sw-shown;
+    in property <string> sw-body;
+    in property <string> sw-spend-label;
+    in property <string> sw-spend-reason;
+    in property <string> sw-watch-label;
+    in property <bool> sw-watch;
+    in property <string> sw-question;
+    in property <[CrPick]> sw-accounts;
+    in property <string> sw-none-label;
+    in property <string> sw-account-line;
+    in property <string> sw-none-warning;
+    callback choose-watch(bool);
+    callback choose-account(int);
     in property <string> h-sitting;
     in property <string> h-keys;
     in property <bool> show-make;
