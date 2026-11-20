@@ -4209,7 +4209,6 @@ fn scpp_send_result_after_reopen() {
     fake.address = Some(Ok(CHANGE.to_owned()));
     let call = s.begin_build(&b, &m, &mut node).unwrap();
     s.drop_result();
-    let v = send_support::view(&s, &b, &m, &node);
     s.open_wallet(&b, &m, &node, 0, 2);
     let mut core = sc.clone();
     let done = big(|| refugium_view::send::run_build(call, &mut core, &CLOCK, &fake));
