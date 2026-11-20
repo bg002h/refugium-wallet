@@ -8106,3 +8106,152 @@ fn s2_header_close_question_all_arms() {
         Some(texts::T37_RESTORE)
     );
 }
+
+// ---- FIX file workflow (design/FIX_file_workflow.md): one Refugium per file -------------------
+
+/// H-9 as walked: a file whose one item is a finished setup, opened, header Close, then new
+/// work in Create. The old item stays byte for byte (guard: it passes before and after the FIX).
+#[test]
+fn sl3_h9_new_work_after_close_keeps_the_old_item() {
+    let dir = scratch("fw-h9");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("bmo");
+    finished_by_restore(&svc, &path);
+    let before = peek(&svc, &path);
+    assert_eq!(before.len(), 1);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(matches!(
+        session.press_close_with(&mut create, &mut restore),
+        Closing::Ended
+    ));
+    assert!(create.choose_build_my_own());
+    save_due(&mut session, &create, &restore);
+    session.close();
+    let after = peek(&svc, &path);
+    assert_eq!(after[0], before[0], "the old item is byte for byte as it was");
+}
+
+/// G5: the header Close closes the file (lock released).
+#[test]
+fn sl3_close_closes_the_file() {
+    let dir = scratch("fw-close");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("one.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(!session.is_open(), "Close leaves the file open");
+    assert!(lock_is_free(&path), "Close keeps the lock");
+}
+
+/// G6: work started after Close is not written into the file it closed.
+#[test]
+fn sl3_new_work_after_close_adds_no_item() {
+    let dir = scratch("fw-new");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("one.dat");
+    file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(matches!(session.press_close(&mut create), Closing::Ended));
+    assert!(create.choose_build_my_own());
+    let none = RestoreModel::new();
+    assert!(
+        session.begin_save_with(&create, &none).is_none(),
+        "new work after Close starts a save into the closed file"
+    );
+    session.close();
+    assert_eq!(peek(&svc, &path).len(), 1);
+}
+
+/// One Refugium per file: a change after Mint that clears the card writes nothing.
+#[test]
+fn sl5_change_after_mint_adds_no_item() {
+    let dir = scratch("fw-mint-change");
+    let svc = std_p1b(&dir);
+    let path = dir.join("a.dat");
+    let mut m = example();
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let none = RestoreModel::new();
+    let made = peek(&svc, &path);
+    let ann = m.participants()[0];
+    m.set_name(ann, "Bo");
+    assert!(m.minted().is_none());
+    assert!(
+        !session.autosave_due_with(&m, &none),
+        "the change is due as a new item of the minted file"
+    );
+    assert!(session.begin_save_with(&m, &none).is_none());
+    session.close();
+    assert_eq!(peek(&svc, &path), made);
+}
+
+/// One Refugium per file: a plate typed onto an opened finished setup (same card and digest)
+/// is written into that item, never as a second item; every other record stays as it was.
+#[test]
+fn sl4_plate_on_opened_setup_stays_in_its_item() {
+    let dir = scratch("fw-plate");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("ro.dat");
+    finished_by_restore(&svc, &path);
+    let before = peek(&svc, &path);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!restore.edit_plate(0, &format!("@0={}", watch_support::PLATE1)));
+    if let Some(job) = session.begin_save_with(&create, &restore) {
+        session.finish_save(job.run());
+    }
+    session.close();
+    let after = peek(&svc, &path);
+    assert_eq!(after.len(), 1, "the file gains an item");
+    let keep = |i: &Item| -> Vec<Record> {
+        i.records
+            .iter()
+            .filter(|r| r.kind != 0x0006 && r.kind != 0x0007)
+            .cloned()
+            .collect()
+    };
+    assert_eq!(keep(&after[0]), keep(&before[0]));
+    assert_eq!(after[0].kind, 3);
+}
+
+/// Existing several-item files open read only: a change writes nothing into them.
+#[test]
+fn sl3_several_item_file_is_never_written() {
+    let dir = scratch("fw-several");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let path = dir.join("two.dat");
+    file_of(
+        &svc,
+        &path,
+        vec![
+            c_item(1, 5, &owner_heir(), Some("A")),
+            c_item(2, 6, &example(), Some("B")),
+        ],
+    );
+    let before = peek(&svc, &path);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.open_item(0, &mut create));
+    let ann = create.participants()[0];
+    create.set_name(ann, "Bo");
+    let none = RestoreModel::new();
+    assert!(
+        !session.autosave_due_with(&create, &none),
+        "a change to an item of a several-item file autosaves into it"
+    );
+    if let Some(job) = session.begin_save_with(&create, &none) {
+        session.finish_save(job.run());
+    }
+    session.close();
+    assert_eq!(peek(&svc, &path), before);
+}
