@@ -916,7 +916,7 @@ impl CreateModel {
     }
 
     /// Read the hand-back (§W2-7): the file at the default path, or `from`, a file the
-    /// holder chose. Never called but by the button.
+    /// holder chose. Called by the button, and by mr-gui's watch when the file appears (H-12).
     pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
         let Some(e) = self.sitting.exported.clone() else {
             return ReadOutcome::Refused(String::new());

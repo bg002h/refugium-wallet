@@ -12,12 +12,12 @@ use refugium_view::create::sitting::{
     StartText,
 };
 use refugium_view::create::{self, CreateModel, PathDone};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use super::{Shared, redraw};
 use crate::picker::{Picker, SystemPicker};
 use crate::sitting_spawn::{self, EnvSnapshot, Launch};
-use crate::ui::{AppWindow, CrLine, CrPlate, CreateBridge, RoundBridge};
+use crate::ui::{AppWindow, CrLine, CrPlate, CreateBridge, RoundBridge, Route, ShellBridge};
 use crate::{diag, worker};
 
 /// "Read the hand-back" (§W2-7).
@@ -34,6 +34,20 @@ pub(super) const CHECK_LABEL: &str = "Check this plate";
 pub(super) const CODE_LABEL: &str = "Verify code";
 pub(super) const HOLDER_LABEL: &str = "Holder's check";
 pub(super) const FIELD_CHECK_LABEL: &str = "Check";
+
+/// How often the watch looks for the hand-back file (H-12).
+const WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// What the file at the watched path last looked like: its mtime and its length.
+type FileSig = (Option<std::time::SystemTime>, u64);
+
+/// The watch for the hand-back an export asked for (H-12).
+struct Watch {
+    /// `<exported_to>/refugium-handback-<plan-id>.txt`.
+    path: PathBuf,
+    /// The file whose read failed: not read again until it changes.
+    failed: Option<FileSig>,
+}
 
 /// What one plate's two fields last showed.
 #[derive(Default, Clone)]
@@ -67,6 +81,9 @@ pub(super) struct SittingUi {
     anchor_tx: Sender<PathDone>,
     pub(super) anchor_rx: Receiver<PathDone>,
     pub(super) anchor_running: bool,
+    /// H-12: the hand-back file watched for, from an export until it is read.
+    watch: Option<Watch>,
+    watch_timer: Timer,
 }
 
 impl SittingUi {
@@ -87,6 +104,8 @@ impl SittingUi {
             anchor_tx,
             anchor_rx,
             anchor_running: false,
+            watch: None,
+            watch_timer: Timer::default(),
         }
     }
 
@@ -258,8 +277,81 @@ fn export(app: &AppWindow, c: &Shared) {
         Some(ExportOutcome::Written(_) | ExportOutcome::Unchanged(_))
     ) {
         start_sitting(app, c);
+        arm_watch(app, c);
     }
     redraw(&app.as_weak(), c);
+}
+
+/// H-12: after an export, look for the hand-back file about once a second (replacing any
+/// earlier watch: a new export watches its own path only).
+fn arm_watch(app: &AppWindow, c: &Shared) {
+    let mut guard = c.borrow_mut();
+    let ctl = &mut *guard;
+    let Some(cmd) = ctl.model.sit_command() else {
+        return;
+    };
+    ctl.sit.watch = Some(Watch {
+        path: cmd.hand_back,
+        failed: None,
+    });
+    let (weak_app, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
+    ctl.sit
+        .watch_timer
+        .start(TimerMode::Repeated, WATCH_EVERY, move || {
+            if let (Some(app), Some(c)) = (weak_app.upgrade(), weak_ctl.upgrade()) {
+                watch_tick(&app, &c);
+            }
+        });
+}
+
+/// One look of the watch: stat the path (no read unless a file is there that was not
+/// already refused), and read it as the button does.
+fn watch_tick(app: &AppWindow, c: &Shared) {
+    let sig = {
+        let Ok(mut guard) = c.try_borrow_mut() else {
+            return;
+        };
+        let ctl = &mut *guard;
+        let Some(w) = ctl.sit.watch.as_ref() else {
+            ctl.sit.watch_timer.stop();
+            return;
+        };
+        let current = ctl.model.sit_command().map(|s| s.hand_back);
+        // Read already (here or by a button), another plan or file, or Mint has run: done.
+        if current.as_ref() != Some(&w.path)
+            || !ctl.model.handback_notice().is_empty()
+            || ctl.model.minted().is_some()
+        {
+            ctl.sit.watch = None;
+            ctl.sit.watch_timer.stop();
+            return;
+        }
+        // Away from Create the watch waits; it looks again on return.
+        if app.global::<ShellBridge>().get_route() != Route::CreateSetup {
+            return;
+        }
+        let Ok(md) = std::fs::metadata(&w.path) else {
+            return;
+        };
+        if !md.is_file() {
+            return;
+        }
+        let sig: FileSig = (md.modified().ok(), md.len());
+        if w.failed == Some(sig) {
+            return;
+        }
+        sig
+    };
+    read(app, c, false);
+    let mut ctl = c.borrow_mut();
+    if ctl.model.handback_notice().is_empty() {
+        if let Some(w) = ctl.sit.watch.as_mut() {
+            w.failed = Some(sig);
+        }
+    } else {
+        ctl.sit.watch = None;
+        ctl.sit.watch_timer.stop();
+    }
 }
 
 /// Start the sitting after an export: in a terminal on Linux, else the text and command.
@@ -423,7 +515,9 @@ fn check(app: &AppWindow, c: &Shared, plate: Plate) {
     }
 }
 
-/// Press "Read the hand-back" (or "from another file…"): §W2-7; never on its own.
+/// Press "Read the hand-back" (or "from another file…"), or the watch finds the file
+/// (H-12): §W2-7. The spec's "Reading never happens on its own" is superseded for the
+/// default path; see FOLLOWUPS `h12-spec-erratum`.
 fn read(app: &AppWindow, c: &Shared, other: bool) {
     let from: Option<PathBuf> = if other {
         let picker = c.borrow().sit.picker.clone();
