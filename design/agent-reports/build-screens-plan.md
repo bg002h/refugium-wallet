@@ -243,3 +243,8 @@ Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go
   and close the four `lock-kind-*` lines on them; or (c) mine the heights offline once and ship a datadir. I stopped
   there (not a funds or safety point, but the choice changes four rows' fixtures and `scripts/regtest.sh`'s counts).
   `scpp_walk_start_to_finish` (gui) is also not done: it is G1's.
+- G1 gui row: `scpp_walk_start_to_finish` GREEN (g1-walk.log, with scpp_walk_refresh 2/2): wait card read, wallet (0, 0), the
+  dashboard, header Receive (wallet (0, 2), hand-out shown), back, wallet (0, 0), Send, Back, Refresh the wait step 1, back.
+  (Receive here is off on wallet (0, 0), an Open epoch; the walk takes the header Receive to the deposit epoch.) The four
+  regtest rows remain NOT DONE (the question above).
+- Counts: 0 Critical, 0 Important found by me; open questions: 1 (G1 fixture and heights).

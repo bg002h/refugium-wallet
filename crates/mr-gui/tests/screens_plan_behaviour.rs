@@ -2880,3 +2880,52 @@ fn scpp_walk_refresh() {
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
     assert!(enabled(&app, "Refresh the wait"), "wallet (0, 0)");
 }
+
+/// The whole walk (plan G1): Restore, Open your Refugium, the dashboard, a stub cell, the
+/// wallet, Receive here, Send, Back, Refresh the wait, with the scripted core; each step is found
+/// by its route and its title.
+#[test]
+fn scpp_walk_start_to_finish() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(a_of(0)));
+    assert_eq!(
+        route(&app),
+        Route::Wallet,
+        "the wallet, opened from its cell"
+    );
+    // Back to the dashboard, then its header Receive: the deposit epoch's wallet (0, 2) with the
+    // hand-out started.
+    app.global::<ShellBridge>().invoke_close_page();
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    add_receive_read(&sc);
+    press(&app, "Receive");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert_eq!(
+        app.global::<BalanceBridge>().get_address().as_str(),
+        a_of(0),
+        "the hand-out of wallet (0, 2)"
+    );
+    app.global::<ShellBridge>().invoke_close_page();
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    open_first_wallet(&app);
+    // Send, then Back to the wallet.
+    press(&app, "Send");
+    pump_until(&app, "Send", |a| route(a) == Route::RoundSend);
+    app.global::<ShellBridge>().invoke_close_page();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    // Refresh the wait: step 1, titled T-AC-01.
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    assert_eq!(
+        app.global::<mr_gui::ui::ActionBridge>()
+            .get_title()
+            .as_str(),
+        "Refresh the wait"
+    );
+    assert!(common::shows_line(&app, "Refresh the wait"), "its title");
+    app.global::<ShellBridge>().invoke_close_page();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
