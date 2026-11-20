@@ -2369,7 +2369,7 @@ fn scp_send_change_in_deposit_epoch() {
             .unwrap();
         let tip_call = events
             .iter()
-            .position(|e| {
+            .rposition(|e| {
                 matches!(
                     e,
                     Event::Call {
@@ -2417,8 +2417,17 @@ fn scp_send_change_d_refused() {
     assert_eq!(v.result, [line.clone()]);
     assert!(v.review.is_none());
     let calls = sc.calls();
-    assert!(!calls.contains(&Method::DeriveAddresses), "{calls:?}");
-    assert!(!calls.contains(&Method::ListUnspent), "{calls:?}");
+    let tip = calls.iter().rposition(|c| *c == Method::GetBlockchainInfo);
+    let after = &calls[tip.expect("Build's tip call")..];
+    assert_eq!(
+        after,
+        [
+            Method::GetBlockchainInfo,
+            Method::ValidateAddress,
+            Method::GetAddressInfo
+        ],
+        "stopped before any hand-out"
+    );
 
     let l = line.clone();
     let (fake, (s, b, m, node, _)) = d2_build(

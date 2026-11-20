@@ -21,7 +21,8 @@ use serde_json::{Map, Value, json};
 
 use super::amounts::{amount_string, fee_string};
 use crate::balance::receive::LAST_INDEX;
-use crate::balance::{AddressApi, sats};
+use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
+use crate::epoch::LEAD_DAYS;
 use crate::mr_panel::Shown;
 use crate::restore::WatchStamp;
 use crate::restore::check::{Inputs, mr_network};
@@ -34,13 +35,14 @@ pub struct BuildCall {
     pub(crate) wallet: String,
     /// The From member's descriptors (its receive and change chains).
     pub(crate) from: Vec<String>,
-    /// The change descriptor right after member (0, 0)'s receive descriptor
-    /// of the From member's shape (PMD-7b: `None` without that receive
-    /// descriptor).
-    pub(crate) change: Option<WatchDescriptor>,
-    pub(crate) has_r: bool,
-    /// The From member's shape k, when it is not shape 0 (mr's default).
-    pub(crate) shape: Option<usize>,
+    /// Every kept descriptor: the change step finds wallet (k, c)'s receive descriptor and the
+    /// change descriptor right after it (PMD-7b, SP-10).
+    pub(crate) descriptors: Vec<WatchDescriptor>,
+    /// The From member's wallet (k, e): its shape and epoch (`None` when its label has no
+    /// readable ones).
+    pub(crate) at: Option<(usize, u64)>,
+    /// The name of the From member's refuge, for the states' wallet name.
+    pub(crate) refuge: String,
     pub(crate) inputs: Inputs,
     /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
     pub(crate) pay_to: String,
@@ -100,13 +102,19 @@ pub(crate) enum Outcome {
     PayToInvalid,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
     SumShort(u64),
-    /// PMD-7b: no member (0, 0) receive descriptor of the From member's
-    /// shape (or no change descriptor after it).
-    NoMember,
-    /// Every change index 0 to 999 has received a payment.
-    NoUnused,
-    /// mr's change address differs from Core's, or code 0 with no value.
-    Disagree { index: u32, shown: Shown },
+    /// PMD-7b: no receive descriptor of wallet (k, c) (or no change descriptor after it); `name`
+    /// is the wallet's name (T-RH-06).
+    NoMember { name: String },
+    /// Every change index 0 to 999 has received a payment (T-RH-04).
+    NoUnused { name: String },
+    /// mr's change address differs from Core's, or code 0 with no value (T-RH-05).
+    Disagree {
+        index: u32,
+        shown: Shown,
+        name: String,
+    },
+    /// `api::first_receivable_epoch` refused d(k): mr's failure line (SP-10).
+    DepositRefused(String),
     /// `api::address` refused (code 1 or 2).
     Refused { shown: Shown },
     /// A reply ended it: the reply is in the job's end.
@@ -155,21 +163,26 @@ fn list(o: &Obj, k: &str) -> Option<Vec<Obj>> {
     serde_json::from_str(o.get(k)?.get()).ok()
 }
 
-/// Receive's item 3 for the change: the card, keys and seat checks of
-/// §12.1, `epoch` 0, `slot` 0, the From member's `shape` k (`None` for
-/// shape 0), `index` `i`, `change` true and Build's tip; every other field
-/// at its default.
+/// SP-10's change request for wallet (k, c): the card, keys and seat checks of §12.1, `epoch` c,
+/// `slot` 0, `shape` k (`None` for 0), `index` `i`, `change` true, Build's tip, `guards.min_lead`
+/// 180 and `guards.accept_deadline` as given; every other field at its default.
 fn change_request(
     inputs: &Inputs,
-    shape: Option<usize>,
+    (k, c): (usize, u64),
     index: u32,
     tip: Tip,
+    accept_deadline: bool,
 ) -> Option<AddressRequest> {
     Some(AddressRequest {
         card: inputs.card.clone(),
-        epoch: 0,
+        epoch: c,
         slot: 0,
-        shape,
+        shape: (k > 0).then_some(k),
+        guards: mr_codec::api::GuardRequest {
+            min_lead: LEAD_DAYS,
+            accept_deadline,
+            ..mr_codec::api::GuardRequest::default()
+        },
         index,
         keys: inputs.keys(),
         seat_checks: inputs.seat_checks(),
@@ -183,15 +196,25 @@ fn change_request(
     })
 }
 
-/// The change address: Receive's steps 1 to 4 on the change descriptor.
+/// The change descriptor of wallet (k, c): the one right after wallet (k, c)'s receive descriptor.
+fn change_descriptor(descs: &[WatchDescriptor], k: usize, c: u64) -> Option<&WatchDescriptor> {
+    let r = crate::wallet::wallet_descriptor(descs, k, c)?;
+    let at = descs.iter().position(|w| std::ptr::eq(w, r))?;
+    descs.get(at + 1).filter(|w| w.change)
+}
+
+/// The change address of wallet (k, c): Receive's steps 1 to 4 on its change descriptor.
 fn change_address(
     call: &BuildCall,
     job: &mut JobRun<'_>,
     tip: Tip,
     api: &dyn AddressApi,
+    (k, c): (usize, u64),
+    accept_deadline: bool,
 ) -> Result<String, Stop> {
-    let Some(c) = call.change.as_ref().filter(|_| call.has_r) else {
-        return Err(Stop::Outcome(Outcome::NoMember));
+    let name = crate::balance::wallet_name(&call.refuge, c);
+    let Some(chg) = change_descriptor(&call.descriptors, k, c) else {
+        return Err(Stop::Outcome(Outcome::NoMember { name }));
     };
     let mut found = None;
     for i in 0..=LAST_INDEX {
@@ -199,7 +222,7 @@ fn change_address(
             .call(
                 None,
                 Method::DeriveAddresses,
-                vec![json!(c.descriptor), json!([i, i])],
+                vec![json!(chg.descriptor), json!([i, i])],
             )
             .map_err(|_| Stop::Reply)?;
         let address = serde_json::from_str::<Value>(raw.get())
@@ -219,8 +242,9 @@ fn change_address(
             break;
         }
     }
-    let (index, core_address) = found.ok_or(Stop::Outcome(Outcome::NoUnused))?;
-    let req = change_request(&call.inputs, call.shape, index, tip)
+    let (index, core_address) =
+        found.ok_or(Stop::Outcome(Outcome::NoUnused { name: name.clone() }))?;
+    let req = change_request(&call.inputs, (k, c), index, tip, accept_deadline)
         .ok_or(unreadable(Method::GetBlockchainInfo))?;
     let mut io = ScriptedIo::new("");
     let o = api.address(req, mr_network(call.ticket.network()), &mut io);
@@ -229,7 +253,7 @@ fn change_address(
     let value = o.result.ok().and_then(|(_, a)| a);
     match (code, value) {
         (0, Some(a)) if a == core_address => Ok(a),
-        (0, _) => Err(Stop::Outcome(Outcome::Disagree { index, shown })),
+        (0, _) => Err(Stop::Outcome(Outcome::Disagree { index, shown, name })),
         _ => Err(Stop::Outcome(Outcome::Refused { shown })),
     }
 }
@@ -288,6 +312,28 @@ fn decoded(raw: &RawValue, changepos: i64) -> Option<(Vec<ReviewOutput>, usize, 
     Some((outputs, inputs.len(), sum))
 }
 
+/// SP-10 Change: d(k) read at `min_lead` 180 with Build's tip, then the change address of
+/// wallet (k, c), c = max(e, d(k)). A refused d stops Build before any hand-out. d none is
+/// D3's fallback (not yet built): the change goes to (k, e).
+fn change_step(
+    call: &BuildCall,
+    job: &mut JobRun<'_>,
+    tip: Tip,
+    api: &dyn AddressApi,
+) -> Result<String, Stop> {
+    let Some((k, e)) = call.at else {
+        let name = crate::balance::wallet_name(&call.refuge, 0);
+        return Err(Stop::Outcome(Outcome::NoMember { name }));
+    };
+    let network = mr_network(call.ticket.network());
+    let c = match first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api) {
+        FirstEpoch::Epoch(d) => e.max(d),
+        FirstEpoch::None => e,
+        FirstEpoch::Refused(line) => return Err(Stop::Outcome(Outcome::DepositRefused(line))),
+    };
+    change_address(call, job, tip, api, (k, c), false)
+}
+
 fn calls(
     call: &BuildCall,
     job: &mut JobRun<'_>,
@@ -319,7 +365,12 @@ fn calls(
             .ok_or(unreadable(Method::GetAddressInfo))?,
     );
 
-    let change = change_address(call, job, tip, api)?;
+    // The change step: only a Build that sends an amount makes change (SP-10).
+    let change = if call.amount.is_some() {
+        Some(change_step(call, job, tip, api)?)
+    } else {
+        None
+    };
 
     let raw = job
         .call(n, Method::ListUnspent, vec![json!(1)])
@@ -341,7 +392,9 @@ fn calls(
 
     let mut options = Map::new();
     options.insert("add_inputs".into(), json!(false));
-    options.insert("changeAddress".into(), json!(change));
+    if let Some(change) = &change {
+        options.insert("changeAddress".into(), json!(change));
+    }
     options.insert("fee_rate".into(), json!(fee_string(call.fee)));
     options.insert("replaceable".into(), json!(true));
     if call.amount.is_none() {
