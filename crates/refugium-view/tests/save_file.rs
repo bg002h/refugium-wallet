@@ -1330,6 +1330,8 @@ mod menu_records;
 #[allow(dead_code)]
 mod support;
 mod watch_support;
+#[allow(unused_imports)]
+use support::BarePreset;
 
 use std::collections::BTreeSet;
 
@@ -1426,6 +1428,7 @@ fn open_saved(
 /// UI 8.3's example, steps 1 and 2: `owner-heir`, a creator (B) and an heir (P).
 fn owner_heir() -> CreateModel {
     let mut m = CreateModel::new();
+    // H-11: the preset fills the Creator and Heir rows; nothing is added.
     assert!(m.choose_preset("owner-heir"));
     let a = m.participants()[0];
     assert_eq!(
@@ -1435,8 +1438,8 @@ fn owner_heir() -> CreateModel {
     );
     m.set_name(a, "Ann");
     m.toggle_kit_letter(a, Role::Creator, 'B');
-    let b = m.add_participant();
-    assert!(m.tick_row_role(b, Role::Heir, true));
+    let b = m.participants()[1];
+    assert_eq!(m.roles(b), vec![Role::Heir]);
     m.set_name(b, "Ben");
     m.toggle_kit_letter(b, Role::Heir, 'P');
     assert!(m.choose_seat_seed(0, 'B'));
@@ -1794,7 +1797,7 @@ fn sl1_cancel_keeps_warning() {
     let dir = scratch("p1b-cancel");
     let svc = std_p1b(&dir);
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     let mut session = SaveSession::new();
     let mut d = SaveDialog::new(&svc);
     d.set_path(&text_of(&dir.join("never.dat")));
@@ -1816,7 +1819,7 @@ fn sl1_not_saved_note() {
     assert!(!m.has_input());
     assert_eq!(session.save_line(m.has_input()), SaveLine::Nothing);
     assert_eq!(session.save_line(m.has_input()).text(), None);
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert!(m.has_input());
     assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
     assert_eq!(texts::T1, "Not saved yet. Save once to turn on autosave.");
@@ -1956,7 +1959,7 @@ fn slp1_draft_roundtrip() {
     // The preset entry, every group set.
     let mut ex = example();
     ex.set_level(Level::Advanced);
-    assert!(ex.choose_preset("owner-heir"));
+    assert!(ex.choose_preset_bare("owner-heir"));
     assert!(ex.open_step(2));
     let bmo = bmo_full();
     for (name, m) in [("preset", ex), ("bmo", bmo)] {
@@ -2808,7 +2811,7 @@ fn slp1_open_refusal_rules() {
     assert!(session.press_open(&svc, &create).is_some());
     assert_eq!(session.open_question(), None);
     // Asked while Create has input (T33), never refused.
-    assert!(create.choose_preset("owner-heir"));
+    assert!(create.choose_preset_bare("owner-heir"));
     assert!(session.press_open(&svc, &create).is_none());
     assert_eq!(session.open_question(), Some(texts::T33));
     session.open_question_back();
@@ -2945,7 +2948,7 @@ fn slp1_highest_step_below() {
     // A preset chosen and nothing else: steps 1 and 2 open. A draft that says
     // step 4 reopens on step 2.
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     let mut v = json_of(&m.to_draft());
     v["step"] = json!(4);
     let mut loaded = CreateModel::new();
@@ -5236,7 +5239,7 @@ fn slp3_name_follows_entry() {
     let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
     assert!(ok, "{:?}", d.message());
     assert_eq!(name_in(&path), "Build my own, started 2026-11-07");
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     clock.set(NOV_09);
     let job = session.begin_save(m.to_draft()).unwrap();
     session.finish_save(job.run());
@@ -5703,7 +5706,7 @@ fn slp4_view_one_open_item() {
         "T32 for a saved Restore draft"
     );
     session.open_question_back();
-    assert!(create.choose_preset("owner-heir"));
+    assert!(create.choose_preset_bare("owner-heir"));
     assert_eq!(
         session.save_line_for(false, create.has_input()).text(),
         Some(T8B_TEXT),
@@ -7106,7 +7109,7 @@ fn replay_bytes(now: u64, consents: u8) -> Vec<u8> {
 fn same_seed_fixture(preset: &str) -> CreateModel {
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.choose_preset(preset));
+    assert!(m.choose_preset_bare(preset));
     assert!(m.choose_slot_table(SlotTable::None));
     let creator = m.participants()[0];
     m.toggle_kit_letter(creator, Role::Creator, 'B');

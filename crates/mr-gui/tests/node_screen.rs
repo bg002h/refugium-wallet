@@ -585,7 +585,7 @@ fn node_states_6_7_9_reach_other_screens() {
         let a = slint::Model::row_data(&c.get_rows(), 0).unwrap().id;
         c.invoke_tick_row_role(a, common::role_index("creator"), true);
         c.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-        let h = c.invoke_add_participant();
+        let h = slint::Model::row_data(&c.get_rows(), 1).unwrap().id;
         c.invoke_tick_row_role(h, common::role_index("heir"), true);
         c.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
         c.invoke_choose_seed(0, "B".into());

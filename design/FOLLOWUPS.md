@@ -8432,3 +8432,10 @@ line reads "pending" until the owning thread files the primary entry.
 - Fold r1 re-review (agent-reports/review-rw144-fold-r1.md, Sonnet), I-1 folded (the `hot ?` two-brought-seeds leg), M-1 and M-3 and N-1 applied; open:
   - M-2. W2-C-09 (texts.rs `W2_C_09`, SPEC_w2:695) names no next step. After a re-Mint on a finished sitting a new `mr-sitting sit` refuses the existing closing-out path (ST-START-07, mr SPEC_mr_sitting:1200), and W2-C-02 beside it says "Go back to mr-sitting to verify it", which is not runnable then. Safe (no deposit is enabled) but a dead end. Proposed ending, matching W2-C-08's own wording: append ` Make no deposit to this card until a wallet check passes.` A recovery step (answer ready again in the open sitting, or move the old closing result aside and run a new sitting) is undecided; see mr's `w1t-recheck-after-pass`.
   - N-2. FOLLOWUPS "Source: ... (a761c728)" lines name a superseded rev; fine as history.
+
+## h11-spec-erratum
+
+- Tier: minor (H-11 build, found by its implementer; blocks nothing)
+- Source: Brian's live walk 2026-11-20 (mr-gui-h8 da7fd267), build `fix/h11-preset-people`.
+- Ask: `design/SPEC_ui_refugium_wallet.md` §8.3 step 2 (the sentence at line 4560, "A new Create starts with one row whose role is Creator ...") and `design/SPEC_w14s2_s4_create.md:155` ("A new Create starts with one Creator row, as today") stay true for a new Create before any preset is chosen, but are now out of step once a preset is chosen: choosing a preset fills step 2 with one row per participant of its policy (Creator, then a Co-signer per further owner seat, then an Heir per heir seat), names blank, no letters; a switch while the rows are untouched replaces them, a switch after any edit leaves them (Co-signer still unticks on a preset without Key seats). The "Add a participant" text at line 4591 and the example in §8.3 that adds the heir by hand want the same rewording.
+- Status: open

@@ -16,6 +16,7 @@ use refugium_node::node::{Clock, Network, Node, NodeState};
 use refugium_view::create::{CreateModel, Entry, Level, PathLine, RailStatus};
 use refugium_view::dashboard::format::Dating;
 use serde_json::{Value, json};
+use support::BarePreset;
 use support::TIP_TIME;
 
 // ---- fixtures ---------------------------------------------------------------
@@ -126,7 +127,7 @@ fn s4_build_my_own_card() {
         .collect();
     assert_eq!(chosen, ["Build my own"]);
     // Picking a preset makes the entry Preset again.
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert_eq!(m.entry(), Entry::Preset);
     let chosen: Vec<String> = m
         .step1_cards(NO)
@@ -143,7 +144,7 @@ fn s4_build_my_own_card() {
     assert!(m.choose_build_my_own());
     assert!(m.keys_values().is_empty(), "the switch clears the keys");
     assert_eq!(m.key_field(0).text(), "");
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert!(m.keys_values().is_empty());
     assert_eq!(m.key_field(0).text(), "");
     assert_eq!(m.key_field(1).text(), "");
@@ -467,7 +468,7 @@ fn s4_role_ticks() {
 fn s4p_entry_and_step1_rules() {
     // Each entry keeps its inputs separately for the session.
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     m.set_level(Level::Advanced);
     assert!(m.choose_slot_table(refugium_view::create::SlotTable::Classic));
     let preset_rows = m.participants().len();
@@ -475,7 +476,7 @@ fn s4p_entry_and_step1_rules() {
     let added = m.add_person();
     m.set_person_name(added, "Zed");
     assert_eq!(m.people().len(), 2);
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     assert_eq!(m.preset(), Some("2of3-heir"));
     assert_eq!(m.slot_table(), refugium_view::create::SlotTable::Classic);
     assert_eq!(
@@ -514,7 +515,7 @@ fn s4p_entry_and_step1_rules() {
 /// Ben (Heir, P); seats chosen B, F, G, P.
 fn xr_s7_preset_setup() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     let ann = m.participants()[0];
     m.set_name(ann, "Ann");
     m.toggle_kit_letter(ann, Role::Creator, 'B');
@@ -610,7 +611,7 @@ fn xr_s7_bmo_first_word_ticks_survive_a_preset_visit() {
     m.set_first_word_tick('B', true);
     m.set_first_word_tick('P', true);
     assert_eq!(xr_s7_ticked(&m), ['B', 'P']);
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     assert!(m.choose_build_my_own());
     assert_eq!(
         xr_s7_ticked(&m),
@@ -650,7 +651,7 @@ fn xr_grade_draft_in_bmo_does_not_rebind_preset_seats() {
     xr_s7_bmo_vault(&mut m);
     let draft = m.to_draft();
     assert!(m.from_draft(&draft), "the draft loads");
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     let seats: Vec<Option<char>> = (0..4).map(|s| m.seat_letter(s)).collect();
     let map = m.mint_request(G4_TIP).seat_map.clone();
     let gate = m.step2_gate();
@@ -706,7 +707,7 @@ fn xr_s7_hot_cold_consent_leaks_into_preset() {
         &["mr: a constructed refusal naming --hot-cold-seed".to_owned()],
         G4_TIP,
     );
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     let offered: Vec<Consent> = m
         .consent_offers(&node)
         .into_iter()
@@ -730,7 +731,7 @@ fn xr_s7_hot_cold_consent_leaks_into_preset() {
         Ok(Some(_))
     ));
     assert!(m.consent_ticked(Consent::HotColdSeed));
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     let offered: Vec<Consent> = m
         .consent_offers(&node)
         .into_iter()
@@ -4263,7 +4264,7 @@ fn s4p_mr_warnings_shown() {
 fn s4p_inherited_texts() {
     // The cleared-keys notice after a step 1 change reads "at step 4".
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert!(!m.edit_key(0, support::REC0));
     assert!(m.choose_build_my_own());
     assert_eq!(
@@ -4563,11 +4564,11 @@ fn s2_choosing_another_preset_changes_it() {
     let mut m = CreateModel::new();
     let names: Vec<&'static str> = m.offered_presets();
     assert!(names.len() >= 2);
-    assert!(m.choose_preset(names[0]));
+    assert!(m.choose_preset_bare(names[0]));
     assert_eq!(m.preset(), Some(names[0]));
-    assert!(m.choose_preset(names[1]));
+    assert!(m.choose_preset_bare(names[1]));
     assert_eq!(m.preset(), Some(names[1]));
-    assert!(m.choose_preset(names[0]));
+    assert!(m.choose_preset_bare(names[0]));
     assert_eq!(m.preset(), Some(names[0]));
 }
 
@@ -5980,7 +5981,7 @@ fn s5_make_commands() {
     let _: Option<&MakeSeed> = sec.seeds.first();
     // A preset card has none.
     let mut p = CreateModel::new();
-    assert!(p.choose_preset("2of3-heir"));
+    assert!(p.choose_preset_bare("2of3-heir"));
     assert!(p.make_section().is_none());
 }
 
@@ -6038,7 +6039,7 @@ fn s5_record_command() {
     assert_eq!(ex.m.signer_line(), Some(T_SIGNER));
     // A preset card has none of it.
     let mut p = CreateModel::new();
-    assert!(p.choose_preset("2of3-heir"));
+    assert!(p.choose_preset_bare("2of3-heir"));
     assert!(p.seat_blocks(&node).iter().all(|b| b.record.is_none()
         && b.record_spoken.is_none()
         && b.record_lead.is_none()
@@ -6747,7 +6748,7 @@ fn s6_closing_line() {
     assert!(!s.other_lines.iter().any(|l| l.contains("offline computer")));
     // Plan leg: the Preset entry's step 5 data has no closing line.
     let mut p = CreateModel::new();
-    assert!(p.choose_preset("owner-heir"));
+    assert!(p.choose_preset_bare("owner-heir"));
     let a = p.participants()[0];
     p.tick_row_role(a, Role::Creator, true);
     p.set_name(a, "Ann");
@@ -6844,7 +6845,7 @@ fn s6_whole_save_saved_state() {
     assert_eq!(m.save_label(), SAVED_WHOLE);
     // The Preset entry keeps today's label after a save.
     let mut p = CreateModel::new();
-    assert!(p.choose_preset("owner-heir"));
+    assert!(p.choose_preset_bare("owner-heir"));
     let a = p.participants()[0];
     p.tick_row_role(a, Role::Creator, true);
     p.set_name(a, "Ann");
@@ -7386,7 +7387,7 @@ fn s4_override_preset_3of5_classic_offers_reorder_slot() {
     use refugium_view::create::{Consent, SlotTable};
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.choose_preset_bare("3of5-2heirs"));
     assert!(m.choose_slot_table(SlotTable::Classic));
     let rows = [
         (Role::Creator, 'B'),
