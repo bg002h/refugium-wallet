@@ -4835,6 +4835,10 @@ after Minted: a Minted card, step 5, the key fields and Save stay as they are (m
 sees these ticks). None of these texts is a selectable block (a hint and control labels,
 §5.5).
 
+In Build my own, a seed the sitting makes (drawn, grown or brought) has no tick: the sitting sets or reads its letter
+from its own words and checks its plate against them. The text above the ticks shows only while at least one tick
+is shown. (architect first-word-checks, walk 2026-11-20 H-7)
+
 **Tokens, not names.** mr prints each role's name in the kit notes, and printed pages
 carry no names (§10.4), so the name the holder types stays on screen and in memory
 only, and mr gets a token: `creator`; `cosigner1`, `cosigner2`, …; `heir1`, `heir2`,

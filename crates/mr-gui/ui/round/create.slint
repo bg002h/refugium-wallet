@@ -91,6 +91,14 @@ export struct CrPlate {
     holder-result: string,
 }
 
+// One entry of a select or radio list: its label and whether it is the chosen one.
+export struct CrPick {
+    label: string,
+    // What a screen reader says in its place when not empty ("Whose: Alice").
+    spoken: string,
+    chosen: bool,
+}
+
 // One line of a text list with its role (body, or warning).
 export struct CrLine {
     text: string,
@@ -398,6 +406,53 @@ export global CreateBridge {
     in property <string> h-make;
     in property <string> h-root;
     in property <string> h-plates;
+    // W2-12 (phase B): the "Phone wallet" heading and its question; the controls follow.
+    in property <string> h-phone;
+    in property <bool> show-phone;
+    in property <string> phone-question;
+    // The answers' controls (W2-12): No / Yes, the three selects, the plate tick, the hints.
+    in property <string> phone-no-label;
+    in property <string> phone-yes-label;
+    in property <bool> phone-on;
+    in property <string> phone-whose-label;
+    in property <string> phone-from-label;
+    in property <string> phone-words-label;
+    in property <string> phone-plate-label;
+    in property <[CrPick]> phone-whose;
+    in property <[CrPick]> phone-parents;
+    in property <[CrPick]> phone-words;
+    in property <bool> phone-plate;
+    in property <string> phone-plate-hint;
+    in property <string> phone-hint;
+    // The answer, then each select's entry by its position in the list shown.
+    callback set-phone-on(bool);
+    callback set-phone-whose(int);
+    callback set-phone-parent(int);
+    callback set-phone-words(int);
+    callback set-phone-plate(bool);
+    // W2-H-03, -05 or -07, and its action "Make the card without a phone wallet" (empty: none).
+    in property <string> phone-notice;
+    in property <string> phone-notice-action;
+    callback decline-phone();
+    // W2-12's closing check (steps 5 and 6): its lines, and its action (empty: none).
+    in property <[string]> closing-lines;
+    in property <string> closing-action;
+    callback closing-do();
+    // W2-13: spend or watch. `sw-shown` after W2-C-05; `sw-accounts` empty before Watch only;
+    // `sw-none-chosen` after "None of these". choose-account: the position in the four, -1 none.
+    in property <bool> sw-shown;
+    in property <string> sw-body;
+    in property <string> sw-spend-label;
+    in property <string> sw-spend-reason;
+    in property <string> sw-watch-label;
+    in property <bool> sw-watch;
+    in property <string> sw-question;
+    in property <[CrPick]> sw-accounts;
+    in property <string> sw-none-label;
+    in property <string> sw-account-line;
+    in property <string> sw-none-warning;
+    callback choose-watch(bool);
+    callback choose-account(int);
     in property <string> h-sitting;
     in property <string> h-keys;
     in property <bool> show-make;
@@ -1986,6 +2041,135 @@ component LabelBlock inherits VerticalLayout {
     if CreateBridge.label-added-text != "": Body { text: CreateBridge.label-added-text; }
 }
 
+// W2-12's question and its answers: No / Yes, then (with Yes) Whose, From which seed, Words
+// (a parent made in the sitting), "A plate for it" and the hints. Each select is a row of
+// pills; the heading is its label and each pill is spoken with it.
+component PhoneBlock inherits VerticalLayout {
+    spacing: 8px;
+    Body { text: CreateBridge.phone-question; }
+    PillRow {
+        Pill {
+            label: CreateBridge.phone-no-label;
+            spoken: CreateBridge.h-phone + ": " + CreateBridge.phone-no-label;
+            chosen: !CreateBridge.phone-on;
+            enabled: CreateBridge.inputs-enabled;
+            reason: CreateBridge.inputs-reason;
+            picked => { CreateBridge.set-phone-on(false); }
+        }
+        Pill {
+            label: CreateBridge.phone-yes-label;
+            spoken: CreateBridge.h-phone + ": " + CreateBridge.phone-yes-label;
+            chosen: CreateBridge.phone-on;
+            enabled: CreateBridge.inputs-enabled;
+            reason: CreateBridge.inputs-reason;
+            picked => { CreateBridge.set-phone-on(true); }
+        }
+    }
+    if CreateBridge.phone-on: VerticalLayout {
+        spacing: 8px;
+        Muted { text: CreateBridge.phone-whose-label; }
+        PillRow {
+            for c[i] in CreateBridge.phone-whose: Pill {
+                label: c.label;
+                spoken: c.spoken;
+                chosen: c.chosen;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                picked => { CreateBridge.set-phone-whose(i); }
+            }
+        }
+        Muted { text: CreateBridge.phone-from-label; }
+        PillRow {
+            for c[i] in CreateBridge.phone-parents: Pill {
+                label: c.label;
+                spoken: c.spoken;
+                chosen: c.chosen;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                picked => { CreateBridge.set-phone-parent(i); }
+            }
+        }
+        if CreateBridge.phone-words.length > 0: Muted { text: CreateBridge.phone-words-label; }
+        if CreateBridge.phone-words.length > 0: PillRow {
+            for c[i] in CreateBridge.phone-words: Pill {
+                label: c.label;
+                spoken: c.spoken;
+                chosen: c.chosen;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                picked => { CreateBridge.set-phone-words(i); }
+            }
+        }
+        TickBox {
+            label: CreateBridge.phone-plate-label;
+            checked: CreateBridge.phone-plate;
+            enabled: CreateBridge.inputs-enabled;
+            reason: CreateBridge.inputs-reason;
+            toggled => { CreateBridge.set-phone-plate(!CreateBridge.phone-plate); }
+        }
+        Muted { text: CreateBridge.phone-plate-hint; }
+        Muted { text: CreateBridge.phone-hint; }
+    }
+}
+
+// W2-12's closing check on steps 5 and 6: its lines, and "Read the closing result" or "Write
+// the closing file again" while one is offered.
+component ClosingBlock inherits VerticalLayout {
+    spacing: 8px;
+    for l in CreateBridge.closing-lines: SelectableNotice { text: l; }
+    if CreateBridge.closing-action != "": HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: CreateBridge.closing-action;
+            primary: true;
+            clicked => { CreateBridge.closing-do(); }
+        }
+    }
+}
+
+// W2-13 (step 5, after W2-C-05): spend or watch; Spend is shown disabled with its reason, and
+// Watch only asks which account the phone wallet's first address matches.
+component SpendWatchBlock inherits VerticalLayout {
+    spacing: 8px;
+    Body { text: CreateBridge.sw-body; }
+    PillRow {
+        Pill {
+            label: CreateBridge.sw-spend-label;
+            chosen: false;
+            enabled: false;
+            reason: CreateBridge.sw-spend-reason;
+        }
+        Pill {
+            label: CreateBridge.sw-watch-label;
+            chosen: CreateBridge.sw-watch;
+            picked => { CreateBridge.choose-watch(true); }
+        }
+    }
+    Muted { text: CreateBridge.sw-spend-reason; }
+    if CreateBridge.sw-watch: VerticalLayout {
+        spacing: 8px;
+        Body { text: CreateBridge.sw-question; }
+        for a[i] in CreateBridge.sw-accounts: HorizontalLayout {
+            alignment: start;
+            Pill {
+                label: a.label;
+                chosen: a.chosen;
+                picked => { CreateBridge.choose-account(i); }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Pill {
+                label: CreateBridge.sw-none-label;
+                chosen: CreateBridge.sw-none-warning != "";
+                picked => { CreateBridge.choose-account(-1); }
+            }
+        }
+        if CreateBridge.sw-account-line != "": Body { text: CreateBridge.sw-account-line; }
+        if CreateBridge.sw-none-warning != "": SelectableNotice { text: CreateBridge.sw-none-warning; }
+    }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -2032,6 +2216,8 @@ component Step3 inherits VerticalLayout {
             Body { text: CreateBridge.root-line; }
             Muted { text: CreateBridge.root-hint; }
         }
+        if CreateBridge.show-phone: SectionTitle { text: CreateBridge.h-phone; }
+        if CreateBridge.show-phone: PhoneBlock { }
         if CreateBridge.show-plates: SectionTitle { text: CreateBridge.h-plates; }
         if CreateBridge.show-plates: VerticalLayout {
             spacing: 8px;
@@ -2085,6 +2271,16 @@ component Step3 inherits VerticalLayout {
             for l in CreateBridge.handback-notice: VerticalLayout {
                 if !l.warning: Body { text: l.text; }
                 if l.warning: SelectableNotice { text: l.text; }
+            }
+            // W2-H-03, -05 or -07: the hand-back has no phone wallet for a plan with one.
+            if CreateBridge.phone-notice != "" && CreateBridge.phone-notice-action != "": SelectableNotice { text: CreateBridge.phone-notice; }
+            if CreateBridge.phone-notice != "" && CreateBridge.phone-notice-action == "": Body { text: CreateBridge.phone-notice; }
+            if CreateBridge.phone-notice-action != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.phone-notice-action;
+                    clicked => { CreateBridge.decline-phone(); }
+                }
             }
         }
         if CreateBridge.bmo: PlateBlock { }
@@ -2397,10 +2593,12 @@ component Step4 inherits VerticalLayout {
         // Minted: the Minted section first, then the same parts, then "This
         // Mint was refused" (P-24).
         if CreateBridge.minted: MintedSection { }
+        if CreateBridge.closing-lines.length > 0: ClosingBlock { }
+        if CreateBridge.sw-shown: SpendWatchBlock { }
         if CreateBridge.summary-shown: MintSummaryCard { }
         if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
-        FirstWordChecks { }
+        if CreateBridge.first-words.length > 0: FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.job-text != "": create-job-text := SelectableNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
@@ -2636,6 +2834,7 @@ component Step5 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 14px;
+        if CreateBridge.closing-lines.length > 0: ClosingBlock { }
         if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {

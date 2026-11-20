@@ -693,7 +693,7 @@ step 3." It shows as a Mint job's reply text does, in place of a result; a Minte
 3. Item 3's Heir rows are the rows with Heir ticked, in row order.
 4. Item 4 reads "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits." <k> is the number of `role` values in S4-8's request, since mr makes one kit per role, an Executor's included (rows S4-M15, S4-M15b, S4-M15d); "1 kit" when it is one.
 5. Item 5's Copy text follows items 1 to 4 as changed: each refuge name followed by its rows where the preset's title and its spending lines stand.
-6. The first-word checks (at design/SPEC_ui_refugium_wallet.md:4790 "First-word checks") read "Seed <L> (<its holder's row title>): its first word is between <first> and <last>".
+6. The first-word checks (at design/SPEC_ui_refugium_wallet.md:4790 "First-word checks") read "Seed <L> (<its holder's row title>): its first word is between <first> and <last>", for each seed made elsewhere.
 
 **Minted, item 3 "Who can spend, and when"**
 (at design/SPEC_ui_refugium_wallet.md:4861 "Who can spend, and when") is built for this

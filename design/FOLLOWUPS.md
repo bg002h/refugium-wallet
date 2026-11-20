@@ -6768,6 +6768,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: W2 phase B (hand-back read)
 - Source: design/agent-reports/review-w2-spec-r1.md (M-5); coordinator agent-reports/architect-w2-spec-r1.md
+- Closed by rw#144 fold r1 (architect rw144-i1-i2 Q2): W2-HB-04's list gained "the phone wallet's parent differs", row `w2_handback_hot_parent_differs`.
 - Owed: §W2-7 item 4: a hand-edited I2 whose `hot <X>` is not the plan's `hot <L>` (or, for `hot ?`, the hot parent's read letter) is not in W2-HB-04's list; `create` cross-checks the fingerprint, so it fails closed later. Add it to W2-HB-04's list with a row.
 
 ## w2-m-phase-d-gate-scripts
@@ -6797,7 +6798,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-m-phone-wallet-heading-row
 
 - Tier: W2 spec (mr-gui side of the sitting), Minor
-- Status: deferred-minor
+- Status: closed (GREEN B1: w2_page_parts lists `Phone wallet` after `The root`)
 - Owning phase: W2 phase B
 - Source: design/agent-reports/review-w2-spec-r1.md (M-9); coordinator agent-reports/architect-w2-spec-r1.md
 - Owed: §W2-23 item 12: row w2_page_parts (phase A) has no `Phone wallet` heading; phase B adds the section (§W2-1 item 4), so item 12 says the row gains it.
@@ -6973,7 +6974,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-12-phone-wallet
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B1, B2, B3: the `w2_hot_*` and `w2_closing_*` rows green; phase B PR)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 12; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`; at B1 a schema-2 draft with no `hot` loads with the phase-B defaults (plan STOP-P1 (b)). Closed by its GREEN commit.
@@ -6981,7 +6982,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-13-spend-or-watch
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B4: row `w2_spend_or_watch` green)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 13; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: spend or watch (§W2-13), row `w2_spend_or_watch`. Closed by its GREEN commit.
@@ -7093,7 +7094,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-trace-brought-request-letter
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B2: row `w2_hot_brought_request` green)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-21 row w2_hot_brought_request; design/agent-reports/review-w2-spec-r3.md I-1
 - Owed: RED row w2_hot_brought_request as fixed (a hand-back with Bob `key B` must instead give W2-HB-04, which the build may add as a second case). Closed by its GREEN commit.
@@ -7101,7 +7102,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-closing-parentage-span
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B3: `w2_closing_no_span` (none, two spans: W2-C-08) and `w2_closing_files`; `w2_hot_mint_real` at B4)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-12 and §W2-21 rows w2_hot_mint_real, w2_closing_files; design/agent-reports/review-w2-spec-r3.md I-2; design/agent-reports/architect-w2-r3.md Point 1 (final line)
 - Owed: RED rows w2_hot_mint_real as fixed (with the line-215 span chosen it fails on `--hot-record`) and w2_closing_files' no-span and two-span case (a build that takes the first span, or shows W2-C-07, fails on W2-C-08 or on the I8 file). Closed by its GREEN commit.
@@ -7109,7 +7110,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-plate-title-fill
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build (A texts closed by GREEN A8; the hot case at B4)
+- Status: closed (A texts by GREEN A8; the hot case by GREEN B4)
 - Owning phase: W2 build (phase A texts, hot case phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-10 and §W2-21 rows w2_verified_no_warning, w2_hot_mint_real; design/agent-reports/review-w2-spec-r3.md I-3; design/agent-reports/architect-w2-r3.md Point 2
 - Owed: RED row w2_verified_no_warning's new hot case. Closed by its GREEN commit.
@@ -8147,6 +8148,116 @@ line reads "pending" until the owning thread files the primary entry.
 - Owed:
   - [pre-existing] SP-7 "until the next read": a Receive read (T-RH-02) is not a Balance read and does not refresh d/o; say "until the next Recheck balance read". Fails closed (mr's deadline guard refuses a stale hand-out).
 
+## grid-spec-faithfulness-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-faithfulness.md` M-1 to M-13, N-1 to N-3 (Claude Opus 5.5), and `design/agent-reports/author-grid-spec.md` Minors M-1, M-2, M-4; filed unfixed by `design/agent-reports/grid-spec-fold-1.md` (Claude Sonnet 5.5, claude-sonnet-5-5). M-8 is fixed by that fold (E-G6, GR-12.4, GR-26), the catalog-row Minor (author M-3) is the coordinator's; neither is filed.
+- Owed:
+  - [pre-existing] faithfulness M-1: "card" in GUI text: T-GR-61 ("plus your card", Brian's ruled text) and T-GR-84 ("by its card") conflict with `C:status/mrgui-open-save-walk.md:18` ("no 'card' in GUI text"); note both in the WORDING_REVIEW list for Brian's wordsmithing pass (the ruled definition allows it).
+  - [pre-existing] faithfulness I-2 part, owed to the coordinator: add the reworded T-GR-80 and T-GR-81 to the WORDING_REVIEW list (direct-to-master record, `coordinator/scripts/direct-push.sh`).
+  - [pre-existing] faithfulness M-2: the Empty tag outline is `line-muted` (GR-5.4); UI §7 (`design/SPEC_ui_refugium_wallet.md:4156`) says `control-edge`. Add the change to E-G2 or use `control-edge`.
+  - [pre-existing] faithfulness M-3: an empty wait cell draws the bezel and track (GR-6); the synthesis says "An empty wait wallet shows only the numeral" and RingAlign "no coins, so no ring". Draw the face without the track, or cite the reason.
+  - [pre-existing] faithfulness M-4: the axis-row total chip scrolls with the track (GR-14.2), so at 960 px it leaves the "top-right cell" synthesis Q4 ruled. Make it sticky at the panel's right edge.
+  - [pre-existing] faithfulness M-5: GR-17 names no variant, but the CHOSEN VariantHiddenRuled card and banner do. Cite the parent's binding reason (`design/SPEC_screens_plan.md:64`, "named in Send's stays line (SP-10) only") instead of "the variants spec's".
+  - [pre-existing] faithfulness M-6: GR-8.3 does not give the definition card with More `role="dialog"` (ruled-boards Q9 "card is a dialog"). Add it for the definitions build.
+  - [pre-existing] faithfulness M-7: the label card's pointer look (r3: "the card border turns ice") is missing from GR-4 and GR-15.
+  - [pre-existing] faithfulness M-9: S-C left the fixture "member" texts to this spec; GR-21 item 11 leaves them untouched without saying why. State that they are unreachable in the round (UI spec L417-419: no sidebar), or reword them.
+  - [pre-existing] faithfulness M-10: nothing covers an heir reading the grid (memory product-goals-v1: holders and heirs). Name it in GR-26 with an owner.
+  - [pre-existing] faithfulness M-11: the epoch taking deposits now is not marked on the grid (architect Q4 "current", never ruled). Add it to GR-26 as an open point.
+  - [pre-existing] faithfulness M-12: GR-21 does not list these product-adjacent choices: the cell hover shade `surface-active`, "selected" meaning the card is open, the hover card role `tooltip`, T-GR-03 not remembered, the scroll position not remembered. List them with reasons.
+  - [pre-existing] faithfulness M-13: the claim in GR-11 that a description change on the focused arrow is spoken is unverified; TRACE `grid_move_announcement` checks only the property. Add an Orca or AT-SPI check to the build.
+  - [pre-existing] faithfulness N-1: T-GR-87's source is W-D9-1, but D9 is now excluded (NARROW PICK); cite R4 frame 1, which carries the same hint.
+  - [pre-existing] faithfulness N-2: GR-5.2 does not say the calendar page is neutral in every state (synthesis tension 3).
+  - [pre-existing] faithfulness N-3: T-GR-70 "Open <E>" does not say which refuge when several refuges have an open epoch; consider "Open <W>".
+  - [pre-existing] author M-1: the brief addendum's line cites into the rulings file are off by one to four lines against 28f29cbb0 (:248 is :247; :226 is :222; :196-198 is :197-198; :208-214 is :207-213; :219-221 is :218-221); the spec cites the file's own lines.
+  - [pre-existing] author M-2: D1's aria labels gloss "Epoch I (epoch 1 in mr)" for the second epoch (the off-by-one pass 2 I1 found); the spec's names use `epoch_a11y` and SP-2's gloss. Retire the board's old gloss when the boards are next touched.
+  - [pre-existing] author M-4, follow-up `grid-amount-fit` (GR-26): measure the 14 px amount value, the 12 px unit and the tag lines in 124 px cells at scale 1, 1.5 and 2 (DR R14's build check); its GREEN commit closes this line.
+
+## grid-spec-wording-review-rows-owed
+
+- Tier: Minor
+- Status: owed-to-coordinator
+- Owning phase: coordinator (WORDING_REVIEW is a direct-to-master record: `coordinator/scripts/direct-push.sh`)
+- Source: `design/agent-reports/grid-spec-fold-2.md` (Claude Sonnet 5.5, claude-sonnet-5-5); fold 1 left the T-GR-80 and T-GR-81 line in `grid-spec-faithfulness-deferred-minors` (faithfulness I-2).
+- Owed: WORDING_REVIEW rows for T-GR-80 and T-GR-81 (reworded for the ring and the rail marks), and for the fold 2 texts: T-GR-86 (key line for the variant marks, with its future-version sentence), T-GR-94 (key line for the ticks, now with the thinning and spacing sentences), T-GR-97 (hover, "Variant wallets holding coins in this epoch: <COUNT>") and T-GR-98 (hover explainer, "A future version of Refugium Wallet will show variants."). Brian did not understand the word "hidden": none of these holder texts uses it.
+
+## grid-spec-r1-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r1.md` Minors and Nits (Claude Opus 5.5, claude-opus-5-5); filed unfixed by `design/agent-reports/grid-spec-fold-3.md` (Claude Sonnet 5.5, claude-sonnet-5-5).
+- Owed:
+  - `grid-spec-r1-m1`: GR-2 Due is one block late on the wait path (BIP-68: valid at height >= coin height + N). Fix: "Due: L at most 0 on the date path, at most 1 on the wait path" (or open height (blocks - c + 1) + N - 1 in the parent).
+  - `grid-spec-r1-m2`: GR-8.4 Open-to-heir state lines miss a date-path cell at L = 0 (mr's o counts e unopened). Fix: "Open to heir, first coins due on the date path: T-GR-39 then T-GR-40."
+  - `grid-spec-r1-m3`: GR-3.4 P unclamped: above P = 5,062,765 blocks no k reaches 68 px; tiny P passes f32's exact range. Fix: "with k = 50 still under 68 px, label only ticks at least 68 px from the last label; tick marks are not drawn closer than 2 px".
+  - `grid-spec-r1-m4`: GR-17.3 the 12 px under the cell holds only 5 px of the 10 px stack line. Fix: "a row with a cell carrying two stack lines is 5 px taller (227 px, or its tallest cell plus 37 px)".
+  - `grid-spec-r1-m5`: GR-14.4 "7.6 at 1440 px (996 px / 131 px)" is not derivable (1440 gives 1036 px, 7.9 epochs). Fix: state the column rule or the figure.
+  - `grid-spec-r1-m6`: T-GR-56 with no tag reads "<R>, Epoch 3: , 0.1 sBTC"; <TAG> covers only d(k) refused. Fix: "with no tag, T-GR-56 reads <R>, <EPOCH A11Y>: <AMOUNT>".
+  - `grid-spec-r1-m7`: T-GR-80 "amber when nearly empty" is wrong for waits of 25,920 blocks or less and a clamped date-path ring. Fix: "amber when it opens within 25,920 blocks (mr's 180-day lead)".
+  - `grid-spec-r1-m8`: T-GR-33 and T-GR-35 on an empty cell of an open epoch print "open at block ..., reached". Fix: an empty cell of an open epoch shows "This wallet holds no coins. Coins sent here are open to your heirs at once." in place of T-GR-33 or T-GR-34 + T-GR-35.
+  - `grid-spec-r1-m9`: an amount of 14 or more characters is wider than the 112 px inside a cell (GR-5.2). Fix: "a value wider than the cell widens that cell (the placement rule uses its real width)".
+  - `grid-spec-r1-m10`: GR-6 N is undecided when two wallets tie at F with different N. Fix: "the smallest N among them".
+  - `grid-spec-r1-m11`: GR-5.4 handles d(k) refused only, not o(k) refused with d(k) Ok. Fix: "with o(k) refused, cells follow the d(k)-refused rule".
+  - `grid-spec-r1-m12`: GR-10.6 back from a wallet whose cell is no longer drawn is undecided. Fix: "focus goes to the row's last drawn cell".
+  - `grid-spec-r1-m13`: no TRACE row pins GR-5.1 placement and leaders, GR-5.5 rail marks, GR-5.2 bar heights, T-GR-69, GR-8.2's horizontal shift or T-GR-05's hide. Fix: add rows.
+  - `grid-spec-r1-m14`: CLOSED by fold 5 (review r2 M9), decided the other way: T-GR-88 replaces every other state line, T-GR-42 included (GR-8.4). Was: d(k) refused plus a seconds-only cell, T-GR-42 or T-GR-88 undecided; fix "T-GR-42 wins".
+  - `grid-spec-r1-m15`: a press-and-drag starting on a cell or an arrow (pan, row drag, or activation) is undecided (GR-14.2, GR-9.6). Fix: "a press on a cell or arrow that moves more than 4 px pans the track (cell) or drags the row (arrow) and does not activate it".
+  - `grid-spec-r1-m16`: GR-6 "ring, rail mark and tag agree" holds only when the header has a height kind alone (mr's d can come from a time deadline). Fix: say so, or derive the date-path amber from the tag.
+  - `grid-spec-r1-m17`: TRACE `grid_esc_from_wallet_focuses_its_cell` last clause holds only when the wallet's cell is among the earlier epochs. Fix: "a wallet among the earlier epochs".
+  - `grid-spec-r1-n1`: GR-22 "`git grep -i grid -- crates` finds only ..." also finds crates/refugium-view/tests/create_menu.rs:2675 and :2724 (unrelated). Fix: name them.
+  - `grid-spec-r1-n2`: GR-17.3 "99+" is unreachable (a cell has 1 to 32 wallets); harmless.
+  - `grid-spec-r1-n3`: T-GR-96 ("no tip") cannot show under a read with amounts (SP-7); harmless.
+  - `grid-spec-r1-n4`: GR-8.4's T-WS-08 branch on the wait path is dead (every coin opens at or before H, GR-2); harmless.
+  - `grid-spec-r1-n5`: GR-21 item 20's "card count min(n, 2)" holds only when the Main wallet holds coins; the decision itself is sound for v1.
+
+## grid-spec-r2-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r2.md` Minors (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by `design/agent-reports/grid-spec-fold-r2.md` (Claude Sonnet 5.5, claude-sonnet-5-5). M9 is closed by fold 5 (see `grid-spec-r1-m14`).
+- Owed:
+  - `grid-spec-r2-m1` (design/agent-reports/review-grid-spec-r2.md:61): GR-5.1 sentence 1 still ends "else the x of tip + N" for a no-opening cell, and "the rule for a cell with no opening (GR-5.4)" points at GR-5.4. Fix: "A cell with no opening, in place of the above, takes ..." citing the next sentence.
+  - `grid-spec-r2-m2` (design/agent-reports/review-grid-spec-r2.md:62): GR-5.2 "A cell with no opening shows T-GR-26" also hits an empty seconds-only wait cell that T-GR-20 read. Fix: "T-GR-26 (T-GR-20 for an empty wait cell)" or a TRACE case.
+  - `grid-spec-r2-m3` (design/agent-reports/review-grid-spec-r2.md:63): GR-5.5 "min(tip + N, H(d(k)))" has no N for a seconds wait with an epoch date, and tip + N can lie left of the window edge. Fix: "N undefined: H(d(k)); a dot left of the edge is not drawn".
+  - `grid-spec-r2-m4` (design/agent-reports/review-grid-spec-r2.md:64): TRACE `grid_empty_cell_ideal_x` uses H = tip + 20,000 for a d(k) cell, below mr's 25,920-block lead. Fix: H = tip + 30,000.
+  - `grid-spec-r2-m5` (design/agent-reports/review-grid-spec-r2.md:65): GR-10.5 a read that closes the open order menu leaves focus undefined. Fix: "closes the menu as Esc does, focus returning to its opener".
+  - `grid-spec-r2-m6` (design/agent-reports/review-grid-spec-r2.md:66): GR-21 item 6: txid hex order, schema mismatch counted as unparsable, and a write keeping other Refugia's records. Fix: the report's sentence.
+  - `grid-spec-r2-m7` (design/agent-reports/review-grid-spec-r2.md:67): GR-8.1 when the pointer leaves cell B while focus stays on cell A, A's card is not said to return. Fix: "when the pointer leaves, the focused cell's card shows".
+  - `grid-spec-r2-m8` (design/agent-reports/review-grid-spec-r2.md:68): GR-5.1 cell 124 px + gap 8 px = 132 px against the 131 px pitch: a yearly row gets a 1 px leader from the third cell. Fix: min gap 7 px, or leaders only above 4 px.
+
+## grid-spec-r3-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-spec-r3.md` Minors and Nits (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by fold 6 per the architect's fix texts (refugium-coordinator `agent-reports/architect-grid-r3-fixtexts.md`, Claude Opus 5.5, claude-opus-5-5). M-1 is fixed by fold 6 (E-G8).
+- Owed:
+  - `grid-spec-r3-m2` (design/agent-reports/review-grid-spec-r3.md:33): TRACE `grid_calendar_date_placement_future` and `_past` name the calendar refuge's wallets "(0, 0)" and "(1, 0)", which in the spec's (k, e) notation are Family vault's and Long horizon's. Fix: a fourth refuge k = 3 with wallets (3, 0) and (3, 1), and say whether Long horizon and Rainy-day are in the fixture.
+  - `grid-spec-r3-m3` (design/agent-reports/review-grid-spec-r3.md:34): a calendar cell whose hidden variant (a wait wallet) holds the first coins gets T-GR-44 ("the ring, the mark and the tag follow them") and an F from that variant, although GR-2 says a calendar cell has no opening height. Fix: "T-GR-44 is not shown on a calendar cell", and say whether such a variant's F decides the calendar cell's tag.
+  - `grid-spec-r3-m4` (design/agent-reports/review-grid-spec-r3.md:35): a calendar date far in the future places its cell thousands of px right and the track, footer scroll width and ticks grow without bound (layout only). Fix: cap the placement at 1,000 epochs of P right of the tip, or leave to the build.
+  - `grid-spec-r3-n1` (design/agent-reports/review-grid-spec-r3.md:38): E-G8's "never printed text" stands beside E-G3's printed tick labels "+1 yr". Fix: one line in E-G8's Why, "the tick labels are graphic labels, E-G3".
+  - `grid-spec-r3-n2` (design/agent-reports/review-grid-spec-r3.md:39): TRACE `grid_calendar_date_placement_past`'s "a date equal to the tip's date maps to Hp = tip" holds only at a mediantime of 00:00:00 UTC. Fix: "with the fixture's tip, the date 2030-01-01 maps to Hp = tip".
+
+## grid-spec-r3-i1
+
+- Tier: grid build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: design/SPEC_grid.md GR-2 (a refuge with no lock) and GR-23 row grid_no_opening_cell; design/agent-reports/review-grid-spec-r3.md I-1; refugium-coordinator agent-reports/architect-grid-r3-fixtexts.md
+- Owed: RED row grid_no_opening_cell as fixed (a build that reads "any time" as a whole label fails its `2 of @0, @1, @2 any time` case; one that takes any part ending ` any time` fails its Family vault case, which must read T-GR-11). Closed by its GREEN commit.
+
+## grid-spec-r3-i2
+
+- Tier: grid build
+- Status: owed-to-build
+- Owning phase: grid build
+- Source: design/SPEC_grid.md GR-5.4, GR-8.4, GR-9.1, GR-12.1, GR-13.3, T-GR-103, E-G9 and GR-23 rows grid_cell_tags_by_first_coins, grid_calendar_date_placement_future, grid_calendar_cell_tags_by_kind, grid_sort_calendar_refuge_by_placement; design/agent-reports/review-grid-spec-r3.md I-2; Brian 2026-11-19 (refugium-coordinator status/screens-designer-qs.md@3e77615a1:L76)
+- Owed: RED rows grid_cell_tags_by_first_coins and grid_calendar_date_placement_future as fixed, and the new rows grid_calendar_cell_tags_by_kind and grid_sort_calendar_refuge_by_placement (a build that draws no Move now, leaves a calendar cell untagged, raises the banner on a confirmed calendar coin, or sorts a calendar refuge after every refuge with an F fails one). Closed by its GREEN commit.
+
 ## lock-kind-coin-opening
 
 - Tier: build
@@ -8439,3 +8550,124 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw design/agent-reports/review-screens-plan-r3.md N-4, line 159 (Claude Opus 5.5, claude-opus-5-5)
 - Owed: [pre-existing] PLAN:104 "expected "N tests run, N failed"" is not nextest's line ("N tests run: 0 passed, N failed, 0 skipped"); filed `screens-plan-plan-r2-n1` names only :521.
+## grid-plan-r3-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-plan-r3.md` Minors and Nit (Claude Opus 5.5, claude-opus-5-5); filed unfixed; M-1 closed by the architect r3 DQ fold 8155653 (M-1 (a) rows, M-1 (b) focus to T-RB-01)
+- Owed:
+  - `grid-plan-r3-m2` (design/agent-reports/review-grid-plan-r3.md:22): M-2 (Minor) `grid_banner_confirmed_over_own_coins` leaves h free, so its <HEIGHT> mutant can survive
+  - `grid-plan-r3-m3` (design/agent-reports/review-grid-plan-r3.md:28): M-3 (Minor) `grid_tab_order` does not say no banner is shown
+  - `grid-plan-r3-m4` (design/agent-reports/review-grid-plan-r3.md:34): M-4 (Minor) plan header names the spec as rw#139 head 1181abf "final"
+  - `grid-plan-r3-m5` (design/agent-reports/review-grid-plan-r3.md:42): M-5 (Minor) "The full gate (every CI job)" omits the regtest job's three other steps
+  - `grid-plan-r3-n1` (design/agent-reports/review-grid-plan-r3.md:117): N-1 (Nit) RED expected text is not nextest's
+
+## grid-plan-r2-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-plan-r2.md` Minors and Nit (Claude Sonnet 5.5, claude-sonnet-5-5); filed unfixed by the r2 fold
+- Owed:
+  - `grid-plan-r2-m1` (design/agent-reports/review-grid-plan-r2.md:44): M-1 (Minor) 1.1 `grp_calendar_cell_hp`: "52,559.5, not rounded" reads as a fractional Hp
+  - `grid-plan-r2-m2` (design/agent-reports/review-grid-plan-r2.md:50): M-2 (Minor) 6.1: the two acceptance rules, by lock kind, meet at a tie for `grp_regtest_wait_cell_floor`
+  - `grid-plan-r2-m3` (design/agent-reports/review-grid-plan-r2.md:58): M-3 (Minor) 1.5 `grid_crumb_row_focus` "in view" has no stated geometry at 1.5
+  - `grid-plan-r2-n1` (design/agent-reports/review-grid-plan-r2.md:69): N-1 (Nit) 4.1 `grp_banner_texts_and_set` catches cell still reads "counting variant coins in another cell"
+
+## grid-plan-r1-deferred-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: grid build
+- Source: rw `design/agent-reports/review-grid-plan-r1.md` Minors and Nits (Claude Opus 5.5, claude-opus-5-5); filed unfixed by the r1 fold
+- Owed:
+  - `grid-plan-r1-m1` (design/agent-reports/review-grid-plan-r1.md:147): design/PLAN_grid.md:327 `grid_calendar_cell_tags_by_kind` RED cell "tags or banner empty": its tags (1.1), hover lines (1.2) and footer cell (1.3) pass at 4.1 RED and, under :332's planted stub, the banner is not empty; it fails on the banner legs. Say "the banner legs fail (the planted stub's banner; no T-GR-68 banner)".
+  - `grid-plan-r1-m2` (design/agent-reports/review-grid-plan-r1.md:148): PLAN:118 / :210 / :251 no row sums past `u64::MAX` (cell amount, <ROW TOTAL>, <TOTAL>, footer sums); unreachable from Core (21e6 BTC = 2.1e15 sats, four orders below u64::MAX; per-member values already saturate, balance/read.rs:218, :226); conditions: a node answering amounts beyond the supply, in a release build. Name `saturating_add` as the built read does.
+  - `grid-plan-r1-m3` (design/agent-reports/review-grid-plan-r1.md:149): PLAN:121 Hp for a past date not on a 600 s boundary: "plain division" is Rust's truncation toward zero or a floor (`div_euclid`); the spec does not say; position only, sub-block. Also `Tip.mediantime` is `u64` (SPEC Q-47): add "signed arithmetic (a past date in u64 overflows)" to the catches cell.
+  - `grid-plan-r1-m4` (design/agent-reports/review-grid-plan-r1.md:150): PLAN:440-442 (Tests that change) says `w38_every_screen_shift_tab_back_one_forward_one` and `round_screens_contrast` are extended at 3.2, 3.3, 4.2, 5.1 and 5.2, but only 1.5 has a CHANGE line, so the built gate never counts those rewrites. Add CHANGE lines for those steps.
+  - `grid-plan-r1-m5` (design/agent-reports/review-grid-plan-r1.md:151): SPEC_grid.md:432 E-G7 cites the parent's SP-6 "at L107" and T-DB-04 "at L202"; on main 5da7204 they are :111 and :206 (e8476ef added lines). PLAN:127 names neither; add "(main 5da7204 :111, :206)".
+  - `grid-plan-r1-m6` (design/agent-reports/review-grid-plan-r1.md:152): PLAN:371-384 6.1 names no card or labels; the unit rows' labels (52,560-block waits, `from height 1,260,000`) need 52,560 to 1.26 M mined blocks, so the implementer must pick mineable Build-my-own labels; no 6.1 row exercises a time-lock refuge's Hp against a real `mediantime`. Name the labels (or "Build-my-own labels with waits under 200 blocks and floors under tip + 400").
+  - `grid-plan-r1-m7` (design/agent-reports/review-grid-plan-r1.md:153): PLAN:382 `grp_regtest_cell_both_dates` "the heir spend is accepted at the first moment": say "accepted at creation through the past date's part (BIP 113 median time past), rejected through the height part until tip H".
+  - `grid-plan-r1-n1` (design/agent-reports/review-grid-plan-r1.md:154): PLAN:102-104 the generic RED command omits the `nix develop .# -c` wrapper that :16 mandates for every cargo call; print it once in the form.
+  - `grid-plan-r1-n2` (design/agent-reports/review-grid-plan-r1.md:155): PLAN:45 "steps 1.2, 1.3 go after the pin lands" means after screens P1's GREEN (`wait_text` routed through mr), not the rev bump alone; say "after screens P1 GREEN".
+
+## debuginfo-profile-comment
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: coordinator `agent-reports/whole-diff-debuginfo.md` (whole-diff debuginfo mr#206 + rw#142, Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: M mr/rw Cargo.toml [profile.dev/test] comment should state why `debug = "line-tables-only"` is set, and for rw that ci.yml overrides it to 0 (review whole-diff-debuginfo M2).
+
+## w2-b-temp-pin-a761c728
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 phase B (before merge, or the first PR after mr #199 merges)
+- Source: coordinator RULING 2 (11-19) in briefs/build-w2-phase-b.md
+- Closed by rw#144 fold r1: the TEMP PIN is gone. mr-codec is pinned to mr master 7fc61f6afa33afecb503817740a3eeb38b37571d (the merge of #210; first pinned at #199 head a761c728, then #210 head 570bfd18); the two Cargo.toml comments fixed; codec-check, plan-w2-gate and the suites rerun.
+- Owed (done): the `hot-parent` role grammar line of SPEC_w2 §W2-12 was re-copied from mr SPEC_mr_sitting §4.2 (ST-PLAN-28) at this repin (s1 M-2).
+
+## w2-b-record-seed-blocks
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 (next phase)
+- Source: mr SPEC_w1t_mr_sitting_tui.md §T19.7 (a761c728)
+- Owed: I1 `record-seed <name>` blocks (a seat filled from a key record typed in mr-gui; `Plan.records` is written empty) and the bring-your-own-seed warning in mr-gui.
+
+## w2-b-w1t-errata-rest
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 (next phase)
+- Source: mr SPEC_w1t_mr_sitting_tui.md §T19.3 items 5, 6, 7, 9, 10 (a761c728)
+- Owed: the practice banner and the mainnet refusal for a `practice yes` hand-back (item 5; a practice hand-back is now read, host-test M-1), the passphrased seat's checklist route (6), mr-gui reading the hand-back by itself (7), Receive off after a failed or replaced closing check (9; phase B shows W2-C-06 on Receive only), the record seat's signer route first (10). Receive's W2-C-01/W2-C-06 are shown only for a card with a phone wallet (W1T item 2 says every plan). The cross-repo row `w2_cross_repo_w1t` runs mr's codec at the pin (the grammar both binaries share), not the mr-sitting binary; the real binary at the pin is run by the ignored row `w2_cross_repo_mr_sitting` (`crates/mr-gui/tests/w2_cross_repo_sitting.rs`, command in its header; not in CI: it needs mr-sitting built from mr at the pin).
+
+## w2-b-slint-wiring
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 (wiring, as phase A's)
+- Source: PLAN_w2_mr_gui_sitting.md B1-B4 name view rows only
+- Owed: `w2_finish_waits_for_exchange` and the finish button T-EN-01 (FIX-D1 PR; `CreateModel::exchange_complete` is the predicate). The Slint controls (the phone wallet answers, the closing check, "Make the card without a phone wallet", spend or watch) are wired in resume 2: rows `w2_wire_phone_*` in crates/mr-gui/tests/w2_sitting_wiring.rs.
+
+## rw144-review-minors
+
+- Tier: W2 build (phase B), rw#144 review minors and nits
+- Status: deferred-minor
+- Owner: none (ownerless)
+- Source: agent-reports/whole-diff-rw144-s1.md (Opus) and whole-diff-rw144-s2.md (Sonnet), coordinator repo; fold r1
+- Owed (each report's lines verbatim; s1 M-1 CLOSED: ruled no Mint gate, architect rw144-i1-i2, one spec sentence in §W2-12; s1 M-2 CLOSED at the repin (hot-parent grammar re-copied); s2 M-2 CLOSED: the three doc comments in sitting.rs now say every plan, applied directly):
+  - s1 M-1. phone.rs:465-470 / builder's logged decision: Mint is not gated on "Make the card without a phone wallet" (a plan with `hot`, a hand-back without it, Mint makes a cold-only card before the holder takes the one action STOP-9 offers). Harmless to funds (`exchange_complete` still waits for `declined`), but the spec's "with one action" reads as the route; the coordinator should confirm or the spec should say Mint is open meanwhile. FOLLOWUPS: `w2-b-decline-not-gating — Mint is open before the W2-H-03/-07 action; confirm or gate (s1 M-1)`.
+  - s1 N-1. phone.rs:49-57 `closing_args` splits all of stdout on backquotes: one unpaired backquote anywhere earlier flips the odd/even parity. Today it falls to W2-C-08 (no span), so no wrong I8; a span scanner per line would be exact. FOLLOWUPS: `w2-b-closing-span-parity (s1 N-1)`.
+  - s1 N-2. phone.rs:692 `read_closing_result` has no guard once a result is kept: a second call turns Pass into Fail or Fail into Pass (row w2_closing_files does exactly that). The GUI hides the action, so only the model API reaches it. FOLLOWUPS: `w2-b-closing-read-once (s1 N-2)`.
+  - s1 N-3. PR body says "W1 18.7 not at pin; doc erratum landing separately": it landed on mr master (mr#207, 6c6323534); say so in the body at repin.
+  - s2 M-1. phone.rs:639 `exchange_complete`'s `closing == Pass` conjunct and `choose_watch`/`choose_account`'s dependence on `spend_or_watch()` make the conjunct unreachable by the public calls (plant: 86/86 GREEN). Only a crafted draft reaches it: `load_hot` (phone.rs:903-945) accepts `closing` null with `use watch` and `account 84`. Fix: a draft-load row for that draft asserting `!exchange_complete()` and `spend_or_watch() == None`, or make load_hot refuse it.
+  - s2 M-2. sitting.rs:94, 99-100, 853: doc comments say the closing pair is for "a plan with a `hot` block only"; the code (sit_command) and spec §W2-6 give it to every plan. Fix: reword to "every plan".
+  - s2 M-3. Slint plant (`enabled: true` on the Spend pill in create.slint) was started but the mr-gui link failed after my earlier run was killed by a timeout (rust-lld undefined hidden symbol; not re-run to completion). The row w2_wire_phone_closing_and_watch asserts `accessible_enabled() == Some(false)` at line 1349, so I expect red, UNVERIFIED.
+  - s2 M-4. `practice yes` hand-back: nothing to fail (W1T §T11.2: read as any other); w2_cross_repo_w1t only asserts it reads. If the intent was that Mint must show a practice notice, that is a product point for the coordinator; spec has no such text.
+  - s2 N-1. build-w2-phase-b.md's closing line says "0 Critical, 0 Important, 0 Minor, 0 Nit" for a builder report; harmless.
+- Fold r1 re-review (agent-reports/review-rw144-fold-r1.md, Sonnet), I-1 folded (the `hot ?` two-brought-seeds leg), M-1 and M-3 and N-1 applied; open:
+  - M-2. W2-C-09 (texts.rs `W2_C_09`, SPEC_w2:695) names no next step. After a re-Mint on a finished sitting a new `mr-sitting sit` refuses the existing closing-out path (ST-START-07, mr SPEC_mr_sitting:1200), and W2-C-02 beside it says "Go back to mr-sitting to verify it", which is not runnable then. Safe (no deposit is enabled) but a dead end. Proposed ending, matching W2-C-08's own wording: append ` Make no deposit to this card until a wallet check passes.` A recovery step (answer ready again in the open sitting, or move the old closing result aside and run a new sitting) is undecided; see mr's `w1t-recheck-after-pass`.
+  - N-2. FOLLOWUPS "Source: ... (a761c728)" lines name a superseded rev; fine as history.
+
+## fwc-first-word-checks-minors
+
+- Tier: walk 2026-11-20 H-7 fix (first-word checks dropped for sitting-made seeds), architect minors
+- Status: deferred-minor
+- Owner: walk2-fix-provisional
+- Source: coordinator agent-reports/architect-first-word-checks.md (Opus 5.5, 2026-11-20)
+  - M-1. Ticks survive a make change: under §8.3 "any other change keeps the ticks", so a tick given to a Record seed comes back ticked after Record, then a sitting make, then Record (possibly with a different record). Today's record-field edit has the same gap; it does not get worse here. Proposal: drop a letter's tick when its seed's make or key record changes.
+  - Not covered by a row: the create.slint `first-words.length > 0` condition (the hint hides when no tick is shown); checked by Brian's walk.
+
+## rw147-whole-diff-minors
+
+- Tier: walk 2026-11-20 H-7 fix (rw#147, first-word checks dropped for sitting seeds), whole-diff review minors
+- Status: deferred-minor
+- Owner: none (cross-cutting residue)
+- Source: rw#147 whole-diff (coordinator agent-reports/whole-diff-rw147.md)
+  - M-1. The brought (`Make::Existing`) leg of `sitting_letter` has no row that can fail: a regression that re-asks brought seeds' checks passes every suite (plant: 1307/1307 PASS). Fix: a third row in w2_sitting.rs with a seed set to `Make::Existing`, asserting `first_word_checks() == []` and `mint_gate(&node).enabled` with no tick.
+  - M-2. The ruling's "plate type-back is strictly stronger" holds only when the plate is verified: with `verified no` (W2-V-01) a brought seed whose first word was mistyped in the sitting loses the old check (needs a skipped plate and a mistyped first word with a valid checksum). Read the SPEC erratum "checks its plate against them" as conditional.
+  - N-1. The doc comment on `sitting_letter` (mod.rs:4435-4437) says the sitting "checks its plate against them"; make it "can check" (see M-2). Wording-only.

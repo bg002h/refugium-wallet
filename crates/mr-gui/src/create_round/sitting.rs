@@ -301,6 +301,7 @@ fn plate_of(id: &str) -> Option<Plate> {
     let mut chars = id.chars();
     match (id, chars.next(), chars.next()) {
         ("root", _, _) => Some(Plate::Root),
+        ("hot", _, _) => Some(Plate::Hot),
         (_, Some(l), None) => Some(Plate::Key(l)),
         _ => None,
     }
@@ -362,6 +363,7 @@ fn plate_id(p: Plate) -> String {
     match p {
         Plate::Root => "root".to_owned(),
         Plate::Key(l) => l.to_string(),
+        Plate::Hot => "hot".to_owned(),
     }
 }
 
@@ -516,6 +518,7 @@ fn plate_rows(m: &CreateModel, sit: &SittingUi) -> Vec<CrPlate> {
         let key = match plate {
             Plate::Root => "root 1".to_owned(),
             Plate::Key(l) => format!("key {l}"),
+            Plate::Hot => "hot".to_owned(),
         };
         if states.contains_key(&key) && !rows.iter().any(|r| r.id.as_str() == id) {
             rows.push(CrPlate {
