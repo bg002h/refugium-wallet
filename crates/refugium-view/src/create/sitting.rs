@@ -91,13 +91,13 @@ pub struct SitCommand {
     pub plan: PathBuf,
     /// The hand-back path.
     pub hand_back: PathBuf,
-    /// The closing-in and closing-out paths: a plan with a `hot` block only (phase B).
+    /// The closing-in and closing-out paths: every plan has them (§W2-6).
     pub closing: Option<(PathBuf, PathBuf)>,
 }
 
 impl SitCommand {
     /// The arguments after `mr-sitting`: `sit --plan <p> --hand-back <h>` (and the closing
-    /// pair for a plan with a `hot` block), absolute paths.
+    /// pair, for every plan), absolute paths.
     pub fn args(&self) -> Vec<String> {
         let mut v = vec![
             "sit".to_owned(),
@@ -873,7 +873,7 @@ impl CreateModel {
             hand_back: e
                 .exported_to
                 .join(format!("refugium-handback-{}.txt", e.plan_id)),
-            // §W2-6: a plan with a `hot` block adds the closing pair.
+            // §W2-6: every plan adds the closing pair.
             closing: Some((
                 e.exported_to
                     .join(format!("refugium-closing-in-{}.txt", e.plan_id)),

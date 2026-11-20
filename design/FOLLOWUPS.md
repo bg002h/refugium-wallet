@@ -8411,3 +8411,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W2 (wiring, as phase A's)
 - Source: PLAN_w2_mr_gui_sitting.md B1-B4 name view rows only
 - Owed: `w2_finish_waits_for_exchange` and the finish button T-EN-01 (FIX-D1 PR; `CreateModel::exchange_complete` is the predicate). The Slint controls (the phone wallet answers, the closing check, "Make the card without a phone wallet", spend or watch) are wired in resume 2: rows `w2_wire_phone_*` in crates/mr-gui/tests/w2_sitting_wiring.rs.
+
+## rw144-review-minors
+
+- Tier: W2 build (phase B), rw#144 review minors and nits
+- Status: deferred-minor
+- Owner: none (ownerless)
+- Source: agent-reports/whole-diff-rw144-s1.md (Opus) and whole-diff-rw144-s2.md (Sonnet), coordinator repo; fold r1
+- Owed (each report's lines verbatim; s1 M-1 CLOSED: ruled no Mint gate, architect rw144-i1-i2, one spec sentence in §W2-12; s1 M-2 CLOSED at the repin (hot-parent grammar re-copied); s2 M-2 CLOSED: the three doc comments in sitting.rs now say every plan, applied directly):
+  - s1 M-1. phone.rs:465-470 / builder's logged decision: Mint is not gated on "Make the card without a phone wallet" (a plan with `hot`, a hand-back without it, Mint makes a cold-only card before the holder takes the one action STOP-9 offers). Harmless to funds (`exchange_complete` still waits for `declined`), but the spec's "with one action" reads as the route; the coordinator should confirm or the spec should say Mint is open meanwhile. FOLLOWUPS: `w2-b-decline-not-gating — Mint is open before the W2-H-03/-07 action; confirm or gate (s1 M-1)`.
+  - s1 N-1. phone.rs:49-57 `closing_args` splits all of stdout on backquotes: one unpaired backquote anywhere earlier flips the odd/even parity. Today it falls to W2-C-08 (no span), so no wrong I8; a span scanner per line would be exact. FOLLOWUPS: `w2-b-closing-span-parity (s1 N-1)`.
+  - s1 N-2. phone.rs:692 `read_closing_result` has no guard once a result is kept: a second call turns Pass into Fail or Fail into Pass (row w2_closing_files does exactly that). The GUI hides the action, so only the model API reaches it. FOLLOWUPS: `w2-b-closing-read-once (s1 N-2)`.
+  - s1 N-3. PR body says "W1 18.7 not at pin; doc erratum landing separately": it landed on mr master (mr#207, 6c6323534); say so in the body at repin.
+  - s2 M-1. phone.rs:639 `exchange_complete`'s `closing == Pass` conjunct and `choose_watch`/`choose_account`'s dependence on `spend_or_watch()` make the conjunct unreachable by the public calls (plant: 86/86 GREEN). Only a crafted draft reaches it: `load_hot` (phone.rs:903-945) accepts `closing` null with `use watch` and `account 84`. Fix: a draft-load row for that draft asserting `!exchange_complete()` and `spend_or_watch() == None`, or make load_hot refuse it.
+  - s2 M-2. sitting.rs:94, 99-100, 853: doc comments say the closing pair is for "a plan with a `hot` block only"; the code (sit_command) and spec §W2-6 give it to every plan. Fix: reword to "every plan".
+  - s2 M-3. Slint plant (`enabled: true` on the Spend pill in create.slint) was started but the mr-gui link failed after my earlier run was killed by a timeout (rust-lld undefined hidden symbol; not re-run to completion). The row w2_wire_phone_closing_and_watch asserts `accessible_enabled() == Some(false)` at line 1349, so I expect red, UNVERIFIED.
+  - s2 M-4. `practice yes` hand-back: nothing to fail (W1T §T11.2: read as any other); w2_cross_repo_w1t only asserts it reads. If the intent was that Mint must show a practice notice, that is a product point for the coordinator; spec has no such text.
+  - s2 N-1. build-w2-phase-b.md's closing line says "0 Critical, 0 Important, 0 Minor, 0 Nit" for a builder report; harmless.
