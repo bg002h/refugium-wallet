@@ -8327,3 +8327,115 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw design/agent-reports/review-screens-plan-r2.md N-1 (Claude Sonnet 5.5, claude-sonnet-5-5)
 - Owed: PLAN 520: expected "4 tests run, 4 failed" is not nextest's printed line ("4 tests run: 0 passed, 4 failed, 0 skipped"); quote the real line.
+
+## screens-plan-plan-r3-i1
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-1, line 9 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step G1: the folded text is built and its RED row runs as printed (G1's one RED plant (h + N - 1) does not make three of its four rows fail, or not for their stated reason).
+
+## screens-plan-plan-r3-i2
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-2, line 45 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step D2: the folded text is built and its RED row runs as printed (D3's RED row `scp_send_change_refusal_is_not_fallback` passes on D2's head).
+
+## screens-plan-plan-r3-i3
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-3, line 94 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step E2: the folded text is built and its RED row runs as printed (No row tests the r2 I-2 rule "a refresh with d none at Continue goes on" (missing case)).
+
+## screens-plan-plan-r3-i4
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-4, line 122 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step A1: the folded text is built and its RED row runs as printed (The per-step gate command fails as printed).
+
+## screens-plan-plan-r3-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-1, line 148 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold efffe45] PLAN:461 `scpp_continue_kind_changed_replaces_held` RED cell "Continue keeps the held values": at E2's RED, Continue's body is a stub that reads nothing and shows nothing, so the row fails on its first leg (no T-AC-33), not on held values (the class of filed `screens-plan-plan-r1-m1`; same at :454 "`accept_deadline` false" and :456 "the call has a change address", where no request or call is made at all) [pre-existing for :454/:456]. Fix: "the stub Continue makes no reads and shows no T-AC-33".
+
+## screens-plan-plan-r3-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-2, line 149 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold r1 1af7c83, kept by efffe45] PLAN:460 `scpp_continue_action_off_to_wallet`, d-refused leg: the row does not assert mr's panel on the wallet it lands on, but T-WS-19 (SPEC:246) ends "mr refused, as shown below". A build that holds "refused" without Continue's failure passes the row and shows T-WS-19 pointing at nothing (two conditions: d refused at Continue but not at step 1; the build drops the failure). Fix: add "with mr's panel of Continue's refused call once under the buttons".
+
+## screens-plan-plan-r3-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-3, line 150 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:604-612 "The full gate (every CI job)" omits three steps of CI's `regtest` job: `cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings` and the two "test-regtest" graph checks (.github/workflows/ci.yml:472-480). G1's new `regtest_screens` target is linted only by that clippy line. Fails closed on the head's CI.
+
+## screens-plan-plan-r3-m4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-4, line 151 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:551 closes "screens-save-note-kind (SP-22)" at GREEN F1, but design/FOLLOWUPS.md has no `## screens-save-note-kind` entry (only SPEC:565 names it). F is blocked on the notes erratum. Fix: file the entry, or say F1's commit files and closes it.
+
+## screens-plan-plan-r3-m5
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-5, line 152 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:458 `scpp_continue_target_hand_out` "shape k (Some(1) for refuge 1)" names no refuge-1 case; both its fixtures are refuge 0 ((0, 0), (0, 2)). The builder has to make up the refuge-1 wallet and d. Fix: "and Move forward from (1, 0) with d(1) = 2 sends epoch 2 with `shape` Some(1)".
+
+## screens-plan-plan-r3-m6
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-6, line 184 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:126 `CHANGE P1 refugium-view create_menu 3 ...` omits `s4_minted_who_can_spend` (crates/refugium-view/tests/create_menu.rs:4048), which reads mr's own `create` output and changes with the pin alone. Run: a scratch worktree at 267f7f5 with only the mr-codec rev moved to 6a5d05c9eb58c22fb149b37edade7c04a51a23f5 (Cargo.toml and Cargo.lock), `nix develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast -j 8`: "1358 tests run: 1357 passed (3 slow), 1 failed, 20 skipped", the one failure `refugium-view::create_menu s4_minted_who_can_spend` at create_menu.rs:4067, left "spending path 2: @1 (creator) alone, 61,215 blocks (382 to 468 days) after each deposit", right "... 382 days after each deposit". Fails closed (the phase's full gate), the class of filed `screens-plan-plan-r1-m8` (SP-19's grep list is incomplete). Fix: "CHANGE P1 refugium-view create_menu 4 s4_editor_field_refusals s4_path_summaries s4_what_mint_makes s4_minted_who_can_spend". The run also shows the pin compiles with no rw change (no epoch seam exists before B2), so P1's "minimal compile fix" is empty when P1 precedes B2.
+
+## screens-plan-plan-r3-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-1, line 156 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:33-34, :41, :107-110 still say phase 0 "waits on mr#201 landing"; it landed (mr master merge 6a5d05c9eb58c22fb149b37edade7c04a51a23f5, 2026-11-19) and P1 can name that rev. Add that this pin does NOT carry R2's mr change (mr 6a5d05c9 crates/mr-codec/src/guard.rs:2385 is still `if v < now`), so R2's "until the pin carries it" stays in force after P1.
+
+## screens-plan-plan-r3-n2
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-2, line 157 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold r1 1af7c83] PLAN:340, :386 "appends the leg to the row's TRACE Rule cell, the Quote cell unchanged": SP-20's columns are name | rule | expected (SPEC:482); there is no Quote cell, and "Rule cell" can be read as the `rule` column (which holds "SP-9") or the expected cell. Say "the expected cell".
+
+## screens-plan-plan-r3-n3
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-3, line 158 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold r1, efffe45] PLAN:89, :450, :460 "wallet (k, e) drawn for (or shows for) the new read": SPEC:174 says "drawn for the new values"; Continue makes no balance read, and "new read" can be taken as running one. Use "the new values".
+
+## screens-plan-plan-r3-n4
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-4, line 159 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:104 "expected "N tests run, N failed"" is not nextest's line ("N tests run: 0 passed, N failed, 0 skipped"); filed `screens-plan-plan-r2-n1` names only :521.
