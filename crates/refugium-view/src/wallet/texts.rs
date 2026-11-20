@@ -1,0 +1,152 @@
+//! The wallet screen's texts (SP-14, T-WS-01 to T-WS-34), verbatim, with their placeholders
+//! filled by the caller.
+
+/// T-WS-01.
+pub fn kind_wait_dated(wait: &str) -> String {
+    format!("opens {wait} after each deposit or on its date")
+}
+/// T-WS-02.
+pub fn kind_wait(wait: &str) -> String {
+    format!("opens {wait} after each deposit")
+}
+/// T-WS-03.
+pub const KIND_DATE: &str = "opens on a date";
+/// T-WS-31.
+pub fn kind_floor(wait: &str) -> String {
+    format!("opens {wait} after each deposit, not before its date")
+}
+/// The subtitle's fixed middle.
+pub const MAIN_WALLET: &str = "Main wallet";
+/// T-WS-04.
+pub const OPEN_HEADING: &str = "Your heirs can spend these coins now";
+/// The sentence T-WS-05, T-WS-21 and T-WS-28 end with.
+pub const MOVE_THEM_FORWARD: &str = "Move them forward to put them back under a later date.";
+/// The sentence T-WS-06, T-WS-22 and T-WS-29 end with.
+pub const MOVE_BEFORE_THEN: &str = "Move these coins forward before then.";
+/// T-WS-05 (`last` keeps the last sentence).
+pub fn open_epoch(e: &str, height: &str, last: bool) -> String {
+    let base = format!(
+        "{e} opened to your heirs at {height}, and it stays open: coins sent here later are open to your heirs at once."
+    );
+    with_last(base, MOVE_THEM_FORWARD, last)
+}
+/// T-WS-21.
+pub fn open_calendar(e: &str, date: &str, last: bool) -> String {
+    let base = format!(
+        "{e} opened to your heirs on {date}, and it stays open: coins sent here later are open to your heirs at once."
+    );
+    with_last(base, MOVE_THEM_FORWARD, last)
+}
+/// T-WS-28.
+pub fn open_both(e: &str, height: &str, date: &str, last: bool) -> String {
+    let base = format!(
+        "{e} opened to your heirs at {height} or on {date}, whichever came first, and it stays open: coins sent here later are open to your heirs at once."
+    );
+    with_last(base, MOVE_THEM_FORWARD, last)
+}
+/// T-WS-06.
+pub fn lead_epoch(e: &str, when: &str, days: &str, last: bool) -> String {
+    let base =
+        format!("{e} opens to your heirs at {when}, {days} from now, inside your lead time.");
+    with_last(base, MOVE_BEFORE_THEN, last)
+}
+/// T-WS-22.
+pub fn lead_calendar(e: &str, date: &str, last: bool) -> String {
+    let base = format!("{e} opens to your heirs on {date}, inside your lead time.");
+    with_last(base, MOVE_BEFORE_THEN, last)
+}
+/// T-WS-29.
+pub fn lead_both(e: &str, when: &str, date: &str, last: bool) -> String {
+    let base = format!(
+        "{e} opens to your heirs at {when} or on {date}, whichever comes first, inside your lead time."
+    );
+    with_last(base, MOVE_BEFORE_THEN, last)
+}
+fn with_last(base: String, last: &str, keep: bool) -> String {
+    if keep { format!("{base} {last}") } else { base }
+}
+/// T-WS-26.
+pub const DUE_MOVE: &str = "Your heirs can spend the oldest coins here now: their wait has ended. Move them forward to put them back under a later date.";
+/// T-WS-27.
+pub const DUE_REFRESH: &str = "Your heirs can spend the oldest coins here now: their wait has ended. Refresh the wait to start their wait again.";
+/// T-WS-07.
+pub fn card_wait(oldest_when: &str) -> String {
+    format!("The oldest coins here open to your heirs at {oldest_when}.")
+}
+/// T-WS-24.
+pub fn card_wait_calendar(e: &str, date: &str) -> String {
+    format!("{e} itself opens to your heirs on {date}, if that comes first.")
+}
+/// T-WS-32.
+pub fn card_calendar_floor(oldest_when: &str, floor: &str) -> String {
+    format!(
+        "The oldest coins here open to your heirs at {oldest_when} or on {floor}, whichever comes later."
+    )
+}
+/// T-WS-09.
+pub fn card_date(when: &str) -> String {
+    format!("Every coin in this wallet opens to your heirs at {when}.")
+}
+/// T-WS-23.
+pub fn card_date_calendar(date: &str) -> String {
+    format!("Every coin in this wallet opens to your heirs on {date}.")
+}
+/// T-WS-30.
+pub fn card_date_both(when: &str, date: &str) -> String {
+    format!(
+        "Every coin in this wallet opens to your heirs at {when} or on {date}, whichever comes first."
+    )
+}
+/// T-WS-10.
+pub const NO_COINS: &str = "This wallet holds no coins.";
+/// T-WS-11.
+pub fn lead_deposits(wait: &str) -> String {
+    format!("Every deposit into this wallet opens to your heirs {wait} after it confirms.")
+}
+/// T-WS-12.
+pub fn deposits_epoch_date(when: &str) -> String {
+    format!("Every deposit in this epoch is also open to your heirs from {when}.")
+}
+/// T-WS-25.
+pub fn deposits_calendar_date(date: &str) -> String {
+    format!("Every deposit in this epoch is also open to your heirs from {date}.")
+}
+/// T-WS-33.
+pub fn deposits_calendar_floor(wait: &str, floor: &str) -> String {
+    format!(
+        "Every deposit into this wallet opens to your heirs {wait} after it confirms or on {floor}, whichever comes later."
+    )
+}
+/// T-WS-34.
+pub fn deposits_ordered(new_when: &str) -> String {
+    format!("A deposit confirmed in the next block opens to your heirs at {new_when}.")
+}
+/// T-WS-13.
+pub fn row_confirmed(amount: &str, open_when: &str) -> String {
+    format!("{amount} · opens to your heirs at {open_when}")
+}
+/// T-WS-14.
+pub fn row_unconfirmed(amount: &str) -> String {
+    format!("{amount} · not confirmed yet: its wait starts when it confirms")
+}
+/// T-WS-15.
+pub const ACTIONS_FOOT: &str = "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent.";
+/// T-WS-20.
+pub const NO_CONFIRMED_COINS: &str = "This wallet has no confirmed coins yet.";
+/// T-WS-19.
+pub fn d_unknown(refuge: &str) -> String {
+    format!(
+        "Refugium Wallet cannot tell which epoch of {refuge} takes deposits: mr refused, as shown below."
+    )
+}
+/// T-WS-16.
+pub fn not_deposit_epoch(refuge: &str, d: &str) -> String {
+    format!("{refuge} takes deposits in {d} now, not here.")
+}
+/// T-WS-17.
+pub fn open_deposit_epoch(d: &str) -> String {
+    format!("Open {d}")
+}
+/// T-WS-18.
+pub const ONE_EPOCH_AT_A_TIME: &str =
+    "Refugium hands out each refuge's addresses in one epoch at a time.";

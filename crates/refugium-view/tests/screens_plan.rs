@@ -850,3 +850,584 @@ fn scpp_no_epoch_axis_card() {
         assert_eq!(v.kind(0, 0), Some(Kind::TakesDeposits));
     }
 }
+
+// ---- B3a: the wallet screen's content --------------------------------------------------
+
+use refugium_view::dashboard::format::{self as fmt, Dating};
+use refugium_view::wallet::{Coin, WalletInput, WalletScreen, wallet_screen};
+
+const WAIT_52560: &str = "52,560 blocks (328 to 402 days)";
+
+struct Wal<'a> {
+    paths: &'a str,
+    coins: &'a [(u64, u64)],
+    blocks: u64,
+    kind: Option<Kind>,
+    d: FirstEpoch,
+    e: u64,
+    move_target: bool,
+}
+
+impl<'a> Wal<'a> {
+    fn new(paths: &'a str) -> Self {
+        Wal {
+            paths,
+            coins: &[],
+            blocks: 1_000_000,
+            kind: Some(Kind::TakesDeposits),
+            d: FirstEpoch::Epoch(0),
+            e: 0,
+            move_target: false,
+        }
+    }
+    fn coins(mut self, coins: &'a [(u64, u64)]) -> Self {
+        self.coins = coins;
+        self
+    }
+    fn at(mut self, blocks: u64) -> Self {
+        self.blocks = blocks;
+        self
+    }
+    fn kind(mut self, kind: Option<Kind>, d: FirstEpoch) -> Self {
+        self.kind = kind;
+        self.d = d;
+        self
+    }
+    fn epoch(mut self, e: u64) -> Self {
+        self.e = e;
+        self
+    }
+    fn target(mut self) -> Self {
+        self.move_target = true;
+        self
+    }
+    fn screen(&self) -> WalletScreen {
+        let label = label(self.paths);
+        let coins: Vec<Coin> = self
+            .coins
+            .iter()
+            .map(|&(sats, confirmations)| Coin {
+                sats,
+                confirmations,
+            })
+            .collect();
+        wallet_screen(&WalletInput {
+            refuge: "Family vault",
+            e: self.e,
+            label: &label,
+            roles_known: true,
+            coins: &coins,
+            blocks: self.blocks,
+            mediantime: u64::from(support::TIP_TIME),
+            kind: self.kind,
+            d: &self.d,
+            move_target: self.move_target,
+        })
+    }
+    fn when(&self, h: u64) -> String {
+        fmt::when(
+            i64::try_from(h).unwrap(),
+            Dating::Live(fmt::Tip {
+                height: i64::try_from(self.blocks).unwrap(),
+                time: i64::from(support::TIP_TIME),
+            }),
+        )
+    }
+}
+
+const WAIT_ONLY: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+const DATE_H: &str =
+    "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+const DATE_CAL: &str = "@0 any time; @1 from 2033-05-18";
+const WAIT_CAL: &str =
+    "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
+const FLOOR_CAL: &str =
+    "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks";
+const BOTH_DATES: &str = "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2033-05-18";
+const WAIT_BOTH: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2033-05-18";
+const WAIT_FROM_H: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+
+/// SP-8 item 1: the kind part of the subtitle, the plain line and the label.
+#[test]
+fn scpp_wallet_header_subtitle() {
+    let s = Wal::new(WAIT_FROM_H).epoch(2).screen();
+    assert_eq!(s.title, "Family vault");
+    assert_eq!(
+        s.subtitle,
+        format!(
+            "Epoch II (epoch 2 in mr) · Main wallet · opens {WAIT_52560} after each deposit or on its date"
+        ),
+        "T-WS-01"
+    );
+    assert!(
+        s.plain.is_some() && s.label.starts_with("member (0, 0)"),
+        "the plain line, the label under Show details"
+    );
+    let s = Wal::new(WAIT_CAL).screen();
+    assert!(
+        s.subtitle.ends_with("after each deposit or on its date"),
+        "T-WS-01 with a calendar date"
+    );
+    let s = Wal::new(WAIT_ONLY).screen();
+    assert_eq!(
+        s.subtitle,
+        format!("Origin (epoch 0 in mr) · Main wallet · opens {WAIT_52560} after each deposit"),
+        "T-WS-02"
+    );
+    let s = Wal::new(DATE_H).screen();
+    assert_eq!(
+        s.subtitle, "Origin (epoch 0 in mr) · Main wallet · opens on a date",
+        "T-WS-03"
+    );
+    assert_eq!(
+        Wal::new(DATE_CAL).screen().subtitle,
+        s.subtitle,
+        "T-WS-03 with a calendar date"
+    );
+    let s = Wal::new("@0 any time").screen();
+    assert_eq!(
+        s.subtitle, "Origin (epoch 0 in mr) · Main wallet",
+        "neither: no kind and no trailing separator"
+    );
+    let s = Wal::new(FLOOR_CAL).screen();
+    assert_eq!(
+        s.subtitle,
+        format!(
+            "Origin (epoch 0 in mr) · Main wallet · opens {WAIT_52560} after each deposit, not before its date"
+        ),
+        "T-WS-31"
+    );
+    // The rule reads none: the label shows itself, unfolded.
+    let s = wallet_screen(&WalletInput {
+        refuge: "Family vault",
+        e: 0,
+        label: "member (0, 0) [card 0011aabb]: chain 0, change chain 1; row: x; shape 0 (id 01020304)",
+        roles_known: true,
+        coins: &[],
+        blocks: 1_000_000,
+        mediantime: 0,
+        kind: Some(Kind::TakesDeposits),
+        d: &FirstEpoch::Epoch(0),
+        move_target: false,
+    });
+    assert_eq!(s.plain, None);
+    assert!(s.label.contains("row: x"));
+}
+
+/// SP-8 item 2: exactly one note by kind.
+#[test]
+fn scpp_wallet_notes_by_kind() {
+    let open_body = "Origin opened to your heirs at block 1,260,000, and it stays open: coins sent here later are open to your heirs at once.";
+    let move_them = "Move them forward to put them back under a later date.";
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    let n = s.note.expect("open note");
+    assert_eq!(
+        n.heading.as_deref(),
+        Some("Your heirs can spend these coins now"),
+        "T-WS-04"
+    );
+    assert_eq!(n.body, format!("{open_body} {move_them}"), "T-WS-05");
+    assert!(n.solid);
+    // d none: the last sentence is absent.
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::None)
+        .screen();
+    assert_eq!(s.note.unwrap().body, open_body);
+    // Inside the lead: T-WS-06, outlined.
+    let w = Wal::new(DATE_H)
+        .at(1_200_000)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
+    let n = w.screen().note.expect("lead note");
+    assert_eq!(n.heading, None);
+    assert_eq!(
+        n.body,
+        format!(
+            "Origin opens to your heirs at {}, {} from now, inside your lead time. Move these coins forward before then.",
+            w.when(1_260_000),
+            fmt::wait_text(60_000)
+        ),
+        "T-WS-06"
+    );
+    assert!(!n.solid);
+    // A calendar date: T-WS-21, T-WS-22.
+    let n = Wal::new(DATE_CAL)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert_eq!(
+        n.body,
+        format!(
+            "Origin opened to your heirs on 2033-05-18, and it stays open: coins sent here later are open to your heirs at once. {move_them}"
+        ),
+        "T-WS-21"
+    );
+    let n = Wal::new(DATE_CAL)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert_eq!(
+        n.body,
+        "Origin opens to your heirs on 2033-05-18, inside your lead time. Move these coins forward before then.",
+        "T-WS-22"
+    );
+    // Both dates: open with the height reached: T-WS-28; inside the lead: T-WS-29.
+    let n = Wal::new(BOTH_DATES)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert!(n.body.starts_with("Origin opened to your heirs at block 1,260,000 or on 2033-05-18, whichever came first, and it stays open"), "T-WS-28: {}", n.body);
+    let w = Wal::new(BOTH_DATES)
+        .at(1_200_000)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
+    let n = w.screen().note.unwrap();
+    assert_eq!(
+        n.body,
+        format!(
+            "Origin opens to your heirs at {} or on 2033-05-18, whichever comes first, inside your lead time. Move these coins forward before then.",
+            w.when(1_260_000)
+        ),
+        "T-WS-29"
+    );
+    // Open with no `from height` lock reached: the calendar-date text.
+    let n = Wal::new(BOTH_DATES)
+        .at(1_000_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert!(
+        n.body
+            .starts_with("Origin opened to your heirs on 2033-05-18, and it stays open"),
+        "{}",
+        n.body
+    );
+    // Takes deposits or later: none, except the due note.
+    let coin = [(100_000u64, 100_000u64)];
+    for kind in [Kind::TakesDeposits, Kind::Later] {
+        let w = Wal::new(WAIT_ONLY)
+            .at(1_300_000)
+            .kind(Some(kind), FirstEpoch::Epoch(0));
+        assert_eq!(w.screen().note, None, "no coins: not due");
+        let due = Wal::new(WAIT_ONLY)
+            .coins(&coin)
+            .at(1_300_000)
+            .kind(Some(kind), FirstEpoch::Epoch(0));
+        let n = due.screen().note.expect("due");
+        assert!(n.solid);
+        assert_eq!(
+            n.body,
+            "Your heirs can spend the oldest coins here now: their wait has ended. Refresh the wait to start their wait again.",
+            "T-WS-27"
+        );
+        let n = due.target().screen().note.unwrap();
+        assert_eq!(
+            n.body,
+            "Your heirs can spend the oldest coins here now: their wait has ended. Move them forward to put them back under a later date.",
+            "T-WS-26"
+        );
+    }
+    let young = [(100_000u64, 10u64)];
+    assert_eq!(
+        Wal::new(WAIT_ONLY)
+            .coins(&young)
+            .at(1_300_000)
+            .screen()
+            .note,
+        None,
+        "not due"
+    );
+    // d refused: no kind note.
+    assert_eq!(
+        Wal::new(DATE_H)
+            .kind(None, FirstEpoch::Refused("mr: x".into()))
+            .screen()
+            .note,
+        None
+    );
+    // A floor shows no open or inside-the-lead note.
+    for kind in [Kind::Open, Kind::InsideLead] {
+        assert_eq!(
+            Wal::new(FLOOR_CAL)
+                .kind(Some(kind), FirstEpoch::Epoch(2))
+                .screen()
+                .note,
+            None
+        );
+    }
+}
+
+/// SP-8 item 4: the wait or date card.
+#[test]
+fn scpp_wallet_cards() {
+    let coins = [(150_000u64, 10u64)];
+    // h = 1,000,000 - 10 + 1 = 999,991: opens at 1,052,551.
+    let w = Wal::new(WAIT_ONLY).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_052_551)
+        )],
+        "T-WS-07"
+    );
+    // A wait wallet with a calendar date not reached: T-WS-24 after T-WS-07.
+    let w = Wal::new(WAIT_CAL).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![
+            format!(
+                "The oldest coins here open to your heirs at {}.",
+                w.when(1_052_551)
+            ),
+            "Origin itself opens to your heirs on 2033-05-18, if that comes first.".to_owned()
+        ],
+        "T-WS-24"
+    );
+    // A calendar floor ahead: T-WS-32 in place of T-WS-07.
+    let w = Wal::new(FLOOR_CAL).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {} or on 2033-05-18, whichever comes later.",
+            w.when(1_052_551)
+        )],
+        "T-WS-32"
+    );
+    // The date wallet: T-WS-09, T-WS-23, T-WS-30.
+    let w = Wal::new(DATE_H).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "Every coin in this wallet opens to your heirs at {}.",
+            w.when(1_260_000)
+        )],
+        "T-WS-09"
+    );
+    assert_eq!(
+        Wal::new(DATE_CAL).coins(&coins).screen().card,
+        vec!["Every coin in this wallet opens to your heirs on 2033-05-18.".to_owned()],
+        "T-WS-23"
+    );
+    let w = Wal::new(BOTH_DATES).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "Every coin in this wallet opens to your heirs at {} or on 2033-05-18, whichever comes first.",
+            w.when(1_260_000)
+        )],
+        "T-WS-30"
+    );
+    // No counted output: T-WS-10, for every kind of wallet; T-WS-08 is never shown.
+    for paths in [WAIT_ONLY, DATE_H, DATE_CAL, FLOOR_CAL, "@0 any time"] {
+        assert_eq!(
+            Wal::new(paths).screen().card,
+            vec!["This wallet holds no coins.".to_owned()],
+            "{paths}"
+        );
+    }
+    let all: Vec<String> = [WAIT_ONLY, WAIT_BOTH, WAIT_FROM_H]
+        .iter()
+        .flat_map(|p| Wal::new(p).coins(&coins).screen().card)
+        .collect();
+    assert!(
+        all.iter()
+            .all(|l| !l.contains("itself opens to your heirs at")),
+        "T-WS-08 is retired: {all:?}"
+    );
+}
+
+/// SP-8 item 5: the deposits lead and one row per counted output, newest first.
+#[test]
+fn scpp_wallet_deposits() {
+    let amount = |s: u64| refugium_view::balance::sbtc(s);
+    // T-WS-11 alone for a plain wait wallet.
+    assert_eq!(
+        Wal::new(WAIT_ONLY).screen().deposits,
+        vec![format!(
+            "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms."
+        )],
+        "T-WS-11"
+    );
+    // A calendar date: T-WS-25 after T-WS-11.
+    assert_eq!(
+        Wal::new(WAIT_CAL).screen().deposits,
+        vec![
+            format!(
+                "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms."
+            ),
+            "Every deposit in this epoch is also open to your heirs from 2033-05-18.".to_owned()
+        ],
+        "T-WS-25"
+    );
+    // Both dates (unordered): T-WS-11, T-WS-12 and T-WS-25.
+    let w = Wal::new(WAIT_BOTH);
+    assert_eq!(
+        w.screen().deposits,
+        vec![
+            format!(
+                "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms."
+            ),
+            format!(
+                "Every deposit in this epoch is also open to your heirs from {}.",
+                w.when(1_260_000)
+            ),
+            "Every deposit in this epoch is also open to your heirs from 2033-05-18.".to_owned()
+        ],
+        "T-WS-12"
+    );
+    // A `from height` heir lock, ordered: T-WS-34 at the next block's opening.
+    let w = Wal::new(WAIT_FROM_H);
+    assert_eq!(
+        w.screen().deposits,
+        vec![format!(
+            "A deposit confirmed in the next block opens to your heirs at {}.",
+            w.when(1_052_561)
+        )],
+        "T-WS-34"
+    );
+    // A calendar floor ahead: T-WS-33.
+    assert_eq!(
+        Wal::new(FLOOR_CAL).screen().deposits,
+        vec![format!(
+            "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms or on 2033-05-18, whichever comes later."
+        )],
+        "T-WS-33"
+    );
+    // A date wallet has no deposits section.
+    assert!(Wal::new(DATE_H).screen().deposits.is_empty());
+    // Rows: newest first, unconfirmed before confirmed.
+    let coins = [(300_000u64, 50u64), (50_000, 0), (150_000, 10)];
+    let w = Wal::new(WAIT_ONLY).coins(&coins);
+    let s = w.screen();
+    assert_eq!(
+        s.rows,
+        vec![
+            format!(
+                "{} · not confirmed yet: its wait starts when it confirms",
+                amount(50_000)
+            ),
+            format!(
+                "{} · opens to your heirs at {}",
+                amount(150_000),
+                w.when(999_991 + 52_560)
+            ),
+            format!(
+                "{} · opens to your heirs at {}",
+                amount(300_000),
+                w.when(999_951 + 52_560)
+            ),
+        ],
+        "T-WS-14, T-WS-13"
+    );
+    assert_eq!(
+        (s.confirmed, s.unconfirmed),
+        (450_000, 50_000),
+        "<CONFIRMED> and <UNCONFIRMED>"
+    );
+    // A floor row reads <AMOUNT> alone while the floor is ahead.
+    let s = Wal::new(FLOOR_CAL).coins(&[(150_000, 10)]).screen();
+    assert_eq!(s.rows, vec![amount(150_000)]);
+}
+
+/// SP-2 (I-6): the wait is the shortest part; the coin opens at its h plus that wait.
+#[test]
+fn scp_wait_is_shortest_part() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 288 blocks; @1 each UTXO's confirmation + 144 blocks";
+    let w = Wal::new(paths).at(1_000).coins(&[(150_000, 10)]);
+    let s = w.screen();
+    assert_eq!(
+        s.deposits,
+        vec![format!(
+            "Every deposit into this wallet opens to your heirs {} after it confirms.",
+            fmt::wait_text(144)
+        )]
+    );
+    assert_eq!(
+        s.rows,
+        vec![format!(
+            "{} · opens to your heirs at {}",
+            refugium_view::balance::sbtc(150_000),
+            w.when(1_135)
+        )]
+    );
+}
+
+/// SP-2 (I-6): a seconds wait has no open height.
+#[test]
+fn scp_seconds_wait_has_no_open_height() {
+    let w = Wal::new("@0 any time; @1 each UTXO's confirmation + 172,800 seconds")
+        .coins(&[(150_000, 10)]);
+    let s = w.screen();
+    assert!(
+        s.subtitle.ends_with("opens 2 days after each deposit"),
+        "{}",
+        s.subtitle
+    );
+    assert_eq!(
+        s.rows,
+        vec![refugium_view::balance::sbtc(150_000)],
+        "<AMOUNT> alone"
+    );
+    assert_eq!(s.card, Vec::<String>::new(), "no T-WS-07 and no T-WS-08");
+    assert_eq!(
+        s.deposits,
+        vec![
+            "Every deposit into this wallet opens to your heirs 2 days after it confirms."
+                .to_owned()
+        ],
+        "T-WS-11 shows"
+    );
+    let mixed = Wal::new("@0 any time; @1 each UTXO's confirmation + 144 blocks; @1 each UTXO's confirmation + 172,800 seconds").coins(&[(150_000, 10)]);
+    let s = mixed.screen();
+    assert!(s.deposits[0].contains(&format!(
+        "{} or 2 days after it confirms",
+        fmt::wait_text(144)
+    )));
+    assert!(s.card.is_empty());
+}
+
+/// SP-2 A coin's opening: with no confirmed counted output the opening is a coin confirmed in the next block.
+#[test]
+fn scp_coin_opening_no_confirmed() {
+    let paths = WAIT_FROM_H;
+    let w = Wal::new(paths).at(1_000_000);
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec!["This wallet holds no coins.".to_owned()],
+        "T-WS-10"
+    );
+    assert_eq!(
+        s.deposits,
+        vec![format!(
+            "A deposit confirmed in the next block opens to your heirs at {}.",
+            w.when(1_052_561)
+        )],
+        "T-WS-34"
+    );
+    // One unconfirmed output: T-WS-07 at block 1,052,561 and its row T-WS-14.
+    let w = Wal::new(paths).at(1_000_000).coins(&[(70_000, 0)]);
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_052_561)
+        )]
+    );
+    assert_eq!(
+        s.rows,
+        vec![format!(
+            "{} · not confirmed yet: its wait starts when it confirms",
+            refugium_view::balance::sbtc(70_000)
+        )]
+    );
+}
