@@ -455,7 +455,7 @@ With "Yes":
   the parent). For a brought parent, W2-H-08 in its place.
 
 **I1's `hot` block** (W1 grammar §4.2): `hot <L> <len>` for a parent drawn or grown in the sitting (its letter;
-the Words answer), or `hot ?` for a brought parent, with `hot-parent <person> <creator|cosigner|executor>` of that key (mr SPEC_mr_sitting §4.2: a parent role `heir` is ST-PLAN-28, mr's refusal; an Heir is never offered as parent, below); `hot-holder` =
+the Words answer), or `hot ?` for a brought parent, with `hot-parent <person> <creator|cosigner|executor>` of that key (mr SPEC_mr_sitting §4.2: a parent role `heir` is ST-PLAN-28, mr's refusal; an Heir is never offered as parent, above); `hot-holder` =
 the parent key's I1 `person` (`creator-emergency` when the parent is the emergency key: W1
 ST-PLAN-20 requires the parent's person); no `hot-seat` (Build my own makes no hot seat: AW 14, cheap-wallet-only); `hot-floor none`
 for `hot <L>` (a first card: no `--sibling`, `--bundle-card` or `--retire-child` names this parent, so no input
@@ -814,7 +814,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_not_linux_text | §W2-6 | the model's platform set to not-Linux; then a plan with a `hot` block | W2-SI-05 and the command `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt`; then the same command followed by `--closing-in ./refugium-closing-in-<id>.txt --closing-out ./refugium-closing-out-<id>.txt` |
 | w2_handback_reads | §W2-7 | fixture `handback-example.txt` (answers `plan-example.txt`) | W2-HB-05; every seat's key field read-only with its `record` value after `@<j>=` |
 | w2_handback_refusals | §W2-7 | (1) missing file; (2) a line `bogus x`; (3) plan-sha256 changed; (4) key C's `role heir` | (1) W2-HB-01; (2) W2-HB-02 `line <n>: <W1 reason>`; (3) W2-HB-03 `plan-sha256`; (4) W2-HB-04 with `key C's role differs`; nothing kept in each |
-| w2_handback_hot_parent_differs | §W2-7 | plan `hot B 12`, hand-backs `hot C 12` and `hot D 12`; a `hot ?` plan whose `hot-parent` is Bob (brought as K), hand-back `hot B 24`; plan `hot B 12`, hand-back `hot B 24` | W2-HB-04 with `the phone wallet's parent differs`, nothing kept, in each of the first three; the last is read (ST-HOT-02) |
+| w2_handback_hot_parent_differs | §W2-7 | plan `hot B 12`, hand-backs `hot C 12` and `hot D 12`; a `hot ?` plan whose `hot-parent` is Bob (brought as K), hand-back `hot B 24`; the same with Bob and Carol both brought, hand-back `hot L`; plan `hot B 12`, hand-back `hot B 24` | W2-HB-04 with `the phone wallet's parent differs`, nothing kept, in each of the first four; the last is read (ST-HOT-02) |
 | w2_brought_letter_read | §W2-7 | Carol brought; hand-back whose Carol key is `key K` | Carol's block shows W2-S-07 `Letter: K, read from the seed in the sitting.`; seat map and role values use K |
 | w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06), Carol's block still shows W2-S-07 with K, and Bob's K pill is disabled with S5-4's reason naming Carol's seed |
 | w2_networked_warns | §W2-7 | hand-back with `networked yes` | W2-HB-W1 under W2-HB-05 |

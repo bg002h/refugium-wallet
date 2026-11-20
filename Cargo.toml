@@ -41,7 +41,7 @@ refugium-view = { path = "crates/refugium-view" }
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
 # Pinned by git rev to mnemonic-refugium master 7fc61f6a (the merge of #210: W1T's closing-in `handback-sha256` and
-# `card` lines, the hot hand-back line's child letter, I9's `closing-in-sha256`). Not a TEMP PIN: it is on master.
+# `card` lines, the hot hand-back line's child letter, I9's `closing-in-sha256`). Pinned to master.
 mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "7fc61f6afa33afecb503817740a3eeb38b37571d", default-features = false }
 
 # Repeated exactly from mnemonic-refugium's workspace (7fc61f6a, master): md-codec's own

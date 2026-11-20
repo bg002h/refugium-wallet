@@ -3892,6 +3892,21 @@ fn w2_handback_hot_parent_differs() {
     );
     std::fs::write(&hbp, hb).unwrap();
     differs(&mut ex, &hbp);
+    // `hot ?` with two brought seeds: a hand-back `hot L` (Carol the Heir's brought key) is not Bob's.
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let (_dir, bytes, hbp) = exported(&mut ex);
+    let hb = with_hot(
+        &handback_for(&bytes, &[("cosigner1", 'K'), ("heir1", 'L')], false),
+        Some(hot_block('L', 24, 0, "E")),
+    );
+    std::fs::write(&hbp, hb).unwrap();
+    differs(&mut ex, &hbp);
     // Its length may differ (ST-HOT-02): `hot B 24` for the plan's `hot B 12` is read.
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
