@@ -1390,10 +1390,12 @@ fn w2_not_linux_text() {
         t.command.as_deref(),
         Some(
             "mr-sitting sit --plan ./refugium-plan-2290d2c2.txt \
-             --hand-back ./refugium-handback-2290d2c2.txt"
+             --hand-back ./refugium-handback-2290d2c2.txt \
+             --closing-in ./refugium-closing-in-2290d2c2.txt \
+             --closing-out ./refugium-closing-out-2290d2c2.txt"
         )
     );
-    // B1: a plan with a `hot` block adds the closing pair.
+    // B1 (W1T §T19.3 item 2): every plan gets the closing pair; a plan with a `hot` block too.
     let mut ex = example_at(EXPORT_T);
     ex.m.set_platform(Platform::Other);
     assert!(ex.m.set_phone_wallet(true));
@@ -1552,6 +1554,7 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
         roots,
         keys,
         hot: None,
+        practice: false,
     };
     String::from_utf8(handback::write(&h)).unwrap()
 }

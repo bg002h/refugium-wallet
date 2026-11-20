@@ -1357,6 +1357,8 @@ impl CreateModel {
             plan_id: plan_id.to_owned(),
             roots,
             keys,
+            // W1T §T19.7's `record-seed` blocks: FOLLOWUPS `w2-b-record-seed-blocks`.
+            records: Vec::new(),
             hot: None,
             key_a_line: None,
         })
