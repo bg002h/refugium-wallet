@@ -2191,6 +2191,7 @@ fn scpp_receive_section() {
     let y = |t: &str| rect_of(&app, t).1;
     let at_rest = [T_RH_01, T_RH_03];
     assert!(y(at_rest[0]) < y(at_rest[1]), "heading above the empty box");
+    assert_eq!(count_of(&app, T_RB_06), 0, "T-RB-06 only with an address");
     assert!(
         button(&app, T_RH_02).absolute_position().y > y(T_RH_01)
             && button(&app, T_RH_02).absolute_position().y < y(T_RH_03),

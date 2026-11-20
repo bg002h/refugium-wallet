@@ -3792,8 +3792,9 @@ fn scpp_continue_target_hand_out() {
         let sent = fake.sent();
         assert_eq!(sent.len(), 1);
         assert_eq!(
-            (sent[0].0, sent[0].1, sent[0].2, sent[0].3),
-            (t, None, false, 180)
+            (sent[0].0, sent[0].1, sent[0].2, sent[0].3, sent[0].4),
+            (t, None, false, 180, false),
+            "no deadline is accepted for {kind:?} from epoch {e}"
         );
         assert_eq!(*fake.slots.lock().unwrap(), [0], "slot 0");
     }
