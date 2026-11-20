@@ -12,15 +12,16 @@ use std::collections::{BTreeSet, HashMap};
 use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
-use refugium_node::node::{Clock, Node, NodeValues, Ticket};
+use refugium_node::node::{Clock, Node, NodeValues, Ticket, Tip};
 use refugium_node::reply::http_status_text;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::amount::sats;
-use super::receive::AddressApi;
-use crate::epoch::EpochValues;
+use super::receive::{AddressApi, FirstEpoch};
+use crate::epoch::{EpochValues, LEAD_DAYS};
 use crate::restore::WatchStamp;
+use crate::restore::check::mr_network;
 
 /// A Balance read, started: the lock it holds, N, the kept results' export
 /// it counts with, and the run's Watching it reads after.
@@ -242,18 +243,26 @@ fn tip_blocks(raw: &RawValue) -> Option<u64> {
         .as_u64()
 }
 
+/// The `mediantime` of a `getblockchaininfo` reply.
+fn tip_mediantime(raw: &RawValue) -> Option<u64> {
+    serde_json::from_str::<Value>(raw.get())
+        .ok()?
+        .get("mediantime")?
+        .as_u64()
+}
+
 enum Stop {
     Outcome(Outcome),
     Reply,
 }
 
 fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<Outcome, Stop> {
-    let _ = api;
     let n = Some(call.wallet.as_str());
     let mut send = |wallet: Option<&str>, method: Method, params: Vec<Value>| {
         job.call(wallet, method, params).map_err(|_| Stop::Reply)
     };
     let raw = send(None, Method::GetBlockchainInfo, vec![])?;
+    let tip_raw = raw.clone();
     let blocks = tip_blocks(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
@@ -289,10 +298,16 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
         confirmed_outputs,
         confirmed_outpoints,
         difference,
-        epochs: EpochValues {
-            blocks,
-            ..EpochValues::default()
-        },
+        epochs: epoch_calls(
+            &call.card,
+            call.refuges.len().max(1),
+            mr_network(call.ticket.network()),
+            Tip {
+                blocks,
+                mediantime: tip_mediantime(&tip_raw).unwrap_or(0),
+            },
+            api,
+        ),
     })))
 }
 
@@ -329,10 +344,36 @@ pub fn epoch_calls(
     tip: refugium_node::node::Tip,
     api: &dyn AddressApi,
 ) -> EpochValues {
-    let _ = (card, refuges, network, api);
-    EpochValues {
+    let mut out = EpochValues {
         blocks: tip.blocks,
         mediantime: tip.mediantime,
         ..EpochValues::default()
+    };
+    let tip_request = match (u32::try_from(tip.blocks), u32::try_from(tip.mediantime)) {
+        (Ok(height), Ok(time)) => Some(mr_codec::api::TipRequest {
+            height,
+            time,
+            accept_tip: false,
+        }),
+        _ => None,
+    };
+    for k in 0..refuges {
+        let ask = |min_lead: u32| match tip_request {
+            None => FirstEpoch::Refused("the tip is out of range".to_owned()),
+            Some(tip) => {
+                let req = mr_codec::api::FirstReceivableEpochRequest {
+                    card: card.to_vec(),
+                    shape: (k > 0).then_some(k),
+                    tip,
+                    min_lead,
+                    ..Default::default()
+                };
+                let mut io = mr_codec::api::ScriptedIo::new("");
+                api.first_receivable_epoch(req, network, &mut io)
+            }
+        };
+        out.d.push(ask(LEAD_DAYS));
+        out.o.push(ask(0));
     }
+    out
 }

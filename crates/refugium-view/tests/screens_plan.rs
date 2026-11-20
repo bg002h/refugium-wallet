@@ -823,7 +823,10 @@ fn scpp_epoch_values_until_next_recheck() {
 fn scpp_no_epoch_axis_card() {
     let strings = support::on_stack_bytes_worker(|| {
         let mut io = mr_codec::api::ScriptedIo::new("");
-        let o = mr_codec::api::create(support::create_spec_example(), Network::Signet, &mut io);
+        let mut req = support::create_spec_example();
+        req.template_preset = None;
+        req.template = Some("wsh(or_d(pk(@0),and_v(v:pkh(@1),older(26280))))".into());
+        let o = mr_codec::api::create(req, Network::Signet, &mut io);
         o.result
             .ok()
             .and_then(|(_, c)| c)

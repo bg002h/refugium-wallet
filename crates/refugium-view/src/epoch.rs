@@ -23,8 +23,16 @@ pub enum Kind {
 /// The kind of epoch `e` from refuge k's `d` and `o`; `None` when `d` is refused (the kind
 /// cannot be told).
 pub fn kind_of(e: u64, d: &FirstEpoch, o: &FirstEpoch) -> Option<Kind> {
-    let _ = (e, d, o);
-    Some(Kind::Later)
+    let before = |at: &FirstEpoch| matches!(at, FirstEpoch::Epoch(x) if e < *x);
+    let open = !matches!(o, FirstEpoch::Epoch(_)) || before(o);
+    match d {
+        FirstEpoch::Refused(_) => None,
+        _ if open => Some(Kind::Open),
+        FirstEpoch::None => Some(Kind::InsideLead),
+        FirstEpoch::Epoch(x) if e < *x => Some(Kind::InsideLead),
+        FirstEpoch::Epoch(x) if e == *x => Some(Kind::TakesDeposits),
+        FirstEpoch::Epoch(_) => Some(Kind::Later),
+    }
 }
 
 /// The values and tip of one Recheck balance read (SP-7): per refuge, in shape order.
