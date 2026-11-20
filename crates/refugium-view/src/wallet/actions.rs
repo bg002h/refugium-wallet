@@ -1,7 +1,7 @@
 //! The wallet screen's actions card (SP-8 "Action lines and states", B3b): the four buttons, each
 //! on or off with its line or reason; the extra button of Receive's T-WS-16. Display only.
 
-use super::label::{Floor, Reading};
+use super::label::Reading;
 use super::texts;
 use crate::balance::FirstEpoch;
 use crate::dashboard::format::epoch_title;
@@ -62,6 +62,144 @@ pub struct Actions {
 
 /// The four buttons of wallet (k, e).
 pub fn actions(input: &ActionsInput<'_>) -> Actions {
-    let _ = input;
-    Actions::default()
+    let e = epoch_title(input.e);
+    let gloss = |n: u64| format!("{} (epoch {n} in mr)", epoch_title(n));
+    let refused = matches!(input.d, FirstEpoch::Refused(_));
+    let wait = input.reading.is_some_and(|r| r.is_wait);
+    let dated = input
+        .reading
+        .is_some_and(|r| r.epoch_date.is_some() || r.calendar_date.is_some());
+    // Send's own conditions: coins, `wsh(`, an any-time part.
+    let any_time = input
+        .reading
+        .is_some_and(|r| r.parts.iter().any(|p| p.text.ends_with(" any time")));
+    let send_off: Option<String> = if !input.confirmed_coins {
+        Some(texts::NO_CONFIRMED_COINS.to_owned())
+    } else if input.descriptor.starts_with("tr(") {
+        Some(input.taproot_text.to_owned())
+    } else if !any_time {
+        Some(input.no_any_time_text.to_owned())
+    } else {
+        None
+    };
+    let d_epoch = match input.d {
+        FirstEpoch::Epoch(d) => Some(*d),
+        _ => None,
+    };
+    let none_text = format!(
+        "Every epoch of {} has opened to your heirs or opens within 180 days, so none of them takes deposits.",
+        input.refuge
+    );
+    let off = |label: &str, reason: String| Control {
+        label: label.to_owned(),
+        enabled: false,
+        line: reason,
+        ..Control::default()
+    };
+    let on = |label: &str, line: String| Control {
+        label: label.to_owned(),
+        enabled: true,
+        line,
+        ..Control::default()
+    };
+    let panel_text = input.no_read.map(str::to_owned);
+    let unknown = texts::d_unknown(input.refuge);
+
+    // Receive.
+    let mut receive = if let Some(t) = &panel_text {
+        off("Receive", t.clone())
+    } else if refused {
+        off("Receive", unknown.clone())
+    } else if d_epoch.is_none() {
+        off("Receive", none_text.clone())
+    } else if d_epoch != Some(input.e) {
+        let d = d_epoch.unwrap_or(0);
+        let mut c = off(
+            "Receive",
+            texts::not_deposit_epoch(input.refuge, &epoch_title(d)),
+        );
+        c.open_epoch = Some((texts::open_deposit_epoch(&epoch_title(d)), d));
+        c.note = Some(texts::ONE_EPOCH_AT_A_TIME.to_owned());
+        c
+    } else {
+        on("Receive", String::new())
+    };
+    receive.label = "Receive".to_owned();
+
+    // Send.
+    let send = match (&panel_text, &send_off) {
+        (Some(t), _) => off("Send", t.clone()),
+        (None, Some(r)) => off("Send", r.clone()),
+        (None, None) => on("Send", String::new()),
+    };
+
+    // Refresh the wait.
+    let refresh = if let Some(t) = &panel_text {
+        off("Refresh the wait", t.clone())
+    } else if refused {
+        off("Refresh the wait", unknown.clone())
+    } else if let Some(r) = &send_off {
+        off("Refresh the wait", r.clone())
+    } else if !wait {
+        let r = if dated {
+            format!(
+                "{} opens by date, so there is no wait to start again. Move forward moves these coins to a later date.",
+                input.refuge
+            )
+        } else {
+            format!("{} has no wait to start again.", input.refuge)
+        };
+        off("Refresh the wait", r)
+    } else {
+        let mut line = format!(
+            "Your coins stay in {e}, and each coin's wait starts again when the refresh confirms."
+        );
+        if input.kind == Some(Kind::Open) {
+            line.push_str(&format!(" {e} stays open to your heirs."));
+        }
+        on("Refresh the wait", line)
+    };
+
+    // Move forward.
+    let move_forward = if let Some(t) = &panel_text {
+        off("Move forward", t.clone())
+    } else if refused {
+        off("Move forward", unknown.clone())
+    } else if d_epoch.is_none() {
+        off("Move forward", none_text.clone())
+    } else if !input.later_member {
+        off(
+            "Move forward",
+            format!(
+                "{} has one epoch only, so there is no later date to move to.",
+                input.refuge
+            ),
+        )
+    } else if let Some(r) = &send_off {
+        off("Move forward", r.clone())
+    } else {
+        let d = d_epoch.unwrap_or(0);
+        if input.e < d {
+            on(
+                "Move forward",
+                format!(
+                    "Your coins go to {}, the wallet that takes deposits now, with a later date.",
+                    gloss(d)
+                ),
+            )
+        } else {
+            on(
+                "Move forward",
+                format!(
+                    "Your coins go to {}, the next epoch, with a later date.",
+                    gloss(input.e + 1)
+                ),
+            )
+        }
+    };
+    Actions {
+        controls: vec![receive, send, refresh, move_forward],
+        foot: texts::ACTIONS_FOOT.to_owned(),
+        panel: refused,
+    }
 }
