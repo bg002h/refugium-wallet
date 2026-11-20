@@ -8439,3 +8439,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw design/agent-reports/review-screens-plan-r3.md N-4, line 159 (Claude Opus 5.5, claude-opus-5-5)
 - Owed: [pre-existing] PLAN:104 "expected "N tests run, N failed"" is not nextest's line ("N tests run: 0 passed, N failed, 0 skipped"); filed `screens-plan-plan-r2-n1` names only :521.
+
+## rw145-review-minors
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: W2 phase B (rw#144)
+- Source: rw agent-reports/whole-diff-rw145.md M-4, N-1..N-3 (Claude Opus 5.5, claude-opus-5-5); fold r1 by Claude Sonnet 5.5 (claude-sonnet-5-5)
+- Owed: M-4 `rw145-receive-warns-window-closing | Minor | B3 extends w2_receive_warns_unsaved: a hot card Minted with no file open, no closing result read -> W2-C-01; result fail -> W2-C-06 | owed-to-build` (PLAN_w2 L616 extends only the saved path; if B3 puts C-01/C-06 in balance/receive.rs and not in `receive_plate_warnings`, the window card misses them; unreachable in phase A).
+- Owed: N-1 TRACE_w2 header L3 "the 48 rows, copied from it, and the three ..." is now stale (the new row is in neither count, nor in SPEC §W2-21). [fixed in fold r1: the header names the two `w2_receive_warns_` rows.]
+- Owed: N-2 SPEC_w2 L413 is one 207-character line among wrapped neighbours (text (4) pasted unwrapped). [fixed in fold r1: wrapped with text (4').]
+- Owed: N-3 design/PLAN_w2_mr_gui_sitting-coverage.tsv L221 still quotes the pre-change L412 sentence and cites only w2_receive_warns, L10.
