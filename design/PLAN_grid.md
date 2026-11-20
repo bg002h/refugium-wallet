@@ -82,7 +82,7 @@ item 6); it holds no key, no coin and no set id in clear (a hashed key), so it i
 
 ## Rulings and the spec
 
-No ruling is owed to build this plan: GR-25 is all ruled. Three reading points of this plan (not product points; the
+One ruling is owed before step 4.1 (STOP-P1): when only a hidden variant (e, s > 0) of a cell holds an arrived coin, T-GR-67 names <W> ("<R>, <E>", the cell) and says "Open the wallet to move them forward", and T-GR-70 opens wallet (k, e), whose actions never move a variant's coins (parent SP-11): does such a coin raise the banner, and with what text? GR-25 is otherwise all ruled. Three reading points of this plan (not product points; the
 report lists them): (1) UI spec errata E-G1 to E-G6, E-G9, E-G11 and E-G8 are applied with the build in the UI spec
 file as the screens plan applies its E1 to E12 (GR-20's heading: "applied with the build"; E-G8's "the UI spec file is
 frozen and is not edited here" is read as the spec's own file, not the build's); E-G7 edits the parent spec file; E-G10
@@ -118,14 +118,18 @@ spec at this step's GREEN.
 | grp_cell_amount_and_state | 1.1 | amount = sum of every counted output of every wallet of the cell (confirmed and unconfirmed, slots 0 and above) in `u64` sats; empty exactly when 0; <ROW TOTAL> = the sum over every epoch, drawn or not | the stub amount is 0 | counting only slot 0; summing only confirmed; a float sum |
 | grp_first_coins_left_soon_due | 1.1 | F is the smallest opening over all coins of all wallets of the cell; first coins are those at F; L = F - blocks; due at L at most 0; soon at 0 < L < S where S equals the library's `Lead::from_days(180).blocks`; path date when F comes from an epoch date, wait otherwise, a tie date; no confirmed output: the opening of a coin confirmed at blocks + 1; an unconfirmed output of a wait member with no epoch date has none | F is none | S written as 26,000; a tie read as wait; due at L below 0 |
 | grp_time_lock_and_no_lock_detection | 1.1 | a part `from 2031-01-01` with no `from height` makes a time-lock epoch date (the earliest of several parts; `<DATE>` as printed); a part with `from height` never; "from after the year 9999" is none; the axis is a time lock when wallet (k, 0) has one; a label whose every part ends ` any time` (`2 of @0, @1, @2 any time`) is a refuge with no lock, `@0 any time; @1 from height 1,260,000 (...)` is not | detection returns none | reading "any time" as the whole label; one part ending ` any time` deciding; reading a `from height` label as a calendar |
-| grp_calendar_cell_hp | 1.1 | tip blocks 1,302,560, mediantime 1,893,456,000: `from 2031-01-01` gives Hp = tip + 52,560, `from 2033-01-01` tip + 157,824, `from 2030-03-01` tip + 8,496 (plain division, no rounding), `from 2029-12-22` tip - 1,440; a calendar cell has no F, L, ring, rail mark or leader and its opening path counts as date | Hp is none | rounding; using the date at noon; giving the cell an F from Hp |
+| grp_calendar_cell_hp | 1.1 | tip blocks 1,302,560, mediantime 1,893,456,000: `from 2031-01-01` gives Hp = tip + 52,560, `from 2033-01-01` tip + 157,824, `from 2030-03-01` tip + 8,496 (plain division, no rounding), `from 2029-12-22` tip - 1,440; with mediantime 1,893,456,300 (300 s later), `from 2031-01-01` gives tip + 52,559 (31,535,700 / 600 = 52,559.5, not rounded); a calendar cell has no F, L, ring, rail mark or leader and its opening path counts as date | Hp is none | rounding; using the date at noon; giving the cell an F from Hp |
 | grp_tag_table | 1.1 | one tag at most, the first coins' state: Empty (empty), Open to heir (funded and epoch e open, or first coins due), Move soon (date path, e inside the lead), Refresh soon (wait path, first coins soon), Funded; a calendar cell by kind whatever its lock format (Open to heir when e is open, Move soon inside the lead, else Funded, Empty when empty); no tag with d(k) refused or with no opening; d(k) none follows SP-2 "Kinds when d(k) is none"; no second pill | every cell has no tag | a second pill "Move now"; a calendar cell untagged; a refused row tagged |
 
 FILTER 1.1 refugium-view grid 6 grid_coin_opening_oldest grp_cell_amount_and_state grp_first_coins_left_soon_due grp_time_lock_and_no_lock_detection grp_calendar_cell_hp grp_tag_table
 
 **1.2: cell texts.** Reading lines, second reading lines, hover-card lines, label rule lines and the accessible names, as
 pure functions; `about_when` in `dashboard/format.rs` (GR-21 item 12). Errata E-G7 (the parent spec's SP-6 and T-DB-04
-row) and E-G8 (UI §5.4) are applied at this step's GREEN. The T-GR texts live in one module; every text is plain.
+row) and E-G8 (UI §5.4) are applied at this step's GREEN. The T-GR texts live in one module; every text is plain. E-G7 edits text
+`scripts/spec-gate-screens-plan.sh` checks (every T- id the parent names must be defined in its SP-14), so the parent names
+no T-GR id: the cell's line is written as the short form "opens about <Mon> <YYYY> at the latest" (design/SPEC_grid.md
+GR-18); the GREEN runs `bash scripts/spec-gate-screens-plan.sh design/SPEC_screens_plan.md` once to a file, last line
+`spec-gate-screens-plan: PASS`.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -183,7 +187,7 @@ FILTER 1.4 refugium-view grid 3 grid_ring_drains_from_twelve grid_ring_follows_d
 **1.5: the panel on screen (replaces the stub grid).** `ui/dashboard/grid.slint` draws, in the dashboard panel, the
 heading row, axis row (corner, today line, ticks, chip), the rows (rail, label card, glyph, rule line, row total, cells
 with faces, bars, rings, marks, leaders, tags), the past zone, the footer left empty of cells (5.1); a click, Enter or
-Space on a cell calls the open-wallet entry of A4; the focus-row entry stays the crumb's. The stub buttons are deleted.
+Space on a cell calls the open-wallet entry of A4; the focus-row entry stays the crumb's and lands on that row's first drawn cell (`grid_crumb_row_focus`, which the SEAM row `scp_breadcrumb_and_esc` also asserts). The stub buttons are deleted.
 Errata E-G1 and E-G5. FOLLOWUPS `mrgui-w3d-balance-to-grid` and `grid-amount-fit` (the line in
 `grid-spec-faithfulness-deferred-minors`) close at this GREEN.
 
@@ -196,8 +200,9 @@ Errata E-G1 and E-G5. FOLLOWUPS `mrgui-w3d-balance-to-grid` and `grid-amount-fit
 | grp_cell_faces (gui) | 1.5 | cell 124 x 190 px (the row's tallest height), instrument (calendar page or stopwatch with the ring and numeral, Origin's shield), reading line (wraps, never truncated), bar well (height = amount over the largest drawn cell times 58 px, at least 3 px; empty stub; gradient, solid, hatched by tag), amount in the built `sbtc` form, tag pill with its word and icon; rest, pointer, focus and selected looks; no move, refresh or bulk button | no cell faces | truncating the reading line; colour-only tags |
 | grp_amount_fit (gui) | 1.5 | at scale 1, 1.5 and 2 the value "0.15000000" in 14 px Plex Mono fits the 112 px inside a cell, the unit wraps, the tag lines fit 124 px | cells are unmeasured | a value that breaks |
 | grp_time_line_on_screen (gui) | 1.5 | past zone `surface-100` from the left edge to the today line, the today line 2 px at the tip's x, tick marks every 52,560 blocks; the track is 644 px at a 960 px window | nothing drawn | reduced opacity for the past |
+| grid_crumb_row_focus (gui) | 1.5 | TRACE | no cell is named T-GR-56 | focusing the row's last cell; focusing the page |
 
-FILTER 1.5 mr-gui grid_behaviour 7 grid_cell_opens_wallet grid_rail_is_label_top_edge grp_panel_replaces_stub grp_label_card grp_cell_faces grp_amount_fit grp_time_line_on_screen
+FILTER 1.5 mr-gui grid_behaviour 8 grid_cell_opens_wallet grid_rail_is_label_top_edge grp_panel_replaces_stub grp_label_card grp_cell_faces grp_amount_fit grp_time_line_on_screen grid_crumb_row_focus
 
 CHANGE 1.5 mr-gui round_screens 2 w38_every_screen_shift_tab_back_one_forward_one round_screens_contrast
 SEAM 1.5 mr-gui screens_plan_behaviour 2 scpp_stub_grid_opens_wallet scp_breadcrumb_and_esc
@@ -256,17 +261,15 @@ FILTER 2.1 mr-gui grid_behaviour 4 grid_more_marker_looks grid_sticky_column_scr
 
 FILTER 2.2 mr-gui grid_behaviour 3 grid_left_right_move_focus_in_row grid_up_down_move_between_rows grp_paging_keys_page_the_page
 
-**2.3: opening the grid, focus after a read.** The crumb's refuge part lands on that row's first drawn cell; Esc and
+**2.3: opening the grid.** (The crumb's refuge part is 1.5's; focus after a read is 3.2's.) Esc and
 "All refuges" from a wallet land on its cell, scrolled in (earlier epochs shown if needed); any other opening: the
 page, the window at its start.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
-| grid_crumb_row_focus (gui) | 2.3 | TRACE | focus is on the page | focusing the row's first cell without scrolling |
 | grid_esc_from_wallet_focuses_its_cell (gui) | 2.3 | TRACE | focus is on the page | showing the window at its start after T-GR-03 |
-| grp_focus_after_read (gui) | 2.3 | after a read the focused element keeps focus when it still exists; a cell no longer drawn passes focus to the order button (to the row's first drawn cell when K = 1, which the 3.2 row asserts with the button absent); a read without amounts while focus is in the panel moves focus to Recheck balance (T-RB-01) | focus is lost | losing focus to the page |
 
-FILTER 2.3 mr-gui grid_behaviour 3 grid_crumb_row_focus grid_esc_from_wallet_focuses_its_cell grp_focus_after_read
+FILTER 2.3 mr-gui grid_behaviour 1 grid_esc_from_wallet_focuses_its_cell
 
 ### Phase 3: order
 
@@ -279,11 +282,12 @@ FILTER 2.3 mr-gui grid_behaviour 3 grid_crumb_row_focus grid_esc_from_wallet_foc
 | grid_move_switches_to_your_order | 3.1 | TRACE | state is none | starting from the stored order |
 | grid_new_refuge_joins_end | 3.1 | TRACE | order is empty | the new refuge first |
 | grid_order_remembered_hashed | 3.1 | TRACE | no file | the set id or a refuge name in clear |
-| grp_settings_file_robustness | 3.1 | written as `.tmp`, flush, rename; failures silent; a write keeps the other Refugia's records; a file that does not parse or has another `v` is absent and replaced at the next write; txid in the dismissed hash is hex | no writer | overwriting other Refugia |
+| grp_settings_file_robustness | 3.1 | written as `.tmp`, flush, rename; failures silent; a write keeps the other Refugia's records; a file that does not parse or has another `v` is absent and replaced at the next write; txid in the dismissed hash is hex; with the override pointing at a folder whose path runs through a regular file (so the `.tmp` create fails), a choice of order applies for the session, nothing is shown, nothing panics, and no file appears | no writer | overwriting other Refugia; an error shown or a panic on a failed write |
 
 FILTER 3.1 refugium-view grid 6 grid_sorts_and_ties grid_sort_calendar_refuge_by_placement grid_move_switches_to_your_order grid_new_refuge_joins_end grid_order_remembered_hashed grp_settings_file_robustness
 
-**3.2: the order button, the menu, right-click, Shift+F10.**
+**3.2: the order button, the menu, right-click, Shift+F10.** The order button (here) and the handle strip (3.3) are drawn at every K; GR-9.9's K = 1 absence is built at 5.2, so
+`grid_one_refuge_no_order_controls`'s RED fails on the order button being drawn.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -291,8 +295,9 @@ FILTER 3.1 refugium-view grid 6 grid_sorts_and_ties grid_sort_calendar_refuge_by
 | grid_order_menu_up_down (gui) | 3.2 | TRACE | no menu | wrapping; Tab not closing |
 | grid_shift_f10_opens_menu (gui) | 3.2 | TRACE | no menu | focus not returning |
 | grp_order_button_and_menu_look (gui) | 3.2 | the button 224 x 44 px, name T-GR-50; the menu 196 px, heading T-GR-51 not an item, items 44 px, check column, role `list-item` with `accessible-checked`; choosing applies at once, closes, focus returns, the button's description T-GR-58 until the next focus change; a right-click in the first column (gaps and "All refuges" included) opens it at the pointer; Esc and a click outside close it | no button | the heading taking focus |
+| grp_focus_after_read (gui) | 3.2 | after a read the focused element keeps focus when it still exists; a cell no longer drawn passes focus to the order button (to the row's first drawn cell when K = 1, which the 5.2 row `grid_one_refuge_no_order_controls` asserts with the button absent); a read without amounts while focus is in the panel moves focus to Recheck balance (T-RB-01) | focus is lost | losing focus to the page |
 
-FILTER 3.2 mr-gui grid_behaviour 4 grid_order_menu_items grid_order_menu_up_down grid_shift_f10_opens_menu grp_order_button_and_menu_look
+FILTER 3.2 mr-gui grid_behaviour 5 grid_order_menu_items grid_order_menu_up_down grid_shift_f10_opens_menu grp_order_button_and_menu_look grp_focus_after_read
 
 **3.3: the handle strip and the arrows.**
 
@@ -325,7 +330,7 @@ FILTER 3.4 mr-gui grid_behaviour 5 grid_drag_esc_puts_back grid_move_announcemen
 | grid_banner_dismiss_until_new_coin | 4.1 | TRACE | set is empty | clearing the set on every read |
 | grid_no_d2_banner | 4.1 | TRACE | the RED stub returns a D-2 banner for a Refresh soon cell | a D-2 banner for the most urgent cell |
 | grid_calendar_cell_tags_by_kind | 4.1 | TRACE | tags or banner empty | confirmed calendar coin raising the banner; no Open tag |
-| grp_banner_texts_and_set | 4.1 | T-GR-67 with the newest arrived confirmed coin's height, T-GR-68 for any unconfirmed arrived coin, T-GR-69 with <COUNT> cells and the first <W> in refuge then epoch order; the set is per Refugium in the settings file; a spent coin leaves the set at the next read that does not list it | texts empty | counting variant coins in another cell |
+| grp_banner_texts_and_set | 4.1 | T-GR-67 with the newest arrived confirmed coin's height, T-GR-68 for any unconfirmed arrived coin, T-GR-69 with <COUNT> wallets (a cell's hidden variants are wallets, GR-2) and the first <W> in refuge then epoch order; the set is per Refugium in the settings file; a spent coin leaves the set at the next read that does not list it; with the settings write failing (as 3.1's row), Dismiss still hides the banner for the session and nothing is shown | texts empty | counting variant coins in another cell |
 
 FILTER 4.1 refugium-view grid 5 grid_banner_arrived_coin grid_banner_dismiss_until_new_coin grid_no_d2_banner grid_calendar_cell_tags_by_kind grp_banner_texts_and_set
 
@@ -369,10 +374,14 @@ FILTER 5.2 mr-gui grid_behaviour 6 grid_tick_every_52560_blocks grid_cell_tags_b
 ### Phase 6: owed rows, goldens and the walk
 
 **6.1: the lock-kind rows on a real node.** Regtest, Core 31.1 (settled; agents have no signet node), `scripts/regtest.sh`'s
-`EXPECT_310100` raised by the new rows (Core 26.0's `EXPECT_260000` unchanged). Each builds a funded card with real
-labels, reads it, builds the grid model from the real read and asserts F equals the lowest height at which
-`testmempoolaccept` of an heir spend succeeds, and that it fails one block earlier. The RED plants the off-by-one the
-lock-kind report names. FOLLOWUPS `lock-kind-grid-coin-opening` and `lock-kind-grid-unordered` close at this GREEN
+`EXPECT_310100` raised by 3 and its Core 31.1 `FILTER` widened to take names beginning `grp_regtest_` (after screens G1:
+`(test(/^regtest_/) | test(/^scpp_regtest_/) | test(/^grp_regtest_/)) - test(=regtest_core26_checks_pass)`; Core 26.0's
+`EXPECT_260000` and `FILTER` unchanged). Each builds a funded card with real labels, reads it, builds the grid model from
+the real read and checks F with `testmempoolaccept` of an heir spend, which judges the next block (tip + 1): for a block
+wait (F = h + N; BIP 68: final in block h + N) the spend succeeds with the tip at F - 1 and fails with the tip at F - 2;
+for a `from height` lock (F = H; nLockTime H, final in block H + 1) it succeeds with the tip at F and fails with the tip
+at F - 1. Each RED plants that row's "RED fails because" fault in the model of 1.1 and 1.2 (for the opening, h + N
+minus 1); the GREEN removes it. FOLLOWUPS `lock-kind-grid-coin-opening` and `lock-kind-grid-unordered` close at this GREEN
 (with their unit rows of 1.1 and 1.2).
 
 | row | step | expected | RED fails because | catches |
@@ -382,6 +391,10 @@ lock-kind report names. FOLLOWUPS `lock-kind-grid-coin-opening` and `lock-kind-g
 | grp_regtest_cell_both_dates | 6.1 | a date wallet with a `from height` ahead and a past `from <date>`: both second lines T-GR-105 and hover T-GR-106; the heir spend is accepted at the first moment | one date only | the later date |
 
 FILTER 6.1 refugium-view regtest_grid 3 grp_regtest_coin_opening_oldest grp_regtest_wait_cell_floor grp_regtest_cell_both_dates
+
+6.1's RED and GREEN command (Core 31.1 from `ci/regtest/get-core.sh 31.1`; without `RW_REQUIRE_BITCOIND=1` a missing node
+passes): `RW_BITCOIN_BIN=<core 31.1 bin dir> RW_REQUIRE_BITCOIND=1 RW_CORE_VERSION=310100 cargo nextest run --locked -p refugium-view --features test-regtest --run-ignored only --test regtest_grid -E 'test(=grp_regtest_coin_opening_oldest) | test(=grp_regtest_wait_cell_floor) | test(=grp_regtest_cell_both_dates)'`,
+expected "3 tests run, 3 failed" at RED; then `scripts/regtest.sh <core 31.1 bin dir>` at GREEN.
 
 **6.2: the walk, the goldens, the follow-ups.** `grp_walk_through_the_grid`: with the scripted core, open the dashboard,
 Tab to a cell, see its card, Enter opens the wallet, Esc returns focus to the cell, change the order by the menu, drag a
