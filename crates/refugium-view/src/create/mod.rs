@@ -4405,7 +4405,7 @@ impl CreateModel {
     pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
         let mut seen = Vec::new();
         for l in self.seats.iter().flatten() {
-            if !seen.contains(l) {
+            if !seen.contains(l) && !self.sitting_letter(*l) {
                 seen.push(*l);
             }
         }
@@ -4430,6 +4430,17 @@ impl CreateModel {
                 }
             })
             .collect()
+    }
+
+    /// Build my own: whether `letter` is a seed's that the sitting makes (drawn,
+    /// grown or brought). The sitting sets or reads that letter from the seed's
+    /// own words and checks its plate against them, so it has no first-word check.
+    fn sitting_letter(&self, letter: char) -> bool {
+        self.entry == Entry::BuildMyOwn
+            && self.build_seeds().into_iter().any(|s| {
+                self.letters.get(s) == Some(letter)
+                    && self.makes.get(s).is_some_and(menu::seeds::Make::is_sitting)
+            })
     }
 
     /// Tick or untick seed `letter`'s first-word check: no call, and no

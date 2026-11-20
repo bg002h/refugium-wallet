@@ -374,6 +374,10 @@ line as its reason. When that result arrives the verdict is recomputed at once: 
 key fields filled again and Mint enabled, stale gives W2-HB-06 and the key fields empty. A change
 that keeps the plan's bytes therefore shows the window, then the kept hand-back.
 
+First-word checks (erratum 2026-11-20, walk H-7): a seed the sitting makes (drawn, grown or brought) has no
+first-word tick and Mint does not wait on one; only seeds made elsewhere keep theirs (SPEC_ui_refugium_wallet.md §8.3
+"First-word checks", last paragraph).
+
 ## W2-10 Plates not checked in the sitting (M6, B43 P9, W-walk-16, W-walk-20, AW 2)
 
 A block marked `verified no` (W1 §5: a skipped plate, ST-PL-10) gives one **warning** per

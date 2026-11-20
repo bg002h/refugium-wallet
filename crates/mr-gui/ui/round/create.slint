@@ -2598,7 +2598,7 @@ component Step4 inherits VerticalLayout {
         if CreateBridge.summary-shown: MintSummaryCard { }
         if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
-        FirstWordChecks { }
+        if CreateBridge.first-words.length > 0: FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.job-text != "": create-job-text := SelectableNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
