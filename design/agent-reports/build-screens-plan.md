@@ -1,10 +1,13 @@
-Resume 2: A1 GREEN; A2-A4 not built (stopped for context, nothing blocks).
+Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 
 # Build report: screens-plan (phase A then 0, B, C, D, E, G)
 
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
+Resume 4 STOPPED at A2, nothing built, HEAD unchanged at 0d89890 plus this report commit. Rulings 1 (Continue labels) and 2 (D1 glyphs)
+are understood and unapplied. QUESTION (a name, code only): see the Resume 4 log entry. Next after the answer: A2 test-first, then A3, A4, M1.
+(Older notes follow.)
 Resume 2 stopped (context) after A1 is GREEN. Next: A2 (rail, window minimum, node mark; plan "A2" table), then A3, A4,
 M1 install (`scripts/install-mr-gui-main.sh --as mr-gui-screens <head>` from the coordinator dir), phase A full gate,
 draft PR, phase 0 and on.
@@ -43,3 +46,17 @@ Counts: 0 Critical, 0 Important, 0 questions, A1 of 18 steps done.
   QUESTION 2 (visual): the rail's icon glyphs. Spec gives captions only (T-SH-01); the old Sidebar has paths for grid,
   plates and signers; Node and Settings have none. Proposed: reuse those three, draw a node and a gear glyph.
 Counts: 0 Critical, 0 Important, 2 questions, A1 of 18 steps done.
+
+- Resume 4 (Claude Sonnet 5.5, claude-sonnet-5-5): STOP at A2, nothing built, HEAD 0d89890 plus this report.
+  QUESTION 1 (route names, code only, nothing holder-visible): neither SPEC SP-18 item 11 nor the plan names the Route
+  variants for the rail's Plates, Signers and Settings pages. The built `Route::PlatesKits` and `Route::Signers` are the
+  old sidebar's stand-ins: `needs_profile()` is true for them and they render inside the old 300 px `Sidebar` with the
+  profile chrome. The rail's pages must work like `Route::Dashboard` (needs no profile, round layout, status bar, new
+  rail), so they cannot reuse those two; `Signers` also collides by name. Settings has no route at all.
+  Proposal: add `Route::RailPlates`, `Route::RailSigners`, `Route::RailSettings` (needs_profile false, in `Route::ALL`,
+  the Slint `Route` enum, `to_ui`/`from_ui`, `label()` "Plates", "Signers", "Settings"), leaving the old stand-ins
+  untouched. Alternative: `Route::Plates`, `Route::SignersPage`, `Route::Settings`. Please rule one.
+  Everything else in A2 (rail and top bar layout, 1200 px switch, min width 960, node mark, D1 glyphs, Continue labels
+  by ruling 1, node_opened_from for the rail) is decided by SP-3 and the two rulings; no other question owed.
+Model: Claude Sonnet 5.5 (claude-sonnet-5-5).
+Counts: 0 Critical, 0 Important, 1 question, A1 of 18 steps done.
