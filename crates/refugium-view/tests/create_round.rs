@@ -6597,3 +6597,21 @@ fn h14_a_consent_unticked_since_the_mint_needs_a_new_mint() {
     let b = m.action_bar(&node).mint_secondary.expect("button");
     assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
 }
+
+#[test]
+fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    m.untick_consent(Consent::SameSeed);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.refused().is_some());
+    // Re-ticking runs no job: the consent clause is quiet, the refusal still stands.
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.refused().is_some());
+    assert!(m.open_step(4));
+    let b = m.action_bar(&node).mint_secondary.expect("button");
+    assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
+}
