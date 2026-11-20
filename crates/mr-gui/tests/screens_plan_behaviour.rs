@@ -1658,7 +1658,7 @@ fn scp_receive_off_outside_deposit_epoch() {
     let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
     assert_eq!(
         count_of(&app, &reason),
-        1,
+        2, // the card's line and the Receive here section's (SP-9)
         "T-WS-16 in {:?}",
         texts_of(&app)
     );
@@ -1699,8 +1699,8 @@ fn scp_deposit_epoch_refused_kinds() {
     );
     assert_eq!(
         count_of(&app, &t_ws_19),
-        3,
-        "T-WS-19 on three buttons: {:?}",
+        4, // three buttons and the Receive here section (SP-9)
+        "T-WS-19 on three buttons and the section: {:?}",
         texts_of(&app)
     );
     for l in ["Receive", "Refresh the wait", "Move forward"] {
@@ -2158,6 +2158,7 @@ fn scp_header_receive_picker() {
     let app = dashboard_with(&sc, 1440.0);
     add_receive_read(&sc);
     press(&app, "Receive");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
     pump_until(&app, "the address", |a| {
         idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
     });
@@ -2224,28 +2225,35 @@ fn scpp_receive_scroll_focus_press() {
     let sc = script();
     let app = dashboard_with(&sc, 1440.0);
     open_first_wallet(&app);
-    app.window()
-        .set_size(slint::LogicalSize::new(1440.0, 300.0));
+    // A window that shows the actions card but not the section below it.
+    let card = button(&app, "Move forward").absolute_position().y + 60.0;
+    assert!(
+        rect_of(&app, T_RH_01).1 > card,
+        "the section is below the card"
+    );
+    app.window().set_size(slint::LogicalSize::new(1440.0, card));
     pump_until(&app, "the resize", |_| true);
     let h = rect_of(&app, T_RH_01);
-    assert!(h.1 > 300.0, "the section starts below the window: {h:?}");
+    assert!(h.1 > card, "the section starts below the window: {h:?}");
     add_receive_read(&sc);
+    app.window()
+        .dispatch_event(WindowEvent::WindowActiveChanged(true));
     button(&app, "Receive").invoke_accessible_default_action();
+    pump_until(&app, "the click", |_| true);
+    let early = focused(&app);
     pump_until(&app, "the address", |a| {
         idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
     });
     let h = rect_of(&app, T_RH_01);
-    assert!(
-        h.1 >= 0.0 && h.1 + h.3 <= 300.0,
-        "scrolled into view: {h:?}"
-    );
+    assert!(h.1 >= 0.0 && h.1 + h.3 <= card, "scrolled into view: {h:?}");
     assert_eq!(
         focused(&app).as_deref(),
         Some(T_RH_02),
-        "its button is focused"
+        "its button is focused (right after the click: {early:?})"
     );
     // With an address showing, the card's Receive scrolls and focuses but does not press.
     add_receive_read(&sc);
+    resize(&app, 1440.0);
     let events = sc.events().len();
     button(&app, "Receive").invoke_accessible_default_action();
     pump_until(&app, "nothing runs", |_| true);

@@ -174,7 +174,6 @@ impl AppView {
             Some(Route::CreateSetup) => (Route::CreateSetup, texts::CONTINUE_CREATE.to_owned()),
             Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE.to_owned()),
             Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD.to_owned()),
-            Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE.to_owned()),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND.to_owned()),
             Some(Route::Wallet) if self.wallet.is_some() => {
                 let w = self.wallet.as_ref();
@@ -199,7 +198,6 @@ impl AppView {
                 r,
                 Route::Dashboard
                     | Route::Wallet
-                    | Route::RoundReceive
                     | Route::Send
                     | Route::RailPlates
                     | Route::RailSigners
@@ -294,7 +292,7 @@ impl AppView {
         match self.route {
             Route::Wallet => Some(Route::Dashboard),
             Route::Send if self.send_from_wallet => Some(Route::Wallet),
-            Route::Send | Route::RoundReceive => Some(Route::Dashboard),
+            Route::Send => Some(Route::Dashboard),
             Route::Node if self.rail_shown() => Some(Route::Dashboard),
             _ => self.close_target(),
         }

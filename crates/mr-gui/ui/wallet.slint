@@ -4,8 +4,8 @@
 import { Theme } from "theme.slint";
 import { IceButton } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
-import { PageTitle, RoundPage } from "round/parts.slint";
-import { BalanceBridge } from "round/balance.slint";
+import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
+import { BalanceBridge, Body, TextLines } from "round/balance.slint";
 import { WizButton } from "wizard/parts.slint";
 
 // "All refuges › <R> › <E>" with T-SH-03 beside it: every part but the last
@@ -46,6 +46,26 @@ export component Crumb inherits HorizontalLayout {
 
 export component WalletScreen inherits RoundPage {
     in-out property <bool> details-open: false;
+    // The actions card's Receive, and a wallet opened with Receive pressed (SP-9): scroll to the
+    // Receive here section, focus its button and press it when no address shows yet.
+    property <int> focus-tick: 0;
+    property <bool> receive-on: ShellBridge.wallet-controls.length > 0 && ShellBridge.wallet-controls[0].enabled;
+    public function go-receive() {
+        let top = receive-section.absolute-position.y - self.absolute-position.y;
+        let lowest = min(0px, self.height - self.content-height);
+        self.content-y = max(lowest, min(0px, self.content-y - top + 8px));
+        root.focus-tick += 1;
+        if (root.receive-on && BalanceBridge.address == "" && BalanceBridge.recv-refresh-enabled) {
+            BalanceBridge.show-address();
+        }
+    }
+    // A wallet opened with Receive pressed scrolls to the section and focuses its button; the
+    // press itself is Rust's (balance_round, once the read that draws the card exists).
+    init => {
+        if (ShellBridge.receive-pressed) {
+            root.focus-tick += 1;
+        }
+    }
     content-height: body.preferred-height;
     body := VerticalLayout {
         padding: 32px;
@@ -145,6 +165,9 @@ export component WalletScreen inherits RoundPage {
                     enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
                     reason: i == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
                     clicked => {
+                        if (i == 0) {
+                            root.go-receive();
+                        }
                         if (i == 1) {
                             BalanceBridge.send-opened();
                             ShellBridge.navigate(Route.round-send);
@@ -189,6 +212,88 @@ export component WalletScreen inherits RoundPage {
             font-size: Theme.body-min;
             color: Theme.text-muted;
             wrap: word-wrap;
+        }
+        // Receive here (SP-9): the heading, the button, the box, Copy, the amber lines, T-RB-06,
+        // mr's panel; off, the Receive off reason (SP-8) stands under the heading, as on the card.
+        receive-section := VerticalLayout {
+            spacing: 12px;
+            if ShellBridge.wallet-controls.length > 0: Text {
+                text: BalanceBridge.receive-here-heading;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            if ShellBridge.wallet-controls.length > 0 && !root.receive-on: Text {
+                text: ShellBridge.wallet-controls[0].line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+            if root.receive-on: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 16px;
+                    // One button per focus request: it is made again, and takes the focus when it
+                    // shows (a change handler does not run between the test's events).
+                    for t in [root.focus-tick]: WizButton {
+                        label: BalanceBridge.show-next-label;
+                        enabled: BalanceBridge.recv-refresh-enabled;
+                        reason: BalanceBridge.recv-refresh-reason;
+                        init => { if (t > 0 || ShellBridge.receive-pressed) { self.focus(); } }
+                        clicked => { BalanceBridge.show-address(); }
+                    }
+                    if BalanceBridge.recv-refresh-reason-shown && BalanceBridge.recv-refresh-reason != "": Text {
+                        text: BalanceBridge.recv-refresh-reason;
+                        font-family: Theme.body;
+                        font-size: Theme.body-min;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+                for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
+                Rectangle {
+                    border-width: 1px;
+                    border-color: Theme.control-edge;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        if BalanceBridge.address != "": receive-address := SelectableText {
+                            text: BalanceBridge.address;
+                            font-family: Theme.mono;
+                            font-size: Theme.body-size;
+                            color: Theme.text;
+                        }
+                        if BalanceBridge.address == "" && BalanceBridge.recv-lines.length > 0: TextLines {
+                            lines: BalanceBridge.recv-lines;
+                            amber: BalanceBridge.recv-amber;
+                            rest: BalanceBridge.recv-lines-rest;
+                            elapsed: BalanceBridge.recv-elapsed;
+                        }
+                        if BalanceBridge.address == "" && BalanceBridge.recv-lines.length == 0: Text {
+                            text: BalanceBridge.empty-box-text;
+                            font-family: Theme.body;
+                            font-size: Theme.body-size;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if BalanceBridge.address != "": HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: BalanceBridge.copy-label;
+                        clicked => { BalanceBridge.copy(); }
+                    }
+                }
+                for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
+                if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
+                for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
+                if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
+            }
         }
     }
 }

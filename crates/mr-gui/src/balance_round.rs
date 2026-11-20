@@ -24,7 +24,7 @@ use chrono::Timelike;
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::balance::{
     self, AddressApi, BalanceModel, ClockTime, ReadCall, ReadDone, RealAddressApi, ReceiveCall,
-    ReceiveDone, TitleRow,
+    ReceiveDone, ReceiveStart, TitleRow,
 };
 use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -68,6 +68,8 @@ struct Ctl {
     /// W2-V-07: the warnings of the open file's saved minted items for a card (§W2-10
     /// "Receive"); display only.
     warns: Warns,
+    /// The wallet whose opening with Receive pressed already started its hand-out (SP-9).
+    auto_done: Option<(usize, u64)>,
 }
 
 #[cfg(debug_assertions)]
@@ -140,10 +142,14 @@ pub fn install(
         save_message: String::new(),
         send_drawn: None,
         warns,
+        auto_done: None,
     }));
     let b = app.global::<BalanceBridge>();
     b.set_balance_title(balance::DASHBOARD_TITLE.into());
     b.set_receive_label(balance::RECEIVE_LABEL.into());
+    b.set_receive_here_heading(balance::RECEIVE_HERE_HEADING.into());
+    b.set_show_next_label(balance::SHOW_NEXT_LABEL.into());
+    b.set_empty_box_text(balance::EMPTY_BOX_TEXT.into());
     b.set_refresh_label(balance::RECHECK_LABEL.into());
     b.set_copy_label(balance::COPY_LABEL.into());
     b.set_confirmed_label(balance::CONFIRMED_LABEL.into());
@@ -168,16 +174,49 @@ pub fn install(
         }
     });
     b.on_opened(read(ctl.clone(), app.as_weak()));
-    b.on_refresh(read(ctl.clone(), app.as_weak()));
-    let receive = |c: Shared, w: slint::Weak<AppWindow>| {
-        move || {
-            if let Some(app) = w.upgrade() {
-                start_receive(&app, &c);
+    // Recheck balance (SP-7): on a wallet screen that shows an address, the Balance read is
+    // followed by the Receive read for the same wallet (one press, two jobs).
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_refresh(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let shown = shown_wallet(&app);
+            let chain = ctl
+                .restore
+                .with_model(|r| ctl.node.with_ref(|n| ctl.model.chain_wallet(r, n)))
+                .filter(|w| Some(*w) == shown);
+            ctl.model.set_chain(chain);
+        }
+        start_read(&app, &c);
+    });
+    // T-RH-02, "Show the next address": a Receive read for the wallet shown.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_show_address(move || {
+        let Some(app) = w.upgrade() else { return };
+        if let Some((k, e)) = shown_wallet(&app) {
+            let refuge = app
+                .global::<crate::ui::ShellBridge>()
+                .get_wallet_title()
+                .to_string();
+            let on = {
+                let ctl = c.borrow();
+                ctl.restore.with_model(|r| {
+                    ctl.node.with_ref(|n| {
+                        ctl.model
+                            .wallet_actions(r, n, k, e, &refuge)
+                            .controls
+                            .first()
+                            .is_some_and(|c| c.enabled)
+                    })
+                })
+            };
+            if on {
+                start_receive_wallet(&app, &c, k, e, ReceiveStart::ShowNext);
             }
         }
-    };
-    b.on_receive_opened(receive(ctl.clone(), app.as_weak()));
-    b.on_receive_refresh(receive(ctl.clone(), app.as_weak()));
+    });
     // The header's Receive (SP-9): the picker, or wallet (0, d(0)) with Receive pressed.
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_receive(move || {
@@ -587,6 +626,7 @@ fn start_read(app: &AppWindow, c: &Shared) {
         Ok(call) => call,
         Err(g) => {
             diag!("Balance read not started: {:?}", g.reason);
+            c.borrow_mut().model.set_chain(None);
             refresh(app, c);
             return;
         }
@@ -628,20 +668,32 @@ fn start_read(app: &AppWindow, c: &Shared) {
     node.changed();
 }
 
-/// Opening Receive, or its Refresh: a Receive read when its Refresh is
-/// enabled.
-fn start_receive(app: &AppWindow, c: &Shared) {
+/// The wallet (k, e) the wallet screen shows now, `None` on any other screen.
+fn shown_wallet(app: &AppWindow) -> Option<(usize, u64)> {
+    let sb = app.global::<crate::ui::ShellBridge>();
+    if sb.get_route() != crate::ui::Route::Wallet {
+        return None;
+    }
+    Some((
+        usize::try_from(sb.get_wallet_k()).ok()?,
+        u64::try_from(sb.get_wallet_e()).ok()?,
+    ))
+}
+
+/// A Receive read for wallet (k, e), started by `start`: when its gate is on.
+fn start_receive_wallet(app: &AppWindow, c: &Shared, k: usize, e: u64, start: ReceiveStart) {
     let begun = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let (model, node) = (&mut ctl.model, &ctl.node);
         ctl.restore
-            .with_model(|r| node.with(|n, _| model.begin_receive(r, n)))
+            .with_model(|r| node.with(|n, _| model.begin_receive_wallet(r, n, k, e, start)))
     };
     let call = match begun {
         Ok(call) => call,
         Err(g) => {
             diag!("Receive read not started: {:?}", g.reason);
+            c.borrow_mut().model.set_chain(None);
             refresh(app, c);
             return;
         }
@@ -681,9 +733,10 @@ fn start_receive(app: &AppWindow, c: &Shared) {
     node.changed();
 }
 
-/// A Balance read's result arrived.
+/// A Balance read's result arrived; when it was the first job of a Recheck balance press on a
+/// wallet that shows an address and it ended with amounts, the Receive read follows (SP-7).
 fn read_ended(app: &AppWindow, c: &Shared) {
-    let node = {
+    let (node, follow) = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         while let Ok(done) = ctl.read_rx.try_recv() {
@@ -691,10 +744,16 @@ fn read_ended(app: &AppWindow, c: &Shared) {
             ctl.node
                 .with(|n, _| model.finish_read(n, done, local_time()));
         }
-        ctl.node.clone()
+        let follow = ctl
+            .restore
+            .with_model(|r| ctl.node.with_ref(|n| ctl.model.chain_follow_up(r, n)));
+        (ctl.node.clone(), follow)
     };
     node.changed();
-    refresh(app, c);
+    match follow {
+        Some((k, e)) => start_receive_wallet(app, c, k, e, ReceiveStart::Recheck),
+        None => refresh(app, c),
+    }
 }
 
 /// A Receive read's result arrived.
@@ -784,7 +843,14 @@ fn members(rows: &[TitleRow]) -> ModelRc<BlMember> {
 fn refresh(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
+    // A Receive result stays until the holder leaves the wallet screen it was handed out on.
+    ctl.model.keep_receive_for(shown_wallet(app));
     let now = ctl.clock.since_start();
+    // A wallet opened with Receive pressed starts its hand-out once its card is drawn with
+    // Receive on and no address shows (SP-9).
+    let shown = shown_wallet(app);
+    let mut press = false;
+    let ctl_auto_done = ctl.auto_done;
     let (model, node, drawn) = (&ctl.model, &ctl.node, &mut ctl.drawn);
     let (send, send_drawn) = (&ctl.send, &mut ctl.send_drawn);
     let warns = ctl.warns.clone();
@@ -818,6 +884,18 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             wallet_body(app, model, r, n);
+            if let Some((k, e)) = shown {
+                let sb = app.global::<crate::ui::ShellBridge>();
+                let on = sb.get_receive_pressed()
+                    && ctl_auto_done != Some((k, e))
+                    && model.receive_gate(r, n).enabled
+                    && model
+                        .wallet_actions(r, n, k, e, sb.get_wallet_title().as_str())
+                        .controls
+                        .first()
+                        .is_some_and(|c| c.enabled);
+                press = on;
+            }
             header_receive(&b, model.receive_entry(r, n));
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
@@ -866,6 +944,18 @@ fn refresh(app: &AppWindow, c: &Shared) {
             refresh_send(app, &sv, send_drawn);
         })
     });
+    if shown.is_none() || !app.global::<crate::ui::ShellBridge>().get_receive_pressed() {
+        ctl.auto_done = None;
+    }
+    if press {
+        ctl.auto_done = shown;
+        let w = app.as_weak();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(app) = w.upgrade() {
+                app.global::<BalanceBridge>().invoke_show_address();
+            }
+        });
+    }
 }
 
 /// The header's Receive (off with the panel's text, or on) and the picker's rows (SP-9); the

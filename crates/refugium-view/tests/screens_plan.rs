@@ -2050,7 +2050,7 @@ fn scpp_recheck_reruns_receive() {
         Some((0, 0)),
         "the Balance read ended with amounts: the Receive read follows"
     );
-    script_receive_at(&sc, 1);
+    script_receive_at(&sc, 0);
     let call = b
         .begin_receive_wallet(&m, &mut node, 0, 0, Recheck)
         .unwrap();

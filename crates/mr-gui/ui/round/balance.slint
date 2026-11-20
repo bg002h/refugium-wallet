@@ -119,13 +119,16 @@ export global BalanceBridge {
     in property <bool> send-enabled;
     in property <string> send-reason;
 
-    // Receive is opened from Balance: a read when its Refresh is enabled.
-    callback receive-opened();
+    // The Receive here section (SP-9): its texts (set once by Rust), and T-RH-02's press, a
+    // Receive read for the wallet shown.
+    in property <string> receive-here-heading;
+    in property <string> show-next-label;
+    in property <string> empty-box-text;
+    callback show-address();
     // Send is opened from Balance: no call (MD24-10).
     callback send-opened();
     // The wallet screen shown changed (shell.rs): draw its body from the latest read.
     callback wallet-changed();
-    callback receive-refresh();
     // Copy the address (§8 step 9's clipboard rule).
     callback copy();
     // Rust-only: a read's result arriving.
@@ -140,14 +143,14 @@ component Muted inherits Text {
     wrap: word-wrap;
 }
 
-component Body inherits Text {
+export component Body inherits Text {
     font-size: Theme.body-size;
     color: Theme.text;
     wrap: word-wrap;
 }
 
 // A screen's text in place of its amounts or address.
-component TextLines inherits VerticalLayout {
+export component TextLines inherits VerticalLayout {
     in property <[string]> lines;
     in property <bool> amber;
     // The lines after the amber one (all of them when none is amber), one
@@ -375,60 +378,3 @@ export component BalanceScreen inherits RoundPage {
     }
 }
 
-export component ReceiveScreen inherits RoundPage {
-    content-height: body.preferred-height;
-    body := VerticalLayout {
-        padding: 32px;
-        spacing: 18px;
-        alignment: start;
-        PageTitle { text: BalanceBridge.receive-label; }
-        if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
-        RefreshRow {
-            enabled: BalanceBridge.recv-refresh-enabled;
-            reason: BalanceBridge.recv-refresh-reason;
-            show-reason: BalanceBridge.recv-refresh-reason-shown;
-            pressed => { BalanceBridge.receive-refresh(); }
-        }
-        // Under `if`, as on Balance: placed straight in the page's layout,
-        // its wrapped lines were measured as one line and drew over Retry
-        // and "Connect to your node" (walk1 N-3).
-        if BalanceBridge.recv-lines.length > 0: TextLines {
-            lines: BalanceBridge.recv-lines;
-            amber: BalanceBridge.recv-amber;
-            rest: BalanceBridge.recv-lines-rest;
-            elapsed: BalanceBridge.recv-elapsed;
-        }
-        if !NodeBridge.synced: NodeActions { }
-        for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
-        if BalanceBridge.address != "": VerticalLayout {
-            spacing: 12px;
-            receive-address := SelectableText {
-                text: BalanceBridge.address;
-                font-family: Theme.mono;
-                font-size: Theme.body-size;
-                color: Theme.text;
-            }
-            HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: BalanceBridge.copy-label;
-                    clicked => { BalanceBridge.copy(); }
-                }
-            }
-        }
-        for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
-        if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
-        for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
-        if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
-        HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: "Back";
-                clicked => {
-                    BalanceBridge.opened();
-                    ShellBridge.navigate(Route.dashboard);
-                }
-            }
-        }
-    }
-}
