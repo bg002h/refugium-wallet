@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod balance_support;
+mod support;
 mod watch_support;
 
 use std::time::Duration;
@@ -142,4 +143,43 @@ fn scpp_wait_text_seconds_keep_days() {
         p("@0 each UTXO's confirmation + 4,320 blocks").unwrap().contains("4,320 blocks ("),
         "the library form names the blocks"
     );
+}
+
+// ---- P2: the typed no-epoch answer ----------------------------------------------------
+
+/// The restore set's card on the signet at height `height`, shape 0, the default lead.
+fn epoch_request(height: u32) -> mr_codec::api::FirstReceivableEpochRequest {
+    mr_codec::api::FirstReceivableEpochRequest {
+        card: vec![support::CARD.to_owned()],
+        tip: mr_codec::api::TipRequest {
+            height,
+            time: support::TIP_TIME,
+            accept_tip: false,
+        },
+        ..Default::default()
+    }
+}
+
+fn real_epoch(height: u32) -> balance::FirstEpoch {
+    use balance::AddressApi;
+    support::on_stack_bytes_worker(move || {
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        balance::RealAddressApi.first_receivable_epoch(
+            epoch_request(height),
+            mr_codec::api::Network::Signet,
+            &mut io,
+        )
+    })
+}
+
+/// SP-18 (the epoch seam): the real adapter keeps mr's three answers apart.
+#[test]
+fn scpp_epoch_api_typed_none() {
+    use balance::FirstEpoch;
+    assert_eq!(real_epoch(support::TIP_HEIGHT), FirstEpoch::Epoch(0), "a receivable epoch");
+    assert_eq!(real_epoch(1_259_000), FirstEpoch::None, "every deadline within the lead");
+    match real_epoch(u32::MAX) {
+        FirstEpoch::Refused(line) => assert!(line.starts_with("mr: "), "mr's failure line: {line}"),
+        other => panic!("a refused tip answers refused, not {other:?}"),
+    }
 }

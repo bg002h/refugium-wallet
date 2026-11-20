@@ -7,7 +7,7 @@
 //! model takes the result back ([`super::BalanceModel::finish_receive`]).
 
 use mr_codec::api::{
-    self, AddressRequest, Io, Network, Outcome as MrOutcome, ScriptedIo, TipRequest,
+    self, AddressRequest, FirstReceivableEpochRequest, Io, Network, Outcome as MrOutcome, ScriptedIo, TipRequest,
     WatchDescriptor,
 };
 use refugium_node::core::{Core, Method};
@@ -36,6 +36,27 @@ pub trait AddressApi: Send + Sync {
         network: Network,
         io: &mut dyn Io,
     ) -> MrOutcome<Option<String>>;
+
+    /// One `api::first_receivable_epoch` call, as the typed answer of the screens plan's
+    /// epoch seam. A stand-in that does not override it answers "refused" (fails closed).
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        let _ = (req, network, io);
+        FirstEpoch::Refused(String::new())
+    }
+}
+
+/// The typed answer of the epoch seam (plan "Test seams"): an epoch, none (mr answered
+/// with no epoch receivable), or refused (mr's failure line).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FirstEpoch {
+    Epoch(u64),
+    None,
+    Refused(String),
 }
 
 /// The real `mr_codec::api::address`.
@@ -43,6 +64,16 @@ pub trait AddressApi: Send + Sync {
 pub struct RealAddressApi;
 
 impl AddressApi for RealAddressApi {
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        let _ = (req, network, io);
+        FirstEpoch::Refused(String::new())
+    }
+
     fn address(
         &self,
         req: AddressRequest,
