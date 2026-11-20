@@ -77,6 +77,21 @@ export global SendBridge {
     in property <string> fee-refusal;
     in property <bool> read-only;
 
+    // SP-10's change fallback block (T-SD-09 to T-SD-21), between Fee rate and Build: the heading
+    // (amber), its lines, the typed sentence (an open epoch: T-SD-13, T-AC-22, the field, T-AC-23 or
+    // T-AC-24) or the tick box (inside the lead: T-AC-28, T-AC-38 or T-AC-42).
+    in property <bool> has-fallback;
+    in property <string> fallback-heading;
+    in property <[string]> fallback-lines;
+    in property <bool> has-sentence;
+    in property <string> sentence-label;
+    in property <string> sentence;
+    in-out property <string> sentence-text;
+    in property <string> sentence-hint;
+    in property <bool> has-tick;
+    in property <string> tick-label;
+    in property <bool> ticked;
+
     // Build.
     in property <string> building;
     in property <bool> build-enabled;
@@ -112,6 +127,8 @@ export global SendBridge {
     callback amount-edited(string);
     callback everything-toggled();
     callback fee-edited(string);
+    callback sentence-edited(string);
+    callback tick-toggled();
     callback build();
     callback open-save();
     callback save();
@@ -241,6 +258,41 @@ component Fields inherits VerticalLayout {
         edited(t) => { SendBridge.fee-edited(t); }
     }
     if SendBridge.fee-refusal != "": send-fee-refusal := SelectableNotice { text: SendBridge.fee-refusal; }
+    if SendBridge.has-fallback: VerticalLayout {
+        spacing: 8px;
+        send-fallback-heading := SelectableNotice { text: SendBridge.fallback-heading; font-size: Theme.body-size; }
+        for l in SendBridge.fallback-lines: send-fallback-line := SelectableText {
+            text: l;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
+        if SendBridge.has-sentence: VerticalLayout {
+            spacing: 6px;
+            Body { text: SendBridge.sentence-label; }
+            send-fallback-sentence := SelectableText {
+                text: SendBridge.sentence;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            GuardedField {
+                label: "";
+                spoken: SendBridge.sentence-label;
+                font-family: Theme.body;
+                enabled: !SendBridge.read-only;
+                text <=> SendBridge.sentence-text;
+                edited(t) => { SendBridge.sentence-edited(t); }
+            }
+            Muted { text: SendBridge.sentence-hint; }
+        }
+        if SendBridge.has-tick: TickBox {
+            label: SendBridge.tick-label;
+            checked: SendBridge.ticked;
+            enabled: !SendBridge.read-only;
+            toggled => { SendBridge.tick-toggled(); }
+        }
+    }
     HorizontalLayout {
         alignment: start;
         WizButton {

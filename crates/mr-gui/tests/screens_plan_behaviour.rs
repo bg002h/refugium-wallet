@@ -2401,3 +2401,66 @@ fn scpp_send_texts_on_screen() {
     let t_sd_07 = "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
     assert!(common::shows_line(&app, t_sd_07), "T-SD-07 after a save");
 }
+
+/// SP-10 Change fallback (D3), on the real screen: with d none and an open epoch the first Build
+/// stops and the block shows between Fee rate and Build (T-SD-09, T-SD-10, T-SD-13, T-AC-22,
+/// T-AC-23, T-SD-14 beside the off Build); the typed sentence turns Build on (T-AC-24).
+#[test]
+fn scpp_send_fallback_on_screen() {
+    use refugium_view::balance::FirstEpoch;
+    let sc = script();
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake {
+        d: FirstEpoch::None,
+        o: FirstEpoch::Epoch(1),
+    })));
+    let app = dashboard_with(&sc, 1440.0);
+    mr_gui::balance_round::set_test_api(None);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    assert!(!s.get_has_fallback(), "no block before a Build");
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(
+        Method::ValidateAddress,
+        json!({ "isvalid": true, "address": SEND_PAY }),
+    );
+    sc.reply(
+        Method::GetAddressInfo,
+        json!({ "address": SEND_PAY, "ismine": false }),
+    );
+    press(&app, "Build PSBT");
+    pump_until(&app, "the block", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_fallback()
+    });
+    let has = |t: &str| common::shows_line(&app, t);
+    assert!(
+        has(&format!(
+            "No epoch of {FIXTURE_R} takes deposits now, so the change goes back to Origin"
+        )),
+        "T-SD-09"
+    );
+    assert!(
+        has("To build with this change, type this sentence:"),
+        "T-SD-13"
+    );
+    assert!(has("I know my heir can spend this immediately"), "T-AC-22");
+    assert!(
+        has("Type the sentence above. Letter case and extra spaces do not matter."),
+        "T-AC-23"
+    );
+    assert_eq!(
+        s.get_build_reason().as_str(),
+        "Build turns on when the sentence matches.",
+        "T-SD-14 beside Build"
+    );
+    assert!(!s.get_build_enabled(), "Build is off");
+    s.invoke_sentence_edited("i know my heir can spend this immediately".into());
+    pump_until(&app, "the match", |_| true);
+    assert!(has("The sentence matches."), "T-AC-24");
+    assert!(s.get_build_enabled(), "Build is on");
+}

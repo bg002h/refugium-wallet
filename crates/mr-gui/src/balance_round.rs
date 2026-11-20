@@ -366,6 +366,18 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_sentence_edited(move |t| {
+        c.borrow_mut().send.edit_sentence(&t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_tick_toggled(move || {
+        let Some(app) = w.upgrade() else { return };
+        let on = !app.global::<SendBridge>().get_ticked();
+        c.borrow_mut().send.set_tick(on);
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     s.on_everything_toggled(move || {
         let Some(app) = w.upgrade() else { return };
         let on = !app.global::<SendBridge>().get_everything();
@@ -607,6 +619,24 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_fee_refusal(v.fee.refusal.clone().unwrap_or_default().into());
     s.set_ismine(v.ismine.unwrap_or_default().into());
     s.set_everything(v.everything);
+    // SP-10's change fallback block.
+    s.set_has_fallback(v.fallback.is_some());
+    let fb = v.fallback.clone();
+    s.set_fallback_heading(fb.as_ref().map_or("", |f| f.heading.as_str()).into());
+    s.set_fallback_lines(strings(fb.as_ref().map_or(&[][..], |f| f.lines.as_slice())));
+    let sentence = fb.as_ref().and_then(|f| f.sentence.clone());
+    s.set_has_sentence(sentence.is_some());
+    s.set_sentence_label(sentence.as_ref().map_or("", |x| x.label).into());
+    s.set_sentence(sentence.as_ref().map_or("", |x| x.sentence).into());
+    s.set_sentence_hint(sentence.as_ref().map_or("", |x| x.hint).into());
+    let typed = sentence.as_ref().map_or("", |x| x.text.as_str());
+    if s.get_sentence_text().as_str() != typed {
+        s.set_sentence_text(typed.into());
+    }
+    let tick = fb.as_ref().and_then(|f| f.tick.clone());
+    s.set_has_tick(tick.is_some());
+    s.set_tick_label(tick.as_ref().map_or("", |t| t.label.as_str()).into());
+    s.set_ticked(tick.as_ref().is_some_and(|t| t.ticked));
     s.set_read_only(v.read_only);
     s.set_building(v.building.unwrap_or_default().into());
     s.set_build_enabled(v.build.enabled);
