@@ -8298,3 +8298,32 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw design/agent-reports/review-screens-plan-r1.md N-2 (Claude Opus 5.5, claude-opus-5-5)
 - Owed: SPEC:431 E12 reuses `<W>` for `wait_text(N)` while SP-2 (SPEC:81) and ruling R1's stub label use `<W>` = "<R>, <E>"; name E12's placeholder `<WAIT>` (P1 applies E12, A4 uses `<W>`).
+
+## screens-plan-plan-r2-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md M-1 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 272 (`scpp_epoch_values_until_next_recheck`, B2): the new clause "a Continue whose reads leave the action off replaces refuge k's d, o and tip" is an E2 behaviour, but the row sits in B2, where Continue's Build does not exist. B2's GREEN cannot exercise it, and the clause is covered only by the E2 row. Move the clause out of B2 (or mark "(tested at E2)").
+## screens-plan-plan-r2-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md M-3 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 520 (G1 command): without `--no-fail-fast` nextest stops scheduling after the first failure, so "4 tests run, 4 failed" is likely but not guaranteed; `scripts/regtest.sh` uses `--no-fail-fast --no-tests=fail`. Add both flags. I ran the command as printed with `RW_BITCOIN_BIN` unset on this HEAD: it stops with "no test target named regtest_screens" (exit 101), as expected before G1 writes that file; the RED claim is therefore only checkable in G1's own RED commit.
+## screens-plan-plan-r2-m4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md M-4 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 279 "every row asserts H above `blocks` only": G1's `scpp_regtest_coin_opening` has a `from height` spend that succeeds at tip X = H, i.e. H equal to `blocks`. If that row renders the app's text at that tip it asserts the equal case, before the pin may carry R2's mr change. Say that G1 names X from the label only and renders no text at tip = H until the pin, or scope the sentence to B3a.
+## screens-plan-plan-r2-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md N-1 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 520: expected "4 tests run, 4 failed" is not nextest's printed line ("4 tests run: 0 passed, 4 failed, 0 skipped"); quote the real line.
