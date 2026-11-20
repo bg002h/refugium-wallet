@@ -82,12 +82,26 @@ item 6); it holds no key, no coin and no set id in clear (a hashed key), so it i
 
 ## Rulings and the spec
 
-One ruling is owed before step 4.1 (STOP-P1): when only a hidden variant (e, s > 0) of a cell holds an arrived coin, T-GR-67 names <W> ("<R>, <E>", the cell) and says "Open the wallet to move them forward", and T-GR-70 opens wallet (k, e), whose actions never move a variant's coins (parent SP-11): does such a coin raise the banner, and with what text? GR-25 is otherwise all ruled. Three reading points of this plan (not product points; the
+One ruling is owed before step 4.1 (STOP-P1): when only a hidden variant (e, s > 0) of a cell holds an arrived coin, T-GR-67 names <W> ("<R>, <E>", the cell) and says "Open the wallet to move them forward", and T-GR-70 opens wallet (k, e), whose actions never move a variant's coins (parent SP-11): does such a coin raise the banner, and with what text? It is Brian's (C:agent-reports/architect-grid-plan-stops.md Q1); 4.1's RED may land, its GREEN waits for his answer and the spec fold that applies it. GR-25 is otherwise all ruled. Three reading points of this plan (not product points; the
 report lists them): (1) UI spec errata E-G1 to E-G6, E-G9, E-G11 and E-G8 are applied with the build in the UI spec
 file as the screens plan applies its E1 to E12 (GR-20's heading: "applied with the build"; E-G8's "the UI spec file is
 frozen and is not edited here" is read as the spec's own file, not the build's); E-G7 edits the parent spec file; E-G10
 is already in GR-17.3. (2) `grid_one_refuge_no_order_controls` lands at 5.2 because it asserts the key's lines 6 and 7.
 (3) The lock-kind regtest rows (6.1) assume a date in the past at creation and a height ahead, as the screens plan's R4.
+
+**Five filed spec minors, ruled** (architect, Claude Opus 5.5, 2026-11-19, C:agent-reports/architect-grid-plan-stops.md
+Q2 to Q6; the spec text is unchanged; they bind the build as GR-25's rulings do, each GREEN closing its FOLLOWUPS line):
+(Q2, `grid-spec-r1-m10`, GR-6) when the first coins lie in two or more wallets with different N, the ring's N is the
+smallest N among those wallets that have one (no arc only when none has one). (Q3, `grid-spec-r1-m12`, GR-10.6) back
+from wallet (k, e) by Esc or "All refuges" when epoch e lies past the row's extent (GR-3.6; its coins were sent away),
+focus is on the row's last cell under GR-3.6, by GR-10.6's same rule (scrolled into view; the earlier epochs shown when
+it lies among them). (Q4, `grid-spec-r1-m15`, GR-9.6, GR-14.2) a press on a cell that moves more than 4 px pans the
+track and does not open the wallet; a press on Move up or Move down (a disabled one too, as any press on the label card)
+that moves more than 4 px picks the row up and does not move it a place; a release within 4 px is a click. (Q5,
+`grid-spec-r2-m5`, GR-10.5) a read that ends with the order menu open closes it as Esc does (focus returning to where it
+was), then GR-10.5's after-read rules apply to that element. (Q6, `grid-spec-r2-m7`, GR-8.1) when the pointer leaves the
+cell and the card it showed while keyboard focus is on another cell, the focused cell's card shows, unless Esc closed
+that card since focus came to its cell.
 
 ## Steps
 
@@ -127,8 +141,10 @@ FILTER 1.1 refugium-view grid 6 grid_coin_opening_oldest grp_cell_amount_and_sta
 pure functions; `about_when` in `dashboard/format.rs` (GR-21 item 12). Errata E-G7 (the parent spec's SP-6 and T-DB-04
 row) and E-G8 (UI §5.4) are applied at this step's GREEN. The T-GR texts live in one module; every text is plain. E-G7 edits text
 `scripts/spec-gate-screens-plan.sh` checks (every T- id the parent names must be defined in its SP-14), so the parent names
-no T-GR id: the cell's line is written as the short form "opens about <Mon> <YYYY> at the latest" (design/SPEC_grid.md
-GR-18); the GREEN runs `bash scripts/spec-gate-screens-plan.sh design/SPEC_screens_plan.md` once to a file, last line
+no T-GR id. SP-6's line (parent :111) is written "in the grid cell the line reads the short form "opens about <Mon> <YYYY>
+at the latest" (design/SPEC_grid.md GR-18), and the full T-DB-04 stays in the cell's hover card", so it still names T-DB-04
+(a T-DB-04 named nowhere outside its table fails the gate); the T-DB-04 table row (parent :206) and its quote row keep
+their text; the GREEN runs `bash scripts/spec-gate-screens-plan.sh design/SPEC_screens_plan.md` once to a file, last line
 `spec-gate-screens-plan: PASS`.
 
 | row | step | expected | RED fails because | catches |
@@ -180,7 +196,7 @@ FILTER 1.3 refugium-view grid 15 grid_window_starts_at_oldest_funded_epoch grid_
 |---|---|---|---|---|
 | grid_ring_drains_from_twelve | 1.4 | TRACE | arc is 0 | the arc growing as time passes; ending at 12 o'clock |
 | grid_ring_follows_date_path | 1.4 | TRACE | arc is 0 | the oldest wait coin's arc on the date path |
-| grp_ring_cases | 1.4 | arc fraction L / N clamped to 0..1, none once due; amber while soon else ice-300; only unconfirmed wait coins: full arc, ice-300; empty wait cell: bezel and track, no arc; first-coins wallet with no N (seconds): no arc; d(k) refused and a calendar cell: no arc | stub arc is 0 | an arc on a refused row; amber at L above S |
+| grp_ring_cases | 1.4 | arc fraction L / N clamped to 0..1, none once due; amber while soon else ice-300; only unconfirmed wait coins: full arc, ice-300; empty wait cell: bezel and track, no arc; first-coins wallet with no N (seconds): no arc; d(k) refused and a calendar cell: no arc; first coins in a wallet with N 1,000 and a variant with N 500 (same F): the arc is L / 500 (Q2) | stub arc is 0 | an arc on a refused row; amber at L above S |
 
 FILTER 1.4 refugium-view grid 3 grid_ring_drains_from_twelve grid_ring_follows_date_path grp_ring_cases
 
@@ -223,7 +239,7 @@ over 180 ms (M10 recipe) and at once by focus.
 | grid_hover_card_above_in_last_row (gui) | 1.6 | TRACE | card has no position | always below |
 | grid_hover_card_selected_look_eases_on_pointer (gui) | 1.6 | TRACE | no eased look | easing the focus path; animating the card |
 | grid_hover_latest_event_wins (gui) | 1.6 | TRACE | no card | two cards at once |
-| grp_hover_card_look_and_stays (gui) | 1.6 | a 320 px bubble, 12 px point on the cell's centre (kept when the card shifts), `surface-300`, role `tooltip`; stays open while the pointer is on the cell or the card, closes when the pointer leaves both, when focus leaves, and when a read ends; no animation on the card | no card look | a card that closes when the pointer moves onto it |
+| grp_hover_card_look_and_stays (gui) | 1.6 | a 320 px bubble, 12 px point on the cell's centre (kept when the card shifts), `surface-300`, role `tooltip`; stays open while the pointer is on the cell or the card, closes when the pointer leaves both, when focus leaves, and when a read ends; with focus on cell A, the pointer entering then leaving cell B shows A's card again, and after Esc on A it does not (Q6); no animation on the card | no card look | a card that closes when the pointer moves onto it |
 
 FILTER 1.6 mr-gui grid_behaviour 5 grid_hover_card_opens_on_focus_and_esc_closes grid_hover_card_above_in_last_row grid_hover_card_selected_look_eases_on_pointer grid_hover_latest_event_wins grp_hover_card_look_and_stays
 
@@ -247,7 +263,7 @@ FILTER 1.7 mr-gui grid_behaviour 2 grid_variant_marks_geometry grid_variant_coin
 | grid_more_marker_looks (gui) | 2.1 | TRACE | no marker | a new colour; the leftmost instead of the most urgent |
 | grid_sticky_column_scrolls_sideways (gui) | 2.1 | TRACE | no scroll | scrolling the label column away |
 | grp_earlier_button_on_screen (gui) | 2.1 | T-GR-03 (T-GR-27 for one) shows only when an epoch lies before the window; pressing it draws the cells and reads T-GR-05, pressing again hides them; the choice is forgotten at the next dashboard opening; the model's window numbers of 1.3 are the ones drawn | no button | remembering the choice |
-| grp_scroll_inputs (gui) | 2.1 | Shift with the wheel, a sideways wheel and a drag on the track pan it; no scroll bar; the track, ticks, chip and footer cells move together while the corner, label column and "All refuges" stay; the scroll position is not remembered | no scroll | a scroll bar |
+| grp_scroll_inputs (gui) | 2.1 | Shift with the wheel, a sideways wheel and a drag on the track pan it; no scroll bar; the track, ticks, chip and footer cells move together while the corner, label column and "All refuges" stay; the scroll position is not remembered; a press on a cell moved more than 4 px pans the track and opens no wallet, moved 4 px or less it opens the wallet (Q4) | no scroll | a scroll bar |
 
 FILTER 2.1 mr-gui grid_behaviour 4 grid_more_marker_looks grid_sticky_column_scrolls_sideways grp_earlier_button_on_screen grp_scroll_inputs
 
@@ -268,8 +284,9 @@ page, the window at its start.
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
 | grid_esc_from_wallet_focuses_its_cell (gui) | 2.3 | TRACE | focus is on the page | showing the window at its start after T-GR-03 |
+| grp_back_past_row_end (gui) | 2.3 | with d(0) = 2 and wallet (0, 5) the row's only funded cell past epoch 2, wallet (0, 5) is opened, then a read finds it empty (its coins sent away); Esc back: focus is on cell (0, 3) (X + 1, GR-3.6), scrolled into view (Q3) | focus is on the page | focus on the page or the order button |
 
-FILTER 2.3 mr-gui grid_behaviour 1 grid_esc_from_wallet_focuses_its_cell
+FILTER 2.3 mr-gui grid_behaviour 2 grid_esc_from_wallet_focuses_its_cell grp_back_past_row_end
 
 ### Phase 3: order
 
@@ -295,7 +312,7 @@ FILTER 3.1 refugium-view grid 6 grid_sorts_and_ties grid_sort_calendar_refuge_by
 | grid_order_menu_up_down (gui) | 3.2 | TRACE | no menu | wrapping; Tab not closing |
 | grid_shift_f10_opens_menu (gui) | 3.2 | TRACE | no menu | focus not returning |
 | grp_order_button_and_menu_look (gui) | 3.2 | the button 224 x 44 px, name T-GR-50; the menu 196 px, heading T-GR-51 not an item, items 44 px, check column, role `list-item` with `accessible-checked`; choosing applies at once, closes, focus returns, the button's description T-GR-58 until the next focus change; a right-click in the first column (gaps and "All refuges" included) opens it at the pointer; Esc and a click outside close it | no button | the heading taking focus |
-| grp_focus_after_read (gui) | 3.2 | after a read the focused element keeps focus when it still exists; a cell no longer drawn passes focus to the order button (to the row's first drawn cell when K = 1, which the 5.2 row `grid_one_refuge_no_order_controls` asserts with the button absent); a read without amounts while focus is in the panel moves focus to Recheck balance (T-RB-01) | focus is lost | losing focus to the page |
+| grp_focus_after_read (gui) | 3.2 | after a read the focused element keeps focus when it still exists; a cell no longer drawn passes focus to the order button (to the row's first drawn cell when K = 1, which the 5.2 row `grid_one_refuge_no_order_controls` asserts with the button absent); a read without amounts while focus is in the panel moves focus to Recheck balance (T-RB-01); a read that ends with the menu open (opened by Shift+F10 on an arrow) closes it and focus is on that arrow (Q5) | focus is lost | losing focus to the page |
 
 FILTER 3.2 mr-gui grid_behaviour 5 grid_order_menu_items grid_order_menu_up_down grid_shift_f10_opens_menu grp_order_button_and_menu_look grp_focus_after_read
 
@@ -316,7 +333,7 @@ FILTER 3.3 mr-gui grid_behaviour 2 grid_arrows_focus_and_ends grp_handle_strip_a
 | grid_move_announcement (gui) | 3.4 | TRACE | no description | the description staying after the next focus change |
 | grid_read_ends_during_drag (gui) | 3.4 | TRACE | drag not cancelled | a drop after the read |
 | grid_keyboard_changes_instant (gui) | 3.4 | TRACE | motion runs | animating a reorder |
-| grp_drag_ghost_and_drop_line (gui) | 3.4 | a press without movement does nothing; more than 4 px picks the row up (cursor `grab`, then `grabbing`); source card and rail dashed `line-focus`; a ghost 56 px with one chip per drawn cell; a 2 px drop line only between rows or at either end; a release outside the panel puts the row back; a move from a computed order makes Your order active | no drag | a drop line between a row and itself |
+| grp_drag_ghost_and_drop_line (gui) | 3.4 | a press without movement does nothing; more than 4 px picks the row up (cursor `grab`, then `grabbing`); source card and rail dashed `line-focus`; a ghost 56 px with one chip per drawn cell; a 2 px drop line only between rows or at either end; a release outside the panel puts the row back; a move from a computed order makes Your order active; a press on Move up or Move down (enabled or disabled) moved more than 4 px picks the row up and the arrow does not move it (Q4) | no drag | a drop line between a row and itself |
 
 FILTER 3.4 mr-gui grid_behaviour 5 grid_drag_esc_puts_back grid_move_announcement grid_read_ends_during_drag grid_keyboard_changes_instant grp_drag_ghost_and_drop_line
 
@@ -432,11 +449,18 @@ FILTER 6.2 mr-gui grid_behaviour 1 grp_walk_through_the_grid
 | grid-spec-r3-i2 | GREEN 5.2 (its last row, `grid_cell_tags_by_first_coins`; the others at 1.3, 3.1 and 4.1) |
 | lock-kind-grid-coin-opening | GREEN 6.1 (`grp_regtest_coin_opening_oldest`; unit rows at 1.1 and 1.2) |
 | lock-kind-grid-unordered | GREEN 6.1 (`grp_regtest_wait_cell_floor`, `grp_regtest_cell_both_dates`) |
+| grid-spec-r1-m10 (a line of grid-spec-r1-deferred-minors) | GREEN 1.4 (`grp_ring_cases`, ruling Q2) |
+| grid-spec-r2-m7 (a line of grid-spec-r2-deferred-minors) | GREEN 1.6 (`grp_hover_card_look_and_stays`, ruling Q6) |
+| grid-spec-r1-m15 (a line of grid-spec-r1-deferred-minors) | GREEN 3.4 (`grp_drag_ghost_and_drop_line`; the cell leg at 2.1's `grp_scroll_inputs`), ruling Q4 |
+| grid-spec-r1-m12 (a line of grid-spec-r1-deferred-minors) | GREEN 2.3 (`grp_back_past_row_end`, ruling Q3) |
+| grid-spec-r2-m5 (a line of grid-spec-r2-deferred-minors) | GREEN 3.2 (`grp_focus_after_read`, ruling Q5) |
 
 **Deferred minors, owned by the grid build (listed, not planned):** `grid-spec-faithfulness-deferred-minors` (every line
-except `grid-amount-fit`), `grid-spec-r1-deferred-minors`, `grid-spec-r2-deferred-minors`
-(`grid-spec-r2-m1` to `grid-spec-r2-m8`), `grid-spec-r3-deferred-minors` (`grid-spec-r3-m2` to `grid-spec-r3-n2`),
-`grid-plan-r1-deferred-minors` (`grid-plan-r1-m1` to `grid-plan-r1-n2`).
+except `grid-amount-fit`), `grid-spec-r1-deferred-minors` (except `-m10`, `-m12` and `-m15`, ruled and planned above),
+`grid-spec-r2-deferred-minors` (`grid-spec-r2-m1` to `grid-spec-r2-m8`, except `-m5` and `-m7`, ruled and planned
+above), `grid-spec-r3-deferred-minors` (`grid-spec-r3-m2` to `grid-spec-r3-n2`),
+`grid-plan-r1-deferred-minors` (`grid-plan-r1-m1` to `grid-plan-r1-n2`), `grid-plan-r2-deferred-minors` (`grid-plan-r2-m1`
+to `grid-plan-r2-n1`).
 `grid-spec-wording-review-rows-owed` is the coordinator's.
 
 ## Tests that change (GR-22), by step
