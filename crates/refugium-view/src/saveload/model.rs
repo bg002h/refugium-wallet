@@ -1386,7 +1386,12 @@ impl SaveSession {
         let new = matches!(then, Then::New(_));
         let (text, saved) = match close_question_with(create, restore, self) {
             Some(lost) => (
-                if new { new_form_of(lost) } else { open_form_of(lost) }.to_owned(),
+                if new {
+                    new_form_of(lost)
+                } else {
+                    open_form_of(lost)
+                }
+                .to_owned(),
                 false,
             ),
             None if self.is_due_with(create, restore) => {
@@ -1497,8 +1502,7 @@ impl SaveSession {
 
     /// T41 above the list of a file that holds several items (FIX D8), while the list shows.
     pub fn list_intro(&self) -> Option<String> {
-        (self.several && self.list.is_some())
-            .then(|| fill(T41, &[("file name", &self.file_name)]))
+        (self.several && self.list.is_some()).then(|| fill(T41, &[("file name", &self.file_name)]))
     }
 
     /// Whether the open file holds several items and is read only in this window (FIX D8).
@@ -2229,10 +2233,7 @@ pub fn file_line(create: &CreateModel, restore: &RestoreModel, session: &SaveSes
 /// Whether the window holds work (FIX D4, D12): a file is open, Create or Restore has input,
 /// or a minted card is not saved.
 pub fn holds_work(create: &CreateModel, restore: &RestoreModel, session: &SaveSession) -> bool {
-    session.is_open()
-        || create.has_input()
-        || restore.has_input()
-        || create.needs_close_question()
+    session.is_open() || create.has_input() || restore.has_input() || create.needs_close_question()
 }
 
 /// Whether the work the window holds is Restore's (FIX D12): the open item is on Restore, or no

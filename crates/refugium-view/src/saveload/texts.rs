@@ -124,10 +124,11 @@ pub const T37: &str =
 pub const T37_RESTORE: &str =
     "Close this work? Your work in Restore is not saved, and the Refugium is not saved anywhere.";
 
-// ---- one Refugium per file (design/FIX_file_workflow.md §2) -----------------------------------
+// ---- one Refugium per file (the file-workflow FIX, section 2; spec SL-E38) --------------------
 
 /// T38: the Save as dialog's first line; `<file name>` is the open file.
-pub const T38: &str = "Save your work as a new file, with its own password. <file name> closes and stays as it is.";
+pub const T38: &str =
+    "Save your work as a new file, with its own password. <file name> closes and stays as it is.";
 /// T39: the save line when Create's work is a different Refugium from the one the file holds.
 pub const T39: &str = "Not saved: <file name> keeps the Refugium you minted, so this change makes a new Refugium. Save to put it in a new file.";
 /// T39R: T39 for Restore's work.

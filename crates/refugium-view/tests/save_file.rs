@@ -4595,7 +4595,10 @@ fn sl3_one_item_direct() {
     // FIX file workflow D3: Close closes the file, so "Open saved work" shows the Open dialog.
     assert!(matches!(session.press_close(&mut create), Closing::Ended));
     assert!(!session.is_open(), "Close closes the file");
-    assert!(session.press_open(&svc, &create).is_some(), "the Open dialog");
+    assert!(
+        session.press_open(&svc, &create).is_some(),
+        "the Open dialog"
+    );
     assert_eq!(session.list(), None, "no list");
     session.close();
 }
@@ -7245,7 +7248,10 @@ fn sl5_t24_save_keeps_inputs() {
     m.set_name(ann, "Bo");
     assert!(m.minted().is_none(), "a step-2 change clears the card");
     mint_again(&mut m);
-    assert!(!mint_save(&mut session, &m), "the second Mint is not written");
+    assert!(
+        !mint_save(&mut session, &m),
+        "the second Mint is not written"
+    );
     session.close();
     let items = peek(&svc, &path);
     assert_eq!(items, made, "the first keeps its own pair, alone");
@@ -8070,7 +8076,7 @@ fn s2_header_close_question_all_arms() {
     );
 }
 
-// ---- FIX file workflow (design/FIX_file_workflow.md): one Refugium per file -------------------
+// ---- FIX file workflow (the file-workflow FIX in design/): one Refugium per file ----------------
 
 /// H-9 as walked: a file whose one item is a finished setup, opened, header Close, then new
 /// work in Create. The old item stays byte for byte (guard: it passes before and after the FIX).
@@ -8097,7 +8103,10 @@ fn sl3_h9_new_work_after_close_keeps_the_old_item() {
     }
     session.close();
     let after = peek(&svc, &path);
-    assert_eq!(after[0], before[0], "the old item is byte for byte as it was");
+    assert_eq!(
+        after[0], before[0],
+        "the old item is byte for byte as it was"
+    );
 }
 
 /// G5: the header Close closes the file (lock released).
@@ -8248,15 +8257,25 @@ fn sl3_save_as_draft_takes_the_due_change() {
         .press_save_as(&svc, &session, &create, &none)
         .expect("the checks pass");
     assert!(d.finish(job.run(), &mut session));
-    assert_eq!(fs::read(&old).unwrap(), old_bytes, "the old file is as it was");
+    assert_eq!(
+        fs::read(&old).unwrap(),
+        old_bytes,
+        "the old file is as it was"
+    );
     assert!(lock_is_free(&old));
     let items = peek(&svc, &new);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].kind, 1);
     assert_eq!(items[0].records[0].data, edited);
     assert_ne!(items[0].records[0].data, old_items[0].records[0].data);
-    assert_eq!(items[0].records[1], old_items[0].records[1], "the name stays");
-    assert!(!session.is_due_with(&create, &none), "the new file holds it");
+    assert_eq!(
+        items[0].records[1], old_items[0].records[1],
+        "the name stays"
+    );
+    assert!(
+        !session.is_due_with(&create, &none),
+        "the new file holds it"
+    );
     session.close();
 }
 
@@ -8295,7 +8314,9 @@ fn sl3_save_as_while_running_waits() {
     assert!(ok, "{:?}", d.message());
     create.set_sibling_tick(false);
     let none = RestoreModel::new();
-    let job = session.begin_save_with(&create, &none).expect("a save is due");
+    let job = session
+        .begin_save_with(&create, &none)
+        .expect("a save is due");
     let mut d = SaveDialog::new(&svc);
     d.set_path(&text_of(&dir.join("new.dat")));
     d.set_password("pw");
@@ -8477,10 +8498,7 @@ fn sl3_window_title_forms() {
     let svc2 = std_p1b(&dir2);
     let mut m = example();
     let session = minted_in_file(&svc2, &dir2.join("a.dat"), &mut m);
-    assert_eq!(
-        window_title(&m, &none, &session),
-        "a.dat - Refugium Wallet"
-    );
+    assert_eq!(window_title(&m, &none, &session), "a.dat - Refugium Wallet");
     let ann = m.participants()[0];
     m.set_name(ann, "Bo");
     assert_eq!(
@@ -8518,7 +8536,10 @@ fn sl3_file_line_forms() {
     let dir = scratch("fw-fileline");
     let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
     let none = RestoreModel::new();
-    assert_eq!(file_line(&CreateModel::new(), &none, &SaveSession::new()), "");
+    assert_eq!(
+        file_line(&CreateModel::new(), &none, &SaveSession::new()),
+        ""
+    );
     let one = dir.join("one.dat");
     file_of(&svc, &one, vec![c_item(1, 5, &owner_heir(), None)]);
     let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
@@ -8584,10 +8605,15 @@ fn sl3_new_question_forms() {
     assert!(!session.press_new(&create, &none, NewWork::Create));
     assert_eq!(
         session.open_question(),
-        Some("Close one.dat and start a new Refugium? All your work is saved in it: there is no unsaved work.")
+        Some(
+            "Close one.dat and start a new Refugium? All your work is saved in it: there is no unsaved work."
+        )
     );
     assert!(session.open_question_saved());
-    assert_eq!(session.open_question_then(), Some(Then::New(NewWork::Create)));
+    assert_eq!(
+        session.open_question_then(),
+        Some(Then::New(NewWork::Create))
+    );
     session.open_question_back();
     assert_eq!(session.open_question(), None);
     assert_eq!(session.open_question_then(), None);
@@ -8604,7 +8630,10 @@ fn sl3_new_question_forms() {
     assert!(!restore.edit_card(watch_support::CARD));
     assert!(!session.press_new(&CreateModel::new(), &restore, NewWork::Restore));
     assert_eq!(session.open_question(), Some(texts::T43_RESTORE));
-    assert_eq!(session.open_question_then(), Some(Then::New(NewWork::Restore)));
+    assert_eq!(
+        session.open_question_then(),
+        Some(Then::New(NewWork::Restore))
+    );
     session.open_question_back();
     // T44: Create's work and a minted card, no file.
     let (mut node, sc) = connected();
@@ -8636,7 +8665,10 @@ fn sl3_close_and_start() {
         let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
         assert!(ok, "{:?}", d.message());
         assert!(!session.press_new(&create, &restore, what), "{label}");
-        assert_eq!(session.close_and_start(&mut create, &mut restore), Some(what));
+        assert_eq!(
+            session.close_and_start(&mut create, &mut restore),
+            Some(what)
+        );
         assert_eq!(create.to_draft(), fresh_draft(), "{label}: Create is fresh");
         assert!(!restore.has_input(), "{label}: Restore is fresh");
         assert!(!session.is_open(), "{label}: the file closed");

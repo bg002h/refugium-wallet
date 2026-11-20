@@ -1048,7 +1048,9 @@ fn show_new(app: &AppWindow, c: &Shared, what: NewWork) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let restore = ctl.save.restore.clone();
-        with_restore(&restore, |r| ctl.save.session.press_new(&ctl.model, r, what))
+        with_restore(&restore, |r| {
+            ctl.save.session.press_new(&ctl.model, r, what)
+        })
     };
     if go {
         begin_new(app, c, what);
@@ -1097,9 +1099,7 @@ fn close_and_start(app: &AppWindow, c: &Shared) {
 fn return_to_work(app: &AppWindow, c: &Shared) {
     let on_restore = {
         let ctl = c.borrow();
-        with_restore(&ctl.save.restore, |r| {
-            work_on_restore(r, &ctl.save.session)
-        })
+        with_restore(&ctl.save.restore, |r| work_on_restore(r, &ctl.save.session))
     };
     let route = if on_restore {
         Route::Restore
@@ -1374,7 +1374,8 @@ fn ask_after_failed_close(app: &AppWindow, c: &Shared) {
         if text.is_some() {
             ctl.close_asking = true;
             ctl.save.from_header = true;
-            ctl.save.question_message = failure_text(&mut ctl.save.session, &ctl.model, &ctl.save.restore);
+            ctl.save.question_message =
+                failure_text(&mut ctl.save.session, &ctl.model, &ctl.save.restore);
         }
         text
     };

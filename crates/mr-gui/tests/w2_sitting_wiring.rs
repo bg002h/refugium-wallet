@@ -753,7 +753,7 @@ fn w2_wire_section_renders() {
     use common::has_label;
     let r = rig_with_example(Platform::Linux);
     // The route and the step, as a holder opens them.
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Choose the sitting folder…"));
@@ -810,7 +810,7 @@ fn w2_wire_plate_fields() {
     assert_eq!(row.holder_result, "");
     assert!(!row.done);
     // The two fields, each with its Check button, are on the screen at step 4.
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Verify code"));
     assert!(has_label(&r.app, "Holder's check"));
@@ -822,7 +822,7 @@ fn w2_wire_plate_nothing_while_typing() {
     use common::by_label;
     let (r, _d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     by_label(&r.app, "Verify code").set_accessible_value("9A6A");
     by_label(&r.app, "Holder's check").set_accessible_value("Creator checked");
@@ -883,7 +883,7 @@ fn w2_wire_plate_enter_is_check() {
     use common::by_label;
     let (r, d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     let field = by_label(&r.app, "Verify code");
     // Focus the field with a click, type a wrong code, press Enter.
@@ -930,7 +930,7 @@ fn w2_wire_plate_check_button() {
     use i_slint_backend_testing::ElementHandle;
     let (r, d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     let checks = || -> Vec<ElementHandle> {
         ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
@@ -1064,7 +1064,7 @@ fn w2_wire_label_offer() {
     assert!(!b.get_label_confirming());
     assert_eq!(spy.labels.lock().unwrap().len(), 1, "Cancel runs nothing");
     // The offer is on the screen at step 5 and at step 6, with its action.
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(5), "step 5 opens");
     assert!(has_label(&r.app, "Add root 1's label plate"));
     assert!(b.invoke_open_step(6), "step 6 opens");

@@ -399,10 +399,20 @@ fn create_steps_1_and_2(app: &AppWindow) {
     create_fill_1_and_2(app);
 }
 
+/// FIX file workflow D4: when the window holds work, the start screen's "Create a Refugium" and
+/// "Open a Refugium from its plates" ask the New question first; these rows start fresh work,
+/// so they answer "Close without saving".
+fn answer_new(app: &AppWindow) {
+    if let Some(b) = by_role(app, AccessibleRole::Button, "Close without saving") {
+        b.invoke_accessible_default_action();
+    }
+}
+
 /// The Create route, from the start screen.
 fn create_open(app: &AppWindow) {
     to_start(app);
     by_label(app, "Create a Refugium").invoke_accessible_default_action();
+    answer_new(app);
     assert_eq!(route(app), Route::CreateSetup);
 }
 
@@ -461,6 +471,7 @@ fn fill_restore_set(b: &RestoreBridge) {
 fn restore_step5(app: &AppWindow) {
     to_start(app);
     by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    answer_new(app);
     assert_eq!(route(app), Route::Restore);
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
@@ -595,6 +606,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     // Restore.
     to_start(&app);
     by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    answer_new(&app);
     let r = app.global::<RestoreBridge>();
     assert_eq!(r.get_step(), 2, "Synced: step 1 is skipped");
     visit("Restore step 2", &app);
@@ -1564,7 +1576,8 @@ fn stop_1_node_opener_only_while_not_synced() {
     pump_for(Duration::from_millis(20));
     assert!(sc.events().is_empty(), "the opener calls Core");
     to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    // FIX file workflow D12: Create's work is held; it is reached by "Return to your work".
+    by_label(&app, "Return to your work").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
     assert_eq!(b.get_step(), 4, "Create's step");
@@ -5726,17 +5739,17 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     assert!(r.invoke_open_step(5));
     want(&app, "Check", false, "while the run waits");
     to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
-    let c = app.global::<CreateBridge>();
-    assert!(c.invoke_open_step(4));
-    want(&app, "Mint", false, "while a Restore run waits");
+    // FIX file workflow D2: one work per window. Create cannot be filled while the Restore run
+    // waits (starting it closes the Restore work), so "Mint disabled while a Restore run waits"
+    // is no longer a state a holder can reach; the row keeps the Restore half and Create's Mint
+    // after the run ended.
     to_start(&app);
-    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    by_label(&app, "Return to your work").invoke_accessible_default_action();
     assert!(r.invoke_open_step(6));
     press(&app, "Back");
     to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
-    assert!(c.invoke_open_step(4));
+    create_step4(&app);
+    let c = app.global::<CreateBridge>();
     want(&app, "Mint", true, "after the run ended");
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Mint");

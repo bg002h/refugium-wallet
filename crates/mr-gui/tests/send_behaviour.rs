@@ -568,7 +568,7 @@ fn dialog_key(app: &AppWindow, k: slint::platform::Key) {
 /// leave the page under it where it is and the focus ring where it is.
 #[test]
 fn page_keys_stay_in_send_save_dialog() {
-    let (app, _sc, _label) = to_balance((1440.0, 600.0));
+    let (app, _sc, _label) = to_balance((1440.0, 640.0));
     press(&app, "Send");
     pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
     app.global::<SendBridge>().set_save_open(true);

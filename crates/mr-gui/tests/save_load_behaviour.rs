@@ -1138,7 +1138,10 @@ fn slp3_gui_close_holds_file_while_saving() {
     assert_eq!(route(&app), Route::Start);
     assert!(!app.global::<SaveLoadBridge>().get_file_open());
     assert!(!lock_held(&dir, &path), "the lock was kept");
-    assert!(file_draft(&dir, &path).contains("Ann1"), "the save was lost");
+    assert!(
+        file_draft(&dir, &path).contains("Ann1"),
+        "the save was lost"
+    );
 }
 
 #[test]
@@ -1355,7 +1358,6 @@ fn slp3_gui_list_row_lines() {
 
 // ---- P4 rows: the Restore draft (SL-10) ------------------------------------------------
 
-const T8B_TEXT: &str = "Close the work open in this window first (Close, beside Save).";
 const T15_RESTORE_TEXT: &str = "Close Refugium Wallet? Your work in Restore is not saved.";
 const CARD_TEXT: &str = "mr1qrestorecardtext";
 
@@ -1435,7 +1437,11 @@ fn sl4_one_open_item() {
     let (app, dir, path, _knobs) = saved_window("p4_one_item_create", true);
     press(&app, "Back to start");
     press(&app, "Open a Refugium from its plates");
-    assert_eq!(route(&app), Route::Start, "the question holds the start screen");
+    assert_eq!(
+        route(&app),
+        Route::Start,
+        "the question holds the start screen"
+    );
     assert!(
         has_label(&app, &texts::fill(texts::T42, &[("file name", "work.dat")])),
         "no T42"
@@ -1869,14 +1875,20 @@ fn mut_p4_gui_route_change_refreshes_the_save_line() {
     first_save(&app, &dir.join("home").join("work.dat"));
     assert!(has_label(&app, &t2("work.dat")), "no T2 on Restore");
     press(&app, "Back to start");
-    assert!(!has_label(&app, &t2("work.dat")), "T2 left on the start screen");
+    assert!(
+        !has_label(&app, &t2("work.dat")),
+        "T2 left on the start screen"
+    );
     assert!(has_label(
         &app,
         &texts::fill(texts::T48A, &[("file name", "work.dat")])
     ));
     press(&app, "Return to your work");
     assert_eq!(route(&app), Route::Restore);
-    assert!(has_label(&app, &t2("work.dat")), "no T2 on returning to Restore");
+    assert!(
+        has_label(&app, &t2("work.dat")),
+        "no T2 on returning to Restore"
+    );
 }
 
 #[test]
@@ -2976,7 +2988,7 @@ fn s1_t20_header_close_asks_nothing() {
     assert!(!lock_held(&dir, &path), "the lock is held");
 }
 
-// ---- FIX file workflow (design/FIX_file_workflow.md): one Refugium per file ------------------
+// ---- FIX file workflow (the file-workflow FIX in design/): one Refugium per file ---------------
 
 /// Brian's walk H-9: a finished setup in a file, opened in Restore, Back to start, "Create a
 /// Refugium": the New question, then Create is fresh, the file is closed and unchanged.
@@ -2990,7 +3002,11 @@ fn sl3_h9_walk() {
     assert_eq!(route(&app), Route::Start);
     assert!(!lock_held(&dir, &path), "Close closed the file");
     open_saved_work(&app, &path);
-    if !app.global::<SaveLoadBridge>().get_reopen_question().is_empty() {
+    if !app
+        .global::<SaveLoadBridge>()
+        .get_reopen_question()
+        .is_empty()
+    {
         press(&app, "Open in Restore");
     }
     assert_eq!(route(&app), Route::Restore);
@@ -3000,7 +3016,11 @@ fn sl3_h9_walk() {
         has_label(&app, &texts::fill(texts::T42, &[("file name", "work.dat")])),
         "no T42"
     );
-    assert_eq!(route(&app), Route::Start, "the question holds the start screen");
+    assert_eq!(
+        route(&app),
+        Route::Start,
+        "the question holds the start screen"
+    );
     assert_eq!(
         labels_of(&app, &[OQS_CLOSE, OQS_BACK]),
         ["Close and start", "Go back"]
@@ -3011,8 +3031,15 @@ fn sl3_h9_walk() {
     let b = app.global::<SaveLoadBridge>();
     assert_eq!(b.get_window_title().as_str(), "Refugium Wallet");
     assert!(!b.get_file_open(), "the file closed");
-    assert!(!has_label(&app, &t2("work.dat")), "autosave names the old file");
-    assert_eq!(std::fs::read(&path).unwrap(), bytes, "the file is unchanged");
+    assert!(
+        !has_label(&app, &t2("work.dat")),
+        "autosave names the old file"
+    );
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        bytes,
+        "the file is unchanged"
+    );
 }
 
 /// D12: with work held, the start screen's first button returns to it.
@@ -3034,10 +3061,17 @@ fn sl3_return_to_your_work() {
         .filter(|n| n.role == AccessibleRole::Button)
         .map(|n| n.label)
         .collect();
-    assert_eq!(buttons.first().map(String::as_str), Some("Return to your work"));
+    assert_eq!(
+        buttons.first().map(String::as_str),
+        Some("Return to your work")
+    );
     press(&app, "Return to your work");
     assert_eq!(route(&app), Route::CreateSetup);
-    assert_eq!(app.global::<CreateBridge>().get_step(), 2, "the work is there");
+    assert_eq!(
+        app.global::<CreateBridge>().get_step(),
+        2,
+        "the work is there"
+    );
 }
 
 /// D3: the header Close closes the file: the lock is free and Open shows its dialog.
@@ -3142,7 +3176,11 @@ fn sl3_several_read_only() {
     );
     mock_elapsed_time(Duration::from_millis(2500));
     settle(&app);
-    assert_eq!(std::fs::read(&path).unwrap(), before, "the file was written");
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the file was written"
+    );
     assert_eq!(
         app.global::<SaveLoadBridge>().get_window_title().as_str(),
         "Not saved - Refugium Wallet"

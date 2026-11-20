@@ -1111,6 +1111,11 @@ fn scp_unbuilt_target_page() {
 #[test]
 fn scpp_finding_your_way_page() {
     let app = dashboard_at(1440.0);
+    // FIX file workflow D11: the header's file line ("Your work in Restore is not saved.", the
+    // fixture's Restore work has no file) takes a line of the page's height, so the window is
+    // taller for the page's last button to stay in view.
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1300.0));
     press(&app, "How Refugium works");
     press(&app, "Finding your way");
     assert_eq!(route(&app), Route::FindingYourWay);

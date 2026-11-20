@@ -750,9 +750,9 @@ fn edit_inputs(
 ) -> Option<()> {
     let target = body.items.iter_mut().find(|i| i.id == item)?;
     target.saved_at = svc.clock.now_secs();
-    target
-        .records
-        .retain(|r| r.kind != super::format::KIND_PLATE && r.kind != super::format::KIND_SEAT_CHECK);
+    target.records.retain(|r| {
+        r.kind != super::format::KIND_PLATE && r.kind != super::format::KIND_SEAT_CHECK
+    });
     target.records.extend(records.iter().cloned());
     Some(())
 }
