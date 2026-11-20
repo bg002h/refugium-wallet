@@ -8370,3 +8370,11 @@ line reads "pending" until the owning thread files the primary entry.
   - `grid-plan-r1-m7` (design/agent-reports/review-grid-plan-r1.md:153): PLAN:382 `grp_regtest_cell_both_dates` "the heir spend is accepted at the first moment": say "accepted at creation through the past date's part (BIP 113 median time past), rejected through the height part until tip H".
   - `grid-plan-r1-n1` (design/agent-reports/review-grid-plan-r1.md:154): PLAN:102-104 the generic RED command omits the `nix develop .# -c` wrapper that :16 mandates for every cargo call; print it once in the form.
   - `grid-plan-r1-n2` (design/agent-reports/review-grid-plan-r1.md:155): PLAN:45 "steps 1.2, 1.3 go after the pin lands" means after screens P1's GREEN (`wait_text` routed through mr), not the rev bump alone; say "after screens P1 GREEN".
+
+## debuginfo-profile-comment
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: coordinator `agent-reports/whole-diff-debuginfo.md` (whole-diff debuginfo mr#206 + rw#142, Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: M mr/rw Cargo.toml [profile.dev/test] comment should state why `debug = "line-tables-only"` is set, and for rw that ci.yml overrides it to 0 (review whole-diff-debuginfo M2).
