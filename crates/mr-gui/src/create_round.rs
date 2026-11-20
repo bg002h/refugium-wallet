@@ -1953,6 +1953,12 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
         b.set_bar_mint_secondary(bar.mint_secondary.is_some());
         b.set_bar_mint_enabled(bar.mint_secondary.as_ref().is_some_and(|x| x.enabled));
+        b.set_bar_mint_label(
+            bar.mint_secondary
+                .as_ref()
+                .map_or("Mint", |x| x.label.as_str())
+                .into(),
+        );
         b.set_bar_reason(bar.reason.unwrap_or_default().into());
         b.set_advanced(m.level() == Level::Advanced);
         let inputs = m.inputs_gate(node);

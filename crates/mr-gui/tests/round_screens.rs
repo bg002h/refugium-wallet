@@ -7249,7 +7249,7 @@ fn create_action_bar_on_screen() {
     // Save (D24-E28, R-7).
     let app = minted_example();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels != ["Back to Seeds and keys", "Mint", "Continue to Plate plan"] {
+    if labels != ["Back to Seeds and keys", "Minted", "Continue to Plate plan"] {
         failures.push(format!("step 4 Minted: the bar's buttons {labels:?}"));
     }
     assert!(app.global::<CreateBridge>().invoke_open_step(5));
@@ -7297,7 +7297,7 @@ fn create_action_bar_keyboard() {
         pump_once();
         order.push(focused(&app).map(|n| n.label).unwrap_or_default());
     }
-    assert_eq!(order, ["Mint", "Continue to Plate plan"]);
+    assert_eq!(order, ["Minted", "Continue to Plate plan"]);
     for _ in 0..2 {
         common::press(app.window(), slint::platform::Key::Backtab);
         pump_once();

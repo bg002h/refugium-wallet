@@ -4719,7 +4719,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
         ("Continue to Backup kits", Some(6))
     );
     assert!(p.enabled);
-    assert_eq!(bar.mint_secondary.unwrap().label, "Mint");
+    assert_eq!(bar.mint_secondary.unwrap().label, "Minted");
     // Step 6: Save is the primary; Back goes to step 5.
     assert!(m.open_step(6));
     assert_eq!(m.current_step(), 6);

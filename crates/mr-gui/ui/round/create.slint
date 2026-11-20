@@ -577,6 +577,7 @@ export global CreateBridge {
     in property <bool> bar-primary-enabled;
     in property <bool> bar-mint-secondary;
     in property <bool> bar-mint-enabled;
+    in property <string> bar-mint-label: "Mint";
     in property <string> bar-reason;
     // Steps 1 to 3's inputs: disabled while a Mint runs, with its line
     // (D23-3 STOP 8).
@@ -3008,7 +3009,7 @@ component ActionBar inherits Rectangle {
             right := HorizontalLayout {
                 spacing: 16px;
                 if CreateBridge.bar-mint-secondary: WizButton {
-                    label: "Mint";
+                    label: CreateBridge.bar-mint-label;
                     enabled: CreateBridge.bar-mint-enabled;
                     reason: CreateBridge.bar-reason;
                     clicked => { CreateBridge.mint(); }

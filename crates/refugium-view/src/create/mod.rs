@@ -352,6 +352,11 @@ pub enum RailStatus {
     Attention,
 }
 
+/// H-14: the label of Mint's button once a card is Minted and nothing since needs a new Mint.
+pub const MINTED_BUTTON: &str = "Minted";
+/// H-14: why that button is off (its accessible description and the bar's reason).
+pub const MINTED_BUTTON_WHY: &str = "Minted. Change the setup to mint again.";
+
 /// One button of the action bar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BarButton {
@@ -3601,7 +3606,18 @@ impl CreateModel {
             4 => {
                 let gate = self.mint_gate(node);
                 if self.minted.is_some() {
-                    (Some(nx(5)), Some(mint(&gate)), gate.reason)
+                    if self.mint_stands() {
+                        // H-14: the card stands until something needs a new Mint.
+                        let minted = BarButton {
+                            label: MINTED_BUTTON.to_owned(),
+                            opens: None,
+                            enabled: false,
+                        };
+                        let why = gate.reason.or_else(|| Some(MINTED_BUTTON_WHY.to_owned()));
+                        (Some(nx(5)), Some(minted), why)
+                    } else {
+                        (Some(nx(5)), Some(mint(&gate)), gate.reason)
+                    }
                 } else {
                     (Some(mint(&gate)), None, gate.reason)
                 }
@@ -4491,6 +4507,22 @@ impl CreateModel {
         self.job_text.as_deref()
     }
 
+    /// A consent the kept card was minted under is unticked now: that is no change that
+    /// clears the card, but it needs a new Mint (STOP 2 [D24-E3]).
+    fn consent_unticked_since_mint(&self) -> bool {
+        self.minted.as_ref().is_some_and(|m| {
+            Consent::EVERY
+                .into_iter()
+                .any(|c| m.consents[c.index()] && !self.consents[c.index()])
+        })
+    }
+
+    /// H-14: a card is Minted and nothing since needs a new Mint: no change cleared it
+    /// (`clear_card`), no consent it was minted under is unticked, no re-Mint was refused.
+    fn mint_stands(&self) -> bool {
+        self.minted.is_some() && self.refused.is_none() && !self.consent_unticked_since_mint()
+    }
+
     // ---- saving and closing ---------------------------------------------------------
 
     /// Whether "Save as text file…" may be pressed (STOP 2, Brian
@@ -4501,11 +4533,7 @@ impl CreateModel {
     /// [D24-E12]); otherwise enabled (with no card there is nothing to save, and
     /// [`Self::save`] says so).
     pub fn save_gate(&self) -> Gate {
-        let waits = self.minted.as_ref().is_some_and(|m| {
-            Consent::EVERY
-                .into_iter()
-                .any(|c| m.consents[c.index()] && !self.consents[c.index()])
-        });
+        let waits = self.consent_unticked_since_mint();
         if waits && self.level == Level::Guided {
             Gate::off(SAVE_WAITS_CONSENT_GUIDED)
         } else if waits {
