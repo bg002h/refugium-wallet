@@ -142,3 +142,27 @@ Counts: 0 Critical, 0 Important, 1 question, A1 of 18 steps done.
   balance_behaviour 1/1 and screens_plan_behaviour 18/18, clippy workspace clean at B2, refugium-view clean at B3b.
   Full suite and CI jobs: not run (phase B gate owed).
 Counts: 0 Critical, 0 Important, 0 questions, phases 0, A, B1, B2, B3a, B3b(model) done; B3b gui, C, D, E, G not started.
+
+## Resume at
+Resume 9 (Claude Sonnet 5.5, claude-sonnet-5-5): D1 GREEN; stopped on context before D2. HEAD is the commit after 7848579 (this report).
+- Full mr-gui suite before D1 (safe env, fake x-terminal-emulator; d0-gui-full.log): 508 run, 507 passed, 1 failed:
+  round_no_call_on_mock_time (pin 59, 57 run). Fixed in its own commit aec540a (message differs from the coordinator's
+  wording; history not rewritten). No terminal of mine opened; the pgrep hits were Brian's sitting terminal and other shells.
+- D1: RED e54beb3 (scp_texts_q18, scpp_send_from_card, send_from_none fail; d1-red.log), GREEN model (refugium-view 91/91,
+  d1-green-view.log); gui RED 7632619 (scpp_send_texts_on_screen: T-SD-02 not on screen; d1-red-gui.log), GREEN 7848579
+  (gui batch d1-green-gui.log 120/121 with the one failure round_screens_selectable_blocks, fixed by adding the lead block
+  to its inventory; then round_screens + screens_plan_behaviour 100/100, d1-green-gui2.log). No planted mutant run for D1.
+- Decisions: model API `SendModel::open_wallet(k, e)`, `open_without_wallet()`, `SendView.from_card: Option<FromCard>`;
+  the dashboard's own Send button (no wallet) still shows the old From list (it goes when the dashboard Send does; not
+  in the plan's D1 text); hidden-variant "counted coins" = confirmed + unconfirmed; a wallet with no confirmed coin still
+  shows its card (0.00000000) with Build off; the card's label shows unfolded when no plain line, else under Show details.
+- Slips: one `sed -i` (wallet_name pub(crate)) and two heredoc appends (this report, no content effect); `cargo fmt --all`
+  was run after the GREEN gui commit's tests, files reformatted and left uncommitted? (check `git status`).
+- NOT DONE: D2, D3, E1-E3, G1, phase D gate, mr-gui-screens install (none made this resume).
+- D2 notes for the next builder: BuildCall must carry all kept descriptors and (k, e) from the From label; epoch calls (d at
+  min_lead 180, o at 0, via epoch_calls' inner closure, to be factored per refuge) go after validate/getaddressinfo, before
+  the change step; Recording and Constructed in balance_support answer Refused by default for first_receivable_epoch, so
+  every existing Build test needs them to answer Epoch(0) (SP-19); the everything choice skips the change step.
+- FOLLOWUPS lines I would add (not added): "screens-plan-d1-dashboard-send: the dashboard's Send button still opens the
+  From list (no wallet); remove with the dashboard Send button."
+Counts: 0 Critical, 0 Important, 0 questions, D1 of D1-G done.
