@@ -32,3 +32,14 @@ Counts: 0 Critical, 0 Important, 1 question (saved Restore item shapes), A1 part
 
 - Resume 2 (Claude Sonnet 5.5, claude-sonnet-5-5): fold 4dff314; RED 107d2b7; GREEN 71e03e5; A1 done (see Resume at).
 Counts: 0 Critical, 0 Important, 0 questions, A1 of 18 steps done.
+
+- Resume 3 (Claude Sonnet 5.5, claude-sonnet-5-5): STOP at A2, nothing built, HEAD unchanged at 69ba69f.
+  QUESTION 1 (wording): the Node screen's "Continue to <place>" label when Node was opened from the rail. The built
+  labels (refugium-view texts.rs CONTINUE_*) cover Start, Create, Restore, Dashboard, Receive, Send only. SP-3 says
+  Node's Continue "returns to the screen the rail left", so Plates, Signers and Settings (A2) and the wallet screen
+  (A4's continue_place_labels) need labels; no SPEC/PLAN text gives them. Proposed by pattern: "Continue to Plates",
+  "Continue to Signers", "Continue to Settings", and for a wallet screen one of "Continue to the wallet" or
+  "Continue to <R> <E>". Needs a ruling (and a SPEC_screens_plan row/T-id).
+  QUESTION 2 (visual): the rail's icon glyphs. Spec gives captions only (T-SH-01); the old Sidebar has paths for grid,
+  plates and signers; Node and Settings have none. Proposed: reuse those three, draw a node and a gear glyph.
+Counts: 0 Critical, 0 Important, 2 questions, A1 of 18 steps done.
