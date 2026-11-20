@@ -13,6 +13,10 @@ pub const FROM_LABEL: &str = "From";
 pub const PAY_TO_LABEL: &str = "Pay to";
 /// Amount.
 pub const AMOUNT_LABEL: &str = "Amount";
+/// T-SD-02: the lead.
+pub const LEAD_TEXT: &str = "";
+/// T-SD-04: under the From card.
+pub const FROM_NOTE: &str = "";
 /// Fee rate.
 pub const FEE_LABEL: &str = "Fee rate";
 /// Amount's other choice.

@@ -359,7 +359,7 @@ fn send_from_none() {
     assert_eq!(v.from_none, Some(NO_FUNDS));
     assert_eq!(
         refugium_view::send::texts::EVERYTHING_LABEL,
-        "Send everything from this epoch"
+        "Send everything from this wallet"
     );
     assert!(!s.build_gate(&b, &m, &node).enabled);
 }

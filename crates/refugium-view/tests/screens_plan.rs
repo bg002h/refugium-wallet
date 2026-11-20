@@ -2128,3 +2128,75 @@ fn scpp_r14_receive_buttons() {
         );
     }
 }
+
+// ---- Phase D: Send in the new shell --------------------------------------------------------
+
+#[allow(dead_code)]
+mod send_support;
+
+/// SP-10 / T-SD: the texts the Send screen carries (erratum E7).
+#[test]
+fn scp_texts_q18() {
+    use refugium_view::send::{
+        COINS_GONE_TEXT, EVERYTHING_LABEL, FROM_NOTE, LEAD_TEXT, SAME_COINS_TEXT,
+    };
+    assert_eq!(
+        SAME_COINS_TEXT,
+        "A PSBT you build before this one confirms spends the same coins: only one of them can confirm."
+    );
+    assert_eq!(
+        COINS_GONE_TEXT,
+        "Balance's latest read no longer shows every coin this PSBT spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, is refused by Bitcoin Core; build a new one."
+    );
+    assert!(!SAME_COINS_TEXT.contains("may") && !COINS_GONE_TEXT.contains("may"));
+    assert_eq!(EVERYTHING_LABEL, "Send everything from this wallet");
+    assert_eq!(
+        LEAD_TEXT,
+        "Refugium builds the transaction and saves it as an unsigned PSBT file. Sign it on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version."
+    );
+    assert_eq!(
+        FROM_NOTE,
+        "Send spends only from this wallet. To send from another one, open it from the dashboard."
+    );
+}
+
+/// SP-10: From is a fixed card (T-SD-03, the plain line, "Show details" holding the label,
+/// T-SD-04); a hidden variant member holding counted coins adds one T-SD-05 line, one with none
+/// adds none.
+#[test]
+fn scpp_send_from_card() {
+    // Member (0, 0) holds 0.0015 (receive) and 0.0005 (change chain); variant member (0, 1) holds
+    // 0.003: the stays line names it.
+    let (mut s, b, m, node, _sc) = send_support::amounts_send();
+    s.open_wallet(&b, &m, &node, 0, 0);
+    let v = send_support::view(&s, &b, &m, &node);
+    let card = v.from_card.expect("the From card");
+    let refuge = "Owner and heir or emergency key";
+    assert_eq!(
+        card.line,
+        format!("{refuge}, Origin, Main wallet: 0.00200000 sBTC")
+    );
+    assert_eq!(card.note, refugium_view::send::FROM_NOTE);
+    assert_eq!(card.label, balance_support::label(0));
+    assert!(card.plain.is_some(), "the plain line");
+    assert_eq!(
+        card.stays,
+        ["Variant 1's 0.00300000 sBTC in this epoch stays where it is."]
+    );
+    assert_eq!(v.chosen, Some(0), "the wallet's member is From");
+
+    // No coins on the variant: no stays line.
+    let (mut s, b, m, node, _sc) = send_support::watching_set(
+        descriptors(),
+        &[send_support::out(1, 0, "0.00150000", 3, &[&d(0)])],
+    );
+    s.open_wallet(&b, &m, &node, 0, 0);
+    let card = send_support::view(&s, &b, &m, &node)
+        .from_card
+        .expect("the From card");
+    assert_eq!(
+        card.line,
+        format!("{refuge}, Origin, Main wallet: 0.00150000 sBTC")
+    );
+    assert!(card.stays.is_empty(), "{:?}", card.stays);
+}

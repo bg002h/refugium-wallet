@@ -39,10 +39,10 @@ pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
 pub const CHANGE_MARK: &str = "Change, back to this Refugium";
 pub const FEE_WARNING: &str = "The fee is more than a tenth of the amount.";
 pub const SAME_COINS: &str =
-    "Building another PSBT may spend the same coins; only one of them can confirm.";
+    "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
 /// The coins-gone line (architect xr-send-stale-review-s1).
 pub const COINS_GONE: &str = "Balance's latest read no longer shows every coin this PSBT spends as \
-confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one.";
+confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, is refused by Bitcoin Core; build a new one.";
 
 pub fn amount_refused(sum: &str) -> String {
     format!(

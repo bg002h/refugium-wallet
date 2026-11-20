@@ -71,6 +71,21 @@ impl FromItem {
     }
 }
 
+/// SP-10's fixed From card (D1): the wallet Send was opened from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FromCard {
+    /// T-SD-03: "<W>, Main wallet: <CONFIRMED>".
+    pub line: String,
+    /// The member's label in plain words; `None`: the label shows unfolded.
+    pub plain: Option<String>,
+    /// The member's label, verbatim.
+    pub label: String,
+    /// T-SD-04.
+    pub note: &'static str,
+    /// T-SD-05: one line per hidden variant member holding counted coins.
+    pub stays: Vec<String>,
+}
+
 /// A text field as Send shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FieldView {
@@ -121,6 +136,8 @@ pub struct SendView {
     pub from_none: Option<&'static str>,
     /// The chosen member's place in [`Self::from`].
     pub chosen: Option<usize>,
+    /// SP-10's fixed From card, while Send was opened from a wallet ([`SendModel::open_wallet`]).
+    pub from_card: Option<FromCard>,
     /// Pay to.
     pub pay_to: FieldView,
     /// Amount.
@@ -433,6 +450,7 @@ impl SendModel {
             elapsed: Vec::new(),
             from_none: (enabled && from.is_empty()).then_some(FROM_NONE_TEXT),
             chosen: chosen.map(|(i, _)| i),
+            from_card: None,
             from: from.clone(),
             pay_to: FieldView {
                 text: self.pay_to.text().to_owned(),
@@ -516,6 +534,18 @@ impl SendModel {
         if !self.building {
             self.changed();
         }
+    }
+
+    /// Send opened from wallet (k, e) (SP-10): From is that wallet's member (e, 0) of shape k.
+    pub fn open_wallet(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        e: u64,
+    ) {
+        let _ = (balance, restore, node, k, e);
     }
 
     /// Choose From's member at `i` (its place in [`SendView::from`]).
