@@ -1229,3 +1229,60 @@ fn scp_create_finish_bmo_step6() {
     assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
     assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
 }
+
+/// SP-4 item 3 on Build my own: Export again to another folder, after the Mint, writes a new plan
+/// and empties the sitting seats' key fields WITHOUT clearing the Minted card
+/// (`export_inner`: `refresh_handback` and the new plan's `KeyField::default()`). The finish's
+/// plates are still `record_plates` of the keys of the Mint that gave the card, not of the fields.
+#[test]
+fn scp_create_finish_bmo_keys_survive_export() {
+    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
+    use refugium_node::core::Method;
+    let spy = Arc::new(Spy::default());
+    let (r, _d) = minted(spy.clone());
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    let seats_filled = |b: &CreateBridge| b.get_seats().iter().any(|s| !s.key.is_empty());
+    assert!(
+        seats_filled(&b),
+        "the sitting seats' key fields are filled at the Mint"
+    );
+    assert!(b.invoke_open_step(3), "step 3 opens again");
+    assert!(b.get_show_sitting(), "the sitting section shows on step 3");
+    assert!(b.get_inputs_enabled(), "its buttons are enabled");
+    assert!(b.get_minted(), "moving between steps keeps the card");
+    let other = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(other.0.clone()));
+    b.invoke_choose_sitting_folder();
+    b.invoke_export_plan();
+    assert!(b.get_minted(), "the card stays shown after the new export");
+    assert!(!seats_filled(&b), "the new export emptied the key fields");
+    assert!(b.invoke_open_step(6), "step 6 opens");
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(true));
+    let card = card_of(&r);
+    let descs = descriptors_of(card.clone(), &spy);
+    let set_id = b.get_set_id().to_string();
+    let rn = format!("watch-{}", &set_id[..8]);
+    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
+        "descriptors": true, "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
+    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
+    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
+    r.sc.reply(Method::GetWalletInfo, usable.clone());
+    r.sc.reply(Method::GetWalletInfo, usable);
+    r.sc.reply(
+        Method::ListDescriptors,
+        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
+    );
+    finish.invoke_accessible_default_action();
+    let until = Instant::now() + Duration::from_secs(60);
+    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        assert!(Instant::now() < until, "the dashboard did not open");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let rb = r.app.global::<RestoreBridge>();
+    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
+}

@@ -187,7 +187,12 @@ enum Print {
     WrongSeat0,
     /// Every line with a `--seat-check` value is dropped.
     NoChecks,
+    /// One more printed line: a seat check whose set id is another card's.
+    Foreign,
 }
+
+/// The set id of the extra printed seat check (not the card's).
+const FOREIGN_ID: &str = "deadbeef";
 
 /// A `CreateApi` that keeps each Mint's keys and printed lines, calls the real `api::create`,
 /// and can give the card a wrong digest (so Restore's verify refuses it) or change what mr
@@ -198,6 +203,8 @@ struct KeySpy {
     stdout: Mutex<Vec<String>>,
     wrong_digest: bool,
     print: Print,
+    /// A Mint after the first is refused by mr.
+    refuse_second: bool,
 }
 
 impl KeySpy {
@@ -222,7 +229,10 @@ impl KeySpy {
             let mut rest = l.as_str();
             while let Some((_, after)) = rest.split_once("`--seat-check ") {
                 let v = after.split('`').next().unwrap_or(after);
-                if mr_codec::seatcheck::parse(v).is_ok() && !out.iter().any(|o| o == v) {
+                if mr_codec::seatcheck::parse(v).is_ok()
+                    && !v.starts_with(FOREIGN_ID)
+                    && !out.iter().any(|o| o == v)
+                {
                     out.push(v.to_owned());
                 }
                 rest = &after[v.len()..];
@@ -243,9 +253,23 @@ impl CreateApi for KeySpy {
         if minting {
             self.keys.lock().unwrap().push(req.keys.keys.clone());
         }
+        if self.refuse_second && self.keys.lock().unwrap().len() >= 2 {
+            return Outcome {
+                report: mr_codec::api::Report::default(),
+                result: Err(mr_codec::api::Failure {
+                    code: 1,
+                    message: "a later Mint mr refuses".to_owned(),
+                    keep: None,
+                }),
+            };
+        }
         let mut o = RealApi.create(req, network, io);
         match self.print {
             Print::Real => {}
+            Print::Foreign => o
+                .report
+                .out
+                .push(format!("`--seat-check {FOREIGN_ID}:@0={WRONG_CHECK}`")),
             Print::NoChecks => {
                 for l in &mut o.report.out {
                     *l = l
@@ -767,12 +791,18 @@ fn scp_create_finish_not_tied_stays() {
 }
 
 /// D1b Q2: the finish's plates are `record_plates` of the keys of the Mint that gave the card.
-/// A key edited after the Mint clears the card (`CreateModel::changed` calls `clear_card`), so
-/// no card is shown with other keys and the button is gone.
+/// A later Mint that mr refuses leaves the card and the Mint's keys as they were. A key edited
+/// after the Mint clears the card (`CreateModel::changed` calls `clear_card`), so no card is
+/// shown with other keys and the button is gone. Build my own's re-export after the Mint does
+/// change the key fields while the card shows (it empties them): that path is the row
+/// `scp_create_finish_bmo_keys_survive_export`.
 #[test]
 fn scp_create_finish_keys_pinned_at_mint() {
     let sc = script();
-    let spy = Arc::new(KeySpy::default());
+    let spy = Arc::new(KeySpy {
+        refuse_second: true,
+        ..Default::default()
+    });
     let (app, installed) = app_with_api(&sc, None, spy.clone());
     shell::start_up_connect(&app);
     settle(&app);
@@ -794,8 +824,27 @@ fn scp_create_finish_keys_pinned_at_mint() {
         plates_of(&card, &first),
         "the first Mint's keys"
     );
-    // A later edit of a key: the card goes, so the finish has no card to give.
+    // A later Mint that mr refuses: the card and the finish's keys stay the first Mint's.
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
     let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "the refused Mint keeps the card");
+    assert_eq!(card_lines(&app), card, "the card is the first Mint's");
+    let src = installed
+        .create
+        .with_model(&app, |m| m.finish_source())
+        .expect("the finish has a source");
+    assert_eq!(
+        src.keys,
+        spy.keys.lock().unwrap()[0],
+        "the finish's keys are still the first Mint's"
+    );
+    // A later edit of a key: the card goes, so the finish has no card to give.
     b.invoke_edit_key(0, REC1.replace("@1=", "@0=").into());
     assert!(!b.get_minted(), "the key edit clears the card");
 }
@@ -840,5 +889,42 @@ fn scp_create_finish_not_tied_offers_no_watch() {
     assert!(
         !calls[before..].contains(&Method::ListWallets),
         "a run on 'Checked, not every seat tied': {calls:?}"
+    );
+}
+
+/// SP-4 item 3: a seat check the Mint printed for another card's set id is not given to Restore
+/// ("whose set id is the card's"): the finish still reaches Watching.
+#[test]
+fn scp_create_finish_drops_foreign_seat_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::Foreign,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    assert!(
+        spy.last_stdout()
+            .iter()
+            .any(|l| l.contains(&format!("--seat-check {FOREIGN_ID}:"))),
+        "the fake printed a foreign seat check"
+    );
+    let card = card_lines(&app);
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.seat_checks.seat_check.len(),
+        2,
+        "the card's own, one per seat"
     );
 }
