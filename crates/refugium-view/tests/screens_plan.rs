@@ -98,3 +98,48 @@ fn scpp_r14_balance_button() {
     assert_eq!(JobKind::BalanceRead.button(), Some("Recheck balance"));
     assert_eq!(JobKind::ReceiveRead.button(), Some("Recheck balance"));
 }
+
+// ---- P1: the pin, the wait text -------------------------------------------------------
+
+/// SP-23: `wait_text` is mr's library form, an own block-to-time conversion is not.
+#[test]
+fn scpp_wait_text_is_library_form() {
+    use refugium_view::dashboard::format::wait_text;
+    for (blocks, want) in [
+        (1, "1 block (9 to 11 minutes)"),
+        (7, "7 blocks (1 to 2 hours)"),
+        (160, "160 blocks (1 to 2 days)"),
+        (52_560, "52,560 blocks (328 to 402 days)"),
+        (65_535, "65,535 blocks (409 to 501 days)"),
+    ] {
+        assert_eq!(wait_text(blocks), want, "{blocks} blocks");
+    }
+}
+
+/// SP-2 (P1 (a)): seconds locks keep the built seconds text, a time-axis wait keeps
+/// "N days", a block lock reads `wait_text(n)` plus " after each deposit".
+#[test]
+fn scpp_wait_text_seconds_keep_days() {
+    use refugium_view::balance::plain::plain_conditions;
+    use refugium_view::dashboard::format::wait_text;
+    let l = |paths: &str| {
+        format!(
+            "member (1, 0) [card 0011aabb]: chain 2, change chain 3; {paths}; shape 1 (id 01020304)"
+        )
+    };
+    let p = |paths: &str| plain_conditions(&l(paths), true);
+    assert_eq!(
+        p("@0 each UTXO's confirmation + 172,800 seconds").as_deref(),
+        Some("Owner: about 2 days after each deposit"),
+        "seconds keep days_text"
+    );
+    assert_eq!(
+        p("@0 each UTXO's confirmation + 4,320 blocks").as_deref(),
+        Some(format!("Owner: {} after each deposit", wait_text(4_320)).as_str()),
+        "a block lock reads wait_text"
+    );
+    assert!(
+        p("@0 each UTXO's confirmation + 4,320 blocks").unwrap().contains("4,320 blocks ("),
+        "the library form names the blocks"
+    );
+}
