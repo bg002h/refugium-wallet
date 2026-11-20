@@ -64,16 +64,15 @@ impl RestoreModel {
             tier,
             data: t.text().as_bytes().to_vec(),
         };
+        // Create's finish holds its own inputs in these fields: the draft is the holder's (SP-4
+        // item 3: they are never written).
+        let (card, digest, plates, seat_checks) = self.holder_inputs();
         let mut records = vec![
-            text(KIND_CARD_TEXT, 2, &self.card),
-            text(KIND_CARD_DIGEST, 2, &self.digest),
+            text(KIND_CARD_TEXT, 2, card),
+            text(KIND_CARD_DIGEST, 2, digest),
         ];
-        records.extend(self.plates.iter().map(|e| text(KIND_PLATE, 1, &e.text)));
-        records.extend(
-            self.seat_checks
-                .iter()
-                .map(|e| text(KIND_SEAT_CHECK, 1, &e.text)),
-        );
+        records.extend(plates.iter().map(|e| text(KIND_PLATE, 1, &e.text)));
+        records.extend(seat_checks.iter().map(|e| text(KIND_SEAT_CHECK, 1, &e.text)));
         records.push(Record {
             kind: KIND_STEP,
             tier: 1,
@@ -87,6 +86,9 @@ impl RestoreModel {
         &mut self,
         (card, digest, plates, seat_checks): (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>),
     ) {
+        // A new input replaces what Create's finish held (SP-4 item 3).
+        self.parked = None;
+        self.finish_note = None;
         self.card = card;
         self.kit_notes = None;
         self.roles_known = false;
@@ -153,15 +155,28 @@ impl RestoreModel {
     /// Whether Restore has input (SL-10): any card, digest, plate or seat-check
     /// text.
     pub fn has_input(&self) -> bool {
-        !self.card.text().is_empty()
-            || !self.digest.text().is_empty()
-            || self.plates.iter().any(|e| !e.text.text().is_empty())
-            || self.seat_checks.iter().any(|e| !e.text.text().is_empty())
+        let (card, digest, plates, seat_checks) = self.holder_inputs();
+        !card.text().is_empty()
+            || !digest.text().is_empty()
+            || plates.iter().any(|e| !e.text.text().is_empty())
+            || seat_checks.iter().any(|e| !e.text.text().is_empty())
+    }
+
+    /// The holder's own inputs: the fields, or what waits while Create's finish holds them.
+    fn holder_inputs(&self) -> (&GuardedText, &GuardedText, &[Entry], &[Entry]) {
+        match &self.parked {
+            Some(p) => (&p.card, &p.digest, &p.plates, &p.seat_checks),
+            None => (&self.card, &self.digest, &self.plates, &self.seat_checks),
+        }
     }
 
     /// Check's set id, when step 6 shows Watching at clock value `now` (SL-10's
     /// finishing).
     pub fn watching_set_id(&self, node: &Node, now: Duration) -> Option<String> {
+        // Create's finish writes no finished setup of Restore's (SP-4 item 3).
+        if self.parked.is_some() {
+            return None;
+        }
         if self.step6(node, now).state != Step6State::Watching {
             return None;
         }

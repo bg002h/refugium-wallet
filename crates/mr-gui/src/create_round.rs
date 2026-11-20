@@ -451,6 +451,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_refugium(move || {
+        if let Some(app) = w.upgrade() {
+            open_refugium(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_consent(move |label| {
         let Some(app) = w.upgrade() else { return };
         // The tick passes its label: mr's flag, or for `hot_cold_seed` the
@@ -772,17 +778,42 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
 
 /// A Mint job's result arrived.
 fn mint_ended(app: &AppWindow, c: &Shared) {
-    let node = {
+    let (node, restore, landed) = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let model = &mut ctl.model;
+        let mut landed = false;
         while let Ok(done) = ctl.mint_rx.try_recv() {
             ctl.node.with(|n, _| model.finish_mint(n, done));
+            landed = true;
         }
-        ctl.node.clone()
+        (ctl.node.clone(), ctl.save.restore_handle(), landed)
     };
     node.changed();
     refresh(app, c);
+    // A new Mint replaces what Create's finish gave Restore (SP-4 item 3).
+    if let (true, Some(r)) = (landed, restore) {
+        r.release_finish(app);
+    }
+}
+
+/// Create's finish (SP-4 item 3, text (1')): Restore gets the Minted card, its digest, the
+/// plates `api::record_plates` makes of the Mint's keys and the Mint's seat checks, then checks
+/// and, only when step 5 is Checked, watches.
+fn open_refugium(app: &AppWindow, c: &Shared) {
+    let (source, restore, enabled) = {
+        let ctl = c.borrow();
+        (
+            ctl.model.finish_source(),
+            ctl.save.restore_handle(),
+            ctl.node.with_ref(|n| ctl.model.finish_gate(n).enabled),
+        )
+    };
+    let (true, Some(source), Some(restore)) = (enabled, source, restore) else {
+        diag!("Open your Refugium: not enabled");
+        return;
+    };
+    restore.finish(app, refugium_view::create::finish::held_inputs(&source));
 }
 
 fn save(app: &AppWindow, c: &Shared, replace: bool) {
@@ -2120,6 +2151,9 @@ fn draw(app: &AppWindow, c: &Shared) {
         let gate = m.mint_gate(node);
         b.set_mint_enabled(gate.enabled);
         b.set_mint_reason(gate.reason.unwrap_or_default().into());
+        let finish = m.finish_gate(node);
+        b.set_finish_enabled(finish.enabled);
+        b.set_finish_reason(finish.reason.unwrap_or_default().into());
         b.set_job_text(m.job_text().unwrap_or_default().into());
         let consents: Vec<CrConsent> = m
             .consent_offers(node)

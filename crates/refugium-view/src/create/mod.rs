@@ -25,6 +25,7 @@
 
 pub mod cards;
 mod draft;
+pub mod finish;
 mod keys;
 pub mod kits;
 pub mod menu;
@@ -633,6 +634,9 @@ enum ClearedNotice {
 struct Minted {
     view: MintedView,
     stdout: Vec<String>,
+    /// The `keys.keys` of the Mint request that gave this card, pinned when the Mint landed
+    /// (`take_result`): never re-read from Create's fields (Create's finish, D1b Q2).
+    keys: Vec<String>,
     saved: bool,
     /// The path the latest save wrote ("Saved to <path>.").
     saved_path: Option<PathBuf>,
@@ -4100,6 +4104,7 @@ impl CreateModel {
                         placeholders,
                     },
                     stdout: r.stdout,
+                    keys: r.keys,
                     saved,
                     saved_path,
                     kit_saved,
@@ -4434,6 +4439,39 @@ impl CreateModel {
     /// The Minted state.
     pub fn minted(&self) -> Option<&MintedView> {
         self.minted.as_ref().map(|m| &m.view)
+    }
+
+    /// The Mint that gave the Minted card, for Create's finish (SP-4 item 3): its keys were
+    /// pinned when it landed, never read from the fields as they are now.
+    pub fn finish_source(&self) -> Option<finish::FinishSource> {
+        let m = self.minted.as_ref()?;
+        Some(finish::FinishSource {
+            card: m.view.strings.clone(),
+            digest: m.view.digest.clone(),
+            set_id: m.view.set_id.clone(),
+            keys: m.keys.clone(),
+            stdout: m.stdout.clone(),
+        })
+    }
+
+    /// Create's finish button (SP-4 item 3): enabled when a card is Minted, the node is Synced
+    /// and no job runs; otherwise disabled with the job's line, or Restore's Check gate's line
+    /// for a node that is not Synced. (SPEC_w2 W2-13's phone-wallet wait is phase B's: no Create
+    /// state for it exists at this base.)
+    pub fn finish_gate(&self, node: &Node) -> Gate {
+        if self.minted.is_none() {
+            return Gate {
+                enabled: false,
+                reason: None,
+            };
+        }
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        if node.state() != &NodeState::Synced {
+            return Gate::off(crate::restore::check_waits(node.state().name()));
+        }
+        Gate::on()
     }
 
     /// The latest Mint's refusal or usage state, when no card is Minted.

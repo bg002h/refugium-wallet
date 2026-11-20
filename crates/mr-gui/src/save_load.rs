@@ -96,6 +96,11 @@ pub(crate) struct SaveState {
 }
 
 impl SaveState {
+    /// The round's Restore, once the shell has installed it (Create's finish gives it inputs).
+    pub(crate) fn restore_handle(&self) -> Option<RestoreHandle> {
+        self.restore.clone()
+    }
+
     /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
     pub(crate) fn receive_warnings(&self, card: &[String]) -> Vec<String> {
         self.session.receive_warnings(card)

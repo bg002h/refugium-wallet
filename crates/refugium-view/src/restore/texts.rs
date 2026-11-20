@@ -30,6 +30,13 @@ pub const SEAT_CHECK_MANY: &str =
 /// §12.1 steps 3 and 4: another entry.
 pub const ADD_ANOTHER: &str = "Add another";
 
+/// T-EN-04 (SPEC_screens_plan SP-14, architect D1b): steps 2 to 4's reason while the inputs are
+/// the ones Create's finish gave.
+pub const T_EN_04: &str = "These are the card, the key plates and the seat checks this card was minted with. To check your engraved plates, close this Refugium and open Restore from Start.";
+/// T-EN-05 (SPEC_screens_plan SP-14, architect D1b): Create's finish at 'Checked, not every seat
+/// tied'.
+pub const T_EN_05: &str = "mr could not tie every seat's key to this card with the seat checks its Mint printed, so nothing is watched. Open Restore from Start with your plates and kit notes.";
+
 /// §12.1 step 5: the job's button.
 pub const CHECK_LABEL: &str = "Check";
 /// §12.1 step 5's Continue (row E5).

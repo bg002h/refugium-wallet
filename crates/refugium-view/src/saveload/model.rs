@@ -1606,6 +1606,8 @@ impl SaveSession {
     /// The open item ends: its screen is a fresh start, which the file holds.
     /// The other screen's work, if any, is now due as a new item.
     fn end_item(&mut self, create: &mut CreateModel, restore: &mut RestoreModel) {
+        // The window leaves this Refugium: what Create's finish held goes (SP-4 item 3).
+        restore.release_held();
         if self.item_on_restore() {
             restore.clear();
         } else {

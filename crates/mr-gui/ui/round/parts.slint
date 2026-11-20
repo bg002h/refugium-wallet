@@ -8,6 +8,21 @@
 import { Motion, Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel, PageKey, Paging, PulseDot } from "../widgets.slint";
 
+// One step of a step rail (Create's and Restore's). Lives here so that Create's screen can
+// import Restore's bridge (Create's finish, SP-4 item 3) with no import cycle.
+export struct CrRail {
+    number: int,
+    // The disc's numeral, Arabic (D24-E37).
+    numeral: string,
+    // Its status (§8.3 "The rail", D24-E21): 0 none, 1 done, 2 needs
+    // attention.
+    status: int,
+    title: string,
+    open: bool,
+    current: bool,
+    reason: string,
+}
+
 // What Rust's guard decided for one edit. Fails closed: the default (no
 // guard installed) refuses and clears (FOLLOWUPS
 // gui-d23-1-whole-diff-deferred-minors M-1).

@@ -5,10 +5,11 @@
 import { Motion, Theme } from "../theme.slint";
 import { ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 import { Modal } from "modal.slint";
 import { SaveLoadBridge } from "save_dialog.slint";
+import { RestoreBridge } from "restore.slint";
 
 // One path line of a step 1 card: its text, and whether it is an heir's
 // (the `heir` dot) or the owner's or the quorum's (`ice`).
@@ -264,19 +265,6 @@ export struct CrFirstWord {
     letter: string,
     label: string,
     ticked: bool,
-}
-
-export struct CrRail {
-    number: int,
-    // The disc's numeral, Arabic (D24-E37).
-    numeral: string,
-    // Its status (§8.3 "The rail", D24-E21): 0 none, 1 done, 2 needs
-    // attention.
-    status: int,
-    title: string,
-    open: bool,
-    current: bool,
-    reason: string,
 }
 
 // One of mr's warning lines shown outside a "Show details" [D24-E35 (a)],
@@ -568,6 +556,10 @@ export global CreateBridge {
     // Step 4.
     in property <bool> mint-enabled;
     in property <string> mint-reason;
+    // Create's finish (SPEC_screens_plan SP-4 item 3): T-EN-01's button on the last step Create
+    // enables.
+    in property <bool> finish-enabled;
+    in property <string> finish-reason;
     in property <string> job-text;
     in property <[CrConsent]> consents;
     in property <string> guided-consent;
@@ -675,6 +667,8 @@ export global CreateBridge {
     callback edit-key(int, string);
     callback open-step(int) -> bool;
     callback mint();
+    // Create's finish: "Open your Refugium".
+    callback open-refugium();
     callback toggle-consent(string);
     callback toggle-first-word(string);
     callback open-save();
@@ -2627,6 +2621,100 @@ component KitCardView inherits Rectangle {
     }
 }
 
+// Create's finish (SPEC_screens_plan SP-4 item 3): T-EN-01's button, and under it what Restore
+// shows for the inputs the finish gave it: step 5's text for a Check that ends short of a run,
+// then step 6's item texts, item 3's screen and its actions, as Restore step 6 does.
+component FinishBlock inherits VerticalLayout {
+    spacing: 14px;
+    HorizontalLayout {
+        alignment: start;
+        WizButton {
+            label: "Open your Refugium";
+            primary: true;
+            enabled: CreateBridge.finish-enabled;
+            reason: CreateBridge.finish-reason;
+            clicked => { CreateBridge.open-refugium(); }
+        }
+    }
+    if CreateBridge.finish-reason != "": Muted { text: CreateBridge.finish-reason; }
+    if RestoreBridge.finish-shown: VerticalLayout {
+        spacing: 14px;
+        if RestoreBridge.finish-note != "": create-finish-note := SelectableNotice {
+            text: RestoreBridge.finish-note;
+            font-size: Theme.body-size;
+        }
+        if RestoreBridge.s5-kind == 1: Text {
+            text: RestoreBridge.s5-text;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        for l in RestoreBridge.s5-lead: create-finish-s5-lead := SelectableNotice { text: l; }
+        if RestoreBridge.s5-tie != "": create-finish-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
+        for w in RestoreBridge.s5-warnings: create-finish-s5-warning := SelectableNotice { text: w; }
+        if RestoreBridge.has-interrupted: create-finish-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
+        HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: RestoreBridge.check-label;
+                enabled: RestoreBridge.check-enabled;
+                reason: RestoreBridge.check-reason;
+                clicked => { RestoreBridge.check(); }
+            }
+        }
+        if RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
+        if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
+        if RestoreBridge.s6-state-name != "": Text {
+            text: RestoreBridge.s6-state-name;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        if RestoreBridge.s6-found != "": create-finish-s6-found := SelectableText {
+            text: RestoreBridge.s6-found;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        if RestoreBridge.s6-amber && RestoreBridge.s6-lines.length > 0: create-finish-s6-amber := SelectableNotice {
+            text: RestoreBridge.s6-lines[0];
+            font-size: Theme.body-size;
+        }
+        if RestoreBridge.s6-rest != "": create-finish-s6-lines := SelectableText {
+            text: RestoreBridge.s6-rest;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        for e in RestoreBridge.s6-elapsed: Muted { text: e; }
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            for a[i] in RestoreBridge.s6-actions: WizButton {
+                label: a.label;
+                primary: i == 0 && RestoreBridge.s6-kind != 4;
+                enabled: a.enabled;
+                reason: a.reason;
+                clicked => { RestoreBridge.s6-action(i); }
+            }
+        }
+        for a in RestoreBridge.s6-actions: VerticalLayout {
+            if a.reason != "": Muted { text: a.reason; }
+        }
+        if RestoreBridge.panels.length > 0 || RestoreBridge.has-interrupted: DetailsButton {
+            open: RestoreBridge.details-open;
+            toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
+        }
+        if RestoreBridge.details-open: VerticalLayout {
+            spacing: 18px;
+            for c in RestoreBridge.panels: MrPanel { view: c.panel; }
+            if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
+        }
+    }
+}
+
 component Step5 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -2708,6 +2796,7 @@ component Step5 inherits VerticalLayout {
             color: Theme.text;
             font-size: Theme.body-size;
         }
+        FinishBlock { }
     }
 }
 
