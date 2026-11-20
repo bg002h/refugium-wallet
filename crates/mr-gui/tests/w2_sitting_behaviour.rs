@@ -651,7 +651,11 @@ fn w2_check_plate_spawns() {
         keys: HOT_KEYS.map(str::to_owned).to_vec(),
         verified: Some(false),
     };
-    std::fs::write(m.sit_command().unwrap().hand_back, hot_handback(&m, Some(hot))).unwrap();
+    std::fs::write(
+        m.sit_command().unwrap().hand_back,
+        hot_handback(&m, Some(hot)),
+    )
+    .unwrap();
     assert_eq!(
         m.read_handback(None),
         refugium_view::create::sitting::ReadOutcome::Read
@@ -986,16 +990,27 @@ fn w2_hot_mint_real() {
         .mint_shown()
         .map(|s| s.panel().lines().iter().map(|l| l.text.clone()).collect())
         .unwrap_or_default();
-    let card = m.minted().unwrap_or_else(|| panic!("a card (code 0): {why:?}"));
+    let card = m
+        .minted()
+        .unwrap_or_else(|| panic!("a card (code 0): {why:?}"));
     assert!(!card.strings.is_empty());
     // The closing file: one `arg` per seat of key B after `--keys`, no `KEY_` word, the hot
     // words and no `--set-id`.
-    let i8 = closing::parse_i8(&std::fs::read(m.sit_command().unwrap().closing.unwrap().0).unwrap())
-        .unwrap();
+    let i8 =
+        closing::parse_i8(&std::fs::read(m.sit_command().unwrap().closing.unwrap().0).unwrap())
+            .unwrap();
     let at = i8.args.iter().position(|a| a == "--keys").unwrap();
-    assert!(i8.args[at + 1].starts_with("@0=[863fd901/"), "{:?}", i8.args);
+    assert!(
+        i8.args[at + 1].starts_with("@0=[863fd901/"),
+        "{:?}",
+        i8.args
+    );
     assert_eq!(i8.args[at + 2], "--hot-record");
-    assert!(!i8.args.iter().any(|a| a.starts_with("KEY_")), "{:?}", i8.args);
+    assert!(
+        !i8.args.iter().any(|a| a.starts_with("KEY_")),
+        "{:?}",
+        i8.args
+    );
     assert!(!i8.args.iter().any(|a| a == "--set-id"));
     assert!(i8.args.iter().any(|a| a == "B/24/5"));
     let hk = i8.args.iter().position(|a| a == "--hot-key").unwrap();

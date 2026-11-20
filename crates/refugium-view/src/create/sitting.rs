@@ -1656,11 +1656,16 @@ impl CreateModel {
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
             .collect();
         // §W2-10 "Receive": a card made with a phone wallet whose closing check is not passed.
-        let with_phone = self.sitting.exported.as_ref().is_some_and(|e| {
-            plan::parse(&e.bytes).is_ok_and(|p| p.hot.is_some())
-        }) && self.sitting.read.as_ref().is_some_and(|r| {
-            handback::parse(&r.bytes).is_ok_and(|h| h.hot.is_some())
-        });
+        let with_phone = self
+            .sitting
+            .exported
+            .as_ref()
+            .is_some_and(|e| plan::parse(&e.bytes).is_ok_and(|p| p.hot.is_some()))
+            && self
+                .sitting
+                .read
+                .as_ref()
+                .is_some_and(|r| handback::parse(&r.bytes).is_ok_and(|h| h.hot.is_some()));
         if with_phone {
             match self.sitting.hot.closing {
                 None => out.push(super::W2_C_01.to_owned()),

@@ -911,8 +911,7 @@ pub const W2_W_02: &str =
 pub const W2_W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
 /// W2-W-04 (body); `account` is `<account>`, `BIP <n>`.
 pub fn w2_w_04(account: &str) -> String {
-    "Watching the phone wallet: its first address matches <account>."
-        .replace("<account>", account)
+    "Watching the phone wallet: its first address matches <account>.".replace("<account>", account)
 }
 /// W2-W-05 (warning).
 pub const W2_W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
@@ -921,29 +920,23 @@ pub const W2_W_06: &str = "None of these";
 
 // ---- W2 phase B, step B3: the closing check (§W2-12, W1T §T19.3 items 4 and 8).
 /// W2-C-01 (warning).
-pub const W2_C_01: &str =
-    "Wallet check before any deposit: not yet done.";
+pub const W2_C_01: &str = "Wallet check before any deposit: not yet done.";
 /// W2-C-02 (body); `<path>` is filled by the caller.
 pub const W2_C_02: &str =
     "Refugium wallet file written: <path>. Go back to mr-sitting to verify it.";
 /// W2-C-03 (warning); `<path>` and `<os error>` are filled by the caller.
-pub const W2_C_03: &str =
-    "The closing result <path> could not be read (<os error>).";
+pub const W2_C_03: &str = "The closing result <path> could not be read (<os error>).";
 /// W2-C-04 (warning); `<path>` and `<plan-id, plan-sha256 or network>` are filled by the caller.
-pub const W2_C_04: &str =
-    "The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.";
+pub const W2_C_04: &str = "The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.";
 /// W2-C-05 (body).
-pub const W2_C_05: &str =
-    "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
+pub const W2_C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
 /// W2-C-06 (warning).
 pub const W2_C_06: &str =
     "Wallet check failed: make no deposit to this wallet. The sitting's screen says why.";
 /// W2-C-07 (warning); `<path>` and `<os error>` are filled by the caller.
-pub const W2_C_07: &str =
-    "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
+pub const W2_C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
 /// W2-C-08 (warning).
-pub const W2_C_08: &str =
-    "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
+pub const W2_C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
 
 // ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
 /// W2-H-03 (warning); `l` is `<L>`.

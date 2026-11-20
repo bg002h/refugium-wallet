@@ -398,6 +398,11 @@ export global CreateBridge {
     in property <string> h-make;
     in property <string> h-root;
     in property <string> h-plates;
+    // W2-12 (phase B): the "Phone wallet" heading and its question; the answers' controls
+    // are FOLLOWUPS `w2-b-slint-wiring`.
+    in property <string> h-phone;
+    in property <bool> show-phone;
+    in property <string> phone-question;
     in property <string> h-sitting;
     in property <string> h-keys;
     in property <bool> show-make;
@@ -2032,6 +2037,8 @@ component Step3 inherits VerticalLayout {
             Body { text: CreateBridge.root-line; }
             Muted { text: CreateBridge.root-hint; }
         }
+        if CreateBridge.show-phone: SectionTitle { text: CreateBridge.h-phone; }
+        if CreateBridge.show-phone: Body { text: CreateBridge.phone-question; }
         if CreateBridge.show-plates: SectionTitle { text: CreateBridge.h-plates; }
         if CreateBridge.show-plates: VerticalLayout {
             spacing: 8px;

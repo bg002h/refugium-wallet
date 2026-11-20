@@ -213,7 +213,8 @@ impl Inputs {
             r.hot_child = Some(h.child.clone());
             r.hot_record = vec![h.record.clone()];
             r.hot_key.clone_from(&h.keys);
-            r.hot_parent_passphrase = Some(if h.parent_passphrase { "yes" } else { "no" }.to_owned());
+            r.hot_parent_passphrase =
+                Some(if h.parent_passphrase { "yes" } else { "no" }.to_owned());
             r.hot_parent_fp = Some(h.parent_fp.clone());
             r.first_hot_child = vec![h.first.clone()];
         }

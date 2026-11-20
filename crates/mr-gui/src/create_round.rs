@@ -2016,6 +2016,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             b.set_h_make(h::MAKE.into());
             b.set_h_root(h::ROOT.into());
             b.set_h_plates(h::PLATES.into());
+            b.set_h_phone(h::PHONE.into());
             b.set_h_sitting(h::SITTING.into());
             b.set_h_keys(h::KEYS.into());
             let shown = b.get_s5_headings();
@@ -2023,6 +2024,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             b.set_show_make(has(h::MAKE));
             b.set_show_root(has(h::ROOT));
             b.set_show_plates(has(h::PLATES));
+            b.set_show_phone(has(h::PHONE));
+            b.set_phone_question(m.phone_section().map_or("", |s| s.question).into());
             b.set_show_sitting(has(h::SITTING));
             let root = m.root_section();
             b.set_root_line(root.as_ref().map_or("", |r| r.line.as_str()).into());

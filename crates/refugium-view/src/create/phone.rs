@@ -9,7 +9,8 @@ use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::{
     CreateModel, Entry, RowId, W2_C_01, W2_C_02, W2_C_03, W2_C_04, W2_C_05, W2_C_06, W2_C_07,
-    W2_C_08, W2_H_01, W2_H_05, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06, w2_w_04, w2_h_02, w2_h_03, w2_h_06, w2_h_07, w2_h_08,
+    W2_C_08, W2_H_01, W2_H_05, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06, w2_h_02, w2_h_03,
+    w2_h_06, w2_h_07, w2_h_08, w2_w_04,
 };
 use crate::wizard::texts::fill;
 
@@ -40,7 +41,11 @@ pub(super) struct ClosingState {
 /// begins `` `mr verify MR1_CARD `` and holds ` --hot-record `, after `mr verify`, with the
 /// card's strings for `MR1_CARD`, the parent key's seat records for `"KEY_1" "KEY_2"`,
 /// quotes removed. `None` for none or more than one such span.
-fn closing_args(stdout: &[String], cards: &[String], hb: &handback::HandBack) -> Option<Vec<String>> {
+fn closing_args(
+    stdout: &[String],
+    cards: &[String],
+    hb: &handback::HandBack,
+) -> Option<Vec<String>> {
     let text = stdout.join("\n");
     let spans: Vec<&str> = text
         .split('`')
@@ -53,7 +58,10 @@ fn closing_args(stdout: &[String], cards: &[String], hb: &handback::HandBack) ->
     let [span] = spans.as_slice() else {
         return None;
     };
-    let parent = hb.keys.iter().find(|k| Some(k.letter) == hb.hot.as_ref().map(|h| h.letter))?;
+    let parent = hb
+        .keys
+        .iter()
+        .find(|k| Some(k.letter) == hb.hot.as_ref().map(|h| h.letter))?;
     let records: Vec<String> = parent
         .records
         .iter()
@@ -465,7 +473,10 @@ impl CreateModel {
         let title = self
             .build_seeds()
             .into_iter()
-            .find(|s| self.plan_person(*s).is_some_and(|(p, _)| p == parent.person))
+            .find(|s| {
+                self.plan_person(*s)
+                    .is_some_and(|(p, _)| p == parent.person)
+            })
             .map_or_else(String::new, |s| self.people.title(s.person));
         let words: Vec<String> = title
             .split_whitespace()
@@ -547,7 +558,11 @@ impl CreateModel {
         let Some(m) = &self.minted else {
             return Vec::new();
         };
-        let Some(line) = m.stdout.iter().find_map(|l| l.split_once(KEY).map(|(_, r)| r)) else {
+        let Some(line) = m
+            .stdout
+            .iter()
+            .find_map(|l| l.split_once(KEY).map(|(_, r)| r))
+        else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -652,7 +667,13 @@ impl CreateModel {
         let mut lines = vec![W2_C_01.to_owned()];
         let mut actions = Vec::new();
         // After a reload the file's state is not kept: it was written when the card was minted.
-        match self.sitting.closing.file.clone().unwrap_or(ClosingFile::Written) {
+        match self
+            .sitting
+            .closing
+            .file
+            .clone()
+            .unwrap_or(ClosingFile::Written)
+        {
             ClosingFile::Written => {
                 lines.push(fill(W2_C_02, &[("<path>", &shown)]));
                 actions.push(CLOSING_READ);
@@ -669,7 +690,10 @@ impl CreateModel {
 
     /// Read the closing result at the closing-out path (§W2-12).
     pub fn read_closing_result(&mut self) -> ClosingRead {
-        let Some(((_, out), e)) = self.sit_command().and_then(|c| c.closing).zip(self.sitting.exported.clone())
+        let Some(((_, out), e)) = self
+            .sit_command()
+            .and_then(|c| c.closing)
+            .zip(self.sitting.exported.clone())
         else {
             return ClosingRead::Refused(String::new());
         };
@@ -699,7 +723,10 @@ impl CreateModel {
                     match differs {
                         Some(what) => ClosingRead::Refused(fill(
                             W2_C_04,
-                            &[("<path>", &shown), ("<plan-id, plan-sha256 or network>", what)],
+                            &[
+                                ("<path>", &shown),
+                                ("<plan-id, plan-sha256 or network>", what),
+                            ],
                         )),
                         None if i9.pass => ClosingRead::Pass,
                         None => ClosingRead::Fail,
@@ -758,7 +785,10 @@ impl CreateModel {
             Vec::new()
         };
         let sha = |b: &[u8]| -> String {
-            Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+            Sha256::digest(b)
+                .iter()
+                .map(|x| format!("{x:02x}"))
+                .collect()
         };
         // Each seat no key of the hand-back fills: the record typed in mr-gui.
         let records: Vec<String> = (0..self.keys.len())
@@ -878,7 +908,8 @@ impl CreateModel {
             h.on = o.get("on")?.as_bool()?;
             h.holder = match o.get("holder")? {
                 Value::Null => None,
-                x => Some(RowId(u32::try_from(x.as_u64()?).ok()?)).filter(|p| self.people.ids().contains(p)),
+                x => Some(RowId(u32::try_from(x.as_u64()?).ok()?))
+                    .filter(|p| self.people.ids().contains(p)),
             };
             h.parent = match o.get("parent")? {
                 Value::Null => None,
