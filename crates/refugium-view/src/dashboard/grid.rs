@@ -149,7 +149,32 @@ pub struct Ring {
 impl Cell {
     /// The stopwatch's ring; none for a date cell (it draws a calendar page, no ring).
     pub fn ring(&self) -> Option<Ring> {
-        None
+        let wait = self.reading.as_ref().is_some_and(|r| r.is_wait);
+        if !wait {
+            return None;
+        }
+        let none = Some(Ring {
+            arc: None,
+            amber: false,
+        });
+        if self.kind.is_none() || !self.funded || self.no_opening {
+            return none;
+        }
+        match self.first {
+            Some(f) if f.l <= 0 => none,
+            Some(f) => Some(Ring {
+                arc: self
+                    .first_n
+                    .filter(|n| *n > 0)
+                    .map(|n| (f.l as f64 / n as f64).clamp(0.0, 1.0)),
+                amber: self.soon(),
+            }),
+            None if self.unconfirmed == self.amount => Some(Ring {
+                arc: Some(1.0),
+                amber: false,
+            }),
+            None => none,
+        }
     }
 }
 
