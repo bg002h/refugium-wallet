@@ -4155,9 +4155,11 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
   |---|---|---|
   | Empty | No coins | Neutral, `control-edge` outline |
   | Funded | Coins, and no non-quorum path opens inside the lead | `ice` |
-  | Refresh soon | A coin's relative-lock path opens inside the lead | `amber`, clock icon, hatched bar |
-  | Move soon | The epoch's absolute lock opens inside the lead | `amber`, arrow icon, hatched bar |
-  | Open | A non-quorum path can spend some coins now | `amber`, warning icon, solid bar |
+  | Refresh soon | A coin's relative-lock path opens inside the lead (within mr's lead in blocks, `Lead::from_days(180).blocks`) | `amber` outlined, clock icon, hatched bar |
+  | Move soon | The epoch's absolute lock opens inside the lead | `amber` outlined, arrow icon, hatched bar |
+  | Open to heir | A non-quorum path can spend some coins now | solid `amber`, warning icon, solid bar |
+
+  Every epoch takes the tag its state gives, whatever its lock format (a block height or a calendar date, an after() or an older() lock).
 
 - **D-2 Next action banner** (amber): the earliest Refresh soon, Move soon or Open coin
   among **funded** epochs; a deposit whose deadline is not yet on the user's calendar

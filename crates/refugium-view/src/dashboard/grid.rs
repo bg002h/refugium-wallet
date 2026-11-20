@@ -4,8 +4,8 @@
 
 #![allow(missing_docs)] // the fields are named by GR-2 and listed in the doc of their type
 
-use crate::balance::FirstEpoch;
 use crate::epoch::{EpochValues, Kind};
+use crate::wallet::{Lock, PartKind, Reading, read_label};
 
 /// One counted output of a wallet of the grid.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -181,7 +181,299 @@ impl Grid {
 
     /// Build the model of `read`.
     pub fn build(read: &GridRead) -> Grid {
-        let _ = (read, FirstEpoch::None);
-        Grid::default()
+        let blocks = read.epochs.blocks;
+        let mut rows = vec![];
+        let count = read
+            .wallets
+            .iter()
+            .map(|w| w.k + 1)
+            .max()
+            .unwrap_or(0)
+            .max(read.refuges.len());
+        for k in 0..count {
+            let mut epochs: Vec<u64> = read
+                .wallets
+                .iter()
+                .filter(|w| w.k == k)
+                .map(|w| w.e)
+                .collect();
+            epochs.sort_unstable();
+            epochs.dedup();
+            let cells: Vec<Cell> = epochs.iter().map(|e| build_cell(read, k, *e)).collect();
+            let total = cells.iter().fold(0u64, |t, c| t.saturating_add(c.amount));
+            let axis = axis_of(read, k);
+            rows.push(Row {
+                k,
+                name: read.refuges.get(k).cloned().unwrap_or_default(),
+                axis,
+                cells,
+                total,
+            });
+        }
+        Grid {
+            rows,
+            blocks,
+            mediantime: read.epochs.mediantime,
+        }
     }
+}
+
+// ---------------------------------------------------------------- reading --
+
+fn reading_of(w: &GridWallet) -> Option<Reading> {
+    read_label(&w.label)
+}
+
+fn has_from_height(r: &Reading) -> bool {
+    r.parts
+        .iter()
+        .any(|p| p.locks.iter().any(|l| matches!(l, Lock::FromHeight(_))))
+}
+
+/// A time-lock epoch date (GR-2): a wallet that is not a wait wallet whose label has a part
+/// `from <YYYY-MM-DD>` and no `from height` part; the earliest of several.
+pub fn time_lock_date(r: &Reading) -> Option<String> {
+    if r.is_wait || has_from_height(r) {
+        return None;
+    }
+    r.calendar_date.clone()
+}
+
+/// Midnight UTC of `YYYY-MM-DD` in unix seconds (Hinnant's days-from-civil).
+pub fn date_unix(date: &str) -> Option<i64> {
+    let y: i64 = date.get(0..4)?.parse().ok()?;
+    let m: i64 = date.get(5..7)?.parse().ok()?;
+    let d: i64 = date.get(8..10)?.parse().ok()?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    days.checked_mul(86_400)
+}
+
+fn axis_of(read: &GridRead, k: usize) -> Axis {
+    let Some(w) = read
+        .wallets
+        .iter()
+        .find(|w| w.k == k && w.e == 0 && w.s == 0)
+    else {
+        return Axis::Blocks;
+    };
+    let Some(r) = reading_of(w) else {
+        return Axis::Blocks;
+    };
+    if time_lock_date(&r).is_some() {
+        Axis::TimeLock
+    } else if !r.parts.is_empty()
+        && r.parts
+            .iter()
+            .all(|p| p.locks.iter().all(|l| matches!(l, Lock::AnyTime)))
+    {
+        Axis::NoLock
+    } else {
+        Axis::Blocks
+    }
+}
+
+/// The opening heights of a coin confirmed at `h` (`None`: unconfirmed) under `r` (GR-2): on the
+/// date path (parts with a `from` lock and no wait) and on the wait path (parts with a wait).
+/// A part opens at the latest of its locks; a part with a date lock counts only once epoch e is
+/// open (the date is reached), and then a part of nothing but that date opens at `blocks`.
+fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64>, Option<u64>) {
+    let mut date = None::<u64>;
+    let mut wait = None::<u64>;
+    for p in r.parts.iter().filter(|p| p.kind != PartKind::Open) {
+        let mut at = 0u64;
+        let mut only_date = true;
+        let mut ok = true;
+        for l in &p.locks {
+            match l {
+                Lock::Wait { n, seconds } => {
+                    only_date = false;
+                    match (h, seconds) {
+                        (Some(h), false) => at = at.max(h.saturating_add(*n)),
+                        _ => ok = false,
+                    }
+                }
+                Lock::FromHeight(x) => {
+                    only_date = false;
+                    match u64::try_from(*x) {
+                        Ok(x) => at = at.max(x),
+                        Err(_) => ok = false,
+                    }
+                }
+                Lock::FromDate(_) => {
+                    if !open {
+                        ok = false;
+                    }
+                }
+                Lock::FromNever => ok = false,
+                Lock::AnyTime => {}
+            }
+        }
+        if !ok {
+            continue;
+        }
+        if only_date {
+            at = blocks;
+        }
+        let slot = if p.kind == PartKind::Date {
+            &mut date
+        } else {
+            &mut wait
+        };
+        *slot = Some(slot.map_or(at, |s| s.min(at)));
+    }
+    (date, wait)
+}
+
+fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
+    let blocks = read.epochs.blocks;
+    let wallets: Vec<&GridWallet> = read
+        .wallets
+        .iter()
+        .filter(|w| w.k == k && w.e == e)
+        .collect();
+    let slot0 = wallets.iter().find(|w| w.s == 0);
+    let r0 = slot0.and_then(|w| reading_of(w));
+    let kind = read.epochs.kind(k, e);
+    let open = kind == Some(Kind::Open);
+    let sum = |f: &dyn Fn(&GridWallet, &GridCoin) -> bool| {
+        wallets
+            .iter()
+            .flat_map(|w| w.coins.iter().map(move |c| (*w, c)))
+            .filter(|(w, c)| f(w, c))
+            .fold(0u64, |t, (_, c)| t.saturating_add(c.sats))
+    };
+    let amount = sum(&|_, _| true);
+    let unconfirmed = sum(&|_, c| c.confirmations == 0);
+    let variant_amount = sum(&|w, _| w.s > 0);
+    let variant_count = wallets
+        .iter()
+        .filter(|w| w.s > 0 && w.coins.iter().any(|c| c.sats > 0))
+        .count();
+    let funded = amount > 0;
+    let calendar = r0.as_ref().and_then(|r| {
+        let date = time_lock_date(r)?;
+        let hp = i64::try_from(blocks)
+            .ok()?
+            .checked_add((date_unix(&date)? - i64::try_from(read.epochs.mediantime).ok()?) / 600)?;
+        Some(Calendar { date, hp })
+    });
+    // The first coins: the smallest opening over every coin of every wallet of the cell.
+    let mut first: Option<First> = None;
+    if calendar.is_none() {
+        for w in wallets.iter().filter(|w| !w.coins.is_empty()) {
+            let Some(r) = reading_of(w) else { continue };
+            for c in &w.coins {
+                let h = (c.confirmations > 0).then(|| (blocks + 1).saturating_sub(c.confirmations));
+                let (date, wait) = openings(&r, h, blocks, open);
+                let (f, path) = match (date, wait) {
+                    (Some(d), Some(x)) if d <= x => (d, Path::Date),
+                    (Some(_), Some(x)) => (x, Path::Wait),
+                    (Some(d), None) => (d, Path::Date),
+                    (None, Some(x)) => (x, Path::Wait),
+                    (None, None) => continue,
+                };
+                let better = match first {
+                    None => true,
+                    Some(cur) => {
+                        f < cur.f || (f == cur.f && path == Path::Date && cur.path == Path::Wait)
+                    }
+                };
+                if better {
+                    first = Some(First {
+                        f,
+                        l: i64::try_from(f).unwrap_or(i64::MAX)
+                            - i64::try_from(blocks).unwrap_or(0),
+                        slot: w.s,
+                        path,
+                    });
+                }
+            }
+        }
+    }
+    let new_opening = if calendar.is_some() {
+        None
+    } else {
+        r0.as_ref().and_then(|r| {
+            let (d, w) = openings(r, Some(blocks + 1), blocks, open);
+            match (d, w) {
+                (Some(d), Some(w)) => Some(d.min(w)),
+                (d, w) => d.or(w),
+            }
+        })
+    };
+    let epoch_date = r0.as_ref().and_then(|r| r.epoch_date);
+    let considered: Vec<&GridWallet> = if funded {
+        wallets
+            .iter()
+            .copied()
+            .filter(|w| !w.coins.is_empty())
+            .collect()
+    } else {
+        slot0.map(|w| vec![*w]).unwrap_or_default()
+    };
+    let no_opening = calendar.is_none()
+        && first.is_none()
+        && considered.iter().all(|w| {
+            reading_of(w).is_none_or(|r| r.epoch_date.is_none() && r.wait_blocks.is_none())
+        });
+    let path = if calendar.is_some() {
+        Some(Path::Date)
+    } else {
+        first.map(|f| f.path)
+    };
+    let tag = tag_of(kind, funded, calendar.is_some(), no_opening, first, path);
+    Cell {
+        k,
+        e,
+        amount,
+        unconfirmed,
+        variant_amount,
+        variant_count,
+        funded,
+        first,
+        kind,
+        epoch_date,
+        calendar,
+        no_opening,
+        tag,
+        new_opening,
+    }
+}
+
+/// The tag of a cell (GR-5.4): the first coins' state, one at most.
+fn tag_of(
+    kind: Option<Kind>,
+    funded: bool,
+    calendar: bool,
+    no_opening: bool,
+    first: Option<First>,
+    path: Option<Path>,
+) -> Option<Tag> {
+    let kind = kind?;
+    if no_opening {
+        return None;
+    }
+    if !funded {
+        return Some(Tag::Empty);
+    }
+    let due = first.is_some_and(|f| f.l <= 0);
+    let soon = first.is_some_and(|f| f.l > 0 && f.l < lead_blocks());
+    Some(if kind == Kind::Open || due {
+        Tag::OpenToHeir
+    } else if path == Some(Path::Date) && kind == Kind::InsideLead {
+        Tag::MoveSoon
+    } else if !calendar && path == Some(Path::Wait) && soon {
+        Tag::RefreshSoon
+    } else {
+        Tag::Funded
+    })
 }

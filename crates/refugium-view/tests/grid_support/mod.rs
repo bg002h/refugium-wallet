@@ -16,7 +16,10 @@ pub const EPOCHS: u64 = 10;
 
 /// A label of `fixtures/grid/<name>.txt` (paths only).
 pub fn paths_of(name: &str) -> String {
-    let p = format!("{}/tests/fixtures/grid/{name}.txt", env!("CARGO_MANIFEST_DIR"));
+    let p = format!(
+        "{}/tests/fixtures/grid/{name}.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
     std::fs::read_to_string(&p)
         .unwrap_or_else(|e| panic!("fixture {p}: {e}"))
         .trim()
