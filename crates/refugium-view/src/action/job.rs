@@ -26,6 +26,8 @@ pub struct ActionCall {
     pub(crate) kind: ActionKind,
     /// The wallet (k, e) the action runs on.
     pub(crate) at: (usize, u64),
+    /// [`super::ActionModel`]'s opening count when Continue was pressed.
+    pub(crate) opened: u64,
     /// The kind of wallet (k, e) and the target epoch step 1 was drawn for.
     pub(crate) held_kind: Option<Kind>,
     pub(crate) held_target: Option<u64>,
@@ -85,6 +87,8 @@ pub struct ActionDone {
     /// d(k), o(k) and the tip it read, once it got that far.
     pub(crate) values: Option<(FirstEpoch, FirstEpoch, refugium_node::node::Tip)>,
     pub(crate) at: (usize, u64),
+    /// [`ActionCall`]'s `opened`.
+    pub(crate) opened: u64,
 }
 
 fn calls(
@@ -179,5 +183,6 @@ pub fn run_continue(
         outcome,
         values,
         at: call.at,
+        opened: call.opened,
     }
 }

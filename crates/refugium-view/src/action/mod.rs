@@ -156,6 +156,9 @@ fn facts(
 pub struct ActionModel {
     kind: ActionKind,
     wallet: (usize, u64),
+    /// How many times an action was opened ([`Self::open`]): a Continue that ends after a
+    /// reopening is not this action's result.
+    opened: u64,
     fee: GuardedText,
     sentence: String,
     ticked: bool,
@@ -223,6 +226,7 @@ impl Default for ActionModel {
         ActionModel {
             kind: ActionKind::Refresh,
             wallet: (0, 0),
+            opened: 0,
             fee: GuardedText::default(),
             sentence: String::new(),
             ticked: false,
@@ -246,6 +250,7 @@ impl ActionModel {
         *self = ActionModel {
             kind,
             wallet: (k, e),
+            opened: self.opened + 1,
             ..ActionModel::default()
         };
     }
@@ -337,6 +342,7 @@ impl ActionModel {
             inputs,
             kind: self.kind,
             at: (k, e),
+            opened: self.opened,
             held_kind: f.kind,
             held_target,
             from,
@@ -361,11 +367,17 @@ impl ActionModel {
             outcome,
             values,
             at,
+            opened,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
         if let Some((d, o, tip)) = values {
             balance.replace_epochs(restore, node, at.0, d, o, tip);
+        }
+        if opened != self.opened {
+            // Another action was opened while this Continue ran: its outcome belongs to the
+            // action that started it, and step 1 of this one stays as the holder left it.
+            return;
         }
         self.step2 = None;
         match (outcome, reply) {

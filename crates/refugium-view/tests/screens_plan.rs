@@ -4081,3 +4081,101 @@ fn scpp_action_save_lines() {
     assert_eq!(f.a.back(), Back::Wallet);
     assert!(!f.a.at_step2());
 }
+
+/// rw#143 review s1 I1: a Continue on wallet (0, 0) whose result arrives after the
+/// holder left (Esc) and opened Refresh the wait on wallet (0, 2) must not show (0, 0)'s PSBT as
+/// step 2 of (0, 2)'s action.
+#[test]
+fn scpp_continue_result_after_reopen() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let fake = e2_fake(&ask);
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+        send_support::out(2, 0, "0.00070000", 3, &["wsh(k0e2)#aaaaaaaa"]),
+    ];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.edit_sentence(T_AC_22);
+    f.script_continue(Some((&outs[..1], &["0.00150000"], "0.00149859")));
+    let call = f.a.begin_continue(&f.b, &f.m, &mut f.node).unwrap();
+    // The holder pressed Esc (the job keeps running) and opened Refresh the wait on (0, 2).
+    f.a.open(ActionKind::Refresh, 0, 2);
+    // ... and then again on (0, 0), whose step 1 has the typed sentence: the result is the
+    // earlier opening's, though the wallet is the same.
+    f.a.open(ActionKind::Refresh, 0, 0);
+    f.a.edit_sentence(T_AC_22);
+    let mut core = f.sc.clone();
+    let done = big(|| refugium_view::action::run_continue(call, &mut core, &CLOCK, &fake));
+    f.a.finish_continue(&mut f.b, &f.m, &mut f.node, done);
+    assert!(
+        !f.a.at_step2(),
+        "a late PSBT shows as step 2 of the action opened after it"
+    );
+    assert!(
+        !f.a.left(),
+        "a late result closed the action opened after it"
+    );
+    let kept =
+        f.a.view(&f.b, &f.m, &f.node)
+            .and_then(|v| v.block)
+            .and_then(|b| b.sentence)
+            .map(|s| s.text);
+    assert_eq!(
+        kept.as_deref(),
+        Some(T_AC_22),
+        "a late result cleared the new step 1's sentence"
+    );
+}
+
+/// rw#143 review s1 I2: a Send Build from wallet (0, 0) whose result arrives
+/// after the holder went Back and opened Send on wallet (0, 2) must not show (0, 0)'s PSBT as
+/// (0, 2)'s Review.
+#[test]
+fn scpp_send_result_after_reopen() {
+    let descs = [(0, 0), (0, 2)]
+        .iter()
+        .flat_map(|&(k, e)| send_descs(k, e))
+        .collect();
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+        send_support::out(2, 0, "0.00070000", 3, &["wsh(k0e2)#aaaaaaaa"]),
+    ];
+    let (mut s, b, m, mut node, sc) = send_support::watching_set(descs, &outs);
+    s.open_wallet(&b, &m, &node, 0, 0);
+    assert!(!s.edit_pay_to(send_support::PAY));
+    assert!(!s.edit_amount("0.001"));
+    assert!(!s.edit_fee("1.5"));
+    script_d2(&sc, (0, 0), true);
+    let mut fake = FakeEpochs::new(|_, lead| {
+        if lead == 180 {
+            FirstEpoch::Epoch(2)
+        } else {
+            FirstEpoch::Epoch(1)
+        }
+    });
+    fake.core = Some(sc.clone());
+    fake.address = Some(Ok(CHANGE.to_owned()));
+    let call = s.begin_build(&b, &m, &mut node).unwrap();
+    s.drop_result();
+    let v = send_support::view(&s, &b, &m, &node);
+    s.open_wallet(&b, &m, &node, 0, 2);
+    let mut core = sc.clone();
+    let done = big(|| refugium_view::send::run_build(call, &mut core, &CLOCK, &fake));
+    s.finish_build(&mut node, done);
+    let v = send_support::view(&s, &b, &m, &node);
+    assert!(v.review.is_none(), "(0, 0)'s PSBT shows on Send of (0, 2)");
+    assert!(
+        v.fallback.is_none(),
+        "(0, 0)'s fallback block shows on Send of (0, 2)"
+    );
+}

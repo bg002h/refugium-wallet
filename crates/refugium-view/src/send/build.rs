@@ -58,6 +58,8 @@ pub struct BuildCall {
     pub(crate) stamp: WatchStamp,
     /// Balance's read count when "Build PSBT" was pressed.
     pub(crate) read: u64,
+    /// [`super::SendModel`]'s opening count when "Build PSBT" was pressed.
+    pub(crate) opened: u64,
 }
 
 impl BuildCall {
@@ -148,6 +150,8 @@ pub struct BuildDone {
     pub(crate) stamp: WatchStamp,
     /// [`BuildCall`]'s `read`.
     pub(crate) read: u64,
+    /// [`BuildCall`]'s `opened`.
+    pub(crate) opened: u64,
 }
 
 enum Stop {
@@ -573,6 +577,7 @@ pub fn run_build(
     BuildDone {
         stamp: call.stamp,
         read: call.read,
+        opened: call.opened,
         ticket: call.ticket,
         end,
         outcome,
