@@ -903,12 +903,15 @@ pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
 
 // ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
 /// W2-H-03 (warning); `l` is `<L>`.
-pub fn w2_h_03(_l: char) -> String {
-    String::new()
+pub fn w2_h_03(l: char) -> String {
+    "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card."
+        .replace("<L>", &l.to_string())
 }
 /// W2-H-05 (body).
-pub const W2_H_05: &str = "";
+pub const W2_H_05: &str =
+    "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
 /// W2-H-07 (warning); `l` is `<L>`.
-pub fn w2_h_07(_l: char) -> String {
-    String::new()
+pub fn w2_h_07(l: char) -> String {
+    "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card."
+        .replace("<L>", &l.to_string())
 }

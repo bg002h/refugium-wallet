@@ -1,11 +1,13 @@
 //! W2 phase B (design/SPEC_w2_mr_gui_sitting.md §W2-12): the phone wallet question of
 //! step 4, the `hot` block of the plan (I1) and the draft's `hot` object.
 
-use mr_codec::sitting::plan;
+use mr_codec::sitting::{handback, plan};
 use serde_json::{Value, json};
 
 use super::menu::seeds::{Make, SeedId, SeedKind};
-use super::{CreateModel, Entry, RowId, W2_H_01, w2_h_02, w2_h_06, w2_h_08};
+use super::{
+    CreateModel, Entry, RowId, W2_H_01, W2_H_05, w2_h_02, w2_h_03, w2_h_06, w2_h_07, w2_h_08,
+};
 
 /// The two radios of W2-H-01.
 pub const PHONE_NO: &str = "No";
@@ -285,12 +287,78 @@ impl CreateModel {
 
     /// The notice of a hand-back with no `hot` block for a plan with one (§W2-12).
     pub fn phone_notice(&self) -> Option<HotNotice> {
-        None
+        let e = self.sitting.exported.as_ref()?;
+        let planned = plan::parse(&e.bytes).ok()?.hot?;
+        let hb = handback::parse(&self.sitting.read.as_ref()?.bytes).ok()?;
+        if hb.hot.is_some() {
+            return None;
+        }
+        if self.sitting.hot.declined {
+            return Some(HotNotice {
+                text: W2_H_05.to_owned(),
+                action: None,
+            });
+        }
+        let text = match planned.parent {
+            plan::HotParent::Letter { letter, .. } => w2_h_03(letter),
+            plan::HotParent::Brought { person, role } => {
+                let l = hb
+                    .keys
+                    .iter()
+                    .find(|k| k.person == person && k.role == role)
+                    .map_or('?', |k| k.letter);
+                w2_h_07(l)
+            }
+        };
+        Some(HotNotice {
+            text,
+            action: Some(HOT_DECLINE),
+        })
     }
 
-    /// Take "Make the card without a phone wallet"; whether it changed.
+    /// Take "Make the card without a phone wallet"; whether it changed. The hand-back
+    /// and the plan stay as they are (§W2-12).
     pub fn decline_phone_wallet(&mut self) -> bool {
-        false
+        if self.phone_notice().is_none_or(|n| n.action.is_none()) {
+            return false;
+        }
+        self.sitting.hot.declined = true;
+        true
+    }
+
+    /// The `hot_*` fields of a Mint (§W2-12): the plan has a `hot` block and the hand-back
+    /// answers it.
+    pub(super) fn hot_request(&self) -> Option<super::run::HotRequest> {
+        let e = self.sitting.exported.as_ref()?;
+        plan::parse(&e.bytes).ok()?.hot?;
+        let hb = handback::parse(&self.sitting.read.as_ref()?.bytes).ok()?;
+        let h = hb.hot?;
+        let parent = hb.keys.iter().find(|k| k.letter == h.letter)?;
+        Some(super::run::HotRequest {
+            child: format!("{}:{}", h.letter, h.words),
+            record: format!("{}/{}/{}={}", h.letter, h.words, h.index, h.word1),
+            keys: h.keys,
+            parent_passphrase: h.parent_passphrase,
+            parent_fp: parent.fingerprint.clone(),
+            first: h.letter.to_string(),
+        })
+    }
+
+    /// The `role` values, the one that lists the phone wallet's parent letter gaining
+    /// `,hot` (§W2-12; a kit lists `hot`).
+    pub(super) fn role_values_with_hot(&self) -> Vec<String> {
+        let mut v = super::menu::derive::role_values(&self.people, &self.plane, &self.letters);
+        let Some(h) = self.hot_request() else {
+            return v;
+        };
+        let l = h.first;
+        if let Some(r) = v.iter_mut().find(|r| {
+            r.split_once(':')
+                .is_some_and(|(_, ls)| ls.split(',').any(|x| x == l))
+        }) {
+            r.push_str(",hot");
+        }
+        v
     }
 
     /// Whether the plan has a phone wallet plate (the answer is Yes, its tick is on).

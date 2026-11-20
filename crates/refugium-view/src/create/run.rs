@@ -65,6 +65,25 @@ pub(crate) struct Inputs {
     pub(crate) root_record: Option<Vec<u8>>,
     /// W2: a Co-signer seed is grown (§W2-9 `accept_grown_cosigner`).
     pub(crate) accept_grown_cosigner: bool,
+    /// W2 phase B: the hand-back's `hot` block as `create` takes it (§W2-12).
+    pub(crate) hot: Option<HotRequest>,
+}
+
+/// The `hot_*` fields a Mint sends (§W2-12 "The hand-back's `hot` block").
+#[derive(Clone, Debug, Default)]
+pub(crate) struct HotRequest {
+    /// `hot_child`: `<L>:<len>`.
+    pub(crate) child: String,
+    /// `hot_record`: `<L>/<len>/<i>=<C>`.
+    pub(crate) record: String,
+    /// `hot_key`: I2's `hot-key` values.
+    pub(crate) keys: Vec<String>,
+    /// `hot_parent_passphrase`.
+    pub(crate) parent_passphrase: bool,
+    /// `hot_parent_fp`: key `<L>`'s fingerprint.
+    pub(crate) parent_fp: String,
+    /// `first_hot_child`: `<L>`.
+    pub(crate) first: String,
 }
 
 /// Build my own's plane, as the shapes file (S4-8) is written from it.
@@ -177,6 +196,14 @@ impl Inputs {
                 &s.people, &s.plane, s.advanced, height, s.now,
             );
             r.shapes = write_shapes(&text);
+        }
+        if keys && let Some(h) = &self.hot {
+            r.hot_child = Some(h.child.clone());
+            r.hot_record = vec![h.record.clone()];
+            r.hot_key.clone_from(&h.keys);
+            r.hot_parent_passphrase = Some(if h.parent_passphrase { "yes" } else { "no" }.to_owned());
+            r.hot_parent_fp = Some(h.parent_fp.clone());
+            r.first_hot_child = vec![h.first.clone()];
         }
         r.role = self.role.clone();
         r.seat_map = Some(self.seat_map.clone());

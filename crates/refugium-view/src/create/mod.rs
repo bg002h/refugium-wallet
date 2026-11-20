@@ -3317,7 +3317,7 @@ impl CreateModel {
             return run::Inputs {
                 template_preset: None,
                 preset: None,
-                role: menu::derive::role_values(&self.people, &self.plane, &self.letters),
+                role: self.role_values_with_hot(),
                 seat_map: self.seat_map_text(),
                 heir_card: menu::derive::heir_card_values(&self.people),
                 keys: self.keys_values(),
@@ -3331,6 +3331,7 @@ impl CreateModel {
                 }),
                 root_record: self.root_record_bytes(),
                 accept_grown_cosigner: self.grown_cosigner(),
+                hot: self.hot_request(),
             };
         }
         let mut role = Vec::new();
@@ -3388,6 +3389,7 @@ impl CreateModel {
             shapes: None,
             root_record: None,
             accept_grown_cosigner: false,
+            hot: None,
         }
     }
 

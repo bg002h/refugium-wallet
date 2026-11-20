@@ -996,6 +996,8 @@ impl CreateModel {
             notice,
             letters: read,
         });
+        // A new hand-back asks the phone wallet question afresh (§W2-12).
+        self.sitting.hot.declined = false;
         self.sitting.stale = false;
         self.changed(false);
         // W2-S-14 under a drawn or grown seed so moved (the sync above gave its new letter).
