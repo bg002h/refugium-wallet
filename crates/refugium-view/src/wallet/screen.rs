@@ -146,7 +146,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         .map(|c| c.confirmations)
         .collect();
     let oldest = confirmed.iter().copied().max();
-    let wallet_open = wallet_open_height(&r, blocks, oldest);
+    // A reached calendar date no longer holds a coin: the ordinary opening (SP-2) shows.
+    let wallet_open = r.coin_open_height_reached(
+        oldest.map_or(blocks.saturating_add(1), |c| {
+            blocks.saturating_sub(c).saturating_add(1)
+        }),
+        calendar_reached,
+    );
 
     // Item 2: one note.
     let h_block = |h: i64| format::block(h);
@@ -243,7 +249,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 texts::row_unconfirmed(&amount)
             } else {
                 let h = blocks.saturating_sub(coin.confirmations) + 1;
-                match r.coin_open_height(h) {
+                match r.coin_open_height_reached(h, calendar_reached) {
                     Some(open) => texts::row_confirmed(&amount, &when(open)),
                     None => amount,
                 }

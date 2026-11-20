@@ -383,6 +383,14 @@ impl Reading {
     /// part opens at the latest of its locks, the coin at the earliest of the parts whose locks
     /// are all heights; none for a label with a seconds wait.
     pub fn coin_open_height(&self, h: u64) -> Option<u64> {
+        self.coin_open_height_reached(h, false)
+    }
+
+    /// [`Self::coin_open_height`] with `date_reached`: a `from <date>` lock whose date the holder's
+    /// screen knows is reached (SP-2 "Once one is reached the opening is one answer again") does
+    /// not hold its part, so a wait beside a reached floor date opens at h + N. A part whose locks
+    /// are dates only still has no height here (its heirs open at once, a date's answer).
+    pub fn coin_open_height_reached(&self, h: u64, date_reached: bool) -> Option<u64> {
         if self.seconds_wait {
             return None;
         }
@@ -391,15 +399,30 @@ impl Reading {
             .filter(|p| p.kind != PartKind::Open)
             .filter_map(|p| {
                 let mut at = 0u64;
+                let mut heights = false;
+                let mut dated = false;
                 for l in &p.locks {
                     at = at.max(match l {
-                        Lock::Wait { n, .. } => h.saturating_add(*n),
-                        Lock::FromHeight(x) => u64::try_from(*x).ok()?,
-                        Lock::AnyTime => 0,
+                        Lock::Wait { n, .. } => {
+                            heights = true;
+                            h.saturating_add(*n)
+                        }
+                        Lock::FromHeight(x) => {
+                            heights = true;
+                            u64::try_from(*x).ok()?
+                        }
+                        Lock::AnyTime => {
+                            heights = true;
+                            0
+                        }
+                        Lock::FromDate(_) if date_reached => {
+                            dated = true;
+                            0
+                        }
                         Lock::FromDate(_) | Lock::FromNever => return None,
                     });
                 }
-                Some(at)
+                (heights || !dated).then_some(at)
             })
             .min()
     }

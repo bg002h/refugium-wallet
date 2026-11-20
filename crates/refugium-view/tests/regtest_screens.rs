@@ -347,7 +347,8 @@ fn has(lines: &[String], i: usize, part: &str) {
 // ---- scpp_regtest_coin_opening ---------------------------------------------------------
 
 /// G1: the opening heights the wallet screen names (T-WS-07, T-WS-13, T-RC-12, T-WS-34, T-WS-09)
-/// match Core: on a 3of5-2heirs shaped card (a wait earliest, then a height earliest) and a
+/// match Core: the heir's spend uses the card's own lock values (the template's, never the height
+/// the screen printed), so a screen height is checked in both directions. On a 3of5-2heirs shaped card (a wait earliest, then a height earliest) and a
 /// Build-my-own style card (a height alone), the heir's signed spend is accepted with the tip at
 /// X - 1 and refused with it at X - 2 for a block wait (BIP 68: final in block h + N), and
 /// accepted at X and refused at X - 1 for a `from height` lock (`IsFinalTx`).
@@ -395,7 +396,8 @@ fn scpp_regtest_coin_opening() {
         assert_eq!(block_of(&w.rows[0]), x, "T-WS-13 names T-WS-07's block");
         assert_eq!(block_of(&w.deposits[0]), x, "T-WS-34 names the same height");
         assert_eq!(block_of(&fx.picker()), x, "T-RC-12");
-        let height = (NOT_FINAL, x);
+        // The spend's locktime is the template's own after(120), not the height the screen printed.
+        let height = (NOT_FINAL, 120);
         for at in [x - 1, x] {
             fx.mine_to(at);
             fx.expect("heir 2", &heir2, &c1, height, x, LOCKTIME);
@@ -413,7 +415,8 @@ fn scpp_regtest_coin_opening() {
         );
         let x = block_of(&w.card[0]);
         assert_eq!(block_of(&fx.picker()), x, "T-RC-03");
-        let height = (NOT_FINAL, x);
+        // The template's own after(200).
+        let height = (NOT_FINAL, 200);
         for at in [x - 1, x] {
             fx.mine_to(at);
             fx.expect("heir", &heir, &c1, height, x, LOCKTIME);
@@ -499,7 +502,8 @@ fn scpp_regtest_height_floor() {
     );
     assert_eq!(block_of(fallback.last().unwrap()), x, "T-SD-21");
     // The wait ended at h + 50; the floor holds the coin until X.
-    let both = (50, x);
+    // The template's own older(50) and after(300).
+    let both = (50, 300);
     for at in [x - 1, x] {
         fx.mine_to(at);
         fx.expect("heir", &heir, &c1, both, x, LOCKTIME);
@@ -743,11 +747,8 @@ fn unordered_s4() {
         let heir = fx.signer("heir", &[1]);
         let c1 = fx.pay(0);
         let w = fx.read();
-        // The date is reached, so the floor's text (T-WS-32, both locks) is gone. What the card
-        // shows instead is NOT asserted: the shipped screen shows no card line and no height
-        // here (`Reading::coin_open_height` is `None` for any part with a `from <date>` lock),
-        // though the spec's "ordinary texts apply" is T-WS-07 at h + N (FOLLOWUPS line in the
-        // resume 11 report). Core's side is asserted from the coin's own height: h + 50.
+        // The date is reached, so the floor's text (T-WS-32, both locks) is gone and the ordinary
+        // card line (T-WS-07, SP-2) names h + N, the block Core accepts the heir's spend in.
         assert!(
             w.card.iter().all(|l| !l.contains("whichever")),
             "T-WS-32 is gone: {:?}",
@@ -760,6 +761,12 @@ fn unordered_s4() {
         );
         let mined = json(&fx.r.cli(&["-rpcwallet=funder", "gettransaction", &c1.txid]));
         let x = mined["blockheight"].as_u64().unwrap() + 50;
+        assert_eq!(
+            w.card.first().map(|l| block_of(l)),
+            Some(x),
+            "T-WS-07 names h + N once the floor date is reached: {:?}",
+            w.card
+        );
         for at in [x - 2, x - 1] {
             fx.mine_to(at);
             fx.expect("the heir", &heir, &c1, (50, t), x - 1, BIP68);
