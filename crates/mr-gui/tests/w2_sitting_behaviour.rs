@@ -285,6 +285,32 @@ fn w2_spawn_holds() {
     );
 }
 
+/// Walk H-8 interim: the femtovg UI child runs without `WAYLAND_DISPLAY`, but carries it as
+/// `REFUGIUM_HOST_WAYLAND_DISPLAY`; the terminal it starts gets the host's value back, and
+/// never the helper name.
+#[test]
+fn h8_terminal_gets_host_wayland_display() {
+    let d = stubs();
+    let env = snapshot(
+        &search(&d),
+        &[
+            ("DISPLAY", ":0"),
+            ("REFUGIUM_HOST_WAYLAND_DISPLAY", "wayland-7"),
+        ],
+    );
+    assert_eq!(sitting_spawn::launch(&env, &command()), Launch::Started);
+    let term = env_map(&d.0.join("term.env"));
+    assert_eq!(
+        term.get("WAYLAND_DISPLAY").map(String::as_str),
+        Some("wayland-7")
+    );
+    assert_eq!(term.get("DISPLAY").map(String::as_str), Some(":0"));
+    assert!(
+        !term.contains_key("REFUGIUM_HOST_WAYLAND_DISPLAY"),
+        "{term:?}"
+    );
+}
+
 #[test]
 fn w2_spawn_early_exit() {
     let d = TempDir::new();

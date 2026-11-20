@@ -37,10 +37,16 @@ pub struct EnvSnapshot {
 
 impl EnvSnapshot {
     /// A snapshot of these variables.
+    ///
+    /// `REFUGIUM_HOST_WAYLAND_DISPLAY` (set by the launcher for a UI child that runs without
+    /// `WAYLAND_DISPLAY`, walk H-8 interim) is turned back into `WAYLAND_DISPLAY` and
+    /// dropped, so the terminal sees the host's session.
     pub fn from_pairs<I: IntoIterator<Item = (String, OsString)>>(pairs: I) -> EnvSnapshot {
-        EnvSnapshot {
-            vars: pairs.into_iter().collect(),
+        let mut vars: BTreeMap<String, OsString> = pairs.into_iter().collect();
+        if let Some(v) = vars.remove(crate::args::HOST_WAYLAND_DISPLAY_VAR) {
+            vars.insert("WAYLAND_DISPLAY".to_owned(), v);
         }
+        EnvSnapshot { vars }
     }
 
     /// The production constructor: the process environment.
