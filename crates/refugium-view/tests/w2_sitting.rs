@@ -3489,7 +3489,10 @@ fn w2_closing_files() {
     assert_eq!(
         t,
         C_03.replace("<path>", &closing_out_path(&ex).display().to_string())
-            .replace("<os error>", "No such file or directory (os error 2)")
+            .replace(
+                "<os error>",
+                &std::io::Error::from_raw_os_error(2).to_string()
+            )
     );
     assert_eq!(lines_of(&ex)[0], C_01, "W2-C-01 stays while none is read");
     write_i9(&ex, false, None);
