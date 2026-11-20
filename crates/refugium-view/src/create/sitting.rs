@@ -256,6 +256,23 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
     if hb.hot.is_some() && plan.hot.is_none() {
         return Some("it has a phone wallet, and the plan has none".to_owned());
     }
+    // s1 I-2: the `hot` block's parent is the plan's (its length may differ, ST-HOT-02).
+    if let (Some(ph), Some(hh)) = (&plan.hot, &hb.hot) {
+        let parent = match &ph.parent {
+            plan::HotParent::Letter { letter, .. } => hh.letter == *letter,
+            plan::HotParent::Brought { person, role } => {
+                plan.keys.iter().zip(&hb.keys).any(|(pk, hk)| {
+                    pk.letter.is_none()
+                        && pk.person == *person
+                        && pk.role == *role
+                        && hk.letter == hh.letter
+                })
+            }
+        };
+        if !parent {
+            return Some("the phone wallet's parent differs".to_owned());
+        }
+    }
     None
 }
 

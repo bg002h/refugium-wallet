@@ -2448,11 +2448,11 @@ fn w2_texts_unique() {
     // B4: every id of §W2-17 (W2-S-08 to W2-S-16 are A9a's, plan EXTEND A9a; W2-H-*, W2-C-*
     // and W2-W-* are phase B's).
     let phase_a: Vec<&(String, String)> = cells.iter().collect();
-    assert_eq!(phase_a.len(), 79, "the ids of §W2-17");
+    assert_eq!(phase_a.len(), 80, "the ids of §W2-17");
     let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 79, "every id once in the spec");
+    assert_eq!(ids.len(), 80, "every id once in the spec");
     let ours: Vec<(&str, String)> = vec![
         ("W2-P-01", tx::W2_P_01.into()),
         ("W2-P-02", tx::W2_P_02.into()),
@@ -2519,6 +2519,7 @@ fn w2_texts_unique() {
         ("W2-C-06", tx::W2_C_06.into()),
         ("W2-C-07", tx::W2_C_07.into()),
         ("W2-C-08", tx::W2_C_08.into()),
+        ("W2-C-09", tx::W2_C_09.into()),
         ("W2-W-01", tx::W2_W_01.into()),
         ("W2-W-02", tx::W2_W_02.into()),
         ("W2-W-03", tx::W2_W_03.into()),
@@ -3655,4 +3656,136 @@ fn w2p_exchange_complete() {
     assert!(!ex.m.exchange_complete());
     mint_card(&mut ex, vec!["card:".to_owned()]);
     assert!(ex.m.exchange_complete());
+}
+
+// ---- architect rw144 I-1 / I-2 (Claude Opus 5.5, claude-opus-5-5) ----
+
+const C_09: &str = "The closing result <path> is not for this wallet card: the sitting checked a closing file other than the one Refugium Wallet wrote for this card.";
+
+/// A fake api that gives a card other than `CardApi`'s and prints `lines`.
+struct OtherCardApi {
+    lines: Vec<String>,
+}
+
+impl CreateApi for OtherCardApi {
+    fn create(
+        &self,
+        _req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut report = Report::default();
+        for l in &self.lines {
+            report.line(l.clone());
+        }
+        Outcome {
+            report,
+            result: Ok((
+                0,
+                Some(MintedCard {
+                    strings: vec!["mr1cardthree".to_owned(), "mr1cardfour".to_owned()],
+                    set_id: "881b843e8775d318".into(),
+                    digest: "0000000000000004".into(),
+                }),
+            )),
+        }
+    }
+}
+
+fn mint_other_card(ex: &mut Ex, lines: Vec<String>) {
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = OtherCardApi { lines };
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    assert!(ex.m.minted().is_some(), "a card is minted");
+}
+
+/// An I9 `result pass` naming the I8 bytes `checked` (W1T §T10.5).
+fn write_i9_checked(ex: &Ex, checked: &[u8]) {
+    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
+    let text = format!(
+        "refugium-closing-out 1\nnetwork signet\nplan-id {}\nplan-sha256 {}\nclosing-in-sha256 {}\nresult pass\n",
+        plan::parse(&plan_bytes).unwrap().plan_id,
+        sha_hex(&plan_bytes),
+        sha_hex(checked)
+    );
+    std::fs::write(closing_out_path(ex), text).unwrap();
+}
+
+/// §W2-12 (s1 I-1): a closing result is this card's iff it names this card's I8.
+#[test]
+fn w2_closing_result_of_another_card() {
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_line(false, false));
+    let first = std::fs::read(closing_in_path(&ex)).unwrap();
+    write_i9_checked(&ex, &first);
+    assert_eq!(
+        ex.m.read_closing_result(),
+        ClosingRead::Pass,
+        "this card's check"
+    );
+    // Another card: a new I8; the I9 on disk is the first card's.
+    mint_other_card(&mut ex, k16_line(false, false));
+    assert_ne!(std::fs::read(closing_in_path(&ex)).unwrap(), first);
+    let c09 = C_09.replace("<path>", &closing_out_path(&ex).display().to_string());
+    assert_eq!(
+        ex.m.read_closing_result(),
+        ClosingRead::Refused(c09.clone())
+    );
+    let lines = lines_of(&ex);
+    assert_eq!(lines[0], C_01, "W2-C-01 stays");
+    assert_eq!(lines.last(), Some(&c09));
+    assert!(ex.m.spend_or_watch().is_none(), "no spend or watch");
+    assert!(!ex.m.exchange_complete());
+    // The first card made again: the same I8 bytes, so the sitting's check is this card's.
+    mint_card(&mut ex, k16_line(false, false));
+    assert_eq!(std::fs::read(closing_in_path(&ex)).unwrap(), first);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass, "the same I8");
+}
+
+/// §W2-7 item 4 (s1 I-2): I2's `hot <L>` is the plan's phone wallet parent.
+#[test]
+fn w2_handback_hot_parent_differs() {
+    let differs = |ex: &mut Ex, hbp: &PathBuf| {
+        let shown = hbp.display().to_string();
+        assert_eq!(
+            ex.m.read_handback(None),
+            ReadOutcome::Refused(
+                W2_HB_04
+                    .replace("<path>", &shown)
+                    .replace("<what differs>", "the phone wallet's parent differs")
+            )
+        );
+        assert_nothing_kept(&ex.m);
+    };
+    // `hot B 12`: a hand-back `hot C` (Bob's seed) or `hot D` (Carol the Heir's).
+    for l in ['C', 'D'] {
+        let mut ex = example_at(EXPORT_T);
+        assert!(ex.m.set_phone_wallet(true));
+        let (_dir, bytes, hbp) = exported(&mut ex);
+        let hb = with_hot(
+            &handback_for(&bytes, &[], false),
+            Some(hot_block(l, 12, 3, "E")),
+        );
+        std::fs::write(&hbp, hb).unwrap();
+        differs(&mut ex, &hbp);
+    }
+    // `hot ?` with `hot-parent` Bob (cosigner1, brought as K): a hand-back `hot B` (Alice's).
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let (_dir, bytes, hbp) = exported(&mut ex);
+    let hb = with_hot(
+        &handback_for(&bytes, &[("cosigner1", 'K')], false),
+        Some(hot_block('B', 24, 0, "E")),
+    );
+    std::fs::write(&hbp, hb).unwrap();
+    differs(&mut ex, &hbp);
+    // Its length may differ (ST-HOT-02): `hot B 24` for the plan's `hot B 12` is read.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 3, "E")));
 }

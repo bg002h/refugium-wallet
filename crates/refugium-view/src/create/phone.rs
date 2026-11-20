@@ -9,8 +9,8 @@ use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::{
     CreateModel, Entry, RowId, W2_C_01, W2_C_02, W2_C_03, W2_C_04, W2_C_05, W2_C_06, W2_C_07,
-    W2_C_08, W2_H_01, W2_H_05, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06, w2_h_02, w2_h_03,
-    w2_h_06, w2_h_07, w2_h_08, w2_w_04,
+    W2_C_08, W2_C_09, W2_H_01, W2_H_05, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06, w2_h_02,
+    w2_h_03, w2_h_06, w2_h_07, w2_h_08, w2_w_04,
 };
 use crate::wizard::texts::fill;
 
@@ -706,10 +706,17 @@ impl CreateModel {
             Ok(bytes) => match closing::parse_i9(&bytes) {
                 Err(err) => unread(err.to_string()),
                 Ok(i9) => {
-                    let sha: String = Sha256::digest(&e.bytes)
-                        .iter()
-                        .map(|b| format!("{b:02x}"))
-                        .collect();
+                    let hex = |b: &[u8]| -> String {
+                        Sha256::digest(b)
+                            .iter()
+                            .map(|x| format!("{x:02x}"))
+                            .collect()
+                    };
+                    let sha = hex(&e.bytes);
+                    // s1 I-1: the result names the I8 it checked; this card's is the one
+                    // written last (none for W2-C-08: no I8, so no result is this card's).
+                    let this_card = !self.sitting.closing.bytes.is_empty()
+                        && i9.closing_in_sha256 == hex(&self.sitting.closing.bytes);
                     let network = plan::parse(&e.bytes).map(|p| p.network).unwrap_or_default();
                     let differs = if i9.plan_id != e.plan_id {
                         Some("plan-id")
@@ -728,6 +735,9 @@ impl CreateModel {
                                 ("<plan-id, plan-sha256 or network>", what),
                             ],
                         )),
+                        None if !this_card => {
+                            ClosingRead::Refused(fill(W2_C_09, &[("<path>", &shown)]))
+                        }
                         None if i9.pass => ClosingRead::Pass,
                         None => ClosingRead::Fail,
                     }

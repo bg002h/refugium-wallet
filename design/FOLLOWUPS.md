@@ -6768,6 +6768,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: W2 phase B (hand-back read)
 - Source: design/agent-reports/review-w2-spec-r1.md (M-5); coordinator agent-reports/architect-w2-spec-r1.md
+- Closed by rw#144 fold r1 (architect rw144-i1-i2 Q2): W2-HB-04's list gained "the phone wallet's parent differs", row `w2_handback_hot_parent_differs`.
 - Owed: §W2-7 item 4: a hand-edited I2 whose `hot <X>` is not the plan's `hot <L>` (or, for `hot ?`, the hot parent's read letter) is not in W2-HB-04's list; `create` cross-checks the fingerprint, so it fails closed later. Add it to W2-HB-04's list with a row.
 
 ## w2-m-phase-d-gate-scripts

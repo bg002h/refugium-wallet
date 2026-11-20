@@ -937,6 +937,8 @@ pub const W2_C_06: &str =
 pub const W2_C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
 /// W2-C-08 (warning).
 pub const W2_C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
+/// W2-C-09 (warning); `<path>` is filled by the caller.
+pub const W2_C_09: &str = "The closing result <path> is not for this wallet card: the sitting checked a closing file other than the one Refugium Wallet wrote for this card.";
 
 // ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
 /// W2-H-03 (warning); `l` is `<L>`.
