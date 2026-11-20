@@ -7,8 +7,8 @@
 //! model takes the result back ([`super::BalanceModel::finish_receive`]).
 
 use mr_codec::api::{
-    self, AddressRequest, FirstReceivableEpochRequest, Io, Network, Outcome as MrOutcome, ScriptedIo, TipRequest,
-    WatchDescriptor,
+    self, AddressRequest, FirstReceivableEpochRequest, Io, Network, Outcome as MrOutcome,
+    ScriptedIo, TipRequest, WatchDescriptor,
 };
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
@@ -70,8 +70,17 @@ impl AddressApi for RealAddressApi {
         network: Network,
         io: &mut dyn Io,
     ) -> FirstEpoch {
-        let _ = (req, network, io);
-        FirstEpoch::Refused(String::new())
+        let o = api::first_receivable_epoch(req, network, io);
+        match &o.result {
+            Ok((_, Some(e))) => FirstEpoch::Epoch(*e),
+            Ok((_, None)) => FirstEpoch::None,
+            Err(_) => {
+                // mr's failure line: the last line of what it prints, `mr: <message>`.
+                let text = o.stderr();
+                let line = text.trim_end().lines().last().unwrap_or_default();
+                FirstEpoch::Refused(line.to_owned())
+            }
+        }
     }
 
     fn address(

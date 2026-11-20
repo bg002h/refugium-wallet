@@ -140,7 +140,9 @@ fn scpp_wait_text_seconds_keep_days() {
         "a block lock reads wait_text"
     );
     assert!(
-        p("@0 each UTXO's confirmation + 4,320 blocks").unwrap().contains("4,320 blocks ("),
+        p("@0 each UTXO's confirmation + 4,320 blocks")
+            .unwrap()
+            .contains("4,320 blocks ("),
         "the library form names the blocks"
     );
 }
@@ -176,9 +178,17 @@ fn real_epoch(height: u32) -> balance::FirstEpoch {
 #[test]
 fn scpp_epoch_api_typed_none() {
     use balance::FirstEpoch;
-    assert_eq!(real_epoch(support::TIP_HEIGHT), FirstEpoch::Epoch(0), "a receivable epoch");
-    assert_eq!(real_epoch(1_259_000), FirstEpoch::None, "every deadline within the lead");
-    match real_epoch(u32::MAX) {
+    assert_eq!(
+        real_epoch(support::TIP_HEIGHT),
+        FirstEpoch::Epoch(0),
+        "a receivable epoch"
+    );
+    assert_eq!(
+        real_epoch(499_999_999),
+        FirstEpoch::None,
+        "no epoch left receivable at the last block height"
+    );
+    match real_epoch(500_000_000) {
         FirstEpoch::Refused(line) => assert!(line.starts_with("mr: "), "mr's failure line: {line}"),
         other => panic!("a refused tip answers refused, not {other:?}"),
     }

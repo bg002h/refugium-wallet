@@ -1105,9 +1105,17 @@ fn s4_editor_field_refusals() {
     // A4: under 4,800 blocks the hint adds its sentence.
     let low = "Under 4,800 blocks, the Refugium may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
     for (t, base, sentence) in [
-        ("4799", "About 4,799 blocks (29 to 37 days) after Mint.", true),
+        (
+            "4799",
+            "About 4,799 blocks (29 to 37 days) after Mint.",
+            true,
+        ),
         ("1", "About 1 block (9 to 11 minutes) after Mint.", true),
-        ("4800", "About 4,800 blocks (30 to 37 days) after Mint.", false),
+        (
+            "4800",
+            "About 4,800 blocks (30 to 37 days) after Mint.",
+            false,
+        ),
     ] {
         m.set_field(p, Field::NotBefore, t);
         let want = if sentence {
