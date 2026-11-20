@@ -19,6 +19,8 @@ pub mod heading {
     pub const MAKE: &str = "Make each seed";
     /// Section 3, shown when a seed is grown.
     pub const ROOT: &str = "The root";
+    /// Section 4, shown when a person can have a phone wallet (§W2-12).
+    pub const PHONE: &str = "Phone wallet";
     /// Section 5, shown with a sitting seed.
     pub const PLATES: &str = "Plates";
     /// Section 6, shown with a sitting seed.

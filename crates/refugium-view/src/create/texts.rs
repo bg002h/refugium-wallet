@@ -879,16 +879,24 @@ pub const W2_L_03: &str =
 
 // ---- W2 phase B, step B1: the phone wallet question (§W2-12, §W2-17).
 /// W2-H-01 (body).
-pub const W2_H_01: &str = "";
+pub const W2_H_01: &str = "Make a phone wallet in this sitting?";
 /// W2-H-02 (hint); `<index>` stays as written (the sitting finds it).
-pub fn w2_h_02(_parent_title: &str, _l: char, _len: u8) -> String {
-    String::new()
+pub fn w2_h_02(parent_title: &str, l: char, len: u8) -> String {
+    "The phone wallet's seed is a BIP-85 child of <parent title> (seed <L>), at m/83696968'/39'/0'/<len>'/<index>', the index found in the sitting. More phone wallets can be added later, each on a new card, in another sitting with <parent title>."
+        .replace("<parent title>", parent_title)
+        .replace("<L>", &l.to_string())
+        .replace("<len>", &len.to_string())
 }
-/// W2-H-06 (hint); `l` is `None` for a brought parent.
-pub fn w2_h_06(_parent_title: &str, _l: Option<char>) -> String {
-    String::new()
+/// W2-H-06 (hint); `l` is `None` for a brought parent (no ` (seed <L>)`).
+pub fn w2_h_06(parent_title: &str, l: Option<char>) -> String {
+    let seed = l.map_or(String::new(), |l| format!(" (seed {l})"));
+    format!(
+        "The phone wallet's plate is optional: its seed can be made again from {parent_title}'s plate{seed} and the index the sitting records on the card."
+    )
 }
 /// W2-H-08 (hint).
-pub fn w2_h_08(_holder: &str, _parent_title: &str) -> String {
-    String::new()
+pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
+    "<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own."
+        .replace("<holder>", holder)
+        .replace("<parent title>", parent_title)
 }

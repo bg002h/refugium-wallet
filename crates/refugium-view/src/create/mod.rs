@@ -1995,6 +1995,9 @@ impl CreateModel {
         if self.any_make(|m| m == menu::seeds::Make::Grown) {
             headings.push(sp::heading::ROOT);
         }
+        if self.phone_section().is_some() {
+            headings.push(sp::heading::PHONE);
+        }
         if self.any_make(menu::seeds::Make::is_sitting) {
             headings.push(sp::heading::PLATES);
             headings.push(sp::heading::SITTING);
@@ -2294,7 +2297,11 @@ impl CreateModel {
         if brought > 0 {
             parts.push(format!("up to {brought} for brought seeds"));
         }
-        let n = root + seeds + brought;
+        let phone = usize::from(self.phone_plate_counts());
+        if phone > 0 {
+            parts.push("1 phone wallet plate".to_owned());
+        }
+        let n = root + seeds + brought + phone;
         Some(PlatesSection {
             line: w2_pc_01(&n.to_string(), &parts.join(", ")),
             hint: w2_pc_02(root > 0),

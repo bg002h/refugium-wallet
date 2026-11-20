@@ -1,8 +1,11 @@
 //! W2 phase B (design/SPEC_w2_mr_gui_sitting.md §W2-12): the phone wallet question of
 //! step 4, the `hot` block of the plan (I1) and the draft's `hot` object.
 
-use super::menu::seeds::SeedId;
-use super::{CreateModel, RowId};
+use mr_codec::sitting::plan;
+use serde_json::{Value, json};
+
+use super::menu::seeds::{Make, SeedId, SeedKind};
+use super::{CreateModel, Entry, RowId, W2_H_01, w2_h_02, w2_h_06, w2_h_08};
 
 /// The two radios of W2-H-01.
 pub const PHONE_NO: &str = "No";
@@ -89,38 +92,298 @@ pub struct PhoneSection {
 }
 
 impl CreateModel {
+    /// The seeds a phone wallet can be made from (§W2-12 "Whose", "From which seed"): a
+    /// sitting seed of the Creator, the emergency key or a Co-signer, never an Heir's.
+    fn phone_seeds(&self) -> Vec<SeedId> {
+        if self.entry != Entry::BuildMyOwn {
+            return Vec::new();
+        }
+        self.build_seeds()
+            .into_iter()
+            .filter(|s| s.kind != SeedKind::Heir)
+            .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
+            .collect()
+    }
+
+    /// The persons offered, in row order.
+    fn phone_people(&self) -> Vec<RowId> {
+        let seeds = self.phone_seeds();
+        self.people
+            .ids()
+            .into_iter()
+            .filter(|p| seeds.iter().any(|s| s.person == *p))
+            .collect()
+    }
+
+    /// The chosen person and seed whatever the answer: the stored ones while they are still
+    /// offered, else the first.
+    fn phone_choice(&self) -> Option<(RowId, SeedId)> {
+        let people = self.phone_people();
+        let seeds = self.phone_seeds();
+        let holder = self
+            .sitting
+            .hot
+            .holder
+            .filter(|h| people.contains(h))
+            .or_else(|| people.first().copied())?;
+        let parent = self
+            .sitting
+            .hot
+            .parent
+            .filter(|s| s.person == holder && seeds.contains(s))
+            .or_else(|| seeds.iter().copied().find(|s| s.person == holder))?;
+        Some((holder, parent))
+    }
+
+    /// The person and seed of the phone wallet when the answer is Yes.
+    fn phone_effective(&self) -> Option<(RowId, SeedId)> {
+        self.sitting.hot.on.then(|| self.phone_choice()).flatten()
+    }
+
+    fn phone_brought(&self, s: SeedId) -> bool {
+        self.makes.get(s) == Some(Make::Existing)
+    }
+
     /// "Phone wallet" (§W2-12); `None` when no person is eligible.
     pub fn phone_section(&self) -> Option<PhoneSection> {
-        None
+        let (holder, parent) = self.phone_choice()?;
+        let on = self.sitting.hot.on;
+        let h = &self.sitting.hot;
+        let whose = self
+            .phone_people()
+            .into_iter()
+            .map(|p| Pick {
+                id: p,
+                label: self.people.title(p),
+                chosen: p == holder,
+            })
+            .collect();
+        let parents = self
+            .phone_seeds()
+            .into_iter()
+            .filter(|s| s.person == holder)
+            .map(|s| Pick {
+                id: s,
+                label: self.seed_title(s),
+                chosen: s == parent,
+            })
+            .collect();
+        let brought = self.phone_brought(parent);
+        let title = self.people.title(parent.person);
+        let letter = (!brought).then(|| self.letters.get(parent).unwrap_or('?'));
+        let words = if on && !brought {
+            [24u8, 12]
+                .into_iter()
+                .map(|w| Pick {
+                    id: w,
+                    label: format!("{w} words"),
+                    chosen: h.words == w,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let (hint, plate_hint) = if !on {
+            (String::new(), String::new())
+        } else {
+            (
+                match letter {
+                    Some(l) => w2_h_02(&title, l, h.words),
+                    None => w2_h_08(&self.people.title(holder), &title),
+                },
+                w2_h_06(&title, letter),
+            )
+        };
+        Some(PhoneSection {
+            question: W2_H_01,
+            on,
+            whose,
+            parents,
+            words,
+            plate: h.plate,
+            plate_hint,
+            hint,
+        })
     }
 
     /// The seed chosen as the phone wallet's parent; `None` with the answer No.
     pub fn phone_parent(&self) -> Option<SeedId> {
-        None
+        self.phone_effective().map(|(_, s)| s)
     }
 
-    /// Answer W2-H-01; whether the answer changed.
-    pub fn set_phone_wallet(&mut self, _on: bool) -> bool {
-        false
+    /// Answer W2-H-01; whether the answer changed. Yes needs a person to offer.
+    pub fn set_phone_wallet(&mut self, on: bool) -> bool {
+        if on == self.sitting.hot.on || (on && self.phone_choice().is_none()) {
+            return false;
+        }
+        self.sitting.hot.on = on;
+        self.sitting.hot.declined = false;
+        self.changed(false);
+        true
     }
 
-    /// Choose whose phone wallet; whether it changed.
-    pub fn set_phone_holder(&mut self, _p: RowId) -> bool {
-        false
+    /// Choose whose phone wallet; whether it changed. The first of their seeds is the parent.
+    pub fn set_phone_holder(&mut self, p: RowId) -> bool {
+        if !self.phone_people().contains(&p) || self.phone_choice().map(|c| c.0) == Some(p) {
+            return false;
+        }
+        self.sitting.hot.holder = Some(p);
+        self.sitting.hot.parent = None;
+        self.sitting.hot.declined = false;
+        self.changed(false);
+        true
     }
 
-    /// Choose the parent seed; whether it changed.
-    pub fn set_phone_parent(&mut self, _s: SeedId) -> bool {
-        false
+    /// Choose the parent seed (one of the chosen person's); whether it changed.
+    pub fn set_phone_parent(&mut self, s: SeedId) -> bool {
+        let Some((holder, parent)) = self.phone_choice() else {
+            return false;
+        };
+        if s == parent || s.person != holder || !self.phone_seeds().contains(&s) {
+            return false;
+        }
+        self.sitting.hot.holder = Some(holder);
+        self.sitting.hot.parent = Some(s);
+        self.sitting.hot.declined = false;
+        self.changed(false);
+        true
     }
 
-    /// Choose 12 or 24 words; whether it changed.
-    pub fn set_phone_words(&mut self, _w: u8) -> bool {
-        false
+    /// Choose 12 or 24 words (not for a brought parent); whether it changed.
+    pub fn set_phone_words(&mut self, w: u8) -> bool {
+        let Some((_, parent)) = self.phone_choice() else {
+            return false;
+        };
+        if !matches!(w, 12 | 24) || w == self.sitting.hot.words || self.phone_brought(parent) {
+            return false;
+        }
+        self.sitting.hot.words = w;
+        self.changed(false);
+        true
     }
 
     /// Tick or untick the phone wallet's plate; whether it changed.
-    pub fn set_phone_plate(&mut self, _on: bool) -> bool {
-        false
+    pub fn set_phone_plate(&mut self, on: bool) -> bool {
+        if on == self.sitting.hot.plate {
+            return false;
+        }
+        self.sitting.hot.plate = on;
+        self.changed(false);
+        true
+    }
+
+    /// Whether the plan has a phone wallet plate (the answer is Yes, its tick is on).
+    pub(super) fn phone_plate_counts(&self) -> bool {
+        self.phone_effective().is_some() && self.sitting.hot.plate
+    }
+
+    /// I1's `hot` block (§W2-12), when the answer is Yes.
+    pub(super) fn plan_hot(&self) -> Option<plan::Hot> {
+        let (_, parent) = self.phone_effective()?;
+        let (holder, role) = self.plan_person(parent)?;
+        let mut taken: Vec<char> = self
+            .build_seeds()
+            .into_iter()
+            .filter(|s| *s != parent && self.makes.get(*s).is_some_and(|m| m != Make::Existing))
+            .filter_map(|s| self.letters.get(s))
+            .collect();
+        taken.sort_unstable();
+        taken.dedup();
+        let parent_form = if self.phone_brought(parent) {
+            plan::HotParent::Brought {
+                person: holder.clone(),
+                role: role.to_owned(),
+            }
+        } else {
+            plan::HotParent::Letter {
+                letter: self.letters.get(parent)?,
+                words: self.sitting.hot.words,
+                floor: None,
+            }
+        };
+        Some(plan::Hot {
+            parent: parent_form,
+            holder,
+            seat: None,
+            taken,
+            plate: self.sitting.hot.plate,
+            paths: ["m/86h/1h/0h", "m/84h/1h/0h", "m/49h/1h/0h", "m/44h/1h/0h"]
+                .map(str::to_owned)
+                .to_vec(),
+        })
+    }
+
+    /// The draft's `hot` object (§W2-15): the person and seed as chosen now when the
+    /// answer is Yes.
+    pub(super) fn hot_value(&self) -> Value {
+        use super::draft::seed_value;
+        let h = &self.sitting.hot;
+        let (holder, parent) = match self.phone_effective() {
+            Some((p, s)) => (Some(p), Some(s)),
+            None => (h.holder, h.parent),
+        };
+        json!({
+            "on": h.on,
+            "holder": holder.map_or(Value::Null, |p| json!(p.0)),
+            "parent": parent.map_or(Value::Null, seed_value),
+            "words": h.words,
+            "plate": h.plate,
+            "declined": h.declined,
+            "closing": match h.closing {
+                Some(Closing::Pass) => json!("pass"),
+                Some(Closing::Fail) => json!("fail"),
+                None => Value::Null,
+            },
+            "use": if h.watch { json!("watch") } else { Value::Null },
+            "account": h.account.map_or(Value::Null, |a| json!(a)),
+        })
+    }
+
+    /// Restore the draft's `hot` object; a draft with none loads the defaults (STOP-P1 (b)).
+    /// `None` for a malformed one.
+    pub(super) fn load_hot(&mut self, v: Option<&Value>) -> Option<()> {
+        use super::draft::read_seed;
+        let mut h = Hot::default();
+        if let Some(v) = v {
+            let o = v.as_object()?;
+            h.on = o.get("on")?.as_bool()?;
+            h.holder = match o.get("holder")? {
+                Value::Null => None,
+                x => Some(RowId(u32::try_from(x.as_u64()?).ok()?)).filter(|p| self.people.ids().contains(p)),
+            };
+            h.parent = match o.get("parent")? {
+                Value::Null => None,
+                x => Some(read_seed(x)?).filter(|s| self.build_seeds().contains(s)),
+            };
+            h.words = match o.get("words")?.as_u64()? {
+                12 => 12,
+                24 => 24,
+                _ => return None,
+            };
+            h.plate = o.get("plate")?.as_bool()?;
+            h.declined = o.get("declined")?.as_bool()?;
+            h.closing = match o.get("closing")? {
+                Value::Null => None,
+                x => match x.as_str()? {
+                    "pass" => Some(Closing::Pass),
+                    "fail" => Some(Closing::Fail),
+                    _ => return None,
+                },
+            };
+            h.watch = match o.get("use")? {
+                Value::Null => false,
+                x if x.as_str()? == "watch" => true,
+                _ => return None,
+            };
+            h.account = match o.get("account")? {
+                Value::Null => None,
+                x => match x.as_u64()? {
+                    a @ (86 | 84 | 49 | 44) => Some(u16::try_from(a).ok()?),
+                    _ => return None,
+                },
+            };
+        }
+        self.sitting.hot = h;
+        Some(())
     }
 }

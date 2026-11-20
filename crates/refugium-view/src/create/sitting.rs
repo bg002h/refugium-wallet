@@ -488,7 +488,7 @@ impl CreateModel {
         out
     }
 
-    /// The draft's `sitting` object (§W2-15); phase A writes no `hot`.
+    /// The draft's `sitting` object (§W2-15), with its `hot` object (phase B).
     pub(super) fn sitting_value(&self) -> Value {
         use super::draft::{make_word, seed_value};
         let path = |p: &Path| Value::String(p.display().to_string());
@@ -527,6 +527,7 @@ impl CreateModel {
                 json!({ "height": height, "time": time, "now": now })
             }),
             "label": self.sitting.label,
+            "hot": self.hot_value(),
         })
     }
 
@@ -598,6 +599,7 @@ impl CreateModel {
             )),
         };
         self.sitting.label = o.get("label")?.as_bool()?;
+        self.load_hot(o.get("hot"))?;
         self.refresh_handback();
         Some(())
     }
@@ -819,7 +821,13 @@ impl CreateModel {
             hand_back: e
                 .exported_to
                 .join(format!("refugium-handback-{}.txt", e.plan_id)),
-            closing: None,
+            // §W2-6: a plan with a `hot` block adds the closing pair.
+            closing: Some((
+                e.exported_to
+                    .join(format!("refugium-closing-in-{}.txt", e.plan_id)),
+                e.exported_to
+                    .join(format!("refugium-closing-out-{}.txt", e.plan_id)),
+            )),
         })
     }
 
@@ -1251,7 +1259,7 @@ impl CreateModel {
     }
 
     /// A seed's I1 `person` and `role` (§W2-5 "Person and role"); `None` with no role token.
-    fn plan_person(&self, s: SeedId) -> Option<(String, &'static str)> {
+    pub(super) fn plan_person(&self, s: SeedId) -> Option<(String, &'static str)> {
         let token = menu::derive::token(&self.people, s.person)?;
         Some(match s.kind {
             SeedKind::Emergency => (format!("{token}-emergency"), "creator"),
@@ -1359,7 +1367,7 @@ impl CreateModel {
             keys,
             // W1T §T19.7's `record-seed` blocks: FOLLOWUPS `w2-b-record-seed-blocks`.
             records: Vec::new(),
-            hot: None,
+            hot: self.plan_hot(),
             key_a_line: None,
         })
     }

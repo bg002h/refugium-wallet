@@ -4066,11 +4066,11 @@ fn s4_minted_who_can_spend() {
     assert_eq!(w[1], "spending path 1: @0 (creator) alone, any time");
     assert_eq!(
         w[2],
-        "spending path 2: @1 (creator) alone, 382 days after each deposit"
+        "spending path 2: @1 (creator) alone, 61,215 blocks (382 to 468 days) after each deposit"
     );
     assert_eq!(
         w[3],
-        "spending path 3: @2 (heir1) alone, 164 days after each deposit"
+        "spending path 3: @2 (heir1) alone, 26,280 blocks (164 to 201 days) after each deposit"
     );
     assert!(
         w[4].starts_with("spending path 4: @3 (heir2) alone, estimated to open between"),
@@ -5800,6 +5800,7 @@ fn s5_page_parts_order() {
             "Letters and key order",
             "Your seeds",
             "The root",
+            "Phone wallet",
             "Plates",
             "The sitting",
             "Each seat's key"

@@ -1442,9 +1442,11 @@ fn w2p_command_quote() {
     assert_eq!(
         t.command,
         Some(format!(
-            "mr-sitting sit --plan {} --hand-back {}",
+            "mr-sitting sit --plan {} --hand-back {} --closing-in {} --closing-out {}",
             q(&plan_path),
-            q(&hb)
+            q(&hb),
+            q(&folder.join("refugium-closing-in-2290d2c2.txt")),
+            q(&folder.join("refugium-closing-out-2290d2c2.txt"))
         ))
     );
     assert!(
