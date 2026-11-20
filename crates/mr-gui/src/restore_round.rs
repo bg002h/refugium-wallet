@@ -94,6 +94,19 @@ impl RestoreHandle {
         ctl.node.with_ref(|n| ctl.model.watching_set_id(n, now))
     }
 
+    /// Give back a run that waits at the wallet-file screen (the same two calls as step 6's
+    /// "Back"), when the window ends the Restore work; a no-op when no run waits.
+    pub(crate) fn back_at_wallet_file(&self) {
+        let node = {
+            let mut guard = self.ctl.borrow_mut();
+            let ctl = &mut *guard;
+            let model = &mut ctl.model;
+            ctl.node.with(|n, _| model.back_at_wallet_file(n));
+            ctl.node.clone()
+        };
+        node.changed();
+    }
+
     /// Show the model on the window, and tell the listeners.
     pub(crate) fn redraw(&self, app: &AppWindow) {
         refresh(app, &self.ctl);

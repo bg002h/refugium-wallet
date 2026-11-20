@@ -174,6 +174,16 @@ fn with_restore<R>(restore: &Option<RestoreHandle>, f: impl FnOnce(&mut RestoreM
     }
 }
 
+/// Restore work ended by the window: a run waiting at the wallet-file screen is given back, so
+/// its node job lock is not kept with no screen to answer it (review rw#149 I-1). A no-op when no
+/// run waits. Call with no borrow of `c` held.
+fn release_waiting_run(c: &Shared) {
+    let restore = c.borrow().save.restore.clone();
+    if let Some(h) = restore {
+        h.back_at_wallet_file();
+    }
+}
+
 /// Redraw Restore after the save state changed what it holds.
 fn redraw_restore(app: &AppWindow, c: &Shared) {
     let restore = c.borrow().save.restore.clone();
@@ -722,6 +732,7 @@ fn close_item(app: &AppWindow, c: &Shared) {
 
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
+    release_waiting_run(c);
     app.invoke_switch_profile();
     redraw_restore(app, c);
     refresh(app, c);
@@ -1089,6 +1100,7 @@ fn close_and_start(app: &AppWindow, c: &Shared) {
         })
     };
     if let Some(what) = what {
+        release_waiting_run(c);
         begin_new(app, c, what);
     } else {
         refresh(app, c);
@@ -1217,6 +1229,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         show_opened_item(app, c);
     }
     if closed {
+        release_waiting_run(c);
         app.invoke_switch_profile();
         redraw_restore(app, c);
     }
@@ -1505,12 +1518,17 @@ fn advance(app: &AppWindow, c: &Shared) {
                 let closing = with_restore(&restore, |r| {
                     ctl.save.session.press_close_with(&mut ctl.model, r)
                 });
+                let ended = matches!(closing, Closing::Ended);
                 if let Closing::Save(job) = closing {
                     // Nothing was due, so no save can come back; do not lose the file's key.
                     drop(job);
                     ctl.save.session.close();
                     ctl.save.after = None;
                     return;
+                }
+                drop(guard);
+                if ended {
+                    release_waiting_run(c);
                 }
             }
             Step::Done(After::CloseWindow) => {
@@ -1556,6 +1574,7 @@ fn file_closed_by_change(session: &mut SaveSession) -> bool {
 /// The close-and-open question's "Close and open" or "Close without saving", and the end of its
 /// Save: the work ends, the file closes and the Open dialog shows (SL-5).
 fn close_and_open(app: &AppWindow, c: &Shared) {
+    let mut ended = false;
     {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1567,6 +1586,7 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
             ctl.save.session.close_and_open(&svc, &mut ctl.model, r)
         });
         if let Some(dialog) = dialog {
+            ended = true;
             let b = app.global::<SaveLoadBridge>();
             b.set_open_from(dialog.path().into());
             b.set_open_message("".into());
@@ -1575,6 +1595,9 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
             b.set_open_open(true);
             ctl.save.open_dialog = Some(dialog);
         }
+    }
+    if ended {
+        release_waiting_run(c);
     }
     redraw_restore(app, c);
     refresh(app, c);

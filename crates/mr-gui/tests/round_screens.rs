@@ -5738,16 +5738,12 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     let r = app.global::<RestoreBridge>();
     assert!(r.invoke_open_step(5));
     want(&app, "Check", false, "while the run waits");
-    to_start(&app);
-    // FIX file workflow D2: one work per window. Create cannot be filled while the Restore run
-    // waits (starting it closes the Restore work), so "Mint disabled while a Restore run waits"
-    // is no longer a state a holder can reach; the row keeps the Restore half and Create's Mint
-    // after the run ended.
-    to_start(&app);
-    by_label(&app, "Return to your work").invoke_accessible_default_action();
-    assert!(r.invoke_open_step(6));
-    press(&app, "Back");
-    to_start(&app);
+    // FIX file workflow D2: one work per window, so Create cannot be filled while the Restore
+    // run waits; the New question's "Close without saving" discards the waiting run and gives
+    // back its node job lock (review rw#149 I-1), so Restore's Check works again and Create's
+    // Mint is enabled once Create is filled.
+    restore_step5(&app);
+    want(&app, "Check", true, "after the waiting run was discarded");
     create_step4(&app);
     let c = app.global::<CreateBridge>();
     want(&app, "Mint", true, "after the run ended");

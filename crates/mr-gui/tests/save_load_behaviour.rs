@@ -3206,3 +3206,98 @@ fn sl3_new_question_keyboard() {
     press(&app, "Return to your work");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2);
 }
+
+/// Review rw#149 I-2 (plant 1): in a several-item file the header "Save" opens the Save as dialog
+/// (T38), and saving there puts the opened row in a file of its own; the several-item file is not
+/// written.
+#[test]
+fn sl3_split_several_item_file_via_save() {
+    let dir = root("fw_split");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let before = std::fs::read(&path).unwrap();
+    let old_items = items_in(&dir, &path);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    press_id(&app, "StartFlowHeader::header-save");
+    assert!(has_field(&app, "Save to"), "Save did not open Save as");
+    assert!(
+        has_label(&app, &texts::fill(texts::T38, &[("file name", "two.dat")])),
+        "no T38"
+    );
+    let new = dir.join("home").join("split.dat");
+    field(&app, "Save to").set_accessible_value(new.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(!has_field(&app, "Save to"));
+    assert_eq!(std::fs::read(&path).unwrap(), before, "two.dat was written");
+    assert!(new.exists(), "no new file");
+    let items = items_in(&dir, &new);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind, old_items[0].kind);
+    assert_eq!(
+        items[0].records, old_items[0].records,
+        "the opened row's records"
+    );
+    assert_eq!(
+        app.global::<SaveLoadBridge>().get_window_title().as_str(),
+        "split.dat - Refugium Wallet"
+    );
+}
+
+/// Review rw#149 I-2 (plant 2): Save as of a finished setup writes the setup (kind 3, kit notes
+/// and Mint replay), not a first-save draft.
+#[test]
+fn sl3_save_as_of_a_finished_setup() {
+    let (app, dir, path, _knobs) = saved_window("fw_saveas_setup", true);
+    reach_mint(&app);
+    press_mint(&app);
+    let old = items_in(&dir, &path);
+    assert_eq!(old.len(), 1);
+    assert_finished_setup(&old[0]);
+    press_id(&app, "StartFlowHeader::header-save-as");
+    assert!(has_field(&app, "Save to"));
+    let new = dir.join("home").join("second.dat");
+    field(&app, "Save to").set_accessible_value(new.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(!has_field(&app, "Save to"));
+    let items = items_in(&dir, &new);
+    assert_eq!(items.len(), 1);
+    assert_finished_setup(&items[0]);
+    assert_eq!(items[0].kind, 3);
+    assert_eq!(items[0].records, old[0].records, "the setup's records");
+}
+
+/// Review rw#149 I-2 (plant 3): a header Close with work the open file cannot take (a minted
+/// file whose card was changed) asks T36 with T39 in its message line; the file stays open and
+/// "Save" opens Save as.
+#[test]
+fn sl3_header_close_with_detached_work_asks() {
+    let (app, dir, path, _knobs) = saved_window("fw_detached_close", true);
+    reach_mint(&app);
+    press_mint(&app);
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert!(has_label(&app, texts::T36), "no T36");
+    let message = app.global::<CreateBridge>().get_close_message();
+    assert!(
+        message
+            .as_str()
+            .contains(&texts::fill(texts::T39, &[("file name", "work.dat")])),
+        "no T39 in the message line: {message}"
+    );
+    assert!(app.window().is_visible());
+    assert!(lock_held(&dir, &path), "the file closed");
+    press_id(&app, CQ_SAVE);
+    settle(&app);
+    assert!(has_field(&app, "Save to"), "Save did not open Save as");
+}
