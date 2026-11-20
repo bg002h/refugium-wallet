@@ -163,7 +163,7 @@ pub fn read(
     sc: &ScriptedCore,
 ) -> Result<(), Gate> {
     let mut core = sc.clone();
-    b.read(m, node, &mut core, &CLOCK, AT)
+    b.read(m, node, &mut core, &CLOCK, AT, &Constructed::none())
 }
 
 /// The methods called after the first `skip` events (not calls: a count

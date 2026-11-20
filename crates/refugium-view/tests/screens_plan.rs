@@ -577,3 +577,273 @@ fn scpp_label_reading_is_total() {
         .is_none()
     );
 }
+
+// ---- B2: d(k), o(k), the kinds, the read job ------------------------------------------
+
+use std::sync::{Arc, Mutex};
+
+use mr_codec::api::{Io, Network, Outcome as MrOutcome};
+use refugium_view::balance::{AddressApi, FirstEpoch};
+use refugium_view::epoch::{Kind, kind_of};
+
+/// One recorded epoch request: shape, `min_lead`, tip height and time, and the number of Core
+/// calls the scripted node had already seen.
+type EpochLog = Arc<Mutex<Vec<(Option<usize>, u32, u32, u32, usize)>>>;
+
+/// A stand-in for `api::first_receivable_epoch` that records each request and answers from a script.
+#[derive(Clone)]
+struct FakeEpochs {
+    log: EpochLog,
+    answer: Arc<dyn Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync>,
+    core: Option<refugium_node::fake::ScriptedCore>,
+}
+
+impl FakeEpochs {
+    fn new(answer: impl Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync + 'static) -> Self {
+        FakeEpochs {
+            log: Arc::default(),
+            answer: Arc::new(answer),
+            core: None,
+        }
+    }
+    fn requests(&self) -> Vec<(Option<usize>, u32, u32, u32, usize)> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+impl AddressApi for FakeEpochs {
+    fn address(
+        &self,
+        _: mr_codec::api::AddressRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> MrOutcome<Option<String>> {
+        MrOutcome {
+            report: Default::default(),
+            result: Err(mr_codec::api::Failure::fail("no address in this fake")),
+        }
+    }
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> FirstEpoch {
+        let seen = self.core.as_ref().map_or(0, |c| c.events().len());
+        self.log.lock().unwrap().push((
+            req.shape,
+            req.min_lead,
+            req.tip.height,
+            req.tip.time,
+            seen,
+        ));
+        (self.answer)(req.shape, req.min_lead)
+    }
+}
+
+fn tip() -> refugium_node::node::Tip {
+    refugium_node::node::Tip {
+        blocks: u64::from(support::TIP_HEIGHT),
+        mediantime: u64::from(support::TIP_TIME),
+    }
+}
+
+/// SP-2, SP-18 item 1: the request has `min_lead` 180 and refuge k's shape (`None` for shape 0).
+#[test]
+fn scp_deposit_epoch_at_lead_180() {
+    let fake = FakeEpochs::new(|_, _| FirstEpoch::Epoch(2));
+    let v = balance::epoch_calls(
+        &[support::CARD.to_owned()],
+        2,
+        Network::Signet,
+        tip(),
+        &fake,
+    );
+    let at_180: Vec<_> = fake
+        .requests()
+        .into_iter()
+        .filter(|r| r.1 == 180)
+        .map(|r| r.0)
+        .collect();
+    assert_eq!(
+        at_180,
+        vec![None, Some(1)],
+        "shape 0 as None, refuge 1 its own shape"
+    );
+    assert_eq!(v.d, vec![FirstEpoch::Epoch(2), FirstEpoch::Epoch(2)]);
+}
+
+/// SP-2: o = 1, d = 2: epoch 0 open, 1 inside the lead, 2 takes deposits, 3 later.
+#[test]
+fn scp_epoch_kinds_from_o_and_d() {
+    let (o, d) = (FirstEpoch::Epoch(1), FirstEpoch::Epoch(2));
+    let kinds: Vec<_> = (0..4).map(|e| kind_of(e, &d, &o)).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            Some(Kind::Open),
+            Some(Kind::InsideLead),
+            Some(Kind::TakesDeposits),
+            Some(Kind::Later)
+        ]
+    );
+}
+
+/// SP-7: the read job ends with the epoch calls (refuge 0 at 180 then 0), each with the read's
+/// tip, after the Core calls; the read shows amounts; a refusing fake leaves them shown.
+#[test]
+fn scp_epoch_reads_in_read_job() {
+    let (m, mut node, sc) = watching_fast();
+    let mut fake = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 1 }));
+    fake.core = Some(sc.clone());
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    sc.clear();
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &fake)
+        .unwrap();
+    let want_tip = (support::TIP_HEIGHT, support::TIP_TIME);
+    let got: Vec<_> = fake
+        .requests()
+        .into_iter()
+        .map(|r| (r.0, r.1, r.2, r.3))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (None, 180, want_tip.0, want_tip.1),
+            (None, 0, want_tip.0, want_tip.1)
+        ]
+    );
+    assert!(
+        fake.requests().iter().all(|r| r.4 >= 4),
+        "after the read's four Core calls: {:?}",
+        fake.requests()
+    );
+    assert!(view(&b, &m, &node).sums.is_some(), "amounts shown");
+    let v = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (v.d.clone(), v.o.clone()),
+        (vec![FirstEpoch::Epoch(2)], vec![FirstEpoch::Epoch(1)])
+    );
+    // A refusing fake leaves the read's amounts shown.
+    let refuse = FakeEpochs::new(|_, _| FirstEpoch::Refused("mr: no".into()));
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &refuse)
+        .unwrap();
+    assert!(
+        view(&b, &m, &node).sums.is_some(),
+        "amounts shown after a refusal"
+    );
+    assert_eq!(
+        b.epoch_values(&m, &node).unwrap().d,
+        vec![FirstEpoch::Refused("mr: no".into())]
+    );
+}
+
+/// SP-2: the three typed answers; no message text is read.
+#[test]
+fn scpp_epoch_answers_three_typed() {
+    let answers = [
+        FirstEpoch::Epoch(3),
+        FirstEpoch::None,
+        FirstEpoch::Refused("mr: no receivable epoch".into()),
+    ];
+    for a in answers {
+        let want = a.clone();
+        let fake = FakeEpochs::new(move |_, _| want.clone());
+        let v = balance::epoch_calls(
+            &[support::CARD.to_owned()],
+            1,
+            Network::Signet,
+            tip(),
+            &fake,
+        );
+        assert_eq!(
+            (v.d.clone(), v.o.clone()),
+            (vec![a.clone()], vec![a.clone()])
+        );
+    }
+    // A refusal whose text says "no receivable epoch" is still refused: no kind can be told.
+    let refused = FirstEpoch::Refused("mr: no receivable epoch".into());
+    assert_eq!(kind_of(0, &refused, &FirstEpoch::Epoch(1)), None);
+}
+
+/// SP-2 Kinds when d(k) is none.
+#[test]
+fn scpp_kinds_when_d_none() {
+    let d = FirstEpoch::None;
+    let o = FirstEpoch::Epoch(1);
+    assert_eq!(
+        (0..3).map(|e| kind_of(e, &d, &o)).collect::<Vec<_>>(),
+        vec![
+            Some(Kind::Open),
+            Some(Kind::InsideLead),
+            Some(Kind::InsideLead)
+        ]
+    );
+    for o in [FirstEpoch::None, FirstEpoch::Refused("mr: x".into())] {
+        assert_eq!(
+            (0..3).map(|e| kind_of(e, &d, &o)).collect::<Vec<_>>(),
+            vec![Some(Kind::Open); 3],
+            "with o {o:?} every epoch is open"
+        );
+    }
+}
+
+/// SP-7: the values and tip of the latest Recheck balance read stay until the next one.
+#[test]
+fn scpp_epoch_values_until_next_recheck() {
+    let (m, mut node, sc) = watching_fast();
+    let first = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 1 }));
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &first)
+        .unwrap();
+    let before = b.epoch_values(&m, &node).unwrap().clone();
+    assert_eq!(before.d, vec![FirstEpoch::Epoch(2)]);
+    // A Receive read refreshes neither.
+    sc.clear();
+    script_receive_at(&sc, 0);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    assert_eq!(b.epoch_values(&m, &node), Some(&before));
+    // The next Recheck balance read replaces them.
+    sc.clear();
+    let second = FakeEpochs::new(|_, _| FirstEpoch::None);
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &second)
+        .unwrap();
+    assert_eq!(b.epoch_values(&m, &node).unwrap().d, vec![FirstEpoch::None]);
+}
+
+/// SP-2 A card with no epoch axis: o = d = 0 at every tip, epoch 0 takes deposits.
+#[test]
+fn scpp_no_epoch_axis_card() {
+    let strings = support::on_stack_bytes_worker(|| {
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        let o = mr_codec::api::create(support::create_spec_example(), Network::Signet, &mut io);
+        o.result
+            .ok()
+            .and_then(|(_, c)| c)
+            .expect("the spec example card")
+            .strings
+    });
+    for height in [support::TIP_HEIGHT, 499_999_999] {
+        let t = refugium_node::node::Tip {
+            blocks: u64::from(height),
+            mediantime: u64::from(support::TIP_TIME),
+        };
+        let v = support::on_stack_bytes_worker({
+            let strings = strings.clone();
+            move || balance::epoch_calls(&strings, 1, Network::Signet, t, &balance::RealAddressApi)
+        });
+        assert_eq!(
+            (v.d.clone(), v.o.clone()),
+            (vec![FirstEpoch::Epoch(0)], vec![FirstEpoch::Epoch(0)]),
+            "at {height}"
+        );
+        assert_eq!(v.kind(0, 0), Some(Kind::TakesDeposits));
+    }
+}

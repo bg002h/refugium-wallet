@@ -523,9 +523,9 @@ fn start_read(app: &AppWindow, c: &Shared) {
             return;
         }
     };
-    let (node, tx) = {
+    let (node, tx, api) = {
         let ctl = c.borrow();
-        (ctl.node.clone(), ctl.read_tx.clone())
+        (ctl.node.clone(), ctl.read_tx.clone(), ctl.api.clone())
     };
     let mut core = node.with(|_, make| make(call.values()));
     let slot = Arc::new(Mutex::new(Some(call)));
@@ -534,7 +534,12 @@ fn start_read(app: &AppWindow, c: &Shared) {
     let started = worker::spawn_blocking(
         move || {
             let call = theirs.lock().ok()?.take()?;
-            Some(balance::run_read(call, core.as_mut(), &SystemClock))
+            Some(balance::run_read(
+                call,
+                core.as_mut(),
+                &SystemClock,
+                api.as_ref(),
+            ))
         },
         move |done: Option<ReadDone>| {
             if let Some(done) = done {

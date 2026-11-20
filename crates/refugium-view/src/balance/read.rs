@@ -18,6 +18,8 @@ use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::amount::sats;
+use super::receive::AddressApi;
+use crate::epoch::EpochValues;
 use crate::restore::WatchStamp;
 
 /// A Balance read, started: the lock it holds, N, the kept results' export
@@ -30,6 +32,8 @@ pub struct ReadCall {
     /// The kept results' refuge parts of the title line, by shape.
     pub(crate) refuges: Vec<String>,
     pub(crate) roles_known: bool,
+    /// The card's strings, for the epoch calls of SP-7.
+    pub(crate) card: Vec<String>,
     pub(crate) stamp: WatchStamp,
 }
 
@@ -88,6 +92,8 @@ pub(crate) struct Counted {
     pub(crate) confirmed_outpoints: BTreeSet<(String, u64)>,
     /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
     pub(crate) difference: i128,
+    /// d(k), o(k) and the tip of this read (SP-7).
+    pub(crate) epochs: EpochValues,
 }
 
 /// How a read ended.
@@ -241,7 +247,8 @@ enum Stop {
     Reply,
 }
 
-fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
+fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<Outcome, Stop> {
+    let _ = api;
     let n = Some(call.wallet.as_str());
     let mut send = |wallet: Option<&str>, method: Method, params: Vec<Value>| {
         job.call(wallet, method, params).map_err(|_| Stop::Reply)
@@ -282,15 +289,24 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
         confirmed_outputs,
         confirmed_outpoints,
         difference,
+        epochs: EpochValues {
+            blocks,
+            ..EpochValues::default()
+        },
     })))
 }
 
 /// Run a Balance read (on a worker thread): each call through "Replies
 /// after Connect"; it stops at the first reply that ends it.
-pub fn run_read(call: ReadCall, core: &mut dyn Core, clock: &dyn Clock) -> ReadDone {
+pub fn run_read(
+    call: ReadCall,
+    core: &mut dyn Core,
+    clock: &dyn Clock,
+    api: &dyn AddressApi,
+) -> ReadDone {
     let (outcome, end) = {
         let mut job = JobRun::new(&call.ticket, core, clock);
-        let outcome = match calls(&call, &mut job) {
+        let outcome = match calls(&call, &mut job, api) {
             Ok(o) | Err(Stop::Outcome(o)) => o,
             Err(Stop::Reply) => Outcome::Ended,
         };
@@ -301,5 +317,22 @@ pub fn run_read(call: ReadCall, core: &mut dyn Core, clock: &dyn Clock) -> ReadD
         ticket: call.ticket,
         end,
         outcome,
+    }
+}
+
+/// SP-7: for each refuge k in shape order, `api::first_receivable_epoch` at `min_lead` 180 (d)
+/// then 0 (o), each with `tip`; a refusal makes that value refused and stops nothing.
+pub fn epoch_calls(
+    card: &[String],
+    refuges: usize,
+    network: mr_codec::api::Network,
+    tip: refugium_node::node::Tip,
+    api: &dyn AddressApi,
+) -> EpochValues {
+    let _ = (card, refuges, network, api);
+    EpochValues {
+        blocks: tip.blocks,
+        mediantime: tip.mediantime,
+        ..EpochValues::default()
     }
 }

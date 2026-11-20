@@ -23,7 +23,7 @@ use refugium_node::node::{Clock, Node};
 use refugium_node::reply::Reply;
 
 pub use amount::{UNIT, sats, sbtc};
-pub use read::{MemberRow, ReadCall, ReadDone, run_read};
+pub use read::{MemberRow, ReadCall, ReadDone, epoch_calls, run_read};
 pub use receive::{
     AddressApi, FirstEpoch, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
     receive_descriptor, receive_warnings, run_receive,
@@ -451,6 +451,10 @@ impl BalanceModel {
         let (Some(stamp), Some(kept)) = (restore.watch_stamp(node), restore.kept(node)) else {
             return Err(gate);
         };
+        let card = restore
+            .kept_inputs(node)
+            .map(|(i, _)| i.card.clone())
+            .unwrap_or_default();
         let ticket = node
             .begin_job(JobKind::BalanceRead)
             .map_err(|_| self.refresh_gate(restore, node))?;
@@ -460,6 +464,7 @@ impl BalanceModel {
             descriptors: kept.descriptors,
             refuges: kept.refuges,
             roles_known: kept.roles_known,
+            card,
             stamp,
         })
     }
@@ -506,9 +511,10 @@ impl BalanceModel {
         core: &mut dyn Core,
         clock: &dyn Clock,
         at: ClockTime,
+        api: &dyn AddressApi,
     ) -> Result<(), Gate> {
         let call = self.begin_read(restore, node)?;
-        let done = run_read(call, core, clock);
+        let done = run_read(call, core, clock, api);
         self.finish_read(node, done, at);
         Ok(())
     }
@@ -530,6 +536,16 @@ impl BalanceModel {
         }
     }
 
+    /// d(k), o(k) and the tip of the latest Recheck balance read, while it shows amounts (SP-7):
+    /// every screen uses them until the next read; a Receive read and a Build do not replace them.
+    pub fn epoch_values(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<&crate::epoch::EpochValues> {
+        self.latest_counted(restore, node).map(|c| &c.epochs)
+    }
+
     /// Open Balance: a read when Refresh is enabled; otherwise no call.
     pub fn open(
         &mut self,
@@ -538,8 +554,9 @@ impl BalanceModel {
         core: &mut dyn Core,
         clock: &dyn Clock,
         at: ClockTime,
+        api: &dyn AddressApi,
     ) -> Result<(), Gate> {
-        self.read(restore, node, core, clock, at)
+        self.read(restore, node, core, clock, at, api)
     }
 
     // ---- Receive ----------------------------------------------------------------------
