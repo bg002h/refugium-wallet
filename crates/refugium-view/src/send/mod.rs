@@ -275,7 +275,7 @@ impl Fallback {
 }
 
 /// The label's parts that end ` any time` (parts are separated by `; `).
-fn any_time_parts(label: &str) -> Vec<String> {
+pub(crate) fn any_time_parts(label: &str) -> Vec<String> {
     label
         .split("; ")
         .filter(|p| p.ends_with(" any time"))

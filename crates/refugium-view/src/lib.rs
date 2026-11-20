@@ -14,6 +14,7 @@
 //! Restore, [`balance`] the round's Balance and Receive, and [`send`] its
 //! Send.
 
+pub mod action;
 pub mod app;
 pub mod balance;
 pub mod create;

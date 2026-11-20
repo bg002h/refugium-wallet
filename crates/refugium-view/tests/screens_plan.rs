@@ -3028,3 +3028,424 @@ fn scpp_fallback_next_build_cases() {
     assert!(v.fallback.is_none(), "the block is dropped");
     assert!(v.review.is_some());
 }
+
+// ---- Phase E: Refresh the wait and Move forward --------------------------------------------
+
+use refugium_view::action::{ActionKind, ActionModel, ActionView, target_epoch};
+
+/// The wait path of a wallet with the epoch's date `h` (a `from height` lock).
+fn wait_dated() -> String {
+    format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    )
+}
+
+struct ActFx {
+    a: ActionModel,
+    b: BalanceModel,
+    m: Restore,
+    node: Node,
+}
+
+/// Wallets (k, e, label paths) with `coins` (amount text, confirmations) on `from`, read twice:
+/// the second read with d and o as the fake answers them (`min_lead` 180 and 0). `ActionModel`
+/// opened as `kind` on `from`.
+fn act(
+    wallets: &[(usize, u64, &str)],
+    from: (usize, u64),
+    coins: &[(&str, u64)],
+    d: FirstEpoch,
+    o: FirstEpoch,
+    kind: ActionKind,
+) -> ActFx {
+    let descs = wallets
+        .iter()
+        .flat_map(|&(k, e, paths)| send_descs_paths(k, e, paths))
+        .collect();
+    let parent = format!("wsh(k{}e{})#aaaaaaaa", from.0, from.1);
+    let outs: Vec<String> = coins
+        .iter()
+        .enumerate()
+        .map(|(n, (amount, conf))| send_support::out(n as u64 + 1, 0, amount, *conf, &[&parent]))
+        .collect();
+    let (_, mut b, m, mut node, sc) = send_support::watching_set(descs, &outs);
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&outs),
+        &balances("0.00000000", "0.00000000"),
+    );
+    let fake = FakeEpochs::new(move |_, lead| if lead == 180 { d.clone() } else { o.clone() });
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &fake)
+        .unwrap();
+    let mut a = ActionModel::new();
+    a.open(kind, from.0, from.1);
+    ActFx { a, b, m, node }
+}
+
+impl ActFx {
+    fn view(&self) -> ActionView {
+        self.a.view(&self.b, &self.m, &self.node).expect("step 1")
+    }
+}
+
+const T_AC_22: &str = "I know my heir can spend this immediately";
+const T_AC_23: &str = "Type the sentence above. Letter case and extra spaces do not matter.";
+const T_AC_25: &str = "Continue turns on when the sentence matches.";
+const T_AC_29: &str = "Continue turns on when the box is ticked.";
+
+/// SP-11 open epoch: the typed sentence matches after trimming, collapsing white space and
+/// ignoring letter case; Continue stays off until it does.
+#[test]
+fn scp_refresh_open_needs_sentence() {
+    let paths = wait_dated();
+    let mut f = act(
+        &[(0, 0, &paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    let v = f.view();
+    let block = v.block.expect("the open block");
+    assert!(block.tick.is_none());
+    let field = block.sentence.expect("the sentence field");
+    assert_eq!(
+        (field.label, field.sentence, field.text.as_str(), field.hint),
+        (
+            "To refresh anyway, type this sentence:",
+            T_AC_22,
+            "",
+            T_AC_23
+        )
+    );
+    assert!(!v.cont.enabled);
+    assert_eq!(v.cont.reason.as_deref(), Some(T_AC_25));
+    f.a.edit_sentence("I know my heir can spend this");
+    assert!(!f.view().cont.enabled, "a near miss");
+    f.a.edit_sentence("  \ti KNOW my\n heir   can SPEND this immediately ");
+    let v = f.view();
+    assert!(v.cont.enabled, "case and white space do not matter");
+    assert_eq!(
+        v.block.unwrap().sentence.unwrap().hint,
+        "The sentence matches."
+    );
+}
+
+/// SP-11 inside the lead: one tick box, no text field.
+#[test]
+fn scp_refresh_inside_lead_needs_tick() {
+    let paths = wait_dated();
+    let mut f = act(
+        &[(0, 1, &paths)],
+        (0, 1),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    let v = f.view();
+    let block = v.block.expect("the inside-the-lead block");
+    assert!(block.sentence.is_none(), "no text field");
+    let tick = block.tick.expect("the tick box");
+    assert!(!tick.ticked);
+    assert_eq!(v.cont.reason.as_deref(), Some(T_AC_29));
+    f.a.set_tick(true);
+    assert!(f.view().cont.enabled);
+}
+
+/// SP-11 "The target".
+#[test]
+fn scp_move_forward_target() {
+    let d = |n| FirstEpoch::Epoch(n);
+    assert_eq!(target_epoch(ActionKind::Move, 0, &d(2)), Some(2));
+    assert_eq!(target_epoch(ActionKind::Move, 1, &d(2)), Some(2));
+    assert_eq!(
+        target_epoch(ActionKind::Move, 2, &d(2)),
+        Some(3),
+        "e at d goes to e + 1"
+    );
+    assert_eq!(target_epoch(ActionKind::Move, 4, &d(2)), Some(5));
+    assert_eq!(target_epoch(ActionKind::Move, 0, &FirstEpoch::None), None);
+    assert_eq!(target_epoch(ActionKind::Refresh, 3, &d(2)), Some(3));
+    // The view's target, for refuge 1 as well.
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 0, &paths), (1, 0, &paths)],
+        (1, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    let v = f.view();
+    assert_eq!(v.target, Some((1, 2)));
+    assert!(v.block.is_none(), "Move forward never has a block");
+    assert_eq!(
+        v.lead,
+        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr)."
+    );
+}
+
+/// SP-2 (lock-kind sweep QT): a calendar floor has no refresh block, a height floor opens a coin
+/// at its floor height, and the change fallback's body is T-SD-20 with no sentence.
+#[test]
+fn scp_label_parts_floor() {
+    let floor = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks";
+    let f = act(
+        &[(0, 1, floor)],
+        (0, 1),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(
+        f.view().block.is_none(),
+        "no refresh block for a calendar floor"
+    );
+    let t = fb(floor, 1, FallbackKind::InsideLead);
+    assert_eq!(t.ack, Ack::Nothing, "no sentence");
+    assert!(t.lines[1].contains("whichever comes later"), "T-SD-20");
+    // A height floor: a coin confirmed at block 1,000,000 opens at 1,260,000.
+    let hfloor = format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+    );
+    let r = wallet::read_label(&fb_label(&hfloor)).unwrap();
+    assert_eq!(r.coin_open_height(1_000_000), Some(1_260_000));
+    let t = fb(&hfloor, 1, FallbackKind::InsideLead);
+    assert!(
+        t.lines[1].contains("confirmed in the next block"),
+        "T-SD-21"
+    );
+    assert_eq!(t.ack, Ack::Nothing);
+}
+
+/// SP-2 (lock-kind sweep QT): both dates: the open texts T-WS-28 (wallet screen), T-SD-18 and
+/// T-AC-39; inside the lead T-WS-29, T-SD-19, T-AC-40, T-AC-41 and T-AC-42.
+#[test]
+fn scp_label_parts_both_dates() {
+    let past = format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 300,000 {BAND}; @1 from 2033-05-18"
+    );
+    let ahead = format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+    );
+    let e0 = fmt::epoch_title(0);
+    let e1 = fmt::epoch_title(1);
+    // Open: o = 1 > e = 0, the height date reached.
+    let f = act(
+        &[(0, 0, &past)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let block = f.view().block.expect("the open block");
+    assert_eq!(
+        block.lines[0],
+        format!(
+            "{e0} opened to your heirs at block 300,000 or on 2033-05-18, whichever came first. A refresh keeps the coins in {e0}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms."
+        )
+    );
+    let note =
+        f.b.wallet_screen(&f.m, &f.node, 0, 0, "")
+            .unwrap()
+            .note
+            .unwrap();
+    assert_eq!(
+        note.body,
+        wallet::texts::open_both(&e0, "block 300,000", "2033-05-18", true),
+        "T-WS-28"
+    );
+    let t = fb(&past, 0, FallbackKind::Open);
+    assert!(
+        t.lines[1].contains("at block 300,000 or on 2033-05-18, whichever came first"),
+        "T-SD-18"
+    );
+    // Inside the lead: o = 1 <= e = 1.
+    let f = act(
+        &[(0, 1, &ahead)],
+        (0, 1),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let block = f.view().block.expect("the inside-the-lead block");
+    let when = at(1_260_000);
+    let wait = wallet::read_label(&fb_label(&ahead))
+        .unwrap()
+        .wait_words
+        .unwrap();
+    assert_eq!(
+        block.heading.as_deref(),
+        Some(format!("{e1} opens to your heirs at {when} or on 2033-05-18, whichever comes first, before this new wait ends").as_str()),
+        "T-AC-40"
+    );
+    assert_eq!(
+        block.lines[0],
+        format!(
+            "{e1} opens to your heirs at {when} or on 2033-05-18, whichever comes first, whatever the wait. A refresh starts each coin's wait of {wait} again, but from then your heirs can spend these coins, before that wait ends."
+        ),
+        "T-AC-41"
+    );
+    assert_eq!(
+        block.tick.unwrap().label,
+        "I know my heir can spend this from block 1,260,000 or 2033-05-18, whichever comes first.",
+        "T-AC-42"
+    );
+    let t = fb(&ahead, 1, FallbackKind::InsideLead);
+    assert!(
+        t.lines[1].contains("whichever comes first: from then your heirs"),
+        "T-SD-19"
+    );
+}
+
+/// SP-11: the calendar texts: an open calendar epoch shows T-AC-35, an inside-the-lead one
+/// T-AC-36, T-AC-37 and T-AC-38; the sentence is the same.
+#[test]
+fn scpp_ack_texts_calendar() {
+    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
+    let e0 = fmt::epoch_title(0);
+    let e1 = fmt::epoch_title(1);
+    let f = act(
+        &[(0, 0, cal)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let block = f.view().block.expect("open");
+    assert_eq!(
+        block.lines[0],
+        format!(
+            "{e0} opened to your heirs on 2033-05-18. A refresh keeps the coins in {e0}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms."
+        ),
+        "T-AC-35"
+    );
+    assert!(
+        !block.lines[0].contains("block"),
+        "no height with a calendar date"
+    );
+    assert_eq!(block.sentence.unwrap().sentence, T_AC_22);
+    let f = act(
+        &[(0, 1, cal)],
+        (0, 1),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let block = f.view().block.expect("inside the lead");
+    let wait = wallet::read_label(&fb_label(cal))
+        .unwrap()
+        .wait_words
+        .unwrap();
+    assert_eq!(
+        block.heading.as_deref(),
+        Some(format!("{e1} opens to your heirs on 2033-05-18, before this new wait ends").as_str()),
+        "T-AC-36"
+    );
+    assert_eq!(
+        block.lines[0],
+        format!(
+            "{e1} opens to your heirs on 2033-05-18, whatever the wait. A refresh starts each coin's wait of {wait} again, but from that date your heirs can spend these coins, before that wait ends."
+        ),
+        "T-AC-37"
+    );
+    assert_eq!(
+        block.tick.unwrap().label,
+        "I know my heir can spend this from 2033-05-18.",
+        "T-AC-38"
+    );
+}
+
+/// SP-11 the match rules, the empty and unticked start, T-AC-23/24 and the reasons beside Continue.
+#[test]
+fn scpp_typed_match_rules() {
+    use refugium_view::send::fallback::sentence_matches;
+    assert!(sentence_matches(T_AC_22));
+    assert!(sentence_matches(
+        "  I   KNOW MY HEIR CAN SPEND THIS IMMEDIATELY\n"
+    ));
+    assert!(!sentence_matches(
+        "I know my heir can spend this immediately."
+    ));
+    assert!(!sentence_matches(""));
+    let paths = wait_dated();
+    let mut f = act(
+        &[(0, 0, &paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    f.a.edit_sentence(T_AC_22);
+    assert_eq!(
+        f.view().block.unwrap().sentence.unwrap().hint,
+        "The sentence matches."
+    );
+    // Every open starts empty and unticked.
+    f.a.open(ActionKind::Refresh, 0, 0);
+    let s = f.view().block.unwrap().sentence.unwrap();
+    assert_eq!((s.text.as_str(), s.hint), ("", T_AC_23));
+    let paths = wait_dated();
+    let mut g = act(
+        &[(0, 1, &paths)],
+        (0, 1),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    g.a.set_tick(true);
+    g.a.open(ActionKind::Refresh, 0, 1);
+    assert!(!g.view().block.unwrap().tick.unwrap().ticked);
+}
+
+/// SP-11 Continue's on/off rule: the running job's line first, then T-AC-25 or T-AC-29, then the
+/// Fee rate refusal.
+#[test]
+fn scpp_continue_off_reasons() {
+    let paths = wait_dated();
+    let mut f = act(
+        &[(0, 0, &paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    // A bad fee rate and an unmatched sentence: the block's reason comes first.
+    assert!(!f.a.edit_fee("0"));
+    let v = f.view();
+    assert!(v.fee.refusal.is_some(), "the fee is refused");
+    assert_eq!(
+        v.cont.reason.as_deref(),
+        Some(T_AC_25),
+        "the block before the fee"
+    );
+    f.a.edit_sentence(T_AC_22);
+    let v = f.view();
+    assert!(!v.cont.enabled);
+    assert_eq!(
+        v.cont.reason, v.fee.refusal,
+        "then the Fee rate refusal text"
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    assert!(f.view().cont.enabled);
+    // A running job's line comes before everything.
+    f.a.edit_sentence("");
+    let ticket = f.node.begin_job(JobKind::Build).unwrap();
+    let v = f.view();
+    assert!(!v.cont.enabled);
+    assert_eq!(v.cont.reason.as_deref(), f.node.job_line());
+    drop(ticket);
+}
