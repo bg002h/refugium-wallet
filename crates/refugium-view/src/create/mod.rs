@@ -30,6 +30,7 @@ mod keys;
 pub mod kits;
 pub mod menu;
 pub mod minted;
+pub mod phone;
 pub mod refusal;
 pub mod replay;
 pub mod run;
@@ -1998,6 +1999,9 @@ impl CreateModel {
         if self.any_make(|m| m == menu::seeds::Make::Grown) {
             headings.push(sp::heading::ROOT);
         }
+        if self.phone_section().is_some() {
+            headings.push(sp::heading::PHONE);
+        }
         if self.any_make(menu::seeds::Make::is_sitting) {
             headings.push(sp::heading::PLATES);
             headings.push(sp::heading::SITTING);
@@ -2297,7 +2301,11 @@ impl CreateModel {
         if brought > 0 {
             parts.push(format!("up to {brought} for brought seeds"));
         }
-        let n = root + seeds + brought;
+        let phone = usize::from(self.phone_plate_counts());
+        if phone > 0 {
+            parts.push("1 phone wallet plate".to_owned());
+        }
+        let n = root + seeds + brought + phone;
         Some(PlatesSection {
             line: w2_pc_01(&n.to_string(), &parts.join(", ")),
             hint: w2_pc_02(root > 0),
@@ -3313,7 +3321,7 @@ impl CreateModel {
             return run::Inputs {
                 template_preset: None,
                 preset: None,
-                role: menu::derive::role_values(&self.people, &self.plane, &self.letters),
+                role: self.role_values_with_hot(),
                 seat_map: self.seat_map_text(),
                 heir_card: menu::derive::heir_card_values(&self.people),
                 keys: self.keys_values(),
@@ -3327,6 +3335,7 @@ impl CreateModel {
                 }),
                 root_record: self.root_record_bytes(),
                 accept_grown_cosigner: self.grown_cosigner(),
+                hot: self.hot_request(),
             };
         }
         let mut role = Vec::new();
@@ -3384,6 +3393,7 @@ impl CreateModel {
             shapes: None,
             root_record: None,
             accept_grown_cosigner: false,
+            hot: None,
         }
     }
 
@@ -4117,6 +4127,10 @@ impl CreateModel {
                 self.latest_names_consent = false;
                 self.mint_cleared = false;
                 self.mints_minted += 1;
+                if bmo {
+                    // §W2-12, W1T §T19.3: I8 for the card just minted.
+                    self.write_closing();
+                }
             }
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
@@ -4396,7 +4410,7 @@ impl CreateModel {
     pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
         let mut seen = Vec::new();
         for l in self.seats.iter().flatten() {
-            if !seen.contains(l) {
+            if !seen.contains(l) && !self.sitting_letter(*l) {
                 seen.push(*l);
             }
         }
@@ -4421,6 +4435,17 @@ impl CreateModel {
                 }
             })
             .collect()
+    }
+
+    /// Build my own: whether `letter` is a seed's that the sitting makes (drawn,
+    /// grown or brought). The sitting sets or reads that letter from the seed's
+    /// own words and checks its plate against them, so it has no first-word check.
+    fn sitting_letter(&self, letter: char) -> bool {
+        self.entry == Entry::BuildMyOwn
+            && self.build_seeds().into_iter().any(|s| {
+                self.letters.get(s) == Some(letter)
+                    && self.makes.get(s).is_some_and(menu::seeds::Make::is_sitting)
+            })
     }
 
     /// Tick or untick seed `letter`'s first-word check: no call, and no

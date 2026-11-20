@@ -11,7 +11,8 @@ import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
 import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
-import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
+import { BalanceBridge, BalanceScreen } from "round/balance.slint";
+import { ReceivePicker } from "round/receive_picker.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
@@ -354,7 +355,7 @@ export component AppWindow inherits Window {
     // A modal is open over the screen: Esc closes it and nothing else (SP-5).
     property <bool> modal-open: CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
         || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
-        || SaveLoadBridge.reopen-question != "" || SaveLoadBridge.open-question != "";
+        || SaveLoadBridge.reopen-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open;
 
     ground := IceGround {
         // This round's start screen and Node screen, each with the status bar:
@@ -482,28 +483,6 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        if ShellBridge.route == Route.round-receive: receive-keys := PageKeys {
-            esc: !root.modal-open;
-            escaped => { ShellBridge.close-page(); }
-            init => { self.focus(); }
-            paged(k) => { receive-screen.page(k); }
-            RailFrame {
-                shown: true;
-                selected: ShellBridge.rail-selected;
-                picked(i) => { root.rail-picked(i); }
-                VerticalLayout {
-                    StartFlowHeader { back => { root.switch-profile(); } }
-                    receive-screen := ReceiveScreen { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
-                }
-            }
-        }
         // The round's Send (D23-7), with the same status bar.
         if ShellBridge.route == Route.round-send: send-keys := PageKeys {
             // SL-E36: Send's save dialog is inside SendScreen.
@@ -613,7 +592,7 @@ export component AppWindow inherits Window {
         }
         if ShellBridge.route != Route.start && ShellBridge.route != Route.node
             && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
-            && ShellBridge.route != Route.dashboard && ShellBridge.route != Route.round-receive
+            && ShellBridge.route != Route.dashboard
             && ShellBridge.route != Route.round-send
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
             && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
@@ -683,4 +662,6 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.reopen-question != "": SlReopenQuestion { }
     if SaveLoadBridge.open-question != "" && SaveLoadBridge.open-question-saved: SlOpenQuestionSaved { }
     if SaveLoadBridge.open-question != "" && !SaveLoadBridge.open-question-saved: SlOpenQuestionUnsaved { }
+    // The Receive picker (SP-9), over the dashboard.
+    if BalanceBridge.picker-open && ShellBridge.route == Route.dashboard: ReceivePicker { }
 }

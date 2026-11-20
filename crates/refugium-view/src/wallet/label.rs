@@ -1,0 +1,406 @@
+//! Reading a wallet's receive label (SP-2, B1). mr prints one part per spending path, the parts
+//! joined by `; ` and one path's locks by ` and `. A part is read by what it contains and is
+//! never split at ` and ` outside parentheses. Pure; the rows are `scpp_label_*` and friends.
+
+#![allow(missing_docs)] // the variants and fields are named by SP-2 / SP-8 and listed in the doc of their type
+use mr_codec::api::WatchDescriptor;
+
+use crate::balance::{plain, title};
+use crate::dashboard::format::wait_text;
+
+/// One lock of a part.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Lock {
+    /// `any time`.
+    AnyTime,
+    /// `each UTXO's confirmation + <n> block(s)` or `second(s)`; the range after the word is not read.
+    Wait { n: u64, seconds: bool },
+    /// `from height H (...)`.
+    FromHeight(i64),
+    /// `from YYYY-MM-DD`.
+    FromDate(String),
+    /// `from after the year 9999`: a `from` lock with no date.
+    FromNever,
+}
+
+/// What a part is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartKind {
+    /// No wait and no `from` lock.
+    Open,
+    /// A wait, no `from` lock.
+    Wait,
+    /// A `from` lock, no wait: a date part.
+    Date,
+    /// Both: a floored wait.
+    Floored,
+}
+
+/// One part of the label (one spending path).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// The part's text.
+    pub text: String,
+    /// Its locks.
+    pub locks: Vec<Lock>,
+    /// What it is.
+    pub kind: PartKind,
+}
+
+/// The floor of a wait wallet (every part with a wait also has a `from` lock).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Floor {
+    #[default]
+    None,
+    /// A height floor (ordered).
+    Height(i64),
+    /// A calendar floor (YYYY-MM-DD).
+    Calendar(String),
+}
+
+/// A label read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reading {
+    pub parts: Vec<Part>,
+    /// A wait wallet: some part has a relative lock.
+    pub is_wait: bool,
+    /// N: the smallest block count; only when every relative lock counts blocks.
+    pub wait_blocks: Option<u64>,
+    /// `<WAIT>`.
+    pub wait_words: Option<String>,
+    /// Some relative lock counts seconds.
+    pub seconds_wait: bool,
+    /// The epoch date H: the smallest `from height` of the date parts.
+    pub epoch_date: Option<i64>,
+    /// The earliest calendar date among the date parts.
+    pub calendar_date: Option<String>,
+    /// The floor.
+    pub floor: Floor,
+    /// A coin's opening is one height (no date in play) and some `from height` lock is in it.
+    pub ordered: bool,
+}
+
+/// Item 1 of SP-8: the subtitle's kind part.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Subtitle {
+    /// T-WS-01.
+    WaitDated,
+    /// T-WS-02.
+    Wait,
+    /// T-WS-03.
+    Date,
+    /// Nothing.
+    Neither,
+    /// T-WS-31.
+    Floor,
+}
+
+/// The dates of a wallet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Dates {
+    None,
+    Epoch(i64),
+    Calendar(String),
+    Both(i64, String),
+}
+
+/// Item 4: the card family.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Card {
+    Wait,
+    Date,
+}
+
+/// Item 5: the deposits lead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lead {
+    /// A date wallet: no deposits section.
+    NoSection,
+    /// T-WS-11 (with T-WS-12 or T-WS-25 when dated).
+    Plain,
+    /// T-WS-34.
+    Ordered,
+    /// T-WS-33.
+    CalendarFloor,
+}
+
+/// The one case of each of SP-8 items 1, 4 and 5 (and the dates the notes of item 2 read).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Classes {
+    pub subtitle: Subtitle,
+    pub dates: Dates,
+    pub card: Card,
+    pub lead: Lead,
+}
+
+/// SP-2: the receive descriptor of wallet (k, e): label begins `member (e, 0) `, last `; ` part
+/// `shape k (id ...)`, not a change chain.
+pub fn wallet_descriptor(descs: &[WatchDescriptor], k: usize, e: u64) -> Option<&WatchDescriptor> {
+    descs.iter().find(|w| {
+        !w.change
+            && title::member_of(&w.label) == Some((e, 0))
+            && title::shape_of(&w.label) == Some(k)
+    })
+}
+
+/// A number with comma separators.
+fn number(t: &str) -> Option<u64> {
+    let digits: String = t.chars().filter(|c| *c != ',').collect();
+    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| digits.parse().ok())?
+}
+
+/// `YYYY-MM-DD`.
+fn is_date(d: &str) -> bool {
+    let b = d.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && d.bytes().filter(u8::is_ascii_digit).count() == 8
+}
+
+fn lock_of(w: &str) -> Option<Lock> {
+    if w == "any time" {
+        return Some(Lock::AnyTime);
+    }
+    if let Some(rest) = w.strip_prefix("each UTXO's confirmation + ") {
+        let (n, word) = rest.split_once(' ').unwrap_or((rest, ""));
+        let word = word.split(' ').next().unwrap_or("");
+        let seconds = match word {
+            "block" | "blocks" => false,
+            "second" | "seconds" => true,
+            _ => return None,
+        };
+        return Some(Lock::Wait {
+            n: number(n)?,
+            seconds,
+        });
+    }
+    let rest = w.strip_prefix("from ")?;
+    if let Some(h) = rest.strip_prefix("height ") {
+        let h = h.split(" (").next().unwrap_or(h);
+        return Some(Lock::FromHeight(i64::try_from(number(h)?).ok()?));
+    }
+    if rest == "after the year 9999" {
+        return Some(Lock::FromNever);
+    }
+    is_date(rest).then(|| Lock::FromDate(rest.to_owned()))
+}
+
+fn part_of(text: &str) -> Option<Part> {
+    let cut = text.match_indices(' ').map(|(i, _)| i).find(|&i| {
+        let r = &text[i + 1..];
+        r == "any time" || r.starts_with("from ") || r.starts_with("each UTXO's confirmation + ")
+    })?;
+    let locks: Option<Vec<Lock>> = plain::locks(&text[cut + 1..])
+        .into_iter()
+        .map(lock_of)
+        .collect();
+    let locks = locks?;
+    let wait = locks.iter().any(|l| matches!(l, Lock::Wait { .. }));
+    let from = locks
+        .iter()
+        .any(|l| matches!(l, Lock::FromHeight(_) | Lock::FromDate(_) | Lock::FromNever));
+    let kind = match (wait, from) {
+        (false, false) => PartKind::Open,
+        (true, false) => PartKind::Wait,
+        (false, true) => PartKind::Date,
+        (true, true) => PartKind::Floored,
+    };
+    Some(Part {
+        text: text.to_owned(),
+        locks,
+        kind,
+    })
+}
+
+/// A part's latest `from height`, if it has one.
+fn latest_height(p: &Part) -> Option<i64> {
+    p.locks
+        .iter()
+        .filter_map(|l| match l {
+            Lock::FromHeight(h) => Some(*h),
+            _ => None,
+        })
+        .max()
+}
+
+/// A part's latest calendar date, if it has one.
+fn latest_date(p: &Part) -> Option<&str> {
+    p.locks
+        .iter()
+        .filter_map(|l| match l {
+            Lock::FromDate(d) => Some(d.as_str()),
+            _ => None,
+        })
+        .max()
+}
+
+fn words_of(n: u64, seconds: bool) -> String {
+    if seconds {
+        mr_codec::hot::days_text(i128::from(n))
+    } else {
+        wait_text(u32::try_from(n).unwrap_or(u32::MAX))
+    }
+}
+
+/// Read a receive label; `None` when it is not a form this reading knows.
+pub fn read_label(label: &str) -> Option<Reading> {
+    let all: Vec<&str> = label.split("; ").collect();
+    let (head, rest) = all.split_first()?;
+    let (shape, paths) = rest.split_last()?;
+    if !head.starts_with("member (") || !head.contains(": chain ") || !shape.starts_with("shape ") {
+        return None;
+    }
+    if paths.is_empty() {
+        return None;
+    }
+    let parts: Vec<Part> = paths
+        .iter()
+        .map(|p| part_of(p))
+        .collect::<Option<Vec<_>>>()?;
+    let waits: Vec<(u64, bool)> = parts
+        .iter()
+        .flat_map(|p| p.locks.iter())
+        .filter_map(|l| match l {
+            Lock::Wait { n, seconds } => Some((*n, *seconds)),
+            _ => None,
+        })
+        .collect();
+    let is_wait = !waits.is_empty();
+    let seconds_wait = waits.iter().any(|(_, s)| *s);
+    let smallest = |secs: bool| {
+        waits
+            .iter()
+            .filter(|(_, s)| *s == secs)
+            .map(|(n, _)| *n)
+            .min()
+    };
+    let wait_blocks = if seconds_wait { None } else { smallest(false) };
+    let wait_words = match (smallest(false), smallest(true)) {
+        (None, None) => None,
+        (Some(b), None) => Some(words_of(b, false)),
+        (None, Some(s)) => Some(words_of(s, true)),
+        (Some(b), Some(s)) => {
+            // Each distinct wait's text, in label order of first appearance.
+            let first_block = waits.iter().position(|(_, sec)| !*sec);
+            let first_secs = waits.iter().position(|(_, sec)| *sec);
+            let (bw, sw) = (words_of(b, false), words_of(s, true));
+            Some(if first_block <= first_secs {
+                format!("{bw} or {sw}")
+            } else {
+                format!("{sw} or {bw}")
+            })
+        }
+    };
+    let date_parts = parts.iter().filter(|p| p.kind == PartKind::Date);
+    let epoch_date = date_parts.clone().filter_map(latest_height).min();
+    let calendar_date = date_parts.filter_map(latest_date).min().map(str::to_owned);
+    let wait_parts: Vec<&Part> = parts
+        .iter()
+        .filter(|p| matches!(p.kind, PartKind::Wait | PartKind::Floored))
+        .collect();
+    let floored = !wait_parts.is_empty() && wait_parts.iter().all(|p| p.kind == PartKind::Floored);
+    let floor = if !floored {
+        Floor::None
+    } else if let Some(d) = wait_parts.iter().filter_map(|p| latest_date(p)).min() {
+        Floor::Calendar(d.to_owned())
+    } else if let Some(h) = wait_parts.iter().filter_map(|p| latest_height(p)).min() {
+        Floor::Height(h)
+    } else {
+        Floor::None
+    };
+    let any_from_height = parts.iter().any(|p| latest_height(p).is_some());
+    let any_from_date = parts.iter().any(|p| latest_date(p).is_some());
+    let ordered = is_wait && !seconds_wait && any_from_height && !any_from_date;
+    Some(Reading {
+        parts,
+        is_wait,
+        wait_blocks,
+        wait_words,
+        seconds_wait,
+        epoch_date,
+        calendar_date,
+        floor,
+        ordered,
+    })
+}
+
+/// The one case of each item of the wallet screen a reading falls in.
+pub fn classes(r: &Reading) -> Classes {
+    let dates = match (r.epoch_date, &r.calendar_date) {
+        (None, None) => Dates::None,
+        (Some(h), None) => Dates::Epoch(h),
+        (None, Some(d)) => Dates::Calendar(d.clone()),
+        (Some(h), Some(d)) => Dates::Both(h, d.clone()),
+    };
+    let subtitle = match (r.is_wait, &r.floor, &dates) {
+        (true, Floor::Height(_) | Floor::Calendar(_), _) => Subtitle::Floor,
+        (true, Floor::None, Dates::None) => Subtitle::Wait,
+        (true, Floor::None, _) => Subtitle::WaitDated,
+        (false, _, Dates::None) => Subtitle::Neither,
+        (false, _, _) => Subtitle::Date,
+    };
+    let lead = match (r.is_wait, &r.floor) {
+        (false, _) => Lead::NoSection,
+        (true, Floor::Calendar(_)) => Lead::CalendarFloor,
+        (true, _) if r.ordered => Lead::Ordered,
+        (true, _) => Lead::Plain,
+    };
+    Classes {
+        subtitle,
+        dates,
+        card: if r.is_wait { Card::Wait } else { Card::Date },
+        lead,
+    }
+}
+
+/// `<DAYS TO DATE>` for a height date H above `blocks` (R2: the equal case is not built).
+pub fn days_to_date(h: i64, blocks: u64) -> Option<String> {
+    let blocks = i64::try_from(blocks).ok()?;
+    let d = u32::try_from(h.checked_sub(blocks)?)
+        .ok()
+        .filter(|d| *d >= 1)?;
+    Some(wait_text(d))
+}
+
+/// The wallet's open height at `blocks` given the confirmations of its oldest counted output
+/// (`None`: no confirmed output, a coin confirmed in the next block).
+pub fn wallet_open_height(
+    r: &Reading,
+    blocks: u64,
+    oldest_confirmations: Option<u64>,
+) -> Option<u64> {
+    let h = match oldest_confirmations {
+        Some(c) => blocks.saturating_sub(c).saturating_add(1),
+        None => blocks.saturating_add(1),
+    };
+    r.coin_open_height(h)
+}
+
+impl Reading {
+    /// The open height of a coin first confirmed at height `h` (SP-2 A coin's opening): each heir
+    /// part opens at the latest of its locks, the coin at the earliest of the parts whose locks
+    /// are all heights; none for a label with a seconds wait.
+    pub fn coin_open_height(&self, h: u64) -> Option<u64> {
+        if self.seconds_wait {
+            return None;
+        }
+        self.parts
+            .iter()
+            .filter(|p| p.kind != PartKind::Open)
+            .filter_map(|p| {
+                let mut at = 0u64;
+                for l in &p.locks {
+                    at = at.max(match l {
+                        Lock::Wait { n, .. } => h.saturating_add(*n),
+                        Lock::FromHeight(x) => u64::try_from(*x).ok()?,
+                        Lock::AnyTime => 0,
+                        Lock::FromDate(_) | Lock::FromNever => return None,
+                    });
+                }
+                Some(at)
+            })
+            .min()
+    }
+}

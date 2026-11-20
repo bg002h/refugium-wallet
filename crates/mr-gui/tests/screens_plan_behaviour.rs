@@ -18,7 +18,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    AppWindow, BalanceBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
+    ShellBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -1312,7 +1313,9 @@ fn scpp_stub_grid_opens_wallet() {
                 "the title {r} for {how} on {label}"
             );
             assert!(
-                texts_of(&app).contains(&format!("{} · Main wallet", gloss(&e))),
+                texts_of(&app)
+                    .iter()
+                    .any(|t| t.starts_with(&format!("{} · Main wallet", gloss(&e)))),
                 "the subtitle for {how} on {label}: {:?}",
                 texts_of(&app)
             );
@@ -1356,7 +1359,9 @@ fn scpp_wallet_frame() {
         "<E>, the last part, is no button"
     );
     assert!(
-        texts.contains(&format!("{} · Main wallet", gloss(&e))),
+        texts
+            .iter()
+            .any(|t| t.starts_with(&format!("{} · Main wallet", gloss(&e)))),
         "{texts:?}"
     );
     assert_eq!(
@@ -1486,4 +1491,772 @@ fn scpp_modal_esc_closes_modal_only() {
         Route::Wallet,
         "the screen stays under the modal"
     );
+}
+
+/// SP-8: each T-WS text of the wallet's cases is found on the real wallet screen, verbatim:
+/// the kind in the subtitle, the plain line, the date card (T-WS-09 on the restore set's
+/// date wallet) and no note for an epoch that takes deposits.
+#[test]
+fn scpp_wallet_texts_on_screen() {
+    let app = dashboard_at(1440.0);
+    let (label, cell) = stub_cells(&app)
+        .into_iter()
+        .find(|(l, _)| l.ends_with("Origin"))
+        .expect("the Origin cell");
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    let (r, _) = split_cell(&label);
+    let texts = texts_of(&app);
+    assert!(texts.contains(&r), "the title {r} in {texts:?}");
+    assert!(
+        texts.contains(&"Origin (epoch 0 in mr) · Main wallet · opens on a date".to_string()),
+        "T-WS-03 in {texts:?}"
+    );
+    assert!(
+        texts
+            .iter()
+            .any(|t| t
+                .starts_with("Every coin in this wallet opens to your heirs at block 1,260,000,")),
+        "T-WS-09 in {texts:?}"
+    );
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t == "Your heirs can spend these coins now"),
+        "no open note while the epoch takes deposits: {texts:?}"
+    );
+    assert!(
+        texts.iter().any(|t| t == "Show details"),
+        "the plain line's Show details in {texts:?}"
+    );
+}
+
+// ---- B3b: the actions card -----------------------------------------------------------
+
+/// The refuge's title on the fixture's wallet (0, 0).
+const FIXTURE_R: &str = "Owner and heir or emergency key";
+
+/// `api::address` is the real one; the epoch calls answer from the test: `d` at `min_lead` 180
+/// and `o` at 0 (SP-7).
+struct EpochFake {
+    d: refugium_view::balance::FirstEpoch,
+    o: refugium_view::balance::FirstEpoch,
+}
+
+impl refugium_view::balance::AddressApi for EpochFake {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        if req.min_lead == 180 {
+            self.d.clone()
+        } else {
+            self.o.clone()
+        }
+    }
+}
+
+/// The dashboard over the fake, then the fixture's only wallet opened.
+fn wallet_with(
+    d: refugium_view::balance::FirstEpoch,
+    o: refugium_view::balance::FirstEpoch,
+) -> AppWindow {
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    let app = dashboard_at(1440.0);
+    mr_gui::balance_round::set_test_api(None);
+    open_first_wallet(&app);
+    app
+}
+
+fn open_first_wallet(app: &AppWindow) {
+    let (_, cell) = stub_cells(app).into_iter().next().expect("a cell");
+    cell.invoke_accessible_default_action();
+    pump_until(app, "the wallet", |_| true);
+    assert_eq!(route(app), Route::Wallet);
+}
+
+fn button(app: &AppWindow, label: &str) -> ElementHandle {
+    by_role(app, AccessibleRole::Button, label).unwrap_or_else(|| panic!("no button {label:?}"))
+}
+
+fn count_of(app: &AppWindow, text: &str) -> usize {
+    texts_of(app).iter().filter(|t| t.as_str() == text).count()
+}
+
+const T_WS_15: &str = "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent.";
+
+/// SP-8 item 6: the four buttons in order, each with its line or reason beside it, then T-WS-15;
+/// an off control is disabled (drawn at 0.5).
+#[test]
+fn scpp_actions_card_layout() {
+    let app = dashboard_at(1440.0);
+    open_first_wallet(&app);
+    let order = ["Receive", "Send", "Refresh the wait", "Move forward"];
+    let ys: Vec<f32> = order
+        .iter()
+        .map(|l| button(&app, l).absolute_position().y)
+        .collect();
+    assert!(
+        ys.windows(2).all(|w| w[0] < w[1]),
+        "buttons top to bottom {ys:?}"
+    );
+    // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
+    let on = order.map(|l| enabled(&app, l));
+    assert_eq!(on, [true, true, false, false], "the on and off states");
+    let reasons = [
+        (
+            "Refresh the wait",
+            format!(
+                "{FIXTURE_R} opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+            ),
+        ),
+        (
+            "Move forward",
+            format!("{FIXTURE_R} has one epoch only, so there is no later date to move to."),
+        ),
+    ];
+    for (label, reason) in reasons {
+        let b = button(&app, label);
+        let (p, s) = (b.absolute_position(), b.size());
+        let t = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.text == reason)
+            .unwrap_or_else(|| panic!("the reason of {label}: {reason}"));
+        let mid = t.rect.1 + t.rect.3 / 2.0;
+        assert!(
+            t.rect.0 >= p.x + s.width - 1.0 && mid >= p.y - 1.0 && mid <= p.y + s.height + 1.0,
+            "{label}'s reason beside it: {:?} vs {p:?} {s:?}",
+            t.rect
+        );
+    }
+    let foot = rect_of(&app, T_WS_15);
+    let last = button(&app, "Move forward");
+    assert!(
+        foot.1 >= last.absolute_position().y + last.size().height,
+        "the foot under the buttons"
+    );
+    assert_eq!(count_of(&app, T_WS_15), 1);
+}
+
+/// SP-8: with d = 2, Receive is off with T-WS-16, T-WS-17 opens wallet (k, 2).
+#[test]
+fn scp_receive_off_outside_deposit_epoch() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    assert!(!enabled(&app, "Receive"), "Receive is off");
+    let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
+    assert_eq!(
+        count_of(&app, &reason),
+        2, // the card's line and the Receive here section's (SP-9)
+        "T-WS-16 in {:?}",
+        texts_of(&app)
+    );
+    assert_eq!(
+        count_of(
+            &app,
+            "Refugium hands out each refuge's addresses in one epoch at a time."
+        ),
+        1,
+        "T-WS-18"
+    );
+    assert!(enabled(&app, "Open Epoch II"), "T-WS-17");
+    button(&app, "Open Epoch II").invoke_accessible_default_action();
+    pump_until(&app, "wallet (0, 2)", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    let sb = app.global::<ShellBridge>();
+    assert_eq!(
+        (sb.get_wallet_k(), sb.get_wallet_e()),
+        (0, 2),
+        "wallet (0, 2)"
+    );
+    assert!(
+        texts_of(&app).iter().any(|t| t == "Epoch II"),
+        "the crumb names Epoch II in {:?}",
+        texts_of(&app)
+    );
+}
+
+/// SP-2 (I-2): with d refused no kind note shows; Receive, Refresh the wait and Move forward are
+/// off, each with T-WS-19; mr's panel shows once, under the buttons, above T-WS-15.
+#[test]
+fn scp_deposit_epoch_refused_kinds() {
+    use refugium_view::balance::FirstEpoch::Refused;
+    let failure = "mr: the tip is out of range for this card".to_owned();
+    let app = wallet_with(Refused(failure.clone()), Refused(failure.clone()));
+    let t_ws_19 = format!(
+        "Refugium Wallet cannot tell which epoch of {FIXTURE_R} takes deposits: mr refused, as shown below."
+    );
+    assert_eq!(
+        count_of(&app, &t_ws_19),
+        4, // three buttons and the Receive here section (SP-9)
+        "T-WS-19 on three buttons and the section: {:?}",
+        texts_of(&app)
+    );
+    for l in ["Receive", "Refresh the wait", "Move forward"] {
+        assert!(!enabled(&app, l), "{l} is off");
+    }
+    let texts = texts_of(&app);
+    for kind_note in [
+        "Your heirs can spend these coins now",
+        "and it stays open: coins sent here later",
+        "inside your lead time",
+    ] {
+        assert!(
+            !texts.iter().any(|t| t.contains(kind_note)),
+            "no kind note {kind_note}"
+        );
+    }
+    assert_eq!(count_of(&app, &failure), 1, "mr's panel once");
+    let last = button(&app, "Move forward");
+    let panel = rect_of(&app, &failure);
+    let foot = rect_of(&app, T_WS_15);
+    assert!(
+        panel.1 >= last.absolute_position().y + last.size().height && panel.1 < foot.1,
+        "mr's panel under the buttons, above the foot"
+    );
+}
+
+// ---- C1: the Receive picker and the header's Receive ---------------------------------------
+
+use refugium_view::balance::FirstEpoch;
+
+/// Two refuges on one card (shape 0 and shape 1, set d61ec4786a1ce74d; the card of
+/// refugium-view's regtest_send fixture).
+const TCARD: &str = "mr1l7032qsqzs3zzpqrmyyyqpq3p332ml40veqpqqgqpsg5z6pxn2ykqzpqakgxcnm7h2fxl\nmr1l7032qsgsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphvqk63nfkw2kvf5v";
+const TPLATES: [&str; 4] = [
+    "@0=mk1qphr22pqqsqeyz84jzdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7d0jetxzm00srzp9 mk1qphr22ppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5m349rlqsnq0kz40z8rjmmu",
+    "@1=mk1qp70gnpqqsqeeawdg6x8ufgqlcpue0vssqygrqyqsqygrqyqsqyqgdv8eukzwm62nd2r29k222un0dak94cxl6zuarshqnrv0uh76nwqp9u6 mk1qp70gnpp3s3que6jsgd6caqx5adgy2grwy0ygr9gpfw0lecl2zmdnpd38hxqyw8yend63fjz09ly57q09pt085f6wcp9e4qv97jve67w0",
+    "@2=mk1qpgnt5pqqsqeeawdgczcdvwwlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e77pvdfk4rsuk359lwfqvtwpzjas5zhe5frvzwu6gxd9nks0h80s mk1qpgnt5ppfe9fjywmq6na6afpjwms7ucz5yj52qt52d0tfvnducdrqysl6ll5jw56rrj2y4cj5t792z0amm45f46ydy3naytcj72mvvhlm",
+    "@3=mk1qpcv5gpqqsqeeawdgewn3qmklcpue0vssqygrqyqsqyg8qyqsqyqgdv8eucqhdw0vvj3j2ljv7dte6f6aavymvad9aj056kg3lza2xym093k mk1qpcv5gppx0mz2mdrsfk5symyyrwzxyqz6wsnrngmr323648juvc6ckhd4cdlk43xlc32cglsllsujt9jrj3vx2yv2vfgwwqnyf3ywgt2v",
+];
+const TSC: [&str; 4] = [
+    "d61ec4786a1ce74d:@0=sc:e07e-8190-bc26-c1aa-d55d-aa99-832c-0592",
+    "d61ec4786a1ce74d:@1=sc:2f26-6231-f435-75ec-5fb0-f928-c5c0-95a3",
+    "d61ec4786a1ce74d:@2=sc:613a-a00b-a7fa-f460-a834-2446-57d8-fd1c",
+    "d61ec4786a1ce74d:@3=sc:bb8c-61e9-5f92-f7c9-45c3-0e02-c110-64d5",
+];
+const TN: &str = "watch-d61ec478";
+
+/// The two-refuge card's watch descriptors, as mr exports them.
+fn t_descriptors() -> Vec<mr_codec::api::WatchDescriptor> {
+    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: TCARD.lines().map(str::to_owned).collect(),
+                keys: KeyRequest {
+                    keys: TPLATES.iter().map(|p| (*p).to_owned()).collect(),
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: TSC
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                height: Some(324_700),
+                time: Some(1_790_985_704),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            mr_codec::api::export(req, Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+fn t_usable() -> serde_json::Value {
+    json!({ "walletname": TN, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": 0,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
+}
+
+/// The calls of a run that finds the two-refuge card's descriptors present (Watching).
+fn script_run_two(sc: &ScriptedCore) {
+    let descs: Vec<serde_json::Value> = t_descriptors()
+        .into_iter()
+        .map(|w| json!({ "desc": w.descriptor }))
+        .collect();
+    sc.reply(Method::ListWallets, json!([TN]));
+    sc.reply(Method::GetWalletInfo, t_usable());
+    sc.reply(Method::GetWalletInfo, t_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": TN, "descriptors": descs }),
+    );
+}
+
+/// One Balance read of the two-refuge card: 0.0015 sBTC in wallet (0, 0), 0.0005 in (1, 0).
+fn script_read_two(sc: &ScriptedCore) {
+    let d = t_descriptors();
+    let recv = |k: usize| {
+        refugium_view::wallet::wallet_descriptor(&d, k, 0)
+            .expect("a receive descriptor")
+            .descriptor
+            .clone()
+    };
+    let utxo = |n: u64, amount: &str, parent: &str| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetWalletInfo, t_usable());
+    sc.reply_text(
+        Method::ListUnspent,
+        &format!(
+            "[{}, {}]",
+            utxo(1, "0.00150000", &recv(0)),
+            utxo(2, "0.00050000", &recv(1))
+        ),
+    );
+    sc.reply_text(
+        Method::GetBalances,
+        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+    );
+}
+
+/// d(k) from the test, o(k) always the origin.
+struct ShapeFake {
+    d: Vec<FirstEpoch>,
+}
+
+impl refugium_view::balance::AddressApi for ShapeFake {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> FirstEpoch {
+        if req.min_lead == 180 {
+            self.d[req.shape.unwrap_or(0)].clone()
+        } else {
+            FirstEpoch::Epoch(0)
+        }
+    }
+}
+
+/// The dashboard of the two-refuge card with its read made over `d` (d(0), d(1)), at 1440 px.
+fn dashboard_two(d: Vec<FirstEpoch>) -> AppWindow {
+    let sc = script();
+    script_run_two(&sc);
+    // The window takes the address API at its installation.
+    mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake { d })));
+    let app = app_with(&sc, None);
+    mr_gui::balance_round::set_test_api(None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a Refugium from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(TCARD.into());
+    for p in TPLATES {
+        let i = rb.invoke_add_plate();
+        rb.invoke_edit_plate(i, p.into());
+    }
+    for s in TSC {
+        let i = rb.invoke_add_seat_check();
+        rb.invoke_edit_seat_check(i, s.into());
+    }
+    assert!(rb.invoke_open_step(5));
+    drop(rb);
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+    script_read_two(&sc);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    resize(&app, 1440.0);
+    app
+}
+
+/// The dashboard of the one-refuge fixture with its read made over `d` and `o`.
+fn dashboard_over(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
+    let app = dashboard_at(1440.0);
+    mr_gui::balance_round::set_test_api(None);
+    app
+}
+
+const T_RC_01: &str = "Receive into which refuge?";
+const T_RC_02: &str = "Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen.";
+
+/// The picker's rows, top to bottom: (text, enabled).
+fn picker_rows(app: &AppWindow) -> Vec<(String, bool)> {
+    let mut v: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "PickerRowButton").collect();
+    v.sort_by(|a, b| {
+        a.absolute_position()
+            .y
+            .partial_cmp(&b.absolute_position().y)
+            .unwrap()
+    });
+    v.into_iter()
+        .map(|e| {
+            (
+                e.accessible_label().unwrap_or_default().to_string(),
+                e.accessible_enabled().unwrap_or(false),
+            )
+        })
+        .collect()
+}
+
+fn open_picker(app: &AppWindow) {
+    press(app, "Receive");
+    pump_until(app, "the picker", |a| !picker_rows(a).is_empty());
+}
+
+fn picker_closed(app: &AppWindow) {
+    pump_until(app, "the picker closes", |a| picker_rows(a).is_empty());
+    assert!(
+        !common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == T_RC_01),
+        "no picker title"
+    );
+}
+
+/// SP-6: three stacked buttons at the header's right, top to bottom Recheck balance, Receive, How
+/// Refugium works, in one column; with no read with amounts Receive is disabled and its reason is
+/// the panel's text. (The bright border of Recheck balance is the `primary` look, which the
+/// accessibility tree does not carry: not observed here.)
+#[test]
+fn scpp_dashboard_header_buttons() {
+    let app = dashboard_at(1440.0);
+    let b: Vec<_> = ["Recheck balance", "Receive", "How Refugium works"]
+        .iter()
+        .map(|l| button(&app, l))
+        .collect();
+    let at: Vec<_> = b.iter().map(|e| e.absolute_position()).collect();
+    assert!(
+        at[0].y < at[1].y && at[1].y < at[2].y,
+        "stacked top to bottom: {at:?}"
+    );
+    assert!(
+        (at[0].x - at[1].x).abs() < 1.0 && (at[1].x - at[2].x).abs() < 1.0,
+        "one column: {at:?}"
+    );
+    let total = rect_of(&app, "Dashboard");
+    assert!(at[1].x > total.0, "the right column");
+    assert!(enabled(&app, "Receive"), "Receive is on with a read");
+    // No read with amounts: Receive is disabled; its reason is the panel's text.
+    let sc = script();
+    let app = watching(&sc);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    let panel = "Press Recheck balance to read this Refugium's amounts.";
+    assert!(!enabled(&app, "Receive"), "Receive is off with no read");
+    assert_eq!(
+        button(&app, "Receive")
+            .accessible_description()
+            .unwrap_or_default()
+            .to_string(),
+        panel,
+        "its reason is the panel's text"
+    );
+}
+
+/// SP-9: choosing a row opens wallet (k, d(k)) with Receive pressed set; Cancel and Esc close the
+/// picker only. Two refuges, d(0) = 0, d(1) = 2.
+#[test]
+fn scpp_picker_choose() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(2)]);
+    let cells = stub_cells(&app);
+    let (r0, _) = split_cell(&cells[0].0);
+    let (r1, _) = split_cell(&cells[1].0);
+    open_picker(&app);
+    let texts: Vec<String> = common::text_items(app.window())
+        .into_iter()
+        .map(|t| t.text)
+        .collect();
+    assert!(texts.iter().any(|t| t == T_RC_01), "T-RC-01 in {texts:?}");
+    assert!(texts.iter().any(|t| t == T_RC_02), "T-RC-02");
+    let rows = picker_rows(&app);
+    assert_eq!(rows.len(), 2, "one row per refuge: {rows:?}");
+    assert!(
+        rows[0]
+            .0
+            .starts_with(&format!("{r0}: deposits go to Origin"))
+            && rows[0].1,
+        "row 0 {rows:?}"
+    );
+    assert!(
+        rows[1]
+            .0
+            .starts_with(&format!("{r1}: deposits go to Epoch II"))
+            && rows[1].1,
+        "row 1 {rows:?}"
+    );
+    // Cancel closes the picker only.
+    press(&app, "Cancel");
+    picker_closed(&app);
+    assert_eq!(route(&app), Route::Dashboard);
+    // Esc closes the picker only.
+    open_picker(&app);
+    esc(&app);
+    picker_closed(&app);
+    assert_eq!(route(&app), Route::Dashboard, "Esc stays on the dashboard");
+    // Choosing row 1 opens wallet (1, 2) with Receive pressed.
+    open_picker(&app);
+    let second = ElementHandle::find_by_element_type_name(&app, "PickerRowButton")
+        .max_by(|a, b| {
+            a.absolute_position()
+                .y
+                .partial_cmp(&b.absolute_position().y)
+                .unwrap()
+        })
+        .expect("row 1");
+    second.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    let sb = app.global::<ShellBridge>();
+    assert_eq!(
+        (sb.get_wallet_k(), sb.get_wallet_e()),
+        (1, 2),
+        "wallet (1, d(1))"
+    );
+    assert!(sb.get_receive_pressed(), "Receive pressed");
+    picker_closed(&app);
+    drop(sb);
+    // A cell opens a wallet with Receive not pressed.
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    stub_cells(&app)[0].1.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    assert!(
+        !app.global::<ShellBridge>().get_receive_pressed(),
+        "a cell does not press Receive"
+    );
+}
+
+/// SP-2 (I-2), SP-9: one refuge whose d is none (or refused) opens the picker with its one row
+/// greyed, reading T-SD-10 (T-WS-19); one refuge with an epoch skips the picker.
+#[test]
+fn scpp_picker_none_row() {
+    let t_sd_10 = format!(
+        "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+    );
+    let t_ws_19 = format!(
+        "Refugium Wallet cannot tell which epoch of {FIXTURE_R} takes deposits: mr refused, as shown below."
+    );
+    for (d, text) in [
+        (FirstEpoch::None, t_sd_10),
+        (FirstEpoch::Refused("mr: out of range".to_owned()), t_ws_19),
+    ] {
+        let app = dashboard_over(d, FirstEpoch::Epoch(1));
+        open_picker(&app);
+        assert_eq!(
+            picker_rows(&app),
+            vec![(text.clone(), false)],
+            "one greyed row"
+        );
+        assert_eq!(route(&app), Route::Dashboard, "no wallet opened");
+        // Pressing the greyed row does nothing.
+        ElementHandle::find_by_element_type_name(&app, "PickerRowButton")
+            .next()
+            .unwrap()
+            .invoke_accessible_default_action();
+        pump_until(&app, "nothing", |_| true);
+        assert_eq!(route(&app), Route::Dashboard);
+        press(&app, "Cancel");
+        picker_closed(&app);
+    }
+    // One refuge with an epoch: no picker, wallet (0, d) with Receive pressed.
+    let app = dashboard_over(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    press(&app, "Receive");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    assert!(picker_rows(&app).is_empty(), "no picker");
+    let sb = app.global::<ShellBridge>();
+    assert_eq!(
+        (sb.get_wallet_k(), sb.get_wallet_e()),
+        (0, 2),
+        "wallet (0, d(0))"
+    );
+    assert!(sb.get_receive_pressed());
+}
+
+// ---- C2: Receive here and the hand-out ----------------------------------------------------
+
+const T_RH_01: &str = "Receive here";
+const T_RH_02: &str = "Show the next address";
+const T_RH_03: &str = "Press Show the next address to see where to send coins into this wallet.";
+const T_RB_06: &str = "Shown until a payment to it arrives. Before you give it to a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new address.";
+
+/// Core's and mr's address of index `i` of wallet (0, 0) of the restore set (signet).
+fn a_of(i: u32) -> String {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            mr_codec::export::addresses(
+                &set_descs()[0],
+                [u64::from(i), u64::from(i)],
+                mr_codec::api::Network::Signet,
+            )
+            .unwrap()[0]
+                .clone()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// A Receive read that finds index 0 unused on wallet (0, 0).
+fn add_receive_read(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([a_of(0)]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+}
+
+/// SP-9: two refuges, the picker lists both with T-RC rows; one refuge, Receive opens wallet
+/// (0, d) with the hand-out started (the address shows on that wallet's screen).
+#[test]
+fn scp_header_receive_picker() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(0)]);
+    open_picker(&app);
+    let rows = picker_rows(&app);
+    assert_eq!(rows.len(), 2, "both refuges: {rows:?}");
+    assert!(
+        rows.iter()
+            .all(|(t, on)| *on && t.contains(": deposits go to Origin")),
+        "T-RC rows: {rows:?}"
+    );
+    press(&app, "Cancel");
+    picker_closed(&app);
+    // One refuge: the hand-out starts with the click.
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    add_receive_read(&sc);
+    press(&app, "Receive");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(
+        app.global::<BalanceBridge>().get_address().as_str(),
+        a_of(0),
+        "wallet (0, 0)'s first address"
+    );
+}
+
+/// SP-9: the section's order is heading, button, box, Copy, the amber lines, T-RB-06, mr's panel;
+/// at rest the box holds T-RH-03; off, the section shows the off reason instead of button and box.
+#[test]
+fn scpp_receive_section() {
+    use refugium_view::balance::{NO_SIGNER_TEXT, SIGNER_TRAILER};
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    let y = |t: &str| rect_of(&app, t).1;
+    let at_rest = [T_RH_01, T_RH_03];
+    assert!(y(at_rest[0]) < y(at_rest[1]), "heading above the empty box");
+    assert!(
+        button(&app, T_RH_02).absolute_position().y > y(T_RH_01)
+            && button(&app, T_RH_02).absolute_position().y < y(T_RH_03),
+        "the button between heading and box"
+    );
+    add_receive_read(&sc);
+    press(&app, T_RH_02);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    let address = a_of(0);
+    let order = [
+        y(T_RH_01),
+        button(&app, T_RH_02).absolute_position().y,
+        y(&address),
+        button(&app, "Copy").absolute_position().y,
+        y(SIGNER_TRAILER),
+        y(NO_SIGNER_TEXT),
+        y(T_RB_06),
+        y("What mr printed"),
+    ];
+    assert!(
+        order.windows(2).all(|w| w[0] < w[1]),
+        "heading, button, box, Copy, amber lines, T-RB-06, mr's panel: {order:?}"
+    );
+    assert_eq!(count_of(&app, T_RH_03), 0, "the empty-box text is gone");
+    // Off (e is not d(k)): the reason instead of button and box.
+    let app = wallet_with(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    assert!(
+        by_role(&app, AccessibleRole::Button, T_RH_02).is_none(),
+        "no button while off"
+    );
+    assert_eq!(count_of(&app, T_RH_03), 0, "no box while off");
+    let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
+    assert_eq!(count_of(&app, &reason), 2, "the card's and the section's");
+}
+
+/// SP-9: the actions card's Receive scrolls to the section, focuses its button and presses it only
+/// when no address shows.
+#[test]
+fn scpp_receive_scroll_focus_press() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    // A window that shows the actions card but not the section below it.
+    let card = button(&app, "Move forward").absolute_position().y + 60.0;
+    assert!(
+        rect_of(&app, T_RH_01).1 > card,
+        "the section is below the card"
+    );
+    app.window().set_size(slint::LogicalSize::new(1440.0, card));
+    pump_until(&app, "the resize", |_| true);
+    let h = rect_of(&app, T_RH_01);
+    assert!(h.1 > card, "the section starts below the window: {h:?}");
+    add_receive_read(&sc);
+    app.window()
+        .dispatch_event(WindowEvent::WindowActiveChanged(true));
+    button(&app, "Receive").invoke_accessible_default_action();
+    pump_until(&app, "the click", |_| true);
+    let early = focused(&app);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    let h = rect_of(&app, T_RH_01);
+    assert!(h.1 >= 0.0 && h.1 + h.3 <= card, "scrolled into view: {h:?}");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some(T_RH_02),
+        "its button is focused (right after the click: {early:?})"
+    );
+    // With an address showing, the card's Receive scrolls and focuses but does not press.
+    add_receive_read(&sc);
+    resize(&app, 1440.0);
+    let events = sc.events().len();
+    button(&app, "Receive").invoke_accessible_default_action();
+    pump_until(&app, "nothing runs", |_| true);
+    assert_eq!(sc.events().len(), events, "no second hand-out");
+    assert!(!app.global::<NodeBridge>().get_job_running());
 }

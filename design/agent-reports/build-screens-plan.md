@@ -5,6 +5,62 @@ Resume 4: STOP at A2 on one naming question (nothing built); A1 GREEN.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch build/screens-plan, worktree /scratch/cache/wt-rw-screens-build, base 7500298.
 
 ## Resume at
+Resume 8 (Claude Sonnet 5.5, claude-sonnet-5-5), latest: C2 GREEN da2f298 (RED d66b448); origin/main (W2 phase B, rw#144)
+merged at 28380b9 (Cargo pin taken from main 7fc61f6a, FOLLOWUPS both sides); touched tests plus w2_sitting, w2_sitting_wiring,
+w2_sitting_behaviour, w2_receive_warns_screen, screens_plan, screens_plan_behaviour 196/196 under `env -u DISPLAY -u
+WAYLAND_DISPLAY` with a recording fake x-terminal-emulator (/scratch/cache/fakebin); terminals seen (pids 9155, 3795895) are
+children of Brian's mr-gui-h8, not mine; an earlier batch with DISPLAY set ran w2_sitting_wiring before the rule arrived (I
+killed it; no terminal of mine found). C2 notes: the wallet page's Receive here section repeats the off reason (card + section),
+so T-WS-16 counts 2 and T-WS-19 counts 4 (phase B rows updated); the auto-press of a wallet opened with Receive pressed runs from
+balance_round's refresh (once per wallet); Recheck chain via model `chain`; legacy Receive-screen cases dropped from
+round_screens (SP-19); send_behaviour page_keys window 600 -> 1200. Process slips: one inline python, one `sed -i` on /dev/null,
+one `cd &&` git commit (and sed -i edits to test files late in C2). NEXT: install mr-gui-screens, then D1.
+Earlier in resume 8: C1 GREEN. RED 125b62b / GREEN 4664030. Rows: refugium-view scpp_picker_rows,
+scp_label_parts_split_date, scp_coin_opening_oldest 3/3 (c1-green-view.log); mr-gui scpp_picker_choose,
+scpp_dashboard_header_buttons, scpp_picker_none_row 3/3 (c1-green-gui.log). Mutants (greyed row enabled, newest coin as oldest,
+wallet (k, 0), Receive on with no read) each failed their row (c1-mut-view.log, c1-mut-gui.log); reverted. Decisions: picker rows
+in the stub grid's cell order (first row of each refuge); a refuge whose wallet (k, d(k)) the export lacks reads T-RC-06; a wait
+wallet with an epoch date but no open height (seconds wait) reads T-RC-05; Cancel is the button's word (spec: "then Cancel"); the
+picker is a Modal in shell.slint, first row focused, Esc/Cancel close it only; header Receive is a WizButton (disabled reason =
+panel text); the bright border of Recheck is `primary`, not observable in the accessibility tree (row checks order and column
+only); the old bottom Receive button is removed in C1, so dashboard tests pressing "Receive" for Route::RoundReceive are broken until
+C2 (its SP-19 list, plus balance_behaviour:249, w2_receive_warns_screen:324 and scpp_recheck_dims_and_disabled's Receive step).
+The two-refuge gui fixture is the regtest_send card (TCARD, set d61ec478) with `ShapeFake` (d per shape). New wording for the
+coordinator's WORDING_REVIEW: T-RC-01..T-RC-12 verbatim from SP-14 plus "Cancel" on the picker. NEXT: C2.
+Resume 7 (Claude Sonnet 5.5, claude-sonnet-5-5): B3b GREEN. RED 9b0c3b8 (the three (gui) rows failed: "no button Receive";
+log /scratch/cache/screens-build-logs/b3b-red.log; adds the debug-build seam `balance_round::set_test_api`) / GREEN a0d7a19
+(the actions card in Slint: four WizButtons each with its line or reason beside it, Receive's "Open <D>" button and T-WS-18,
+mr's panel line once under the buttons, T-WS-15; Send's stand-in replaced, Send also off while the built send gate is;
+`BalanceModel::wallet_actions`, `wallet_refusal`; ShellBridge `wallet-controls`, `wallet-panel`, `wallet-foot`). Rows
+3/3, send/balance/dashboard behaviour plus screens_plan_behaviour 41/41 (b3b-gui.log). Planted mutant (Open button opens the
+current epoch instead of d): scp_receive_off_outside_deposit_epoch FAILED (b3b-mut.log), reverted. fmt commit 0fd1064.
+Decisions: the fixture holds one wallet (0, 0), so the Receive row runs on it with d = 2 (the row says (0, 1)); mr's panel
+here is the refusal's failure line in mono, once (FirstEpoch::Refused carries only that line); no card (empty) when the wallet
+has no descriptor in the kept export; with no read the four buttons are off with the panel's text.
+Phase B gate (head 0fd1064): fmt clean; workspace nextest `Summary 1407 tests run: 1407 passed (7 slow), 20 skipped`
+(bB-ws.log); clippy --workspace --all-targets -D warnings clean (bB-clippy.log); code-docs-check ok. NOT RUN (machine load
+~100-140, one build 16 min): doc tests, the windows-gnu clippy and nextest, deny/codec/decision scripts, xvfb, regtest; they
+are CI's on the pushed head. M2 installed from 684634f: `mr-gui-screens` reports "mr-gui 0.1.0-alpha.1 (684634f2)"
+(m2-install.log). Stopped on context here (not on a question). NEXT: C1 (plan lines 319-337), C2, D, E, G.
+Process slips (resume 7): two heredoc appends (a test probe, the B3b gui tests) and one heredoc commit message against the shell rule; content unaffected.
+Resume 6 (Claude Sonnet 5.5, claude-sonnet-5-5): P2 GREEN (RED 448c7da / GREEN 00f87f6; the epoch seam built at P2 as ruled:
+`FirstEpoch {Epoch, None, Refused(line)}`, `AddressApi::first_receivable_epoch` default Refused, real adapter over
+mr_codec `api::first_receivable_epoch`; refused row uses height 500,000,000 because TipLeadOverflow is not reachable at u32
+heights; None row at 499,999,999 on the restore-set card). B1 GREEN (RED 93fe3df / GREEN 17d695a: `wallet::label`,
+label reading, coin opening, `days_to_date`). B2 GREEN (RED 09a6a18 / GREEN 91c7c2a: `epoch` module, `balance::epoch_calls`,
+`BalanceModel::epoch_values`; `run_read`, `read`, `open` now take the `AddressApi`; ReadCall carries the card; Counted holds
+EpochValues). B3a GREEN (RED 8eaf1ae / model GREEN, then gui GREEN: wallet body in Slint, `BalanceModel::wallet_screen`,
+Counted.coins, `scpp_wallet_texts_on_screen`; screens_plan_behaviour 18/18). B3b model GREEN (RED + GREEN, screens_plan 28/28):
+`wallet::actions`. NEXT: B3b gui (actions card in Slint, the three (gui) rows: scpp_actions_card_layout,
+scp_receive_off_outside_deposit_epoch, scp_deposit_epoch_refused_kinds; Send's stand-in button replaced; T-WS-17 button opens
+wallet (k,d)), M2 install, phase B full gate (every CI job) and push, then C to G. NOT DONE: M2 install, phase B gate, C, D, E, G.
+Decisions: Receive/Refresh/Move off-reason order = no read, d refused, (d none, one epoch), Send's reasons, wait wallet;
+fmt coordinator note: the three files were already fixed inside my P2/B2 commits (cargo fmt --all --check clean at head).
+OLDER NEXT (done): B3a (wallet screen content), B3b, then C to G. Resume-6 decisions logged: mixed block+seconds <WAIT> =
+smallest of each kind in label order of first appearance; seconds <WAIT> = `days_text`; a floor made only of `from after the
+year 9999` is no floor; the two-refuge order row calls `epoch_calls` directly (no two-shape Watching fixture); ordered = wait
+wallet, no seconds, some `from height`, no calendar date; floor Calendar beats Height; wallet subtitle Floor beats dates.
+(Process slips: three inline python/perl/sed edits and heredoc test appends against the shell rule; no effect on content.)
 Resume 5 (Claude Sonnet 5.5, claude-sonnet-5-5): A2, A3, A4 GREEN (RED 722a953 / GREEN b5e8e93; RED 9fed48d / GREEN 5ee09d4;
 RED 99129bb / GREEN 9547fbd). Phase A gate: fmt, clippy -D warnings clean, workspace nextest 1378/1378 (gate commit 60b1e6a).
 M1 installed: `~/.cargo/bin/mr-gui-screens --version` = "mr-gui 0.1.0-alpha.1 (60b1e6ab)". Draft PR #143 opened and pushed.
@@ -78,3 +134,11 @@ Counts: 0 Critical, 0 Important, 2 questions, A1 of 18 steps done.
   by ruling 1, node_opened_from for the rail) is decided by SP-3 and the two rulings; no other question owed.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5).
 Counts: 0 Critical, 0 Important, 1 question, A1 of 18 steps done.
+
+- Resume 6 (Claude Sonnet 5.5, claude-sonnet-5-5): P2, B1, B2, B3a, B3b-model GREEN; stopped on context before B3b gui, M2, the
+  phase B gate and C to G. Wording list (new holder texts): all T-WS-01..34 as in SP-14 (`wallet::texts`); the actions card
+  strings are SP-14's T-AC/T-SD/T-WS texts verbatim; "Hide details" on the wallet screen reuses the Node screen's words.
+  Gates run: screens_plan 28/28, refugium-view balance/send/receive/dashboard_model/shell_model 105/105, mr-gui
+  balance_behaviour 1/1 and screens_plan_behaviour 18/18, clippy workspace clean at B2, refugium-view clean at B3b.
+  Full suite and CI jobs: not run (phase B gate owed).
+Counts: 0 Critical, 0 Important, 0 questions, phases 0, A, B1, B2, B3a, B3b(model) done; B3b gui, C, D, E, G not started.

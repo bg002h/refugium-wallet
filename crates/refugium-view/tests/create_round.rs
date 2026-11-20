@@ -2923,7 +2923,10 @@ fn step1_preset_cards() {
         c.lines,
         [
             line("Any 3 of 5 keys: any time", false),
-            line("Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit", true),
+            line(
+                "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit",
+                true
+            ),
             line("Heir 2 alone: from block 1,260,000", true)
         ]
     );

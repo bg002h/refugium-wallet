@@ -33,8 +33,26 @@ export struct StubCellItem {
     first: bool,
 }
 
+// One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
+export struct PickerItem {
+    text: string,
+    enabled: bool,
+}
+
 export global BalanceBridge {
     in property <[StubCellItem]> cells;
+    // The header's Receive (SP-9, C1): off with the panel's text while no read with amounts
+    // exists; a press opens the picker, or the wallet that takes deposits when one refuge does.
+    in property <bool> header-receive-enabled;
+    in property <string> header-receive-reason;
+    callback header-receive();
+    // The picker over the dashboard: rows set by Rust, closed by Cancel, Esc or a choice.
+    in-out property <bool> picker-open;
+    in property <string> picker-title;
+    in property <string> picker-lead;
+    in property <string> picker-cancel;
+    in property <[PickerItem]> picker-rows;
+    callback picker-choose(int);
     // The texts (refugium-view's `balance::texts`).
     in property <string> balance-title;
     in property <string> receive-label;
@@ -101,11 +119,16 @@ export global BalanceBridge {
     in property <bool> send-enabled;
     in property <string> send-reason;
 
-    // Receive is opened from Balance: a read when its Refresh is enabled.
-    callback receive-opened();
+    // The Receive here section (SP-9): its texts (set once by Rust), and T-RH-02's press, a
+    // Receive read for the wallet shown.
+    in property <string> receive-here-heading;
+    in property <string> show-next-label;
+    in property <string> empty-box-text;
+    callback show-address();
     // Send is opened from Balance: no call (MD24-10).
     callback send-opened();
-    callback receive-refresh();
+    // The wallet screen shown changed (shell.rs): draw its body from the latest read.
+    callback wallet-changed();
     // Copy the address (§8 step 9's clipboard rule).
     callback copy();
     // Rust-only: a read's result arriving.
@@ -120,14 +143,14 @@ component Muted inherits Text {
     wrap: word-wrap;
 }
 
-component Body inherits Text {
+export component Body inherits Text {
     font-size: Theme.body-size;
     color: Theme.text;
     wrap: word-wrap;
 }
 
 // A screen's text in place of its amounts or address.
-component TextLines inherits VerticalLayout {
+export component TextLines inherits VerticalLayout {
     in property <[string]> lines;
     in property <bool> amber;
     // The lines after the amber one (all of them when none is amber), one
@@ -257,7 +280,17 @@ export component BalanceScreen inherits RoundPage {
                     show-reason: BalanceBridge.refresh-reason-shown;
                     pressed => { BalanceBridge.refresh(); }
                 }
-                // SP-6: the third of the stacked buttons (Receive's header place is C1).
+                // SP-6: Receive, the second of the three stacked buttons (SP-9).
+                HorizontalLayout {
+                    alignment: start;
+                    WizButton {
+                        label: BalanceBridge.receive-label;
+                        enabled: BalanceBridge.header-receive-enabled;
+                        reason: BalanceBridge.header-receive-reason;
+                        clicked => { BalanceBridge.header-receive(); }
+                    }
+                }
+                // SP-6: the third of the stacked buttons.
                 HorizontalLayout {
                     alignment: start;
                     IceButton {
@@ -332,13 +365,6 @@ export component BalanceScreen inherits RoundPage {
         HorizontalLayout {
             alignment: start;
             spacing: 12px;
-            IceButton {
-                label: BalanceBridge.receive-label;
-                clicked => {
-                    BalanceBridge.receive-opened();
-                    ShellBridge.navigate(Route.round-receive);
-                }
-            }
             WizButton {
                 label: BalanceBridge.send-label;
                 enabled: BalanceBridge.send-enabled;
@@ -352,60 +378,3 @@ export component BalanceScreen inherits RoundPage {
     }
 }
 
-export component ReceiveScreen inherits RoundPage {
-    content-height: body.preferred-height;
-    body := VerticalLayout {
-        padding: 32px;
-        spacing: 18px;
-        alignment: start;
-        PageTitle { text: BalanceBridge.receive-label; }
-        if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
-        RefreshRow {
-            enabled: BalanceBridge.recv-refresh-enabled;
-            reason: BalanceBridge.recv-refresh-reason;
-            show-reason: BalanceBridge.recv-refresh-reason-shown;
-            pressed => { BalanceBridge.receive-refresh(); }
-        }
-        // Under `if`, as on Balance: placed straight in the page's layout,
-        // its wrapped lines were measured as one line and drew over Retry
-        // and "Connect to your node" (walk1 N-3).
-        if BalanceBridge.recv-lines.length > 0: TextLines {
-            lines: BalanceBridge.recv-lines;
-            amber: BalanceBridge.recv-amber;
-            rest: BalanceBridge.recv-lines-rest;
-            elapsed: BalanceBridge.recv-elapsed;
-        }
-        if !NodeBridge.synced: NodeActions { }
-        for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
-        if BalanceBridge.address != "": VerticalLayout {
-            spacing: 12px;
-            receive-address := SelectableText {
-                text: BalanceBridge.address;
-                font-family: Theme.mono;
-                font-size: Theme.body-size;
-                color: Theme.text;
-            }
-            HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: BalanceBridge.copy-label;
-                    clicked => { BalanceBridge.copy(); }
-                }
-            }
-        }
-        for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
-        if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
-        for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
-        if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
-        HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: "Back";
-                clicked => {
-                    BalanceBridge.opened();
-                    ShellBridge.navigate(Route.dashboard);
-                }
-            }
-        }
-    }
-}

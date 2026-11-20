@@ -91,13 +91,13 @@ pub struct SitCommand {
     pub plan: PathBuf,
     /// The hand-back path.
     pub hand_back: PathBuf,
-    /// The closing-in and closing-out paths: a plan with a `hot` block only (phase B).
+    /// The closing-in and closing-out paths: every plan has them (§W2-6).
     pub closing: Option<(PathBuf, PathBuf)>,
 }
 
 impl SitCommand {
     /// The arguments after `mr-sitting`: `sit --plan <p> --hand-back <h>` (and the closing
-    /// pair for a plan with a `hot` block), absolute paths.
+    /// pair, for every plan), absolute paths.
     pub fn args(&self) -> Vec<String> {
         let mut v = vec![
             "sit".to_owned(),
@@ -256,6 +256,23 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
     if hb.hot.is_some() && plan.hot.is_none() {
         return Some("it has a phone wallet, and the plan has none".to_owned());
     }
+    // s1 I-2: the `hot` block's parent is the plan's (its length may differ, ST-HOT-02).
+    if let (Some(ph), Some(hh)) = (&plan.hot, &hb.hot) {
+        let parent = match &ph.parent {
+            plan::HotParent::Letter { letter, .. } => hh.letter == *letter,
+            plan::HotParent::Brought { person, role } => {
+                plan.keys.iter().zip(&hb.keys).any(|(pk, hk)| {
+                    pk.letter.is_none()
+                        && pk.person == *person
+                        && pk.role == *role
+                        && hk.letter == hh.letter
+                })
+            }
+        };
+        if !parent {
+            return Some("the phone wallet's parent differs".to_owned());
+        }
+    }
     None
 }
 
@@ -266,6 +283,8 @@ pub enum Plate {
     Root,
     /// A key's plate, by its letter.
     Key(char),
+    /// The phone wallet seed's plate (§W2-10, phase B).
+    Hot,
 }
 
 /// One warning of W2-V-01.
@@ -328,6 +347,10 @@ pub(super) struct State {
     pub(super) label: bool,
     /// W2-L-02 after a label run that changed the card (not kept in the draft).
     pub(super) label_refusal: Option<String>,
+    /// The phone wallet answers (§W2-15 `hot`, phase B).
+    pub(super) hot: super::phone::Hot,
+    /// The closing file's state for the card shown (§W2-12; not kept in the draft).
+    pub(super) closing: super::phone::ClosingState,
 }
 
 /// The plates' states and the hand-back bytes they belong to.
@@ -351,6 +374,7 @@ impl VerifyCommand {
         match self.plate {
             Plate::Root => vec!["--root".to_owned(), "1".to_owned()],
             Plate::Key(l) => vec!["--key".to_owned(), l.to_string()],
+            Plate::Hot => vec!["--hot".to_owned()],
         }
     }
 
@@ -483,10 +507,40 @@ impl CreateModel {
                 fp: hk.fingerprint.clone(),
             });
         }
+        // The phone wallet seed's plate (§W2-10): block `hot`, the first `hot-key`'s fingerprint.
+        if let Some(h) = hb.hot.as_ref().filter(|h| h.verified == Some(false)) {
+            let token = self
+                .sitting
+                .exported
+                .as_ref()
+                .and_then(|e| plan::parse(&e.bytes).ok())
+                .and_then(|p| p.hot)
+                .map(|x| x.holder);
+            let holder = self
+                .build_seeds()
+                .into_iter()
+                .find(|s| self.plan_person(*s).map(|(p, _)| p) == token)
+                .map(|s| self.people.title(s.person))
+                .unwrap_or_default();
+            out.push(PlateInfo {
+                plate: Plate::Hot,
+                block: "hot".to_owned(),
+                title: format!("HOT SEED {}", h.word1),
+                covers: "the phone wallet seed".to_owned(),
+                holder,
+                fp: h
+                    .keys
+                    .first()
+                    .and_then(|k| k.strip_prefix('['))
+                    .and_then(|k| k.split('/').next())
+                    .unwrap_or_default()
+                    .to_owned(),
+            });
+        }
         out
     }
 
-    /// The draft's `sitting` object (§W2-15); phase A writes no `hot`.
+    /// The draft's `sitting` object (§W2-15), with its `hot` object (phase B).
     pub(super) fn sitting_value(&self) -> Value {
         use super::draft::{make_word, seed_value};
         let path = |p: &Path| Value::String(p.display().to_string());
@@ -525,6 +579,7 @@ impl CreateModel {
                 json!({ "height": height, "time": time, "now": now })
             }),
             "label": self.sitting.label,
+            "hot": self.hot_value(),
         })
     }
 
@@ -596,6 +651,7 @@ impl CreateModel {
             )),
         };
         self.sitting.label = o.get("label")?.as_bool()?;
+        self.load_hot(o.get("hot"))?;
         self.refresh_handback();
         Some(())
     }
@@ -817,7 +873,13 @@ impl CreateModel {
             hand_back: e
                 .exported_to
                 .join(format!("refugium-handback-{}.txt", e.plan_id)),
-            closing: None,
+            // §W2-6: every plan adds the closing pair.
+            closing: Some((
+                e.exported_to
+                    .join(format!("refugium-closing-in-{}.txt", e.plan_id)),
+                e.exported_to
+                    .join(format!("refugium-closing-out-{}.txt", e.plan_id)),
+            )),
         })
     }
 
@@ -986,6 +1048,8 @@ impl CreateModel {
             notice,
             letters: read,
         });
+        // A new hand-back asks the phone wallet question afresh (§W2-12).
+        self.sitting.hot.declined = false;
         self.sitting.stale = false;
         self.changed(false);
         // W2-S-14 under a drawn or grown seed so moved (the sync above gave its new letter).
@@ -1249,7 +1313,7 @@ impl CreateModel {
     }
 
     /// A seed's I1 `person` and `role` (§W2-5 "Person and role"); `None` with no role token.
-    fn plan_person(&self, s: SeedId) -> Option<(String, &'static str)> {
+    pub(super) fn plan_person(&self, s: SeedId) -> Option<(String, &'static str)> {
         let token = menu::derive::token(&self.people, s.person)?;
         Some(match s.kind {
             SeedKind::Emergency => (format!("{token}-emergency"), "creator"),
@@ -1355,8 +1419,9 @@ impl CreateModel {
             plan_id: plan_id.to_owned(),
             roots,
             keys,
+            // W1T §T19.7's `record-seed` blocks: FOLLOWUPS `w2-b-record-seed-blocks`.
             records: Vec::new(),
-            hot: None,
+            hot: self.plan_hot(),
             key_a_line: None,
         })
     }
@@ -1601,11 +1666,31 @@ impl CreateModel {
     /// The warnings Receive shows for this draft's plates still `verified no` (W2-V-07),
     /// one per plate, in step 4's order.
     pub fn receive_plate_warnings(&self) -> Vec<String> {
-        self.plate_infos()
+        let mut out: Vec<String> = self
+            .plate_infos()
             .into_iter()
             .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
-            .collect()
+            .collect();
+        // §W2-10 "Receive": a card made with a phone wallet whose closing check is not passed.
+        let with_phone = self
+            .sitting
+            .exported
+            .as_ref()
+            .is_some_and(|e| plan::parse(&e.bytes).is_ok_and(|p| p.hot.is_some()))
+            && self
+                .sitting
+                .read
+                .as_ref()
+                .is_some_and(|r| handback::parse(&r.bytes).is_ok_and(|h| h.hot.is_some()));
+        if with_phone {
+            match self.sitting.hot.closing {
+                None => out.push(super::W2_C_01.to_owned()),
+                Some(super::phone::Closing::Fail) => out.push(super::W2_C_06.to_owned()),
+                Some(super::phone::Closing::Pass) => {}
+            }
+        }
+        out
     }
 }
 

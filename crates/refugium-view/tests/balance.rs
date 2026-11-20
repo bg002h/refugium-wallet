@@ -658,7 +658,15 @@ fn balance_reads() {
     let mut b = BalanceModel::new();
     let n = sc.events().len();
     script_read_a(&sc);
-    b.open(&m, &mut node, &mut sc.clone(), &CLOCK, AT).unwrap();
+    b.open(
+        &m,
+        &mut node,
+        &mut sc.clone(),
+        &CLOCK,
+        AT,
+        &Constructed::none(),
+    )
+    .unwrap();
     let c = calls_with(&sc, n);
     let methods: Vec<Method> = c.iter().map(|(_, m, _)| *m).collect();
     assert_eq!(
@@ -729,7 +737,15 @@ fn balance_reads() {
         let v = view(&b, &m, &node);
         let n = sc.events().len();
         assert!(
-            b.open(&m, &mut node, &mut sc.clone(), &CLOCK, AT).is_err(),
+            b.open(
+                &m,
+                &mut node,
+                &mut sc.clone(),
+                &CLOCK,
+                AT,
+                &Constructed::none()
+            )
+            .is_err(),
             "{case}"
         );
         assert_eq!(sc.events().len(), n, "{case}: opening made a call");
@@ -756,7 +772,15 @@ fn balance_reads() {
         };
         let n = sc.events().len();
         assert!(
-            b.open(&m, &mut node, &mut sc.clone(), &CLOCK, AT).is_err(),
+            b.open(
+                &m,
+                &mut node,
+                &mut sc.clone(),
+                &CLOCK,
+                AT,
+                &Constructed::none()
+            )
+            .is_err(),
             "{kind:?}"
         );
         assert_eq!(sc.events().len(), n, "{kind:?}: opening made a call");
@@ -797,7 +821,15 @@ fn balance_no_amount_read_before_watching() {
             &unspent(&[utxo("0.00250000", 1, &[&d(0)])]),
             &balances("0.00250000", "0.00000000"),
         );
-        b.open(&m, &mut node, &mut sc.clone(), &CLOCK, AT).unwrap();
+        b.open(
+            &m,
+            &mut node,
+            &mut sc.clone(),
+            &CLOCK,
+            AT,
+            &Constructed::none(),
+        )
+        .unwrap();
         assert_eq!(
             view(&b, &m, &node).sums.unwrap().confirmed,
             250_000,
@@ -839,7 +871,15 @@ fn balance_no_amount_read_before_watching() {
             &unspent(&[utxo("0.00250000", 1, &[&d(0)])]),
             &balances("0.00250000", "0.00000000"),
         );
-        b.open(&m, &mut node, &mut sc.clone(), &CLOCK, AT).unwrap();
+        b.open(
+            &m,
+            &mut node,
+            &mut sc.clone(),
+            &CLOCK,
+            AT,
+            &Constructed::none(),
+        )
+        .unwrap();
         assert_eq!(
             view(&b, &m, &node).sums.unwrap().confirmed,
             250_000,

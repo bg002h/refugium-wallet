@@ -38,10 +38,6 @@ pub enum Route {
     /// The dashboard (SP-6; UI §12.2 Balance is its panel), opened from Restore step 6's
     /// Continue at Watching.
     Dashboard,
-    /// The round's Receive (UI §12.2 "Receive", the button on Balance; lane
-    /// D23, D23-6). The stand-in dashboard's sidebar Receive stays at
-    /// [`Route::Receive`].
-    RoundReceive,
     /// The round's Send (UI §12.3, the button on Balance; lane D23, D23-7).
     Send,
     /// The icon rail's Plates page (SP-3). The old `PlatesKits` stand-in stays.
@@ -67,7 +63,7 @@ pub enum Route {
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 25] = [
+    pub const ALL: [Route; 24] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -83,7 +79,6 @@ impl Route {
         Route::CreateSetup,
         Route::Restore,
         Route::Dashboard,
-        Route::RoundReceive,
         Route::Send,
         Route::RailPlates,
         Route::RailSigners,
@@ -124,7 +119,6 @@ impl Route {
             Route::CreateSetup => "Create a setup",
             Route::Restore => "Open a setup from its plates",
             Route::Dashboard => "Dashboard",
-            Route::RoundReceive => "Receive",
             Route::Send => "Send",
             Route::RailPlates => "Plates",
             Route::RailSigners => "Signers",
@@ -148,7 +142,6 @@ impl Route {
                 | Route::CreateSetup
                 | Route::Restore
                 | Route::Dashboard
-                | Route::RoundReceive
                 | Route::Send
                 | Route::RailPlates
                 | Route::RailSigners

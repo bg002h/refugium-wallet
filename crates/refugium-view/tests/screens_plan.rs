@@ -3,6 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod balance_support;
+#[allow(dead_code)]
+mod support;
 mod watch_support;
 
 use std::time::Duration;
@@ -139,7 +141,1990 @@ fn scpp_wait_text_seconds_keep_days() {
         "a block lock reads wait_text"
     );
     assert!(
-        p("@0 each UTXO's confirmation + 4,320 blocks").unwrap().contains("4,320 blocks ("),
+        p("@0 each UTXO's confirmation + 4,320 blocks")
+            .unwrap()
+            .contains("4,320 blocks ("),
         "the library form names the blocks"
     );
+}
+
+// ---- P2: the typed no-epoch answer ----------------------------------------------------
+
+/// The restore set's card on the signet at height `height`, shape 0, the default lead.
+fn epoch_request(height: u32) -> mr_codec::api::FirstReceivableEpochRequest {
+    mr_codec::api::FirstReceivableEpochRequest {
+        card: vec![support::CARD.to_owned()],
+        tip: mr_codec::api::TipRequest {
+            height,
+            time: support::TIP_TIME,
+            accept_tip: false,
+        },
+        ..Default::default()
+    }
+}
+
+fn real_epoch(height: u32) -> balance::FirstEpoch {
+    use balance::AddressApi;
+    support::on_stack_bytes_worker(move || {
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        balance::RealAddressApi.first_receivable_epoch(
+            epoch_request(height),
+            mr_codec::api::Network::Signet,
+            &mut io,
+        )
+    })
+}
+
+/// SP-18 (the epoch seam): the real adapter keeps mr's three answers apart.
+#[test]
+fn scpp_epoch_api_typed_none() {
+    use balance::FirstEpoch;
+    assert_eq!(
+        real_epoch(support::TIP_HEIGHT),
+        FirstEpoch::Epoch(0),
+        "a receivable epoch"
+    );
+    assert_eq!(
+        real_epoch(499_999_999),
+        FirstEpoch::None,
+        "no epoch left receivable at the last block height"
+    );
+    match real_epoch(500_000_000) {
+        FirstEpoch::Refused(line) => assert!(line.starts_with("mr: "), "mr's failure line: {line}"),
+        other => panic!("a refused tip answers refused, not {other:?}"),
+    }
+}
+
+// ---- B1: reading a label --------------------------------------------------------------
+
+mod labels {
+    //! The labels the SP-20 rows print (verbatim), and the others B1's rows name.
+    pub const HEAD: &str = "member (0, 0) [card 0011aabb]: chain 0, change chain 1";
+    pub const TAIL: &str = "shape 0 (id 01020304)";
+    pub const BAND: &str = "(estimated between 2034-11-27 and 2035-05-26)";
+
+    pub fn label(paths: &str) -> String {
+        format!("{HEAD}; {paths}; {TAIL}")
+    }
+}
+
+use labels::{BAND, label};
+use refugium_view::wallet::{self, Card, Dates, Floor, Lead, Subtitle};
+
+fn wd(label: &str, change: bool) -> mr_codec::api::WatchDescriptor {
+    mr_codec::api::WatchDescriptor {
+        label: label.to_owned(),
+        descriptor: format!("wsh({label})"),
+        change,
+        discovery: false,
+    }
+}
+
+/// SP-2 Wallet (k, e): the descriptor whose label begins `member (e, 0) ` and whose last part is `shape k (id ...)`.
+#[test]
+fn scpp_wallet_descriptor_lookup() {
+    let l = |e: u64, s: usize, k: usize| {
+        format!(
+            "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; @0 any time; shape {k} (id 0102030{k})"
+        )
+    };
+    let descs = vec![
+        wd(&l(2, 0, 0), false),
+        wd(&l(2, 1, 1), false),
+        wd(&l(2, 0, 1), false),
+        wd("", true),
+        wd(&l(2, 0, 1), true),
+    ];
+    let found = wallet::wallet_descriptor(&descs, 1, 2).expect("wallet (1, 2)");
+    assert_eq!(found.label, l(2, 0, 1), "member (2, 0) of shape 1");
+    assert!(!found.change, "a receive descriptor");
+    assert!(
+        std::ptr::eq(found, &descs[2]),
+        "the first match, not the variant (2, 1)"
+    );
+    assert_eq!(
+        wallet::wallet_descriptor(&descs, 0, 2).unwrap().label,
+        l(2, 0, 0)
+    );
+    assert!(
+        wallet::wallet_descriptor(&descs, 1, 3).is_none(),
+        "no member"
+    );
+    assert!(
+        wallet::wallet_descriptor(&descs, 2, 2).is_none(),
+        "no shape 2"
+    );
+}
+
+fn rd(paths: &str) -> wallet::Reading {
+    wallet::read_label(&label(paths)).unwrap_or_else(|| panic!("unread: {paths}"))
+}
+
+/// SP-2 Wait, Label parts, The epoch date, The calendar date: each label read as SP-2 says.
+#[test]
+fn scpp_label_reading_table() {
+    // "1 block" and "N blocks (range)" both read; the range is ignored.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 1 block");
+    assert_eq!((r.is_wait, r.wait_blocks), (true, Some(1)));
+    assert_eq!(r.wait_words.as_deref(), Some("1 block (9 to 11 minutes)"));
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks (328 to 402 days)");
+    assert_eq!(r.wait_blocks, Some(52_560));
+    assert_eq!(
+        r.wait_words.as_deref(),
+        Some("52,560 blocks (328 to 402 days)")
+    );
+    assert_eq!(r.parts.len(), 2);
+    assert_eq!(r.parts[0].kind, wallet::PartKind::Open);
+    assert_eq!(r.parts[1].kind, wallet::PartKind::Wait);
+    // The smallest block count wins.
+    let r =
+        rd("@1 each UTXO's confirmation + 288 blocks; @0 each UTXO's confirmation + 144 blocks");
+    assert_eq!(r.wait_blocks, Some(144));
+    assert_eq!(
+        r.wait_words,
+        Some(refugium_view::dashboard::format::wait_text(144))
+    );
+    // A seconds label has no N; its words are the built "N days" text.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 172,800 seconds");
+    assert_eq!(
+        (r.is_wait, r.seconds_wait, r.wait_blocks),
+        (true, true, None)
+    );
+    assert_eq!(r.wait_words.as_deref(), Some("2 days"));
+    // Blocks then seconds, in label order, joined by " or ".
+    let r = rd(
+        "@0 any time; @1 each UTXO's confirmation + 144 blocks; @1 each UTXO's confirmation + 172,800 seconds",
+    );
+    assert_eq!(
+        r.wait_blocks, None,
+        "N only when every relative lock counts blocks"
+    );
+    assert_eq!(
+        r.wait_words,
+        Some(format!(
+            "{} or 2 days",
+            refugium_view::dashboard::format::wait_text(144)
+        ))
+    );
+    let r = rd(
+        "@0 any time; @1 each UTXO's confirmation + 172,800 seconds; @1 each UTXO's confirmation + 144 blocks",
+    );
+    assert_eq!(
+        r.wait_words,
+        Some(format!(
+            "2 days or {}",
+            refugium_view::dashboard::format::wait_text(144)
+        ))
+    );
+    // A date part: its date is its latest `from` lock; the epoch date is the smallest across parts.
+    let r = rd(&format!("@0 any time; @1 from height 1,260,000 {BAND}"));
+    assert_eq!(
+        (r.is_wait, r.epoch_date, r.calendar_date.clone()),
+        (false, Some(1_260_000), None)
+    );
+    assert_eq!(r.parts[1].kind, wallet::PartKind::Date);
+    let r = rd("@0 any time; @1 from height 1,300,000; @0, @1 from height 1,260,000");
+    assert_eq!(r.epoch_date, Some(1_260_000));
+    // `from after the year 9999` is no calendar date and no epoch date.
+    let r = rd("@0 any time; @1 from after the year 9999");
+    assert_eq!((r.epoch_date, r.calendar_date.clone()), (None, None));
+    assert_eq!(r.parts[1].kind, wallet::PartKind::Date);
+    // A calendar date; the earliest of several.
+    let r = rd("@0 any time; @1 from 2033-05-18; @0, @1 from 2031-06-01");
+    assert_eq!(r.calendar_date.as_deref(), Some("2031-06-01"));
+    // SP-20 scp_label_parts_split_date: wait wallet with the calendar date 2033-05-18.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18");
+    assert_eq!(
+        (r.is_wait, r.calendar_date.as_deref(), r.floor.clone()),
+        (true, Some("2033-05-18"), Floor::None)
+    );
+    // Its third part gives the date; the first has no `from` lock, so no floor.
+    let r = rd(
+        "@0, @1 each UTXO's confirmation + 52,560 blocks; 1 of @0, @1 each UTXO's confirmation + 52,560 blocks and from 2033-05-18; @0, @1 from 2033-05-18",
+    );
+    assert_eq!(r.calendar_date.as_deref(), Some("2033-05-18"));
+    assert_eq!(
+        r.floor,
+        Floor::None,
+        "the first part has a wait and no `from` lock"
+    );
+    assert_eq!(
+        r.parts[1].kind,
+        wallet::PartKind::Floored,
+        "the floored part is never a date part"
+    );
+    assert_eq!(
+        r.parts[1].locks.len(),
+        2,
+        "a part is never split at ` and ` into two parts"
+    );
+    // A floor is never a date: calendar floor and height floor.
+    let r = rd("@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks");
+    assert_eq!(
+        (r.floor.clone(), r.calendar_date.clone()),
+        (Floor::Calendar("2033-05-18".into()), None)
+    );
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(
+        (r.floor.clone(), r.epoch_date, r.ordered),
+        (Floor::Height(1_260_000), None, true)
+    );
+    // Both dates: always separate paths.
+    let r = rd(&format!(
+        "@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+    ));
+    assert_eq!(
+        (r.epoch_date, r.calendar_date.as_deref()),
+        (Some(1_260_000), Some("2033-05-18"))
+    );
+    // A date part with a height in its band holds ` and `: one part.
+    assert_eq!(r.parts.len(), 3);
+    // Ordered: a `from height` lock beside a wait, no calendar date, no seconds.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    ));
+    assert!(r.ordered);
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks");
+    assert!(!r.ordered);
+    // Not a form the reading knows.
+    assert!(wallet::read_label("what is this").is_none());
+    assert!(wallet::read_label(&label("@0 any time; @1 frobnicate")).is_none());
+}
+
+/// SP-2 A coin's opening: the open height of a coin, the wallet's opening.
+#[test]
+fn scpp_coin_open_height() {
+    // A block wait: h + N.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 52,560 blocks");
+    assert_eq!(r.coin_open_height(1_000), Some(53_560));
+    // `from height H`: H.
+    let r = rd(&format!("@0 any time; @1 from height 1,260,000 {BAND}"));
+    assert_eq!(r.coin_open_height(1_000), Some(1_260_000));
+    // The later within a part.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(
+        r.coin_open_height(1_000_000),
+        Some(1_260_000),
+        "not 1,052,560"
+    );
+    assert_eq!(r.coin_open_height(1_300_000), Some(1_352_560));
+    // The earliest across parts.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(r.coin_open_height(1_200_000), Some(1_252_560));
+    assert_eq!(r.coin_open_height(1_240_000), Some(1_260_000));
+    // None for a seconds label, and for a part that needs a date.
+    let r = rd("@0 any time; @1 each UTXO's confirmation + 172_800 seconds"
+        .replace('_', ",")
+        .as_str());
+    assert_eq!(r.coin_open_height(1_000), None);
+    let r = rd("@0 any time; @1 from 2033-05-18");
+    assert_eq!(r.coin_open_height(1_000), None);
+    // The wallet's opening: the oldest counted output's (h = blocks - c + 1), or blocks + 1.
+    let r = rd(&format!(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+    ));
+    assert_eq!(
+        wallet::wallet_open_height(&r, 1_250_000, Some(50_001)),
+        Some(1_252_560),
+        "h = 1,200,000"
+    );
+    assert_eq!(
+        wallet::wallet_open_height(&r, 1_000_000, None),
+        Some(1_052_561),
+        "h = blocks + 1"
+    );
+}
+
+/// SP-2 `<DAYS TO DATE>`: `wait_text(H - blocks)`, H above `blocks` only (R2).
+#[test]
+fn scpp_days_to_date() {
+    use refugium_view::dashboard::format::wait_text;
+    assert_eq!(
+        wallet::days_to_date(1_260_000, 1_207_440).as_deref(),
+        Some(wait_text(52_560).as_str())
+    );
+    assert_eq!(
+        wallet::days_to_date(1_000_001, 1_000_000).as_deref(),
+        Some(wait_text(1).as_str())
+    );
+}
+
+/// SP-8 items 1, 2, 4, 5: every fixture label lands in exactly one case; an unreadable one fails.
+#[test]
+fn scpp_label_reading_is_total() {
+    let cases: Vec<(String, Subtitle, Dates, Card, Lead)> = vec![
+        (
+            label("@0 any time; @1 each UTXO's confirmation + 52,560 blocks"),
+            Subtitle::Wait,
+            Dates::None,
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18"),
+            Subtitle::WaitDated,
+            Dates::Calendar("2033-05-18".into()),
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}"
+            )),
+            Subtitle::WaitDated,
+            Dates::Epoch(1_260_000),
+            Card::Wait,
+            Lead::Ordered,
+        ),
+        (
+            label("@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks"),
+            Subtitle::Floor,
+            Dates::None,
+            Card::Wait,
+            Lead::CalendarFloor,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 {BAND}"
+            )),
+            Subtitle::Floor,
+            Dates::None,
+            Card::Wait,
+            Lead::Ordered,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+            )),
+            Subtitle::Date,
+            Dates::Both(1_260_000, "2033-05-18".into()),
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time; @1 each UTXO's confirmation + 172,800 seconds"),
+            Subtitle::Wait,
+            Dates::None,
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label(
+                "@0 any time; @1 each UTXO's confirmation + 144 blocks; @1 each UTXO's confirmation + 172,800 seconds",
+            ),
+            Subtitle::Wait,
+            Dates::None,
+            Card::Wait,
+            Lead::Plain,
+        ),
+        (
+            label(&format!("@0 any time; @1 from height 1,260,000 {BAND}")),
+            Subtitle::Date,
+            Dates::Epoch(1_260_000),
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time; @1 from 2031-06-01"),
+            Subtitle::Date,
+            Dates::Calendar("2031-06-01".into()),
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time"),
+            Subtitle::Neither,
+            Dates::None,
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label("@0 any time; @1 from after the year 9999"),
+            Subtitle::Neither,
+            Dates::None,
+            Card::Date,
+            Lead::NoSection,
+        ),
+        (
+            label(&format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+            )),
+            Subtitle::WaitDated,
+            Dates::Both(1_260_000, "2033-05-18".into()),
+            Card::Wait,
+            Lead::Plain,
+        ),
+    ];
+    for (l, subtitle, dates, card, lead) in cases {
+        let r = wallet::read_label(&l).unwrap_or_else(|| panic!("a label that fits no case: {l}"));
+        let c = wallet::classes(&r);
+        assert_eq!(
+            (c.subtitle, c.dates, c.card, c.lead),
+            (subtitle, dates, card, lead),
+            "{l}"
+        );
+    }
+    assert!(
+        wallet::read_label(&label(
+            "@0 any time; @1 each UTXO's confirmation + many blocks"
+        ))
+        .is_none()
+    );
+}
+
+// ---- B2: d(k), o(k), the kinds, the read job ------------------------------------------
+
+use std::sync::{Arc, Mutex};
+
+use mr_codec::api::{Io, Network, Outcome as MrOutcome};
+use refugium_view::balance::{AddressApi, FirstEpoch};
+use refugium_view::epoch::{Kind, kind_of};
+
+/// One recorded epoch request: shape, `min_lead`, tip height and time, and the number of Core
+/// calls the scripted node had already seen.
+type EpochLog = Arc<Mutex<Vec<(Option<usize>, u32, u32, u32, usize)>>>;
+
+/// A stand-in for `api::first_receivable_epoch` that records each request and answers from a script.
+#[derive(Clone)]
+struct FakeEpochs {
+    log: EpochLog,
+    answer: Arc<dyn Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync>,
+    core: Option<refugium_node::fake::ScriptedCore>,
+}
+
+impl FakeEpochs {
+    fn new(answer: impl Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync + 'static) -> Self {
+        FakeEpochs {
+            log: Arc::default(),
+            answer: Arc::new(answer),
+            core: None,
+        }
+    }
+    fn requests(&self) -> Vec<(Option<usize>, u32, u32, u32, usize)> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+impl AddressApi for FakeEpochs {
+    fn address(
+        &self,
+        _: mr_codec::api::AddressRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> MrOutcome<Option<String>> {
+        MrOutcome {
+            report: Default::default(),
+            result: Err(mr_codec::api::Failure::fail("no address in this fake")),
+        }
+    }
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> FirstEpoch {
+        let seen = self.core.as_ref().map_or(0, |c| c.events().len());
+        self.log.lock().unwrap().push((
+            req.shape,
+            req.min_lead,
+            req.tip.height,
+            req.tip.time,
+            seen,
+        ));
+        (self.answer)(req.shape, req.min_lead)
+    }
+}
+
+fn tip() -> refugium_node::node::Tip {
+    refugium_node::node::Tip {
+        blocks: u64::from(support::TIP_HEIGHT),
+        mediantime: u64::from(support::TIP_TIME),
+    }
+}
+
+/// SP-2, SP-18 item 1: the request has `min_lead` 180 and refuge k's shape (`None` for shape 0).
+#[test]
+fn scp_deposit_epoch_at_lead_180() {
+    let fake = FakeEpochs::new(|_, _| FirstEpoch::Epoch(2));
+    let v = balance::epoch_calls(
+        &[support::CARD.to_owned()],
+        2,
+        Network::Signet,
+        tip(),
+        &fake,
+    );
+    let at_180: Vec<_> = fake
+        .requests()
+        .into_iter()
+        .filter(|r| r.1 == 180)
+        .map(|r| r.0)
+        .collect();
+    assert_eq!(
+        at_180,
+        vec![None, Some(1)],
+        "shape 0 as None, refuge 1 its own shape"
+    );
+    assert_eq!(v.d, vec![FirstEpoch::Epoch(2), FirstEpoch::Epoch(2)]);
+}
+
+/// SP-2: o = 1, d = 2: epoch 0 open, 1 inside the lead, 2 takes deposits, 3 later.
+#[test]
+fn scp_epoch_kinds_from_o_and_d() {
+    let (o, d) = (FirstEpoch::Epoch(1), FirstEpoch::Epoch(2));
+    let kinds: Vec<_> = (0..4).map(|e| kind_of(e, &d, &o)).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            Some(Kind::Open),
+            Some(Kind::InsideLead),
+            Some(Kind::TakesDeposits),
+            Some(Kind::Later)
+        ]
+    );
+}
+
+/// SP-7: the read job ends with the epoch calls (refuge 0 at 180 then 0), each with the read's
+/// tip, after the Core calls; the read shows amounts; a refusing fake leaves them shown.
+#[test]
+fn scp_epoch_reads_in_read_job() {
+    let (m, mut node, sc) = watching_fast();
+    let mut fake = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 1 }));
+    fake.core = Some(sc.clone());
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    sc.clear();
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &fake)
+        .unwrap();
+    let want_tip = (support::TIP_HEIGHT, support::TIP_TIME);
+    let got: Vec<_> = fake
+        .requests()
+        .into_iter()
+        .map(|r| (r.0, r.1, r.2, r.3))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            (None, 180, want_tip.0, want_tip.1),
+            (None, 0, want_tip.0, want_tip.1)
+        ]
+    );
+    assert!(
+        fake.requests().iter().all(|r| r.4 >= 4),
+        "after the read's four Core calls: {:?}",
+        fake.requests()
+    );
+    assert!(view(&b, &m, &node).sums.is_some(), "amounts shown");
+    let v = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (v.d.clone(), v.o.clone()),
+        (vec![FirstEpoch::Epoch(2)], vec![FirstEpoch::Epoch(1)])
+    );
+    // A refusing fake leaves the read's amounts shown.
+    let refuse = FakeEpochs::new(|_, _| FirstEpoch::Refused("mr: no".into()));
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &refuse)
+        .unwrap();
+    assert!(
+        view(&b, &m, &node).sums.is_some(),
+        "amounts shown after a refusal"
+    );
+    assert_eq!(
+        b.epoch_values(&m, &node).unwrap().d,
+        vec![FirstEpoch::Refused("mr: no".into())]
+    );
+}
+
+/// SP-2: the three typed answers; no message text is read.
+#[test]
+fn scpp_epoch_answers_three_typed() {
+    let answers = [
+        FirstEpoch::Epoch(3),
+        FirstEpoch::None,
+        FirstEpoch::Refused("mr: no receivable epoch".into()),
+    ];
+    for a in answers {
+        let want = a.clone();
+        let fake = FakeEpochs::new(move |_, _| want.clone());
+        let v = balance::epoch_calls(
+            &[support::CARD.to_owned()],
+            1,
+            Network::Signet,
+            tip(),
+            &fake,
+        );
+        assert_eq!(
+            (v.d.clone(), v.o.clone()),
+            (vec![a.clone()], vec![a.clone()])
+        );
+    }
+    // A refusal whose text says "no receivable epoch" is still refused: no kind can be told.
+    let refused = FirstEpoch::Refused("mr: no receivable epoch".into());
+    assert_eq!(kind_of(0, &refused, &FirstEpoch::Epoch(1)), None);
+}
+
+/// SP-2 Kinds when d(k) is none.
+#[test]
+fn scpp_kinds_when_d_none() {
+    let d = FirstEpoch::None;
+    let o = FirstEpoch::Epoch(1);
+    assert_eq!(
+        (0..3).map(|e| kind_of(e, &d, &o)).collect::<Vec<_>>(),
+        vec![
+            Some(Kind::Open),
+            Some(Kind::InsideLead),
+            Some(Kind::InsideLead)
+        ]
+    );
+    for o in [FirstEpoch::None, FirstEpoch::Refused("mr: x".into())] {
+        assert_eq!(
+            (0..3).map(|e| kind_of(e, &d, &o)).collect::<Vec<_>>(),
+            vec![Some(Kind::Open); 3],
+            "with o {o:?} every epoch is open"
+        );
+    }
+}
+
+/// SP-7: the values and tip of the latest Recheck balance read stay until the next one.
+#[test]
+fn scpp_epoch_values_until_next_recheck() {
+    let (m, mut node, sc) = watching_fast();
+    let first = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 1 }));
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &first)
+        .unwrap();
+    let before = b.epoch_values(&m, &node).unwrap().clone();
+    assert_eq!(before.d, vec![FirstEpoch::Epoch(2)]);
+    // A Receive read refreshes neither.
+    sc.clear();
+    script_receive_at(&sc, 0);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    assert_eq!(b.epoch_values(&m, &node), Some(&before));
+    // The next Recheck balance read replaces them.
+    sc.clear();
+    let second = FakeEpochs::new(|_, _| FirstEpoch::None);
+    script_read_a(&sc);
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &second)
+        .unwrap();
+    assert_eq!(b.epoch_values(&m, &node).unwrap().d, vec![FirstEpoch::None]);
+}
+
+/// SP-2 A card with no epoch axis: o = d = 0 at every tip, epoch 0 takes deposits.
+#[test]
+fn scpp_no_epoch_axis_card() {
+    let strings = support::on_stack_bytes_worker(|| {
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        let mut req = support::create_spec_example();
+        req.template_preset = None;
+        req.template = Some("wsh(or_d(pk(@0),and_v(v:pkh(@1),older(26280))))".into());
+        let o = mr_codec::api::create(req, Network::Signet, &mut io);
+        o.result
+            .ok()
+            .and_then(|(_, c)| c)
+            .expect("the spec example card")
+            .strings
+    });
+    for height in [support::TIP_HEIGHT, 499_999_999] {
+        let t = refugium_node::node::Tip {
+            blocks: u64::from(height),
+            mediantime: u64::from(support::TIP_TIME),
+        };
+        let v = support::on_stack_bytes_worker({
+            let strings = strings.clone();
+            move || balance::epoch_calls(&strings, 1, Network::Signet, t, &balance::RealAddressApi)
+        });
+        assert_eq!(
+            (v.d.clone(), v.o.clone()),
+            (vec![FirstEpoch::Epoch(0)], vec![FirstEpoch::Epoch(0)]),
+            "at {height}"
+        );
+        assert_eq!(v.kind(0, 0), Some(Kind::TakesDeposits));
+    }
+}
+
+// ---- B3a: the wallet screen's content --------------------------------------------------
+
+use refugium_view::dashboard::format::{self as fmt, Dating};
+use refugium_view::wallet::{Coin, WalletInput, WalletScreen, wallet_screen};
+
+const WAIT_52560: &str = "52,560 blocks (328 to 402 days)";
+
+struct Wal<'a> {
+    paths: &'a str,
+    coins: &'a [(u64, u64)],
+    blocks: u64,
+    kind: Option<Kind>,
+    d: FirstEpoch,
+    e: u64,
+    move_target: bool,
+}
+
+impl<'a> Wal<'a> {
+    fn new(paths: &'a str) -> Self {
+        Wal {
+            paths,
+            coins: &[],
+            blocks: 1_000_000,
+            kind: Some(Kind::TakesDeposits),
+            d: FirstEpoch::Epoch(0),
+            e: 0,
+            move_target: false,
+        }
+    }
+    fn coins(mut self, coins: &'a [(u64, u64)]) -> Self {
+        self.coins = coins;
+        self
+    }
+    fn at(mut self, blocks: u64) -> Self {
+        self.blocks = blocks;
+        self
+    }
+    fn kind(mut self, kind: Option<Kind>, d: FirstEpoch) -> Self {
+        self.kind = kind;
+        self.d = d;
+        self
+    }
+    fn epoch(mut self, e: u64) -> Self {
+        self.e = e;
+        self
+    }
+    fn target(mut self) -> Self {
+        self.move_target = true;
+        self
+    }
+    fn screen(&self) -> WalletScreen {
+        let label = label(self.paths);
+        let coins: Vec<Coin> = self
+            .coins
+            .iter()
+            .map(|&(sats, confirmations)| Coin {
+                sats,
+                confirmations,
+            })
+            .collect();
+        wallet_screen(&WalletInput {
+            refuge: "Family vault",
+            e: self.e,
+            label: &label,
+            roles_known: true,
+            coins: &coins,
+            blocks: self.blocks,
+            mediantime: u64::from(support::TIP_TIME),
+            kind: self.kind,
+            d: &self.d,
+            move_target: self.move_target,
+        })
+    }
+    fn when(&self, h: u64) -> String {
+        fmt::when(
+            i64::try_from(h).unwrap(),
+            Dating::Live(fmt::Tip {
+                height: i64::try_from(self.blocks).unwrap(),
+                time: i64::from(support::TIP_TIME),
+            }),
+        )
+    }
+}
+
+const WAIT_ONLY: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+const DATE_H: &str =
+    "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+const DATE_CAL: &str = "@0 any time; @1 from 2033-05-18";
+const WAIT_CAL: &str =
+    "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
+const FLOOR_CAL: &str =
+    "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks";
+const BOTH_DATES: &str = "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2033-05-18";
+const WAIT_BOTH: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2033-05-18";
+const WAIT_FROM_H: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+
+/// SP-8 item 1: the kind part of the subtitle, the plain line and the label.
+#[test]
+fn scpp_wallet_header_subtitle() {
+    let s = Wal::new(WAIT_FROM_H).epoch(2).screen();
+    assert_eq!(s.title, "Family vault");
+    assert_eq!(
+        s.subtitle,
+        format!(
+            "Epoch II (epoch 2 in mr) · Main wallet · opens {WAIT_52560} after each deposit or on its date"
+        ),
+        "T-WS-01"
+    );
+    assert!(
+        s.plain.is_some() && s.label.starts_with("member (0, 0)"),
+        "the plain line, the label under Show details"
+    );
+    let s = Wal::new(WAIT_CAL).screen();
+    assert!(
+        s.subtitle.ends_with("after each deposit or on its date"),
+        "T-WS-01 with a calendar date"
+    );
+    let s = Wal::new(WAIT_ONLY).screen();
+    assert_eq!(
+        s.subtitle,
+        format!("Origin (epoch 0 in mr) · Main wallet · opens {WAIT_52560} after each deposit"),
+        "T-WS-02"
+    );
+    let s = Wal::new(DATE_H).screen();
+    assert_eq!(
+        s.subtitle, "Origin (epoch 0 in mr) · Main wallet · opens on a date",
+        "T-WS-03"
+    );
+    assert_eq!(
+        Wal::new(DATE_CAL).screen().subtitle,
+        s.subtitle,
+        "T-WS-03 with a calendar date"
+    );
+    let s = Wal::new("@0 any time").screen();
+    assert_eq!(
+        s.subtitle, "Origin (epoch 0 in mr) · Main wallet",
+        "neither: no kind and no trailing separator"
+    );
+    let s = Wal::new(FLOOR_CAL).screen();
+    assert_eq!(
+        s.subtitle,
+        format!(
+            "Origin (epoch 0 in mr) · Main wallet · opens {WAIT_52560} after each deposit, not before its date"
+        ),
+        "T-WS-31"
+    );
+    // The rule reads none: the label shows itself, unfolded.
+    let s = wallet_screen(&WalletInput {
+        refuge: "Family vault",
+        e: 0,
+        label: "member (0, 0) [card 0011aabb]: chain 0, change chain 1; row: x; shape 0 (id 01020304)",
+        roles_known: true,
+        coins: &[],
+        blocks: 1_000_000,
+        mediantime: 0,
+        kind: Some(Kind::TakesDeposits),
+        d: &FirstEpoch::Epoch(0),
+        move_target: false,
+    });
+    assert_eq!(s.plain, None);
+    assert!(s.label.contains("row: x"));
+}
+
+/// SP-8 item 2: exactly one note by kind.
+#[test]
+fn scpp_wallet_notes_by_kind() {
+    let open_body = "Origin opened to your heirs at block 1,260,000, and it stays open: coins sent here later are open to your heirs at once.";
+    let move_them = "Move them forward to put them back under a later date.";
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    let n = s.note.expect("open note");
+    assert_eq!(
+        n.heading.as_deref(),
+        Some("Your heirs can spend these coins now"),
+        "T-WS-04"
+    );
+    assert_eq!(n.body, format!("{open_body} {move_them}"), "T-WS-05");
+    assert!(n.solid);
+    // d none: the last sentence is absent.
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::None)
+        .screen();
+    assert_eq!(s.note.unwrap().body, open_body);
+    // Inside the lead: T-WS-06, outlined.
+    let w = Wal::new(DATE_H)
+        .at(1_200_000)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
+    let n = w.screen().note.expect("lead note");
+    assert_eq!(n.heading, None);
+    assert_eq!(
+        n.body,
+        format!(
+            "Origin opens to your heirs at {}, {} from now, inside your lead time. Move these coins forward before then.",
+            w.when(1_260_000),
+            fmt::wait_text(60_000)
+        ),
+        "T-WS-06"
+    );
+    assert!(!n.solid);
+    // A calendar date: T-WS-21, T-WS-22.
+    let n = Wal::new(DATE_CAL)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert_eq!(
+        n.body,
+        format!(
+            "Origin opened to your heirs on 2033-05-18, and it stays open: coins sent here later are open to your heirs at once. {move_them}"
+        ),
+        "T-WS-21"
+    );
+    let n = Wal::new(DATE_CAL)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert_eq!(
+        n.body,
+        "Origin opens to your heirs on 2033-05-18, inside your lead time. Move these coins forward before then.",
+        "T-WS-22"
+    );
+    // Both dates: open with the height reached: T-WS-28; inside the lead: T-WS-29.
+    let n = Wal::new(BOTH_DATES)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert!(n.body.starts_with("Origin opened to your heirs at block 1,260,000 or on 2033-05-18, whichever came first, and it stays open"), "T-WS-28: {}", n.body);
+    let w = Wal::new(BOTH_DATES)
+        .at(1_200_000)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
+    let n = w.screen().note.unwrap();
+    assert_eq!(
+        n.body,
+        format!(
+            "Origin opens to your heirs at {} or on 2033-05-18, whichever comes first, inside your lead time. Move these coins forward before then.",
+            w.when(1_260_000)
+        ),
+        "T-WS-29"
+    );
+    // Open with no `from height` lock reached: the calendar-date text.
+    let n = Wal::new(BOTH_DATES)
+        .at(1_000_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .note
+        .unwrap();
+    assert!(
+        n.body
+            .starts_with("Origin opened to your heirs on 2033-05-18, and it stays open"),
+        "{}",
+        n.body
+    );
+    // Takes deposits or later: none, except the due note.
+    let coin = [(100_000u64, 100_000u64)];
+    for kind in [Kind::TakesDeposits, Kind::Later] {
+        let w = Wal::new(WAIT_ONLY)
+            .at(1_300_000)
+            .kind(Some(kind), FirstEpoch::Epoch(0));
+        assert_eq!(w.screen().note, None, "no coins: not due");
+        let due = Wal::new(WAIT_ONLY)
+            .coins(&coin)
+            .at(1_300_000)
+            .kind(Some(kind), FirstEpoch::Epoch(0));
+        let n = due.screen().note.expect("due");
+        assert!(n.solid);
+        assert_eq!(
+            n.body,
+            "Your heirs can spend the oldest coins here now: their wait has ended. Refresh the wait to start their wait again.",
+            "T-WS-27"
+        );
+        let n = due.target().screen().note.unwrap();
+        assert_eq!(
+            n.body,
+            "Your heirs can spend the oldest coins here now: their wait has ended. Move them forward to put them back under a later date.",
+            "T-WS-26"
+        );
+    }
+    let young = [(100_000u64, 10u64)];
+    assert_eq!(
+        Wal::new(WAIT_ONLY)
+            .coins(&young)
+            .at(1_300_000)
+            .screen()
+            .note,
+        None,
+        "not due"
+    );
+    // d refused: no kind note.
+    assert_eq!(
+        Wal::new(DATE_H)
+            .kind(None, FirstEpoch::Refused("mr: x".into()))
+            .screen()
+            .note,
+        None
+    );
+    // A floor shows no open or inside-the-lead note.
+    for kind in [Kind::Open, Kind::InsideLead] {
+        assert_eq!(
+            Wal::new(FLOOR_CAL)
+                .kind(Some(kind), FirstEpoch::Epoch(2))
+                .screen()
+                .note,
+            None
+        );
+    }
+}
+
+/// SP-8 item 4: the wait or date card.
+#[test]
+fn scpp_wallet_cards() {
+    let coins = [(150_000u64, 10u64)];
+    // h = 1,000,000 - 10 + 1 = 999,991: opens at 1,052,551.
+    let w = Wal::new(WAIT_ONLY).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_052_551)
+        )],
+        "T-WS-07"
+    );
+    // A wait wallet with a calendar date not reached: T-WS-24 after T-WS-07.
+    let w = Wal::new(WAIT_CAL).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![
+            format!(
+                "The oldest coins here open to your heirs at {}.",
+                w.when(1_052_551)
+            ),
+            "Origin itself opens to your heirs on 2033-05-18, if that comes first.".to_owned()
+        ],
+        "T-WS-24"
+    );
+    // A calendar floor ahead: T-WS-32 in place of T-WS-07.
+    let w = Wal::new(FLOOR_CAL).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {} or on 2033-05-18, whichever comes later.",
+            w.when(1_052_551)
+        )],
+        "T-WS-32"
+    );
+    // The date wallet: T-WS-09, T-WS-23, T-WS-30.
+    let w = Wal::new(DATE_H).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "Every coin in this wallet opens to your heirs at {}.",
+            w.when(1_260_000)
+        )],
+        "T-WS-09"
+    );
+    assert_eq!(
+        Wal::new(DATE_CAL).coins(&coins).screen().card,
+        vec!["Every coin in this wallet opens to your heirs on 2033-05-18.".to_owned()],
+        "T-WS-23"
+    );
+    let w = Wal::new(BOTH_DATES).coins(&coins);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "Every coin in this wallet opens to your heirs at {} or on 2033-05-18, whichever comes first.",
+            w.when(1_260_000)
+        )],
+        "T-WS-30"
+    );
+    // No counted output: T-WS-10, for every kind of wallet; T-WS-08 is never shown.
+    for paths in [WAIT_ONLY, DATE_H, DATE_CAL, FLOOR_CAL, "@0 any time"] {
+        assert_eq!(
+            Wal::new(paths).screen().card,
+            vec!["This wallet holds no coins.".to_owned()],
+            "{paths}"
+        );
+    }
+    let all: Vec<String> = [WAIT_ONLY, WAIT_BOTH, WAIT_FROM_H]
+        .iter()
+        .flat_map(|p| Wal::new(p).coins(&coins).screen().card)
+        .collect();
+    assert!(
+        all.iter()
+            .all(|l| !l.contains("itself opens to your heirs at")),
+        "T-WS-08 is retired: {all:?}"
+    );
+}
+
+/// SP-8 item 5: the deposits lead and one row per counted output, newest first.
+#[test]
+fn scpp_wallet_deposits() {
+    let amount = |s: u64| refugium_view::balance::sbtc(s);
+    // T-WS-11 alone for a plain wait wallet.
+    assert_eq!(
+        Wal::new(WAIT_ONLY).screen().deposits,
+        vec![format!(
+            "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms."
+        )],
+        "T-WS-11"
+    );
+    // A calendar date: T-WS-25 after T-WS-11.
+    assert_eq!(
+        Wal::new(WAIT_CAL).screen().deposits,
+        vec![
+            format!(
+                "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms."
+            ),
+            "Every deposit in this epoch is also open to your heirs from 2033-05-18.".to_owned()
+        ],
+        "T-WS-25"
+    );
+    // Both dates (unordered): T-WS-11, T-WS-12 and T-WS-25.
+    let w = Wal::new(WAIT_BOTH);
+    assert_eq!(
+        w.screen().deposits,
+        vec![
+            format!(
+                "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms."
+            ),
+            format!(
+                "Every deposit in this epoch is also open to your heirs from {}.",
+                w.when(1_260_000)
+            ),
+            "Every deposit in this epoch is also open to your heirs from 2033-05-18.".to_owned()
+        ],
+        "T-WS-12"
+    );
+    // A `from height` heir lock, ordered: T-WS-34 at the next block's opening.
+    let w = Wal::new(WAIT_FROM_H);
+    assert_eq!(
+        w.screen().deposits,
+        vec![format!(
+            "A deposit confirmed in the next block opens to your heirs at {}.",
+            w.when(1_052_561)
+        )],
+        "T-WS-34"
+    );
+    // A calendar floor ahead: T-WS-33.
+    assert_eq!(
+        Wal::new(FLOOR_CAL).screen().deposits,
+        vec![format!(
+            "Every deposit into this wallet opens to your heirs {WAIT_52560} after it confirms or on 2033-05-18, whichever comes later."
+        )],
+        "T-WS-33"
+    );
+    // A date wallet has no deposits section.
+    assert!(Wal::new(DATE_H).screen().deposits.is_empty());
+    // Rows: newest first, unconfirmed before confirmed.
+    let coins = [(300_000u64, 50u64), (50_000, 0), (150_000, 10)];
+    let w = Wal::new(WAIT_ONLY).coins(&coins);
+    let s = w.screen();
+    assert_eq!(
+        s.rows,
+        vec![
+            format!(
+                "{} · not confirmed yet: its wait starts when it confirms",
+                amount(50_000)
+            ),
+            format!(
+                "{} · opens to your heirs at {}",
+                amount(150_000),
+                w.when(999_991 + 52_560)
+            ),
+            format!(
+                "{} · opens to your heirs at {}",
+                amount(300_000),
+                w.when(999_951 + 52_560)
+            ),
+        ],
+        "T-WS-14, T-WS-13"
+    );
+    assert_eq!(
+        (s.confirmed, s.unconfirmed),
+        (450_000, 50_000),
+        "<CONFIRMED> and <UNCONFIRMED>"
+    );
+    // A floor row reads <AMOUNT> alone while the floor is ahead.
+    let s = Wal::new(FLOOR_CAL).coins(&[(150_000, 10)]).screen();
+    assert_eq!(s.rows, vec![amount(150_000)]);
+}
+
+/// SP-2 (I-6): the wait is the shortest part; the coin opens at its h plus that wait.
+#[test]
+fn scp_wait_is_shortest_part() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 288 blocks; @1 each UTXO's confirmation + 144 blocks";
+    let w = Wal::new(paths).at(1_000).coins(&[(150_000, 10)]);
+    let s = w.screen();
+    assert_eq!(
+        s.deposits,
+        vec![format!(
+            "Every deposit into this wallet opens to your heirs {} after it confirms.",
+            fmt::wait_text(144)
+        )]
+    );
+    assert_eq!(
+        s.rows,
+        vec![format!(
+            "{} · opens to your heirs at {}",
+            refugium_view::balance::sbtc(150_000),
+            w.when(1_135)
+        )]
+    );
+}
+
+/// SP-2 (I-6): a seconds wait has no open height.
+#[test]
+fn scp_seconds_wait_has_no_open_height() {
+    let w = Wal::new("@0 any time; @1 each UTXO's confirmation + 172,800 seconds")
+        .coins(&[(150_000, 10)]);
+    let s = w.screen();
+    assert!(
+        s.subtitle.ends_with("opens 2 days after each deposit"),
+        "{}",
+        s.subtitle
+    );
+    assert_eq!(
+        s.rows,
+        vec![refugium_view::balance::sbtc(150_000)],
+        "<AMOUNT> alone"
+    );
+    assert_eq!(s.card, Vec::<String>::new(), "no T-WS-07 and no T-WS-08");
+    assert_eq!(
+        s.deposits,
+        vec![
+            "Every deposit into this wallet opens to your heirs 2 days after it confirms."
+                .to_owned()
+        ],
+        "T-WS-11 shows"
+    );
+    let mixed = Wal::new("@0 any time; @1 each UTXO's confirmation + 144 blocks; @1 each UTXO's confirmation + 172,800 seconds").coins(&[(150_000, 10)]);
+    let s = mixed.screen();
+    assert!(s.deposits[0].contains(&format!(
+        "{} or 2 days after it confirms",
+        fmt::wait_text(144)
+    )));
+    assert!(s.card.is_empty());
+}
+
+/// SP-2 A coin's opening: with no confirmed counted output the opening is a coin confirmed in the next block.
+#[test]
+fn scp_coin_opening_no_confirmed() {
+    let paths = WAIT_FROM_H;
+    let w = Wal::new(paths).at(1_000_000);
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec!["This wallet holds no coins.".to_owned()],
+        "T-WS-10"
+    );
+    assert_eq!(
+        s.deposits,
+        vec![format!(
+            "A deposit confirmed in the next block opens to your heirs at {}.",
+            w.when(1_052_561)
+        )],
+        "T-WS-34"
+    );
+    // One unconfirmed output: T-WS-07 at block 1,052,561 and its row T-WS-14.
+    let w = Wal::new(paths).at(1_000_000).coins(&[(70_000, 0)]);
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_052_561)
+        )]
+    );
+    assert_eq!(
+        s.rows,
+        vec![format!(
+            "{} · not confirmed yet: its wait starts when it confirms",
+            refugium_view::balance::sbtc(70_000)
+        )]
+    );
+}
+
+// ---- B3b: the actions card -------------------------------------------------------------
+
+use refugium_view::send::{NO_ANYTIME_TEXT, TAPROOT_TEXT};
+use refugium_view::wallet::{Actions, ActionsInput, actions, read_label};
+
+const NO_READ: &str = "Press Recheck balance to read this Refugium's amounts.";
+
+/// One actions card for a wallet the row names.
+struct Act<'a> {
+    paths: &'a str,
+    e: u64,
+    d: FirstEpoch,
+    kind: Option<Kind>,
+    read: bool,
+    confirmed: bool,
+    descriptor: &'a str,
+    later_member: bool,
+}
+
+impl<'a> Act<'a> {
+    fn on(paths: &'a str) -> Self {
+        Act {
+            paths,
+            e: 0,
+            d: FirstEpoch::Epoch(0),
+            kind: Some(Kind::TakesDeposits),
+            read: true,
+            confirmed: true,
+            descriptor: "wsh(or_d(pk(A),and_v(v:pkh(B),older(1))))#aaaaaaaa",
+            later_member: true,
+        }
+    }
+    fn card(&self) -> Actions {
+        let label = label(self.paths);
+        let r = read_label(&label);
+        actions(&ActionsInput {
+            refuge: "Family vault",
+            e: self.e,
+            no_read: (!self.read).then_some(NO_READ),
+            reading: r.as_ref(),
+            descriptor: self.descriptor,
+            confirmed_coins: self.confirmed,
+            d: &self.d,
+            kind: self.kind,
+            later_member: self.later_member,
+            taproot_text: TAPROOT_TEXT,
+            no_any_time_text: NO_ANYTIME_TEXT,
+        })
+    }
+}
+
+/// (label, enabled, line or reason) of the four buttons.
+fn lines(a: &Actions) -> Vec<(String, bool, String)> {
+    a.controls
+        .iter()
+        .map(|c| (c.label.clone(), c.enabled, c.line.clone()))
+        .collect()
+}
+
+const T_AC_03: &str =
+    "Your coins stay in Origin, and each coin's wait starts again when the refresh confirms.";
+const T_WS_19: &str = "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.";
+const T_SD_10: &str = "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+const T_WS_20: &str = "This wallet has no confirmed coins yet.";
+
+/// SP-8's table: every precondition met (on, its line) and each violated alone (off, its reason).
+#[test]
+fn scpp_actions_table() {
+    let t_ac_07 = "Your coins go to Epoch I (epoch 1 in mr), the next epoch, with a later date.";
+    let t_ac_06 = "Your coins go to Epoch II (epoch 2 in mr), the wallet that takes deposits now, with a later date.";
+    let on = |a: &Act<'_>| lines(&a.card());
+    let l = |s: &str, on: bool, line: &str| (s.to_owned(), on, line.to_owned());
+    // Every precondition met, e = d = 0: Move forward's target is e + 1 (T-AC-07).
+    assert_eq!(
+        on(&Act::on(WAIT_ONLY)),
+        vec![
+            l("Receive", true, ""),
+            l("Send", true, ""),
+            l("Refresh the wait", true, T_AC_03),
+            l("Move forward", true, t_ac_07)
+        ]
+    );
+    // e below d: Move forward's target is d (T-AC-06).
+    let mut a = Act::on(WAIT_ONLY);
+    a.d = FirstEpoch::Epoch(2);
+    a.kind = Some(Kind::InsideLead);
+    assert_eq!(on(&a)[3], l("Move forward", true, t_ac_06));
+    // An open epoch: Refresh also says T-AC-04.
+    a.kind = Some(Kind::Open);
+    assert_eq!(
+        on(&a)[2],
+        l(
+            "Refresh the wait",
+            true,
+            &format!("{T_AC_03} Origin stays open to your heirs.")
+        )
+    );
+    // No read with amounts: all four off with the panel's text.
+    let mut a = Act::on(WAIT_ONLY);
+    a.read = false;
+    assert!(
+        on(&a).iter().all(|c| !c.1 && c.2 == NO_READ),
+        "{:?}",
+        on(&a)
+    );
+    // e is not d(k): Receive off with T-WS-16, T-WS-17 and T-WS-18.
+    let mut a = Act::on(WAIT_ONLY);
+    a.e = 1;
+    a.d = FirstEpoch::Epoch(2);
+    a.kind = Some(Kind::InsideLead);
+    let card = a.card();
+    let r = &card.controls[0];
+    assert_eq!(
+        (r.enabled, r.line.as_str()),
+        (
+            false,
+            "Family vault takes deposits in Epoch II now, not here."
+        ),
+        "T-WS-16"
+    );
+    assert_eq!(
+        r.open_epoch,
+        Some(("Open Epoch II".to_owned(), 2)),
+        "T-WS-17"
+    );
+    assert_eq!(
+        r.note.as_deref(),
+        Some("Refugium hands out each refuge's addresses in one epoch at a time."),
+        "T-WS-18"
+    );
+    // d none: Receive and Move forward off with T-SD-10; Refresh stays on.
+    let mut a = Act::on(WAIT_ONLY);
+    a.d = FirstEpoch::None;
+    a.kind = Some(Kind::InsideLead);
+    let v = on(&a);
+    assert_eq!((v[0].1, v[0].2.as_str()), (false, T_SD_10));
+    assert_eq!((v[3].1, v[3].2.as_str()), (false, T_SD_10));
+    assert!(v[1].1 && v[2].1, "Send and Refresh stay on");
+    // d refused: Receive, Refresh and Move forward off with T-WS-19; mr's panel shows once.
+    let mut a = Act::on(WAIT_ONLY);
+    a.d = FirstEpoch::Refused("mr: x".into());
+    a.kind = None;
+    let card = a.card();
+    let v = lines(&card);
+    for i in [0, 2, 3] {
+        assert_eq!((v[i].1, v[i].2.as_str()), (false, T_WS_19), "{}", v[i].0);
+    }
+    assert!(v[1].1, "Send does not read d");
+    assert!(card.panel);
+    // No confirmed coins: Send, Refresh and Move forward off with T-WS-20.
+    let mut a = Act::on(WAIT_ONLY);
+    a.confirmed = false;
+    let v = on(&a);
+    for i in [1, 2, 3] {
+        assert_eq!((v[i].1, v[i].2.as_str()), (false, T_WS_20), "{}", v[i].0);
+    }
+    assert!(v[0].1, "Receive does not need coins");
+    // A taproot descriptor and a label with no any-time part: the built texts.
+    let mut a = Act::on(WAIT_ONLY);
+    a.descriptor = "tr(A)#aaaaaaaa";
+    assert_eq!(on(&a)[1].2, TAPROOT_TEXT);
+    let a = Act::on("@0 each UTXO's confirmation + 52,560 blocks");
+    assert_eq!(on(&a)[1].2, NO_ANYTIME_TEXT);
+    // The foot.
+    assert_eq!(
+        Act::on(WAIT_ONLY).card().foot,
+        "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent."
+    );
+}
+
+/// SP-8: a card with no epoch axis (the export lists no member at any epoch but 0): Move forward off with T-AC-08.
+#[test]
+fn scp_move_forward_off_one_epoch() {
+    let mut a = Act::on(WAIT_ONLY);
+    a.later_member = false;
+    let v = lines(&a.card());
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Family vault has one epoch only, so there is no later date to move to."
+        ),
+        "T-AC-08"
+    );
+    assert!(v[2].1, "Refresh is not affected");
+}
+
+/// SP-8: Refresh the wait on a date wallet is off: T-AC-05 with a date, T-AC-34 with none.
+#[test]
+fn scp_refresh_off_date_wallet() {
+    for paths in [DATE_H, DATE_CAL] {
+        let v = lines(&Act::on(paths).card());
+        assert_eq!(
+            (v[2].1, v[2].2.as_str()),
+            (
+                false,
+                "Family vault opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+            ),
+            "T-AC-05 on {paths}"
+        );
+    }
+    let v = lines(&Act::on("@0 any time; @1 from after the year 9999").card());
+    assert_eq!(
+        (v[2].1, v[2].2.as_str()),
+        (false, "Family vault has no wait to start again."),
+        "T-AC-34"
+    );
+}
+
+// ---- C1: the Receive picker ------------------------------------------------------------
+
+use refugium_view::wallet::{PickerRow, PickerRowInput, picker_row};
+
+/// One picker row for wallet (0, d) of "Family vault" with the label `paths` at `blocks`.
+fn pick(paths: &str, d: FirstEpoch, blocks: u64) -> PickerRow {
+    let label = label(paths);
+    picker_row(&PickerRowInput {
+        k: 0,
+        refuge: "Family vault",
+        d: &d,
+        label: Some(&label),
+        blocks,
+        mediantime: u64::from(support::TIP_TIME),
+    })
+}
+
+/// `when(h)` at the read's tip.
+fn when_at(blocks: u64, h: u64) -> String {
+    fmt::when(
+        i64::try_from(h).unwrap(),
+        Dating::Live(fmt::Tip {
+            height: i64::try_from(blocks).unwrap(),
+            time: i64::from(support::TIP_TIME),
+        }),
+    )
+}
+
+/// SP-9: each picker row's text by wallet kind (T-RC-03, -05 to -12), d none and refused greyed
+/// (T-SD-10, T-WS-19), T-RC-04 never. Decision (not in the spec): a refuge whose wallet (k, d)
+/// the kept export lacks reads T-RC-06; a wait wallet with an epoch date and no open height (a
+/// seconds wait) reads T-RC-05.
+#[test]
+fn scpp_picker_rows() {
+    let blocks = 1_000_000;
+    let r = |s: &str| format!("Family vault: deposits go to Epoch I{s}");
+    let at = |h: u64| when_at(blocks, h);
+    let row = |paths: &str| pick(paths, FirstEpoch::Epoch(1), blocks);
+    let cases: Vec<(&str, &str, String)> = vec![
+        (
+            "T-RC-03",
+            DATE_H,
+            r(&format!(
+                ", which opens to your heirs at {}.",
+                at(1_260_000)
+            )),
+        ),
+        (
+            "T-RC-07",
+            DATE_CAL,
+            r(", which opens to your heirs on 2033-05-18."),
+        ),
+        (
+            "T-RC-09",
+            BOTH_DATES,
+            r(&format!(
+                ", which opens to your heirs at {} or on 2033-05-18, whichever comes first.",
+                at(1_260_000)
+            )),
+        ),
+        ("T-RC-06", "@0 any time", r(".")),
+        (
+            "T-RC-05",
+            WAIT_ONLY,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives."
+            )),
+        ),
+        (
+            "T-RC-08",
+            WAIT_CAL,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
+            )),
+        ),
+        (
+            "T-RC-10",
+            WAIT_BOTH,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives, at {} or on 2033-05-18, whichever comes first.",
+                at(1_260_000)
+            )),
+        ),
+        (
+            "T-RC-11",
+            FLOOR_CAL,
+            r(&format!(
+                ". Each deposit opens to your heirs {WAIT_52560} after it arrives or on 2033-05-18, whichever comes later."
+            )),
+        ),
+        (
+            "T-RC-12",
+            WAIT_FROM_H,
+            r(&format!(
+                ". A deposit confirmed in the next block opens to your heirs at {}.",
+                at(1_052_561)
+            )),
+        ),
+        (
+            "T-RC-12 (height floor)",
+            "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)",
+            r(&format!(
+                ". A deposit confirmed in the next block opens to your heirs at {}.",
+                at(1_260_000)
+            )),
+        ),
+    ];
+    for (name, paths, want) in cases {
+        let got = row(paths);
+        assert_eq!(got.text, want, "{name} on {paths}");
+        assert!(got.enabled, "{name} is enabled");
+        assert_eq!((got.k, got.e), (0, 1), "{name} opens wallet (0, 1)");
+        assert_eq!(got.refuge, "Family vault");
+        assert!(
+            !got.text.contains("after it arrives, or at"),
+            "{name}: T-RC-04 is retired"
+        );
+    }
+    let none = pick(WAIT_ONLY, FirstEpoch::None, blocks);
+    assert_eq!(
+        (none.text.as_str(), none.enabled),
+        (
+            "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.",
+            false
+        ),
+        "T-SD-10 greyed"
+    );
+    let refused = pick(WAIT_ONLY, FirstEpoch::Refused("mr: no".to_owned()), blocks);
+    assert_eq!(
+        (refused.text.as_str(), refused.enabled),
+        (
+            "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.",
+            false
+        ),
+        "T-WS-19 greyed"
+    );
+    let lacking = picker_row(&PickerRowInput {
+        k: 0,
+        refuge: "Family vault",
+        d: &FirstEpoch::Epoch(1),
+        label: None,
+        blocks,
+        mediantime: u64::from(support::TIP_TIME),
+    });
+    assert_eq!(lacking.text, r("."), "no wallet in the export: T-RC-06");
+}
+
+/// SP-2 Label parts: a part is read by what it contains (never split at ` and `), the calendar
+/// date comes from a date part and a floor is never one.
+#[test]
+fn scp_label_parts_split_date() {
+    let blocks = 1_000_000;
+    // A wait wallet with the calendar date 2033-05-18: picker T-RC-08, wait card T-WS-07 then T-WS-24.
+    let row = pick(WAIT_CAL, FirstEpoch::Epoch(0), blocks);
+    assert_eq!(
+        row.text,
+        format!(
+            "Family vault: deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
+        ),
+        "T-RC-08"
+    );
+    let w = Wal::new(WAIT_CAL).coins(&[(50_000, 5)]);
+    assert_eq!(
+        w.screen().card,
+        vec![
+            format!(
+                "The oldest coins here open to your heirs at {}.",
+                w.when(999_996 + 52_560)
+            ),
+            "Origin itself opens to your heirs on 2033-05-18, if that comes first.".to_owned()
+        ],
+        "T-WS-07 then T-WS-24"
+    );
+    // The date is the third part's; the second part (a floored wait) holds a floor, never a date,
+    // and the first part has no `from` lock, so the label has no floor.
+    let r = read_label(&label(
+        "@0, @1 each UTXO's confirmation + 52,560 blocks; 1 of @0, @1 each UTXO's confirmation + 52,560 blocks and from 2033-05-18; @0, @1 from 2033-05-18",
+    ))
+    .expect("the label reads");
+    assert_eq!(r.calendar_date.as_deref(), Some("2033-05-18"));
+    assert_eq!(
+        r.floor,
+        Floor::None,
+        "no floor: the first part has no from lock"
+    );
+}
+
+/// SP-2 A coin's opening (Brian 2026-11-19): the oldest counted output opens first; the picker's
+/// T-RC-12 is a deposit in the next block. Fixture decision: the wallet's coins confirmed at
+/// 1,200,000 and 1,240,000 at tip 1,250,000 (confirmations 50,001 and 10,001).
+#[test]
+fn scp_coin_opening_oldest() {
+    let w = Wal::new(WAIT_FROM_H)
+        .at(1_250_000)
+        .coins(&[(50_000, 50_001), (70_000, 10_001)]);
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_252_560)
+        )],
+        "T-WS-07 names block 1,252,560 (the oldest coin's wait first)"
+    );
+    assert_eq!(
+        s.rows,
+        vec![
+            format!(
+                "{} · opens to your heirs at {}",
+                sbtc(70_000),
+                w.when(1_260_000)
+            ),
+            format!(
+                "{} · opens to your heirs at {}",
+                sbtc(50_000),
+                w.when(1_252_560)
+            ),
+        ],
+        "coin rows 1,260,000 (newest first) and 1,252,560"
+    );
+    let row = pick(WAIT_FROM_H, FirstEpoch::Epoch(0), 1_250_000);
+    assert_eq!(
+        row.text,
+        format!(
+            "Family vault: deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
+            w.when(1_260_000)
+        ),
+        "T-RC-12 at block 1,260,000 (a deposit in the next block, 1,250,001 + 52,560, is later)"
+    );
+    // Refresh: the oldest coin now confirmed at 1,250,010, read at tip 1,250,020.
+    let w = Wal::new(WAIT_FROM_H).at(1_250_020).coins(&[(120_000, 11)]);
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(1_260_000)
+        )],
+        "T-WS-07 names block 1,260,000 at the next read"
+    );
+}
+
+// ---- C2: Receive here and the hand-out -------------------------------------------------
+
+use refugium_node::core::Method;
+use refugium_view::balance::ReceiveState;
+use refugium_view::restore::{RestoreModel as Restore, Step6State};
+
+/// A constructed setup of the restore set's set id with these descriptors, checked and watched
+/// (an import), Balance showing amounts of none.
+fn watching_descs(
+    descs: Vec<mr_codec::api::WatchDescriptor>,
+) -> (
+    BalanceModel,
+    Restore,
+    Node,
+    refugium_node::fake::ScriptedCore,
+) {
+    let (mut node, sc) = connected();
+    let mut m = restore_set();
+    let n = descs.len();
+    let api = SetApi {
+        set_id: SET_ID.to_owned(),
+        last_line: "verify: passed".to_owned(),
+        descriptors: descs,
+    };
+    check_other(&mut m, &mut node, &sc, &api);
+    listed(&sc);
+    items_4_5(&sc, &[]);
+    import_all(&sc, n);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
+    let mut b = BalanceModel::new();
+    script_empty_read(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(b.balance(&m, &node, Duration::ZERO).sums.is_some());
+    (b, m, node, sc)
+}
+
+/// The receive and change descriptors of wallet (k, e) of the constructed card.
+fn wallet_descs(k: usize, e: u64) -> Vec<mr_codec::api::WatchDescriptor> {
+    let label = format!(
+        "member ({e}, 0) [card 7cd98b1f]: chain 0, change chain 1; shape {k} (id 4452bccb)"
+    );
+    let mut recv = wd(&label, false);
+    recv.descriptor = format!("addr(tb1qw{k}e{e})#aaaaaaaa");
+    let mut change = wd("", true);
+    change.descriptor = format!("addr(tb1qw{k}e{e}c)#aaaaaaab");
+    vec![recv, change]
+}
+
+fn receive_view(b: &BalanceModel, m: &Restore, node: &Node) -> refugium_view::balance::ReceiveView {
+    b.receive(m, node, Duration::ZERO)
+}
+
+/// SP-9: a press of T-RH-02 sends `epoch` d(k), `slot` 0, `shape` k (`None` for 0), `change` false,
+/// `guards.min_lead` 180 and `guards.accept_deadline` false. Two refuges: wallet (0, 2) with
+/// d = 2 (the TRACE leg) and wallet (1, 3) with d(1) = 3.
+#[test]
+fn scp_receive_hands_out_deposit_epoch() {
+    let mut descs = wallet_descs(0, 2);
+    descs.extend(wallet_descs(1, 3));
+    let (mut b, m, mut node, sc) = watching_descs(descs);
+    for (wallet, shape) in [((0usize, 2u64), None), ((1, 3), Some(1usize))] {
+        sc.clear();
+        script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+        let rec = Recording::default();
+        receive_read_wallet(
+            &mut b,
+            &m,
+            &mut node,
+            &sc,
+            &rec,
+            wallet,
+            refugium_view::balance::ReceiveStart::ShowNext,
+        )
+        .unwrap();
+        let v = rec.0.lock().unwrap();
+        assert_eq!(v.len(), 1, "one api::address request for {wallet:?}");
+        let r = &v[0];
+        assert_eq!(
+            (r.epoch, r.slot, r.shape, r.change, r.index),
+            (wallet.1, 0, shape, false, 0),
+            "the request of wallet {wallet:?}"
+        );
+        assert_eq!(
+            (r.min_lead, r.accept_deadline),
+            (180, false),
+            "guards of {wallet:?}"
+        );
+    }
+}
+
+/// SP-9: No unused address (T-RH-04), Addresses disagree (T-RH-05) and No member (T-RH-06) each
+/// name the wallet `<W>` ("<R>, <E>").
+#[test]
+fn scpp_receive_state_texts() {
+    let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 0));
+    let w = |e: u64| {
+        let rows = b.balance(&m, &node, Duration::ZERO).sums.unwrap();
+        let row = rows
+            .rows
+            .iter()
+            .chain(&rows.empty_rows)
+            .find(|r| r.key == Some((0, 0)))
+            .expect("the row of wallet (0, 0)")
+            .clone();
+        format!("{}, {}", row.refuge, fmt::epoch_title(e))
+    };
+    let (w0, w5) = (w(0), w(5));
+    assert!(!w0.starts_with(", "), "a refuge name: {w0}");
+    use refugium_view::balance::ReceiveStart::ShowNext;
+    // T-RH-06: no receive descriptor for wallet (0, 5): no Core call, no api::address call.
+    let rec = Recording::default();
+    receive_read_wallet(&mut b, &m, &mut node, &sc, &rec, (0, 5), ShowNext).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NoMember00);
+    assert_eq!(
+        r.lines,
+        [format!(
+            "mr listed no receive descriptor for {w5}. This version cannot hand out an address for it."
+        )]
+    );
+    assert_eq!(rec.count(), 0);
+    // T-RH-04: every address 0 to 999 has received a payment.
+    let addresses: Vec<String> = (0..1000).map(|i| format!("tb1qused{i:04}")).collect();
+    script_receive(&sc, TIP_HEIGHT, &addresses, &["0.00010000"; 1000]);
+    receive_read_wallet(&mut b, &m, &mut node, &sc, &rec, (0, 0), ShowNext).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NoUnusedAddress);
+    assert_eq!(
+        r.lines,
+        [format!(
+            "Every address 0 to 999 of {w0} has received a payment. This version cannot hand out another."
+        )]
+    );
+    // T-RH-05: mr and Core derived different addresses.
+    sc.clear();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let other = Constructed::address("tb1qnotcore");
+    receive_read_wallet(&mut b, &m, &mut node, &sc, &other, (0, 0), ShowNext).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressesDisagree);
+    assert_eq!(
+        r.lines,
+        [format!(
+            "Refugium Wallet (mr) and Bitcoin Core derived different addresses for {w0}, address 0. Do not deposit to either. This is a bug in Refugium Wallet."
+        )]
+    );
+}
+
+/// SP-7: with an address shown, one Recheck balance press runs the Balance read then, when it
+/// ends with amounts, the Receive read for the same wallet; the button stays dimmed until the
+/// second ends. A Balance read that ends without amounts runs no Receive read.
+#[test]
+fn scpp_recheck_reruns_receive() {
+    use refugium_view::balance::ReceiveStart::Recheck;
+    let (mut b, m, mut node, sc, address) = address_ready();
+    assert_eq!(b.chain_wallet(&m, &node), Some((0, 0)), "an address shows");
+    let wallet = b.chain_wallet(&m, &node);
+    b.set_chain(wallet);
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(
+        b.chain_follow_up(&m, &node),
+        Some((0, 0)),
+        "the Balance read ended with amounts: the Receive read follows"
+    );
+    script_receive_at(&sc, 0);
+    let call = b
+        .begin_receive_wallet(&m, &mut node, 0, 0, Recheck)
+        .unwrap();
+    let gate = b.refresh_gate(&m, &node);
+    assert_eq!(
+        (gate.enabled, gate.reason.as_deref()),
+        (false, Some(JobKind::BalanceRead.line())),
+        "dimmed with no other text while the second job runs"
+    );
+    let mut core = sc.clone();
+    let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &REAL));
+    b.finish_receive(&mut node, done);
+    assert!(
+        b.refresh_gate(&m, &node).enabled,
+        "on again when the second ends"
+    );
+    assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(
+        r.address,
+        Some(addr(0, 0)),
+        "the same index until a payment"
+    );
+    assert_ne!(r.address, None);
+    let _ = address;
+    // A Balance read that ends without amounts: no Receive read.
+    b.set_chain(Some((0, 0)));
+    script_read_scanning(&sc, "0.4");
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(
+        b.chain_follow_up(&m, &node),
+        None,
+        "no amounts, no Receive read"
+    );
+    assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// SP-9: the address stays across a Balance read that does not re-run Receive and goes when the
+/// holder leaves the screen.
+#[test]
+fn scpp_receive_address_stays() {
+    let (mut b, m, mut node, sc, address) = address_ready();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.address.as_deref(), Some(address.as_str()), "stays");
+    assert_eq!(r.wallet, Some((0, 0)));
+    b.forget_receive();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!((r.address, r.state), (None, ReceiveState::Waiting), "gone");
+}
+
+/// SP-7, row R14: a Syncing reply to a Receive read names the button that started it: T-RH-02's
+/// "Show the next address", or "Recheck balance" for a Recheck-started read.
+#[test]
+fn scpp_r14_receive_buttons() {
+    use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
+    for (start, button) in [
+        (ShowNext, "Show the next address"),
+        (Recheck, "Recheck balance"),
+    ] {
+        let (mut b, m, mut node, sc) = amounts_a();
+        sc.reply(
+            Method::GetBlockchainInfo,
+            chain_info("signet", 10, 20, NOW, TIP_TIME),
+        );
+        receive_read_wallet(&mut b, &m, &mut node, &sc, &REAL, (0, 0), start).unwrap();
+        let r = receive_view(&b, &m, &node);
+        assert_eq!(
+            r.lines,
+            [format!(
+                "Your node is still syncing (block 10 of 20). Press {button} when it has caught up."
+            )],
+            "{start:?}"
+        );
+    }
 }

@@ -7,8 +7,8 @@
 //! model takes the result back ([`super::BalanceModel::finish_receive`]).
 
 use mr_codec::api::{
-    self, AddressRequest, Io, Network, Outcome as MrOutcome, ScriptedIo, TipRequest,
-    WatchDescriptor,
+    self, AddressRequest, FirstReceivableEpochRequest, Io, Network, Outcome as MrOutcome,
+    ScriptedIo, TipRequest, WatchDescriptor,
 };
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
@@ -36,6 +36,30 @@ pub trait AddressApi: Send + Sync {
         network: Network,
         io: &mut dyn Io,
     ) -> MrOutcome<Option<String>>;
+
+    /// One `api::first_receivable_epoch` call, as the typed answer of the screens plan's
+    /// epoch seam. A stand-in that does not override it answers "refused" (fails closed).
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        let _ = (req, network, io);
+        FirstEpoch::Refused(String::new())
+    }
+}
+
+/// The typed answer of the epoch seam (plan "Test seams"): an epoch, none (mr answered
+/// with no epoch receivable), or refused (mr's failure line).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FirstEpoch {
+    /// The epoch mr answered.
+    Epoch(u64),
+    /// mr answered with no epoch receivable.
+    None,
+    /// mr refused: its failure line.
+    Refused(String),
 }
 
 /// The real `mr_codec::api::address`.
@@ -43,6 +67,25 @@ pub trait AddressApi: Send + Sync {
 pub struct RealAddressApi;
 
 impl AddressApi for RealAddressApi {
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        let o = api::first_receivable_epoch(req, network, io);
+        match &o.result {
+            Ok((_, Some(e))) => FirstEpoch::Epoch(*e),
+            Ok((_, None)) => FirstEpoch::None,
+            Err(_) => {
+                // mr's failure line: the last line of what it prints, `mr: <message>`.
+                let text = o.stderr();
+                let line = text.trim_end().lines().last().unwrap_or_default();
+                FirstEpoch::Refused(line.to_owned())
+            }
+        }
+    }
+
     fn address(
         &self,
         req: AddressRequest,
@@ -103,6 +146,15 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
     out
 }
 
+/// What started a Receive read (SP-7: row R14 names the starting button).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReceiveStart {
+    /// A Recheck balance press on a wallet that shows an address.
+    Recheck,
+    /// T-RH-02, "Show the next address".
+    ShowNext,
+}
+
 /// A Receive read, started.
 #[derive(Debug)]
 pub struct ReceiveCall {
@@ -111,6 +163,10 @@ pub struct ReceiveCall {
     pub(crate) r: Option<WatchDescriptor>,
     pub(crate) inputs: Inputs,
     pub(crate) stamp: WatchStamp,
+    /// The wallet (k, e) the read hands out for (SP-9).
+    pub(crate) target: (usize, u64),
+    /// `<W>`: "<R>, <E>".
+    pub(crate) name: String,
 }
 
 impl ReceiveCall {
@@ -156,16 +212,24 @@ pub struct ReceiveDone {
     pub(crate) end: JobEnd,
     pub(crate) outcome: Outcome,
     pub(crate) stamp: WatchStamp,
+    pub(crate) target: (usize, u64),
+    pub(crate) name: String,
 }
 
-/// Item 3's request: the card, keys and seat checks of §12.1, `epoch` 0,
-/// `slot` 0, `index` `i`, `change` false and this read's tip; every other
-/// field at its default.
-fn request(inputs: &Inputs, index: u32, tip: Tip) -> Option<AddressRequest> {
+/// Item 3's request (SP-9): the card, keys and seat checks of §12.1, `epoch` e, `slot` 0, `shape`
+/// k (`None` for 0), `index` `i`, `change` false, this read's tip, `guards.min_lead` 180 and
+/// `guards.accept_deadline` false; every other field at its default.
+fn request(inputs: &Inputs, (k, e): (usize, u64), index: u32, tip: Tip) -> Option<AddressRequest> {
     Some(AddressRequest {
         card: inputs.card.clone(),
-        epoch: 0,
+        epoch: e,
         slot: 0,
+        shape: (k > 0).then_some(k),
+        guards: mr_codec::api::GuardRequest {
+            min_lead: 180,
+            accept_deadline: false,
+            ..mr_codec::api::GuardRequest::default()
+        },
         index,
         keys: inputs.keys(),
         seat_checks: inputs.seat_checks(),
@@ -231,9 +295,9 @@ fn calls(
         Method::GetBlockchainInfo,
     )))?;
     let (index, core_address) = unused(call, r, job)?;
-    let req = request(&call.inputs, index, tip).ok_or(Stop::Outcome(Outcome::Unreadable(
-        Method::GetBlockchainInfo,
-    )))?;
+    let req = request(&call.inputs, call.target, index, tip).ok_or(Stop::Outcome(
+        Outcome::Unreadable(Method::GetBlockchainInfo),
+    ))?;
     let mut io = ScriptedIo::new("");
     let o = api.address(req, mr_network(call.ticket.network()), &mut io);
     let shown = Shown::of(&o, &io);
@@ -275,5 +339,7 @@ pub fn run_receive(
         ticket: call.ticket,
         end,
         outcome,
+        target: call.target,
+        name: call.name,
     }
 }

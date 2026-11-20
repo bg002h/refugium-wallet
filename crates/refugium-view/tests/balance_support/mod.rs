@@ -30,15 +30,17 @@ pub const PRESS_REFRESH: &str = "Press Recheck balance to read this Refugium's a
 pub const BALANCE_LINE: &str =
     "Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.";
 pub const RECEIVE_LINE: &str = "Refugium Wallet is finding an unused address.";
-pub const NO_UNUSED: &str = "Every address 0 to 999 of this refuge's Origin epoch has received a payment. \
+pub const NO_UNUSED: &str = "Every address 0 to 999 of Owner and heir or emergency key, Origin has received a payment. \
 This version cannot hand out another.";
 pub const NO_MEMBER: &str = "mr listed no receive descriptor for this refuge's Origin epoch. This version cannot hand out an address for this Refugium.";
+/// SP-9 wording (T-RH-06) for wallet (0, 0).
+pub const NO_MEMBER_RH: &str = "mr listed no receive descriptor for Owner and heir or emergency key, Origin. This version cannot hand out an address for it.";
 pub const TRAILER: &str =
     "before the first deposit to this refuge, check this address on a signer's screen";
 pub const NO_SIGNER: &str =
     "This version cannot show it on a signer. On signet you may use it without that check.";
 pub const SHOWN_UNTIL: &str = "Shown until a payment to it arrives. Before you give it to a \
-second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh gives a new \
+second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new \
 address.";
 
 pub fn read_scanning(p: u32) -> String {
@@ -64,6 +66,13 @@ pub fn fold(n: usize) -> String {
 pub fn disagree(i: u32) -> String {
     format!(
         "Refugium Wallet (mr) and Bitcoin Core derived different addresses for this refuge's Origin epoch, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
+    )
+}
+
+/// SP-9 wording (T-RH-05) for wallet (0, 0).
+pub fn disagree_rh(i: u32) -> String {
+    format!(
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for Owner and heir or emergency key, Origin, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
     )
 }
 
@@ -163,7 +172,7 @@ pub fn read(
     sc: &ScriptedCore,
 ) -> Result<(), Gate> {
     let mut core = sc.clone();
-    b.read(m, node, &mut core, &CLOCK, AT)
+    b.read(m, node, &mut core, &CLOCK, AT, &Constructed::none())
 }
 
 /// The methods called after the first `skip` events (not calls: a count
@@ -224,6 +233,20 @@ pub fn receive_read(
     big(|| b.receive_read(m, node, &mut core, &CLOCK, api))
 }
 
+/// A Receive read for wallet (k, e), started by `start`, run on a `STACK_BYTES` thread.
+pub fn receive_read_wallet(
+    b: &mut BalanceModel,
+    m: &RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &dyn AddressApi,
+    (k, e): (usize, u64),
+    start: refugium_view::balance::ReceiveStart,
+) -> Result<(), Gate> {
+    let mut core = sc.clone();
+    big(|| b.receive_read_wallet(m, node, &mut core, &CLOCK, api, k, e, start))
+}
+
 /// The real `api::address`.
 pub const REAL: RealAddressApi = RealAddressApi;
 
@@ -242,6 +265,8 @@ pub struct Recorded {
     pub accept_tip: bool,
     pub change: bool,
     pub guards_default: bool,
+    pub min_lead: u32,
+    pub accept_deadline: bool,
     pub accept_stub_mismatch: bool,
     pub accept_unconfirmed_seeds: bool,
     pub seat_checks: Vec<mr_codec::seatcheck::SeatCheckArg>,
@@ -306,6 +331,8 @@ impl AddressApi for Recording {
             change,
             guards_default: format!("{guards:?}")
                 == format!("{:?}", mr_codec::api::GuardRequest::default()),
+            min_lead: guards.min_lead,
+            accept_deadline: guards.accept_deadline,
             accept_stub_mismatch,
             accept_unconfirmed_seeds,
             seat_checks: seat_checks.seat_check.clone(),

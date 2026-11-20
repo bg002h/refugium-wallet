@@ -16,6 +16,7 @@ use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::phone::{PHONE_NO, PHONE_YES};
 use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
 use refugium_view::create::{CreateApi, PathLine};
 use refugium_view::create::{CreateModel, Role, RowId};
@@ -158,6 +159,7 @@ fn w2_page_parts() {
             "Letters and key order",
             "Your seeds",
             "The root",
+            "Phone wallet",
             "Plates",
             "The sitting",
             "Each seat's key"
@@ -171,6 +173,7 @@ fn w2_page_parts() {
             "Your seeds",
             "Make each seed",
             "The root",
+            "Phone wallet",
             "Plates",
             "The sitting",
             "Each seat's key"
@@ -319,6 +322,17 @@ fn w2_plate_count() {
         "Blank plates for the sitting: 3 (1 root plate, 2 seed plates)."
     );
     assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds)."
+    );
+    // B1 (leg L12): a phone wallet with its plate counts one more; with the tick off it does not.
+    assert!(ex.m.set_phone_wallet(true));
+    assert_eq!(
+        line(&ex.m),
+        "Blank plates for the sitting: 4 (1 root plate, 1 seed plate, up to 1 for brought seeds, 1 phone wallet plate)."
+    );
+    assert!(ex.m.set_phone_plate(false));
     assert_eq!(
         line(&ex.m),
         "Blank plates for the sitting: 3 (1 root plate, 1 seed plate, up to 1 for brought seeds)."
@@ -1376,8 +1390,30 @@ fn w2_not_linux_text() {
         t.command.as_deref(),
         Some(
             "mr-sitting sit --plan ./refugium-plan-2290d2c2.txt \
-             --hand-back ./refugium-handback-2290d2c2.txt"
+             --hand-back ./refugium-handback-2290d2c2.txt \
+             --closing-in ./refugium-closing-in-2290d2c2.txt \
+             --closing-out ./refugium-closing-out-2290d2c2.txt"
         )
+    );
+    // B1 (W1T §T19.3 item 2): every plan gets the closing pair; a plan with a `hot` block too.
+    let mut ex = example_at(EXPORT_T);
+    ex.m.set_platform(Platform::Other);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05]);
+    let id = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    assert_eq!(
+        t.command,
+        Some(format!(
+            "mr-sitting sit --plan ./refugium-plan-{id}.txt --hand-back ./refugium-handback-{id}.txt \
+             --closing-in ./refugium-closing-in-{id}.txt --closing-out ./refugium-closing-out-{id}.txt"
+        ))
     );
 }
 
@@ -1406,9 +1442,11 @@ fn w2p_command_quote() {
     assert_eq!(
         t.command,
         Some(format!(
-            "mr-sitting sit --plan {} --hand-back {}",
+            "mr-sitting sit --plan {} --hand-back {} --closing-in {} --closing-out {}",
             q(&plan_path),
-            q(&hb)
+            q(&hb),
+            q(&folder.join("refugium-closing-in-2290d2c2.txt")),
+            q(&folder.join("refugium-closing-out-2290d2c2.txt"))
         ))
     );
     assert!(
@@ -1453,13 +1491,18 @@ fn sha_hex(bytes: &[u8]) -> String {
 fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) -> String {
     let p = plan::parse(plan_bytes).unwrap();
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    let rec = |seat: u32| {
-        fx.keys
+    // A seat the fixture has none for (an emergency key's) gets seat 0's record with the plan's path.
+    let rec = |seat: u32, path: &str| {
+        let mut r = fx
+            .keys
             .iter()
             .flat_map(|k| k.records.iter())
             .find(|r| r.seat == seat)
-            .unwrap()
-            .clone()
+            .unwrap_or_else(|| fx.keys[0].records.first().unwrap())
+            .clone();
+        r.seat = seat;
+        r.path = path.trim_start_matches("m/").to_owned();
+        r
     };
     let keys: Vec<handback::Key> = p
         .keys
@@ -1474,7 +1517,8 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
                         .map(|(_, l)| *l)
                 })
                 .unwrap();
-            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            let records: Vec<handback::Record> =
+                k.seats.iter().map(|s| rec(s.seat, &s.path)).collect();
             handback::Key {
                 letter,
                 person: k.person.clone(),
@@ -1710,6 +1754,26 @@ fn w2_brought_letter_record_clash() {
     );
     assert!(ex.m.handback_bytes().is_some(), "the hand-back stays kept");
     assert_eq!(fx.keys.len(), 3);
+    // B2: the same with a phone wallet (Alice, her seed): Bob's letter K was in `hot-taken`,
+    // so losing it makes the plan stale (W2-HB-06); Carol's block still shows K.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    assert!(!ex.m.edit_key(1, &bob_record));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, bytes, hb) = exported(&mut ex);
+    assert!(hot_tail(&bytes)[3].contains('K'), "hot-taken names Bob's K");
+    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let section = ex.m.sitting_section(&idle_node()).unwrap();
+    assert_eq!(section.stale, Some(W2_HB_06), "the plan is stale");
+    // (Carol's W2-S-07 line is read from the hand-back, which a stale plan drops: the spec's
+    // "still shows W2-S-07 with K" cannot hold with that rule; logged in the report.)
+    let refusal =
+        ex.m.seed_letter_refusal(bob, 'K')
+            .expect("K is disabled for Bob");
+    assert!(refusal.contains(&ex.m.seed_title(carol)), "{refusal}");
 }
 
 #[test]
@@ -1821,6 +1885,13 @@ struct Seen {
     root_bytes: Option<Vec<u8>>,
     root_first_card: bool,
     accept_grown_cosigner: bool,
+    role: Vec<String>,
+    hot_child: Option<String>,
+    hot_record: Vec<String>,
+    hot_key: Vec<String>,
+    hot_parent_passphrase: Option<String>,
+    hot_parent_fp: Option<String>,
+    first_hot_child: Vec<String>,
 }
 
 #[derive(Default)]
@@ -1848,6 +1919,13 @@ impl CreateApi for ReqApi {
             root_record: req.root_record.clone(),
             root_first_card: req.root_first_card,
             accept_grown_cosigner: req.accept_grown_cosigner,
+            role: req.role.clone(),
+            hot_child: req.hot_child.clone(),
+            hot_record: req.hot_record.clone(),
+            hot_key: req.hot_key.clone(),
+            hot_parent_passphrase: req.hot_parent_passphrase.clone(),
+            hot_parent_fp: req.hot_parent_fp.clone(),
+            first_hot_child: req.first_hot_child.clone(),
         });
         Outcome {
             report: Report::default(),
@@ -2077,6 +2155,33 @@ fn w2_verified_no_warning() {
         [root_w(), c_w()]
     );
     assert_eq!(w[1].plate, Plate::Key('C'));
+    // B4: the hot hand-back (child letter D), its `hot` block `verified no`: the HOT SEED D plate.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let mut hot = hot_block('B', 24, 5, "D");
+    hot.verified = Some(false);
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot));
+    let w = ex.m.plate_warnings();
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0].plate, Plate::Hot);
+    assert_eq!(
+        w[0].text,
+        "Plate HOT SEED D was not checked in the sitting (the phone wallet seed). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
+    );
+    assert!(!w[0].text.contains("HOT SEED B"));
+    // The code of block `hot` with the first hot key's fingerprint; the holder's sentence.
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    let code = verify_code(&sha, "hot", "7fc514ac");
+    assert!(ex.m.type_verify_code(Plate::Hot, &code).accepted);
+    assert_eq!(ex.m.plate_states().get("hot").copied(), Some("code"));
+    assert!(ex.m.plate_warnings().is_empty());
+    assert_eq!(
+        ex.m.holder_prompt(Plate::Hot).unwrap().text,
+        "Type exactly: Alice checked plate HOT SEED D at their kit and it matched"
+    );
+    let v = ex.m.verify_command(Plate::Hot).unwrap();
+    assert_eq!(&v.args()[v.args().len() - 1..], ["--hot"]);
+    assert!(!v.args().iter().any(|a| a.starts_with("--closing")));
 }
 
 #[test]
@@ -2202,9 +2307,11 @@ fn w2_draft_schema2() {
     assert_eq!(s["plates"], json!({}));
     assert_eq!(s["mint_at"], Value::Null);
     assert_eq!(s["label"], json!(false));
-    assert!(
-        s.get("hot").is_none(),
-        "phase A writes no `hot` (STOP-P1 (b))"
+    // B1: the `hot` object is written, with the phase-B defaults (STOP-P1 (b)).
+    assert_eq!(
+        s["hot"],
+        json!({"on": false, "holder": null, "parent": null, "words": 24, "plate": true,
+               "declined": false, "closing": null, "use": null, "account": null})
     );
     let make = s["make"].as_array().unwrap();
     assert_eq!(make.len(), ex.m.build_seeds().len());
@@ -2338,21 +2445,14 @@ fn spec_cells() -> Vec<(String, String)> {
 #[test]
 fn w2_texts_unique() {
     let cells = spec_cells();
-    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-* (W2-S-08 to
-    // W2-S-16 are A9a's, plan EXTEND A9a).
-    let phase_a: Vec<&(String, String)> = cells
-        .iter()
-        .filter(|(id, _)| {
-            !["W2-H-", "W2-C-", "W2-W-"]
-                .iter()
-                .any(|p| id.starts_with(p))
-        })
-        .collect();
-    assert_eq!(phase_a.len(), 58, "the ids of §W2-17 of phases D and A");
+    // B4: every id of §W2-17 (W2-S-08 to W2-S-16 are A9a's, plan EXTEND A9a; W2-H-*, W2-C-*
+    // and W2-W-* are phase B's).
+    let phase_a: Vec<&(String, String)> = cells.iter().collect();
+    assert_eq!(phase_a.len(), 80, "the ids of §W2-17");
     let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 58, "every id once in the spec");
+    assert_eq!(ids.len(), 80, "every id once in the spec");
     let ours: Vec<(&str, String)> = vec![
         ("W2-P-01", tx::W2_P_01.into()),
         ("W2-P-02", tx::W2_P_02.into()),
@@ -2408,6 +2508,24 @@ fn w2_texts_unique() {
         ("W2-L-01", tx::W2_L_01.into()),
         ("W2-L-02", tx::W2_L_02.into()),
         ("W2-L-03", tx::W2_L_03.into()),
+        ("W2-H-01", tx::W2_H_01.into()),
+        ("W2-H-05", tx::W2_H_05.into()),
+        ("W2-H-08", tx::w2_h_08("<holder>", "<parent title>")),
+        ("W2-C-01", tx::W2_C_01.into()),
+        ("W2-C-02", tx::W2_C_02.into()),
+        ("W2-C-03", tx::W2_C_03.into()),
+        ("W2-C-04", tx::W2_C_04.into()),
+        ("W2-C-05", tx::W2_C_05.into()),
+        ("W2-C-06", tx::W2_C_06.into()),
+        ("W2-C-07", tx::W2_C_07.into()),
+        ("W2-C-08", tx::W2_C_08.into()),
+        ("W2-C-09", tx::W2_C_09.into()),
+        ("W2-W-01", tx::W2_W_01.into()),
+        ("W2-W-02", tx::W2_W_02.into()),
+        ("W2-W-03", tx::W2_W_03.into()),
+        ("W2-W-04", tx::w2_w_04("<account>")),
+        ("W2-W-05", tx::W2_W_05.into()),
+        ("W2-W-06", tx::W2_W_06.into()),
     ];
     let mut seen = 0;
     for (id, cell) in &phase_a {
@@ -2432,6 +2550,21 @@ fn w2_texts_unique() {
         tx::w2_s_16('A', "<record seed title>"),
         cell("W2-S-16").replace("<L>", "A")
     );
+    // Phase B's texts that take a letter or a length (`<L>`, `<len>`; `<index>` stays written).
+    assert_eq!(
+        tx::w2_h_02("<parent title>", 'B', 24),
+        cell("W2-H-02").replace("<L>", "B").replace("<len>", "24")
+    );
+    assert_eq!(tx::w2_h_03('B'), cell("W2-H-03").replace("<L>", "B"));
+    assert_eq!(tx::w2_h_07('B'), cell("W2-H-07").replace("<L>", "B"));
+    assert_eq!(
+        tx::w2_h_06("<parent title>", Some('B')),
+        cell("W2-H-06").replace("<L>", "B")
+    );
+    assert_eq!(
+        tx::w2_h_06("<parent title>", None),
+        cell("W2-H-06").replace(" (seed <L>)", "")
+    );
     // W2-S-10 called for A to P is the sixteen labels of `w2_brought_letter_table`.
     let labels: Vec<String> = (0..16u8)
         .map(|i| {
@@ -2445,7 +2578,9 @@ fn w2_texts_unique() {
         std::fs::read_to_string(workspace_root().join("crates/refugium-view/src/create/texts.rs"))
             .unwrap();
     let mut defined: Vec<&str> = ours.iter().map(|(i, _)| *i).collect();
-    defined.extend(["W2-S-10", "W2-S-14", "W2-S-15", "W2-S-16"]);
+    defined.extend([
+        "W2-S-10", "W2-S-14", "W2-S-15", "W2-S-16", "W2-H-02", "W2-H-03", "W2-H-06", "W2-H-07",
+    ]);
     for id in &defined {
         let name = id.replace('-', "_");
         let konst = format!("pub const {name}: &str");
@@ -2539,6 +2674,25 @@ fn w2_receive_warns() {
         items: vec![minted_item(&card, verified.m.to_draft())],
     };
     assert!(receive_warnings(&silent, &card).is_empty());
+    // B3: an item minted with a phone wallet and no closing result: W2-C-01; its result `fail`:
+    // W2-C-06; `pass`: nothing. Receive is never blocked.
+    let (hot, _hdir) = hot_example();
+    let hot_body = |closing: Value| {
+        let mut v = draft_json(&hot.m);
+        v["sitting"]["hot"]["closing"] = closing;
+        Body {
+            items: vec![minted_item(&card, v.to_string().into_bytes())],
+        }
+    };
+    assert_eq!(
+        receive_warnings(&hot_body(Value::Null), &card),
+        [C_01.to_owned()]
+    );
+    assert_eq!(
+        receive_warnings(&hot_body(json!("fail")), &card),
+        [C_06.to_owned()]
+    );
+    assert!(receive_warnings(&hot_body(json!("pass")), &card).is_empty());
 }
 
 /// PROBE s1 (review only): a hand-back read after a change since the export maps its
@@ -2645,4 +2799,1167 @@ fn w2_read_skips_seed_no_longer_brought() {
         Some('K'),
         "a drawn seed keeps its own letter"
     );
+}
+
+// ---- phase B, step B1: the phone wallet question and I1's `hot` block (§W2-12) ----------
+
+fn h_02(parent: &str, l: char, len: u8) -> String {
+    format!(
+        "The phone wallet's seed is a BIP-85 child of {parent} (seed {l}), at m/83696968'/39'/0'/{len}'/<index>', the index found in the sitting. More phone wallets can be added later, each on a new card, in another sitting with {parent}."
+    )
+}
+
+fn h_06(parent: &str, l: Option<char>) -> String {
+    let seed = l.map_or(String::new(), |l| format!(" (seed {l})"));
+    format!(
+        "The phone wallet's plate is optional: its seed can be made again from {parent}'s plate{seed} and the index the sitting records on the card."
+    )
+}
+
+fn h_08(holder: &str, parent: &str) -> String {
+    format!(
+        "{holder} brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of {parent}, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own."
+    )
+}
+
+const H_01: &str = "Make a phone wallet in this sitting?";
+const HOT_PATHS: [&str; 4] = [
+    "hot-path m/86h/1h/0h",
+    "hot-path m/84h/1h/0h",
+    "hot-path m/49h/1h/0h",
+    "hot-path m/44h/1h/0h",
+];
+
+/// I1's lines from the `hot` block on.
+fn hot_tail(bytes: &[u8]) -> Vec<String> {
+    plan_text(bytes)
+        .lines()
+        .skip_while(|l| !l.starts_with("hot "))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn tail_of(head: &[&str]) -> Vec<String> {
+    head.iter()
+        .copied()
+        .chain(HOT_PATHS)
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn w2_hot_plan_block() {
+    let mut ex = example_at(EXPORT_T);
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(
+        !ex.m.set_phone_holder(ex.a),
+        "Alice is the first: no change"
+    );
+    let s = ex.m.phone_section().expect("the section is shown");
+    assert_eq!(s.question, H_01);
+    assert!(s.on);
+    assert_eq!(s.parents.iter().map(|p| p.id).collect::<Vec<_>>(), [alice]);
+    assert_eq!(
+        s.words.iter().map(|w| (w.id, w.chosen)).collect::<Vec<_>>(),
+        [(24, true), (12, false)]
+    );
+    assert!(s.plate, "the plate tick is on by default");
+    assert_eq!(
+        s.plate_hint,
+        h_06("Alice", Some('B')),
+        "W2-H-06 with `(seed B)`"
+    );
+    assert_eq!(s.hint, h_02("Alice", 'B', 24));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&[
+            "hot B 24",
+            "hot-holder creator",
+            "hot-floor none",
+            "hot-taken C,D",
+            "hot-plate yes"
+        ])
+    );
+    assert!(
+        !plan_text(&bytes).contains("hot-seat"),
+        "Build my own makes no hot seat"
+    );
+    plan::parse(&bytes).expect("mr-sitting parses the plan");
+    // L11: Words 12 and the plate tick off.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_words(12));
+    assert!(ex.m.set_phone_plate(false));
+    assert_eq!(ex.m.phone_section().unwrap().hint, h_02("Alice", 'B', 12));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&[
+            "hot B 12",
+            "hot-holder creator",
+            "hot-floor none",
+            "hot-taken C,D",
+            "hot-plate no"
+        ])
+    );
+}
+
+#[test]
+fn w2_hot_brought_plan_block() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    assert!(ex.m.set_phone_parent(bob) || ex.m.phone_parent() == Some(bob));
+    let s = ex.m.phone_section().unwrap();
+    assert!(s.words.is_empty(), "a brought parent has no Words select");
+    assert_eq!(s.hint, h_08("Bob", "Bob"), "W2-H-08 in place of W2-H-02");
+    assert_eq!(s.plate_hint, h_06("Bob", None), "no `(seed <L>)`");
+    assert!(!ex.m.set_phone_words(12), "no Words for a brought parent");
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&[
+            "hot ?",
+            "hot-holder cosigner1",
+            "hot-parent cosigner1 cosigner",
+            "hot-taken B,D",
+            "hot-plate yes"
+        ])
+    );
+    let text = plan_text(&bytes);
+    assert!(!text.contains("hot-floor"), "no floor line for `hot ?`");
+    plan::parse(&bytes).expect("mr-sitting parses the plan");
+}
+
+#[test]
+fn w2_hot_offer_list() {
+    let mut ex = example();
+    let (a, b, c, vault) = (ex.a, ex.b, ex.c, ex.vault);
+    let d = person(&mut ex.m, "Dave", &[Role::Cosigner, Role::Heir]);
+    add_path(&mut ex.m, vault, &[a, b, d], PathKind::Multisig);
+    add_path(&mut ex.m, vault, &[d], PathKind::SecondaryHeir);
+    assert!(ex.m.set_phone_wallet(true));
+    let whose = |m: &CreateModel| {
+        m.phone_section()
+            .map(|s| s.whose.iter().map(|p| p.id).collect::<Vec<_>>())
+    };
+    assert_eq!(
+        whose(&ex.m),
+        Some(vec![a, b, d]),
+        "no Heir (Carol) is listed"
+    );
+    assert!(ex.m.set_phone_holder(d));
+    let s = ex.m.phone_section().unwrap();
+    assert_eq!(
+        s.parents.iter().map(|p| p.id).collect::<Vec<_>>(),
+        [seed(d, SeedKind::Cosigner)],
+        "Dave's Co-signer seed only"
+    );
+    assert!(!s.parents.iter().any(|p| p.id == seed(c, SeedKind::Heir)));
+    // A seed made elsewhere is not offered: Bob has no sitting seed left.
+    assert!(ex.m.set_seed_make(seed(b, SeedKind::Cosigner), Make::Record));
+    assert_eq!(whose(&ex.m), Some(vec![a, d]));
+    // No eligible person: no section and no `hot` block.
+    for s in [
+        seed(a, SeedKind::Creator),
+        seed(d, SeedKind::Cosigner),
+        seed(d, SeedKind::Heir),
+    ] {
+        ex.m.set_seed_make(s, Make::Record);
+    }
+    assert_eq!(ex.m.phone_section(), None);
+    assert!(!headings(&ex.m).contains(&"Phone wallet"));
+    assert_eq!(ex.m.phone_parent(), None);
+}
+
+#[test]
+fn w2_hot_emergency_parent() {
+    let mut ex = example_at(EXPORT_T);
+    let (a, vault) = (ex.a, ex.vault);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    let emergency = seed(a, SeedKind::Emergency);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_parent(emergency));
+    assert_eq!(ex.m.phone_parent(), Some(emergency));
+    let s = ex.m.phone_section().unwrap();
+    assert_eq!(s.parents.len(), 2, "Alice's seed and her emergency key");
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(
+        hot_tail(&bytes),
+        tail_of(&[
+            "hot E 24",
+            "hot-holder creator-emergency",
+            "hot-floor none",
+            "hot-taken B,C,D",
+            "hot-plate yes"
+        ])
+    );
+    plan::parse(&bytes).expect("ST-PLAN-20: `hot-holder` is the parent's person");
+    // B2: with a hand-back answering it, the request's `creator` role value lists E, ends `,hot`.
+    let mut ex = example_at(EXPORT_T);
+    let (a, vault) = (ex.a, ex.vault);
+    add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_parent(emergency));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('E', 24, 0, "D")));
+    let s = mint_once(&mut ex);
+    let role = s
+        .role
+        .iter()
+        .find(|r| r.starts_with("creator=creator:"))
+        .unwrap();
+    assert!(role.contains('E') && role.ends_with(",hot"), "{role}");
+    assert_eq!(s.hot_child.as_deref(), Some("E:24"));
+}
+
+#[test]
+fn w2p_hot_words() {
+    let mut ex = example();
+    assert!(ex.m.set_phone_wallet(true));
+    let words = |m: &CreateModel| {
+        m.phone_section()
+            .unwrap()
+            .words
+            .iter()
+            .map(|w| (w.id, w.chosen))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        words(&ex.m),
+        [(24, true), (12, false)],
+        "24 is the default; 12 is offered"
+    );
+    assert!(!ex.m.set_phone_words(24), "no change");
+    assert!(!ex.m.set_phone_words(18), "only 12 or 24");
+    assert!(ex.m.set_phone_words(12));
+    assert_eq!(words(&ex.m), [(24, false), (12, true)]);
+    ex.m.set_now(EXPORT_T);
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert_eq!(hot_tail(&bytes)[0], "hot B 12");
+    assert!(ex.m.set_phone_wallet(false));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(
+        !plan_text(&bytes).contains("hot "),
+        "12 is in no I1 once the answer is No"
+    );
+}
+
+#[test]
+fn w2p_hot_default_no() {
+    let mut ex = example_at(EXPORT_T);
+    let s = ex.m.phone_section().expect("the section is shown");
+    assert!(!s.on, "the answer is No by default");
+    assert_eq!((PHONE_NO, PHONE_YES), ("No", "Yes"));
+    let (_dir, bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(!plan_text(&bytes).lines().any(|l| l.starts_with("hot")));
+    assert_eq!(ex.m.phone_parent(), None);
+}
+
+#[test]
+fn w2p_hot_draft_keys() {
+    let mut ex = example_at(EXPORT_T);
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_words(12));
+    assert!(ex.m.set_phone_plate(false));
+    let v = draft_json(&ex.m);
+    let hot = v["sitting"]["hot"].as_object().unwrap();
+    let mut keys: Vec<&str> = hot.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "account", "closing", "declined", "holder", "on", "parent", "plate", "use", "words"
+        ]
+    );
+    assert_eq!(hot["on"], json!(true));
+    assert_eq!(hot["holder"], json!(ex.a.0));
+    assert_eq!(hot["parent"], v["sitting"]["make"][0]["seed"]);
+    assert_eq!(hot["words"], json!(12));
+    assert_eq!(hot["plate"], json!(false));
+    // Reload: the answers come back; a draft with no `hot` loads with the defaults.
+    let mut m2 = CreateModel::new();
+    m2.set_now(EXPORT_T);
+    assert!(m2.from_draft(&ex.m.to_draft()));
+    assert_eq!(m2.phone_parent(), Some(alice));
+    assert_eq!(m2.to_draft(), ex.m.to_draft(), "written back unchanged");
+    let mut w = v;
+    w["sitting"].as_object_mut().unwrap().remove("hot");
+    let mut m3 = CreateModel::new();
+    assert!(m3.from_draft(w.to_string().as_bytes()));
+    let s = m3.phone_section().unwrap();
+    assert!(!s.on && s.plate);
+    assert_eq!(draft_json(&m3)["sitting"]["hot"]["words"], json!(24));
+}
+
+// ---- phase B, step B2: the hot request fields and the missing phone wallet (§W2-12) ------
+
+const H_03: &str = "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card.";
+const H_05: &str =
+    "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
+const H_07: &str = "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.";
+
+/// The four `hot-key` values of seed B's child 24/5 (the hot-wallet test vectors).
+const HOT_KEYS: [&str; 4] = [
+    "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
+    "[7fc514ac/84h/1h/0h]tpubDCvoHhSAPYRVn5ozh4NB9Ak1PHa2XnRuBSYAkPykEskARouivBtAbT5SC5UTsUKhhom3C6sJPxAxiJtBgwo3RuHCk5tUZowWVWdQTvVbTjY",
+    "[7fc514ac/49h/1h/0h]tpubDD1gJWZgci2NPHGNCZdpz8uJJos2K2hSyuLNkkbxm25zGTeKJvCCipPVHMyQXVA81Mknmsgm8XnywXY7iUxZMjfEHJyLpPU3hYCLVqCP863",
+    "[7fc514ac/44h/1h/0h]tpubDC6xBU757D6K21qHLnYvDSCszvFcjTXfiBQCVTCuid8WJbss6YoBMhoHUBEB9vMy64eBeP812tTX6rqqAmgusmEbGw6pQHskLUsQbMvWoZk",
+];
+
+fn hot_block(letter: char, words: u8, index: u32, child: &str) -> handback::Hot {
+    handback::Hot {
+        letter,
+        words,
+        index,
+        word1: child.to_owned(),
+        parent_passphrase: false,
+        seat: None,
+        keys: HOT_KEYS.map(str::to_owned).to_vec(),
+        verified: Some(true),
+    }
+}
+
+/// `hb` with a `hot` block (or none).
+fn with_hot(hb: &str, hot: Option<handback::Hot>) -> String {
+    let mut h = handback::parse(hb.as_bytes()).unwrap();
+    h.hot = hot;
+    String::from_utf8(handback::write(&h)).unwrap()
+}
+
+/// Export a model whose phone wallet is Yes (Alice, her seed), write `hb_of(plan bytes)` as its
+/// hand-back and read it.
+fn hot_read(
+    ex: &mut Ex,
+    brought: &[(&str, char)],
+    hot: Option<handback::Hot>,
+) -> (TempDir, Vec<u8>) {
+    let (dir, bytes, hb) = exported(ex);
+    std::fs::write(&hb, with_hot(&handback_for(&bytes, brought, false), hot)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    (dir, bytes)
+}
+
+/// Mint the model once with the fake api; what the request held.
+fn mint_once(ex: &mut Ex) -> Seen {
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = ReqApi::default();
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    let seen = api.seen();
+    assert_eq!(seen.len(), 1, "one create call");
+    seen[0].clone()
+}
+
+#[test]
+fn w2_hot_request() {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    // L13: the plan says 24; the hand-back's `hot` line says 12 (ST-HOT-02 may change it).
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "L")));
+    let fp_b = handback::parse(ex.m.handback_bytes().unwrap())
+        .unwrap()
+        .keys[0]
+        .fingerprint
+        .clone();
+    let s = mint_once(&mut ex);
+    assert_eq!(s.hot_child.as_deref(), Some("B:12"));
+    assert_eq!(s.hot_record, ["B/12/3=L"]);
+    assert_eq!(s.hot_key, HOT_KEYS);
+    assert_eq!(s.hot_parent_passphrase.as_deref(), Some("no"));
+    assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_b.as_str()));
+    assert_eq!(s.first_hot_child, ["B"]);
+    assert!(
+        s.role.iter().any(|r| r == "creator=creator:B,hot"),
+        "Alice's role value ends `,hot`: {:?}",
+        s.role
+    );
+    assert!(
+        s.role
+            .iter()
+            .all(|r| !r.starts_with("cosigner1") || !r.ends_with(",hot"))
+    );
+}
+
+#[test]
+fn w2_hot_parent_passphrase_yes() {
+    // I2's `hot-parent-passphrase yes` reaches `create` as `yes`, not a fixed `no`.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let mut h = hot_block('B', 12, 3, "L");
+    h.parent_passphrase = true;
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(h));
+    let s = mint_once(&mut ex);
+    assert_eq!(s.hot_parent_passphrase.as_deref(), Some("yes"));
+}
+
+#[test]
+fn w2_hot_brought_request() {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let brought = [("cosigner1", 'K')];
+    let (_dir, _bytes) = hot_read(&mut ex, &brought, Some(hot_block('K', 24, 0, "E")));
+    let s = mint_once(&mut ex);
+    assert_eq!(s.hot_child.as_deref(), Some("K:24"));
+    assert_eq!(s.hot_record, ["K/24/0=E"]);
+    let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
+    let fp_k = hb
+        .keys
+        .iter()
+        .find(|k| k.letter == 'K')
+        .unwrap()
+        .fingerprint
+        .clone();
+    assert_ne!(hb.keys[0].fingerprint, fp_k, "K is not the first key");
+    assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_k.as_str()));
+    assert_eq!(s.first_hot_child, ["K"]);
+    assert!(
+        s.role.iter().any(|r| r == "cosigner1=cosigner:K,hot"),
+        "Bob's role value lists K and ends `,hot`: {:?}",
+        s.role
+    );
+    // The same plan, a hand-back with no `hot` block: W2-H-07, and Mint sends no `first_hot_child`.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let (_dir, _bytes) = hot_read(&mut ex, &brought, None);
+    let n = ex.m.phone_notice().expect("the notice shows");
+    assert_eq!(n.text, H_07.replace("<L>", "K"));
+    let s = mint_once(&mut ex);
+    assert!(s.first_hot_child.is_empty() && s.hot_child.is_none());
+}
+
+#[test]
+fn w2_hot_missing() {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    let n = ex.m.phone_notice().expect("W2-H-03 shows");
+    assert_eq!(n.text, H_03.replace("<L>", "B"));
+    assert_eq!(n.action, Some("Make the card without a phone wallet"));
+    assert!(
+        ex.m.handback_notice().iter().all(|t| t != W2_HB_06),
+        "the plan is still current"
+    );
+    assert!(ex.m.decline_phone_wallet());
+    let n = ex.m.phone_notice().expect("W2-H-05 shows");
+    assert_eq!((n.text.as_str(), n.action), (H_05, None));
+    let s = mint_once(&mut ex);
+    assert!(s.hot_child.is_none() && s.hot_record.is_empty() && s.hot_key.is_empty());
+    assert!(s.hot_parent_fp.is_none() && s.first_hot_child.is_empty());
+    assert_eq!(s.keys, fixture_records(), "the cold keys are complete");
+    assert_eq!(draft_json(&ex.m)["sitting"]["hot"]["declined"], json!(true));
+    // A phone wallet answered No shows no notice.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    assert_eq!(ex.m.phone_notice(), None);
+    assert!(!ex.m.decline_phone_wallet());
+}
+
+// ---- phase B, step B3: the closing check, I8 and I9 (§W2-12, W1T §T10.1, §T19.3) ----------
+
+#[cfg(unix)]
+use refugium_view::create::phone::CLOSING_WRITE_AGAIN;
+use refugium_view::create::phone::{CLOSING_READ, ClosingRead};
+
+const C_01: &str = "Wallet check before any deposit: not yet done.";
+const C_02: &str = "Refugium wallet file written: <path>. Go back to mr-sitting to verify it.";
+const C_03: &str = "The closing result <path> could not be read (<os error>).";
+const C_04: &str = "The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.";
+const C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
+const C_06: &str =
+    "Wallet check failed: make no deposit to this wallet. The sitting's screen says why.";
+#[cfg(unix)]
+const C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
+const C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
+
+/// K16's closing line for a card whose phone wallet is `B/12/3` (mr's `parentage_step`).
+fn k16_line(extra_span: bool, twice: bool) -> Vec<String> {
+    let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
+    let cmd = format!(
+        "`mr verify MR1_CARD --network signet --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
+    );
+    let mut v = vec!["card:".to_owned()];
+    if extra_span {
+        v.push("other: `mr verify MR1_CARD --network signet --keys \"KEY_1\" \"KEY_2\"` (no parentage)".to_owned());
+    }
+    v.push(format!("before the first deposit, check hot child 12-word 3's parentage: {cmd} (MR1_CARD this card)"));
+    if twice {
+        v.push(format!("again: {cmd}"));
+    }
+    v
+}
+
+/// A fake api that gives a card and prints `lines`.
+struct CardApi {
+    lines: Vec<String>,
+}
+
+impl CreateApi for CardApi {
+    fn create(
+        &self,
+        _req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut report = Report::default();
+        for l in &self.lines {
+            report.line(l.clone());
+        }
+        Outcome {
+            report,
+            result: Ok((
+                0,
+                Some(MintedCard {
+                    strings: vec!["mr1cardone".to_owned(), "mr1cardtwo".to_owned()],
+                    set_id: "881b843e8775d317".into(),
+                    digest: "0000000000000003".into(),
+                }),
+            )),
+        }
+    }
+}
+
+fn mint_card(ex: &mut Ex, lines: Vec<String>) {
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = CardApi { lines };
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    assert!(ex.m.minted().is_some(), "a card is minted");
+}
+
+/// The model after a hot hand-back is read (phone wallet Yes, Alice, her seed).
+fn hot_example() -> (Ex, TempDir) {
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "D")));
+    (ex, dir)
+}
+
+fn closing_in_path(ex: &Ex) -> PathBuf {
+    ex.m.sit_command().unwrap().closing.unwrap().0
+}
+
+fn closing_out_path(ex: &Ex) -> PathBuf {
+    ex.m.sit_command().unwrap().closing.unwrap().1
+}
+
+fn lines_of(ex: &Ex) -> Vec<String> {
+    ex.m.closing_view().expect("the closing check shows").lines
+}
+
+/// The I8 the hot example's Mint must write (W1T §T10.1).
+fn expected_i8(ex: &Ex) -> closing::ClosingIn {
+    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
+    let hb_bytes = ex.m.handback_bytes().unwrap().to_vec();
+    let hb = handback::parse(&hb_bytes).unwrap();
+    let r = &hb.keys[0].records[0];
+    let mut args: Vec<String> = [
+        "mr1cardone",
+        "mr1cardtwo",
+        "--network",
+        "signet",
+        "--seeds",
+        "SEEDS_YOU_HOLD",
+        "--keys",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    args.push(format!(
+        "@{}=[{}/{}]{}",
+        r.seat, r.fingerprint, r.path, r.xpub
+    ));
+    args.extend(["--hot-record", "B/12/3", "--hot-key"].map(str::to_owned));
+    args.extend(HOT_KEYS.map(str::to_owned));
+    args.extend(
+        [
+            "--hot-parent-passphrase",
+            "no",
+            "--hot-parent-fp",
+            "9a6a2580",
+            "--first-hot-child",
+            "B",
+        ]
+        .map(str::to_owned),
+    );
+    closing::ClosingIn {
+        network: "signet".to_owned(),
+        plan_id: plan::parse(&plan_bytes).unwrap().plan_id,
+        plan_sha256: sha_hex(&plan_bytes),
+        handback_sha256: sha_hex(&hb_bytes),
+        cards: vec!["mr1cardone".to_owned(), "mr1cardtwo".to_owned()],
+        records: Vec::new(),
+        args,
+    }
+}
+
+fn write_i9(ex: &Ex, pass: bool, plan_id: Option<&str>) {
+    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
+    let c = closing::ClosingOut {
+        network: "signet".to_owned(),
+        plan_id: plan_id.map_or_else(|| plan::parse(&plan_bytes).unwrap().plan_id, str::to_owned),
+        plan_sha256: sha_hex(&plan_bytes),
+        // The I8 this card's Mint wrote (s1 I-1).
+        closing_in_sha256: sha_hex(&std::fs::read(closing_in_path(ex)).unwrap()),
+        pass,
+    };
+    std::fs::write(closing_out_path(ex), closing::write_i9(&c)).unwrap();
+}
+
+#[test]
+fn w2_closing_files() {
+    let (mut ex, _dir) = hot_example();
+    assert_eq!(ex.m.closing_view(), None, "no card, no closing text");
+    // Two spans begin `mr verify MR1_CARD`, only one holds ` --hot-record `: it is used.
+    mint_card(&mut ex, k16_line(true, false));
+    let path = closing_in_path(&ex);
+    let shown = path.display().to_string();
+    let v = ex.m.closing_view().expect("the closing check shows");
+    assert_eq!(v.lines, [C_01.to_owned(), C_02.replace("<path>", &shown)]);
+    assert_eq!(v.actions, [CLOSING_READ]);
+    let bytes = std::fs::read(&path).expect("I8 is written");
+    let want = expected_i8(&ex);
+    assert_eq!(closing::parse_i8(&bytes).unwrap(), want);
+    assert_eq!(bytes, closing::write_i8(&want), "the bytes are the codec's");
+    assert!(
+        !want.args.iter().any(|a| a.starts_with("KEY_")),
+        "no KEY_ word"
+    );
+    assert!(!want.args.iter().any(|a| a == "--set-id"), "no --set-id");
+    let fixture =
+        workspace_root().join("crates/refugium-view/tests/fixtures/w2/closing-in-example.txt");
+    assert_eq!(
+        std::fs::read(fixture).unwrap(),
+        bytes,
+        "the committed fixture"
+    );
+    // I9: another plan-id; unreadable; pass; fail.
+    write_i9(&ex, true, Some("00000000"));
+    let read = ex.m.read_closing_result();
+    assert_eq!(
+        read,
+        ClosingRead::Refused(
+            C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
+                .replace("<plan-id, plan-sha256 or network>", "plan-id")
+        )
+    );
+    // Another plan-sha256, then another network, each with the right plan-id: W2-C-04 names it,
+    // no result is kept.
+    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
+    let plan_id = plan::parse(&plan_bytes).unwrap().plan_id;
+    for (what, network, sha) in [
+        ("plan-sha256", "signet", sha_hex(b"another plan")),
+        ("network", "main", sha_hex(&plan_bytes)),
+    ] {
+        let c = closing::ClosingOut {
+            network: network.to_owned(),
+            plan_id: plan_id.clone(),
+            plan_sha256: sha,
+            closing_in_sha256: sha_hex(&std::fs::read(closing_in_path(&ex)).unwrap()),
+            pass: true,
+        };
+        std::fs::write(closing_out_path(&ex), closing::write_i9(&c)).unwrap();
+        assert_eq!(
+            ex.m.read_closing_result(),
+            ClosingRead::Refused(
+                C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
+                    .replace("<plan-id, plan-sha256 or network>", what)
+            )
+        );
+        assert_eq!(
+            draft_json(&ex.m)["sitting"]["hot"]["closing"],
+            Value::Null,
+            "{what}: no result is kept"
+        );
+    }
+    std::fs::remove_file(closing_out_path(&ex)).unwrap();
+    let ClosingRead::Refused(t) = ex.m.read_closing_result() else {
+        panic!("a missing file is refused")
+    };
+    assert_eq!(
+        t,
+        C_03.replace("<path>", &closing_out_path(&ex).display().to_string())
+            .replace(
+                "<os error>",
+                &std::io::Error::from_raw_os_error(2).to_string()
+            )
+    );
+    assert_eq!(lines_of(&ex)[0], C_01, "W2-C-01 stays while none is read");
+    write_i9(&ex, false, None);
+    std::fs::remove_file(closing_out_path(&ex)).unwrap();
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert_eq!(lines_of(&ex), [C_05]);
+    assert_eq!(
+        draft_json(&ex.m)["sitting"]["hot"]["closing"],
+        json!("pass")
+    );
+    std::fs::remove_file(closing_out_path(&ex)).unwrap();
+    write_i9(&ex, false, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
+    assert_eq!(lines_of(&ex), [C_06]);
+    assert_eq!(
+        draft_json(&ex.m)["sitting"]["hot"]["closing"],
+        json!("fail")
+    );
+    // A reload keeps the result.
+    let mut m2 = CreateModel::new();
+    m2.set_now(EXPORT_T);
+    assert!(m2.from_draft(&ex.m.to_draft()));
+    assert_eq!(draft_json(&m2)["sitting"]["hot"]["closing"], json!("fail"));
+}
+
+#[test]
+fn w2_closing_no_span() {
+    // None, then two, spans that begin `mr verify MR1_CARD` and hold ` --hot-record `: W2-C-08.
+    for lines in [vec!["card:".to_owned()], k16_line(false, true)] {
+        let (mut ex, _dir) = hot_example();
+        mint_card(&mut ex, lines);
+        assert_eq!(lines_of(&ex), [C_01, C_08]);
+        assert!(!closing_in_path(&ex).exists(), "no I8 is written");
+        assert!(ex.m.closing_view().unwrap().actions.is_empty(), "no action");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn w2_closing_write_fails() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mut ex, dir) = hot_example();
+    let folder = dir.path().to_path_buf();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+    mint_card(&mut ex, k16_line(false, false));
+    let l = lines_of(&ex);
+    assert_eq!(l[0], C_01);
+    let shown = closing_in_path(&ex).display().to_string();
+    assert!(
+        l[1].starts_with("Refugium Wallet could not write the closing file "),
+        "{l:?}"
+    );
+    assert!(
+        l[1].contains(&shown) && l[1].contains("(Permission denied (os error 13))"),
+        "{l:?}"
+    );
+    assert_eq!(
+        l[1],
+        C_07.replace("<path>", &shown)
+            .replace("<os error>", "Permission denied (os error 13)")
+    );
+    assert_eq!(ex.m.closing_view().unwrap().actions, [CLOSING_WRITE_AGAIN]);
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(ex.m.write_closing_again());
+    assert_eq!(
+        lines_of(&ex),
+        [C_01.to_owned(), C_02.replace("<path>", &shown)]
+    );
+    assert_eq!(
+        closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap(),
+        expected_i8(&ex)
+    );
+}
+
+#[test]
+fn w2_closing_every_plan() {
+    // W1T §T19.3 items 2 and 3: a plan without a `hot` block gets its I8 with no `arg` line.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    let bytes = std::fs::read(closing_in_path(&ex)).expect("I8 is written");
+    let i8 = closing::parse_i8(&bytes).unwrap();
+    assert!(i8.args.is_empty());
+    assert_eq!(i8.cards, ["mr1cardone", "mr1cardtwo"]);
+    assert_eq!(i8.handback_sha256, sha_hex(HANDBACK_FIXTURE.as_bytes()));
+    assert!(
+        i8.records.is_empty(),
+        "every seat is filled by a key of the hand-back"
+    );
+    assert_eq!(lines_of(&ex)[0], C_01);
+}
+
+#[test]
+fn w2_cross_repo_w1t() {
+    // mr's W1T grammar at the pin, read by mr-gui's side: the hot line's fourth field is the
+    // child's letter, `practice yes` is accepted, I8 carries `handback-sha256` and `card`.
+    let (mut ex, _dir) = hot_example();
+    let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
+    assert_eq!(hb.hot.as_ref().unwrap().word1, "D", "a letter, not a word");
+    mint_card(&mut ex, k16_line(false, false));
+    let i8 = closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap();
+    assert_eq!(i8.handback_sha256, sha_hex(ex.m.handback_bytes().unwrap()));
+    assert_eq!(i8.cards.len(), 2);
+    // A practice hand-back is read, not refused (the host test's M-1).
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, bytes, path) = exported(&mut ex);
+    let mut h = handback::parse(handback_for(&bytes, &[], false).as_bytes()).unwrap();
+    h.practice = true;
+    std::fs::write(&path, handback::write(&h)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+}
+
+// ---- phase B, step B4: spend or watch (§W2-13) --------------------------------------------
+
+const W_01: &str = "The phone wallet's words were shown in the sitting. Where do they go?";
+const W_02: &str =
+    "Spending from this computer comes with Refugium Wallet's hot wallet, in a later version.";
+const W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
+const W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
+const ADDRESSES: [(&str, &str); 4] = [
+    ("86", "tb1pfirstaddress86"),
+    ("84", "tb1qfirstaddress84"),
+    ("49", "2NfirstAddress49"),
+    ("44", "mfirstAddress44"),
+];
+
+/// K16's line with the cheap wallet's lines before it (mr's `cheap_wallet`).
+fn k16_with_addresses() -> Vec<String> {
+    let addrs: Vec<String> = ADDRESSES
+        .iter()
+        .map(|(n, a)| format!("{a} (BIP {n})"))
+        .collect();
+    let mut v = vec![
+        "cheap hot wallet hot child B/12/3: tr(...)".to_owned(),
+        format!("  first receive address of account 0: {}", addrs.join(", ")),
+        "  the hot child's master fingerprint: 7fc514ac".to_owned(),
+    ];
+    v.extend(k16_line(false, false));
+    v
+}
+
+#[test]
+fn w2_spend_or_watch() {
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    assert_eq!(ex.m.spend_or_watch(), None, "only after W2-C-05");
+    assert!(!ex.m.exchange_complete());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    let s = ex.m.spend_or_watch().expect("W2-W-01 shows");
+    assert_eq!(s.body, W_01);
+    assert_eq!(s.spend_label, "Spend from this computer");
+    assert!(!s.spend_enabled, "spend is disabled");
+    assert_eq!(s.spend_reason, W_02);
+    assert_eq!(s.watch_label, "Watch only; my phone spends");
+    assert!(
+        !s.watch && s.accounts.is_empty(),
+        "no account before Watch only"
+    );
+    assert!(!ex.m.exchange_complete(), "an account is kept first");
+    assert!(ex.m.choose_watch(true));
+    let s = ex.m.spend_or_watch().unwrap();
+    assert_eq!(s.account_question, Some(W_03));
+    let labels: Vec<String> = s.accounts.iter().map(|a| a.label.clone()).collect();
+    assert_eq!(
+        labels,
+        ADDRESSES.map(|(n, a)| format!("BIP {n}: {a}")).to_vec()
+    );
+    assert_eq!(s.none_label, "None of these");
+    assert!(ex.m.choose_account(Some(84)));
+    let s = ex.m.spend_or_watch().unwrap();
+    assert_eq!(
+        s.account_line.as_deref(),
+        Some("Watching the phone wallet: its first address matches BIP 84.")
+    );
+    let v = draft_json(&ex.m);
+    assert_eq!(
+        (&v["sitting"]["hot"]["use"], &v["sitting"]["hot"]["account"]),
+        (&json!("watch"), &json!(84))
+    );
+    assert!(ex.m.exchange_complete());
+    // None of these: W2-W-05, the question stays, no account kept.
+    assert!(ex.m.choose_account(None));
+    let s = ex.m.spend_or_watch().unwrap();
+    assert_eq!(s.none_warning.as_deref(), Some(W_05));
+    assert_eq!(s.account_line, None);
+    assert_eq!(draft_json(&ex.m)["sitting"]["hot"]["account"], Value::Null);
+    assert!(!ex.m.exchange_complete());
+}
+
+#[test]
+fn w2_closing_record_seat() {
+    // §W2-12: a seat no key of the hand-back fills (Bob's seed is a record typed in mr-gui)
+    // gets one `record @<j>=<record>` line, in I8.
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    assert!(ex.m.set_seed_letter(bob, 'K'));
+    let bob_record = format!(
+        "@1={}",
+        HANDBACK_FIXTURE
+            .lines()
+            .find_map(|l| l.strip_prefix("record @1="))
+            .unwrap()
+    );
+    assert!(!ex.m.edit_key(1, &bob_record));
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "D")));
+    mint_card(&mut ex, k16_line(false, false));
+    let i8 = closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap();
+    assert_eq!(i8.records, [bob_record]);
+}
+
+#[test]
+fn w2_closing_reset_on_remint() {
+    // A second card is not the checked one: W2-C-05, the watch choice and the account go.
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.exchange_complete());
+    mint_card(&mut ex, k16_with_addresses());
+    assert_eq!(lines_of(&ex)[0], C_01, "W2-C-01 again");
+    assert_eq!(ex.m.spend_or_watch(), None);
+    assert!(!ex.m.exchange_complete());
+    let v = draft_json(&ex.m);
+    assert_eq!(
+        (
+            &v["sitting"]["hot"]["closing"],
+            &v["sitting"]["hot"]["use"],
+            &v["sitting"]["hot"]["account"]
+        ),
+        (&Value::Null, &Value::Null, &Value::Null)
+    );
+}
+
+#[test]
+fn w2p_exchange_complete() {
+    // Text (5) of D1's ruling: the exchange is complete at W2-C-05 with an account kept;
+    // "Make the card without a phone wallet" completes it at Minted; W2-C-06, no result,
+    // W2-W-05 and a plan whose hand-back made no phone wallet leave it incomplete.
+    let (mut ex, _dir) = hot_example();
+    assert!(!ex.m.exchange_complete(), "no card");
+    mint_card(&mut ex, k16_with_addresses());
+    assert!(!ex.m.exchange_complete(), "no result read");
+    write_i9(&ex, false, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
+    assert!(!ex.m.exchange_complete(), "W2-C-06");
+    assert_eq!(
+        ex.m.spend_or_watch(),
+        None,
+        "no spend or watch after W2-C-06"
+    );
+    assert!(
+        !ex.m.choose_watch(true),
+        "Watch only cannot be chosen after W2-C-06"
+    );
+    // A hand-back with no `hot` block: incomplete until the action is taken.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(!ex.m.exchange_complete());
+    assert!(ex.m.decline_phone_wallet());
+    assert!(ex.m.exchange_complete());
+    // No phone wallet planned: complete at Minted.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    assert!(!ex.m.exchange_complete());
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(ex.m.exchange_complete());
+}
+
+// ---- architect rw144 I-1 / I-2 (Claude Opus 5.5, claude-opus-5-5) ----
+
+const C_09: &str = "The closing result <path> is not for this wallet card: the sitting checked a closing file other than the one Refugium Wallet wrote for this card.";
+
+/// A fake api that gives a card other than `CardApi`'s and prints `lines`.
+struct OtherCardApi {
+    lines: Vec<String>,
+}
+
+impl CreateApi for OtherCardApi {
+    fn create(
+        &self,
+        _req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut report = Report::default();
+        for l in &self.lines {
+            report.line(l.clone());
+        }
+        Outcome {
+            report,
+            result: Ok((
+                0,
+                Some(MintedCard {
+                    strings: vec!["mr1cardthree".to_owned(), "mr1cardfour".to_owned()],
+                    set_id: "881b843e8775d318".into(),
+                    digest: "0000000000000004".into(),
+                }),
+            )),
+        }
+    }
+}
+
+fn mint_other_card(ex: &mut Ex, lines: Vec<String>) {
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    let api = OtherCardApi { lines };
+    let mut core = sc.clone();
+    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
+    assert!(ex.m.minted().is_some(), "a card is minted");
+}
+
+/// An I9 `result pass` naming the I8 bytes `checked` (W1T §T10.5).
+fn write_i9_checked(ex: &Ex, checked: &[u8]) {
+    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
+    let text = format!(
+        "refugium-closing-out 1\nnetwork signet\nplan-id {}\nplan-sha256 {}\nclosing-in-sha256 {}\nresult pass\n",
+        plan::parse(&plan_bytes).unwrap().plan_id,
+        sha_hex(&plan_bytes),
+        sha_hex(checked)
+    );
+    std::fs::write(closing_out_path(ex), text).unwrap();
+}
+
+/// §W2-12 (s1 I-1): a closing result is this card's iff it names this card's I8.
+#[test]
+fn w2_closing_result_of_another_card() {
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_line(false, false));
+    let first = std::fs::read(closing_in_path(&ex)).unwrap();
+    write_i9_checked(&ex, &first);
+    assert_eq!(
+        ex.m.read_closing_result(),
+        ClosingRead::Pass,
+        "this card's check"
+    );
+    // Another card: a new I8; the I9 on disk is the first card's.
+    mint_other_card(&mut ex, k16_line(false, false));
+    assert_ne!(std::fs::read(closing_in_path(&ex)).unwrap(), first);
+    let c09 = C_09.replace("<path>", &closing_out_path(&ex).display().to_string());
+    assert_eq!(
+        ex.m.read_closing_result(),
+        ClosingRead::Refused(c09.clone())
+    );
+    let lines = lines_of(&ex);
+    assert_eq!(lines[0], C_01, "W2-C-01 stays");
+    assert_eq!(lines.last(), Some(&c09));
+    assert!(ex.m.spend_or_watch().is_none(), "no spend or watch");
+    assert!(!ex.m.exchange_complete());
+    // The first card made again: the same I8 bytes, so the sitting's check is this card's.
+    mint_card(&mut ex, k16_line(false, false));
+    assert_eq!(std::fs::read(closing_in_path(&ex)).unwrap(), first);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass, "the same I8");
+}
+
+/// §W2-7 item 4 (s1 I-2): I2's `hot <L>` is the plan's phone wallet parent.
+#[test]
+fn w2_handback_hot_parent_differs() {
+    let differs = |ex: &mut Ex, hbp: &PathBuf| {
+        let shown = hbp.display().to_string();
+        assert_eq!(
+            ex.m.read_handback(None),
+            ReadOutcome::Refused(
+                W2_HB_04
+                    .replace("<path>", &shown)
+                    .replace("<what differs>", "the phone wallet's parent differs")
+            )
+        );
+        assert_nothing_kept(&ex.m);
+    };
+    // `hot B 12`: a hand-back `hot C` (Bob's seed) or `hot D` (Carol the Heir's).
+    for l in ['C', 'D'] {
+        let mut ex = example_at(EXPORT_T);
+        assert!(ex.m.set_phone_wallet(true));
+        let (_dir, bytes, hbp) = exported(&mut ex);
+        let hb = with_hot(
+            &handback_for(&bytes, &[], false),
+            Some(hot_block(l, 12, 3, "E")),
+        );
+        std::fs::write(&hbp, hb).unwrap();
+        differs(&mut ex, &hbp);
+    }
+    // `hot ?` with `hot-parent` Bob (cosigner1, brought as K): a hand-back `hot B` (Alice's).
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let (_dir, bytes, hbp) = exported(&mut ex);
+    let hb = with_hot(
+        &handback_for(&bytes, &[("cosigner1", 'K')], false),
+        Some(hot_block('B', 24, 0, "E")),
+    );
+    std::fs::write(&hbp, hb).unwrap();
+    differs(&mut ex, &hbp);
+    // `hot ?` with two brought seeds: a hand-back `hot L` (Carol the Heir's brought key) is not Bob's.
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(bob, Make::Existing));
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_holder(ex.b));
+    let (_dir, bytes, hbp) = exported(&mut ex);
+    let hb = with_hot(
+        &handback_for(&bytes, &[("cosigner1", 'K'), ("heir1", 'L')], false),
+        Some(hot_block('L', 24, 0, "E")),
+    );
+    std::fs::write(&hbp, hb).unwrap();
+    differs(&mut ex, &hbp);
+    // Its length may differ (ST-HOT-02): `hot B 24` for the plan's `hot B 12` is read.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 3, "E")));
+}
+
+// ---- First-word checks for sitting seeds (architect first-word-checks, walk 11-20 H-7) ----
+
+/// A seed made in the sitting (drawn, grown or brought) has no first-word check: the
+/// sitting set or read its letter from its own words. A seed made elsewhere keeps one.
+#[test]
+fn w2_first_word_checks_record_seeds_only() {
+    let mut ex = example_at(EXPORT_T);
+    assert_eq!(
+        ex.m.first_word_checks(),
+        vec![],
+        "every seed is a sitting seed"
+    );
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let l = ex.m.seed_letter(bob).expect("Bob has a letter");
+    let labels: Vec<(char, String)> =
+        ex.m.first_word_checks()
+            .into_iter()
+            .map(|c| (c.letter, c.label))
+            .collect();
+    assert_eq!(labels.len(), 1, "only the record seed: {labels:?}");
+    assert_eq!(labels[0].0, l);
+    assert!(
+        labels[0]
+            .1
+            .starts_with(&format!("Seed {l} (Bob): its first word is between ")),
+        "{labels:?}"
+    );
+    let mut ex = example_at(EXPORT_T);
+    refugium_view_records(&mut ex);
+    assert_eq!(
+        ex.m.first_word_checks().len(),
+        3,
+        "records everywhere: a check per letter"
+    );
+}
+
+/// With the hand-back read, Mint waits for no first-word tick.
+#[test]
+fn w2_mint_needs_no_first_word_tick_for_sitting_seeds() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    ex.m.set_sibling_tick(true);
+    let (node, _sc) = synced_pair();
+    let g = ex.m.mint_gate(&node);
+    assert!(g.enabled, "Mint is enabled with no tick: {:?}", g.reason);
 }

@@ -1286,3 +1286,305 @@ fn scp_create_finish_bmo_keys_survive_export() {
     let rb = r.app.global::<RestoreBridge>();
     assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
 }
+
+// ---- The phone wallet's controls, the closing check and spend or watch (phase B) ----------
+// Rows `w2_wire_phone_*`: the controls a holder presses exist on the screen (found by their
+// accessible labels and pressed through them) and drive the model.
+
+const HOT_KEYS: [&str; 4] = [
+    "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
+    "[7fc514ac/84h/1h/0h]tpubDCvoHhSAPYRVn5ozh4NB9Ak1PHa2XnRuBSYAkPykEskARouivBtAbT5SC5UTsUKhhom3C6sJPxAxiJtBgwo3RuHCk5tUZowWVWdQTvVbTjY",
+    "[7fc514ac/49h/1h/0h]tpubDD1gJWZgci2NPHGNCZdpz8uJJos2K2hSyuLNkkbxm25zGTeKJvCCipPVHMyQXVA81Mknmsgm8XnywXY7iUxZMjfEHJyLpPU3hYCLVqCP863",
+    "[7fc514ac/44h/1h/0h]tpubDC6xBU757D6K21qHLnYvDSCszvFcjTXfiBQCVTCuid8WJbss6YoBMhoHUBEB9vMy64eBeP812tTX6rqqAmgusmEbGw6pQHskLUsQbMvWoZk",
+];
+const ADDRESSES: [(&str, &str); 4] = [
+    ("86", "tb1pfirstaddress86"),
+    ("84", "tb1qfirstaddress84"),
+    ("49", "2NfirstAddress49"),
+    ("44", "mfirstAddress44"),
+];
+const W2_C_01: &str = "Wallet check before any deposit: not yet done.";
+const W2_C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
+const W2_C_07_HEAD: &str = "Refugium Wallet could not write the closing file ";
+const W2_W_01: &str = "The phone wallet's words were shown in the sitting. Where do they go?";
+const W2_W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
+const W2_W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
+
+/// A fake api that gives a card and prints `lines`.
+struct CardApi {
+    lines: Vec<String>,
+}
+
+impl CreateApi for CardApi {
+    fn create(
+        &self,
+        _req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let mut report = Report::default();
+        for l in &self.lines {
+            report.line(l.clone());
+        }
+        Outcome {
+            report,
+            result: Ok((
+                0,
+                Some(MintedCard {
+                    strings: vec!["mr1cardone".to_owned(), "mr1cardtwo".to_owned()],
+                    set_id: "881b843e8775d317".into(),
+                    digest: "0000000000000003".into(),
+                }),
+            )),
+        }
+    }
+}
+
+/// What `create` prints for a phone wallet: the cheap wallet's addresses, then K16's line.
+fn hot_lines() -> Vec<String> {
+    let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
+    let addrs: Vec<String> = ADDRESSES
+        .iter()
+        .map(|(n, a)| format!("{a} (BIP {n})"))
+        .collect();
+    vec![
+        "cheap hot wallet hot child B/12/3: tr(...)".to_owned(),
+        format!("  first receive address of account 0: {}", addrs.join(", ")),
+        format!(
+            "before the first deposit, check hot child 12-word 3's parentage: `mr verify MR1_CARD --network signet --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B` (MR1_CARD this card)"
+        ),
+    ]
+}
+
+/// Alice's phone wallet answered Yes through the model, the plan exported to a folder; the
+/// hand-back written (with a `hot` block when `hot`) but not read.
+fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
+    use mr_codec::sitting::{handback, plan};
+    let r = rig_with_example(Platform::Other);
+    assert!(r.create.with_model(&r.app, |m| m.set_phone_wallet(true)));
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    r.app.global::<CreateBridge>().invoke_export_plan();
+    assert!(r.app.global::<CreateBridge>().get_sitting_exported());
+    let (bytes, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.exported_plan().unwrap().to_vec(),
+            m.sit_command().unwrap().hand_back,
+        )
+    });
+    let letter = match plan::parse(&bytes).unwrap().hot.unwrap().parent {
+        plan::HotParent::Letter { letter, .. } => letter,
+        plan::HotParent::Brought { .. } => panic!("a drawn parent"),
+    };
+    let mut h = handback::parse(handback_for(&bytes, &[]).as_bytes()).unwrap();
+    h.hot = hot.then(|| handback::Hot {
+        letter,
+        words: 12,
+        index: 3,
+        word1: "L".to_owned(),
+        parent_passphrase: false,
+        seat: None,
+        keys: HOT_KEYS.map(str::to_owned).to_vec(),
+        verified: Some(true),
+    });
+    std::fs::write(&path, handback::write(&h)).unwrap();
+    (r, d, path)
+}
+
+/// The hand-back read through the screen's button.
+fn read_it(r: &Rig) {
+    r.app.global::<CreateBridge>().invoke_read_handback();
+    settle(&r.app);
+}
+
+/// Mint through the model with `lines` printed; a node a Connect gave Synced.
+fn mint_lines(r: &Rig, lines: Vec<String>) {
+    use refugium_node::core::Method;
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(1_790_986_000, Method::GetBlockchainInfo, info.clone());
+    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
+    let mut node = refugium_node::node::Node::new(refugium_node::node::Network::signet(), cookie());
+    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    r.create.with_model(&r.app, |m| {
+        m.set_sibling_tick(true);
+        for c in m.first_word_checks() {
+            m.set_first_word_tick(c.letter, true);
+        }
+        let mut core = sc.clone();
+        let api = CardApi { lines };
+        big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), &api)).unwrap();
+        assert!(m.minted().is_some(), "a card");
+    });
+}
+
+/// Press the control with this accessible label (it must be on the screen).
+fn press(r: &Rig, label: &str) {
+    common::by_label(&r.app, label).invoke_accessible_default_action();
+    settle(&r.app);
+}
+
+/// The closing-out file `pass` for the exported plan.
+fn write_i9(r: &Rig, pass: bool) {
+    use mr_codec::sitting::{closing, plan};
+    let (bytes, (cin, out)) = r.create.with_model(&r.app, |m| {
+        (
+            m.exported_plan().unwrap().to_vec(),
+            m.sit_command().unwrap().closing.unwrap(),
+        )
+    });
+    let c = closing::ClosingOut {
+        network: "signet".to_owned(),
+        plan_id: plan::parse(&bytes).unwrap().plan_id,
+        plan_sha256: sha_hex(&bytes),
+        closing_in_sha256: sha_hex(&std::fs::read(cin).unwrap()),
+        pass,
+    };
+    std::fs::write(out, closing::write_i9(&c)).unwrap();
+}
+
+#[test]
+fn w2_wire_phone_question() {
+    use common::{has_label, shows_line};
+    let r = rig_with_example(Platform::Linux);
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
+    let sec = |r: &Rig| r.create.with_model(&r.app, |m| m.phone_section().unwrap());
+    // The answer: No is chosen; Yes is on the screen and opens the rest.
+    assert!(has_label(&r.app, "Phone wallet: No"));
+    assert!(!has_label(&r.app, "Words: 12 words"), "nothing before Yes");
+    press(&r, "Phone wallet: Yes");
+    let s = sec(&r);
+    assert!(s.on);
+    assert!(shows_line(&r.app, &s.hint) && shows_line(&r.app, &s.plate_hint));
+    // Words: 24 is chosen; 12 is pressed.
+    assert!(s.words.iter().any(|w| w.id == 24 && w.chosen));
+    press(&r, "Words: 12 words");
+    assert!(sec(&r).words.iter().any(|w| w.id == 12 && w.chosen));
+    // A plate for it: on by default; the tick is pressed.
+    assert!(s.plate);
+    press(&r, "A plate for it");
+    assert!(!sec(&r).plate);
+    // Whose: Bob is pressed; his seed is the parent.
+    let bob = s.whose.iter().find(|p| !p.chosen).unwrap().clone();
+    press(&r, &format!("Whose: {}", bob.label));
+    let s = sec(&r);
+    assert!(s.whose.iter().any(|p| p.id == bob.id && p.chosen));
+    let parent = s.parents.iter().find(|p| p.chosen).unwrap();
+    assert!(has_label(
+        &r.app,
+        &format!("From which seed: {}", parent.label)
+    ));
+    // No: the rest goes.
+    press(&r, "Phone wallet: No");
+    assert!(!sec(&r).on);
+    assert!(!has_label(&r.app, "Words: 12 words"));
+}
+
+#[test]
+fn w2_wire_phone_notice() {
+    use common::{has_label, shows_line};
+    let (r, _d, _p) = phone_exported(false);
+    read_it(&r);
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
+    let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
+    assert!(shows_line(&r.app, &n.text));
+    assert!(has_label(&r.app, "Make the card without a phone wallet"));
+    press(&r, "Make the card without a phone wallet");
+    let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
+    assert_eq!(n.action, None);
+    assert!(shows_line(&r.app, &n.text));
+    assert!(!has_label(&r.app, "Make the card without a phone wallet"));
+}
+
+#[test]
+fn w2_wire_phone_closing_and_watch() {
+    use common::{has_label, shows_line};
+    let (r, d, _p) = phone_exported(true);
+    read_it(&r);
+    mint_lines(&r, hot_lines());
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(5));
+    // W2-C-01 and W2-C-02 with "Read the closing result"; no spend or watch yet.
+    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
+    assert_eq!(v.lines[0], W2_C_01);
+    assert!(
+        v.lines.iter().all(|l| shows_line(&r.app, l)),
+        "{:?}",
+        v.lines
+    );
+    assert!(has_label(&r.app, "Read the closing result"));
+    assert!(!has_label(&r.app, "Watch only; my phone spends"));
+    // No result file yet: W2-C-03 shows under it.
+    press(&r, "Read the closing result");
+    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
+    assert_eq!(v.lines.len(), 3);
+    assert!(
+        v.lines.iter().all(|l| shows_line(&r.app, l)),
+        "{:?}",
+        v.lines
+    );
+    // A passing result: W2-C-05, W2-W-01 and the two radios, Spend disabled with its reason.
+    write_i9(&r, true);
+    press(&r, "Read the closing result");
+    assert!(shows_line(&r.app, W2_C_05));
+    assert!(!has_label(&r.app, "Read the closing result"));
+    assert!(shows_line(&r.app, W2_W_01));
+    let spend = common::by_label(&r.app, "Spend from this computer");
+    assert_eq!(spend.accessible_enabled(), Some(false));
+    assert!(
+        spend
+            .accessible_description()
+            .is_some_and(|x| !x.is_empty())
+    );
+    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
+    // Watch only: W2-W-03 and the four accounts, then None of these.
+    press(&r, "Watch only; my phone spends");
+    assert!(shows_line(&r.app, W2_W_03));
+    for (n, a) in ADDRESSES {
+        assert!(has_label(&r.app, &format!("BIP {n}: {a}")), "BIP {n}");
+    }
+    press(&r, "None of these");
+    assert!(shows_line(&r.app, W2_W_05));
+    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
+    press(&r, "BIP 84: tb1qfirstaddress84");
+    assert!(shows_line(
+        &r.app,
+        "Watching the phone wallet: its first address matches BIP 84."
+    ));
+    assert!(!shows_line(&r.app, W2_W_05));
+    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
+    // Step 6 shows the result too, not the choice.
+    assert!(b.invoke_open_step(6));
+    assert!(shows_line(&r.app, W2_C_05));
+    drop(d);
+}
+
+#[test]
+fn w2_wire_phone_closing_write_again() {
+    use common::{has_label, shows_line};
+    use std::os::unix::fs::PermissionsExt;
+    let (r, d, _p) = phone_exported(true);
+    read_it(&r);
+    // The folder cannot be written: Mint's card stands, W2-C-07 shows with its action.
+    std::fs::set_permissions(&d.0, std::fs::Permissions::from_mode(0o555)).unwrap();
+    mint_lines(&r, hot_lines());
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(5));
+    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
+    assert!(v.lines[1].starts_with(W2_C_07_HEAD), "{:?}", v.lines);
+    assert!(shows_line(&r.app, &v.lines[1]));
+    assert!(has_label(&r.app, "Write the closing file again"));
+    assert!(!has_label(&r.app, "Read the closing result"));
+    std::fs::set_permissions(&d.0, std::fs::Permissions::from_mode(0o755)).unwrap();
+    press(&r, "Write the closing file again");
+    assert!(has_label(&r.app, "Read the closing result"));
+    assert!(!has_label(&r.app, "Write the closing file again"));
+}

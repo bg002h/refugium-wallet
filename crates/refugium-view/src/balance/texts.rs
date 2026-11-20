@@ -62,10 +62,36 @@ pub const SIGNER_TRAILER: &str =
 /// Address ready, in amber, after mr's trailer line (MD23-9).
 pub const NO_SIGNER_TEXT: &str =
     "This version cannot show it on a signer. On signet you may use it without that check.";
-/// Address ready, under the address (RCV-7).
+/// T-RB-06: under a shown address.
 pub const SHOWN_UNTIL_TEXT: &str = "Shown until a payment to it arrives. Before you give it to \
-a second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh gives a new \
-address.";
+a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck \
+balance gives a new address.";
+
+/// T-RH-01: the Receive here section's heading.
+pub const RECEIVE_HERE_HEADING: &str = "Receive here";
+/// T-RH-02: the section's button.
+pub const SHOW_NEXT_LABEL: &str = "Show the next address";
+/// T-RH-03: the empty address box.
+pub const EMPTY_BOX_TEXT: &str =
+    "Press Show the next address to see where to send coins into this wallet.";
+/// T-RH-04: No unused address, naming wallet `w` (`<W>`).
+pub fn no_unused_for(w: &str) -> String {
+    format!(
+        "Every address 0 to 999 of {w} has received a payment. This version cannot hand out another."
+    )
+}
+/// T-RH-05: Addresses disagree, naming wallet `w`.
+pub fn disagree_for(w: &str, i: u32) -> String {
+    format!(
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for {w}, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
+    )
+}
+/// T-RH-06: No member, naming wallet `w`.
+pub fn no_member_for(w: &str) -> String {
+    format!(
+        "mr listed no receive descriptor for {w}. This version cannot hand out an address for it."
+    )
+}
 
 /// T-RB-01: the read button.
 pub const RECHECK_LABEL: &str = "Recheck balance";
