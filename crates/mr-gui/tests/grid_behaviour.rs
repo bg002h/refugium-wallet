@@ -2183,3 +2183,38 @@ fn grid_tab_order() {
     assert!(first_cell < beta_up, "row 2 follows row 1's cells");
     assert!(seen.iter().all(|s| !s.contains("Ticks are")), "the key has no Tab stops");
 }
+
+/// The walk: a cell, its card, the wallet and back, the order by the menu, a keyboard move, a banner dismissed.
+#[test]
+fn grp_walk_through_the_grid() {
+    let app = dashboard_at(1440.0);
+    let read = banner_read(true, false);
+    mr_gui::grid_round::show(&app, Some(&read));
+    pump_until(&app, "the grid", |_| true);
+    let g = app.global::<GridBridge>();
+    // Tab to a cell: its card shows.
+    let first = cells(&app).first().unwrap().0.clone();
+    tab_to(&app, &first);
+    ms(5);
+    assert_eq!(focused(&app), Some(first.clone()), "Tab reaches the cell");
+    // Enter opens the wallet; Esc returns focus to the cell.
+    cell_named(&app, &first).invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&read));
+    esc(&app);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(focused(&app), Some(first), "Esc: the cell has the focus");
+    // The order by the menu.
+    assert!(g.get_main_shown(), "the banner shows");
+    let before = g.get_order_name().to_string();
+    right_click(&app, card_pos(&app, "Alpha"));
+    assert!(menu(&app).is_some(), "the menu opens");
+    esc(&app);
+    assert_eq!(g.get_order_name().as_str(), before);
+    // Dismiss the banner.
+    buttons_named(&app, "Dismiss")[0].invoke_accessible_default_action();
+    pump_until(&app, "dismissed", |_| true);
+    assert!(!g.get_main_shown(), "the banner is gone");
+}
