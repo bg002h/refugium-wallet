@@ -237,8 +237,8 @@ mr-sitting is Linux only):
   `PATH` with every empty or relative entry removed (none left: neither program is found). mr-gui resolves each name
   on it once (the first executable regular file, as `execvp` finds it) and spawns, with no shell of its own, argv
   `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan path> --hand-back <hand-back path>`,
-  followed, for a plan with a `hot` block, by `--closing-in <closing-in path> --closing-out <closing-out path>`
-  (W1 §3.1: required exactly then, ST-START-08; given for a plan without one, ST-START-09; the same holds for every
+  followed, for every plan, by `--closing-in <closing-in path> --closing-out <closing-out path>`
+  (W1T §T19.3 item 2: the pair is given for every plan, not only one with a `hot` block; the same holds for every
   `sit` command form below and in W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05; `verify` takes neither, §W2-10), where `<LANG>` and `<XDG_RUNTIME_DIR>` are mr-gui's own values (an unset one is passed as the empty argument, and
   `mr-sitting` then gets no such key). The terminal's environment is emptied but for `PATH` (the search path),
   `HOME`, `LANG`, `XDG_RUNTIME_DIR`, `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY` (each only when set in mr-gui's
@@ -266,7 +266,7 @@ mr-sitting is Linux only):
   A spawn error shows W2-SI-03.
 - **Linux, `mr-sitting` found and `x-terminal-emulator` not found:** W2-SI-04 with the command to run,
   `mr-sitting sit --plan '<plan path>' --hand-back '<hand-back path>'` (absolute paths, each in
-  single quotes, a `'` inside written `'\''`; a plan with a `hot` block adds
+  single quotes, a `'` inside written `'\''`; every plan adds
   `--closing-in '<closing-in path>' --closing-out '<closing-out path>'`), and a "Copy the command"
   button (public text only).
 - **Linux, `mr-sitting` not found** (whether or not `x-terminal-emulator` is): W2-SI-08 and W2-SI-05's command (next
@@ -274,10 +274,10 @@ mr-sitting is Linux only):
   this computer would fail as printed (command not found).
 - **Not Linux:** W2-SI-05 (take the plan to the `mr-sitting-stick` or a Linux computer; bring
   the hand-back back) with the command `mr-sitting sit --plan ./refugium-plan-<plan-id>.txt
-  --hand-back ./refugium-handback-<plan-id>.txt` (run in the folder; the `./` gives the hand-back a
-  folder that exists, W1 ST-START-04, where a bare file name's folder is the empty path; a plan
-  with a `hot` block adds `--closing-in ./refugium-closing-in-<plan-id>.txt --closing-out
-  ./refugium-closing-out-<plan-id>.txt`) and the same copy button.
+  --hand-back ./refugium-handback-<plan-id>.txt --closing-in ./refugium-closing-in-<plan-id>.txt
+  --closing-out ./refugium-closing-out-<plan-id>.txt` (run in the folder; the `./` gives the hand-back a
+  folder that exists, W1 ST-START-04, where a bare file name's folder is the empty path; every plan
+  has the closing pair, W1T §T19.3 item 2) and the same copy button.
 
 A later export after a change (§W2-9) writes a new plan with a new plan-id; the earlier
 plan and hand-back files are left where they are (they are public, note I2).
@@ -300,7 +300,9 @@ showing its text and keeping nothing:
    reverse, different `letters`; a key count, order, `person`, `role` or letter that differs
    from the plan's key blocks (a brought key: any letter that no other key has); a key whose
    `record` seats or paths differ from the plan's `seat` lines; a `hot` block when the plan
-   has none (phase B: §W2-12 for the reverse).
+   has none (phase B: §W2-12 for the reverse); a `hot` block whose parent is not the plan's (`hot <L>`: its
+   letter is not L; `hot ?`: its letter is no hand-back key's whose plan block is `key ?` with the `hot-parent`
+   line's person and role; its length may differ, W1 ST-HOT-02).
 
 On success mr-gui keeps the hand-back's bytes in the draft (§W2-15), shows W2-HB-05, then:
 
@@ -379,7 +381,7 @@ plate, not per key: a root's covers the root and its grown keys (W1 §5), a key'
 phone wallet's `hot`. Shown at step 4 (under W2-HB-05), at step 5 (above Mint, not blocking:
 M6, "mr-gui may mint with a `verified no` key"), at step 6, and in Receive (below). Text W2-V-01, with three actions. `<TITLE>` in W2-V-01 … W2-V-07 is the plate's engraved title (W1 §6, I3 `title`): root 1
 `KEEP; DO NOT LOAD`; key `<L>` `SEED <L>` (a brought key: its read letter); the phone wallet seed `HOT SEED <C>`,
-where `<C>` is the child's own letter, `mr_codec::hotrecord::word_letter(1, <word 1>)` of I2's `hot` line as a
+where `<C>` is the child's own letter, I2's `hot` line's fourth field (W1T §T19.1), a
 letter A-P, never the `hot` line's `<L>` (the parent's). `<the keys it covers>`: a root `root 1, key <L>, …` (its
 grown keys, ascending); a key `key <L>`; the phone wallet seed `the phone wallet seed`. The actions:
 
@@ -453,7 +455,7 @@ With "Yes":
   the parent). For a brought parent, W2-H-08 in its place.
 
 **I1's `hot` block** (W1 grammar §4.2): `hot <L> <len>` for a parent drawn or grown in the sitting (its letter;
-the Words answer), or `hot ?` for a brought parent, with `hot-parent <person> <role>` of that key; `hot-holder` =
+the Words answer), or `hot ?` for a brought parent, with `hot-parent <person> <creator|cosigner|executor>` of that key (mr SPEC_mr_sitting §4.2: a parent role `heir` is ST-PLAN-28, mr's refusal; an Heir is never offered as parent, above); `hot-holder` =
 the parent key's I1 `person` (`creator-emergency` when the parent is the emergency key: W1
 ST-PLAN-20 requires the parent's person); no `hot-seat` (Build my own makes no hot seat: AW 14, cheap-wallet-only); `hot-floor none`
 for `hot <L>` (a first card: no `--sibling`, `--bundle-card` or `--retire-child` names this parent, so no input
@@ -473,7 +475,7 @@ is in RAM with its passphrase. `mr-sitting` first asks the holder whether that s
 another card before (ST-HOT-09; `y`: no phone wallet, ST-HOT-03); on `n` it reads the holder's phone wallet
 words and searches that parent's
 BIP-85 children at the typed length, indexes 0 to 15, for the same entropy; a match gives `<len>/<i>`, and I2's
-`hot` block is then exactly today's (`hot <L> <len> <i> <word 1>`, `hot-key`, `hot-parent-passphrase`,
+`hot` block is then (`hot <L> <len> <i> <C>`, `<C>` the child's own letter A-P, W1T §T19.1; `hot-key`, `hot-parent-passphrase`,
 `verified`). Every `create` input below is unchanged and there is no `mr` change. The child gets no passphrase
 (B51). A child whose letter is the parent's or is in `hot-taken`, the plan's key letters or the read letters is
 refused in the sitting (W1 ST-HOT-08), because `create` would refuse it. A non-child is refused (W1 ST-HOT-07):
@@ -485,7 +487,7 @@ adds (K15 for the flags; mr spec §7 record route, Q11):
 | `CreateRequest` field | Value |
 |---|---|
 | `hot_child` | `<L>:<len>` from I2's `hot <L> <len> …` (the length used; ST-HOT-02 may have changed it) |
-| `hot_record` | one value `<L>/<len>/<i>=<word 1>` from I2's `hot` line |
+| `hot_record` | one value `<L>/<len>/<i>=<C>` from I2's `hot` line (`<C>` is its fourth field, W1T §T19.1) |
 | `hot_key` | I2's `hot-key` values, in order |
 | `hot_parent_passphrase` | I2's `hot-parent-passphrase` |
 | `hot_parent_fp` | key `<L>`'s `fingerprint` in I2 (note §2.12) |
@@ -495,28 +497,35 @@ adds (K15 for the flags; mr spec §7 record route, Q11):
 **No `hot` block in I2** (ST-HOT-03; the plan had one): the hand-back is kept (its cold keys are complete) and
 W2-H-03 shows (W2-H-07 for `hot ?`), with one action, **"Make the card without a phone wallet"** (STOP-9): Mint
 then sets no `hot_*` field and no `first_hot_child`; the phone wallet answers stay as they are and the plan stays
-current (the choice is kept in the draft, `hot.declined`); W2-H-05 shows in place of W2-H-03 or W2-H-07.
+current (the choice is kept in the draft, `hot.declined`); W2-H-05 shows in place of W2-H-03 or W2-H-07. Mint is not
+held for this action (s1 M-1, architect rw144): a Mint before it sends the same request, with no `hot_*` field, and the
+exchange completes once it is taken (§W2-12 "The exchange is complete").
 
-**Closing check (I8, I9; B44, AW 16, W1 §7, §8.7).** When Mint gives a card and the hand-back
-used has a `hot` block, step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path
-(§W2-6) with `mr_codec::sitting::closing` (W1 §7.1,
-L411-429): `network`, that plan's `plan-id` and `plan-sha256`, and the `arg` lines: the words,
+**Closing check (I8, I9; B44, AW 16, W1 §7, §8.7; grammar: W1T §T10.1, §T19.3 items 2 to 4 and 8, mr
+`design/SPEC_w1t_mr_sitting_tui.md` at 7fc61f6a).** When Mint gives a card (every plan, with or without a
+`hot` block), step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path, atomically (`<path>.tmp`,
+write, `fsync`, rename; the sitting polls), (§W2-6) with `mr_codec::sitting::closing`: `network`, that plan's
+`plan-id` and `plan-sha256`, `handback-sha256` (the SHA-256 of the hand-back's bytes as mr-gui read them for
+this Mint), one `card` line per string of the card, in order, one `record @<j>=<record>` line per seat of the
+card that no key of the hand-back fills (a seat filled from a key record typed in mr-gui), ascending `j`, and,
+only with a `hot` block, the `arg` lines: the words,
 one per line, of the parentage-form command in Mint's closing checklist (the one backquoted span of `create`'s stdout, from a backquote through the next backquote, that begins
 `` `mr verify MR1_CARD `` and holds ` --hot-record `: K16's `parentage_step`; the checklist's other
-`mr verify MR1_CARD` spans have no `--hot-record` and are never used; none or more than one such span: Mint's card
+`mr verify MR1_CARD` spans have no `--hot-record` and are never used; none or more than one such span, for a plan with a `hot` block: Mint's card
 stands, no I8 is written, W2-C-01 stays and W2-C-08 shows in place of W2-C-02, with no action), after `mr verify`, with the card's
 string(s) in place of `MR1_CARD` (one `arg` per string), the two words `"KEY_1"` `"KEY_2"`
 together by the records of the parent key's seats, one `arg` per seat in ascending `j`, each
 `@<j>=<record>` (the hand-back's `record` values; K16 prints those two placeholders whatever the
 seat count, and the parentage form passes with the parent's seats alone), quotes
 removed, and `"SEEDS_YOU_HOLD"` kept as the one word `SEEDS_YOU_HOLD` after `--seeds`. Then
-W2-C-02 (type `ready` in the sitting). A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01
+W2-C-02 (go back to mr-sitting). A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01
 stays) with the action **"Write the closing file again"**, which writes it again at the same
 path (the sitting reads it from there). **"Read the closing result"** reads
-the closing-out path (§W2-6; W1 §7.2) with the same text rules: unreadable
-W2-C-03; not this plan's W2-C-04; `result pass` W2-C-05; `result fail` W2-C-06 (make no
+the closing-out path (§W2-6; W1 §7.2 as W1T §T10.6 changes it) with the same text rules: unreadable
+W2-C-03; not this plan's W2-C-04; a `closing-in-sha256` that is not the SHA-256 of the closing file mr-gui wrote
+last for this card (an earlier card's check; none written, W2-C-08: no result is this card's) W2-C-09, W2-C-01 staying; `result pass` W2-C-05; `result fail` W2-C-06 (make no
 deposit). The result is kept in the draft; while none is read, W2-C-01 stays on steps 5 and 6.
-If the holder typed `later` in the session (ST-CL-02), W2-C-01 stays: mr-gui has nothing more
+If the holder skipped the check in the session (ST-CL-02), W2-C-01 stays: mr-gui has nothing more
 to run (W1's fallback is the checklist command, printed by `create` in the kit notes).
 
 ## W2-13 After the card: spend or watch (W-walk-22; phase B)
@@ -531,6 +540,11 @@ Q11) and W2-W-03 with five radios: one per account, in the order BIP 86, 84, 49,
 and the choice and that account are kept (§W2-15 `hot.use`, `hot.account`). W2-W-06: W2-W-05;
 the question stays. Watching the phone wallet's balance from the node is not in W2 (FOLLOWUPS
 `w2-hot-watch-balance`, §W2-23 item 14).
+
+**The exchange is complete** for a card minted with a phone wallet once W2-C-05 shows and W2-W-04 shows, so an
+account is kept. "Make the card without a phone wallet" (W2-12) completes it at Minted. W2-C-03, W2-C-04,
+W2-C-06, W2-C-07, W2-C-08, no result read, and W2-W-05 leave it incomplete. Create's finish (SPEC_screens_plan
+SP-4 item 3) waits for it.
 
 ## W2-14 Phase D: what goes with the Sitting build (B5)
 
@@ -644,7 +658,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-HB-01 | warning | `The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.` |
 | W2-HB-02 | warning | `The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.` |
 | W2-HB-03 | warning | `The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.` |
-| W2-HB-04 | warning | `The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.` (`<what differs>`: the first of §W2-7 item 4, in this order: root 1, the number of keys, then each key in the plan's order by person, role and letter, then each key's seats: `it has no root 1`, `it has a root 1, and the plan has none`, `root 1's letters differ`, `its number of keys is <n>, and the plan's is <m>`, `key <L>'s person differs`, `key <L>'s role differs`, `key <L>'s letter differs`, `two keys have letter <L>`, `key <L>'s seats or their paths differ` or `it has a phone wallet, and the plan has none`; `<L>`: the plan key's letter, or for a brought key (`key ?`) the hand-back's) |
+| W2-HB-04 | warning | `The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.` (`<what differs>`: the first of §W2-7 item 4, in this order: root 1, the number of keys, then each key in the plan's order by person, role and letter, then each key's seats, then the phone wallet: `it has no root 1`, `it has a root 1, and the plan has none`, `root 1's letters differ`, `its number of keys is <n>, and the plan's is <m>`, `key <L>'s person differs`, `key <L>'s role differs`, `key <L>'s letter differs`, `two keys have letter <L>`, `key <L>'s seats or their paths differ` , `it has a phone wallet, and the plan has none` or `the phone wallet's parent differs`; `<L>`: the plan key's letter, or for a brought key (`key ?`) the hand-back's) |
 | W2-HB-05 | body | `Hand-back read: every seat's key is filled in below.` |
 | W2-HB-06 | warning | `The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.` |
 | W2-HB-W1 | warning | `The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.` |
@@ -670,14 +684,15 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-H-06 | hint | `The phone wallet's plate is optional: its seed can be made again from <parent title>'s plate (seed <L>) and the index the sitting records on the card.` (for a brought parent: `<parent title>'s plate` without ` (seed <L>)`) |
 | W2-H-07 | warning | `The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.` |
 | W2-H-08 | hint | `<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own.` |
-| W2-C-01 | warning | `Phone wallet check before any deposit: not yet done.` |
-| W2-C-02 | body | `The closing file is written: <path>. In the sitting, type ready.` |
+| W2-C-01 | warning | `Wallet check before any deposit: not yet done.` |
+| W2-C-02 | body | `Refugium wallet file written: <path>. Go back to mr-sitting to verify it.` |
 | W2-C-03 | warning | `The closing result <path> could not be read (<os error>).` |
 | W2-C-04 | warning | `The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.` |
-| W2-C-05 | body | `Phone wallet check passed: the phone wallet seed is seed <L>'s child.` |
-| W2-C-06 | warning | `Phone wallet check failed: make no deposit to this card. The sitting's screen says why.` |
+| W2-C-05 | body | `Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.` |
+| W2-C-06 | warning | `Wallet check failed: make no deposit to this wallet. The sitting's screen says why.` |
 | W2-C-07 | warning | `Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.` |
-| W2-C-08 | warning | `Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, type later. Make no deposit to this card until a phone wallet check passes.` |
+| W2-C-08 | warning | `Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.` |
+| W2-C-09 | warning | `The closing result <path> is not for this wallet card: the sitting checked a closing file other than the one Refugium Wallet wrote for this card.` |
 | W2-W-01 | body | `The phone wallet's words were shown in the sitting. Where do they go?` |
 | W2-W-02 | description | `Spending from this computer comes with Refugium Wallet's hot wallet, in a later version.` |
 | W2-W-03 | body | `Open the phone wallet app with those words. Which of these does it show as its first receive address?` |
@@ -799,6 +814,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_not_linux_text | §W2-6 | the model's platform set to not-Linux; then a plan with a `hot` block | W2-SI-05 and the command `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt`; then the same command followed by `--closing-in ./refugium-closing-in-<id>.txt --closing-out ./refugium-closing-out-<id>.txt` |
 | w2_handback_reads | §W2-7 | fixture `handback-example.txt` (answers `plan-example.txt`) | W2-HB-05; every seat's key field read-only with its `record` value after `@<j>=` |
 | w2_handback_refusals | §W2-7 | (1) missing file; (2) a line `bogus x`; (3) plan-sha256 changed; (4) key C's `role heir` | (1) W2-HB-01; (2) W2-HB-02 `line <n>: <W1 reason>`; (3) W2-HB-03 `plan-sha256`; (4) W2-HB-04 with `key C's role differs`; nothing kept in each |
+| w2_handback_hot_parent_differs | §W2-7 | plan `hot B 12`, hand-backs `hot C 12` and `hot D 12`; a `hot ?` plan whose `hot-parent` is Bob (brought as K), hand-back `hot B 24`; the same with Bob and Carol both brought, hand-back `hot L`; plan `hot B 12`, hand-back `hot B 24` | W2-HB-04 with `the phone wallet's parent differs`, nothing kept, in each of the first four; the last is read (ST-HOT-02) |
 | w2_brought_letter_read | §W2-7 | Carol brought; hand-back whose Carol key is `key K` | Carol's block shows W2-S-07 `Letter: K, read from the seed in the sitting.`; seat map and role values use K |
 | w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06), Carol's block still shows W2-S-07 with K, and Bob's K pill is disabled with S5-4's reason naming Carol's seed |
 | w2_networked_warns | §W2-7 | hand-back with `networked yes` | W2-HB-W1 under W2-HB-05 |
@@ -822,6 +838,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_hot_request | §W2-12 | hand-back with `hot B 24 3 <word>` | request `hot_child "B:24"`, `hot_record ["B/24/3=<word>"]`, `hot_key` = I2's four, `hot_parent_fp` = key B's `fingerprint`, `first_hot_child ["B"]`, Alice's role value ends `,hot` |
 | w2_hot_missing | §W2-12 | plan with `hot`, hand-back without; and a plan with `hot ?`, hand-back without | W2-H-03 with its one action "Make the card without a phone wallet" (no action to plan another sitting); with `hot ?`: W2-H-07; "without": W2-H-05, request has no `hot_*`; plan still current |
 | w2_closing_files | §W2-12 | after a hot Mint (fake api whose stdout holds K16's line); then the closing-in folder made read-only before a hot Mint | I8 bytes equal fixture `closing-in-example.txt` (arg words in order, one `@0=` arg after `--keys` and no `KEY_` word, `SEEDS_YOU_HOLD` after `--seeds`); W2-C-02; then I9 fixtures: `result pass` W2-C-05, `result fail` W2-C-06, another plan-id W2-C-04; read-only: W2-C-07 with the path and the OS error, W2-C-01 stays, "Write the closing file again" after the folder is writable writes the same bytes and shows W2-C-02; a fake api whose stdout holds no span beginning `` `mr verify MR1_CARD `` with ` --hot-record `, then one holding two: W2-C-08, no I8 at the closing-in path, W2-C-01 stays, no "Write the closing file again" |
+| w2_closing_result_of_another_card | §W2-12 | a hot Mint; an I9 `result pass` whose `closing-in-sha256` is that I8's; then a Mint of another card (another I8); then the first card minted again | W2-C-05; then W2-C-09 with the path, W2-C-01 first, no spend or watch, the exchange not complete; then (the same I8 bytes) W2-C-05 |
 | w2_spend_or_watch | §W2-13 | after W2-C-05 | W2-W-01; "Spend from this computer" disabled with W2-W-02; "Watch only" shows W2-W-03 with five radios, `BIP 86: <address>` … `BIP 44: <address>` and W2-W-06; choosing `BIP 84`: W2-W-04 `Watching the phone wallet: its first address matches BIP 84.`, draft `hot.use = "watch"`, `hot.account = 84`; W2-W-06: W2-W-05 |
 | w2_draft_schema2 | §W2-15 | save after w2_handback_reads; load; load a schema-1 draft with typed records and a seed on letter A | the file's draft has `"schema": 2` and `sitting` with `plan` and `handback` equal to the bytes read and `exported_to` the folder; reload restores the hand-back and key fields; the schema-1 draft loads with every seed W2-S-00, its letters (A included) and key fields as saved, and saves as 2 |
 | w2_texts_unique | §W2-17 | the texts module | every W2 text id once; each text equals §W2-17's cell |
@@ -869,12 +886,12 @@ w2_brought_letter_refused. §W2-3: w2_root_section,
 w2_no_root_when_none_grown. §W2-4: w2_plate_count. §W2-5: w2_plan_bytes,
 w2_plan_person_tokens, w2_export_refusals. §W2-6: w2_spawn_argv, w2_spawn_holds, w2_spawn_early_exit, w2_spawn_fallback,
 w2_not_linux_text, w2_export_twice. §W2-7: w2_handback_reads, w2_handback_refusals, w2_brought_letter_read,
-w2_brought_letter_record_clash, w2_networked_warns. §W2-8: w2_handback_reads, w2_mint_records_only. §W2-9: w2_stale_on_change,
+w2_brought_letter_record_clash, w2_networked_warns, w2_handback_hot_parent_differs. §W2-8: w2_handback_reads, w2_mint_records_only. §W2-9: w2_stale_on_change,
 w2_mint_request, w2_mint_real, w2_mint_records_only. §W2-10: w2_verified_no_warning,
 w2_verify_code, w2_holder_word, w2_check_plate_spawns, w2_check_plate_other_file, w2_receive_warns. §W2-11:
 w2_label_offer. §W2-12: w2_hot_plan_block, w2_hot_offer_list, w2_hot_request,
 w2_hot_missing, w2_hot_brought_plan_block, w2_hot_emergency_parent, w2_hot_brought_request,
-w2_hot_mint_real, w2_closing_files. §W2-13: w2_spend_or_watch. §W2-14:
+w2_hot_mint_real, w2_closing_files, w2_closing_result_of_another_card. §W2-13: w2_spend_or_watch. §W2-14:
 w2_sitting_deleted. §W2-15: w2_draft_schema2. §W2-17: w2_texts_unique.
 
 ## W2-22 What the gate does not cover

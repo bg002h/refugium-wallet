@@ -104,7 +104,7 @@ pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
         if inputs.shapes.is_some() && req.shapes.is_none() {
             None
         } else {
-            Some(run::call(api, req, Some(tip)))
+            Some(run::call(api, req, Some(tip), &inputs.stdin()))
         }
     };
     let label = label.and_then(|(i, t)| run::label_call(&i, t, api).ok());
