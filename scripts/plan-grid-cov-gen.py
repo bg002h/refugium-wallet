@@ -108,7 +108,7 @@ R = {
  "GR-11.b7": "grp_order_button_and_menu_look",
  "GR-11.b8": "grp_banner_on_screen",
  # GR-12
- "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen",
+ "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening",
  "GR-12.2": "grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_both_stacked, grid_banner_confirmed_over_own_coins",
  "GR-12.3": "grid_banner_dismiss_until_new_coin, grid_banner_dismiss_each, grp_banner_texts_and_set",
  "GR-12.4": "grid_no_d2_banner",
