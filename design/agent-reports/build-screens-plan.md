@@ -11,7 +11,14 @@ mr_codec `api::first_receivable_epoch`; refused row uses height 500,000,000 beca
 heights; None row at 499,999,999 on the restore-set card). B1 GREEN (RED 93fe3df / GREEN 17d695a: `wallet::label`,
 label reading, coin opening, `days_to_date`). B2 GREEN (RED 09a6a18 / GREEN 91c7c2a: `epoch` module, `balance::epoch_calls`,
 `BalanceModel::epoch_values`; `run_read`, `read`, `open` now take the `AddressApi`; ReadCall carries the card; Counted holds
-EpochValues). NEXT: B3a (wallet screen content), B3b, then C to G. Resume-6 decisions logged: mixed block+seconds <WAIT> =
+EpochValues). B3a GREEN (RED 8eaf1ae / model GREEN, then gui GREEN: wallet body in Slint, `BalanceModel::wallet_screen`,
+Counted.coins, `scpp_wallet_texts_on_screen`; screens_plan_behaviour 18/18). B3b model GREEN (RED + GREEN, screens_plan 28/28):
+`wallet::actions`. NEXT: B3b gui (actions card in Slint, the three (gui) rows: scpp_actions_card_layout,
+scp_receive_off_outside_deposit_epoch, scp_deposit_epoch_refused_kinds; Send's stand-in button replaced; T-WS-17 button opens
+wallet (k,d)), M2 install, phase B full gate (every CI job) and push, then C to G. NOT DONE: M2 install, phase B gate, C, D, E, G.
+Decisions: Receive/Refresh/Move off-reason order = no read, d refused, (d none, one epoch), Send's reasons, wait wallet;
+fmt coordinator note: the three files were already fixed inside my P2/B2 commits (cargo fmt --all --check clean at head).
+OLDER NEXT (done): B3a (wallet screen content), B3b, then C to G. Resume-6 decisions logged: mixed block+seconds <WAIT> =
 smallest of each kind in label order of first appearance; seconds <WAIT> = `days_text`; a floor made only of `from after the
 year 9999` is no floor; the two-refuge order row calls `epoch_calls` directly (no two-shape Watching fixture); ordered = wait
 wallet, no seconds, some `from height`, no calendar date; floor Calendar beats Height; wallet subtitle Floor beats dates.
@@ -89,3 +96,11 @@ Counts: 0 Critical, 0 Important, 2 questions, A1 of 18 steps done.
   by ruling 1, node_opened_from for the rail) is decided by SP-3 and the two rulings; no other question owed.
 Model: Claude Sonnet 5.5 (claude-sonnet-5-5).
 Counts: 0 Critical, 0 Important, 1 question, A1 of 18 steps done.
+
+- Resume 6 (Claude Sonnet 5.5, claude-sonnet-5-5): P2, B1, B2, B3a, B3b-model GREEN; stopped on context before B3b gui, M2, the
+  phase B gate and C to G. Wording list (new holder texts): all T-WS-01..34 as in SP-14 (`wallet::texts`); the actions card
+  strings are SP-14's T-AC/T-SD/T-WS texts verbatim; "Hide details" on the wallet screen reuses the Node screen's words.
+  Gates run: screens_plan 28/28, refugium-view balance/send/receive/dashboard_model/shell_model 105/105, mr-gui
+  balance_behaviour 1/1 and screens_plan_behaviour 18/18, clippy workspace clean at B2, refugium-view clean at B3b.
+  Full suite and CI jobs: not run (phase B gate owed).
+Counts: 0 Critical, 0 Important, 0 questions, phases 0, A, B1, B2, B3a, B3b(model) done; B3b gui, C, D, E, G not started.
