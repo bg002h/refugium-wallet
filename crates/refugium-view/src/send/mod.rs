@@ -560,7 +560,7 @@ impl SendModel {
             from_none: (enabled && from.is_empty()).then_some(FROM_NONE_TEXT),
             chosen: chosen.map(|(i, _)| i),
             from_card: if enabled {
-                self.from_card(balance, restore, node)
+                self.fixed_card(balance, restore, node)
             } else {
                 None
             },
@@ -696,7 +696,7 @@ impl SendModel {
     /// SP-10's From card for the wallet Send was opened from: T-SD-03, its plain line and label,
     /// T-SD-04 and one T-SD-05 line per hidden variant member of refuge k in epoch e holding
     /// counted coins (confirmed or not).
-    fn from_card(
+    fn fixed_card(
         &self,
         balance: &BalanceModel,
         restore: &RestoreModel,

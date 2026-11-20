@@ -590,6 +590,19 @@ use refugium_view::epoch::{Kind, kind_of};
 /// calls the scripted node had already seen.
 type EpochLog = Arc<Mutex<Vec<(Option<usize>, u32, u32, u32, usize)>>>;
 
+/// One recorded `api::address` request: epoch, shape, change, `min_lead`, `accept_deadline`.
+type SentRequest = (u64, Option<usize>, bool, u32, bool);
+
+/// One leg of `scp_send_change_in_deposit_epoch`: wallets, From, d(0), d(1), the request's epoch
+/// and shape.
+type Leg = (
+    &'static [(usize, u64)],
+    (usize, u64),
+    u64,
+    u64,
+    (u64, Option<usize>),
+);
+
 /// A stand-in for `api::first_receivable_epoch` that records each request and answers from a script.
 #[derive(Clone)]
 struct FakeEpochs {
@@ -597,7 +610,7 @@ struct FakeEpochs {
     answer: Arc<dyn Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync>,
     core: Option<refugium_node::fake::ScriptedCore>,
     /// Every `api::address` request seen: (epoch, shape, change, min_lead, accept_deadline).
-    sent: Arc<Mutex<Vec<(u64, Option<usize>, bool, u32, bool)>>>,
+    sent: Arc<Mutex<Vec<SentRequest>>>,
     /// What `api::address` answers: `Ok(address)` or `Err(failure message)`; `None` is the old
     /// "no address in this fake".
     address: Option<Result<String, String>>,
@@ -613,7 +626,7 @@ impl FakeEpochs {
             address: None,
         }
     }
-    fn sent(&self) -> Vec<(u64, Option<usize>, bool, u32, bool)> {
+    fn sent(&self) -> Vec<SentRequest> {
         self.sent.lock().unwrap().clone()
     }
     fn requests(&self) -> Vec<(Option<usize>, u32, u32, u32, usize)> {
@@ -2153,7 +2166,6 @@ fn scpp_r14_receive_buttons() {
 
 // ---- Phase D: Send in the new shell --------------------------------------------------------
 
-#[allow(dead_code)]
 mod send_support;
 
 /// SP-10 / T-SD: the texts the Send screen carries (erratum E7).
@@ -2342,13 +2354,7 @@ fn d2_build(
 #[test]
 fn scp_send_change_in_deposit_epoch() {
     // (wallets, from, d(0), d(1), the change request's epoch and shape)
-    let legs: [(
-        &[(usize, u64)],
-        (usize, u64),
-        u64,
-        u64,
-        (u64, Option<usize>),
-    ); 5] = [
+    let legs: [Leg; 5] = [
         (&[(0, 0), (0, 2)], (0, 0), 2, 9, (2, None)),
         (&[(0, 1), (0, 2)], (0, 1), 2, 9, (2, None)),
         (&[(0, 4)], (0, 4), 2, 9, (4, None)),
@@ -2432,7 +2438,7 @@ fn scp_send_change_d_refused() {
     );
     assert!(fake.sent().is_empty(), "no AddressRequest");
     let v = send_support::view(&s, &b, &m, &node);
-    assert_eq!(v.result, [line.clone()]);
+    assert_eq!(v.result, std::slice::from_ref(&line));
     assert!(v.review.is_none());
     let calls = sc.calls();
     let tip = calls.iter().rposition(|c| *c == Method::GetBlockchainInfo);
