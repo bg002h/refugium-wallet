@@ -209,3 +209,18 @@ Resume 10 (Claude Sonnet 5.5, claude-sonnet-5-5), progress log (appended as I go
   (a two-refuge read needs a two-refuge card, so refuge 1's target is not exercised); the gui rows read a relabelled wait
   card through a new debug-only seam `restore_round::set_test_api` (SP-19: monkey/route-list tests may need the two new
   routes; the full mr-gui suite runs at the phase E gate).
+- E2: RED 4d70589 (8 rows fail against a refusing begin_continue; e2-red.log), GREEN model 95a74cc (screens_plan 62/62
+  e2-green.log, refugium-view 888/888 e2-view.log). Planted mutant: accept_deadline always true, killed by
+  scp_refresh_accept_deadline_only_when_acknowledged. Refactors: `fund` and `sweep` taken out of Send's Build,
+  `receive::{unused, request}` made crate-visible (request gained `accept_deadline`), `BalanceModel::replace_epochs`.
+  E2 decisions: Continue's Build job reads the tip, d and o again, then in this order: off (Refresh: d refused; Move: no
+  target) leaves step 1 for the wallet; a changed kind (Refresh) or target (Move) stops with T-AC-33 and the
+  acknowledgement cleared; both replace refuge k's held d, o and the tip (the other refuges keep theirs); `accept_deadline`
+  is true only for a refresh of an Open or InsideLead epoch; R14 names "Continue" (begin_job_as); a NotReachable reply
+  leaves step 1 for the wallet; the PSBT's coins-gone check (Send's) is not repeated for actions.
+- E3: model GREEN 684c1e7 (screens_plan 64/64; the review and save rows were written after the code, so their RED is two
+  planted mutants: the PSBT kept after back, killed by scpp_action_save_lines; the change mark on the output, killed by
+  scpp_action_step2_review), gui GREEN 79bc117 (scpp_walk_refresh, e3-gui.log). E3 decisions: T-PN-07 is F's and is not
+  shown; `<W>` in T-AC-30 is "<R>, <E>"; the Review lines are the output with the mark, Fee, Inputs, the fee warning
+  when it applies, "Not signed"; the save dialog has its own state (not Send's); Esc and the back button share one
+  handler; Esc is not taken by the page while the save dialog is open.
