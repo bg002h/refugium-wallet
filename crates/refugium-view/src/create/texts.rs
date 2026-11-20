@@ -901,6 +901,24 @@ pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
         .replace("<parent title>", parent_title)
 }
 
+// ---- W2 phase B, step B3: the closing check (§W2-12, W1T §T19.3 items 4 and 8).
+/// W2-C-01 (warning).
+pub const W2_C_01: &str = "";
+/// W2-C-02 (body); `<path>` is filled by the caller.
+pub const W2_C_02: &str = "";
+/// W2-C-03 (warning); `<path>` and `<os error>` are filled by the caller.
+pub const W2_C_03: &str = "";
+/// W2-C-04 (warning); `<path>` and `<plan-id, plan-sha256 or network>` are filled by the caller.
+pub const W2_C_04: &str = "";
+/// W2-C-05 (body).
+pub const W2_C_05: &str = "";
+/// W2-C-06 (warning).
+pub const W2_C_06: &str = "";
+/// W2-C-07 (warning); `<path>` and `<os error>` are filled by the caller.
+pub const W2_C_07: &str = "";
+/// W2-C-08 (warning).
+pub const W2_C_08: &str = "";
+
 // ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
 /// W2-H-03 (warning); `l` is `<L>`.
 pub fn w2_h_03(l: char) -> String {

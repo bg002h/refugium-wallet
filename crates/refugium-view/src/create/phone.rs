@@ -24,6 +24,32 @@ pub const PHONE_PLATE: &str = "A plate for it";
 /// The one action of W2-H-03 and W2-H-07 (§W2-12, STOP-9).
 pub const HOT_DECLINE: &str = "Make the card without a phone wallet";
 
+/// The closing result's action (§W2-12).
+pub const CLOSING_READ: &str = "Read the closing result";
+/// The action after a failed write of the closing file (§W2-12).
+pub const CLOSING_WRITE_AGAIN: &str = "Write the closing file again";
+
+/// What reading the closing result gave (§W2-12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClosingRead {
+    /// `result pass`.
+    Pass,
+    /// `result fail`.
+    Fail,
+    /// W2-C-03 or W2-C-04: the text shown, nothing kept.
+    Refused(String),
+}
+
+/// What steps 5 and 6 show of the closing check (§W2-12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClosingView {
+    /// W2-C-01 and W2-C-02, -07 or -08, or W2-C-05, or W2-C-06; then a refusal of the
+    /// last read.
+    pub lines: Vec<String>,
+    /// The actions offered.
+    pub actions: Vec<&'static str>,
+}
+
 /// What shows when the plan has a phone wallet and the hand-back has none (§W2-12).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HotNotice {
@@ -359,6 +385,21 @@ impl CreateModel {
             r.push_str(",hot");
         }
         v
+    }
+
+    /// The closing check on steps 5 and 6; `None` before a card is minted.
+    pub fn closing_view(&self) -> Option<ClosingView> {
+        None
+    }
+
+    /// Read the closing result at the closing-out path (§W2-12).
+    pub fn read_closing_result(&mut self) -> ClosingRead {
+        ClosingRead::Refused(String::new())
+    }
+
+    /// Write the closing file again at the same path; whether it was written.
+    pub fn write_closing_again(&mut self) -> bool {
+        false
     }
 
     /// Whether the plan has a phone wallet plate (the answer is Yes, its tick is on).
