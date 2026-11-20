@@ -1431,3 +1431,212 @@ fn scp_coin_opening_no_confirmed() {
         )]
     );
 }
+
+// ---- B3b: the actions card -------------------------------------------------------------
+
+use refugium_view::send::{NO_ANYTIME_TEXT, TAPROOT_TEXT};
+use refugium_view::wallet::{Actions, ActionsInput, actions, read_label};
+
+const NO_READ: &str = "Press Recheck balance to read this Refugium's amounts.";
+
+/// One actions card for a wallet the row names.
+struct Act<'a> {
+    paths: &'a str,
+    e: u64,
+    d: FirstEpoch,
+    kind: Option<Kind>,
+    read: bool,
+    confirmed: bool,
+    descriptor: &'a str,
+    later_member: bool,
+}
+
+impl<'a> Act<'a> {
+    fn on(paths: &'a str) -> Self {
+        Act {
+            paths,
+            e: 0,
+            d: FirstEpoch::Epoch(0),
+            kind: Some(Kind::TakesDeposits),
+            read: true,
+            confirmed: true,
+            descriptor: "wsh(or_d(pk(A),and_v(v:pkh(B),older(1))))#aaaaaaaa",
+            later_member: true,
+        }
+    }
+    fn card(&self) -> Actions {
+        let label = label(self.paths);
+        let r = read_label(&label);
+        actions(&ActionsInput {
+            refuge: "Family vault",
+            e: self.e,
+            no_read: (!self.read).then_some(NO_READ),
+            reading: r.as_ref(),
+            descriptor: self.descriptor,
+            confirmed_coins: self.confirmed,
+            d: &self.d,
+            kind: self.kind,
+            later_member: self.later_member,
+            taproot_text: TAPROOT_TEXT,
+            no_any_time_text: NO_ANYTIME_TEXT,
+        })
+    }
+}
+
+/// (label, enabled, line or reason) of the four buttons.
+fn lines(a: &Actions) -> Vec<(String, bool, String)> {
+    a.controls
+        .iter()
+        .map(|c| (c.label.clone(), c.enabled, c.line.clone()))
+        .collect()
+}
+
+const T_AC_03: &str =
+    "Your coins stay in Origin, and each coin's wait starts again when the refresh confirms.";
+const T_WS_19: &str = "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.";
+const T_SD_10: &str = "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+const T_WS_20: &str = "This wallet has no confirmed coins yet.";
+
+/// SP-8's table: every precondition met (on, its line) and each violated alone (off, its reason).
+#[test]
+fn scpp_actions_table() {
+    let t_ac_07 = "Your coins go to Epoch I (epoch 1 in mr), the next epoch, with a later date.";
+    let t_ac_06 = "Your coins go to Epoch II (epoch 2 in mr), the wallet that takes deposits now, with a later date.";
+    let on = |a: &Act<'_>| lines(&a.card());
+    let l = |s: &str, on: bool, line: &str| (s.to_owned(), on, line.to_owned());
+    // Every precondition met, e = d = 0: Move forward's target is e + 1 (T-AC-07).
+    assert_eq!(
+        on(&Act::on(WAIT_ONLY)),
+        vec![
+            l("Receive", true, ""),
+            l("Send", true, ""),
+            l("Refresh the wait", true, T_AC_03),
+            l("Move forward", true, t_ac_07)
+        ]
+    );
+    // e below d: Move forward's target is d (T-AC-06).
+    let mut a = Act::on(WAIT_ONLY);
+    a.d = FirstEpoch::Epoch(2);
+    a.kind = Some(Kind::InsideLead);
+    assert_eq!(on(&a)[3], l("Move forward", true, t_ac_06));
+    // An open epoch: Refresh also says T-AC-04.
+    a.kind = Some(Kind::Open);
+    assert_eq!(
+        on(&a)[2],
+        l(
+            "Refresh the wait",
+            true,
+            &format!("{T_AC_03} Origin stays open to your heirs.")
+        )
+    );
+    // No read with amounts: all four off with the panel's text.
+    let mut a = Act::on(WAIT_ONLY);
+    a.read = false;
+    assert!(
+        on(&a).iter().all(|c| !c.1 && c.2 == NO_READ),
+        "{:?}",
+        on(&a)
+    );
+    // e is not d(k): Receive off with T-WS-16, T-WS-17 and T-WS-18.
+    let mut a = Act::on(WAIT_ONLY);
+    a.e = 1;
+    a.d = FirstEpoch::Epoch(2);
+    a.kind = Some(Kind::InsideLead);
+    let card = a.card();
+    let r = &card.controls[0];
+    assert_eq!(
+        (r.enabled, r.line.as_str()),
+        (
+            false,
+            "Family vault takes deposits in Epoch II now, not here."
+        ),
+        "T-WS-16"
+    );
+    assert_eq!(
+        r.open_epoch,
+        Some(("Open Epoch II".to_owned(), 2)),
+        "T-WS-17"
+    );
+    assert_eq!(
+        r.note.as_deref(),
+        Some("Refugium hands out each refuge's addresses in one epoch at a time."),
+        "T-WS-18"
+    );
+    // d none: Receive and Move forward off with T-SD-10; Refresh stays on.
+    let mut a = Act::on(WAIT_ONLY);
+    a.d = FirstEpoch::None;
+    a.kind = Some(Kind::InsideLead);
+    let v = on(&a);
+    assert_eq!((v[0].1, v[0].2.as_str()), (false, T_SD_10));
+    assert_eq!((v[3].1, v[3].2.as_str()), (false, T_SD_10));
+    assert!(v[1].1 && v[2].1, "Send and Refresh stay on");
+    // d refused: Receive, Refresh and Move forward off with T-WS-19; mr's panel shows once.
+    let mut a = Act::on(WAIT_ONLY);
+    a.d = FirstEpoch::Refused("mr: x".into());
+    a.kind = None;
+    let card = a.card();
+    let v = lines(&card);
+    for i in [0, 2, 3] {
+        assert_eq!((v[i].1, v[i].2.as_str()), (false, T_WS_19), "{}", v[i].0);
+    }
+    assert!(v[1].1, "Send does not read d");
+    assert!(card.panel);
+    // No confirmed coins: Send, Refresh and Move forward off with T-WS-20.
+    let mut a = Act::on(WAIT_ONLY);
+    a.confirmed = false;
+    let v = on(&a);
+    for i in [1, 2, 3] {
+        assert_eq!((v[i].1, v[i].2.as_str()), (false, T_WS_20), "{}", v[i].0);
+    }
+    assert!(v[0].1, "Receive does not need coins");
+    // A taproot descriptor and a label with no any-time part: the built texts.
+    let mut a = Act::on(WAIT_ONLY);
+    a.descriptor = "tr(A)#aaaaaaaa";
+    assert_eq!(on(&a)[1].2, TAPROOT_TEXT);
+    let a = Act::on("@0 each UTXO's confirmation + 52,560 blocks");
+    assert_eq!(on(&a)[1].2, NO_ANYTIME_TEXT);
+    // The foot.
+    assert_eq!(
+        Act::on(WAIT_ONLY).card().foot,
+        "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent."
+    );
+}
+
+/// SP-8: a card with no epoch axis (the export lists no member at any epoch but 0): Move forward off with T-AC-08.
+#[test]
+fn scp_move_forward_off_one_epoch() {
+    let mut a = Act::on(WAIT_ONLY);
+    a.later_member = false;
+    let v = lines(&a.card());
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Family vault has one epoch only, so there is no later date to move to."
+        ),
+        "T-AC-08"
+    );
+    assert!(v[2].1, "Refresh is not affected");
+}
+
+/// SP-8: Refresh the wait on a date wallet is off: T-AC-05 with a date, T-AC-34 with none.
+#[test]
+fn scp_refresh_off_date_wallet() {
+    for paths in [DATE_H, DATE_CAL] {
+        let v = lines(&Act::on(paths).card());
+        assert_eq!(
+            (v[2].1, v[2].2.as_str()),
+            (
+                false,
+                "Family vault opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+            ),
+            "T-AC-05 on {paths}"
+        );
+    }
+    let v = lines(&Act::on("@0 any time; @1 from after the year 9999").card());
+    assert_eq!(
+        (v[2].1, v[2].2.as_str()),
+        (false, "Family vault has no wait to start again."),
+        "T-AC-34"
+    );
+}

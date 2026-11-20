@@ -2,10 +2,12 @@
 //! label reads (waits, dates, floors, coin openings) and the wallet screen's content. Pure
 //! functions over text and numbers; no clock, no node.
 
+pub mod actions;
 pub mod label;
 pub mod screen;
 pub mod texts;
 
+pub use actions::{Actions, ActionsInput, Control, actions};
 pub use label::{
     Card, Classes, Dates, Floor, Lead, Lock, Part, PartKind, Reading, Subtitle, classes,
     days_to_date, read_label, wallet_descriptor, wallet_open_height,

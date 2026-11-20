@@ -132,11 +132,12 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     let height_reached = r
         .epoch_date
         .is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
-    let calendar_reached = input.kind == Some(Kind::Open) && !r.parts.iter().any(|p| {
-        p.locks.iter().any(
+    let calendar_reached = input.kind == Some(Kind::Open)
+        && !r.parts.iter().any(|p| {
+            p.locks.iter().any(
             |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
         )
-    });
+        });
     let floor_ahead = matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached;
     let confirmed: Vec<u64> = input
         .coins
