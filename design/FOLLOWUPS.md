@@ -8409,4 +8409,4 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: W2 (wiring, as phase A's)
 - Source: PLAN_w2_mr_gui_sitting.md B1-B4 name view rows only
-- Owed: Slint wiring of the phone wallet section (W2-H-*), the closing check lines and actions (W2-C-*, "Read the closing result", "Write the closing file again"), "Make the card without a phone wallet" and spend or watch (W2-W-*); `w2_finish_waits_for_exchange` and the finish button T-EN-01 (FIX-D1 PR; `CreateModel::exchange_complete` is the predicate).
+- Owed: `w2_finish_waits_for_exchange` and the finish button T-EN-01 (FIX-D1 PR; `CreateModel::exchange_complete` is the predicate). The Slint controls (the phone wallet answers, the closing check, "Make the card without a phone wallet", spend or watch) are wired in resume 2: rows `w2_wire_phone_*` in crates/mr-gui/tests/w2_sitting_wiring.rs.

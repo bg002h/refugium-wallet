@@ -39,6 +39,7 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod phone;
 mod sitting;
 
 /// What the bridge last showed of each panel, so a refresh redraws a panel
@@ -210,6 +211,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
     sitting::wire(app, &ctl);
+    phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -1900,6 +1902,7 @@ fn draw(app: &AppWindow, c: &Shared) {
     let sit = &ctl.sit;
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
+        phone::draw(&b, m);
         let rail: Vec<CrRail> = m
             .rail()
             .into_iter()
