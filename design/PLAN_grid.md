@@ -114,7 +114,7 @@ first assertion fails with `left` the empty value and `right` the named text or 
 error. `SEAM` lines name tests that exist only after the screens build; the gate counts them in built mode only.
 
 **Gate commands every step runs** (once to a file, then grep `^FAIL`, `^RESULT` and the nextest `Summary`):
-`scripts/plan-grid-gate.sh built` with `STEPS="<step>"` for the counts; the step's RED command is its FILTER line as
+`PLAN=design/PLAN_grid.md SPEC=design/SPEC_grid.md COV=design/PLAN_grid-coverage.tsv FOLLOWUPS=design/FOLLOWUPS.md STEPS="<step>" bash scripts/plan-grid-gate.sh built` (the script is not executable: run it with `bash`) for the counts; the step's RED command is its FILTER line as
 `cargo nextest run --locked -p <pkg> --test <target> -E 'test(=a) | test(=b)'`, expected "N tests run, N failed".
 Full gate at each phase's last step: see "The full gate". **Golden commit:** a step that changes pixels of a dashboard
 golden ends with one extra commit that re-blesses only the goldens whose compare failed, named in its message (GR-22).
@@ -505,6 +505,6 @@ regtest row's Core behaviour is right; `.github`; the screens plan's own rows.
 `cargo test --locked --workspace --doc`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, and the same
 with `--target x86_64-pc-windows-gnu`); `windows` (nextest and doc tests on `x86_64-pc-windows-gnu`; CI on the head);
 `policy` (`scripts/deny.sh --self-test`, `scripts/codec-check.sh` and `--self-test`, `scripts/check-unwrap-deny.sh`,
-`scripts/check-unwrap-deny-plant-target-test.sh`, `ci/run-decision-test.sh`, `ci/code-docs-check.sh`); `xvfb`
+`scripts/check-unwrap-deny-plant-target-test.sh`, `ci/run-decision-test.sh`, `bash ci/code-docs-check.sh` (not executable)); `xvfb`
 (`scripts/xvfb-tests.sh`, `scripts/w38-xvfb-diag.sh` inside `nix develop .#xvfb`); `regtest` (`scripts/regtest.sh` with
 Core 31.1 and 26.0 from `ci/regtest/get-core.sh`; counts only change in 6.1); the spec gate and this plan's gate.
