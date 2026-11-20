@@ -140,6 +140,8 @@ W1 owners (the mr W1 lane, not this plan's): `w2-build-16-w1-st-pp-05`, `w2-buil
 `w2-build-18-5-w1-hot-texts`, `w2-build-18-6-w1-hot-rows`, `w2-build-18-7-w1-note-errata`. The rw step that waits on each is in the table above ("Waits on").
 `w2-hot-watch-balance`, `w2-hot-wallet-spend` (phase "hot wallet") and `w2-real-terminal-e` (W3) stay open and are
 not this plan's.
+Phase B's build adds four deferred lines (coordinator RULING 2, 11-19: the temporary pin to mr #199's head and mr's
+W1T grammar): `w2-b-temp-pin-a761c728`, `w2-b-record-seed-blocks`, `w2-b-w1t-errata-rest` and `w2-b-slint-wiring`.
 
 **Pin step A2 (W1 build item 1).** mr's master at 5c4f5966 holds `sitting::handback`, `text` and `CreateRequest::
 root_record` but not `plan`, `closing` or `verify_code`; the pin moves to the first mr master commit that holds all

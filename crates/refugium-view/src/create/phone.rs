@@ -9,7 +9,7 @@ use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::{
     CreateModel, Entry, RowId, W2_C_01, W2_C_02, W2_C_03, W2_C_04, W2_C_05, W2_C_06, W2_C_07,
-    W2_C_08, W2_H_01, W2_H_05, w2_h_02, w2_h_03, w2_h_06, w2_h_07, w2_h_08,
+    W2_C_08, W2_H_01, W2_H_05, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06, w2_w_04, w2_h_02, w2_h_03, w2_h_06, w2_h_07, w2_h_08,
 };
 use crate::wizard::texts::fill;
 
@@ -32,6 +32,8 @@ pub(super) struct ClosingState {
     pub(super) bytes: Vec<u8>,
     /// W2-C-03 or W2-C-04 of the last read.
     pub(super) note: Option<String>,
+    /// "None of these" is chosen (W2-W-05; not kept in the draft).
+    pub(super) none: bool,
 }
 
 /// I8's `arg` words (§W2-12; W1T §T10.1): the one backquoted span of `create`'s stdout that
@@ -458,7 +460,23 @@ impl CreateModel {
         let hb = handback::parse(&self.sitting.read.as_ref()?.bytes).ok()?;
         let h = hb.hot?;
         let parent = hb.keys.iter().find(|k| k.letter == h.letter)?;
+        // `create` asks the device's name (a free label, printed in the kit notes, never a
+        // secret): "<holder>'s phone", the holder's title cut to what `create` accepts.
+        let title = self
+            .build_seeds()
+            .into_iter()
+            .find(|s| self.plan_person(*s).is_some_and(|(p, _)| p == parent.person))
+            .map_or_else(String::new, |s| self.people.title(s.person));
+        let words: Vec<String> = title
+            .split_whitespace()
+            .take(2)
+            .map(|w| w.chars().take(12).collect())
+            .collect();
+        let device = format!("{}'s phone", words.join(" "))
+            .trim_start_matches("'s ")
+            .to_owned();
         Some(super::run::HotRequest {
+            device,
             child: format!("{}:{}", h.letter, h.words),
             record: format!("{}/{}/{}={}", h.letter, h.words, h.index, h.word1),
             keys: h.keys,
@@ -487,23 +505,123 @@ impl CreateModel {
 
     /// "Spend or watch" (§W2-13): `None` until the closing check passed.
     pub fn spend_or_watch(&self) -> Option<SpendWatch> {
-        None
+        if self.sitting.hot.closing != Some(Closing::Pass) || self.hot_request().is_none() {
+            return None;
+        }
+        self.minted.as_ref()?;
+        let h = &self.sitting.hot;
+        let accounts = if h.watch {
+            self.phone_addresses()
+                .into_iter()
+                .map(|(account, address)| AccountPick {
+                    account,
+                    label: format!("BIP {account}: {address}"),
+                    chosen: h.account == Some(account),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Some(SpendWatch {
+            body: W2_W_01,
+            spend_label: "Spend from this computer",
+            spend_enabled: false,
+            spend_reason: W2_W_02,
+            watch_label: "Watch only; my phone spends",
+            watch: h.watch,
+            account_question: h.watch.then_some(W2_W_03),
+            accounts,
+            none_label: W2_W_06,
+            account_line: h
+                .account
+                .filter(|_| h.watch)
+                .map(|a| w2_w_04(&format!("BIP {a}"))),
+            none_warning: (h.watch && self.sitting.closing.none).then(|| W2_W_05.to_owned()),
+        })
     }
 
-    /// Choose "Watch only; my phone spends" (or leave it); whether it changed.
-    pub fn choose_watch(&mut self, _on: bool) -> bool {
-        false
+    /// The four first addresses Mint printed for the phone wallet (mr's cheap wallet line:
+    /// `first receive address of account 0: <a> (BIP 86), <a> (BIP 84), ...`).
+    fn phone_addresses(&self) -> Vec<(u16, String)> {
+        const KEY: &str = "first receive address of account 0: ";
+        let Some(m) = &self.minted else {
+            return Vec::new();
+        };
+        let Some(line) = m.stdout.iter().find_map(|l| l.split_once(KEY).map(|(_, r)| r)) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for part in line.split(", ") {
+            let Some((addr, bip)) = part.trim().rsplit_once(" (BIP ") else {
+                continue;
+            };
+            if let Ok(n) = bip.trim_end_matches(')').parse::<u16>() {
+                out.push((n, addr.to_owned()));
+            }
+        }
+        out
+    }
+
+    /// Choose "Watch only; my phone spends" (or leave it); whether it changed. The account
+    /// goes with it.
+    pub fn choose_watch(&mut self, on: bool) -> bool {
+        if self.spend_or_watch().is_none() || self.sitting.hot.watch == on {
+            return false;
+        }
+        self.sitting.hot.watch = on;
+        self.sitting.hot.account = None;
+        self.sitting.closing.none = false;
+        true
     }
 
     /// Choose the account the phone wallet's first address matches (86, 84, 49, 44), or
-    /// `None` for "None of these"; whether it changed.
-    pub fn choose_account(&mut self, _account: Option<u16>) -> bool {
-        false
+    /// `None` for "None of these" (W2-W-05); whether it changed.
+    pub fn choose_account(&mut self, account: Option<u16>) -> bool {
+        if !self.sitting.hot.watch || self.spend_or_watch().is_none() {
+            return false;
+        }
+        match account {
+            Some(a) if [86, 84, 49, 44].contains(&a) => {
+                if self.sitting.hot.account == Some(a) {
+                    return false;
+                }
+                self.sitting.hot.account = Some(a);
+                self.sitting.closing.none = false;
+            }
+            Some(_) => return false,
+            None => {
+                if self.sitting.closing.none && self.sitting.hot.account.is_none() {
+                    return false;
+                }
+                self.sitting.hot.account = None;
+                self.sitting.closing.none = true;
+            }
+        }
+        true
     }
 
-    /// Whether the exchange is complete (D1's ruling, text (5)): create's finish waits for it.
+    /// Whether the exchange is complete (D1's ruling, text (5)): W2-C-05 shows and W2-W-04
+    /// shows (an account is kept); "Make the card without a phone wallet" completes it at
+    /// Minted; a card with no phone wallet planned is complete at Minted. Create's finish waits
+    /// for it.
     pub fn exchange_complete(&self) -> bool {
-        false
+        if self.minted.is_none() || self.entry != Entry::BuildMyOwn {
+            return false;
+        }
+        let planned = self
+            .sitting
+            .exported
+            .as_ref()
+            .and_then(|e| plan::parse(&e.bytes).ok())
+            .is_some_and(|p| p.hot.is_some());
+        if !planned {
+            return true;
+        }
+        if self.hot_request().is_none() {
+            return self.sitting.hot.declined;
+        }
+        let h = &self.sitting.hot;
+        h.closing == Some(Closing::Pass) && h.watch && h.account.is_some()
     }
 
     /// The closing check on steps 5 and 6; `None` before a card is minted.
@@ -617,6 +735,8 @@ impl CreateModel {
     pub(super) fn write_closing(&mut self) {
         self.sitting.closing = ClosingState::default();
         self.sitting.hot.closing = None;
+        self.sitting.hot.watch = false;
+        self.sitting.hot.account = None;
         let (Some(m), Some(e), Some(r)) =
             (&self.minted, &self.sitting.exported, &self.sitting.read)
         else {

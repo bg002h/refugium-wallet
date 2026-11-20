@@ -490,6 +490,36 @@ impl CreateModel {
                 fp: hk.fingerprint.clone(),
             });
         }
+        // The phone wallet seed's plate (§W2-10): block `hot`, the first `hot-key`'s fingerprint.
+        if let Some(h) = hb.hot.as_ref().filter(|h| h.verified == Some(false)) {
+            let token = self
+                .sitting
+                .exported
+                .as_ref()
+                .and_then(|e| plan::parse(&e.bytes).ok())
+                .and_then(|p| p.hot)
+                .map(|x| x.holder);
+            let holder = self
+                .build_seeds()
+                .into_iter()
+                .find(|s| self.plan_person(*s).map(|(p, _)| p) == token)
+                .map(|s| self.people.title(s.person))
+                .unwrap_or_default();
+            out.push(PlateInfo {
+                plate: Plate::Hot,
+                block: "hot".to_owned(),
+                title: format!("HOT SEED {}", h.word1),
+                covers: "the phone wallet seed".to_owned(),
+                holder,
+                fp: h
+                    .keys
+                    .first()
+                    .and_then(|k| k.strip_prefix('['))
+                    .and_then(|k| k.split('/').next())
+                    .unwrap_or_default()
+                    .to_owned(),
+            });
+        }
         out
     }
 

@@ -237,8 +237,8 @@ mr-sitting is Linux only):
   `PATH` with every empty or relative entry removed (none left: neither program is found). mr-gui resolves each name
   on it once (the first executable regular file, as `execvp` finds it) and spawns, with no shell of its own, argv
   `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan path> --hand-back <hand-back path>`,
-  followed, for a plan with a `hot` block, by `--closing-in <closing-in path> --closing-out <closing-out path>`
-  (W1 §3.1: required exactly then, ST-START-08; given for a plan without one, ST-START-09; the same holds for every
+  followed, for every plan, by `--closing-in <closing-in path> --closing-out <closing-out path>`
+  (W1T §T19.3 item 2: the pair is given for every plan, not only one with a `hot` block; the same holds for every
   `sit` command form below and in W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05; `verify` takes neither, §W2-10), where `<LANG>` and `<XDG_RUNTIME_DIR>` are mr-gui's own values (an unset one is passed as the empty argument, and
   `mr-sitting` then gets no such key). The terminal's environment is emptied but for `PATH` (the search path),
   `HOME`, `LANG`, `XDG_RUNTIME_DIR`, `DISPLAY`, `WAYLAND_DISPLAY` and `XAUTHORITY` (each only when set in mr-gui's
@@ -266,7 +266,7 @@ mr-sitting is Linux only):
   A spawn error shows W2-SI-03.
 - **Linux, `mr-sitting` found and `x-terminal-emulator` not found:** W2-SI-04 with the command to run,
   `mr-sitting sit --plan '<plan path>' --hand-back '<hand-back path>'` (absolute paths, each in
-  single quotes, a `'` inside written `'\''`; a plan with a `hot` block adds
+  single quotes, a `'` inside written `'\''`; every plan adds
   `--closing-in '<closing-in path>' --closing-out '<closing-out path>'`), and a "Copy the command"
   button (public text only).
 - **Linux, `mr-sitting` not found** (whether or not `x-terminal-emulator` is): W2-SI-08 and W2-SI-05's command (next
@@ -274,10 +274,10 @@ mr-sitting is Linux only):
   this computer would fail as printed (command not found).
 - **Not Linux:** W2-SI-05 (take the plan to the `mr-sitting-stick` or a Linux computer; bring
   the hand-back back) with the command `mr-sitting sit --plan ./refugium-plan-<plan-id>.txt
-  --hand-back ./refugium-handback-<plan-id>.txt` (run in the folder; the `./` gives the hand-back a
-  folder that exists, W1 ST-START-04, where a bare file name's folder is the empty path; a plan
-  with a `hot` block adds `--closing-in ./refugium-closing-in-<plan-id>.txt --closing-out
-  ./refugium-closing-out-<plan-id>.txt`) and the same copy button.
+  --hand-back ./refugium-handback-<plan-id>.txt --closing-in ./refugium-closing-in-<plan-id>.txt
+  --closing-out ./refugium-closing-out-<plan-id>.txt` (run in the folder; the `./` gives the hand-back a
+  folder that exists, W1 ST-START-04, where a bare file name's folder is the empty path; every plan
+  has the closing pair, W1T §T19.3 item 2) and the same copy button.
 
 A later export after a change (§W2-9) writes a new plan with a new plan-id; the earlier
 plan and hand-back files are left where they are (they are public, note I2).
@@ -379,7 +379,7 @@ plate, not per key: a root's covers the root and its grown keys (W1 §5), a key'
 phone wallet's `hot`. Shown at step 4 (under W2-HB-05), at step 5 (above Mint, not blocking:
 M6, "mr-gui may mint with a `verified no` key"), at step 6, and in Receive (below). Text W2-V-01, with three actions. `<TITLE>` in W2-V-01 … W2-V-07 is the plate's engraved title (W1 §6, I3 `title`): root 1
 `KEEP; DO NOT LOAD`; key `<L>` `SEED <L>` (a brought key: its read letter); the phone wallet seed `HOT SEED <C>`,
-where `<C>` is the child's own letter, `mr_codec::hotrecord::word_letter(1, <word 1>)` of I2's `hot` line as a
+where `<C>` is the child's own letter, I2's `hot` line's fourth field (W1T §T19.1), a
 letter A-P, never the `hot` line's `<L>` (the parent's). `<the keys it covers>`: a root `root 1, key <L>, …` (its
 grown keys, ascending); a key `key <L>`; the phone wallet seed `the phone wallet seed`. The actions:
 
@@ -473,7 +473,7 @@ is in RAM with its passphrase. `mr-sitting` first asks the holder whether that s
 another card before (ST-HOT-09; `y`: no phone wallet, ST-HOT-03); on `n` it reads the holder's phone wallet
 words and searches that parent's
 BIP-85 children at the typed length, indexes 0 to 15, for the same entropy; a match gives `<len>/<i>`, and I2's
-`hot` block is then exactly today's (`hot <L> <len> <i> <word 1>`, `hot-key`, `hot-parent-passphrase`,
+`hot` block is then (`hot <L> <len> <i> <C>`, `<C>` the child's own letter A-P, W1T §T19.1; `hot-key`, `hot-parent-passphrase`,
 `verified`). Every `create` input below is unchanged and there is no `mr` change. The child gets no passphrase
 (B51). A child whose letter is the parent's or is in `hot-taken`, the plan's key letters or the read letters is
 refused in the sitting (W1 ST-HOT-08), because `create` would refuse it. A non-child is refused (W1 ST-HOT-07):
@@ -485,7 +485,7 @@ adds (K15 for the flags; mr spec §7 record route, Q11):
 | `CreateRequest` field | Value |
 |---|---|
 | `hot_child` | `<L>:<len>` from I2's `hot <L> <len> …` (the length used; ST-HOT-02 may have changed it) |
-| `hot_record` | one value `<L>/<len>/<i>=<word 1>` from I2's `hot` line |
+| `hot_record` | one value `<L>/<len>/<i>=<C>` from I2's `hot` line (`<C>` is its fourth field, W1T §T19.1) |
 | `hot_key` | I2's `hot-key` values, in order |
 | `hot_parent_passphrase` | I2's `hot-parent-passphrase` |
 | `hot_parent_fp` | key `<L>`'s `fingerprint` in I2 (note §2.12) |
@@ -497,26 +497,30 @@ W2-H-03 shows (W2-H-07 for `hot ?`), with one action, **"Make the card without a
 then sets no `hot_*` field and no `first_hot_child`; the phone wallet answers stay as they are and the plan stays
 current (the choice is kept in the draft, `hot.declined`); W2-H-05 shows in place of W2-H-03 or W2-H-07.
 
-**Closing check (I8, I9; B44, AW 16, W1 §7, §8.7).** When Mint gives a card and the hand-back
-used has a `hot` block, step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path
-(§W2-6) with `mr_codec::sitting::closing` (W1 §7.1,
-L411-429): `network`, that plan's `plan-id` and `plan-sha256`, and the `arg` lines: the words,
+**Closing check (I8, I9; B44, AW 16, W1 §7, §8.7; grammar: W1T §T10.1, §T19.3 items 2 to 4 and 8, mr
+`design/SPEC_w1t_mr_sitting_tui.md` at a761c728).** When Mint gives a card (every plan, with or without a
+`hot` block), step 5 shows W2-C-01 and mr-gui writes I8 at the closing-in path, atomically (`<path>.tmp`,
+write, `fsync`, rename; the sitting polls), (§W2-6) with `mr_codec::sitting::closing`: `network`, that plan's
+`plan-id` and `plan-sha256`, `handback-sha256` (the SHA-256 of the hand-back's bytes as mr-gui read them for
+this Mint), one `card` line per string of the card, in order, one `record @<j>=<record>` line per seat of the
+card that no key of the hand-back fills (a seat filled from a key record typed in mr-gui), ascending `j`, and,
+only with a `hot` block, the `arg` lines: the words,
 one per line, of the parentage-form command in Mint's closing checklist (the one backquoted span of `create`'s stdout, from a backquote through the next backquote, that begins
 `` `mr verify MR1_CARD `` and holds ` --hot-record `: K16's `parentage_step`; the checklist's other
-`mr verify MR1_CARD` spans have no `--hot-record` and are never used; none or more than one such span: Mint's card
+`mr verify MR1_CARD` spans have no `--hot-record` and are never used; none or more than one such span, for a plan with a `hot` block: Mint's card
 stands, no I8 is written, W2-C-01 stays and W2-C-08 shows in place of W2-C-02, with no action), after `mr verify`, with the card's
 string(s) in place of `MR1_CARD` (one `arg` per string), the two words `"KEY_1"` `"KEY_2"`
 together by the records of the parent key's seats, one `arg` per seat in ascending `j`, each
 `@<j>=<record>` (the hand-back's `record` values; K16 prints those two placeholders whatever the
 seat count, and the parentage form passes with the parent's seats alone), quotes
 removed, and `"SEEDS_YOU_HOLD"` kept as the one word `SEEDS_YOU_HOLD` after `--seeds`. Then
-W2-C-02 (type `ready` in the sitting). A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01
+W2-C-02 (go back to mr-sitting). A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01
 stays) with the action **"Write the closing file again"**, which writes it again at the same
 path (the sitting reads it from there). **"Read the closing result"** reads
 the closing-out path (§W2-6; W1 §7.2) with the same text rules: unreadable
 W2-C-03; not this plan's W2-C-04; `result pass` W2-C-05; `result fail` W2-C-06 (make no
 deposit). The result is kept in the draft; while none is read, W2-C-01 stays on steps 5 and 6.
-If the holder typed `later` in the session (ST-CL-02), W2-C-01 stays: mr-gui has nothing more
+If the holder skipped the check in the session (ST-CL-02), W2-C-01 stays: mr-gui has nothing more
 to run (W1's fallback is the checklist command, printed by `create` in the kit notes).
 
 ## W2-13 After the card: spend or watch (W-walk-22; phase B)
@@ -531,6 +535,11 @@ Q11) and W2-W-03 with five radios: one per account, in the order BIP 86, 84, 49,
 and the choice and that account are kept (§W2-15 `hot.use`, `hot.account`). W2-W-06: W2-W-05;
 the question stays. Watching the phone wallet's balance from the node is not in W2 (FOLLOWUPS
 `w2-hot-watch-balance`, §W2-23 item 14).
+
+**The exchange is complete** for a card minted with a phone wallet once W2-C-05 shows and W2-W-04 shows, so an
+account is kept. "Make the card without a phone wallet" (W2-12) completes it at Minted. W2-C-03, W2-C-04,
+W2-C-06, W2-C-07, W2-C-08, no result read, and W2-W-05 leave it incomplete. Create's finish (SPEC_screens_plan
+SP-4 item 3) waits for it.
 
 ## W2-14 Phase D: what goes with the Sitting build (B5)
 

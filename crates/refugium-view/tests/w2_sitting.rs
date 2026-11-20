@@ -3052,7 +3052,7 @@ const H_03: &str = "The sitting made no phone wallet: every BIP-85 child of seed
 const H_05: &str = "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
 const H_07: &str = "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.";
 
-/// The four `hot-key` values of seed B's child 24/5 (design/fixtures/w2-hot-vectors.txt).
+/// The four `hot-key` values of seed B's child 24/5 (the hot-wallet test vectors).
 const HOT_KEYS: [&str; 4] = [
     "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
     "[7fc514ac/84h/1h/0h]tpubDCvoHhSAPYRVn5ozh4NB9Ak1PHa2XnRuBSYAkPykEskARouivBtAbT5SC5UTsUKhhom3C6sJPxAxiJtBgwo3RuHCk5tUZowWVWdQTvVbTjY",

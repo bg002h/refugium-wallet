@@ -84,6 +84,18 @@ pub(crate) struct HotRequest {
     pub(crate) parent_fp: String,
     /// `first_hot_child`: `<L>`.
     pub(crate) first: String,
+    /// The label `create` asks for on stdin: the device that holds the hot child.
+    pub(crate) device: String,
+}
+
+impl Inputs {
+    /// What `create` reads on stdin: the phone wallet's device name, one line, when the
+    /// request has a hot child (`create`'s last question), else nothing.
+    pub(crate) fn stdin(&self) -> String {
+        self.hot
+            .as_ref()
+            .map_or_else(String::new, |h| format!("{}\n", h.device))
+    }
 }
 
 /// Build my own's plane, as the shapes file (S4-8) is written from it.
@@ -251,8 +263,13 @@ pub(crate) struct Called {
 
 /// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
 /// `Io`").
-pub(crate) fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
-    let mut io = ScriptedIo::new("");
+pub(crate) fn call(
+    api: &dyn CreateApi,
+    req: CreateRequest,
+    tip: Option<Tip>,
+    stdin: &str,
+) -> Called {
+    let mut io = ScriptedIo::new(stdin);
     let shapes = req.shapes.clone();
     let root_record = req.root_record.clone();
     let o = api.create(req, NETWORK, &mut io);
@@ -286,7 +303,7 @@ pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Resu
         return Err(SHAPES_FILE_TEXT.to_owned());
     }
     req.root_label_set_id = true;
-    Ok(call(api, req, Some(tip)))
+    Ok(call(api, req, Some(tip), &inputs.stdin()))
 }
 
 /// Step 3's path line call: the inputs of steps 1 and 2 at the session tip.
@@ -312,7 +329,7 @@ pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
     let req = c.inputs.request(Some(c.tip), false);
     let unwritten = c.inputs.shapes.is_some() && req.shapes.is_none();
     PathDone {
-        result: (!unwritten).then(|| call(api, req, Some(c.tip))),
+        result: (!unwritten).then(|| call(api, req, Some(c.tip), "")),
         generation: c.generation,
         refusal: unwritten.then(|| SHAPES_FILE_TEXT.to_owned()),
     }
@@ -399,7 +416,7 @@ pub fn run_mint(
                         refusal = Some(SHAPES_FILE_TEXT.to_owned());
                         None
                     } else {
-                        Some(call(api, req, Some(tip)))
+                        Some(call(api, req, Some(tip), &inputs.stdin()))
                     }
                 }
             }

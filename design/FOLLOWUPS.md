@@ -6797,7 +6797,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-m-phone-wallet-heading-row
 
 - Tier: W2 spec (mr-gui side of the sitting), Minor
-- Status: deferred-minor
+- Status: closed (GREEN B1: w2_page_parts lists `Phone wallet` after `The root`)
 - Owning phase: W2 phase B
 - Source: design/agent-reports/review-w2-spec-r1.md (M-9); coordinator agent-reports/architect-w2-spec-r1.md
 - Owed: §W2-23 item 12: row w2_page_parts (phase A) has no `Phone wallet` heading; phase B adds the section (§W2-1 item 4), so item 12 says the row gains it.
@@ -6973,7 +6973,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-12-phone-wallet
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B1, B2, B3: the `w2_hot_*` and `w2_closing_*` rows green; phase B PR)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 12; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: phone wallet (§W2-12), rows `w2_hot_*`, `w2_closing_files`; at B1 a schema-2 draft with no `hot` loads with the phase-B defaults (plan STOP-P1 (b)). Closed by its GREEN commit.
@@ -6981,7 +6981,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-build-13-spend-or-watch
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B4: row `w2_spend_or_watch` green)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-23 item 13; coordinator agent-reports/architect-w2-spec-r2.md
 - Owed: spend or watch (§W2-13), row `w2_spend_or_watch`. Closed by its GREEN commit.
@@ -7093,7 +7093,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-trace-brought-request-letter
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B2: row `w2_hot_brought_request` green)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-21 row w2_hot_brought_request; design/agent-reports/review-w2-spec-r3.md I-1
 - Owed: RED row w2_hot_brought_request as fixed (a hand-back with Bob `key B` must instead give W2-HB-04, which the build may add as a second case). Closed by its GREEN commit.
@@ -7101,7 +7101,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-closing-parentage-span
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build
+- Status: closed (GREEN B3: `w2_closing_no_span` (none, two spans: W2-C-08) and `w2_closing_files`; `w2_hot_mint_real` at B4)
 - Owning phase: W2 build (phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-12 and §W2-21 rows w2_hot_mint_real, w2_closing_files; design/agent-reports/review-w2-spec-r3.md I-2; design/agent-reports/architect-w2-r3.md Point 1 (final line)
 - Owed: RED rows w2_hot_mint_real as fixed (with the line-215 span chosen it fails on `--hot-record`) and w2_closing_files' no-span and two-span case (a build that takes the first span, or shows W2-C-07, fails on W2-C-08 or on the I8 file). Closed by its GREEN commit.
@@ -7109,7 +7109,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w2-plate-title-fill
 
 - Tier: W2 build (mr-gui side of the sitting)
-- Status: owed-to-build (A texts closed by GREEN A8; the hot case at B4)
+- Status: closed (A texts by GREEN A8; the hot case by GREEN B4)
 - Owning phase: W2 build (phase A texts, hot case phase B)
 - Source: design/SPEC_w2_mr_gui_sitting.md §W2-10 and §W2-21 rows w2_verified_no_warning, w2_hot_mint_real; design/agent-reports/review-w2-spec-r3.md I-3; design/agent-reports/architect-w2-r3.md Point 2
 - Owed: RED row w2_verified_no_warning's new hot case. Closed by its GREEN commit.
@@ -8378,3 +8378,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: coordinator `agent-reports/whole-diff-debuginfo.md` (whole-diff debuginfo mr#206 + rw#142, Claude Sonnet 5.5, claude-sonnet-5-5)
 - Owed: M mr/rw Cargo.toml [profile.dev/test] comment should state why `debug = "line-tables-only"` is set, and for rw that ci.yml overrides it to 0 (review whole-diff-debuginfo M2).
+
+## w2-b-temp-pin-a761c728
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 phase B (before merge, or the first PR after mr #199 merges)
+- Source: coordinator RULING 2 (11-19) in briefs/build-w2-phase-b.md
+- Owed: TEMP PIN of mr-codec to mr draft #199 head a761c728f429f097cfed38664e230b1bbe635468 (not on mr master): repin to mr master after #199 merges, fix the two Cargo.toml comments, rerun codec-check, plan-w2-gate, the suites.
+
+## w2-b-record-seed-blocks
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 (next phase)
+- Source: mr SPEC_w1t_mr_sitting_tui.md §T19.7 (a761c728)
+- Owed: I1 `record-seed <name>` blocks (a seat filled from a key record typed in mr-gui; `Plan.records` is written empty) and the bring-your-own-seed warning in mr-gui.
+
+## w2-b-w1t-errata-rest
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 (next phase)
+- Source: mr SPEC_w1t_mr_sitting_tui.md §T19.3 items 5, 6, 7, 9, 10 (a761c728)
+- Owed: the practice banner and the mainnet refusal for a `practice yes` hand-back (item 5; a practice hand-back is now read, host-test M-1), the passphrased seat's checklist route (6), mr-gui reading the hand-back by itself (7), Receive off after a failed or replaced closing check (9; phase B shows W2-C-06 on Receive only), the record seat's signer route first (10). Receive's W2-C-01/W2-C-06 are shown only for a card with a phone wallet (W1T item 2 says every plan).
+
+## w2-b-slint-wiring
+
+- Tier: W2 build (phase B)
+- Status: deferred-minor
+- Owning phase: W2 (wiring, as phase A's)
+- Source: PLAN_w2_mr_gui_sitting.md B1-B4 name view rows only
+- Owed: Slint wiring of the phone wallet section (W2-H-*), the closing check lines and actions (W2-C-*, "Read the closing result", "Write the closing file again"), "Make the card without a phone wallet" and spend or watch (W2-W-*); `w2_finish_waits_for_exchange` and the finish button T-EN-01 (FIX-D1 PR; `CreateModel::exchange_complete` is the predicate).
