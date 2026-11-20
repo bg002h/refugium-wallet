@@ -266,6 +266,8 @@ pub enum Plate {
     Root,
     /// A key's plate, by its letter.
     Key(char),
+    /// The phone wallet seed's plate (§W2-10, phase B).
+    Hot,
 }
 
 /// One warning of W2-V-01.
@@ -355,6 +357,7 @@ impl VerifyCommand {
         match self.plate {
             Plate::Root => vec!["--root".to_owned(), "1".to_owned()],
             Plate::Key(l) => vec!["--key".to_owned(), l.to_string()],
+            Plate::Hot => vec!["--hot".to_owned()],
         }
     }
 

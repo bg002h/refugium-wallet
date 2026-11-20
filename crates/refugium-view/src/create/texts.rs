@@ -901,6 +901,22 @@ pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
         .replace("<parent title>", parent_title)
 }
 
+// ---- W2 phase B, step B4: spend or watch (§W2-13, §W2-17).
+/// W2-W-01 (body).
+pub const W2_W_01: &str = "";
+/// W2-W-02 (description).
+pub const W2_W_02: &str = "";
+/// W2-W-03 (body).
+pub const W2_W_03: &str = "";
+/// W2-W-04 (body); `account` is `<account>`, `BIP <n>`.
+pub fn w2_w_04(_account: &str) -> String {
+    String::new()
+}
+/// W2-W-05 (warning).
+pub const W2_W_05: &str = "";
+/// W2-W-06 (radio).
+pub const W2_W_06: &str = "";
+
 // ---- W2 phase B, step B3: the closing check (§W2-12, W1T §T19.3 items 4 and 8).
 /// W2-C-01 (warning).
 pub const W2_C_01: &str =

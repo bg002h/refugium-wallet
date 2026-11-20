@@ -670,14 +670,14 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-H-06 | hint | `The phone wallet's plate is optional: its seed can be made again from <parent title>'s plate (seed <L>) and the index the sitting records on the card.` (for a brought parent: `<parent title>'s plate` without ` (seed <L>)`) |
 | W2-H-07 | warning | `The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.` |
 | W2-H-08 | hint | `<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own.` |
-| W2-C-01 | warning | `Phone wallet check before any deposit: not yet done.` |
-| W2-C-02 | body | `The closing file is written: <path>. In the sitting, type ready.` |
+| W2-C-01 | warning | `Wallet check before any deposit: not yet done.` |
+| W2-C-02 | body | `Refugium wallet file written: <path>. Go back to mr-sitting to verify it.` |
 | W2-C-03 | warning | `The closing result <path> could not be read (<os error>).` |
 | W2-C-04 | warning | `The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.` |
-| W2-C-05 | body | `Phone wallet check passed: the phone wallet seed is seed <L>'s child.` |
-| W2-C-06 | warning | `Phone wallet check failed: make no deposit to this card. The sitting's screen says why.` |
+| W2-C-05 | body | `Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.` |
+| W2-C-06 | warning | `Wallet check failed: make no deposit to this wallet. The sitting's screen says why.` |
 | W2-C-07 | warning | `Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.` |
-| W2-C-08 | warning | `Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, type later. Make no deposit to this card until a phone wallet check passes.` |
+| W2-C-08 | warning | `Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.` |
 | W2-W-01 | body | `The phone wallet's words were shown in the sitting. Where do they go?` |
 | W2-W-02 | description | `Spending from this computer comes with Refugium Wallet's hot wallet, in a later version.` |
 | W2-W-03 | body | `Open the phone wallet app with those words. Which of these does it show as its first receive address?` |

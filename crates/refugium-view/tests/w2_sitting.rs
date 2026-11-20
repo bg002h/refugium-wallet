@@ -2152,6 +2152,33 @@ fn w2_verified_no_warning() {
         [root_w(), c_w()]
     );
     assert_eq!(w[1].plate, Plate::Key('C'));
+    // B4: the hot hand-back (child letter D), its `hot` block `verified no`: the HOT SEED D plate.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let mut hot = hot_block('B', 24, 5, "D");
+    hot.verified = Some(false);
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot));
+    let w = ex.m.plate_warnings();
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0].plate, Plate::Hot);
+    assert_eq!(
+        w[0].text,
+        "Plate HOT SEED D was not checked in the sitting (the phone wallet seed). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
+    );
+    assert!(!w[0].text.contains("HOT SEED B"));
+    // The code of block `hot` with the first hot key's fingerprint; the holder's sentence.
+    let sha = sha_hex(ex.m.exported_plan().unwrap());
+    let code = verify_code(&sha, "hot", "7fc514ac");
+    assert!(ex.m.type_verify_code(Plate::Hot, &code).accepted);
+    assert_eq!(ex.m.plate_states().get("hot").copied(), Some("code"));
+    assert!(ex.m.plate_warnings().is_empty());
+    assert_eq!(
+        ex.m.holder_prompt(Plate::Hot).unwrap().text,
+        "Type exactly: Alice checked plate HOT SEED D at their kit and it matched"
+    );
+    let v = ex.m.verify_command(Plate::Hot).unwrap();
+    assert_eq!(&v.args()[v.args().len() - 1..], ["--hot"]);
+    assert!(!v.args().iter().any(|a| a.starts_with("--closing")));
 }
 
 #[test]
@@ -2415,21 +2442,14 @@ fn spec_cells() -> Vec<(String, String)> {
 #[test]
 fn w2_texts_unique() {
     let cells = spec_cells();
-    // Every id of phases D and A: all of §W2-17 but W2-H-*, W2-C-* and W2-W-* (W2-S-08 to
-    // W2-S-16 are A9a's, plan EXTEND A9a).
-    let phase_a: Vec<&(String, String)> = cells
-        .iter()
-        .filter(|(id, _)| {
-            !["W2-H-", "W2-C-", "W2-W-"]
-                .iter()
-                .any(|p| id.starts_with(p))
-        })
-        .collect();
-    assert_eq!(phase_a.len(), 58, "the ids of §W2-17 of phases D and A");
+    // B4: every id of §W2-17 (W2-S-08 to W2-S-16 are A9a's, plan EXTEND A9a; W2-H-*, W2-C-*
+    // and W2-W-* are phase B's).
+    let phase_a: Vec<&(String, String)> = cells.iter().collect();
+    assert_eq!(phase_a.len(), 79, "the ids of §W2-17");
     let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 58, "every id once in the spec");
+    assert_eq!(ids.len(), 79, "every id once in the spec");
     let ours: Vec<(&str, String)> = vec![
         ("W2-P-01", tx::W2_P_01.into()),
         ("W2-P-02", tx::W2_P_02.into()),
@@ -2485,6 +2505,23 @@ fn w2_texts_unique() {
         ("W2-L-01", tx::W2_L_01.into()),
         ("W2-L-02", tx::W2_L_02.into()),
         ("W2-L-03", tx::W2_L_03.into()),
+        ("W2-H-01", tx::W2_H_01.into()),
+        ("W2-H-05", tx::W2_H_05.into()),
+        ("W2-H-08", tx::w2_h_08("<holder>", "<parent title>")),
+        ("W2-C-01", tx::W2_C_01.into()),
+        ("W2-C-02", tx::W2_C_02.into()),
+        ("W2-C-03", tx::W2_C_03.into()),
+        ("W2-C-04", tx::W2_C_04.into()),
+        ("W2-C-05", tx::W2_C_05.into()),
+        ("W2-C-06", tx::W2_C_06.into()),
+        ("W2-C-07", tx::W2_C_07.into()),
+        ("W2-C-08", tx::W2_C_08.into()),
+        ("W2-W-01", tx::W2_W_01.into()),
+        ("W2-W-02", tx::W2_W_02.into()),
+        ("W2-W-03", tx::W2_W_03.into()),
+        ("W2-W-04", tx::w2_w_04("<account>")),
+        ("W2-W-05", tx::W2_W_05.into()),
+        ("W2-W-06", tx::W2_W_06.into()),
     ];
     let mut seen = 0;
     for (id, cell) in &phase_a {
@@ -2509,6 +2546,21 @@ fn w2_texts_unique() {
         tx::w2_s_16('A', "<record seed title>"),
         cell("W2-S-16").replace("<L>", "A")
     );
+    // Phase B's texts that take a letter or a length (`<L>`, `<len>`; `<index>` stays written).
+    assert_eq!(
+        tx::w2_h_02("<parent title>", 'B', 24),
+        cell("W2-H-02").replace("<L>", "B").replace("<len>", "24")
+    );
+    assert_eq!(tx::w2_h_03('B'), cell("W2-H-03").replace("<L>", "B"));
+    assert_eq!(tx::w2_h_07('B'), cell("W2-H-07").replace("<L>", "B"));
+    assert_eq!(
+        tx::w2_h_06("<parent title>", Some('B')),
+        cell("W2-H-06").replace("<L>", "B")
+    );
+    assert_eq!(
+        tx::w2_h_06("<parent title>", None),
+        cell("W2-H-06").replace(" (seed <L>)", "")
+    );
     // W2-S-10 called for A to P is the sixteen labels of `w2_brought_letter_table`.
     let labels: Vec<String> = (0..16u8)
         .map(|i| {
@@ -2522,7 +2574,9 @@ fn w2_texts_unique() {
         std::fs::read_to_string(workspace_root().join("crates/refugium-view/src/create/texts.rs"))
             .unwrap();
     let mut defined: Vec<&str> = ours.iter().map(|(i, _)| *i).collect();
-    defined.extend(["W2-S-10", "W2-S-14", "W2-S-15", "W2-S-16"]);
+    defined.extend([
+        "W2-S-10", "W2-S-14", "W2-S-15", "W2-S-16", "W2-H-02", "W2-H-03", "W2-H-06", "W2-H-07",
+    ]);
     for id in &defined {
         let name = id.replace('-', "_");
         let konst = format!("pub const {name}: &str");
@@ -2616,6 +2670,25 @@ fn w2_receive_warns() {
         items: vec![minted_item(&card, verified.m.to_draft())],
     };
     assert!(receive_warnings(&silent, &card).is_empty());
+    // B3: an item minted with a phone wallet and no closing result: W2-C-01; its result `fail`:
+    // W2-C-06; `pass`: nothing. Receive is never blocked.
+    let (hot, _hdir) = hot_example();
+    let hot_body = |closing: Value| {
+        let mut v = draft_json(&hot.m);
+        v["sitting"]["hot"]["closing"] = closing;
+        Body {
+            items: vec![minted_item(&card, v.to_string().into_bytes())],
+        }
+    };
+    assert_eq!(
+        receive_warnings(&hot_body(Value::Null), &card),
+        [C_01.to_owned()]
+    );
+    assert_eq!(
+        receive_warnings(&hot_body(json!("fail")), &card),
+        [C_06.to_owned()]
+    );
+    assert!(receive_warnings(&hot_body(json!("pass")), &card).is_empty());
 }
 
 /// PROBE s1 (review only): a hand-back read after a change since the export maps its
@@ -3361,4 +3434,101 @@ fn w2_cross_repo_w1t() {
     h.practice = true;
     std::fs::write(&path, handback::write(&h)).unwrap();
     assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+}
+
+// ---- phase B, step B4: spend or watch (§W2-13) --------------------------------------------
+
+const W_01: &str = "The phone wallet's words were shown in the sitting. Where do they go?";
+const W_02: &str =
+    "Spending from this computer comes with Refugium Wallet's hot wallet, in a later version.";
+const W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
+const W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
+const ADDRESSES: [(&str, &str); 4] = [
+    ("86", "tb1pfirstaddress86"),
+    ("84", "tb1qfirstaddress84"),
+    ("49", "2NfirstAddress49"),
+    ("44", "mfirstAddress44"),
+];
+
+/// K16's line with the cheap wallet's lines before it (mr's `cheap_wallet`).
+fn k16_with_addresses() -> Vec<String> {
+    let addrs: Vec<String> = ADDRESSES.iter().map(|(n, a)| format!("{a} (BIP {n})")).collect();
+    let mut v = vec![
+        "cheap hot wallet hot child B/12/3: tr(...)".to_owned(),
+        format!("  first receive address of account 0: {}", addrs.join(", ")),
+        "  the hot child's master fingerprint: 7fc514ac".to_owned(),
+    ];
+    v.extend(k16_line(false, false));
+    v
+}
+
+#[test]
+fn w2_spend_or_watch() {
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    assert_eq!(ex.m.spend_or_watch(), None, "only after W2-C-05");
+    assert!(!ex.m.exchange_complete());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    let s = ex.m.spend_or_watch().expect("W2-W-01 shows");
+    assert_eq!(s.body, W_01);
+    assert_eq!(s.spend_label, "Spend from this computer");
+    assert!(!s.spend_enabled, "spend is disabled");
+    assert_eq!(s.spend_reason, W_02);
+    assert_eq!(s.watch_label, "Watch only; my phone spends");
+    assert!(!s.watch && s.accounts.is_empty(), "no account before Watch only");
+    assert!(!ex.m.exchange_complete(), "an account is kept first");
+    assert!(ex.m.choose_watch(true));
+    let s = ex.m.spend_or_watch().unwrap();
+    assert_eq!(s.account_question, Some(W_03));
+    let labels: Vec<String> = s.accounts.iter().map(|a| a.label.clone()).collect();
+    assert_eq!(
+        labels,
+        ADDRESSES.map(|(n, a)| format!("BIP {n}: {a}")).to_vec()
+    );
+    assert_eq!(s.none_label, "None of these");
+    assert!(ex.m.choose_account(Some(84)));
+    let s = ex.m.spend_or_watch().unwrap();
+    assert_eq!(
+        s.account_line.as_deref(),
+        Some("Watching the phone wallet: its first address matches BIP 84.")
+    );
+    let v = draft_json(&ex.m);
+    assert_eq!((&v["sitting"]["hot"]["use"], &v["sitting"]["hot"]["account"]), (&json!("watch"), &json!(84)));
+    assert!(ex.m.exchange_complete());
+    // None of these: W2-W-05, the question stays, no account kept.
+    assert!(ex.m.choose_account(None));
+    let s = ex.m.spend_or_watch().unwrap();
+    assert_eq!(s.none_warning.as_deref(), Some(W_05));
+    assert_eq!(s.account_line, None);
+    assert_eq!(draft_json(&ex.m)["sitting"]["hot"]["account"], Value::Null);
+    assert!(!ex.m.exchange_complete());
+}
+
+#[test]
+fn w2p_exchange_complete() {
+    // Text (5) of D1's ruling: the exchange is complete at W2-C-05 with an account kept;
+    // "Make the card without a phone wallet" completes it at Minted; W2-C-06, no result,
+    // W2-W-05 and a plan whose hand-back made no phone wallet leave it incomplete.
+    let (mut ex, _dir) = hot_example();
+    assert!(!ex.m.exchange_complete(), "no card");
+    mint_card(&mut ex, k16_with_addresses());
+    assert!(!ex.m.exchange_complete(), "no result read");
+    write_i9(&ex, false, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
+    assert!(!ex.m.exchange_complete(), "W2-C-06");
+    // A hand-back with no `hot` block: incomplete until the action is taken.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(!ex.m.exchange_complete());
+    assert!(ex.m.decline_phone_wallet());
+    assert!(ex.m.exchange_complete());
+    // No phone wallet planned: complete at Minted.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    assert!(!ex.m.exchange_complete());
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(ex.m.exchange_complete());
 }

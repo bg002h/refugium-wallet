@@ -100,6 +100,44 @@ pub enum ClosingRead {
     Refused(String),
 }
 
+/// One account radio of W2-W-03.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountPick {
+    /// 86, 84, 49 or 44.
+    pub account: u16,
+    /// `BIP <n>: <its first address>`.
+    pub label: String,
+    /// It is the chosen one.
+    pub chosen: bool,
+}
+
+/// What step 5 shows after W2-C-05 (§W2-13).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpendWatch {
+    /// W2-W-01.
+    pub body: &'static str,
+    /// "Spend from this computer".
+    pub spend_label: &'static str,
+    /// Always false: no hot wallet yet (STOP-4).
+    pub spend_enabled: bool,
+    /// W2-W-02.
+    pub spend_reason: &'static str,
+    /// "Watch only; my phone spends".
+    pub watch_label: &'static str,
+    /// Watch only is chosen.
+    pub watch: bool,
+    /// W2-W-03 with Watch only chosen.
+    pub account_question: Option<&'static str>,
+    /// The four accounts, in the order BIP 86, 84, 49, 44; empty before Watch only.
+    pub accounts: Vec<AccountPick>,
+    /// W2-W-06.
+    pub none_label: &'static str,
+    /// W2-W-04 once an account is chosen.
+    pub account_line: Option<String>,
+    /// W2-W-05 after "None of these".
+    pub none_warning: Option<String>,
+}
+
 /// What steps 5 and 6 show of the closing check (§W2-12).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClosingView {
@@ -445,6 +483,27 @@ impl CreateModel {
             r.push_str(",hot");
         }
         v
+    }
+
+    /// "Spend or watch" (§W2-13): `None` until the closing check passed.
+    pub fn spend_or_watch(&self) -> Option<SpendWatch> {
+        None
+    }
+
+    /// Choose "Watch only; my phone spends" (or leave it); whether it changed.
+    pub fn choose_watch(&mut self, _on: bool) -> bool {
+        false
+    }
+
+    /// Choose the account the phone wallet's first address matches (86, 84, 49, 44), or
+    /// `None` for "None of these"; whether it changed.
+    pub fn choose_account(&mut self, _account: Option<u16>) -> bool {
+        false
+    }
+
+    /// Whether the exchange is complete (D1's ruling, text (5)): create's finish waits for it.
+    pub fn exchange_complete(&self) -> bool {
+        false
     }
 
     /// The closing check on steps 5 and 6; `None` before a card is minted.
