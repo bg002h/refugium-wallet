@@ -6217,7 +6217,14 @@ include more coins manually").
 
 **Review.** From the result and `decodepsbt`: each output's address and amount, the
 change output (at `changepos`; none when it is -1) marked "Change, back to this
-setup", the fee (the result's `fee`) and the inputs' count and sum. When the fee is
+setup", the fee (the result's `fee`) and the fee rate it pays: the fee divided by the virtual size of the transaction signed
+by its smallest path that spends at any time (each input's `listunspent` `desc`, planned by the miniscript library
+with every key and no timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
+up, the weight being `decodepsbt`'s `tx.weight` + 2 + each input's witness), in thousandths of a sat/vB rounded
+down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`
+and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
+When an input has no `desc` or no such path can be planned: "Fee: <fee> sBTC". (Brian 2026-11-20, "show actual fee
+rate too"; architect-send-actual-fee-rate.) The Review also shows the inputs' count and sum. When the fee is
 more than a tenth of the amount paid: the warning "The fee is more than a tenth of
 the amount." The screen states: "Not signed. This PSBT can be signed only by a path
 that spends at any time: <each part of the From member's label that ends ` any

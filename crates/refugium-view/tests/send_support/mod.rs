@@ -90,10 +90,25 @@ pub fn txid(n: u64) -> String {
 
 /// One `listunspent` entry with its own txid and vout.
 pub fn out(n: u64, vout: u32, amount: &str, confirmations: u64, parents: &[&str]) -> String {
+    out_desc(n, vout, amount, confirmations, parents, None)
+}
+
+/// [`out`] with the entry's own `desc` (Core's definite descriptor), when given.
+pub fn out_desc(
+    n: u64,
+    vout: u32,
+    amount: &str,
+    confirmations: u64,
+    parents: &[&str],
+    desc: Option<&str>,
+) -> String {
     let parents: Vec<String> = parents.iter().map(|p| json!(p).to_string()).collect();
+    let desc = desc
+        .map(|d| format!("\"desc\": {}, ", json!(d)))
+        .unwrap_or_default();
     format!(
         "{{\"txid\": \"{}\", \"vout\": {vout}, \"address\": \"tb1qx\", \"amount\": {amount}, \
-         \"confirmations\": {confirmations}, \"spendable\": false, \"solvable\": true, \
+         \"confirmations\": {confirmations}, \"spendable\": false, \"solvable\": true, {desc}\
          \"parent_descs\": [{}], \"safe\": true}}",
         txid(n),
         parents.join(", ")
@@ -272,6 +287,20 @@ pub fn script_funded(sc: &ScriptedCore, fee: &str, changepos: i64) {
 /// `decodepsbt`'s result: `outputs` (address, Core's amount text) and the
 /// inputs' `witness_utxo` amounts.
 pub fn script_decode(sc: &ScriptedCore, outputs: &[(&str, &str)], inputs: &[&str], fee: &str) {
+    script_decode_weight(sc, outputs, inputs, fee, None);
+}
+
+/// [`script_decode`] with the transaction's `weight` (the unsigned weight), when given.
+pub fn script_decode_weight(
+    sc: &ScriptedCore,
+    outputs: &[(&str, &str)],
+    inputs: &[&str],
+    fee: &str,
+    weight: Option<u64>,
+) {
+    let weight = weight
+        .map(|w| format!("\"weight\": {w}, "))
+        .unwrap_or_default();
     let vin: Vec<String> = (0..inputs.len())
         .map(|i| {
             format!(
@@ -302,7 +331,7 @@ pub fn script_decode(sc: &ScriptedCore, outputs: &[(&str, &str)], inputs: &[&str
     sc.reply_text(
         Method::DecodePsbt,
         &format!(
-            "{{\"tx\": {{\"txid\": \"{}\", \"version\": 2, \"locktime\": 0, \"vin\": [{}], \
+            "{{\"tx\": {{\"txid\": \"{}\", \"version\": 2, {weight}\"locktime\": 0, \"vin\": [{}], \
              \"vout\": [{}]}}, \"global_xpubs\": [], \"unknown\": {{}}, \"inputs\": [{}], \
              \"outputs\": [], \"fee\": {fee}}}",
             txid(99),

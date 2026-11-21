@@ -4071,6 +4071,51 @@ fn scpp_action_step2_review() {
     assert_eq!(s.back, T_AC_32);
 }
 
+/// SP-11 step 2 (send-actual-fee-rate R4): Move forward's Review shows the paid rate beside the
+/// fee, from the same function as Send's (the desc, `decodepsbt`'s `tx.weight`).
+#[test]
+fn scpp_action_step2_fee_rate() {
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+    let fake = e2_fake(&ask);
+    let desc = "wsh(or_d(pk([9a6a2580/270028h/1h/0h/1/0]033919738faf405d3dd9906ede0a0b13942aa5e6ba1ce9906a5dd4b4cc08b24d98),and_v(v:pkh([5d388376/270028h/1h/1h/1/0]037aaef61941a909ec503895dcfd334918ae62138361f3224d328348c0bc06de18),after(1260000))))#shklljz2";
+    let outs = [send_support::out_desc(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &["wsh(k0e0)#aaaaaaaa"],
+        Some(desc),
+    )];
+    let mut f = act_outs(
+        &wallets,
+        Vec::new(),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    f.a.edit_sentence(T_AC_22);
+    send_support::script_tip(&f.sc);
+    f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+    f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
+    send_support::script_funded(&f.sc, "0.00000209", -1);
+    send_support::script_decode_weight(
+        &f.sc,
+        &[(TARGET, "0.00149791")],
+        &["0.00150000"],
+        "0.00000209",
+        Some(376),
+    );
+    f.go(&fake).unwrap();
+    let s = f.view().step2.expect("step 2");
+    assert_eq!(s.lines[1], "Fee: 0.00000209 sBTC (1.595 sat/vB)");
+}
+
 /// SP-11 step 2: after a save, "Saved to <path>.", T-SD-07 and T-AC-31; before a save T-AC-32
 /// and Esc return to step 1 with the fields and acknowledgement kept and the PSBT dropped; after
 /// a save the way back opens wallet (k, e).

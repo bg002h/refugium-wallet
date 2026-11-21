@@ -4,7 +4,7 @@
 // refugium-view's `saveload` model (src/save_load.rs sets this bridge).
 import { Theme } from "../theme.slint";
 import { FocusRing, IceButton } from "../widgets.slint";
-import { GuardedField, RoundBridge, SelectableNotice } from "parts.slint";
+import { BusyLine, GuardedField, RoundBridge, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 
 // One row of the list (SL-9).
@@ -41,6 +41,8 @@ export global SaveLoadBridge {
     in-out property <string> open-password;
     in property <string> open-message;
     in property <bool> open-busy;
+    // H-2: Continue's rebuild runs (T30's buttons wait): the working line shows.
+    in property <bool> reopen-busy;
 
     // Whether the typed text names a file (not empty, no trailing separator).
     pure callback names-a-file(string) -> bool;
@@ -284,6 +286,7 @@ export component SlOpenDialog inherits Modal {
             accepted => { root.press-default(); }
         }
         if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
+        if SaveLoadBridge.open-busy: BusyLine { }
         if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
             text: SaveLoadBridge.open-reason;
             color: Theme.text-muted;
@@ -396,6 +399,7 @@ export component SlReopenQuestion inherits Modal {
         spacing: 14px;
         Text { text: SaveLoadBridge.reopen-question; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.reopen-message != "": SelectableNotice { text: SaveLoadBridge.reopen-message; in-page: false; }
+        if SaveLoadBridge.reopen-busy: BusyLine { }
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
