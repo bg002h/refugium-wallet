@@ -5032,6 +5032,8 @@ fn round_no_call_on_mock_time() {
     }
     // `sitting_spawn.rs` 1 (W2 A4): the 20 ms poll of the `mr sit` child's `try_wait`
     // in its start watch; a real process deadline the mock clock cannot drive.
+    // `picker.rs` 3: `#[cfg(test)]` rows only (rw#160 review I1 off-thread bound, M1
+    // panic row); production picker code has no timer.
     let base = |found: &[(String, usize)], child: usize, launcher: usize| -> Vec<String> {
         found
             .iter()
@@ -5039,7 +5041,8 @@ fn round_no_call_on_mock_time() {
             .filter(|(f, n)| {
                 !((f == "child.rs" && *n == child)
                     || (f == "launcher.rs" && *n == launcher)
-                    || (f == "sitting_spawn.rs" && *n == 1))
+                    || (f == "sitting_spawn.rs" && *n == 1)
+                    || (f == "picker.rs" && *n == 3))
             })
             .map(|(f, n)| format!("{f}: {n} timer lines"))
             .collect()
