@@ -8653,6 +8653,43 @@ line reads "pending" until the owning thread files the primary entry.
   - M-2. W2-C-09 (texts.rs `W2_C_09`, SPEC_w2:695) names no next step. After a re-Mint on a finished sitting a new `mr-sitting sit` refuses the existing closing-out path (ST-START-07, mr SPEC_mr_sitting:1200), and W2-C-02 beside it says "Go back to mr-sitting to verify it", which is not runnable then. Safe (no deposit is enabled) but a dead end. Proposed ending, matching W2-C-08's own wording: append ` Make no deposit to this card until a wallet check passes.` A recovery step (answer ready again in the open sitting, or move the old closing result aside and run a new sitting) is undecided; see mr's `w1t-recheck-after-pass`.
   - N-2. FOLLOWUPS "Source: ... (a761c728)" lines name a superseded rev; fine as history.
 
+## h8-wayland-root-cause
+
+- Tier: mr-gui renderer (walk H-8)
+- Status: open
+- Owner: unset
+- Source: coordinator agent-reports/triage-femtovg-glyph-ghosting.md; branch fix/h8-x11-interim
+- Owed: find and fix why femtovg on native Wayland ghosts glyphs (clean under X11 and under the software renderer). Re-test native Wayland on slint 1.19 / femtovg 0.28, which needs Rust 1.95. Then drop the interim in `launcher.rs` (`renderers`, `drops_wayland`, `REFUGIUM_FEMTOVG_WAYLAND`).
+
+## g4-spec-erratum-x11
+
+- Tier: spec erratum (not edited here)
+- Status: open
+- Owner: unset
+- Source: walk H-8; branch fix/h8-x11-interim
+- Owed: `design/SPEC_framework_slint.md` G-4 step 1 ("It checks the X11 set or the Wayland set, according to the session (`WAYLAND_DISPLAY` or `DISPLAY`), not both") and step 2 ("It starts the real UI with femtovg in a child process") are out of step: on Wayland the femtovg child now runs with `WAYLAND_DISPLAY` removed (X11 via Xwayland) when `DISPLAY` is set, and with no `DISPLAY` the launcher starts software only. Opt-out: `REFUGIUM_FEMTOVG_WAYLAND=1`. Remove with `h8-wayland-root-cause`.
+
+## h8-interim-review-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/review-rw148-h8.md (Sonnet), fold r1; branch fix/h8-x11-interim
+- Owed: (M-1 CLOSED in fold r1: `WAYLAND_SOCKET` counts as Wayland and is removed from the femtovg child with `WAYLAND_DISPLAY`.)
+  - M-2. `libcheck` on Wayland checks only the Wayland set and `WAYLAND_GL`; the femtovg child, now on X11, needs `X11_SET` and libEGL/libGL. If they are missing it fails before the first frame and falls to software (safe, but a failed start or a 20 s timeout), and `--check-libs` still says "Session: Wayland". Fix: check the X11 set when `HostEnv` sends femtovg to X11.
+  - M-3. Under `--diagnostic` nothing prints the `HostEnv` decision or that `WAYLAND_DISPLAY` was removed for femtovg. Fix: `diag!("host env: {host:?}")` after `HostEnv::from_env()` in `launcher::run`.
+
+## h8-interim-rereview-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 re-review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/rereview-rw148-fold1.md (Sonnet 5.5), fold r2; branch fix/h8-x11-interim
+- Owed: (I-A and M-B CLOSED in fold r2: the `run` carrier wiring has an integration row, and the launcher removes an inherited `REFUGIUM_HOST_WAYLAND_DISPLAY` from every child.)
+  - M-A. `libcheck` (libcheck.rs ~111) checks only `WAYLAND_DISPLAY`, while `HostEnv.wayland` also counts `WAYLAND_SOCKET`; with SOCKET only, libcheck picks the X11 set while `renderers()` treats the host as Wayland. Harmless today (SOCKET-only plus DISPLAY drops it; SOCKET-only without DISPLAY goes software). Fix: make both read the same source.
+  - M-C. A WAYLAND_SOCKET-only host with an empty `WAYLAND_DISPLAY` makes the carrier `Some("")`, so the sitting terminal gets an empty `WAYLAND_DISPLAY` (set but empty). Fix: skip the carrier when the value is empty.
+  - N-A. Process notes only (the r1 fold report's "not re-run for terminal-spawn sanity" and an unfenced final batch); no action.
+
 ## fwc-first-word-checks-minors
 
 - Tier: walk 2026-11-20 H-7 fix (first-word checks dropped for sitting-made seeds), architect minors
