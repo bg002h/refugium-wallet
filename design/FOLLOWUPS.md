@@ -8293,7 +8293,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-grid-coin-opening
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN grid 6.1: `grp_regtest_coin_opening_oldest`, `grp_regtest_wait_cell_floor`, `grp_regtest_cell_both_dates` in refugium-view `tests/regtest_grid.rs` on Core 31.1 via `scripts/regtest.sh`; the unit rows `grid_coin_opening_oldest`, `grid_wait_cell_floor`, `grid_cell_both_dates` of 1.1 and 1.2)
 - Owning phase: grid build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: grid_coin_opening_oldest, grid_wait_cell_floor, grid_cell_both_dates, T-GR-116 (this entry and `lock-kind-grid-unordered` are one bullet in the report: "`lock-kind-grid-coin-opening` / `lock-kind-grid-unordered` owed-to-build, grid build").
@@ -8301,7 +8301,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-grid-unordered
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN grid 6.1: the three `grp_regtest_*` rows with `lock-kind-grid-coin-opening`; the unit rows of 1.1 and 1.2)
 - Owning phase: grid build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: grid_coin_opening_oldest, grid_wait_cell_floor, grid_cell_both_dates, T-GR-116 (shared bullet with `lock-kind-grid-coin-opening`; see that entry).
