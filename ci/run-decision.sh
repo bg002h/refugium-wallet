@@ -3,7 +3,7 @@
 # because that exact work has already run. ci.yml and g13.yml call it from
 # their "run decision" job; ci/run-decision-test.sh tests it.
 #
-# Skip (run=false) in exactly one case; every other case, and any doubt,
+# Skip (run=false) in exactly two cases, (A) and (B); every other case, and any doubt,
 # runs (fail open):
 #   (A) pull_request "synchronize": every commit in BEFORE..AFTER is a
 #       non-merge commit that touches only docs: design/** or **/*.md, but
@@ -17,9 +17,17 @@
 # only through this same rule, so a skipped head is green only when a
 # passing full run covers its code. A cancelled, failed, unfinished or
 # missing run, or a failed lookup, means run.
-# Every push runs, to main and master included (Brian 2026-10-20, review r3:
-# the push-to-main skip, once (B), was removed). workflow_dispatch and every
-# other event run.
+#   (B) push to the base branch (BASE_REF below), when its work has already
+#       run: a successful run of this same workflow exists at AFTER (any
+#       event, e.g. a batch run dispatched on a ci/land-* branch at the tip
+#       that was then fast-forwarded), or AFTER's tree equals its second
+#       parent's tree (a merge that added nothing to the PR head). Runs
+#       instead when AFTER is unusable or not in the clone, the lookup fails,
+#       there is no second parent (a first or direct commit) or the trees
+#       differ. (Brian 2026-11-20, batched landing: the fast-forward of an
+#       already-tested tree needs no second run.)
+# Every other push, to any other branch, runs, and so do workflow_dispatch
+# and every other event.
 #
 # Input (environment): RD_EVENT (github.event_name), RD_ACTION
 # (github.event.action), RD_REF (github.ref), RD_BEFORE and RD_AFTER
@@ -34,6 +42,9 @@
 # "reason=<text>". It always exits 0: a failure inside it decides run=true.
 
 set -u
+
+# The base branch of this repository: a push to it may skip (B).
+BASE_REF=refs/heads/main
 
 EVENT=${RD_EVENT:-}
 ACTION=${RD_ACTION:-}
@@ -61,8 +72,9 @@ api_get() { # api_get URL: the body on stdout; non-zero on failure
     -H "Authorization: Bearer $RD_TOKEN" -H "Accept: application/vnd.github+json" "$1"
 }
 
-# Sets RUN_CONCLUSION from this workflow's newest pull_request run on
-# commit $1, or leaves it empty. A run object has no nested "conclusion" or
+# Sets RUN_CONCLUSION from this workflow's newest run on commit $1 that
+# matches the query filter $2 (default: event=pull_request), or leaves it
+# empty. A run object has no nested "conclusion" or
 # "head_sha" key before its own (its pull_requests entries hold none;
 # head_commit comes after), and a quote inside a string value is escaped, so
 # the first match of each is the run's own. The run must be for commit $1
@@ -72,7 +84,7 @@ run_lookup() {
   RUN_CONCLUSION=
   have_api || return 0
   local json head
-  json=$(api_get "$RD_API_URL/repos/$RD_REPO/actions/workflows/$RD_WORKFLOW_FILE/runs?head_sha=$1&event=pull_request&per_page=1") ||
+  json=$(api_get "$RD_API_URL/repos/$RD_REPO/actions/workflows/$RD_WORKFLOW_FILE/runs?head_sha=$1&${2:-event=pull_request}&per_page=1") ||
     return 0
   head=$(grep -o '"head_sha": *"[0-9a-f]*"' <<<"$json" | head -n 1 | sed 's/.*"\([0-9a-f]*\)"$/\1/')
   [ "$head" = "$1" ] || return 0
@@ -183,9 +195,24 @@ pr_synchronize() {
   decide_skip "all $n commit(s) in $BEFORE..$AFTER touch only docs (design/** or **/*.md, none listed as code), and before's run passed"
 }
 
+push_to_base() {
+  is_sha "$AFTER" || decide_run "push to ${REF}: no usable after commit ('${AFTER}')"
+  have_commit "$AFTER" || decide_run "push to ${REF}: after $AFTER is not in the clone"
+  local p2 t t2
+  if p2=$(git rev-parse -q --verify "$AFTER^2^{commit}" 2>/dev/null); then
+    t=$(git rev-parse "$AFTER^{tree}" 2>/dev/null) && t2=$(git rev-parse "$p2^{tree}" 2>/dev/null) &&
+      [ "$t" = "$t2" ] &&
+      decide_skip "push to ${REF}: $AFTER has the tree of its second parent $p2, which already ran"
+  fi
+  run_lookup "$AFTER" "status=success"
+  [ "$RUN_CONCLUSION" = success ] &&
+    decide_skip "push to ${REF}: $AFTER already has a successful ${RD_WORKFLOW_FILE:-?} run"
+  decide_run "push to ${REF}: no successful run at $AFTER and its tree is not its second parent's"
+}
+
 case "$EVENT" in
   pull_request) pr_synchronize ;;
-  push) decide_run "push to ${REF} always runs" ;;
+  push) if [ "$REF" = "$BASE_REF" ]; then push_to_base; else decide_run "push to ${REF} always runs"; fi ;;
   workflow_dispatch) decide_run "manual run always runs" ;;
   *) decide_run "event '${EVENT}' always runs" ;;
 esac

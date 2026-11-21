@@ -214,9 +214,9 @@ expect true "force-push (before not an ancestor of after)" pull_request synchron
 expect false "same docs commit, honest before" pull_request synchronize "$PR" "$c1" "$fp"
 
 # --- push ----------------------------------------------------------------
-# Every push runs (Brian 2026-10-20, review r3: the push-to-main skip was
-# removed), even main's merge of a PR head whose tree it has and whose run
-# passed.
+# A push to the base branch (refs/heads/main) skips when its work already
+# ran: a successful run at the pushed sha, or its tree equals its second
+# parent's tree (Brian 2026-11-20, batched landing). Every other push runs.
 git checkout -q main
 git checkout -q -b feat
 f1=$(commit src/feat.rs)
@@ -225,9 +225,40 @@ git checkout -q main
 git merge -q --no-ff --no-edit feat
 m_same=$(git rev-parse HEAD)
 [ "$(git rev-parse "$m_same^{tree}")" = "$(git rev-parse "$m_same^2^{tree}")" ] || { echo "push setup: tree != parent 2" >&2; exit 1; }
-expect true "push to main: merge, tree == parent 2, parent 2's run passed" push "" "$MAIN" "$base" "$m_same" "push to refs/heads/main always runs"
+expect false "push to base: merge, tree == parent 2" push "" "$MAIN" "$base" "$m_same" "second parent"
 nonmerge=$(commit src/direct.rs)
-expect true "push to main: non-merge commit" push "" "$MAIN" "$m_same" "$nonmerge" "push to refs/heads/main always runs"
+expect true "push to base: first/direct commit, no prior run" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+ran "$nonmerge" success
+expect false "push to base: prior green run at the sha" push "" "$MAIN" "$m_same" "$nonmerge" "already has a successful"
+grep -qF "https://api.example.invalid/repos/o/r/actions/workflows/ci.yml/runs?head_sha=$nonmerge&status=success&per_page=1" "$RD_TEST_CURL_LOG" &&
+  { passed=$((passed + 1)); echo "ok   push lookup URL asks for a successful run at the sha"; } ||
+  { failed=$((failed + 1)); echo "FAIL push lookup URL: $(cat "$RD_TEST_CURL_LOG")" >&2; }
+ran "$nonmerge" failure
+expect true "push to base: the sha's newest run failed" push "" "$MAIN" "$m_same" "$nonmerge"
+ran "$nonmerge" null
+expect true "push to base: the sha's run unfinished" push "" "$MAIN" "$m_same" "$nonmerge"
+ran "$nonmerge" success
+RD_TEST_CURL_FAIL=1 expect true "push to base: lookup fails" push "" "$MAIN" "$m_same" "$nonmerge"
+RD_TOKEN= expect true "push to base: no token" push "" "$MAIN" "$m_same" "$nonmerge"
+RD_TEST_OTHER_SHA=1 expect true "push to base: lookup answers for another commit" push "" "$MAIN" "$m_same" "$nonmerge"
+expect true "push to base: after not fetchable" push "" "$MAIN" "$m_same" "1234567890abcdef1234567890abcdef12345678"
+expect true "push to base: empty after" push "" "$MAIN" "$m_same" ""
+# A merge whose tree differs from its second parent's (the base moved on).
+git checkout -q -b feat2 "$m_same"
+f2=$(commit src/feat2.rs)
+git checkout -q main
+other=$(commit src/other.rs)
+git merge -q --no-ff --no-edit feat2
+m_diff=$(git rev-parse HEAD)
+[ "$(git rev-parse "$m_diff^{tree}")" != "$(git rev-parse "$m_diff^2^{tree}")" ] || { echo "push setup: tree == parent 2" >&2; exit 1; }
+ran "$f2" success
+expect true "push to base: merge, tree != parent 2, no run at the sha" push "" "$MAIN" "$other" "$m_diff" "no successful run"
+# Every other branch and event decides as before.
+ran "$m_same" success
+expect true "push to a feature branch: tree == parent 2 and a green run" push "" refs/heads/feat "$base" "$m_same" "push to refs/heads/feat always runs"
+expect true "push to a ci/land branch: a green run" push "" refs/heads/ci/land-x-1 "$base" "$m_same" "always runs"
+expect true "pull_request opened at a green sha" pull_request opened "$PR" "" "$m_same" "always runs"
+expect true "pull_request synchronize with a green after and a code change" pull_request synchronize "$PR" "$f1" "$nonmerge"
 
 # --- workflow_dispatch and unknown events ------------------------------
 expect true "workflow_dispatch" workflow_dispatch "" "$MAIN" "" "$m_same"
