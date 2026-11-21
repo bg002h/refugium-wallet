@@ -178,10 +178,32 @@ fn rig() -> Rig {
     r.create.set_picker(r.picker.clone());
     r.create.set_api(Arc::new(PathApi));
     r.create.set_clock(Arc::new(FixedClock(EXPORT_T)));
-    // Hermetic: the default snapshot is the host's environment, which reaches the real
-    // x-terminal-emulator and mr-sitting. An empty snapshot has no PATH: nothing is found.
-    r.create.set_env(EnvSnapshot::default());
+    // No test may start a real terminal: until a row sets its own stub PATH the spawn
+    // environment finds nothing (never the process PATH, `EnvSnapshot::from_process`).
+    r.create.set_env(inert_env());
     r
+}
+
+/// A spawn environment whose only search directory does not exist: nothing is found.
+fn inert_env() -> EnvSnapshot {
+    EnvSnapshot::from_pairs([(
+        "PATH".to_owned(),
+        OsString::from(std::env::temp_dir().join("w2-wire-no-such-dir")),
+    )])
+}
+
+/// A spawn environment of the stub directory (which must lie under the temp dir) plus the
+/// system tools the stub scripts use; never the process PATH.
+fn stub_env(stubs: &Path) -> EnvSnapshot {
+    assert!(
+        stubs.starts_with(std::env::temp_dir()),
+        "a stub directory lies under the temp dir: {}",
+        stubs.display()
+    );
+    EnvSnapshot::from_pairs([(
+        "PATH".to_owned(),
+        OsString::from(format!("{}:/usr/bin:/bin", stubs.display())),
+    )])
 }
 
 fn settle(app: &AppWindow) {
@@ -356,16 +378,38 @@ fn script(dir: &Path, name: &str, body: &str) {
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+/// The class guard: with a real-looking terminal and `mr-sitting` first on the process PATH, a
+/// Linux export through the rig starts nothing and shows the not-found text.
+#[test]
+fn w2_wire_rig_never_spawns_from_process_path() {
+    let fake = TempDir::new();
+    script(&fake.0, "x-terminal-emulator", TERMINAL);
+    script(&fake.0, "mr-sitting", MR_SITTING);
+    // SAFETY: nextest runs each test in its own process, and nothing else runs here.
+    unsafe {
+        std::env::set_var("PATH", format!("{}:/usr/bin:/bin", fake.0.display()));
+    }
+    let r = rig_with_example(Platform::Linux);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    settle(&r.app);
+    assert!(b.get_sitting_exported());
+    assert!(
+        !fake.0.join("term.argv").exists() && !fake.0.join("sit.argv").exists(),
+        "the rig spawned a program from the process PATH"
+    );
+    assert_ne!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
+}
+
 #[test]
 fn w2_wire_export_spawns() {
     let r = rig_with_example(Platform::Linux);
     let (d, stubs) = (TempDir::new(), TempDir::new());
     script(&stubs.0, "x-terminal-emulator", TERMINAL);
     script(&stubs.0, "mr-sitting", MR_SITTING);
-    r.create.set_env(EnvSnapshot::from_pairs([(
-        "PATH".to_owned(),
-        OsString::from(format!("{}:/usr/bin:/bin", stubs.0.display())),
-    )]));
+    r.create.set_env(stub_env(&stubs.0));
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
@@ -741,10 +785,7 @@ fn w2_wire_plate_check_spawns() {
     let stubs = TempDir::new();
     script(&stubs.0, "x-terminal-emulator", TERMINAL);
     script(&stubs.0, "mr-sitting", MR_SITTING);
-    r.create.set_env(EnvSnapshot::from_pairs([(
-        "PATH".to_owned(),
-        OsString::from(format!("{}:/usr/bin:/bin", stubs.0.display())),
-    )]));
+    r.create.set_env(stub_env(&stubs.0));
     let b = r.app.global::<CreateBridge>();
     b.invoke_check_plate("root".into());
     settle(&r.app);

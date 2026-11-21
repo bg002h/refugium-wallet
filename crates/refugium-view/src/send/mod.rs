@@ -20,7 +20,8 @@
 //! again shows them again.
 
 mod amounts;
-mod build;
+pub(crate) mod build;
+pub mod fallback;
 pub mod texts;
 
 use std::path::{Path, PathBuf};
@@ -36,9 +37,8 @@ pub use build::{BuildCall, BuildDone, ReviewOutput, run_build};
 pub use texts::*;
 
 use crate::balance::read::members;
-use crate::balance::receive::MEMBER_00_PREFIX;
 use crate::balance::title::{shape_of, title_of};
-use crate::balance::{AddressApi, BalanceModel, NO_MEMBER_TEXT, NO_UNUSED_TEXT, disagree_text};
+use crate::balance::{AddressApi, BalanceModel};
 use crate::create::{Gate, SaveResult, save_failed};
 use crate::field_guard::GuardedText;
 use crate::mr_panel::Shown;
@@ -69,6 +69,21 @@ impl FromItem {
     pub fn confirmed_text(&self) -> String {
         crate::balance::sbtc(self.confirmed)
     }
+}
+
+/// SP-10's fixed From card (D1): the wallet Send was opened from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FromCard {
+    /// T-SD-03: "<W>, Main wallet: <CONFIRMED>".
+    pub line: String,
+    /// The member's label in plain words; `None`: the label shows unfolded.
+    pub plain: Option<String>,
+    /// The member's label, verbatim.
+    pub label: String,
+    /// T-SD-04.
+    pub note: &'static str,
+    /// T-SD-05: one line per hidden variant member holding counted coins.
+    pub stays: Vec<String>,
 }
 
 /// A text field as Send shows it.
@@ -103,9 +118,46 @@ pub struct Review {
     pub lines: Vec<String>,
 }
 
+/// The change fallback's amber block, between Fee rate and Build (SP-10, D3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FallbackView {
+    /// T-SD-09.
+    pub heading: String,
+    /// T-SD-10, then the case's body text.
+    pub lines: Vec<String>,
+    /// The typed sentence (an open epoch), else `None`.
+    pub sentence: Option<SentenceView>,
+    /// The tick box (inside the lead), else `None`.
+    pub tick: Option<TickView>,
+}
+
+/// The typed sentence's field.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentenceView {
+    /// T-SD-13.
+    pub label: &'static str,
+    /// T-AC-22, shown once.
+    pub sentence: &'static str,
+    /// What the field holds.
+    pub text: String,
+    /// T-AC-23 until it matches, T-AC-24 once it matches.
+    pub hint: &'static str,
+}
+
+/// The tick box.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TickView {
+    /// T-AC-28, T-AC-38 or T-AC-42.
+    pub label: String,
+    /// Ticked.
+    pub ticked: bool,
+}
+
 /// What Send shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SendView {
+    /// The change fallback's block, shown after a Build found no deposit epoch.
+    pub fallback: Option<FallbackView>,
     /// Send: enabled only while Balance shows amounts; otherwise disabled
     /// with Balance's text.
     pub gate: Gate,
@@ -121,6 +173,8 @@ pub struct SendView {
     pub from_none: Option<&'static str>,
     /// The chosen member's place in [`Self::from`].
     pub chosen: Option<usize>,
+    /// SP-10's fixed From card, while Send was opened from a wallet ([`SendModel::open_wallet`]).
+    pub from_card: Option<FromCard>,
     /// Pay to.
     pub pay_to: FieldView,
     /// Amount.
@@ -181,6 +235,8 @@ struct Latest {
 #[derive(Debug, Default)]
 pub struct SendModel {
     from: Option<String>,
+    /// The wallet (k, e) Send was opened from ([`Self::open_wallet`]).
+    wallet: Option<(usize, u64)>,
     pay_to: GuardedText,
     amount: GuardedText,
     everything: bool,
@@ -192,16 +248,47 @@ pub struct SendModel {
     /// Build's `listunspent` sum, below Amount (Amount's text with it).
     sum_short: Option<u64>,
     building: bool,
+    /// How many times Send was opened ([`Self::open_wallet`], [`Self::open_without_wallet`]): a
+    /// Build that ends after a reopening is not Send's result any more.
+    opened: u64,
     result: Option<Latest>,
+    /// The change fallback's block, once a Build found no deposit epoch (SP-10); dropped by a
+    /// reopening of Send, a changed From, and a Build that reads d.
+    fallback: Option<Fallback>,
+}
+
+/// The block drawn by a Build and what the holder has done with it.
+#[derive(Debug)]
+struct Fallback {
+    kind: fallback::FallbackKind,
+    text: fallback::FallbackText,
+    /// The sentence field's text.
+    sentence: String,
+    ticked: bool,
+}
+
+impl Fallback {
+    fn satisfied(&self) -> bool {
+        match &self.text.ack {
+            fallback::Ack::Nothing => true,
+            fallback::Ack::Sentence => fallback::sentence_matches(&self.sentence),
+            fallback::Ack::Tick(_) => self.ticked,
+        }
+    }
 }
 
 /// The label's parts that end ` any time` (parts are separated by `; `).
-fn any_time_parts(label: &str) -> Vec<String> {
+pub(crate) fn any_time_parts(label: &str) -> Vec<String> {
     label
         .split("; ")
         .filter(|p| p.ends_with(" any time"))
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether `label` is wallet (k, e)'s member: `member (e, 0) ...`, shape k (SP-2).
+fn is_wallet_member(label: &str, k: usize, e: u64) -> bool {
+    crate::balance::title::member_of(label) == Some((e, 0)) && shape_of(label) == Some(k)
 }
 
 /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
@@ -370,7 +457,13 @@ impl SendModel {
             && (self.everything || self.amount_value(sum).is_some())
             && self.fee_value().is_some();
         if ready {
-            Gate::on()
+            match &self.fallback {
+                Some(f) if !self.everything && !f.satisfied() => Gate::off(match f.text.ack {
+                    fallback::Ack::Tick(_) => fallback::REASON_TICK,
+                    _ => fallback::REASON_SENTENCE,
+                }),
+                _ => Gate::on(),
+            }
         } else {
             Gate {
                 enabled: false,
@@ -422,7 +515,43 @@ impl SendModel {
             Some(r) => Some(r.to_owned()),
             None => self.pay_to_invalid.then(|| PAY_TO_REFUSED_TEXT.to_owned()),
         };
+        let fallback = self
+            .fallback
+            .as_ref()
+            .filter(|_| !self.everything)
+            .map(|f| {
+                let (sentence, tick) = match &f.text.ack {
+                    fallback::Ack::Nothing => (None, None),
+                    fallback::Ack::Sentence => (
+                        Some(SentenceView {
+                            label: fallback::SENTENCE_LABEL,
+                            sentence: fallback::SENTENCE,
+                            text: f.sentence.clone(),
+                            hint: if fallback::sentence_matches(&f.sentence) {
+                                fallback::HINT_MATCH
+                            } else {
+                                fallback::HINT_NO_MATCH
+                            },
+                        }),
+                        None,
+                    ),
+                    fallback::Ack::Tick(label) => (
+                        None,
+                        Some(TickView {
+                            label: label.clone(),
+                            ticked: f.ticked,
+                        }),
+                    ),
+                };
+                FallbackView {
+                    heading: f.text.heading.clone(),
+                    lines: f.text.lines.clone(),
+                    sentence,
+                    tick,
+                }
+            });
         let mut v = SendView {
+            fallback,
             gate: if enabled {
                 Gate::on()
             } else {
@@ -433,6 +562,11 @@ impl SendModel {
             elapsed: Vec::new(),
             from_none: (enabled && from.is_empty()).then_some(FROM_NONE_TEXT),
             chosen: chosen.map(|(i, _)| i),
+            from_card: if enabled {
+                self.fixed_card(balance, restore, node)
+            } else {
+                None
+            },
             from: from.clone(),
             pay_to: FieldView {
                 text: self.pay_to.text().to_owned(),
@@ -518,6 +652,87 @@ impl SendModel {
         }
     }
 
+    /// Send opened from wallet (k, e) (SP-10): From is that wallet's member (e, 0) of shape k.
+    pub fn open_wallet(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        e: u64,
+    ) {
+        self.opened += 1;
+        self.wallet = Some((k, e));
+        self.fallback = None;
+        self.from = None;
+        self.sum_short = None;
+        self.changed();
+        if let Some(counted) = balance.latest_counted(restore, node)
+            && let Some(row) = counted
+                .members
+                .iter()
+                .find(|r| is_wallet_member(&r.label, k, e))
+        {
+            self.from = Some(row.label.clone());
+        }
+    }
+
+    /// Type into the fallback block's sentence field (an open epoch).
+    pub fn edit_sentence(&mut self, raw: &str) {
+        if let Some(f) = self.fallback.as_mut().filter(|_| !self.building) {
+            f.sentence = raw.to_owned();
+        }
+    }
+
+    /// Tick or untick the fallback block's box (inside the lead).
+    pub fn set_tick(&mut self, on: bool) {
+        if let Some(f) = self.fallback.as_mut().filter(|_| !self.building) {
+            f.ticked = on;
+        }
+    }
+
+    /// Send opened from the dashboard's own Send button (no wallet): From is the list.
+    pub fn open_without_wallet(&mut self) {
+        self.opened += 1;
+        self.wallet = None;
+        self.fallback = None;
+    }
+
+    /// SP-10's From card for the wallet Send was opened from: T-SD-03, its plain line and label,
+    /// T-SD-04 and one T-SD-05 line per hidden variant member of refuge k in epoch e holding
+    /// counted coins (confirmed or not).
+    fn fixed_card(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<FromCard> {
+        let (k, e) = self.wallet?;
+        let counted = balance.latest_counted(restore, node)?;
+        let row = counted
+            .members
+            .iter()
+            .find(|r| is_wallet_member(&r.label, k, e))?;
+        let refuge = counted.refuges.get(k).map_or("", String::as_str);
+        let stays = counted
+            .members
+            .iter()
+            .filter_map(|r| {
+                let (me, s) = crate::balance::title::member_of(&r.label)?;
+                let counted_sats = r.confirmed.saturating_add(r.unconfirmed);
+                (me == e && s > 0 && shape_of(&r.label) == Some(k) && counted_sats > 0)
+                    .then(|| stays_line(s, counted_sats))
+            })
+            .collect();
+        Some(FromCard {
+            line: from_line(&crate::balance::wallet_name(refuge, e), row.confirmed),
+            plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
+            label: row.label.clone(),
+            note: FROM_NOTE,
+            stays,
+        })
+    }
+
     /// Choose From's member at `i` (its place in [`SendView::from`]).
     /// Returns whether it is chosen; a greyed member is not.
     pub fn choose_from(
@@ -536,6 +751,7 @@ impl SendModel {
         };
         if self.from.as_deref() != Some(item.label.as_str()) {
             self.from = Some(item.label.clone());
+            self.fallback = None;
             self.sum_short = None;
             self.changed();
         }
@@ -634,20 +850,19 @@ impl SendModel {
             .filter(|w| of.get(&w.descriptor) == Some(&mi))
             .map(|w| w.descriptor.clone())
             .collect();
-        // Change stays in the From member's own refuge: member (0, 0) of the
-        // From member's shape (the label's last part, `shape k (id ...)`),
-        // which on a card with one shape is Receive's R.
-        let shape = shape_of(&item.label);
-        let r = kept.descriptors.iter().find(|w| {
-            !w.change
-                && w.label.starts_with(MEMBER_00_PREFIX)
-                && shape.is_some()
-                && shape_of(&w.label) == shape
-        });
-        let change = r.and_then(|r| {
-            let at = kept.descriptors.iter().position(|w| std::ptr::eq(w, r))?;
-            kept.descriptors.get(at + 1).filter(|w| w.change).cloned()
-        });
+        // Change goes to wallet (k, c) of the From member's own refuge k (SP-10): its shape is the
+        // label's last part, `shape k (id ...)`, its epoch e the label's `member (e, s)`.
+        let at = crate::balance::title::member_of(&item.label)
+            .and_then(|(e, _)| Some((shape_of(&item.label)?, e)));
+        let refuge = balance
+            .latest_counted(restore, node)
+            .and_then(|c| at.and_then(|(k, _)| c.refuges.get(k).cloned()))
+            .unwrap_or_default();
+        let ack = self
+            .fallback
+            .as_ref()
+            .filter(|f| f.satisfied())
+            .map(|f| f.kind);
         let inputs = inputs.clone();
         let pay_to = pay_to_trimmed(self.pay_to.text()).to_owned();
         let ticket = node
@@ -666,15 +881,18 @@ impl SendModel {
             ticket,
             wallet: kept.wallet,
             from,
-            has_r: r.is_some(),
-            shape: shape.filter(|k| *k != 0),
-            change,
+            descriptors: kept.descriptors.clone(),
+            at,
+            refuge,
+            label: item.label.clone(),
+            ack,
             inputs,
             pay_to,
             amount,
             fee,
             stamp,
             read: balance.reads(),
+            opened: self.opened,
         })
     }
 
@@ -693,12 +911,23 @@ impl SendModel {
             end,
             outcome,
             ismine,
+            d_none,
             stamp,
             read,
+            opened,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
         self.building = false;
+        if opened != self.opened {
+            // Send was reopened (another wallet, or none) while this Build ran: its result,
+            // fallback block and Pay to checks belong to the Send that started it.
+            return;
+        }
+        if d_none == Some(false) {
+            // d(k) is an epoch now: the block goes and the Change rule applies.
+            self.fallback = None;
+        }
         if let Some(m) = ismine {
             self.ismine = m;
         }
@@ -733,12 +962,28 @@ impl SendModel {
                 self.result = None;
                 return;
             }
-            (build::Outcome::NoMember, None) => Shows::Text(vec![NO_MEMBER_TEXT.to_owned()]),
-            (build::Outcome::NoUnused, None) => Shows::Text(vec![NO_UNUSED_TEXT.to_owned()]),
-            (build::Outcome::Disagree { index, shown }, None) => Shows::Change {
-                lines: vec![disagree_text(index)],
+            (build::Outcome::NoMember { name }, None) => {
+                Shows::Text(vec![crate::balance::texts::no_member_for(&name)])
+            }
+            (build::Outcome::NoUnused { name }, None) => {
+                Shows::Text(vec![crate::balance::texts::no_unused_for(&name)])
+            }
+            (build::Outcome::Disagree { index, shown, name }, None) => Shows::Change {
+                lines: vec![crate::balance::texts::disagree_for(&name, index)],
                 shown,
             },
+            (build::Outcome::DepositRefused(line), None) => Shows::Text(vec![line]),
+            (build::Outcome::Fallback { kind, text }, None) => {
+                // Drawn unacknowledged; the Build stopped before any hand-out.
+                self.fallback = Some(Fallback {
+                    kind,
+                    text,
+                    sentence: String::new(),
+                    ticked: false,
+                });
+                self.result = None;
+                return;
+            }
             (build::Outcome::Refused { shown }, None) => Shows::Change {
                 lines: Vec::new(),
                 shown,

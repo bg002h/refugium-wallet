@@ -226,6 +226,13 @@ fn provoked(renderer: Renderer) -> Option<ExitCode> {
         provoke_panic();
     }
     if test_hooks::on(test_hooks::UI_FEMTOVG_FAILS) {
+        // What the launcher left of the Wayland variables in this child (tests only).
+        diag!(
+            "{} child env: carrier={:?} wayland={:?}",
+            renderer.name(),
+            std::env::var_os(crate::args::HOST_WAYLAND_DISPLAY_VAR),
+            std::env::var_os("WAYLAND_DISPLAY")
+        );
         if renderer == Renderer::Femtovg {
             provoke_panic();
         }

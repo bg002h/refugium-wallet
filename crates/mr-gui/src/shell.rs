@@ -336,6 +336,8 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::ManualPage => ui::Route::ManualPage,
         Route::GlossaryPage => ui::Route::GlossaryPage,
         Route::Wallet => ui::Route::Wallet,
+        Route::Refresh => ui::Route::RoundRefresh,
+        Route::MoveForward => ui::Route::RoundMoveForward,
     }
 }
 
@@ -366,6 +368,8 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::ManualPage => Route::ManualPage,
         ui::Route::GlossaryPage => Route::GlossaryPage,
         ui::Route::Wallet => Route::Wallet,
+        ui::Route::RoundRefresh => Route::Refresh,
+        ui::Route::RoundMoveForward => Route::MoveForward,
     }
 }
 

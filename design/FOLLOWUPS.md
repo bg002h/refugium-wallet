@@ -8261,7 +8261,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-coin-opening
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_coin_opening` on Core 31.1 with small locks (older(50), after(120 to 300)) per ruling R4 and the resume 11 ruling (a); the boundary values older(65535) and after(1260000) stay proven by the label-driven rows `scp_coin_opening_oldest` and `scp_coin_opening_no_confirmed` in screens_plan.rs, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: TRACE scp_coin_opening_oldest / _no_confirmed on signet coins from a funded preset card (3of5-2heirs: older(65535) | after(1260000)) and a Build-my-own S5 card: T-WS-07, T-WS-13 rows, T-RC-12, T-WS-34 match `testmempoolaccept` of an heir spend at the named height (RED at h + N - 1 too).
@@ -8269,7 +8269,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-refresh-recompute
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_refresh_recompute` on Core 31.1 with small locks (older(50)) per ruling R4 and the resume 11 ruling (a); the label-driven side is `scp_coin_opening_oldest`'s refresh leg in screens_plan.rs, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: refresh the oldest signet coin; the next read's T-WS-07 names the next-oldest coin's opening (no carried value).
@@ -8277,7 +8277,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-height-floor
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_height_floor` on Core 31.1 with a small floor (older(50) and after(300)) per ruling R4 and the resume 11 ruling (a); the boundary values stay proven by the label-driven S2 rows in screens_plan.rs (`scpp_wallet_cards` and `scpp_wallet_deposits`' T-WS-34 legs, `scpp_fallback_texts_calendar`'s T-SD-21 leg), ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: S2 label; open height the later; T-WS-34, T-SD-21.
@@ -8285,7 +8285,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-unordered
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_unordered` on Core 31.1 (B1, B2 and S4 cards; a date 30 days ahead or 30 days past at creation, small height locks) per ruling R4 and the resume 11 ruling (a); the label-driven unordered rows in screens_plan.rs (`scpp_wallet_cards`, `scpp_wallet_deposits`, `scpp_fallback_texts_calendar`) stay the proof of the preset's boundary values, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: (QT (a)) B1, B2 and S4 cards; texts while unreached, the one answer after each lock is reached (signet: a date in the past at mint and a height ahead).
@@ -8550,24 +8550,6 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: screens-plan build
 - Source: rw design/agent-reports/review-screens-plan-r3.md N-4, line 159 (Claude Opus 5.5, claude-opus-5-5)
 - Owed: [pre-existing] PLAN:104 "expected "N tests run, N failed"" is not nextest's line ("N tests run: 0 passed, N failed, 0 skipped"); filed `screens-plan-plan-r2-n1` names only :521.
-
-## rw146-review-minors
-
-- Tier: Minor
-- Status: deferred-minor
-- Owning phase: ownerless (s1 M-1 to M-5, N-1; s2 M-3, N-1); s1 M-1 to M-5 and N-1 not fixed in the fold; s2 M-2 closed by fold r1 step 3 (rows `scp_create_finish_drops_foreign_seat_check`, `scp_create_finish_bmo_keys_survive_export`); s2 M-4 closed by fold r1 step 1 (empty `EnvSnapshot` in the `rig()`)
-- Source: rw design/agent-reports/whole-diff-rw146-s1.md (Claude Opus 5.5, claude-opus-5-5) and whole-diff-rw146-s2.md (Claude Sonnet 5.5, claude-sonnet-5-5), reviews of rw#146 at eeeaa31; the s1 I-1/I-2 owed-to-build lines were not filed (closed by fold r1 steps 2 and 3).
-- s1 M-1 crates/refugium-view/src/create/finish.rs:62: a refused `record_plates` shows without `mr: `, unlike every other mr refusal in the block; fix `.map_err(|f| format!("mr: {}", f.message))` (or rule it in SP-4). FOLLOWUPS: `rw#146 M-1 (review s1): record_plates refusal prefix 'mr: ' — Minor`.
-- s1 M-2 crates/mr-gui/src/create_round.rs:793-797: any landed Mint result, a refusal included, calls `release_finish`; after a refused re-Mint the first card stays shown but the dashboard loses its watch (P6: `held=false`, `Confirmed shown=false s6_kind=0`). Fix: release only when the Minted card changed (compare `finish_source()` before and after `finish_mint`). FOLLOWUPS: `rw#146 M-2 (review s1): refused later Mint releases the finish's held inputs — Minor`.
-- s1 M-3 the finish does not stop when the card it gave is cleared: a key edit right after the press clears the card, and the run still opens the dashboard on the cleared card (P7). Not a wrong address (the Mint's own card); a stale-result case under CLAUDE.md "result invalidation". Fix: `clear_card` (create/mod.rs:940) tells Restore to `release_finish` when a finish is Checking/Running, or the spec rules that the run goes on. FOLLOWUPS: `rw#146 M-3 (review s1): finish run survives clear_card — Minor`.
-- s1 M-4 restore/mod.rs:379-428: `Parked` omits `current`, `kit_notes`, `roles_known`; after a release the holder's Restore opens at step 6 with their own inputs, and a loaded setup's kit notes and refuge title parts are gone. Fix: park and restore those three. FOLLOWUPS: `rw#146 M-4 (review s1): park current/kit_notes/roles_known with the holder's inputs — Minor`.
-- s1 M-5 restore_round.rs:263-266 and 392-393: the finish block's "Check" and "Watch this Refugium" (at Checked, after a refused or interrupted finish Check) run outside `Finish::Checking/Running`, so a Watching reached that way opens no dashboard. Fix: when `model.held()`, set `finish = Some(Finish::Checking)` in `on_check` and `Some(Finish::Running)` in the Ready arm. FOLLOWUPS: `rw#146 M-5 (review s1): finish block buttons bypass the finish's dashboard step — Minor`.
-- s1 N-1 restore/mod.rs `add_plate`/`add_seat_check` (546-549, 589-593) do not go through `edit_with`, so they are not refused while held (the UI's `inputs-enabled` hides them; the model does not refuse).
-- s2 M-2 (no row discriminates the set-id filter). `seat_checks` filter "whose set id is the card's" (finish.rs:338-341) is exercised only by values of the card's own id; plant J (accept every parseable value) left all base rows green. Row `scp_create_finish_drops_foreign_seat_check` (same patch, scp_create_finish.rs, with `Print::Foreign` and `FOREIGN_ID`): GREEN at head, RED under plant J (plantJ.log). [closed by fold r1 step 3]
-- s2 M-3 (guard masked). `RestoreModel::watching_set_id`'s `parked.is_some()` guard (restore/draft.rs ~L180) has no row: plant M left 32 of 32 green, because `to_draft` and `has_input` already read the parked inputs (plant L is caught). Redundant by construction; a row needs a Restore draft item open while Create finishes, which no fixture builds. File: `rw-finish-watching-guard-row` (owner: rw#146 follow-up). Not run: no fix text prescribed.
-- s2 M-4 (test hermeticity, coordinator's finding, graded Minor, outside the plants). The w2_sitting_wiring rig's default `EnvSnapshot` is the host process env; only rows that `set_env` stubs (w2_sitting_wiring.rs:362, :741) are hermetic, so a row that reaches `sitting_spawn::launch_args` starts the real `x-terminal-emulator` and the installed `mr-sitting` on the developer's desktop, and fails with "a command is already running" while a live sitting exists. [closed by fold r1 step 1: the rig sets an empty `EnvSnapshot`, so nothing is found]
-- s2 N-1 SP-4 item 3 says the `keys.keys` values are "each the mk1 plate the kit's `mk encode` command makes"; the request holds `@i=[fp/path]xpub` records and `record_plates` makes the plates (mr-codec api.rs doc). Reads as if the values were already plates. Wording: "(each a `@i=` key record; `api::record_plates` gives the mk1 plate `mk encode` makes, `@i=` kept)". Spec-wording only; `mk encode --help` runs as printed.
-
 ## grid-plan-r3-deferred-minors
 
 - Tier: Minor
@@ -8671,6 +8653,43 @@ line reads "pending" until the owning thread files the primary entry.
   - M-2. W2-C-09 (texts.rs `W2_C_09`, SPEC_w2:695) names no next step. After a re-Mint on a finished sitting a new `mr-sitting sit` refuses the existing closing-out path (ST-START-07, mr SPEC_mr_sitting:1200), and W2-C-02 beside it says "Go back to mr-sitting to verify it", which is not runnable then. Safe (no deposit is enabled) but a dead end. Proposed ending, matching W2-C-08's own wording: append ` Make no deposit to this card until a wallet check passes.` A recovery step (answer ready again in the open sitting, or move the old closing result aside and run a new sitting) is undecided; see mr's `w1t-recheck-after-pass`.
   - N-2. FOLLOWUPS "Source: ... (a761c728)" lines name a superseded rev; fine as history.
 
+## h8-wayland-root-cause
+
+- Tier: mr-gui renderer (walk H-8)
+- Status: open
+- Owner: unset
+- Source: coordinator agent-reports/triage-femtovg-glyph-ghosting.md; branch fix/h8-x11-interim
+- Owed: find and fix why femtovg on native Wayland ghosts glyphs (clean under X11 and under the software renderer). Re-test native Wayland on slint 1.19 / femtovg 0.28, which needs Rust 1.95. Then drop the interim in `launcher.rs` (`renderers`, `drops_wayland`, `REFUGIUM_FEMTOVG_WAYLAND`).
+
+## g4-spec-erratum-x11
+
+- Tier: spec erratum (not edited here)
+- Status: open
+- Owner: unset
+- Source: walk H-8; branch fix/h8-x11-interim
+- Owed: `design/SPEC_framework_slint.md` G-4 step 1 ("It checks the X11 set or the Wayland set, according to the session (`WAYLAND_DISPLAY` or `DISPLAY`), not both") and step 2 ("It starts the real UI with femtovg in a child process") are out of step: on Wayland the femtovg child now runs with `WAYLAND_DISPLAY` removed (X11 via Xwayland) when `DISPLAY` is set, and with no `DISPLAY` the launcher starts software only. Opt-out: `REFUGIUM_FEMTOVG_WAYLAND=1`. Remove with `h8-wayland-root-cause`.
+
+## h8-interim-review-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/review-rw148-h8.md (Sonnet), fold r1; branch fix/h8-x11-interim
+- Owed: (M-1 CLOSED in fold r1: `WAYLAND_SOCKET` counts as Wayland and is removed from the femtovg child with `WAYLAND_DISPLAY`.)
+  - M-2. `libcheck` on Wayland checks only the Wayland set and `WAYLAND_GL`; the femtovg child, now on X11, needs `X11_SET` and libEGL/libGL. If they are missing it fails before the first frame and falls to software (safe, but a failed start or a 20 s timeout), and `--check-libs` still says "Session: Wayland". Fix: check the X11 set when `HostEnv` sends femtovg to X11.
+  - M-3. Under `--diagnostic` nothing prints the `HostEnv` decision or that `WAYLAND_DISPLAY` was removed for femtovg. Fix: `diag!("host env: {host:?}")` after `HostEnv::from_env()` in `launcher::run`.
+
+## h8-interim-rereview-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 re-review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/rereview-rw148-fold1.md (Sonnet 5.5), fold r2; branch fix/h8-x11-interim
+- Owed: (I-A and M-B CLOSED in fold r2: the `run` carrier wiring has an integration row, and the launcher removes an inherited `REFUGIUM_HOST_WAYLAND_DISPLAY` from every child.)
+  - M-A. `libcheck` (libcheck.rs ~111) checks only `WAYLAND_DISPLAY`, while `HostEnv.wayland` also counts `WAYLAND_SOCKET`; with SOCKET only, libcheck picks the X11 set while `renderers()` treats the host as Wayland. Harmless today (SOCKET-only plus DISPLAY drops it; SOCKET-only without DISPLAY goes software). Fix: make both read the same source.
+  - M-C. A WAYLAND_SOCKET-only host with an empty `WAYLAND_DISPLAY` makes the carrier `Some("")`, so the sitting terminal gets an empty `WAYLAND_DISPLAY` (set but empty). Fix: skip the carrier when the value is empty.
+  - N-A. Process notes only (the r1 fold report's "not re-run for terminal-spawn sanity" and an unfenced final batch); no action.
+
 ## fwc-first-word-checks-minors
 
 - Tier: walk 2026-11-20 H-7 fix (first-word checks dropped for sitting-made seeds), architect minors
@@ -8689,3 +8708,14 @@ line reads "pending" until the owning thread files the primary entry.
   - M-1. The brought (`Make::Existing`) leg of `sitting_letter` has no row that can fail: a regression that re-asks brought seeds' checks passes every suite (plant: 1307/1307 PASS). Fix: a third row in w2_sitting.rs with a seed set to `Make::Existing`, asserting `first_word_checks() == []` and `mint_gate(&node).enabled` with no tick.
   - M-2. The ruling's "plate type-back is strictly stronger" holds only when the plate is verified: with `verified no` (W2-V-01) a brought seed whose first word was mistyped in the sitting loses the old check (needs a skipped plate and a mistyped first word with a valid checksum). Read the SPEC erratum "checks its plate against them" as conditional.
   - N-1. The doc comment on `sitting_letter` (mod.rs:4435-4437) says the sitting "checks its plate against them"; make it "can check" (see M-2). Wording-only.
+
+## rw151-whole-diff-minors
+
+- Tier: walk 2026-11-20 mr-gui tests never open a real terminal (rw#151), whole-diff review minors
+- Status: deferred-minor
+- Owner: none (cross-cutting residue)
+- Source: rw#151 whole-diff (coordinator agent-reports/review-rw151-term-leak.md)
+  - M-1. w2_sitting_wiring.rs:398-400: the doc comment says the export "shows the not-found text", but the assertion is only `assert_ne!(... W2_SI_02)`, which also passes on an empty start line. Fix: reword the comment to "does not show the started text", or assert the exact not-found StartText.
+  - M-2. The guard covers rows built through `rig()` only. A future row calling `set_env(EnvSnapshot::from_process())`, or a new test file building the controller with the default env, would leak unnoticed. Acceptable now (no other file reaches the export).
+  - M-3. The guard sets process PATH with `unsafe set_var`, sound only under nextest (one process per test); under threaded `cargo test` it races other rows. Same pre-existing pattern at w2_sitting_behaviour.rs:211; CI uses nextest.
+  - N-1. `inert_env()` assumes `<tmp>/w2-wire-no-such-dir` does not exist; a leftover directory of that name holding an `x-terminal-emulator` would be found. Negligible.

@@ -9,12 +9,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use mr_codec::api::{
-    self, AddressRequest, Failure as MrFailure, Io, Network as MrNetwork, Outcome, Report,
+    self, AddressRequest, Failure as MrFailure, FirstReceivableEpochRequest, Io,
+    Network as MrNetwork, Outcome, Report,
 };
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::node::Node;
-use refugium_view::balance::{AddressApi, BalanceModel, ClockTime, RealAddressApi};
+use refugium_view::balance::{AddressApi, BalanceModel, ClockTime, FirstEpoch, RealAddressApi};
 use refugium_view::create::Gate;
 use refugium_view::restore::RestoreModel;
 use serde_json::{Value, json};
@@ -289,6 +290,16 @@ impl Recording {
 }
 
 impl AddressApi for Recording {
+    /// The deposit epoch every existing Build row assumes: epoch 0 (SP-19).
+    fn first_receivable_epoch(
+        &self,
+        _: FirstReceivableEpochRequest,
+        _: MrNetwork,
+        _: &mut dyn Io,
+    ) -> FirstEpoch {
+        FirstEpoch::Epoch(0)
+    }
+
     fn address(
         &self,
         req: AddressRequest,
@@ -422,6 +433,16 @@ impl Constructed {
 }
 
 impl AddressApi for Constructed {
+    /// The deposit epoch every existing Build row assumes: epoch 0 (SP-19).
+    fn first_receivable_epoch(
+        &self,
+        _: FirstReceivableEpochRequest,
+        _: MrNetwork,
+        _: &mut dyn Io,
+    ) -> FirstEpoch {
+        FirstEpoch::Epoch(0)
+    }
+
     fn address(&self, _: AddressRequest, _: MrNetwork, _: &mut dyn Io) -> Outcome<Option<String>> {
         *self.calls.lock().unwrap() += 1;
         let mut report = Report::default();

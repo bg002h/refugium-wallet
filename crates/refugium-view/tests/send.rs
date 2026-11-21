@@ -359,7 +359,7 @@ fn send_from_none() {
     assert_eq!(v.from_none, Some(NO_FUNDS));
     assert_eq!(
         refugium_view::send::texts::EVERYTHING_LABEL,
-        "Send everything from this epoch"
+        "Send everything from this wallet"
     );
     assert!(!s.build_gate(&b, &m, &node).enabled);
 }
@@ -723,7 +723,7 @@ fn send_everything() {
     script_tip(&sc);
     script_validate(&sc, PAY, true);
     script_addressinfo(&sc, PAY, false);
-    script_change(&sc, 0);
+    // The everything choice makes no change: no change address calls (SP-10).
     script_unspent(&sc, &outputs_confirmed());
     script_funded(&sc, "0.00000110", -1);
     script_decode(
@@ -1014,7 +1014,8 @@ fn send_change_address() {
         assert_eq!(r.keys, vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")]);
         assert_eq!(r.keys_file, None);
         assert!(r.seeds_empty);
-        assert!(r.guards_default);
+        // SP-10: the guards are min_lead 180 and no accepted deadline (the epoch is d(k) = 0).
+        assert_eq!((r.min_lead, r.accept_deadline), (180, false));
         assert!(!r.accept_stub_mismatch && !r.accept_unconfirmed_seeds);
         assert_eq!(
             r.seat_checks,
@@ -1062,7 +1063,7 @@ fn send_change_address() {
             Some(&Method::GetReceivedByAddress)
         );
         let v = view(&s, &b, &m, &node);
-        assert_eq!(v.result, vec![disagree(0)]);
+        assert_eq!(v.result, vec![disagree_rh(0)]);
         assert!(v.review.is_none());
     }
     // (c) mr refuses (code 1): §4.1.1's state and its panel.
@@ -1136,7 +1137,15 @@ fn send_change_address() {
             "stopped at the change step"
         );
         assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
-        assert_eq!(view(&s, &b, &m, &node).result, vec![NO_MEMBER.to_owned()]);
+        // T-RH-06, naming wallet (k, c) (SP-10).
+        assert_eq!(
+            view(&s, &b, &m, &node).result,
+            vec![
+                "mr listed no receive descriptor for Owner and heir or emergency key, Origin. \
+                 This version cannot hand out an address for it."
+                    .to_owned()
+            ]
+        );
     }
 }
 
@@ -1305,7 +1314,10 @@ fn send_change_no_shape_part() {
         );
         assert_eq!(
             view(&s, &b, &m, &node).result,
-            vec![NO_MEMBER.to_owned()],
+            vec![
+                "mr listed no receive descriptor for Origin. This version cannot hand out an address for it."
+                    .to_owned()
+            ],
             "{case}"
         );
     }
@@ -2361,7 +2373,7 @@ fn stop_1_rebuild_state_drops_review() {
         match case {
             "R9 Not built" => assert_eq!(v.result, vec![not_built("Insufficient funds")]),
             "the sum check" => assert!(v.amount.refusal.is_some(), "{case}"),
-            _ => assert_eq!(v.result, vec![disagree(0)]),
+            _ => assert_eq!(v.result, vec![disagree_rh(0)]),
         }
         assert!(v.build.enabled, "{case}: Build PSBT enabled again");
     }

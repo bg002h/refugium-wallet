@@ -23,7 +23,7 @@ use refugium_node::node::{Clock, Node};
 use refugium_node::reply::Reply;
 
 pub use amount::{UNIT, sats, sbtc};
-pub use read::{MemberRow, ReadCall, ReadDone, epoch_calls, run_read};
+pub use read::{MemberRow, ReadCall, ReadDone, epoch_calls, first_epoch, run_read};
 pub use receive::{
     AddressApi, FirstEpoch, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
     ReceiveStart, receive_descriptor, receive_warnings, run_receive,
@@ -322,7 +322,7 @@ pub struct BalanceModel {
 }
 
 /// `<W>` (SP-2): "<R>, <E>"; `<E>` alone when the refuge has no name.
-fn wallet_name(refuge: &str, e: u64) -> String {
+pub(crate) fn wallet_name(refuge: &str, e: u64) -> String {
     let e = crate::dashboard::format::epoch_title(e);
     if refuge.is_empty() {
         e
@@ -568,6 +568,36 @@ impl BalanceModel {
         node: &Node,
     ) -> Option<&crate::epoch::EpochValues> {
         self.latest_counted(restore, node).map(|c| &c.epochs)
+    }
+
+    /// Replace refuge k's held d and o, and the tip, by the values a Continue read (SP-11): every
+    /// screen uses them until the next Recheck balance. Does nothing without a read with amounts.
+    pub(crate) fn replace_epochs(
+        &mut self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        d: FirstEpoch,
+        o: FirstEpoch,
+        tip: refugium_node::node::Tip,
+    ) {
+        if restore.amounts(node) != Amounts::Watching {
+            return;
+        }
+        let stamp = restore.watch_stamp(node);
+        let Some(r) = self.read.as_mut().filter(|r| Some(r.stamp) == stamp) else {
+            return;
+        };
+        if let Read::Counted(_, c) = &mut r.read {
+            c.epochs.blocks = tip.blocks;
+            c.epochs.mediantime = tip.mediantime;
+            if let Some(x) = c.epochs.d.get_mut(k) {
+                *x = d;
+            }
+            if let Some(x) = c.epochs.o.get_mut(k) {
+                *x = o;
+            }
+        }
     }
 
     /// What wallet (k, e) of refuge `refuge` shows (SP-8 items 1, 2, 4, 5), from the latest read
