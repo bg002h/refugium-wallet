@@ -2877,8 +2877,11 @@ fn create_action_bar() {
         bar.primary,
         Some(btn("Continue to Plate plan", Some(5), true))
     );
-    assert_eq!(bar.mint_secondary, Some(btn("Mint", None, true)));
-    assert_eq!(bar.reason, None);
+    assert_eq!(bar.mint_secondary, Some(btn("Minted", None, false)));
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Minted. Change the setup to mint again.")
+    );
     assert!(m.open_step(5));
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
@@ -6517,4 +6520,103 @@ fn step5_verify_line_glosses_seeds_you_hold() {
         m.save_text().unwrap().contains(&format!("{line}\n")),
         "the saved file"
     );
+}
+
+// ---- H-14: the Mint button reads Minted until a change needs a new mint -------------
+
+#[test]
+fn h14_minted_button_reads_minted_and_is_disabled() {
+    use create::BarButton;
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    assert!(m.open_step(4));
+    mint(&mut m, &mut node, &sc, &api);
+    let bar = m.action_bar(&node);
+    assert_eq!(
+        bar.mint_secondary,
+        Some(BarButton {
+            label: "Minted".to_owned(),
+            opens: None,
+            enabled: false
+        })
+    );
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Minted. Change the setup to mint again.")
+    );
+}
+
+#[test]
+fn h14_invalidating_edit_returns_mint_enabled() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    assert!(m.open_step(4));
+    mint(&mut m, &mut node, &sc, &api);
+    m.edit_key(1, "x");
+    m.edit_key(1, REC1);
+    assert!(m.minted().is_none());
+    assert!(m.open_step(4));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.expect("primary");
+    assert_eq!((p.label.as_str(), p.enabled), ("Mint", true));
+    assert!(bar.mint_secondary.is_none());
+}
+
+#[test]
+fn h14_non_invalidating_actions_keep_minted() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    assert!(m.open_step(4));
+    mint(&mut m, &mut node, &sc, &api);
+    m.toggle_details(create::Disclosure::Minted);
+    let bar = m.action_bar(&node);
+    let b = bar.mint_secondary.expect("Minted");
+    assert_eq!((b.label.as_str(), b.enabled), ("Minted", false));
+    let dir = scratch("h14-save");
+    assert_eq!(m.save(&dir.join("card.txt"), false), SaveResult::Saved);
+    let bar = m.action_bar(&node);
+    let b = bar.mint_secondary.expect("Minted after Save");
+    assert_eq!((b.label.as_str(), b.enabled), ("Minted", false));
+}
+
+#[test]
+fn h14_a_consent_unticked_since_the_mint_needs_a_new_mint() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.minted().is_some());
+    assert!(m.open_step(4));
+    let b = m.action_bar(&node).mint_secondary.expect("button");
+    assert_eq!((b.label.as_str(), b.enabled), ("Minted", false));
+    m.untick_consent(Consent::SameSeed);
+    let b = m.action_bar(&node).mint_secondary.expect("button");
+    assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
+    // The re-Mint is refused; the card is kept and Mint stays offered.
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.refused().is_some());
+    let b = m.action_bar(&node).mint_secondary.expect("button");
+    assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
+}
+
+#[test]
+fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    m.untick_consent(Consent::SameSeed);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.refused().is_some());
+    // Re-ticking runs no job: the consent clause is quiet, the refusal still stands.
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.refused().is_some());
+    assert!(m.open_step(4));
+    let b = m.action_bar(&node).mint_secondary.expect("button");
+    assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
 }

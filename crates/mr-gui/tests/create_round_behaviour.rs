@@ -2230,7 +2230,7 @@ fn create_step3_tick_keeps_card_on_screen() {
     };
     assert_eq!(label(4), "Step 4, Check and mint, current step, done");
     assert_eq!(label(3), "Step 3, Seeds and keys, reached");
-    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    let mint = by_role(&app, AccessibleRole::Button, "Minted").expect("Mint");
     assert_eq!(mint.accessible_enabled(), Some(false));
     assert_eq!(
         mint.accessible_description().unwrap_or_default().as_str(),
@@ -3539,6 +3539,49 @@ fn page_keys_stay_in_create_save_dialog() {
             "SL-E36: {k:?} in Create's save dialog pages nothing under it and keeps its focus"
         );
     }
+}
+
+// ---- H-14: the Mint button reads Minted until a change needs a new Mint -----------
+
+#[test]
+fn h14_gui_minted_button_reads_minted_then_mint_again() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // Minted: disabled, with its reason; no button "Mint" any more.
+    let minted = by_role(&app, AccessibleRole::Button, "Minted").expect("Minted");
+    assert_eq!(minted.accessible_enabled(), Some(false));
+    assert_eq!(
+        minted.accessible_description().unwrap_or_default().as_str(),
+        "Minted. Change the setup to mint again."
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Mint").is_none());
+    // Show details keeps it.
+    press(&app, "Show details");
+    settle(&app);
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Minted")
+            .expect("Minted after details")
+            .accessible_enabled(),
+        Some(false)
+    );
+    // A change that clears the card: Mint again, enabled.
+    b.invoke_edit_key(1, "x".into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    assert!(!b.get_minted());
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(true));
+    assert!(by_role(&app, AccessibleRole::Button, "Minted").is_none());
 }
 
 /// H-11: choosing a Preset on the screen fills step 2's rows, one per

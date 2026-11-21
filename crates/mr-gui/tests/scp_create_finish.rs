@@ -411,6 +411,12 @@ fn tip() -> serde_json::Value {
 
 /// The example (UI §8.3), minted through the screens' callbacks: step 5 is open.
 fn minted_preset(app: &AppWindow) {
+    minted_preset_under(app, None);
+}
+
+/// `minted_preset`; with `Some(flag)` the Mint is made by ticking that consent (the card is
+/// minted under it), not by pressing Mint.
+fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
     by_role(app, AccessibleRole::Button, "Create a Refugium")
         .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
         .expect("the Create entry")
@@ -440,7 +446,10 @@ fn minted_preset(app: &AppWindow) {
     b.invoke_edit_key(1, REC1.into());
     assert!(b.invoke_open_step(4));
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
-    press(app, "Mint");
+    match consent {
+        Some(flag) => b.invoke_toggle_consent(flag.into()),
+        None => press(app, "Mint"),
+    }
     settle(app);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
     assert!(b.invoke_open_step(5), "step 5 opens");
@@ -806,7 +815,7 @@ fn scp_create_finish_keys_pinned_at_mint() {
     let (app, installed) = app_with_api(&sc, None, spy.clone());
     shell::start_up_connect(&app);
     settle(&app);
-    minted_preset(&app);
+    minted_preset_under(&app, Some("--same-seed"));
     let card = card_lines(&app);
     let first = spy.last_keys();
     let descs = descriptors_of(card.clone(), &spy);
@@ -831,6 +840,12 @@ fn scp_create_finish_keys_pinned_at_mint() {
     assert!(b.invoke_open_step(4));
     settle(&app);
     sc.reply(Method::GetBlockchainInfo, tip());
+    // H-14: after a successful Mint the button reads Minted, disabled, so no Mint is pressed
+    // with no change. The card was minted under --same-seed; unticking it keeps the card and
+    // the button reads Mint again, enabled (re-ticking would run no job: STOP 2 A').
+    b.invoke_toggle_consent("--same-seed".into());
+    assert!(b.get_minted(), "unticking a consent keeps the card");
+    assert!(enabled(&app, "Mint"), "Mint again after the untick");
     press(&app, "Mint");
     settle(&app);
     assert!(b.get_minted(), "the refused Mint keeps the card");
