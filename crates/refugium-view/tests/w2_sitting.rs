@@ -3968,7 +3968,8 @@ fn w2_mint_needs_no_first_word_tick_for_sitting_seeds() {
 
 /// T-EN-03's text, read from its row in SPEC_screens_plan's table.
 fn t_en_03() -> String {
-    let spec = std::fs::read_to_string(workspace_root().join("design/SPEC_screens_plan.md")).unwrap();
+    let spec =
+        std::fs::read_to_string(workspace_root().join("design/SPEC_screens_plan.md")).unwrap();
     let row = spec
         .lines()
         .find(|l| l.starts_with("| T-EN-03 | "))
@@ -3999,7 +4000,10 @@ fn w2_finish_waits_for_exchange() {
     assert_eq!(g.reason, None);
     // None of these un-keeps the account: waiting again.
     assert!(ex.m.choose_account(None));
-    assert_eq!(ex.m.finish_gate(&node).reason.as_deref(), Some(t_en_03().as_str()));
+    assert_eq!(
+        ex.m.finish_gate(&node).reason.as_deref(),
+        Some(t_en_03().as_str())
+    );
 }
 
 #[test]
@@ -4030,5 +4034,8 @@ fn w2_finish_node_line_before_exchange() {
     assert!(!g.enabled);
     let reason = g.reason.expect("a reason");
     assert_ne!(reason, t_en_03(), "the node's line comes first");
-    assert_eq!(reason, refugium_view::restore::check_waits(idle.state().name()));
+    assert_eq!(
+        reason,
+        refugium_view::restore::check_waits(idle.state().name())
+    );
 }
