@@ -611,3 +611,15 @@ pub fn opacities(window: &slint::Window) -> Vec<OpacityItem> {
     root.visit_descendants(&mut visit);
     out
 }
+
+/// H-11: choosing a Preset fills step 2's People rows. Tests written for the
+/// older shape (one Creator row, the rest added by hand) choose through this:
+/// it chooses the preset, then removes every row after the first.
+#[allow(dead_code)]
+pub fn bare_preset(b: &mr_gui::ui::CreateBridge, name: &str) {
+    b.invoke_choose_preset(name.into());
+    let ids: Vec<i32> = slint::Model::iter(&b.get_rows()).map(|r| r.id).collect();
+    for id in ids.into_iter().skip(1) {
+        b.invoke_remove_participant(id);
+    }
+}

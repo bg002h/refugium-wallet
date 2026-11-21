@@ -24,6 +24,10 @@ missing_docs = "warn"
 mr-codec = { workspace = true }
 # Plan lane D23: the node client the round's models run their sequences over.
 refugium-node = { workspace = true }
+# send-actual-fee-rate (Brian 2026-11-20): Review's paid fee rate comes from the miniscript
+# planner (each input's cheapest any-time path). The workspace's patched rev; already in
+# Cargo.lock through mr-codec, so no crate new to the graph.
+miniscript = "13.0.0"
 # D23-5: step 6 reads Core's results as JSON text (`raw_value`, as
 # refugium-node: `scanning.progress` is read from its decimal text, never
 # through f64). Already in the graph, the same version.
