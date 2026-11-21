@@ -354,11 +354,12 @@ at 0. The RED commit appends the leg to the row's TRACE Rule cell, the Quote cel
 | scpp_receive_scroll_focus_press (gui) | C2 | the actions card's Receive scrolls to the section, focuses T-RH-02 and presses it only when no address shows | the press does nothing | pressing again when an address shows |
 | scpp_receive_state_texts | C2 | no unused address T-RH-04, addresses disagree T-RH-05 and no member T-RH-06 each name the wallet `<W>` ("Owner and heir or emergency key, Origin") | stub texts empty | the built "Origin epoch" text |
 | scpp_recheck_reruns_receive | C2 | with an address shown, one Recheck balance press runs the Balance read then, when it ends with amounts, the Receive read for the same wallet; the button stays dimmed until the second ends | the second job never runs | running the Receive read after a read without amounts |
+| scpp_recheck_reruns_receive_on_screen (gui) | C2 | the wallet screen has its own Recheck balance button (T-RB-06 tells the holder to press it); with an address shown, one press runs the Balance read then the Receive read for the same wallet (the last Core call is `getreceivedbyaddress`) | no button on the wallet screen; the press never sets the chain (the Receive read never follows) | a press with no address showing |
 | scpp_receive_address_stays | C2 | the address stays across a Balance read that does not re-run Receive and goes when the holder leaves the screen | the address vanishes | clearing it on every read |
 | scpp_r14_receive_buttons | C2 | a Syncing reply to T-RH-02's Receive read names "Show the next address" | the name is "Refresh" | one fixed name |
 
 FILTER C2 refugium-view screens_plan 5 scp_receive_hands_out_deposit_epoch scpp_receive_state_texts scpp_recheck_reruns_receive scpp_receive_address_stays scpp_r14_receive_buttons
-FILTER C2 mr-gui screens_plan_behaviour 3 scp_header_receive_picker scpp_receive_section scpp_receive_scroll_focus_press
+FILTER C2 mr-gui screens_plan_behaviour 4 scp_header_receive_picker scpp_receive_section scpp_receive_scroll_focus_press scpp_recheck_reruns_receive_on_screen
 
 SP-19 changes in C2: `balance_support/mod.rs` 33-35 and 64 (T-RH forms with the fixture's `<W>`),
 `round_screens.rs` (9 `Route::RoundReceive` sites: a Receive read is reached through the wallet screen's T-RH-02),

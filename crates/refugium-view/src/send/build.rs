@@ -58,6 +58,8 @@ pub struct BuildCall {
     pub(crate) stamp: WatchStamp,
     /// Balance's read count when "Build PSBT" was pressed.
     pub(crate) read: u64,
+    /// [`super::SendModel`]'s opening count when "Build PSBT" was pressed.
+    pub(crate) opened: u64,
 }
 
 impl BuildCall {
@@ -148,6 +150,8 @@ pub struct BuildDone {
     pub(crate) stamp: WatchStamp,
     /// [`BuildCall`]'s `read`.
     pub(crate) read: u64,
+    /// [`BuildCall`]'s `opened`.
+    pub(crate) opened: u64,
 }
 
 enum Stop {
@@ -429,14 +433,82 @@ fn calls(
         return Ok(Outcome::SumShort(sum));
     }
 
+    let amount = call.amount.unwrap_or(sum);
+    fund(
+        job,
+        n,
+        &mine,
+        &call.pay_to,
+        amount,
+        call.fee,
+        change.as_deref(),
+        call.amount.is_none(),
+    )
+    .map(Outcome::Built)
+}
+
+/// Why [`sweep`] stopped.
+pub(crate) enum SweepStop {
+    /// A reply ended the job (it is in the job's end).
+    Reply,
+    /// A result the job cannot use.
+    Unreadable(Method),
+}
+
+/// Refresh the wait and Move forward (SP-11, I-8): `listunspent`, then one
+/// `walletcreatefundedpsbt` spending exactly the confirmed outputs of the wallet whose descriptors
+/// are `from`, all of them to `pay_to` with the fee taken from the output and no change address.
+pub(crate) fn sweep(
+    job: &mut JobRun<'_>,
+    wallet: &str,
+    from: &[String],
+    pay_to: &str,
+    fee_rate: u64,
+) -> Result<Built, SweepStop> {
+    let part = |s: Stop| match s {
+        Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
+        Stop::Outcome(_) => SweepStop::Unreadable(Method::ListUnspent),
+    };
+    let n = Some(wallet);
+    let raw = job
+        .call(n, Method::ListUnspent, vec![json!(1)])
+        .map_err(|_| SweepStop::Reply)?;
+    let outs = unspent(&raw).ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
+    let mine: Vec<&Unspent> = outs
+        .iter()
+        .filter(|o| o.confirmations >= 1 && o.parents.iter().any(|p| from.contains(p)))
+        .collect();
+    let sum = mine
+        .iter()
+        .try_fold(0u64, |s, o| s.checked_add(o.sats))
+        .ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
+    fund(job, n, &mine, pay_to, sum, fee_rate, None, true).map_err(part)
+}
+
+/// `walletcreatefundedpsbt` over exactly `mine` as inputs (with `add_inputs` false), one output of
+/// `amount` to `pay_to`, and `decodepsbt` of the result; the change address when given, the fee
+/// taken from the output when `subtract_fee`.
+#[allow(clippy::too_many_arguments)]
+fn fund(
+    job: &mut JobRun<'_>,
+    wallet: Option<&str>,
+    mine: &[&Unspent],
+    pay_to: &str,
+    amount: u64,
+    fee_rate: u64,
+    change: Option<&str>,
+    subtract_fee: bool,
+) -> Result<Built, Stop> {
+    let n = wallet;
     let mut options = Map::new();
     options.insert("add_inputs".into(), json!(false));
-    if let Some(change) = &change {
+    if let Some(change) = change {
         options.insert("changeAddress".into(), json!(change));
     }
-    options.insert("fee_rate".into(), json!(fee_string(call.fee)));
+    options.insert("fee_rate".into(), json!(fee_string(fee_rate)));
     options.insert("replaceable".into(), json!(true));
-    if call.amount.is_none() {
+    if subtract_fee {
         options.insert("subtractFeeFromOutputs".into(), json!([0]));
     }
     let mut params = Map::new();
@@ -448,11 +520,7 @@ fn calls(
                 .collect(),
         ),
     );
-    let amount = call.amount.unwrap_or(sum);
-    params.insert(
-        "outputs".into(),
-        json!([{ call.pay_to.as_str(): amount_string(amount) }]),
-    );
+    params.insert("outputs".into(), json!([{ pay_to: amount_string(amount) }]));
     params.insert("locktime".into(), json!(0));
     params.insert("options".into(), Value::Object(options));
     params.insert("bip32derivs".into(), json!(true));
@@ -477,14 +545,14 @@ fn calls(
         .map_err(|_| Stop::Reply)?;
     let (outputs, inputs, inputs_sum) =
         decoded(&raw, changepos).ok_or(unreadable(Method::DecodePsbt))?;
-    Ok(Outcome::Built(Built {
+    Ok(Built {
         psbt,
         outputs,
         fee,
         inputs,
         inputs_sum,
         spent: mine.iter().map(|o| (o.txid.clone(), o.vout)).collect(),
-    }))
+    })
 }
 
 /// Run a Build (on a `STACK_BYTES` thread): each Core call through "Replies
@@ -509,6 +577,7 @@ pub fn run_build(
     BuildDone {
         stamp: call.stamp,
         read: call.read,
+        opened: call.opened,
         ticket: call.ticket,
         end,
         outcome,

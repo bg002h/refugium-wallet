@@ -117,6 +117,8 @@ export global BalanceBridge {
     callback show-address();
     // Send is opened from Balance: no call (MD24-10).
     callback send-opened();
+    // Refresh the wait (0) or Move forward (1) is opened from the wallet shown (SP-11).
+    callback action-opened(int);
     // The wallet screen shown changed (shell.rs): draw its body from the latest read.
     callback wallet-changed();
     // Copy the address (§8 step 9's clipboard rule).
@@ -158,7 +160,7 @@ export component TextLines inherits VerticalLayout {
     for e in root.elapsed: Muted { text: e; }
 }
 
-component RefreshRow inherits VerticalLayout {
+export component RefreshRow inherits VerticalLayout {
     in property <bool> enabled;
     in property <string> reason;
     // The dashboard's one bright-bordered button (SP-6).

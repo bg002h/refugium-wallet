@@ -8261,7 +8261,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-coin-opening
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_coin_opening` on Core 31.1 with small locks (older(50), after(120 to 300)) per ruling R4 and the resume 11 ruling (a); the boundary values older(65535) and after(1260000) stay proven by the label-driven rows `scp_coin_opening_oldest` and `scp_coin_opening_no_confirmed` in screens_plan.rs, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: TRACE scp_coin_opening_oldest / _no_confirmed on signet coins from a funded preset card (3of5-2heirs: older(65535) | after(1260000)) and a Build-my-own S5 card: T-WS-07, T-WS-13 rows, T-RC-12, T-WS-34 match `testmempoolaccept` of an heir spend at the named height (RED at h + N - 1 too).
@@ -8269,7 +8269,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-refresh-recompute
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_refresh_recompute` on Core 31.1 with small locks (older(50)) per ruling R4 and the resume 11 ruling (a); the label-driven side is `scp_coin_opening_oldest`'s refresh leg in screens_plan.rs, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: refresh the oldest signet coin; the next read's T-WS-07 names the next-oldest coin's opening (no carried value).
@@ -8277,7 +8277,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-height-floor
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_height_floor` on Core 31.1 with a small floor (older(50) and after(300)) per ruling R4 and the resume 11 ruling (a); the boundary values stay proven by the label-driven S2 rows in screens_plan.rs (`scpp_wallet_cards` and `scpp_wallet_deposits`' T-WS-34 legs, `scpp_fallback_texts_calendar`'s T-SD-21 leg), ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: S2 label; open height the later; T-WS-34, T-SD-21.
@@ -8285,7 +8285,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-unordered
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_unordered` on Core 31.1 (B1, B2 and S4 cards; a date 30 days ahead or 30 days past at creation, small height locks) per ruling R4 and the resume 11 ruling (a); the label-driven unordered rows in screens_plan.rs (`scpp_wallet_cards`, `scpp_wallet_deposits`, `scpp_fallback_texts_calendar`) stay the proof of the preset's boundary values, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: (QT (a)) B1, B2 and S4 cards; texts while unreached, the one answer after each lock is reached (signet: a date in the past at mint and a height ahead).
@@ -8671,3 +8671,14 @@ line reads "pending" until the owning thread files the primary entry.
   - M-1. The brought (`Make::Existing`) leg of `sitting_letter` has no row that can fail: a regression that re-asks brought seeds' checks passes every suite (plant: 1307/1307 PASS). Fix: a third row in w2_sitting.rs with a seed set to `Make::Existing`, asserting `first_word_checks() == []` and `mint_gate(&node).enabled` with no tick.
   - M-2. The ruling's "plate type-back is strictly stronger" holds only when the plate is verified: with `verified no` (W2-V-01) a brought seed whose first word was mistyped in the sitting loses the old check (needs a skipped plate and a mistyped first word with a valid checksum). Read the SPEC erratum "checks its plate against them" as conditional.
   - N-1. The doc comment on `sitting_letter` (mod.rs:4435-4437) says the sitting "checks its plate against them"; make it "can check" (see M-2). Wording-only.
+
+## rw151-whole-diff-minors
+
+- Tier: walk 2026-11-20 mr-gui tests never open a real terminal (rw#151), whole-diff review minors
+- Status: deferred-minor
+- Owner: none (cross-cutting residue)
+- Source: rw#151 whole-diff (coordinator agent-reports/review-rw151-term-leak.md)
+  - M-1. w2_sitting_wiring.rs:398-400: the doc comment says the export "shows the not-found text", but the assertion is only `assert_ne!(... W2_SI_02)`, which also passes on an empty start line. Fix: reword the comment to "does not show the started text", or assert the exact not-found StartText.
+  - M-2. The guard covers rows built through `rig()` only. A future row calling `set_env(EnvSnapshot::from_process())`, or a new test file building the controller with the default env, would leak unnoticed. Acceptable now (no other file reaches the export).
+  - M-3. The guard sets process PATH with `unsafe set_var`, sound only under nextest (one process per test); under threaded `cargo test` it races other rows. Same pre-existing pattern at w2_sitting_behaviour.rs:211; CI uses nextest.
+  - N-1. `inert_env()` assumes `<tmp>/w2-wire-no-such-dir` does not exist; a leftover directory of that name holding an `x-terminal-emulator` would be found. Negligible.

@@ -5,7 +5,7 @@ import { Theme } from "theme.slint";
 import { IceButton } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
-import { BalanceBridge, Body, TextLines } from "round/balance.slint";
+import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
 import { WizButton } from "wizard/parts.slint";
 
 // "All refuges › <R> › <E>" with T-SH-03 beside it: every part but the last
@@ -72,7 +72,29 @@ export component WalletScreen inherits RoundPage {
         spacing: 18px;
         alignment: start;
         Crumb { }
-        PageTitle { text: ShellBridge.wallet-title; }
+        // SP-7, SP-8 item 1: Recheck balance and its read line at the header's right, as on the
+        // dashboard; with an address showing, a press also re-runs the Receive read.
+        HorizontalLayout {
+            spacing: 24px;
+            PageTitle { text: ShellBridge.wallet-title; horizontal-stretch: 1; }
+            if ShellBridge.wallet-body: VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                if BalanceBridge.has-sums: wallet-read-line := SelectableText {
+                    text: BalanceBridge.read-line;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                }
+                RefreshRow {
+                    primary: true;
+                    enabled: BalanceBridge.refresh-enabled;
+                    reason: BalanceBridge.refresh-reason;
+                    show-reason: BalanceBridge.refresh-reason-shown;
+                    pressed => { BalanceBridge.refresh(); }
+                }
+            }
+        }
         Text {
             text: ShellBridge.wallet-body ? ShellBridge.wallet-subtitle-full : ShellBridge.wallet-subtitle;
             font-family: Theme.body;
@@ -171,6 +193,14 @@ export component WalletScreen inherits RoundPage {
                         if (i == 1) {
                             BalanceBridge.send-opened();
                             ShellBridge.navigate(Route.round-send);
+                        }
+                        if (i == 2) {
+                            BalanceBridge.action-opened(0);
+                            ShellBridge.navigate(Route.round-refresh);
+                        }
+                        if (i == 3) {
+                            BalanceBridge.action-opened(1);
+                            ShellBridge.navigate(Route.round-move-forward);
                         }
                     }
                 }

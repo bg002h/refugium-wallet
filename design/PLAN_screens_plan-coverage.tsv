@@ -117,9 +117,9 @@
 119	SP-7	Texts that change: Q-04 -> T-RB-01; Q-05 -> T-RB-03; Q-06 -> T-RB-04; Q-08 ->	scp_recheck_texts,scp_r14_names_pressed_button,scpp_r14_balance_button,scpp_r14_receive_buttons
 119	SP-7	Row R14's {button} (Q-10, Q-11) is the button the holder pressed to start the	scp_recheck_texts,scp_r14_names_pressed_button,scpp_r14_balance_button,scpp_r14_receive_buttons
 119	SP-7	The job carries the button that started it, in place of one fixed button per	scp_recheck_texts,scp_r14_names_pressed_button,scpp_r14_balance_button,scpp_r14_receive_buttons
-120	SP-7	On a wallet screen, Recheck balance sits at the header's right with its read	scpp_recheck_reruns_receive
-120	SP-7	When that screen's Receive here shows an address, a press runs the Balance read	scpp_recheck_reruns_receive
-120	SP-7	One press, two jobs in a row; the button stays dimmed until the second ends.	scpp_recheck_reruns_receive
+120	SP-7	On a wallet screen, Recheck balance sits at the header's right with its read	scpp_recheck_reruns_receive,scpp_recheck_reruns_receive_on_screen
+120	SP-7	When that screen's Receive here shows an address, a press runs the Balance read	scpp_recheck_reruns_receive,scpp_recheck_reruns_receive_on_screen
+120	SP-7	One press, two jobs in a row; the button stays dimmed until the second ends.	scpp_recheck_reruns_receive,scpp_recheck_reruns_receive_on_screen
 124	SP-8	Opened from a cell, the picker (SP-9), the crumb, or after an action (SP-10,	scpp_wallet_frame,scpp_stub_grid_opens_wallet,scpp_picker_choose,scpp_action_save_lines
 124	SP-8	It shows wallet (k, e) in the shell, with the crumb (SP-5).	scpp_wallet_frame,scpp_stub_grid_opens_wallet,scpp_picker_choose,scpp_action_save_lines
 124	SP-8	Top to bottom:	scpp_wallet_frame,scpp_stub_grid_opens_wallet,scpp_picker_choose,scpp_action_save_lines

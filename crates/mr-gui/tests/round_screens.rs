@@ -3104,6 +3104,10 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
         // The wallet screen's Receive here section (SP-9) holds what the Receive screen did.
         Route::Wallet => {
             let b = app.global::<BalanceBridge>();
+            // The header's read line (SP-7), beside Recheck balance.
+            if b.get_has_sums() && app.global::<ShellBridge>().get_wallet_body() {
+                out.push(("wallet-read-line", b.get_read_line().to_string()));
+            }
             amber_and_rest(b.get_recv_lines(), b.get_recv_amber(), &mut out);
             some("receive-address", b.get_address(), &mut out);
             each(b.get_recv_lead(), "receive-lead", &mut out);
@@ -3820,6 +3824,17 @@ const LOOKS_S5B: &[Look] = &[
         "balance-read-line",
         "round/balance.slint",
         "balance-read-line",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "wallet-read-line",
+        "wallet.slint",
+        "wallet-read-line",
         "SelectableText",
         "Theme.body",
         "Theme.body-min",

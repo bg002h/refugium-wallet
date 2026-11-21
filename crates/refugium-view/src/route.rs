@@ -58,12 +58,16 @@ pub enum Route {
     /// A wallet screen (SP-5, SP-8): wallet (k, e) of a refuge, reached from the
     /// dashboard's cell. Its body is phase B's.
     Wallet,
+    /// Refresh the wait, step 1 "What changes" of wallet (k, e) (SP-11).
+    Refresh,
+    /// Move forward, step 1 "What changes" of wallet (k, e) (SP-11).
+    MoveForward,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 24] = [
+    pub const ALL: [Route; 26] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -88,6 +92,8 @@ impl Route {
         Route::ManualPage,
         Route::GlossaryPage,
         Route::Wallet,
+        Route::Refresh,
+        Route::MoveForward,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -128,6 +134,8 @@ impl Route {
             Route::ManualPage => "Recovery manual",
             Route::GlossaryPage => "Glossary",
             Route::Wallet => "Wallet",
+            Route::Refresh => "Refresh the wait",
+            Route::MoveForward => "Move forward",
         }
     }
 
@@ -151,6 +159,8 @@ impl Route {
                 | Route::ManualPage
                 | Route::GlossaryPage
                 | Route::Wallet
+                | Route::Refresh
+                | Route::MoveForward
         )
     }
 }

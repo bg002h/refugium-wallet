@@ -20,7 +20,7 @@
 //! again shows them again.
 
 mod amounts;
-mod build;
+pub(crate) mod build;
 pub mod fallback;
 pub mod texts;
 
@@ -248,6 +248,9 @@ pub struct SendModel {
     /// Build's `listunspent` sum, below Amount (Amount's text with it).
     sum_short: Option<u64>,
     building: bool,
+    /// How many times Send was opened ([`Self::open_wallet`], [`Self::open_without_wallet`]): a
+    /// Build that ends after a reopening is not Send's result any more.
+    opened: u64,
     result: Option<Latest>,
     /// The change fallback's block, once a Build found no deposit epoch (SP-10); dropped by a
     /// reopening of Send, a changed From, and a Build that reads d.
@@ -275,7 +278,7 @@ impl Fallback {
 }
 
 /// The label's parts that end ` any time` (parts are separated by `; `).
-fn any_time_parts(label: &str) -> Vec<String> {
+pub(crate) fn any_time_parts(label: &str) -> Vec<String> {
     label
         .split("; ")
         .filter(|p| p.ends_with(" any time"))
@@ -658,6 +661,7 @@ impl SendModel {
         k: usize,
         e: u64,
     ) {
+        self.opened += 1;
         self.wallet = Some((k, e));
         self.fallback = None;
         self.from = None;
@@ -689,6 +693,7 @@ impl SendModel {
 
     /// Send opened from the dashboard's own Send button (no wallet): From is the list.
     pub fn open_without_wallet(&mut self) {
+        self.opened += 1;
         self.wallet = None;
         self.fallback = None;
     }
@@ -887,6 +892,7 @@ impl SendModel {
             fee,
             stamp,
             read: balance.reads(),
+            opened: self.opened,
         })
     }
 
@@ -908,10 +914,16 @@ impl SendModel {
             d_none,
             stamp,
             read,
+            opened,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
         self.building = false;
+        if opened != self.opened {
+            // Send was reopened (another wallet, or none) while this Build ran: its result,
+            // fallback block and Pay to checks belong to the Send that started it.
+            return;
+        }
         if d_none == Some(false) {
             // d(k) is an epoch now: the block goes and the Change rule applies.
             self.fallback = None;
