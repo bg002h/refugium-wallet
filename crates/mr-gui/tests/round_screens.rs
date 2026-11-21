@@ -3065,7 +3065,10 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                         } else {
                             format!("\n{}", f.open)
                         };
-                        out.push(("grid-footer-cell", format!("{}\n{}{}", f.label, f.sum, open)));
+                        out.push((
+                            "grid-footer-cell",
+                            format!("{}\n{}{}", f.label, f.sum, open),
+                        ));
                     }
                 }
             }

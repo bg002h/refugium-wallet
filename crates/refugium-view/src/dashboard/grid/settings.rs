@@ -33,7 +33,9 @@ fn hex(bytes: &[u8]) -> String {
 
 /// The record's key: SHA-256("refugium-grid\n" + the set id), lowercase hex.
 pub fn key(set_id: &str) -> String {
-    hex(&Sha256::digest(format!("refugium-grid\n{set_id}").as_bytes()))
+    hex(&Sha256::digest(
+        format!("refugium-grid\n{set_id}").as_bytes(),
+    ))
 }
 
 /// A dismissed entry: SHA-256(set id + "\n" + txid hex + ":" + vout decimal), lowercase hex.

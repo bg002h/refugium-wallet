@@ -779,7 +779,11 @@ fn selected(app: &AppWindow, name: &str) -> bool {
     near(fill, PANEL_RAISED) && near(border, ICE)
 }
 
-const ONE_ROW: &[Syn] = &[Syn("Cell A", 0.0, 190.0, 0), Syn("Cell B", 131.0, 190.0, 0), Syn("Cell C", 262.0, 190.0, 0)];
+const ONE_ROW: &[Syn] = &[
+    Syn("Cell A", 0.0, 190.0, 0),
+    Syn("Cell B", 131.0, 190.0, 0),
+    Syn("Cell C", 262.0, 190.0, 0),
+];
 
 /// GR-8.1: Tab to a cell opens its card at once; Esc closes it with focus kept on the cell; Tab away closes it.
 #[test]
@@ -788,17 +792,32 @@ fn grid_hover_card_opens_on_focus_and_esc_closes() {
     synth(&app, &[ONE_ROW]);
     assert!(card(&app).is_none(), "no card at rest");
     tab_to(&app, "Cell A");
-    assert_eq!(card_text(&app).as_deref(), Some("Cell A"), "the card opens on focus");
+    assert_eq!(
+        card_text(&app).as_deref(),
+        Some("Cell A"),
+        "the card opens on focus"
+    );
     esc(&app);
     assert!(card(&app).is_none(), "Esc closes the card");
-    assert_eq!(focused(&app).as_deref(), Some("Cell A"), "focus stays on the cell");
-    assert_eq!(route(&app), Route::Dashboard, "Esc on a card is not a screen change");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Cell A"),
+        "focus stays on the cell"
+    );
+    assert_eq!(
+        route(&app),
+        Route::Dashboard,
+        "Esc on a card is not a screen change"
+    );
     tab_to(&app, "Cell B");
     assert_eq!(card_text(&app).as_deref(), Some("Cell B"));
     common::tab(app.window());
     pump_until(&app, "the next focus", |_| true);
     assert_ne!(focused(&app).as_deref(), Some("Cell B"), "focus moved on");
-    assert!(card(&app).is_none() || card_text(&app).as_deref() != Some("Cell B"), "Tab away closes the card");
+    assert!(
+        card(&app).is_none() || card_text(&app).as_deref() != Some("Cell B"),
+        "Tab away closes the card"
+    );
 }
 
 /// GR-8.2: the last row's card's bottom edge is above the cell's top; other rows' card top is below the cell.
@@ -807,7 +826,10 @@ fn grid_hover_card_above_in_last_row() {
     let app = dashboard_at(1440.0);
     synth(
         &app,
-        &[&[Syn("Top cell", 0.0, 190.0, 0)], &[Syn("Bottom cell", 0.0, 190.0, 0)]],
+        &[
+            &[Syn("Top cell", 0.0, 190.0, 0)],
+            &[Syn("Bottom cell", 0.0, 190.0, 0)],
+        ],
     );
     tab_to(&app, "Top cell");
     let c = card(&app).expect("the card");
@@ -834,15 +856,31 @@ fn grid_hover_card_selected_look_eases_on_pointer() {
     ms(500);
     let cell = cell_named(&app, "Cell A");
     let (fill0, border0, _) = look(&app, &cell);
-    assert!(near(fill0, CARD) && near(border0, CONTROL_EDGE), "rest {fill0:?} {border0:?}");
+    assert!(
+        near(fill0, CARD) && near(border0, CONTROL_EDGE),
+        "rest {fill0:?} {border0:?}"
+    );
     point_at(&app, centre(&cell));
-    assert_eq!(card_text(&app).as_deref(), Some("Cell A"), "the card is there at once");
+    assert_eq!(
+        card_text(&app).as_deref(),
+        Some("Cell A"),
+        "the card is there at once"
+    );
     let _ = look(&app, &cell);
     ms(60);
     let (fill, border, glow) = look(&app, &cell);
-    assert!(!near(fill, CARD) && !near(fill, PANEL_RAISED), "fill at 60 ms {fill:?}");
-    assert!(!near(border, CONTROL_EDGE) && !near(border, ICE), "border at 60 ms {border:?}");
-    assert!(glow[3] > 0 && glow[3] < 0x40, "glow colour at 60 ms {glow:?}");
+    assert!(
+        !near(fill, CARD) && !near(fill, PANEL_RAISED),
+        "fill at 60 ms {fill:?}"
+    );
+    assert!(
+        !near(border, CONTROL_EDGE) && !near(border, ICE),
+        "border at 60 ms {border:?}"
+    );
+    assert!(
+        glow[3] > 0 && glow[3] < 0x40,
+        "glow colour at 60 ms {glow:?}"
+    );
     ms(130);
     let (fill, border, glow) = look(&app, &cell);
     assert!(near(fill, PANEL_RAISED), "fill at 190 ms {fill:?}");
@@ -853,7 +891,10 @@ fn grid_hover_card_selected_look_eases_on_pointer() {
     assert!(card(&app).is_none());
     tab_to(&app, "Cell B");
     let (fill, border, _) = look(&app, &cell_named(&app, "Cell B"));
-    assert!(near(fill, PANEL_RAISED) && near(border, ICE), "by Tab at once: {fill:?} {border:?}");
+    assert!(
+        near(fill, PANEL_RAISED) && near(border, ICE),
+        "by Tab at once: {fill:?} {border:?}"
+    );
 }
 
 /// GR-8.1 (r1 I-15): focus on cell A and the pointer entering cell B: B's card shows and only B has the selected
@@ -867,14 +908,22 @@ fn grid_hover_latest_event_wins() {
     assert_eq!(card_text(&app).as_deref(), Some("Cell A"));
     point_at(&app, centre(&cell_named(&app, "Cell B")));
     ms(500);
-    assert_eq!(card_text(&app).as_deref(), Some("Cell B"), "the pointer's card");
+    assert_eq!(
+        card_text(&app).as_deref(),
+        Some("Cell B"),
+        "the pointer's card"
+    );
     assert!(selected(&app, "Cell B"), "B is selected");
     assert!(!selected(&app, "Cell A"), "A is not");
     assert!(!selected(&app, "Cell C"), "C is not");
     away(&app);
     tab_to(&app, "Cell C");
     ms(500);
-    assert_eq!(card_text(&app).as_deref(), Some("Cell C"), "the focus change's card");
+    assert_eq!(
+        card_text(&app).as_deref(),
+        Some("Cell C"),
+        "the focus change's card"
+    );
     assert!(selected(&app, "Cell C") && !selected(&app, "Cell B"));
 }
 
@@ -894,14 +943,25 @@ fn grp_hover_card_look_and_stays() {
         .into_iter()
         .find(|b| b.types.iter().any(|t| t == "HoverCard"))
         .expect("the card's box");
-    assert!(near(rgba(b.background), CARD) && near(rgba(b.border_color), CONTROL_EDGE), "surface-300 and its border");
     assert!(
-        !common::dump(&app).iter().any(|n| n.type_name == "HoverCard" && common::INTERACTIVE.contains(&n.role)),
+        near(rgba(b.background), CARD) && near(rgba(b.border_color), CONTROL_EDGE),
+        "surface-300 and its border"
+    );
+    assert!(
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.type_name == "HoverCard" && common::INTERACTIVE.contains(&n.role)),
         "not focusable"
     );
     // The pointer goes onto the card: it stays.
-    point_at(&app, slint::LogicalPosition::new(c.x + c.w / 2.0, c.y + c.h / 2.0));
-    assert!(card(&app).is_some(), "stays while the pointer is on the card");
+    point_at(
+        &app,
+        slint::LogicalPosition::new(c.x + c.w / 2.0, c.y + c.h / 2.0),
+    );
+    assert!(
+        card(&app).is_some(),
+        "stays while the pointer is on the card"
+    );
     ms(1000);
     assert!(card(&app).is_some());
     away(&app);
@@ -911,7 +971,11 @@ fn grp_hover_card_look_and_stays() {
     point_at(&app, centre(&cell_named(&app, "Cell B")));
     assert_eq!(card_text(&app).as_deref(), Some("Cell B"));
     away(&app);
-    assert_eq!(card_text(&app).as_deref(), Some("Cell A"), "A's card shows again");
+    assert_eq!(
+        card_text(&app).as_deref(),
+        Some("Cell A"),
+        "A's card shows again"
+    );
     // After Esc on A it does not.
     esc(&app);
     assert!(card(&app).is_none());
@@ -942,10 +1006,19 @@ fn grid_variant_marks_geometry() {
     let app = dashboard_at(1440.0);
     synth(
         &app,
-        &[&[Syn("n0", 0.0, 190.0, 0), Syn("n1", 131.0, 190.0, 1), Syn("n2", 262.0, 190.0, 2), Syn("n5", 393.0, 190.0, 5), Syn("n100", 524.0, 190.0, 100), Syn("tall", 655.0, 230.0, 1)]],
+        &[&[
+            Syn("n0", 0.0, 190.0, 0),
+            Syn("n1", 131.0, 190.0, 1),
+            Syn("n2", 262.0, 190.0, 2),
+            Syn("n5", 393.0, 190.0, 5),
+            Syn("n100", 524.0, 190.0, 100),
+            Syn("tall", 655.0, 230.0, 1),
+        ]],
     );
-    let chips: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "VariantChip").collect();
-    let shelves: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "VariantShelf").collect();
+    let chips: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "VariantChip").collect();
+    let shelves: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "VariantShelf").collect();
     assert_eq!(chips.len(), 5, "no chip on n = 0");
     assert_eq!(shelves.len(), 10, "two shelves on each marked cell");
     let t = texts(&app);
@@ -963,40 +1036,86 @@ fn grid_variant_marks_geometry() {
             })
             .unwrap_or_else(|| panic!("the chip of {name}"));
         let q = chip.absolute_position();
-        assert!(((q.x + chip.size().width) - (p.x + s.width - 5.0)).abs() < 0.6, "{name}: 5 px from the right edge");
+        assert!(
+            ((q.x + chip.size().width) - (p.x + s.width - 5.0)).abs() < 0.6,
+            "{name}: 5 px from the right edge"
+        );
         let mut mine: Vec<(f32, f32, f32, f32)> = shelves
             .iter()
-            .map(|e| (e.absolute_position().x, e.absolute_position().y, e.size().width, e.size().height))
-            .filter(|r| r.0 >= p.x && r.0 < p.x + s.width && r.1 > p.y + s.height - 8.0 && r.1 < p.y + s.height)
+            .map(|e| {
+                (
+                    e.absolute_position().x,
+                    e.absolute_position().y,
+                    e.size().width,
+                    e.size().height,
+                )
+            })
+            .filter(|r| {
+                r.0 >= p.x
+                    && r.0 < p.x + s.width
+                    && r.1 > p.y + s.height - 8.0
+                    && r.1 < p.y + s.height
+            })
             .collect();
         mine.sort_by(|a, b| a.2.total_cmp(&b.2));
         assert_eq!(mine.len(), 2, "{name}: two shelves at its own bottom edge");
         let bottom = p.y + s.height;
         let lower = mine[0];
         let upper = mine[1];
-        assert_eq!((lower.0 - p.x, lower.2, lower.3), (14.0, 96.0, 12.0), "{name}: the lower shelf");
-        assert_eq!((upper.0 - p.x, upper.2, upper.3), (7.0, 110.0, 12.0), "{name}: the upper shelf");
-        assert!((lower.1 - (bottom - 2.0)).abs() < 0.6, "{name}: lower top 2 px above the edge");
-        assert!((upper.1 - (bottom - 7.0)).abs() < 0.6, "{name}: upper top 7 px above the edge");
+        assert_eq!(
+            (lower.0 - p.x, lower.2, lower.3),
+            (14.0, 96.0, 12.0),
+            "{name}: the lower shelf"
+        );
+        assert_eq!(
+            (upper.0 - p.x, upper.2, upper.3),
+            (7.0, 110.0, 12.0),
+            "{name}: the upper shelf"
+        );
+        assert!(
+            (lower.1 - (bottom - 2.0)).abs() < 0.6,
+            "{name}: lower top 2 px above the edge"
+        );
+        assert!(
+            (upper.1 - (bottom - 7.0)).abs() < 0.6,
+            "{name}: upper top 7 px above the edge"
+        );
     }
     assert_eq!(cell_named(&app, "tall").size().height, 230.0);
     // The next cell's x is the same with and without the marks.
     let x_with = cell_named(&app, "n2").absolute_position().x;
     synth(
         &app,
-        &[&[Syn("n0", 0.0, 190.0, 0), Syn("n1", 131.0, 190.0, 0), Syn("n2", 262.0, 190.0, 0)]],
+        &[&[
+            Syn("n0", 0.0, 190.0, 0),
+            Syn("n1", 131.0, 190.0, 0),
+            Syn("n2", 262.0, 190.0, 0),
+        ]],
     );
-    assert_eq!(cell_named(&app, "n2").absolute_position().x, x_with, "no placement space");
-    assert_eq!(ElementHandle::find_by_element_type_name(&app, "VariantShelf").count(), 0, "n = 0: no shelf");
-    assert_eq!(ElementHandle::find_by_element_type_name(&app, "VariantChip").count(), 0, "n = 0: no chip");
+    assert_eq!(
+        cell_named(&app, "n2").absolute_position().x,
+        x_with,
+        "no placement space"
+    );
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "VariantShelf").count(),
+        0,
+        "n = 0: no shelf"
+    );
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "VariantChip").count(),
+        0,
+        "n = 0: no chip"
+    );
     // No accessible node.
     synth(&app, &[&[Syn("n1", 0.0, 190.0, 1)]]);
     assert!(
-        !common::dump(&app).iter().any(|n| n.type_name == "VariantChip" || n.type_name == "VariantShelf"),
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.type_name == "VariantChip" || n.type_name == "VariantShelf"),
         "chip and shelves are decorative"
     );
 }
-
 
 /// A one-refuge read: the main wallet (0, 0) holds `main` sats and each of `variants` wallets (0, 0, s) holds `each`.
 fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboard::grid::GridRead {
@@ -1066,7 +1185,10 @@ fn grid_variant_coins_lead_the_cell() {
         ElementHandle::find_by_element_type_name(&app, "VariantChip").count() >= 1,
         "the cell's chip (and the key's sample when it is in the window)"
     );
-    assert!(app.global::<GridBridge>().get_key_stack(), "the key shows the stack line");
+    assert!(
+        app.global::<GridBridge>().get_key_stack(),
+        "the key shows the stack line"
+    );
     assert_eq!(
         ElementHandle::find_by_element_type_name(&app, "VariantShelf").count(),
         2
@@ -1169,7 +1291,11 @@ fn grid_more_marker_looks() {
     let app = dashboard_at(960.0);
     synth(
         &app,
-        &[&[Syn("R, A", 0.0, 190.0, 0), Syn("R, B", 900.0, 190.0, 0), Syn("R, C", 1100.0, 190.0, 0)]],
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 900.0, 190.0, 0),
+            Syn("R, C", 1100.0, 190.0, 0),
+        ]],
     );
     let g = bridge(&app);
     g.set_scroll_width(1300.0);
@@ -1213,8 +1339,20 @@ fn grid_more_marker_looks() {
     });
     let (kind, name) = look(&app);
     assert_eq!(kind, 2, "Open to heir wins");
-    let rname = app.global::<GridBridge>().get_rows().row_data(0).unwrap().name.to_string();
-    assert_eq!(name, format!("{rname}: more epochs to the right, funded, past its deadline, your heirs can spend"), "T-GR-93");
+    let rname = app
+        .global::<GridBridge>()
+        .get_rows()
+        .row_data(0)
+        .unwrap()
+        .name
+        .to_string();
+    assert_eq!(
+        name,
+        format!(
+            "{rname}: more epochs to the right, funded, past its deadline, your heirs can spend"
+        ),
+        "T-GR-93"
+    );
     // Enter on it: the most urgent hidden cell (C) scrolls in and takes the focus, its card open.
     press(&app, &name);
     // A change handler runs when the window next updates (the test backend draws nothing).
@@ -1223,8 +1361,15 @@ fn grid_more_marker_looks() {
         pump_until(&app, "the focus", |_| true);
     }
     assert_eq!(focused(&app).as_deref(), Some("R, C"));
-    assert!(g.get_scroll_x() + g.get_track_w() >= 1100.0 + 124.0, "cell C shows whole");
-    assert_eq!(card_text(&app).as_deref(), Some("R, C"), "its hover card is open");
+    assert!(
+        g.get_scroll_x() + g.get_track_w() >= 1100.0 + 124.0,
+        "cell C shows whole"
+    );
+    assert_eq!(
+        card_text(&app).as_deref(),
+        Some("R, C"),
+        "its hover card is open"
+    );
     // The most urgent one is in view now; B is still hidden? (it is left of C): the marker is gone.
     assert_eq!(look(&app).0, 0, "no hidden cell left: the marker is gone");
 }
@@ -1234,7 +1379,13 @@ fn grid_more_marker_looks() {
 #[test]
 fn grid_sticky_column_scrolls_sideways() {
     let app = dashboard_at(960.0);
-    synth(&app, &[&[Syn("S first", 0.0, 190.0, 0), Syn("S last", 1500.0, 190.0, 0)]]);
+    synth(
+        &app,
+        &[&[
+            Syn("S first", 0.0, 190.0, 0),
+            Syn("S last", 1500.0, 190.0, 0),
+        ]],
+    );
     let g = bridge(&app);
     g.set_scroll_width(1640.0);
     pump_until(&app, "the width", |_| true);
@@ -1247,11 +1398,19 @@ fn grid_sticky_column_scrolls_sideways() {
     tab_to(&app, "S last");
     let s = scroll_x(&app);
     assert!(s > 0.0, "the track scrolled: {s}");
-    assert!(s + g.get_track_w() >= 1500.0 + 124.0, "the cell shows whole");
+    assert!(
+        s + g.get_track_w() >= 1500.0 + 124.0,
+        "the cell shows whole"
+    );
     let cell = cell_named(&app, "S last");
     let right = cell.absolute_position().x + cell.size().width;
-    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel").next().unwrap();
-    assert!(right <= panel.absolute_position().x + panel.size().width + 0.5, "inside the panel");
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel")
+        .next()
+        .unwrap();
+    assert!(
+        right <= panel.absolute_position().x + panel.size().width + 0.5,
+        "inside the panel"
+    );
     let after = ElementHandle::find_by_element_type_name(&app, "LabelCard")
         .next()
         .unwrap()
@@ -1265,11 +1424,19 @@ fn grid_sticky_column_scrolls_sideways() {
 #[test]
 fn grp_scroll_inputs() {
     let app = dashboard_at(960.0);
-    synth(&app, &[&[Syn("P cell", 300.0, 190.0, 0), Syn("P far", 1500.0, 190.0, 0)]]);
+    synth(
+        &app,
+        &[&[
+            Syn("P cell", 300.0, 190.0, 0),
+            Syn("P far", 1500.0, 190.0, 0),
+        ]],
+    );
     let g = bridge(&app);
     g.set_scroll_width(1640.0);
     pump_until(&app, "the width", |_| true);
-    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel").next().unwrap();
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel")
+        .next()
+        .unwrap();
     let on_track = slint::LogicalPosition::new(
         panel.absolute_position().x + 22.0 + 240.0 + 150.0,
         cell_named(&app, "P cell").absolute_position().y - 12.0,
@@ -1299,7 +1466,8 @@ fn grp_scroll_inputs() {
     assert_eq!(scroll_x(&app), 100.0, "Shift with the wheel pans");
     // A drag on the track pans (and goes back left when dragged right).
     let drag = |from: slint::LogicalPosition, to_x: f32| {
-        app.window().dispatch_event(WindowEvent::PointerMoved { position: from });
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: from });
         app.window().dispatch_event(WindowEvent::PointerPressed {
             position: from,
             button: slint::platform::PointerEventButton::Left,
@@ -1308,7 +1476,8 @@ fn grp_scroll_inputs() {
         ms(600);
         pump_until(&app, "the press", |_| true);
         let to = slint::LogicalPosition::new(to_x, from.y);
-        app.window().dispatch_event(WindowEvent::PointerMoved { position: to });
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position: to });
         app.window().dispatch_event(WindowEvent::PointerReleased {
             position: to,
             button: slint::platform::PointerEventButton::Left,
@@ -1325,8 +1494,15 @@ fn grp_scroll_inputs() {
     // 4 px or less opens it.
     let c = centre(&cell_named(&app, "P cell"));
     drag(c, c.x - 3.0);
-    assert_eq!(route(&app), Route::Wallet, "a press moved 4 px or less opens the wallet");
-    assert!(!GRID_SRC.contains("ScrollView") && !GRID_SRC.contains("Scrollbar"), "no scroll bar");
+    assert_eq!(
+        route(&app),
+        Route::Wallet,
+        "a press moved 4 px or less opens the wallet"
+    );
+    assert!(
+        !GRID_SRC.contains("ScrollView") && !GRID_SRC.contains("Scrollbar"),
+        "no scroll bar"
+    );
     // The position is not remembered.
     esc(&app);
     let app2 = dashboard_at(960.0);
@@ -1346,7 +1522,11 @@ fn grp_earlier_button_on_screen() {
     assert_eq!(b, "Show 3 earlier epochs", "T-GR-03 with N");
     press(&app, &b);
     pump_until(&app, "the earlier epochs", |_| true);
-    assert_eq!(app.global::<GridBridge>().get_earlier_button().as_str(), "Hide earlier epochs", "T-GR-05");
+    assert_eq!(
+        app.global::<GridBridge>().get_earlier_button().as_str(),
+        "Hide earlier epochs",
+        "T-GR-05"
+    );
     assert_eq!(n_cells(&app), before + 3, "the earlier cells are drawn");
     press(&app, "Hide earlier epochs");
     pump_until(&app, "hidden", |_| true);
@@ -1355,7 +1535,11 @@ fn grp_earlier_button_on_screen() {
     // Nothing earlier: no button.
     mr_gui::grid_round::show(&app, Some(&epochs_read(&[0, 1], 0)));
     pump_until(&app, "the grid", |_| true);
-    assert_eq!(app.global::<GridBridge>().get_earlier_button().as_str(), "", "no button when nothing lies earlier");
+    assert_eq!(
+        app.global::<GridBridge>().get_earlier_button().as_str(),
+        "",
+        "no button when nothing lies earlier"
+    );
     assert!(by_role(&app, AccessibleRole::Button, "Show 1 earlier epoch").is_none());
 }
 
@@ -1366,20 +1550,35 @@ fn grid_left_right_move_focus_in_row() {
     let app = dashboard_at(960.0);
     synth(
         &app,
-        &[&[Syn("L one", 0.0, 190.0, 0), Syn("L two", 400.0, 190.0, 0), Syn("L three", 1500.0, 190.0, 0)]],
+        &[&[
+            Syn("L one", 0.0, 190.0, 0),
+            Syn("L two", 400.0, 190.0, 0),
+            Syn("L three", 1500.0, 190.0, 0),
+        ]],
     );
     bridge(&app).set_scroll_width(1640.0);
     tab_to(&app, "L one");
     key(&app, slint::platform::Key::LeftArrow);
-    assert_eq!(focused(&app).as_deref(), Some("L one"), "Left on the first does nothing");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("L one"),
+        "Left on the first does nothing"
+    );
     key(&app, slint::platform::Key::RightArrow);
     assert_eq!(focused(&app).as_deref(), Some("L two"));
     key(&app, slint::platform::Key::RightArrow);
     assert_eq!(focused(&app).as_deref(), Some("L three"));
     let g = bridge(&app);
-    assert!(g.get_scroll_x() + g.get_track_w() >= 1500.0 + 124.0, "scrolled so it shows whole");
+    assert!(
+        g.get_scroll_x() + g.get_track_w() >= 1500.0 + 124.0,
+        "scrolled so it shows whole"
+    );
     key(&app, slint::platform::Key::RightArrow);
-    assert_eq!(focused(&app).as_deref(), Some("L three"), "Right on the last does nothing");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("L three"),
+        "Right on the last does nothing"
+    );
     key(&app, slint::platform::Key::LeftArrow);
     assert_eq!(focused(&app).as_deref(), Some("L two"));
 }
@@ -1393,25 +1592,49 @@ fn grid_up_down_move_between_rows() {
         &app,
         &[
             &[Syn("U a1", 0.0, 190.0, 0), Syn("U a2", 300.0, 190.0, 0)],
-            &[Syn("U b1", 20.0, 190.0, 0), Syn("U b2", 200.0, 190.0, 0), Syn("U b3", 400.0, 190.0, 0)],
+            &[
+                Syn("U b1", 20.0, 190.0, 0),
+                Syn("U b2", 200.0, 190.0, 0),
+                Syn("U b3", 400.0, 190.0, 0),
+            ],
             &[Syn("U c1", 150.0, 190.0, 0)],
         ],
     );
     tab_to(&app, "U a1");
     key(&app, slint::platform::Key::UpArrow);
-    assert_eq!(focused(&app).as_deref(), Some("U a1"), "Up on the top row does nothing");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("U a1"),
+        "Up on the top row does nothing"
+    );
     key(&app, slint::platform::Key::DownArrow);
-    assert_eq!(focused(&app).as_deref(), Some("U b1"), "nearest centre in x (62 vs 20 + 62)");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("U b1"),
+        "nearest centre in x (62 vs 20 + 62)"
+    );
     key(&app, slint::platform::Key::DownArrow);
     assert_eq!(focused(&app).as_deref(), Some("U c1"));
     key(&app, slint::platform::Key::DownArrow);
-    assert_eq!(focused(&app).as_deref(), Some("U c1"), "Down on the last row does nothing");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("U c1"),
+        "Down on the last row does nothing"
+    );
     key(&app, slint::platform::Key::UpArrow);
-    assert_eq!(focused(&app).as_deref(), Some("U b2"), "centre 212 is nearest to 212");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("U b2"),
+        "centre 212 is nearest to 212"
+    );
     // A tie goes to the left cell: centre 262 lies between 124 and 400 + ... (a2 at 362): row b has 82, 262, 462.
     tab_to(&app, "U a2");
     key(&app, slint::platform::Key::DownArrow);
-    assert_eq!(focused(&app).as_deref(), Some("U b2"), "centre 362 is 100 from 262 and 100 from 462: the left one");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("U b2"),
+        "centre 362 is 100 from 262 and 100 from 462: the left one"
+    );
     let names: Vec<String> = cells(&app).into_iter().map(|c| c.0).collect();
     assert_eq!(names[0], "U a1", "the row order is unchanged");
 }
@@ -1420,7 +1643,10 @@ fn grid_up_down_move_between_rows() {
 #[test]
 fn grp_paging_keys_page_the_page() {
     let app = dashboard_at(960.0);
-    synth(&app, &[&[Syn("K one", 0.0, 190.0, 0), Syn("K far", 1500.0, 190.0, 0)]]);
+    synth(
+        &app,
+        &[&[Syn("K one", 0.0, 190.0, 0), Syn("K far", 1500.0, 190.0, 0)]],
+    );
     bridge(&app).set_scroll_width(1640.0);
     tab_to(&app, "K one");
     for k in [
@@ -1449,7 +1675,11 @@ fn grid_esc_from_wallet_focuses_its_cell() {
     mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
     esc(&app);
     assert_eq!(route(&app), Route::Dashboard);
-    assert_eq!(focused(&app), Some(name3.clone()), "Esc: the cell has the focus");
+    assert_eq!(
+        focused(&app),
+        Some(name3.clone()),
+        "Esc: the cell has the focus"
+    );
     // The crumb's "All refuges".
     cell_named(&app, &name3).invoke_accessible_default_action();
     pump_until(&app, "the wallet", |_| true);
@@ -1458,7 +1688,11 @@ fn grid_esc_from_wallet_focuses_its_cell() {
     press(&app, "All refuges");
     pump_until(&app, "the dashboard", |_| true);
     assert_eq!(route(&app), Route::Dashboard);
-    assert_eq!(focused(&app), Some(name3.clone()), "All refuges: the cell has the focus");
+    assert_eq!(
+        focused(&app),
+        Some(name3.clone()),
+        "All refuges: the cell has the focus"
+    );
     // After T-GR-03: an earlier cell opens; back, the earlier epochs are shown and the cell has the focus.
     press(&app, "Show 3 earlier epochs");
     pump_until(&app, "the earlier epochs", |_| true);
@@ -1468,7 +1702,10 @@ fn grid_esc_from_wallet_focuses_its_cell() {
     settle(&app);
     mr_gui::grid_round::show(&app, Some(&epochs_read(&[3], 2)));
     esc(&app);
-    assert_eq!(app.global::<GridBridge>().get_earlier_button().as_str(), "Hide earlier epochs");
+    assert_eq!(
+        app.global::<GridBridge>().get_earlier_button().as_str(),
+        "Hide earlier epochs"
+    );
     assert_eq!(focused(&app), Some(first), "an earlier cell has the focus");
 }
 
@@ -1490,14 +1727,20 @@ fn grp_back_past_row_end() {
     assert_eq!(route(&app), Route::Dashboard);
     let drawn: Vec<String> = cells(&app).into_iter().map(|c| c.0).collect();
     let want = drawn.last().unwrap().clone();
-    assert!(want.contains("Epoch III") || want.contains("epoch 3") || want.contains("Epoch 3"), "the last drawn cell is epoch 3: {want}");
+    assert!(
+        want.contains("Epoch III") || want.contains("epoch 3") || want.contains("Epoch 3"),
+        "the last drawn cell is epoch 3: {want}"
+    );
     assert_eq!(focused(&app), Some(want), "focus is on cell (0, 3)");
 }
 
 // ---- phase 3: order ---------------------------------------------------------------------------
 
 /// A read of `names.len()` refuges, three epochs each; `funded` is (k, e, sats).
-fn multi_read(names: &[&str], funded: &[(usize, u64, u64)]) -> refugium_view::dashboard::grid::GridRead {
+fn multi_read(
+    names: &[&str],
+    funded: &[(usize, u64, u64)],
+) -> refugium_view::dashboard::grid::GridRead {
     use refugium_view::balance::FirstEpoch;
     use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
     use refugium_view::epoch::EpochValues;
@@ -1548,7 +1791,8 @@ fn multi_read(names: &[&str], funded: &[(usize, u64, u64)]) -> refugium_view::da
 }
 
 fn three(app: &AppWindow) {
-    app.window().set_size(slint::LogicalSize::new(1440.0, 3000.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 3000.0));
     mr_gui::grid_round::show(
         app,
         Some(&multi_read(
@@ -1571,35 +1815,51 @@ fn menu(app: &AppWindow) -> Option<ElementHandle> {
 }
 
 fn menu_items(app: &AppWindow) -> Vec<(String, bool)> {
-    let mut v: Vec<(f32, String, bool)> = ElementHandle::find_by_element_type_name(app, "OrderMenuItem")
-        .map(|e| {
-            (
-                e.absolute_position().y,
-                e.accessible_label().unwrap_or_default().to_string(),
-                e.accessible_checked().unwrap_or(false),
-            )
-        })
-        .collect();
+    let mut v: Vec<(f32, String, bool)> =
+        ElementHandle::find_by_element_type_name(app, "OrderMenuItem")
+            .map(|e| {
+                (
+                    e.absolute_position().y,
+                    e.accessible_label().unwrap_or_default().to_string(),
+                    e.accessible_checked().unwrap_or(false),
+                )
+            })
+            .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0));
     v.into_iter().map(|(_, l, c)| (l, c)).collect()
 }
 
 fn right_click(app: &AppWindow, at: slint::LogicalPosition) {
     let right = slint::platform::PointerEventButton::Right;
-    app.window().dispatch_event(WindowEvent::PointerMoved { position: at });
-    app.window().dispatch_event(WindowEvent::PointerPressed { position: at, button: right });
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: at });
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: right,
+    });
     ms(600);
-    app.window().dispatch_event(WindowEvent::PointerReleased { position: at, button: right });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: at,
+        button: right,
+    });
     ms(1);
     pump_until(app, "the right click", |_| true);
 }
 
 fn shift_f10(app: &AppWindow) {
     let w = app.window();
-    w.dispatch_event(WindowEvent::KeyPressed { text: slint::platform::Key::Shift.into() });
-    w.dispatch_event(WindowEvent::KeyPressed { text: slint::platform::Key::F10.into() });
-    w.dispatch_event(WindowEvent::KeyReleased { text: slint::platform::Key::F10.into() });
-    w.dispatch_event(WindowEvent::KeyReleased { text: slint::platform::Key::Shift.into() });
+    w.dispatch_event(WindowEvent::KeyPressed {
+        text: slint::platform::Key::Shift.into(),
+    });
+    w.dispatch_event(WindowEvent::KeyPressed {
+        text: slint::platform::Key::F10.into(),
+    });
+    w.dispatch_event(WindowEvent::KeyReleased {
+        text: slint::platform::Key::F10.into(),
+    });
+    w.dispatch_event(WindowEvent::KeyReleased {
+        text: slint::platform::Key::Shift.into(),
+    });
     ms(1);
     pump_until(app, "Shift+F10", |_| true);
 }
@@ -1621,9 +1881,15 @@ fn grid_order_menu_items() {
     three(&app);
     assert!(menu(&app).is_none());
     right_click(&app, centre(&cell_named(&app, &cells(&app)[0].0)));
-    assert!(menu(&app).is_none(), "a right-click on a cell opens nothing");
+    assert!(
+        menu(&app).is_none(),
+        "a right-click on a cell opens nothing"
+    );
     right_click(&app, card_pos(&app, "Alpha"));
-    assert!(menu(&app).is_some(), "a right-click on a label card opens the menu");
+    assert!(
+        menu(&app).is_some(),
+        "a right-click on a label card opens the menu"
+    );
     assert_eq!(
         menu_items(&app),
         vec![
@@ -1633,9 +1899,14 @@ fn grid_order_menu_items() {
             ("Largest balance".to_owned(), false),
         ]
     );
-    assert!(texts(&app).contains(&"Order the refuges".to_owned()), "the heading T-GR-51");
     assert!(
-        !common::dump(&app).iter().any(|n| n.label == "Order the refuges" && common::INTERACTIVE.contains(&n.role)),
+        texts(&app).contains(&"Order the refuges".to_owned()),
+        "the heading T-GR-51"
+    );
+    assert!(
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.label == "Order the refuges" && common::INTERACTIVE.contains(&n.role)),
         "the heading is not an item"
     );
 }
@@ -1649,31 +1920,59 @@ fn grid_order_menu_up_down() {
     tab_to(&app, ORDER_BUTTON);
     shift_f10(&app);
     assert!(menu(&app).is_some());
-    assert_eq!(focused(&app).as_deref(), Some("Creation order"), "focus starts on the checked item");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Creation order"),
+        "focus starts on the checked item"
+    );
     key(&app, slint::platform::Key::UpArrow);
-    assert_eq!(focused(&app).as_deref(), Some("Creation order"), "Up on the first does nothing");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Creation order"),
+        "Up on the first does nothing"
+    );
     key(&app, slint::platform::Key::DownArrow);
     assert_eq!(focused(&app).as_deref(), Some("Your order"));
     key(&app, slint::platform::Key::DownArrow);
     key(&app, slint::platform::Key::DownArrow);
     assert_eq!(focused(&app).as_deref(), Some("Largest balance"));
     key(&app, slint::platform::Key::DownArrow);
-    assert_eq!(focused(&app).as_deref(), Some("Largest balance"), "Down on the last does nothing");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Largest balance"),
+        "Down on the last does nothing"
+    );
     key(&app, slint::platform::Key::UpArrow);
     assert_eq!(focused(&app).as_deref(), Some("Soonest to open"));
     common::press(app.window(), "\n");
     ms(1);
     pump_until(&app, "chosen", |_| true);
     assert!(menu(&app).is_none(), "choosing closes it");
-    assert_eq!(row_names(&app), vec!["Alpha", "Gamma", "Beta"], "Soonest to open applies at once");
-    assert_eq!(focused(&app).as_deref(), Some("Row order: Soonest to open. Change the order"), "focus returns");
+    assert_eq!(
+        row_names(&app),
+        vec!["Alpha", "Gamma", "Beta"],
+        "Soonest to open applies at once"
+    );
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Row order: Soonest to open. Change the order"),
+        "focus returns"
+    );
     shift_f10(&app);
-    assert_eq!(focused(&app).as_deref(), Some("Soonest to open"), "the checked item");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Soonest to open"),
+        "the checked item"
+    );
     common::tab(app.window());
     ms(1);
     pump_until(&app, "Tab", |_| true);
     assert!(menu(&app).is_none(), "Tab closes the menu");
-    assert_eq!(focused(&app).as_deref(), Some("Row order: Soonest to open. Change the order"), "focus is back on the opener");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Row order: Soonest to open. Change the order"),
+        "focus is back on the opener"
+    );
 }
 
 /// GR-10.2: Shift+F10 or the Menu key on the order button or an arrow opens the menu; Esc closes it, focus back on the
@@ -1694,7 +1993,11 @@ fn grid_shift_f10_opens_menu() {
     assert!(menu(&app).is_some(), "on an arrow");
     esc(&app);
     ms(1);
-    assert_eq!(focused(&app).as_deref(), Some("Move Beta down"), "focus back on the arrow");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Move Beta down"),
+        "focus back on the arrow"
+    );
 }
 
 /// GR-9.2, GR-9.3: the button 224 x 44, the menu 196 wide, items 44 tall, role `list-item` with the check; choosing applies
@@ -1710,21 +2013,34 @@ fn grp_order_button_and_menu_look() {
     right_click(&app, at);
     let m = menu(&app).expect("the menu");
     assert_eq!(m.size().width, 196.0);
-    assert!((m.absolute_position().x - at.x).abs() < 1.5 && (m.absolute_position().y - at.y).abs() < 1.5, "at the pointer");
+    assert!(
+        (m.absolute_position().x - at.x).abs() < 1.5
+            && (m.absolute_position().y - at.y).abs() < 1.5,
+        "at the pointer"
+    );
     for it in ElementHandle::find_by_element_type_name(&app, "OrderMenuItem") {
         assert_eq!(it.size().height, 44.0);
         assert_eq!(it.accessible_role(), Some(AccessibleRole::ListItem));
     }
     // A click outside closes it.
-    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel").next().expect("the panel");
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel")
+        .next()
+        .expect("the panel");
     let outside = slint::LogicalPosition::new(
         panel.absolute_position().x + panel.size().width - 40.0,
         panel.absolute_position().y + 12.0,
     );
-    app.window().dispatch_event(WindowEvent::PointerMoved { position: outside });
-    app.window().dispatch_event(WindowEvent::PointerPressed { position: outside, button: slint::platform::PointerEventButton::Left });
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: outside });
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: outside,
+        button: slint::platform::PointerEventButton::Left,
+    });
     ms(600);
-    app.window().dispatch_event(WindowEvent::PointerReleased { position: outside, button: slint::platform::PointerEventButton::Left });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: outside,
+        button: slint::platform::PointerEventButton::Left,
+    });
     ms(1);
     pump_until(&app, "outside", |_| true);
     assert!(menu(&app).is_none(), "a click outside closes it");
@@ -1739,15 +2055,40 @@ fn grp_order_button_and_menu_look() {
     common::press(app.window(), " ");
     ms(1);
     pump_until(&app, "chosen", |_| true);
-    assert_eq!(row_names(&app), vec!["Beta", "Gamma", "Alpha"], "Largest balance");
-    let b = by_role(&app, AccessibleRole::Button, "Row order: Largest balance. Change the order").expect("the button");
-    assert_eq!(b.accessible_description().as_deref(), Some("Rows in Largest balance"), "T-GR-58");
-    assert_eq!(focused(&app).as_deref(), Some("Row order: Largest balance. Change the order"));
+    assert_eq!(
+        row_names(&app),
+        vec!["Beta", "Gamma", "Alpha"],
+        "Largest balance"
+    );
+    let b = by_role(
+        &app,
+        AccessibleRole::Button,
+        "Row order: Largest balance. Change the order",
+    )
+    .expect("the button");
+    assert_eq!(
+        b.accessible_description().as_deref(),
+        Some("Rows in Largest balance"),
+        "T-GR-58"
+    );
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Row order: Largest balance. Change the order")
+    );
     common::tab(app.window());
     ms(1);
     pump_until(&app, "tab", |_| true);
-    let b = by_role(&app, AccessibleRole::Button, "Row order: Largest balance. Change the order").expect("the button");
-    assert_eq!(b.accessible_description().unwrap_or_default().as_str(), "", "gone at the next focus change");
+    let b = by_role(
+        &app,
+        AccessibleRole::Button,
+        "Row order: Largest balance. Change the order",
+    )
+    .expect("the button");
+    assert_eq!(
+        b.accessible_description().unwrap_or_default().as_str(),
+        "",
+        "gone at the next focus change"
+    );
 }
 
 /// GR-10.5: after a read the focused cell keeps focus when it is still drawn; a cell no longer drawn passes focus to the
@@ -1777,7 +2118,13 @@ fn grp_focus_after_read() {
     ms(5);
     pump_until(&app, "the focus", |_| true);
     let f = focused(&app).expect("a focus");
-    assert!(f == ORDER_BUTTON || f.starts_with("Alpha, ") || f.starts_with("Beta, ") || f.starts_with("Gamma, "), "{f}");
+    assert!(
+        f == ORDER_BUTTON
+            || f.starts_with("Alpha, ")
+            || f.starts_with("Beta, ")
+            || f.starts_with("Gamma, "),
+        "{f}"
+    );
 }
 
 /// GR-9.5, GR-10: Move down keeps focus on the same arrow of the moved row; at an end the arrow disables itself and
@@ -1791,12 +2138,20 @@ fn grid_arrows_focus_and_ends() {
     ms(1);
     pump_until(&app, "moved", |_| true);
     assert_eq!(row_names(&app), vec!["Beta", "Alpha", "Gamma"]);
-    assert_eq!(focused(&app).as_deref(), Some("Move Alpha down"), "the same arrow of the moved row");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Move Alpha down"),
+        "the same arrow of the moved row"
+    );
     common::press(app.window(), " ");
     ms(1);
     pump_until(&app, "moved", |_| true);
     assert_eq!(row_names(&app), vec!["Beta", "Gamma", "Alpha"]);
-    assert_eq!(focused(&app).as_deref(), Some("Move Alpha up"), "the disabled arrow passes focus to the other");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Move Alpha up"),
+        "the disabled arrow passes focus to the other"
+    );
 }
 
 /// GR-9.4, GR-16: the strip is 44 px wide with Move up and Move down 44 x 44; the top row's Move up and the bottom row's
@@ -1805,34 +2160,84 @@ fn grid_arrows_focus_and_ends() {
 fn grp_handle_strip_and_disabled() {
     let app = dashboard_at(1440.0);
     three(&app);
-    let arrow = |name: &str| by_role(&app, AccessibleRole::Button, name).unwrap_or_else(|| panic!("no {name}"));
-    for n in ["Move Alpha up", "Move Alpha down", "Move Gamma up", "Move Gamma down"] {
+    let arrow = |name: &str| {
+        by_role(&app, AccessibleRole::Button, name).unwrap_or_else(|| panic!("no {name}"))
+    };
+    for n in [
+        "Move Alpha up",
+        "Move Alpha down",
+        "Move Gamma up",
+        "Move Gamma down",
+    ] {
         let a = arrow(n);
         assert_eq!((a.size().width, a.size().height), (44.0, 44.0), "{n}");
     }
-    assert_eq!(arrow("Move Alpha up").accessible_description().as_deref(), Some("Alpha is already the top row."));
-    assert_eq!(arrow("Move Gamma down").accessible_description().as_deref(), Some("Gamma is already the bottom row."));
-    assert_eq!(arrow("Move Alpha down").accessible_description().unwrap_or_default().as_str(), "");
-    assert!(GRID_SRC.contains("MouseCursor.not-allowed") && GRID_SRC.contains("opacity: root.off ? 0.5 : 1;"));
+    assert_eq!(
+        arrow("Move Alpha up").accessible_description().as_deref(),
+        Some("Alpha is already the top row.")
+    );
+    assert_eq!(
+        arrow("Move Gamma down").accessible_description().as_deref(),
+        Some("Gamma is already the bottom row.")
+    );
+    assert_eq!(
+        arrow("Move Alpha down")
+            .accessible_description()
+            .unwrap_or_default()
+            .as_str(),
+        ""
+    );
+    assert!(
+        GRID_SRC.contains("MouseCursor.not-allowed")
+            && GRID_SRC.contains("opacity: root.off ? 0.5 : 1;")
+    );
     let b = by_role(&app, AccessibleRole::Button, ORDER_BUTTON).expect("the order button");
-    assert_ne!(b.accessible_enabled(), Some(false), "the order button is never disabled");
+    assert_ne!(
+        b.accessible_enabled(),
+        Some(false),
+        "the order button is never disabled"
+    );
     // One refuge: no order button, no strip.
     mr_gui::grid_round::show(&app, Some(&multi_read(&["Solo"], &[(0, 1, 5_000)])));
     pump_until(&app, "one refuge", |_| true);
-    assert!(by_role(&app, AccessibleRole::Button, "Move Solo up").is_none(), "no strip for one refuge");
-    assert!(by_role(&app, AccessibleRole::Button, "Row order: Creation order. Change the order").is_none(), "no order button for one refuge");
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Move Solo up").is_none(),
+        "no strip for one refuge"
+    );
+    assert!(
+        by_role(
+            &app,
+            AccessibleRole::Button,
+            "Row order: Creation order. Change the order"
+        )
+        .is_none(),
+        "no order button for one refuge"
+    );
 }
 
-fn drag_card(app: &AppWindow, from: slint::LogicalPosition, to: slint::LogicalPosition, release: bool) {
+fn drag_card(
+    app: &AppWindow,
+    from: slint::LogicalPosition,
+    to: slint::LogicalPosition,
+    release: bool,
+) {
     let left = slint::platform::PointerEventButton::Left;
-    app.window().dispatch_event(WindowEvent::PointerMoved { position: from });
-    app.window().dispatch_event(WindowEvent::PointerPressed { position: from, button: left });
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: from });
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: from,
+        button: left,
+    });
     ms(600);
     pump_until(app, "the press", |_| true);
-    app.window().dispatch_event(WindowEvent::PointerMoved { position: to });
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: to });
     pump_until(app, "the move", |_| true);
     if release {
-        app.window().dispatch_event(WindowEvent::PointerReleased { position: to, button: left });
+        app.window().dispatch_event(WindowEvent::PointerReleased {
+            position: to,
+            button: left,
+        });
         ms(1);
         pump_until(app, "the release", |_| true);
     }
@@ -1850,7 +2255,12 @@ fn grid_drag_esc_puts_back() {
     assert_eq!(g.get_drag_k(), -1, "a click does not pick the row up");
     assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
     // Held: more than 4 px.
-    drag_card(&app, from, slint::LogicalPosition::new(from.x, from.y + 300.0), false);
+    drag_card(
+        &app,
+        from,
+        slint::LogicalPosition::new(from.x, from.y + 300.0),
+        false,
+    );
     assert_eq!(g.get_drag_k(), 0, "the row is held");
     esc(&app);
     ms(1);
@@ -1869,12 +2279,20 @@ fn grid_move_announcement() {
     ms(1);
     pump_until(&app, "moved", |_| true);
     let a = by_role(&app, AccessibleRole::Button, "Move Alpha down").expect("the arrow");
-    assert_eq!(a.accessible_description().as_deref(), Some("Alpha moved to row 2 of 3"), "T-GR-57");
+    assert_eq!(
+        a.accessible_description().as_deref(),
+        Some("Alpha moved to row 2 of 3"),
+        "T-GR-57"
+    );
     common::tab(app.window());
     ms(1);
     pump_until(&app, "tab", |_| true);
     let a = by_role(&app, AccessibleRole::Button, "Move Alpha down").expect("the arrow");
-    assert_eq!(a.accessible_description().unwrap_or_default().as_str(), "", "gone after the next focus change");
+    assert_eq!(
+        a.accessible_description().unwrap_or_default().as_str(),
+        "",
+        "gone after the next focus change"
+    );
 }
 
 /// GR-10.5: a read that ends while a row is held cancels the drag (no drop) and the new values show.
@@ -1884,13 +2302,22 @@ fn grid_read_ends_during_drag() {
     three(&app);
     let g = app.global::<GridBridge>();
     let from = card_pos(&app, "Alpha");
-    drag_card(&app, from, slint::LogicalPosition::new(from.x, from.y + 300.0), false);
+    drag_card(
+        &app,
+        from,
+        slint::LogicalPosition::new(from.x, from.y + 300.0),
+        false,
+    );
     assert_eq!(g.get_drag_k(), 0);
     three(&app);
     assert_eq!(g.get_drag_k(), -1, "the drag is cancelled");
     ms(1);
     pump_until(&app, "the release", |_| true);
-    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"], "no drop after the read");
+    assert_eq!(
+        row_names(&app),
+        vec!["Alpha", "Beta", "Gamma"],
+        "no drop after the read"
+    );
 }
 
 /// GR-15: nothing a key does animates: a keyboard reorder shows its rows at once.
@@ -1901,7 +2328,11 @@ fn grid_keyboard_changes_instant() {
     tab_to(&app, "Move Alpha down");
     common::press(app.window(), "\n");
     pump_until(&app, "moved", |_| true);
-    assert_eq!(row_names(&app), vec!["Beta", "Alpha", "Gamma"], "the rows are in place with no time passing");
+    assert_eq!(
+        row_names(&app),
+        vec!["Beta", "Alpha", "Gamma"],
+        "the rows are in place with no time passing"
+    );
     let ys: Vec<f32> = ElementHandle::find_by_element_type_name(&app, "LabelCard")
         .map(|c| c.absolute_position().y)
         .collect();
@@ -1919,19 +2350,42 @@ fn grp_drag_ghost_and_drop_line() {
     let from = card_pos(&app, "Alpha");
     let gamma = card_pos(&app, "Gamma");
     // Held over the bottom of the last row: the gap below it.
-    drag_card(&app, from, slint::LogicalPosition::new(gamma.x, gamma.y + 90.0), false);
+    drag_card(
+        &app,
+        from,
+        slint::LogicalPosition::new(gamma.x, gamma.y + 90.0),
+        false,
+    );
     assert_eq!(g.get_drag_k(), 0);
     assert_eq!(g.get_drop_at(), 3, "the gap below the last row");
     // Outside the panel: back.
-    app.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(from.x, 3.0) });
-    app.window().dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(from.x, 3.0), button: slint::platform::PointerEventButton::Left });
+    app.window().dispatch_event(WindowEvent::PointerMoved {
+        position: slint::LogicalPosition::new(from.x, 3.0),
+    });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: slint::LogicalPosition::new(from.x, 3.0),
+        button: slint::platform::PointerEventButton::Left,
+    });
     ms(1);
     pump_until(&app, "outside", |_| true);
     assert_eq!(g.get_drag_k(), -1);
-    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"], "a release outside puts the row back");
+    assert_eq!(
+        row_names(&app),
+        vec!["Alpha", "Beta", "Gamma"],
+        "a release outside puts the row back"
+    );
     // Inside: the new order, at once.
-    drag_card(&app, from, slint::LogicalPosition::new(gamma.x, gamma.y + 90.0), true);
-    assert_eq!(row_names(&app), vec!["Beta", "Gamma", "Alpha"], "the drop applies at once");
+    drag_card(
+        &app,
+        from,
+        slint::LogicalPosition::new(gamma.x, gamma.y + 90.0),
+        true,
+    );
+    assert_eq!(
+        row_names(&app),
+        vec!["Beta", "Gamma", "Alpha"],
+        "the drop applies at once"
+    );
     assert_eq!(g.get_order_checked(), 1, "Your order is active");
 }
 
@@ -1988,15 +2442,35 @@ fn grp_banner_on_screen() {
     pump_until(&app, "the banners", |_| true);
     let g = app.global::<GridBridge>();
     assert!(g.get_main_shown() && g.get_var_shown());
-    assert_eq!(g.get_banner_heading().as_str(), "Coins arrived in an epoch that is already open to your heirs");
-    assert!(g.get_main_body().starts_with("0.00010000 sBTC reached Alpha, Origin"));
-    assert!(g.get_var_body().starts_with("0.00020000 sBTC reached a variant wallet of Alpha, Origin"));
-    let banners: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "GridBanner").collect();
+    assert_eq!(
+        g.get_banner_heading().as_str(),
+        "Coins arrived in an epoch that is already open to your heirs"
+    );
+    assert!(
+        g.get_main_body()
+            .starts_with("0.00010000 sBTC reached Alpha, Origin")
+    );
+    assert!(
+        g.get_var_body()
+            .starts_with("0.00020000 sBTC reached a variant wallet of Alpha, Origin")
+    );
+    let banners: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "GridBanner").collect();
     assert_eq!(banners.len(), 2);
-    let mut ys: Vec<(f32, f32)> = banners.iter().map(|b| (b.absolute_position().y, b.size().height)).collect();
+    let mut ys: Vec<(f32, f32)> = banners
+        .iter()
+        .map(|b| (b.absolute_position().y, b.size().height))
+        .collect();
     ys.sort_by(|a, b| a.0.total_cmp(&b.0));
-    assert!((ys[1].0 - (ys[0].0 + ys[0].1) - 16.0).abs() < 0.6, "16 px apart: {ys:?}");
-    assert_eq!(buttons_named(&app, "Open Origin").len(), 1, "T-GR-70 on the Main banner only");
+    assert!(
+        (ys[1].0 - (ys[0].0 + ys[0].1) - 16.0).abs() < 0.6,
+        "16 px apart: {ys:?}"
+    );
+    assert_eq!(
+        buttons_named(&app, "Open Origin").len(),
+        1,
+        "T-GR-70 on the Main banner only"
+    );
     let dismiss = buttons_named(&app, "Dismiss");
     assert_eq!(dismiss.len(), 2, "each banner has its Dismiss");
     // The variant banner's Dismiss (the lower one) hides it only.
@@ -2010,7 +2484,10 @@ fn grp_banner_on_screen() {
     assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
     let dir = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
     let text = std::fs::read_to_string(dir.join("grid-settings")).expect("persisted");
-    assert!(text.contains("dismissed") && !text.contains("2137a84b584e5429"), "hashed: {text}");
+    assert!(
+        text.contains("dismissed") && !text.contains("2137a84b584e5429"),
+        "hashed: {text}"
+    );
     // The same coins at the next read: still hidden.
     mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
     pump_until(&app, "the read", |_| true);
@@ -2026,12 +2503,27 @@ fn grid_footer_totals() {
     pump_until(&app, "the grid", |_| true);
     let g = app.global::<GridBridge>();
     assert_eq!(g.get_footer_total().as_str(), "0.00020000 sBTC");
-    assert!(g.get_total_chip().contains("0.00020000 sBTC"), "the chip carries the same total: {}", g.get_total_chip());
+    assert!(
+        g.get_total_chip().contains("0.00020000 sBTC"),
+        "the chip carries the same total: {}",
+        g.get_total_chip()
+    );
     let f: Vec<_> = g.get_footer().iter().collect();
     assert_eq!(f[0].sum.as_str(), "0.00010000 sBTC");
-    assert_eq!(f[0].open.as_str(), "0.00010000 sBTC open to heir", "epoch 0 is open to heir");
-    assert_eq!(f.last().unwrap().open.as_str(), "", "no open sum where no cell is open");
-    assert!(texts(&app).contains(&"All refuges\n0.00020000 sBTC".to_owned()) || texts(&app).iter().any(|t| t.contains("0.00020000 sBTC")));
+    assert_eq!(
+        f[0].open.as_str(),
+        "0.00010000 sBTC open to heir",
+        "epoch 0 is open to heir"
+    );
+    assert_eq!(
+        f.last().unwrap().open.as_str(),
+        "",
+        "no open sum where no cell is open"
+    );
+    assert!(
+        texts(&app).contains(&"All refuges\n0.00020000 sBTC".to_owned())
+            || texts(&app).iter().any(|t| t.contains("0.00020000 sBTC"))
+    );
 }
 
 /// GR-10.5: a banner holding focus that goes (its Dismiss, or a read that leaves it nothing) passes focus to the other
@@ -2052,9 +2544,16 @@ fn grid_banner_focus_rules() {
     key(&app, slint::platform::Key::Return);
     settle_focus(&app);
     let g = app.global::<GridBridge>();
-    assert!(!g.get_main_shown() && g.get_var_shown(), "the Main banner went");
+    assert!(
+        !g.get_main_shown() && g.get_var_shown(),
+        "the Main banner went"
+    );
     assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
-    assert_eq!(focused(&app).as_deref(), Some("Dismiss"), "the variant banner's Dismiss");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Dismiss"),
+        "the variant banner's Dismiss"
+    );
     // Dismiss on the last banner: the panel's first Tab stop, the order button (no earlier button here).
     key(&app, slint::platform::Key::Return);
     settle_focus(&app);
@@ -2067,7 +2566,11 @@ fn grid_banner_focus_rules() {
     tab_to(&app, "Open Origin");
     mr_gui::grid_round::show(&app, Some(&banner_read(false, true)));
     settle_focus(&app);
-    assert_eq!(focused(&app).as_deref(), Some("Dismiss"), "the variant banner's Dismiss");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Dismiss"),
+        "the variant banner's Dismiss"
+    );
     // A read that leaves the variant banner nothing while it holds focus: the Main banner's Open button.
     mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
     settle_focus(&app);
@@ -2078,12 +2581,17 @@ fn grid_banner_focus_rules() {
         .fold(0.0_f32, f32::max);
     let ring = common::focus_rings(&app);
     assert!(
-        ring.first().is_some_and(|r| r.1 > lower - 20.0 && r.1 < lower + 20.0),
+        ring.first()
+            .is_some_and(|r| r.1 > lower - 20.0 && r.1 < lower + 20.0),
         "the variant banner's Dismiss (y {lower}) holds focus: {ring:?}"
     );
     mr_gui::grid_round::show(&app, Some(&banner_read(true, false)));
     settle_focus(&app);
-    assert_eq!(focused(&app).as_deref(), Some("Open Origin"), "the Main banner's Open button");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Open Origin"),
+        "the Main banner's Open button"
+    );
 }
 
 /// GR-10.5: a read that ends without amounts while focus is in the grid panel moves focus to Recheck balance (T-RB-01).
@@ -2094,7 +2602,11 @@ fn grid_read_without_amounts_focus_recheck() {
     pump_until(&app, "the grid", |_| true);
     let (name, cell) = cells(&app).into_iter().next().expect("a cell");
     tab_to(&app, &name);
-    assert_eq!(focused(&app).as_deref(), Some(name.as_str()), "a cell holds focus");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some(name.as_str()),
+        "a cell holds focus"
+    );
     let _ = cell;
     mr_gui::grid_round::show(&app, None);
     pump_until(&app, "the glue", |_| true);
@@ -2115,11 +2627,23 @@ fn grp_footer_on_screen() {
     for c in &f {
         assert_eq!(c.width, 131.0, "131 px a cell");
     }
-    assert_eq!(f[1].x - f[0].x, 131.0, "from the track's left edge in epoch order");
-    let footer = ElementHandle::find_by_element_id(&app, "GridPanel::footer-row").next().expect("the footer row");
+    assert_eq!(
+        f[1].x - f[0].x,
+        131.0,
+        "from the track's left edge in epoch order"
+    );
+    let footer = ElementHandle::find_by_element_id(&app, "GridPanel::footer-row")
+        .next()
+        .expect("the footer row");
     assert_eq!(footer.size().height, 56.0, "54 px and its 2 px border");
-    assert!(GRID_SRC.contains("SelectableText"), "each cell one selectable block");
-    assert!(g.get_scroll_width() >= f.len() as f32 * 131.0, "the scroll width covers the footer");
+    assert!(
+        GRID_SRC.contains("SelectableText"),
+        "each cell one selectable block"
+    );
+    assert!(
+        g.get_scroll_width() >= f.len() as f32 * 131.0,
+        "the scroll width covers the footer"
+    );
 }
 
 /// GR-13.3: the key's lines in order, 14 px caption text, no Tab stops.
@@ -2133,13 +2657,28 @@ fn grp_key_lines() {
     assert_eq!(key[4], "Date refuge: each wallet opens on its own date");
     assert!(key[14].starts_with("Ticks are 52,560 blocks apart"));
     let tags: Vec<String> = g.get_key_tags().iter().map(|s| s.to_string()).collect();
-    assert_eq!(tags, vec!["Open to heir", "Move soon", "Refresh soon", "Funded", "Empty"]);
+    assert_eq!(
+        tags,
+        vec![
+            "Open to heir",
+            "Move soon",
+            "Refresh soon",
+            "Funded",
+            "Empty"
+        ]
+    );
     let t = texts(&app);
     for line in [&key[0], &key[4], &key[7], &key[10], &key[11]] {
         assert!(t.contains(line), "the key line {line:?}");
     }
-    assert!(!t.contains(&key[12]), "the stack line only when a drawn cell carries marks");
-    assert!(!t.contains(&key[13]), "the scroll hint only while the track is wider than the panel");
+    assert!(
+        !t.contains(&key[12]),
+        "the stack line only when a drawn cell carries marks"
+    );
+    assert!(
+        !t.contains(&key[13]),
+        "the scroll hint only while the track is wider than the panel"
+    );
     let ys: Vec<f32> = [&key[0], &key[4], &key[7], &key[10], &key[11], &key[14]]
         .iter()
         .map(|l| {
@@ -2150,16 +2689,31 @@ fn grp_key_lines() {
                 .unwrap_or(f32::MAX)
         })
         .collect();
-    assert!(ys.windows(2).all(|w| w[0] < w[1]), "in GR-13.3's order: {ys:?}");
+    assert!(
+        ys.windows(2).all(|w| w[0] < w[1]),
+        "in GR-13.3's order: {ys:?}"
+    );
     // No Tab stops among the key's elements.
     assert!(GRID_SRC.contains("export component GridKey"));
-    let key_src = GRID_SRC.split("export component GridKey").nth(1).unwrap().split("// The panel (GR-3.1)").next().unwrap();
-    assert!(!key_src.contains("FocusScope") && !key_src.contains("TouchArea"), "no Tab stops in the key");
+    let key_src = GRID_SRC
+        .split("export component GridKey")
+        .nth(1)
+        .unwrap()
+        .split("// The panel (GR-3.1)")
+        .next()
+        .unwrap();
+    assert!(
+        !key_src.contains("FocusScope") && !key_src.contains("TouchArea"),
+        "no Tab stops in the key"
+    );
     // One refuge: no grip and sort lines.
     mr_gui::grid_round::show(&app, Some(&multi_read(&["Solo"], &[(0, 1, 5_000)])));
     pump_until(&app, "one refuge", |_| true);
     let t = texts(&app);
-    assert!(!t.contains(&key[10]) && !t.contains(&key[11]), "neither with K = 1");
+    assert!(
+        !t.contains(&key[10]) && !t.contains(&key[11]),
+        "neither with K = 1"
+    );
 }
 
 /// GR-3.4: the ticks stand every 52,560 blocks and the key says so.
@@ -2173,7 +2727,10 @@ fn grid_tick_every_52560_blocks() {
     for w in ticks.windows(2) {
         assert!((w[1].x - w[0].x - g.get_tau()).abs() < 0.01, "tau apart");
     }
-    assert!(g.get_key().row_data(14).unwrap().contains("52,560 blocks"), "T-GR-94");
+    assert!(
+        g.get_key().row_data(14).unwrap().contains("52,560 blocks"),
+        "T-GR-94"
+    );
 }
 
 /// GR-5.4: a cell carries one tag, never a second pill or "Move now"; the key's tag words are the five.
@@ -2184,7 +2741,10 @@ fn grid_cell_tags_by_first_coins() {
     pump_until(&app, "the grid", |_| true);
     for (_, e) in cells(&app) {
         let name = e.accessible_label().unwrap_or_default().to_string();
-        assert!(!name.contains("Move now") && !name.contains("Refresh now"), "{name}");
+        assert!(
+            !name.contains("Move now") && !name.contains("Refresh now"),
+            "{name}"
+        );
     }
     assert_eq!(
         ElementHandle::find_by_element_type_name(&app, "GridCell").count(),
@@ -2206,8 +2766,14 @@ fn grid_variant_explainer_cites_boards() {
             src[lo..hi].contains(comment)
         })
     };
-    assert!(at > 0 && near(texts_src, "T-GR-98"), "the card's T-GR-98 carries the comment");
-    assert!(near(GRID_SRC, "GridBridge.key[12]"), "the key's T-GR-86 line carries the comment");
+    assert!(
+        at > 0 && near(texts_src, "T-GR-98"),
+        "the card's T-GR-98 carries the comment"
+    );
+    assert!(
+        near(GRID_SRC, "GridBridge.key[12]"),
+        "the key's T-GR-86 line carries the comment"
+    );
 }
 
 /// GR-9.9: one refuge: no order button, no strip, no order key lines.
@@ -2218,8 +2784,16 @@ fn grid_one_refuge_no_order_controls() {
     pump_until(&app, "one refuge", |_| true);
     let g = app.global::<GridBridge>();
     assert!(g.get_single());
-    assert!(buttons_named(&app, "Move Solo up").is_empty() && buttons_named(&app, "Move Solo down").is_empty(), "arrows absent, not disabled");
-    assert!(ElementHandle::find_by_element_type_name(&app, "OrderButton").next().is_none());
+    assert!(
+        buttons_named(&app, "Move Solo up").is_empty()
+            && buttons_named(&app, "Move Solo down").is_empty(),
+        "arrows absent, not disabled"
+    );
+    assert!(
+        ElementHandle::find_by_element_type_name(&app, "OrderButton")
+            .next()
+            .is_none()
+    );
     right_click(&app, card_pos(&app, "Solo"));
     assert!(menu(&app).is_none(), "no right-click menu for one refuge");
 }
@@ -2239,18 +2813,23 @@ fn grid_tab_order() {
         common::tab(app.window());
     }
     let at = |label: &str| seen.iter().position(|s| s == label);
-    let (ob, up, down) = (
-        at(ORDER_BUTTON),
-        at("Move Alpha up"),
-        at("Move Alpha down"),
-    );
+    let (ob, up, down) = (at(ORDER_BUTTON), at("Move Alpha up"), at("Move Alpha down"));
     assert!(ob.is_some() && up.is_some() && down.is_some(), "{seen:?}");
-    assert!(ob < up && up < down, "order button, Move up, Move down: {seen:?}");
-    let first_cell = seen.iter().position(|s| s.starts_with("Alpha, ")).expect("Alpha's cell");
+    assert!(
+        ob < up && up < down,
+        "order button, Move up, Move down: {seen:?}"
+    );
+    let first_cell = seen
+        .iter()
+        .position(|s| s.starts_with("Alpha, "))
+        .expect("Alpha's cell");
     assert!(down.unwrap() < first_cell, "the cells follow the arrows");
     let beta_up = at("Move Beta up").expect("row 2");
     assert!(first_cell < beta_up, "row 2 follows row 1's cells");
-    assert!(seen.iter().all(|s| !s.contains("Ticks are")), "the key has no Tab stops");
+    assert!(
+        seen.iter().all(|s| !s.contains("Ticks are")),
+        "the key has no Tab stops"
+    );
 }
 
 /// The walk: a cell, its card, the wallet and back, the order by the menu, a keyboard move, a banner dismissed.

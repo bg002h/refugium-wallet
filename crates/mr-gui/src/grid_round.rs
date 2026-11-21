@@ -4,15 +4,15 @@
 
 use refugium_view::balance::sbtc;
 use refugium_view::dashboard::format::{Dating, Tip, epoch_numeral};
-use refugium_view::dashboard::grid::layout::{CELL_W, Layout, MarkKind};
-use refugium_view::dashboard::grid::{Cell, Grid, GridRead, Tag};
 use refugium_view::dashboard::grid::banner::{banners, dismiss, prune};
+use refugium_view::dashboard::grid::layout::{CELL_W, Layout, MarkKind};
 use refugium_view::dashboard::grid::order::{Order, OrderState};
 use refugium_view::dashboard::grid::settings::{Record, Store};
 use refugium_view::dashboard::grid::texts::{
     MarkerLook, bottom_row_reason, marker_name, move_down_name, move_up_name, moved_text,
     order_chosen, top_row_reason,
 };
+use refugium_view::dashboard::grid::{Cell, Grid, GridRead, Tag};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::cell::{Cell as StdCell, RefCell};
 
@@ -234,9 +234,7 @@ fn wire(app: &AppWindow) {
         }
     });
     let w = app.as_weak();
-    b.on_cell_tab(move |k, e, back| {
-        w.upgrade().is_some_and(|app| cell_tab(&app, k, e, back))
-    });
+    b.on_cell_tab(move |k, e, back| w.upgrade().is_some_and(|app| cell_tab(&app, k, e, back)));
     let w = app.as_weak();
     b.on_marker_pressed(move |k| {
         if let Some(app) = w.upgrade() {
@@ -350,7 +348,8 @@ fn drag_dropped(app: &AppWindow, inside: bool) {
 fn cell_key(app: &AppWindow, k: i32, e: i32, dir: i32) {
     let b = app.global::<GridBridge>();
     let rows = b.get_rows();
-    let Some(i) = (0..rows.row_count()).find(|i| rows.row_data(*i).is_some_and(|r| r.k == k)) else {
+    let Some(i) = (0..rows.row_count()).find(|i| rows.row_data(*i).is_some_and(|r| r.k == k))
+    else {
         return;
     };
     let target = |row: &GridRowItem, from: Option<(f32, usize)>| -> Option<(i32, i32)> {
@@ -373,7 +372,11 @@ fn cell_key(app: &AppWindow, k: i32, e: i32, dir: i32) {
         0 => at.checked_sub(1).map(|j| (cells[j].k, cells[j].e)),
         1 => cells.get(at + 1).map(|c| (c.k, c.e)),
         2 | 3 => {
-            let j = if dir == 2 { i.checked_sub(1) } else { Some(i + 1) };
+            let j = if dir == 2 {
+                i.checked_sub(1)
+            } else {
+                Some(i + 1)
+            };
             j.and_then(|j| rows.row_data(j))
                 .and_then(|r| target(&r, Some((cells[at].x + 62.0, at))))
         }
@@ -432,7 +435,9 @@ pub fn refresh_markers(app: &AppWindow) {
     let rows = b.get_rows();
     let (scroll, track) = (b.get_scroll_x(), b.get_track_w());
     for i in 0..rows.row_count() {
-        let Some(mut row) = rows.row_data(i) else { continue };
+        let Some(mut row) = rows.row_data(i) else {
+            continue;
+        };
         let mut best: Option<(i32, i32, i32)> = None; // rank, tag kind, e
         for c in row.cells.iter() {
             if c.x + 124.0 <= scroll + track {
@@ -542,9 +547,14 @@ fn render(app: &AppWindow) {
     b.set_order_word(order_state.order.word().into());
     b.set_order_heading(refugium_view::dashboard::grid::texts::t("T-GR-51").into());
     b.set_order_items(ModelRc::new(VecModel::from(
-        [Order::Creation, Order::Yours, Order::Soonest, Order::Largest]
-            .map(|o| slint::SharedString::from(o.word()))
-            .to_vec(),
+        [
+            Order::Creation,
+            Order::Yours,
+            Order::Soonest,
+            Order::Largest,
+        ]
+        .map(|o| slint::SharedString::from(o.word()))
+        .to_vec(),
     )));
     let dating = Dating::Live(Tip {
         height: i64::try_from(read.epochs.blocks).unwrap_or(i64::MAX),
@@ -560,11 +570,7 @@ fn render(app: &AppWindow) {
     let mut rows = vec![];
     let mut y = 0.0_f32;
     let k_total = grid.rows.len();
-    for (n, row) in shown
-        .iter()
-        .filter_map(|k| grid.row(*k))
-        .enumerate()
-    {
+    for (n, row) in shown.iter().filter_map(|k| grid.row(*k)).enumerate() {
         let drawn: Vec<(&Cell, &refugium_view::dashboard::grid::layout::CellLayout)> = layout
             .cells
             .iter()
@@ -715,11 +721,20 @@ fn render(app: &AppWindow) {
         b.set_dismiss_text(t("T-GR-71").into());
         b.set_main_body(main.map(|m| m.body.as_str()).unwrap_or_default().into());
         b.set_var_body(var.map(|m| m.body.as_str()).unwrap_or_default().into());
-        b.set_main_open(main.and_then(|m| m.open.as_deref()).unwrap_or_default().into());
+        b.set_main_open(
+            main.and_then(|m| m.open.as_deref())
+                .unwrap_or_default()
+                .into(),
+        );
         if let Some((k, e)) = main.and_then(|m| m.cells.first().copied()) {
             b.set_main_k(i32::try_from(k).unwrap_or(0));
             b.set_main_e(i32::try_from(e).unwrap_or(0));
-            b.set_main_refuge(grid.row(k).map(|r| r.name.as_str()).unwrap_or_default().into());
+            b.set_main_refuge(
+                grid.row(k)
+                    .map(|r| r.name.as_str())
+                    .unwrap_or_default()
+                    .into(),
+            );
         }
         // The footer (GR-13.1).
         let total: u64 = grid.rows.iter().fold(0, |t, r| t.saturating_add(r.total));
@@ -731,8 +746,11 @@ fn render(app: &AppWindow) {
             .map(|f| GridFooterItem {
                 x: px(f.x),
                 width: px(f.width),
-                label: fill("T-GR-73", &[("<E>", &refugium_view::dashboard::format::epoch_title(f.e))])
-                    .into(),
+                label: fill(
+                    "T-GR-73",
+                    &[("<E>", &refugium_view::dashboard::format::epoch_title(f.e))],
+                )
+                .into(),
                 sum: sbtc(f.sum).into(),
                 open: f
                     .open_sum
@@ -750,22 +768,36 @@ fn render(app: &AppWindow) {
             .map(|r| grid.rule_line(r.k))
             .unwrap_or_default();
         let key: Vec<slint::SharedString> = [
-            t("T-GR-75"), t("T-GR-76"), t("T-GR-77"), t("T-GR-78"), t("T-GR-79"), t("T-GR-80"),
+            t("T-GR-75"),
+            t("T-GR-76"),
+            t("T-GR-77"),
+            t("T-GR-78"),
+            t("T-GR-79"),
+            t("T-GR-80"),
         ]
         .iter()
         .map(|s| (*s).into())
         .chain([wait_line.as_str().into()])
         .chain(
-            ["T-GR-81", "T-GR-82", "T-GR-83", "T-GR-84", "T-GR-85", "T-GR-86", "T-GR-87", "T-GR-94"]
-                .iter()
-                .map(|id| t(id).into()),
+            [
+                "T-GR-81", "T-GR-82", "T-GR-83", "T-GR-84", "T-GR-85", "T-GR-86", "T-GR-87",
+                "T-GR-94",
+            ]
+            .iter()
+            .map(|id| t(id).into()),
         )
         .collect();
         b.set_key(ModelRc::new(VecModel::from(key)));
         b.set_key_tags(ModelRc::new(VecModel::from(
-            [Tag::OpenToHeir, Tag::MoveSoon, Tag::RefreshSoon, Tag::Funded, Tag::Empty]
-                .map(|g| slint::SharedString::from(refugium_view::dashboard::grid::texts::tag_word(g)))
-                .to_vec(),
+            [
+                Tag::OpenToHeir,
+                Tag::MoveSoon,
+                Tag::RefreshSoon,
+                Tag::Funded,
+                Tag::Empty,
+            ]
+            .map(|g| slint::SharedString::from(refugium_view::dashboard::grid::texts::tag_word(g)))
+            .to_vec(),
         )));
         b.set_key_stack(
             layout
@@ -798,7 +830,10 @@ fn render(app: &AppWindow) {
     if prev_focus >= 0 {
         let (pk, pe) = (prev_focus / 100_000, prev_focus % 100_000);
         if layout
-            .cell(usize::try_from(pk).unwrap_or(usize::MAX), u64::try_from(pe).unwrap_or(0))
+            .cell(
+                usize::try_from(pk).unwrap_or(usize::MAX),
+                u64::try_from(pe).unwrap_or(0),
+            )
             .is_some()
         {
             want = Some((pk, pe, false));
