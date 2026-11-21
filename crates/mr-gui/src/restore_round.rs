@@ -20,8 +20,8 @@ use refugium_view::create::Gate;
 use refugium_view::create::warnings::warning_lines;
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::restore::{
-    self, CheckCall, CheckDone, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone,
-    Step5State, Step6State,
+    self, CheckCall, CheckDone, HeldInputs, Progress, RealApi, RestoreApi, RestoreModel, RunCall,
+    RunDone, Step5State, Step6State,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -29,8 +29,18 @@ use crate::clock::MonotonicClock;
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::round_timers::ElapsedRedraw;
-use crate::ui::{AppWindow, CrRail, PanelView, RestoreBridge, RsAction, RsCall, RsEntry};
+use crate::ui::{
+    AppWindow, BalanceBridge, CrRail, PanelView, RestoreBridge, Route, RsAction, RsCall, RsEntry,
+    ShellBridge,
+};
 use crate::{diag, worker};
+
+/// Where Create's finish is (SP-4 item 3): its Check runs, then step 6's run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Finish {
+    Checking,
+    Running,
+}
 
 /// What a step 6 run sends back to the UI thread, in order.
 enum RunMsg {
@@ -60,6 +70,8 @@ struct Ctl {
     elapsed: ElapsedRedraw,
     /// Told after every redraw (Balance and Receive, D23-6).
     listeners: Listeners,
+    /// Create's finish, while it checks or runs.
+    finish: Option<Finish>,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
@@ -92,6 +104,39 @@ impl RestoreHandle {
         let ctl = self.ctl.borrow();
         let now = ctl.clock.since_start();
         ctl.node.with_ref(|n| ctl.model.watching_set_id(n, now))
+    }
+
+    /// Create's finish (SP-4 item 3, text (1')): `held` is what it gives Restore, or the refusal
+    /// of `api::record_plates` (then nothing is given and the refusal shows). With inputs, runs
+    /// Restore's Check, then step 6's run only when step 5 is Checked; at Watching it opens the
+    /// dashboard and starts a Recheck read, as Restore step 6's button does.
+    pub(crate) fn finish(&self, app: &AppWindow, held: Result<HeldInputs, String>) {
+        {
+            let mut ctl = self.ctl.borrow_mut();
+            ctl.finish = None;
+            match held {
+                Ok(h) => ctl.model.hold(h),
+                Err(refusal) => ctl.model.set_finish_note(Some(refusal)),
+            }
+        }
+        let held = self.ctl.borrow().model.held();
+        if held {
+            self.ctl.borrow_mut().finish = Some(Finish::Checking);
+            if !start_check(app, &self.ctl) {
+                self.ctl.borrow_mut().finish = None;
+            }
+        }
+        refresh(app, &self.ctl);
+    }
+
+    /// Create's inputs go (a new Mint, SP-4 item 3): the holder's own come back.
+    pub(crate) fn release_finish(&self, app: &AppWindow) {
+        {
+            let mut ctl = self.ctl.borrow_mut();
+            ctl.finish = None;
+            ctl.model.release_held();
+        }
+        refresh(app, &self.ctl);
     }
 
     /// Give back a run that waits at the wallet-file screen (the same two calls as step 6's
@@ -172,6 +217,7 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
         run_rx,
         elapsed: ElapsedRedraw::default(),
         listeners: Rc::default(),
+        finish: None,
     }));
     let b = app.global::<RestoreBridge>();
     b.set_plates(ModelRc::from(plates));
@@ -314,8 +360,8 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
-/// Start a Check job (row E4).
-fn start_check(app: &AppWindow, c: &Shared) {
+/// Start a Check job (row E4); whether it started.
+fn start_check(app: &AppWindow, c: &Shared) -> bool {
     let begun = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -327,7 +373,7 @@ fn start_check(app: &AppWindow, c: &Shared) {
         Err(g) => {
             diag!("Check not started: {:?}", g.reason);
             refresh(app, c);
-            return;
+            return false;
         }
     };
     let (node, api, tx) = {
@@ -357,6 +403,7 @@ fn start_check(app: &AppWindow, c: &Shared) {
             app.global::<RestoreBridge>().invoke_job_ended();
         },
     );
+    let ok = started.is_ok();
     if let Err(e) = started {
         diag!("Check not started: {e:?}");
         let left: Option<CheckCall> = slot.lock().ok().and_then(|mut s| s.take());
@@ -365,6 +412,7 @@ fn start_check(app: &AppWindow, c: &Shared) {
         }
     }
     node.changed();
+    ok
 }
 
 /// Step 6's button `i`, by the state step 6 shows.
@@ -502,6 +550,29 @@ fn run_messages(app: &AppWindow, c: &Shared) {
         node.changed();
     }
     refresh(app, c);
+    if ended {
+        finish_run_ended(app, c);
+    }
+}
+
+/// Create's finish: its run ended. At Watching it opens the dashboard and starts a Recheck read
+/// there, as Restore step 6's button does; any other end stays on Create's step.
+fn finish_run_ended(app: &AppWindow, c: &Shared) {
+    let watching = {
+        let ctl = c.borrow();
+        if ctl.finish != Some(Finish::Running) {
+            return;
+        }
+        let now = ctl.clock.since_start();
+        ctl.node
+            .with_ref(|n| ctl.model.step6(n, now).state == Step6State::Watching)
+    };
+    c.borrow_mut().finish = None;
+    if watching {
+        app.global::<BalanceBridge>().invoke_opened();
+        app.global::<ShellBridge>()
+            .invoke_navigate(Route::Dashboard);
+    }
 }
 
 /// A Check job's result arrived.
@@ -516,6 +587,37 @@ fn check_ended(app: &AppWindow, c: &Shared) {
         ctl.node.clone()
     };
     node.changed();
+    refresh(app, c);
+    finish_checked(app, c);
+}
+
+/// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; 'Checked, not
+/// every seat tied' shows T-EN-05 and nothing runs; every other state watches nothing and shows
+/// Restore's text for it (D1b Q2).
+fn finish_checked(app: &AppWindow, c: &Shared) {
+    if c.borrow().finish != Some(Finish::Checking) {
+        return;
+    }
+    let state = {
+        let ctl = c.borrow();
+        ctl.node.with_ref(|n| ctl.model.step5(n).state)
+    };
+    match state {
+        Step5State::Checked => {
+            c.borrow_mut().finish = Some(Finish::Running);
+            if start_run(app, c, RestoreModel::begin_watch) {
+                c.borrow_mut().model.open_step(6);
+            } else {
+                c.borrow_mut().finish = None;
+            }
+        }
+        Step5State::NotEveryTied => {
+            let mut ctl = c.borrow_mut();
+            ctl.finish = None;
+            ctl.model.set_finish_note(Some(restore::T_EN_05.to_owned()));
+        }
+        _ => c.borrow_mut().finish = None,
+    }
     refresh(app, c);
 }
 
@@ -607,6 +709,8 @@ fn draw(app: &AppWindow, c: &Shared) {
         let inputs = m.inputs_gate(node);
         b.set_inputs_enabled(inputs.enabled);
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
+        b.set_finish_shown(m.held() || m.finish_note().is_some());
+        b.set_finish_note(m.finish_note().unwrap_or_default().into());
 
         // Step 2.
         if b.get_card_text().as_str() != m.card_field().text() {
