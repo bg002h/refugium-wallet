@@ -110,6 +110,115 @@ pub fn install_round(
             Err(e) => diag!("navigation refused: {e:?}"),
         }
     });
+    // The icon rail (SP-3): an item opens its target.
+    let w = app.as_weak();
+    let v = view.clone();
+    app.on_rail_picked(move |i| {
+        let to = match i {
+            0 => Route::Dashboard,
+            1 => Route::RailPlates,
+            2 => Route::RailSigners,
+            3 => Route::Node,
+            4 => Route::RailSettings,
+            _ => return,
+        };
+        if v.borrow().route() == to {
+            return;
+        }
+        let Some(app) = w.upgrade() else { return };
+        app.global::<ShellBridge>().invoke_navigate(to_ui(to));
+    });
+    // Close, Back and Esc: one level up (SP-5, SP-13). Leaving Send drops what it
+    // built; leaving it for the dashboard (opened from there) reads again, as the
+    // old Back did.
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>().on_close_page(move || {
+        let Some(app) = w.upgrade() else { return };
+        let (from, from_wallet) = {
+            let v = v.borrow();
+            (v.route(), v.send_from_wallet())
+        };
+        let moved = v.borrow_mut().close_page();
+        if moved {
+            if from == Route::Send {
+                app.global::<crate::ui::SendBridge>().invoke_drop_result();
+            }
+            refresh_weak(&w, &v);
+            if from == Route::Send && !from_wallet {
+                app.global::<crate::ui::BalanceBridge>().invoke_opened();
+            }
+        }
+    });
+    // The one open-wallet entry (SP-6): a cell's click, Enter and Space.
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>()
+        .on_open_wallet(move |k, e, refuge| {
+            let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
+                return;
+            };
+            v.borrow_mut().open_wallet(k, e, refuge.as_str());
+            refresh_weak(&w, &v);
+        });
+    // The same entry with Receive pressed (SP-9): the picker's rows and a one-refuge Receive.
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>()
+        .on_open_wallet_receive(move |k, e, refuge| {
+            let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
+                return;
+            };
+            v.borrow_mut().open_wallet_receive(k, e, refuge.as_str());
+            refresh_weak(&w, &v);
+        });
+    // A press on part i of the crumb (SP-5): "All refuges" opens the dashboard,
+    // "<R>" the dashboard with refuge k's first cell focused, "<E>" wallet (k, e).
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>().on_crumb_pressed(move |i| {
+        let Some(app) = w.upgrade() else { return };
+        let (from, wallet) = {
+            let v = v.borrow();
+            (v.route(), v.wallet().cloned())
+        };
+        let Some(wallet) = wallet else { return };
+        let to = if i == 2 {
+            Route::Wallet
+        } else {
+            Route::Dashboard
+        };
+        if v.borrow_mut().navigate(to).is_err() {
+            return;
+        }
+        if from == Route::Send {
+            app.global::<crate::ui::SendBridge>().invoke_drop_result();
+        }
+        let sb = app.global::<ShellBridge>();
+        if i == 1 {
+            sb.set_focus_k(i32::try_from(wallet.k).unwrap_or(-1));
+        }
+        refresh_weak(&w, &v);
+    });
+    let w = app.as_weak();
+    app.global::<ShellBridge>().on_focus_done(move || {
+        if let Some(app) = w.upgrade() {
+            app.global::<ShellBridge>().set_focus_k(-1);
+        }
+    });
+    let b = app.global::<ShellBridge>();
+    b.set_esc_hint(texts::ESC_HINT.into());
+    b.set_nv_unbuilt(texts::NV_UNBUILT.into());
+    b.set_nv_close(texts::NV_CLOSE.into());
+    b.set_finding_title(texts::FW_TITLE.into());
+    b.set_finding_lead(texts::FW_LEAD.into());
+    let items: Vec<ui::FindingItem> = texts::FW_ITEMS
+        .iter()
+        .map(|i| {
+            let (name, line) = texts::fw_item(i);
+            ui::FindingItem {
+                name: name.into(),
+                line: line.into(),
+            }
+        })
+        .collect();
+    b.set_finding_items(ModelRc::new(VecModel::from(items)));
     refresh(app, &view.borrow());
     Installed {
         view,
@@ -152,6 +261,25 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .into(),
     );
     app.global::<ShellBridge>().set_route(to_ui(view.route()));
+    let sb = app.global::<ShellBridge>();
+    sb.set_crumb(ModelRc::new(VecModel::from(
+        view.crumb()
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    )));
+    sb.set_send_from_wallet(view.send_from_wallet());
+    sb.set_receive_pressed(view.receive_pressed());
+    if let Some(w) = view.wallet() {
+        sb.set_wallet_title(w.refuge.as_str().into());
+        sb.set_wallet_k(i32::try_from(w.k).unwrap_or(-1));
+        sb.set_wallet_e(i32::try_from(w.e).unwrap_or(0));
+        sb.set_wallet_subtitle(format!("{}{}", w.gloss(), texts::MAIN_WALLET_SUFFIX).into());
+    }
+    app.global::<ShellBridge>()
+        .set_rail_shown(view.rail_shown());
+    app.global::<ShellBridge>()
+        .set_rail_selected(view.rail_selected() as i32);
     if view.route() != Route::Start {
         // Leaving the start screen clears T8 (save/load SL-5).
         app.global::<crate::ui::SaveLoadBridge>()
@@ -163,6 +291,10 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
         .set_continue_label(view.continue_to().1.into());
     dashboard::refresh(app, view);
     wizard::refresh(app, view);
+    if view.route() == Route::Wallet {
+        app.global::<crate::ui::BalanceBridge>()
+            .invoke_wallet_changed();
+    }
 }
 
 /// A profile as the Slint struct; every string computed in refugium-view.
@@ -194,9 +326,18 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::Node => ui::Route::Node,
         Route::CreateSetup => ui::Route::CreateSetup,
         Route::Restore => ui::Route::Restore,
-        Route::Balance => ui::Route::Balance,
-        Route::RoundReceive => ui::Route::RoundReceive,
+        Route::Dashboard => ui::Route::Dashboard,
         Route::Send => ui::Route::RoundSend,
+        Route::RailPlates => ui::Route::RailPlates,
+        Route::RailSigners => ui::Route::RailSigners,
+        Route::RailSettings => ui::Route::RailSettings,
+        Route::Tour => ui::Route::Tour,
+        Route::FindingYourWay => ui::Route::FindingYourWay,
+        Route::ManualPage => ui::Route::ManualPage,
+        Route::GlossaryPage => ui::Route::GlossaryPage,
+        Route::Wallet => ui::Route::Wallet,
+        Route::Refresh => ui::Route::RoundRefresh,
+        Route::MoveForward => ui::Route::RoundMoveForward,
     }
 }
 
@@ -217,9 +358,18 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::Node => Route::Node,
         ui::Route::CreateSetup => Route::CreateSetup,
         ui::Route::Restore => Route::Restore,
-        ui::Route::Balance => Route::Balance,
-        ui::Route::RoundReceive => Route::RoundReceive,
+        ui::Route::Dashboard => Route::Dashboard,
         ui::Route::RoundSend => Route::Send,
+        ui::Route::RailPlates => Route::RailPlates,
+        ui::Route::RailSigners => Route::RailSigners,
+        ui::Route::RailSettings => Route::RailSettings,
+        ui::Route::Tour => Route::Tour,
+        ui::Route::FindingYourWay => Route::FindingYourWay,
+        ui::Route::ManualPage => Route::ManualPage,
+        ui::Route::GlossaryPage => Route::GlossaryPage,
+        ui::Route::Wallet => Route::Wallet,
+        ui::Route::RoundRefresh => Route::Refresh,
+        ui::Route::RoundMoveForward => Route::MoveForward,
     }
 }
 
@@ -244,9 +394,16 @@ mod tests {
             Route::Node,
             Route::CreateSetup,
             Route::Restore,
-            Route::Balance,
-            Route::RoundReceive,
+            Route::Dashboard,
             Route::Send,
+            Route::RailPlates,
+            Route::RailSigners,
+            Route::RailSettings,
+            Route::Tour,
+            Route::FindingYourWay,
+            Route::ManualPage,
+            Route::GlossaryPage,
+            Route::Wallet,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

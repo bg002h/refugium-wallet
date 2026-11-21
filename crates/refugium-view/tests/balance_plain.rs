@@ -26,11 +26,11 @@ fn w3e_forms() {
     let p = |paths: &str| plain_conditions(&l(paths), true);
     assert_eq!(
         p("@0 each UTXO's confirmation + 4,320 blocks").as_deref(),
-        Some("Owner: about 27 days after each deposit")
+        Some("Owner: 4,320 blocks (27 to 33 days) after each deposit")
     );
     assert_eq!(
         p("@0 each UTXO's confirmation + 6 blocks").as_deref(),
-        Some("Owner: 6 blocks after each deposit")
+        Some("Owner: 6 blocks (54 to 66 minutes) after each deposit")
     );
     assert_eq!(
         p("2 of @0, @1, @2 any time; @3 from 2031-01-01").as_deref(),
@@ -40,7 +40,7 @@ fn w3e_forms() {
         p("@0 any time; @1 from height 900,000 (reached); @2 from height 2,000,000").as_deref(),
         Some("Owner: any time · Heir 1: any time · Heir 2: from block 2,000,000")
     );
-    assert_eq!(p("@0 from height 1,100,000 (estimated between 2030-01-02 and 2030-09-30) and each UTXO's confirmation + 144 blocks").as_deref(), Some("Owner: from about 2030 and 144 blocks after each deposit"));
+    assert_eq!(p("@0 from height 1,100,000 (estimated between 2030-01-02 and 2030-09-30) and each UTXO's confirmation + 144 blocks").as_deref(), Some("Owner: from about 2030 and 144 blocks (21 to 27 hours) after each deposit"));
     // Forms this rule does not read: no plain line (mr's label shows).
     assert_eq!(p("@0 + 2 of @1, @2, @3 any time"), None);
     assert_eq!(p("one of @0 + @1 or @2 any time"), None);

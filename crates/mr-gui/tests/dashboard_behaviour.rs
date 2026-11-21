@@ -127,7 +127,7 @@ fn selecting_a_column_shows_its_paths() {
     let all = labels(&app);
     assert!(
         all.iter().any(|l| l.starts_with(
-            "Heir 1 alone: 409 days after each deposit, earliest block 970,535, estimated between "
+            "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit, earliest block 970,535, estimated between "
         )),
         "{all:#?}"
     );
@@ -240,7 +240,7 @@ fn receive_renders_every_state() {
     // Every line mr's hand-out prints, shown with the address.
     assert!(has_label(
         &app,
-        "path @5 opens about 409 days after each deposit confirms: spend or refresh each UTXO before then (§7a)"
+        "path @5 opens about 65,535 blocks (409 to 501 days) after each deposit confirms: spend or refresh each UTXO before then (§7a)"
     ));
     by_label(&app, "Switch profile").invoke_accessible_default_action();
     open(&app, REGTEST);

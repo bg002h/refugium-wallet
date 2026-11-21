@@ -560,8 +560,8 @@ fn reply_r14_tip_check() {
     let kinds = [
         (JobKind::Check, "Check"),
         (JobKind::Mint, "Mint"),
-        (JobKind::BalanceRead, "Refresh"),
-        (JobKind::ReceiveRead, "Refresh"),
+        (JobKind::BalanceRead, "Recheck balance"),
+        (JobKind::ReceiveRead, "Recheck balance"),
         (JobKind::Build, "Build PSBT"),
     ];
     let mut h = synced("r14");

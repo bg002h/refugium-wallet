@@ -1,0 +1,216 @@
+// Refresh the wait and Move forward, step 1 "What changes" (screens plan SP-11). Every rule and
+// text is refugium-view's `action` model (src/balance_round.rs sets ActionBridge); this
+// component shows it and forwards the holder's actions.
+import { Theme } from "../theme.slint";
+import { WizButton } from "../wizard/parts.slint";
+import { IceButton, PageKey } from "../widgets.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { Modal } from "modal.slint";
+import { PageTitle } from "parts.slint";
+import { TickBox } from "create.slint";
+import { Route, ShellBridge } from "../bridge.slint";
+import { Crumb } from "../wallet.slint";
+
+export global ActionBridge {
+    // The texts set once by Rust.
+    in property <string> fee-label;
+    in property <string> stepper;
+    in property <string> cancel-label;
+    in property <string> continue-label;
+
+    // Step 1 drawn from the latest read; false until a read with amounts shows the wallet.
+    in property <bool> has-view;
+    in property <string> title;
+    in property <string> lead;
+    in property <string> unconfirmed;
+    in property <bool> has-block;
+    in property <string> block-heading;
+    in property <[string]> block-lines;
+    in property <string> move-button;
+    in property <bool> has-sentence;
+    in property <string> sentence-label;
+    in property <string> sentence;
+    in-out property <string> sentence-text;
+    in property <string> sentence-hint;
+    in property <bool> has-tick;
+    in property <string> tick-label;
+    in property <bool> ticked;
+    in-out property <string> fee;
+    in property <string> fee-refusal;
+    in property <string> box-heading;
+    in property <[string]> box-lines;
+    in property <bool> continue-enabled;
+    in property <string> continue-reason;
+    // Under the buttons: T-AC-33, the latest Continue's state text, mr's refusal.
+    in property <string> changed;
+    in property <[string]> result;
+    in property <[string]> lead-lines;
+    in property <bool> has-panel;
+    in property <PanelView> panel;
+    // Step 2, "Save for signing".
+    in property <bool> has-step2;
+    in property <string> step2-text;
+    in property <string> save-label;
+    in property <string> saved-text;
+    in property <string> back-label;
+    // The save dialog (PMD-4).
+    in property <bool> save-open;
+    in-out property <string> save-path;
+    in property <string> save-field-label;
+    in property <bool> save-ask-replace;
+    in property <string> save-question;
+    in property <string> save-message;
+
+    callback escaped();
+    callback back-pressed();
+    callback continue-ended();
+    callback open-save();
+    callback save();
+    callback replace();
+    callback cancel-save();
+    callback fee-edited(string);
+    callback sentence-edited(string);
+    callback tick-toggled();
+    // T-AC-20: Move forward's step 1 for this wallet.
+    callback move-instead();
+    callback continue-pressed();
+}
+
+component Muted inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Line inherits SelectableText {
+    font-family: Theme.body;
+    font-size: Theme.body-size;
+    color: Theme.text;
+}
+
+export component ActionScreen inherits Rectangle {
+    public function page(k: PageKey) { page.page(k); }
+    page := RoundPage {
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            padding: 32px;
+            spacing: 18px;
+            alignment: start;
+            Crumb { }
+            PageTitle { text: ActionBridge.title; }
+            if ActionBridge.has-view && !ActionBridge.has-step2: VerticalLayout {
+                spacing: 18px;
+                action-stepper := Muted { text: ActionBridge.stepper; }
+                action-lead := Line { text: ActionBridge.lead; }
+                if ActionBridge.unconfirmed != "": action-unconfirmed := Line { text: ActionBridge.unconfirmed; }
+                if ActionBridge.has-block: VerticalLayout {
+                    spacing: 8px;
+                    if ActionBridge.block-heading != "": action-block-heading := SelectableNotice { text: ActionBridge.block-heading; font-size: Theme.body-size; }
+                    for l in ActionBridge.block-lines: action-block-line := Line { text: l; }
+                    if ActionBridge.move-button != "": HorizontalLayout {
+                        alignment: start;
+                        IceButton {
+                            label: ActionBridge.move-button;
+                            clicked => { ActionBridge.move-instead(); }
+                        }
+                    }
+                    if ActionBridge.has-sentence: VerticalLayout {
+                        spacing: 6px;
+                        Line { text: ActionBridge.sentence-label; }
+                        action-sentence := Line { text: ActionBridge.sentence; }
+                        GuardedField {
+                            label: "";
+                            spoken: ActionBridge.sentence-label;
+                            font-family: Theme.body;
+                            text <=> ActionBridge.sentence-text;
+                            edited(t) => { ActionBridge.sentence-edited(t); }
+                        }
+                        Muted { text: ActionBridge.sentence-hint; }
+                    }
+                    if ActionBridge.has-tick: TickBox {
+                        label: ActionBridge.tick-label;
+                        checked: ActionBridge.ticked;
+                        toggled => { ActionBridge.tick-toggled(); }
+                    }
+                }
+                GuardedField {
+                    label: ActionBridge.fee-label;
+                    text <=> ActionBridge.fee;
+                    edited(t) => { ActionBridge.fee-edited(t); }
+                }
+                if ActionBridge.fee-refusal != "": action-fee-refusal := SelectableNotice { text: ActionBridge.fee-refusal; }
+                VerticalLayout {
+                    spacing: 6px;
+                    action-box-heading := Line { text: ActionBridge.box-heading; }
+                    for l in ActionBridge.box-lines: action-box-line := Muted { text: l; }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    IceButton {
+                        label: ActionBridge.cancel-label;
+                        clicked => { ShellBridge.close-page(); }
+                    }
+                    WizButton {
+                        label: ActionBridge.continue-label;
+                        primary: true;
+                        enabled: ActionBridge.continue-enabled;
+                        reason: ActionBridge.continue-reason;
+                        clicked => { ActionBridge.continue-pressed(); }
+                    }
+                }
+                if ActionBridge.continue-reason != "": Muted { text: ActionBridge.continue-reason; }
+                if ActionBridge.changed != "": action-changed := SelectableNotice { text: ActionBridge.changed; font-size: Theme.body-size; }
+                for l in ActionBridge.result: action-result := SelectableNotice { text: l; font-size: Theme.body-size; }
+                for l in ActionBridge.lead-lines: action-lead-line := SelectableNotice { text: l; }
+                if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
+            }
+            // Step 2, "Save for signing".
+            if ActionBridge.has-view && ActionBridge.has-step2: VerticalLayout {
+                spacing: 18px;
+                action-stepper2 := Muted { text: ActionBridge.stepper; }
+                action-review := SelectableText { text: ActionBridge.step2-text; }
+                if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: ActionBridge.save-label;
+                        clicked => { ActionBridge.open-save(); }
+                    }
+                }
+                if ActionBridge.saved-text != "": action-saved := Line { text: ActionBridge.saved-text; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: ActionBridge.back-label;
+                        clicked => { ActionBridge.back-pressed(); }
+                    }
+                }
+            }
+        }
+    }
+    if ActionBridge.save-open: Modal {
+        focus-first => { action-export-path.focus(); }
+        focus-last => { action-export-go-back.focus(); }
+        cancel => { ActionBridge.cancel-save(); }
+        action-export-path := GuardedField {
+            label: ActionBridge.save-field-label;
+            in-page: false;
+            text <=> ActionBridge.save-path;
+        }
+        if ActionBridge.save-message != "": action-save-message := SelectableNotice { text: ActionBridge.save-message; in-page: false; }
+        if ActionBridge.save-ask-replace: Text {
+            text: ActionBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if !ActionBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { ActionBridge.save(); } }
+            if ActionBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { ActionBridge.replace(); } }
+            action-export-go-back := IceButton { label: "Go back"; clicked => { ActionBridge.cancel-save(); } }
+        }
+    }
+}

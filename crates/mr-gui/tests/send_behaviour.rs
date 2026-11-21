@@ -255,7 +255,7 @@ fn send_screen_builds_and_saves() {
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && common::shows_line(a, "Confirmed")
     });
@@ -373,7 +373,7 @@ fn send_replace_writes_only_the_file_asked() {
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && common::shows_line(a, "Confirmed")
     });
@@ -484,7 +484,7 @@ fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
-    press(&app, "Continue");
+    press(&app, "Open your Refugium");
     pump_until(&app, "Balance's read", |a| {
         idle(a) && common::shows_line(a, "Confirmed")
     });
@@ -568,7 +568,7 @@ fn dialog_key(app: &AppWindow, k: slint::platform::Key) {
 /// leave the page under it where it is and the focus ring where it is.
 #[test]
 fn page_keys_stay_in_send_save_dialog() {
-    let (app, _sc, _label) = to_balance((1440.0, 600.0));
+    let (app, _sc, _label) = to_balance((1440.0, 1200.0));
     press(&app, "Send");
     pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
     app.global::<SendBridge>().set_save_open(true);
