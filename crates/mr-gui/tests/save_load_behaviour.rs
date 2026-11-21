@@ -3613,7 +3613,8 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
     let sc = script();
     init();
     let app = AppWindow::new().unwrap();
-    app.window().set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
@@ -3639,7 +3640,10 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
     let chosen = installed
         .create
         .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
-    assert_eq!(chosen, None, "an answer acted on the fresh model after close-and-open");
+    assert_eq!(
+        chosen, None,
+        "an answer acted on the fresh model after close-and-open"
+    );
     std::mem::forget(installed);
 }
 
@@ -3651,7 +3655,8 @@ fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>
     let sc = script();
     init();
     let app = AppWindow::new().unwrap();
-    app.window().set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
@@ -3684,7 +3689,10 @@ fn rr_chooser_answer_after_close_with_save_does_nothing() {
     let chosen = installed
         .create
         .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
-    assert_eq!(chosen, None, "an answer acted on the fresh model after Close with save");
+    assert_eq!(
+        chosen, None,
+        "an answer acted on the fresh model after Close with save"
+    );
     std::mem::forget(installed);
 }
 
@@ -3700,6 +3708,9 @@ fn rr_chooser_answer_after_header_close_does_nothing() {
     let chosen = installed
         .create
         .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
-    assert_eq!(chosen, None, "an answer acted on the fresh model after header Close");
+    assert_eq!(
+        chosen, None,
+        "an answer acted on the fresh model after header Close"
+    );
     std::mem::forget(installed);
 }

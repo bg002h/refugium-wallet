@@ -1235,6 +1235,9 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                 });
                 ctl.save.saving = false;
                 ctl.save.judge = true;
+                if closed {
+                    ctl.drop_chooser_answers();
+                }
                 failed_close = !closed && ctl.save.session.close_failed();
                 // Create changed while the Close's save ran: Close goes on with the newer draft.
                 ctl.save.closing_item =
@@ -1538,6 +1541,9 @@ fn advance(app: &AppWindow, c: &Shared) {
                     ctl.save.session.press_close_with(&mut ctl.model, r)
                 });
                 let ended = matches!(closing, Closing::Ended);
+                if ended {
+                    ctl.drop_chooser_answers();
+                }
                 if let Closing::Save(job) = closing {
                     // Nothing was due, so no save can come back; do not lose the file's key.
                     drop(job);
@@ -1605,6 +1611,7 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
         let restore = ctl.save.restore.clone();
         ctl.save.after = None;
         ctl.save.question_message.clear();
+        ctl.drop_chooser_answers();
         let dialog = with_restore(&restore, |r| {
             ctl.save.session.close_and_open(&svc, &mut ctl.model, r)
         });
