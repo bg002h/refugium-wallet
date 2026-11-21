@@ -35,28 +35,45 @@ commit() { # commit FILE... : write each file, commit, print the new sha
 }
 
 # The stub curl: logs the URL it was asked for, fails when told to, and
-# answers like the Actions "list workflow runs" endpoint.
+# answers like the Actions "list workflow runs" endpoint and, for
+# .../actions/runs/<id>/jobs, the "list jobs" endpoint (pretty-printed, steps
+# carry their own conclusion). A table line is "<sha> <conclusion> [WIN]":
+# WIN is the conclusion of the run's Windows job (default success; "absent"
+# leaves the job out). The run id is the table line number of the sha's last
+# line. RD_TEST_JOBS_FAIL=1 fails only the jobs lookup.
 mkdir "$work/stub"
 cat > "$work/stub/curl" <<'STUB'
 #!/usr/bin/env bash
 url=${!#}
 echo "$*" >> "$RD_TEST_CURL_LOG"
 [ "${RD_TEST_CURL_FAIL:-}" = 1 ] && exit 22
+if [[ $url =~ /actions/runs/([0-9]+)/jobs ]]; then
+  [ "${RD_TEST_JOBS_FAIL:-}" = 1 ] && exit 22
+  w=$(awk -v n="${BASH_REMATCH[1]}" 'NR == n { print ($3 == "" ? "success" : $3) }' "$RD_TEST_RUNS")
+  printf '{\n  "total_count": 2,\n  "jobs": [\n    {\n      "id": 1,\n      "name": "other job",\n      "conclusion": "success",\n      "steps": [{"name": "s", "conclusion": "success"}]\n    }'
+  if [ "$w" != absent ] && [ -n "$w" ]; then
+    printf ',\n    {\n      "id": 2,\n      "name": "%s",\n      "conclusion": "%s",\n      "steps": [{"name": "s", "conclusion": "success"}]\n    }' "$WINJOB" "$w"
+  fi
+  printf '\n  ]\n}\n'
+  exit 0
+fi
 sha=$(sed -n 's/.*head_sha=\([0-9a-f]*\).*/\1/p' <<<"$url")
-c=$(awk -v s="$sha" '$1 == s { c = $2 } END { print c }' "$RD_TEST_RUNS")
+c=$(awk -v s="$sha" '$1 == s { c = $2; id = NR } END { print c; print id }' "$RD_TEST_RUNS")
+id=$(sed -n 2p <<<"$c"); c=$(sed -n 1p <<<"$c")
 if [ -z "$c" ]; then echo '{"total_count":0,"workflow_runs":[]}'; exit 0; fi
 if [ "$c" = null ]; then cv=null; else cv="\"$c\""; fi
 # RD_TEST_OTHER_SHA=1 answers as if GitHub ignored the head_sha filter.
 [ "${RD_TEST_OTHER_SHA:-}" = 1 ] && sha=ffffffffffffffffffffffffffffffffffffffff
 # The commit message quotes a success conclusion; it must never count.
-printf '{"total_count":1,"workflow_runs":[{"id":7,"head_sha":"%s","status":"x","conclusion":%s,"pull_requests":[],"created_at":"2026-01-01T00:00:00Z","head_commit":{"timestamp":"2000-01-01T00:00:00Z","message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$sha" "$cv"
+printf '{"total_count":1,"workflow_runs":[{"id":%s,"head_sha":"%s","status":"x","conclusion":%s,"pull_requests":[],"created_at":"2026-01-01T00:00:00Z","head_commit":{"timestamp":"2000-01-01T00:00:00Z","message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$id" "$sha" "$cv"
 STUB
 chmod +x "$work/stub/curl"
 export PATH="$work/stub:$PATH"
+export WINJOB='windows (nextest; x86_64-pc-windows-gnu)'
 export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log"
 : > "$RD_TEST_RUNS"
 export RD_API_URL=https://api.example.invalid RD_REPO=o/r RD_WORKFLOW_FILE=ci.yml RD_TOKEN=t
-ran() { echo "$*" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION
+ran() { echo "$*" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION [WINDOWS_CONCLUSION]
 
 ZERO=0000000000000000000000000000000000000000
 passed=0
@@ -230,9 +247,22 @@ nonmerge=$(commit src/direct.rs)
 expect true "push to base: first/direct commit, no prior run" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
 ran "$nonmerge" success
 expect false "push to base: prior green run at the sha" push "" "$MAIN" "$m_same" "$nonmerge" "already has a successful"
-grep -qF "https://api.example.invalid/repos/o/r/actions/workflows/ci.yml/runs?head_sha=$nonmerge&status=success&per_page=1" "$RD_TEST_CURL_LOG" &&
-  { passed=$((passed + 1)); echo "ok   push lookup URL asks for a successful run at the sha"; } ||
+grep -qF "https://api.example.invalid/repos/o/r/actions/workflows/ci.yml/runs?head_sha=$nonmerge&status=completed&per_page=1" "$RD_TEST_CURL_LOG" &&
+  { passed=$((passed + 1)); echo "ok   push lookup URL asks for the newest completed run at the sha"; } ||
   { failed=$((failed + 1)); echo "FAIL push lookup URL: $(cat "$RD_TEST_CURL_LOG")" >&2; }
+# C1: a green run counts only when its Windows job passed.
+ran "$nonmerge" success skipped
+expect true "push to base: green run but Windows skipped" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+grep -qE "https://api.example.invalid/repos/o/r/actions/runs/[0-9]+/jobs\\?per_page=100" "$RD_TEST_CURL_LOG" &&
+  { passed=$((passed + 1)); echo "ok   push jobs lookup URL asks for the run's jobs"; } ||
+  { failed=$((failed + 1)); echo "FAIL push jobs lookup URL: $(cat "$RD_TEST_CURL_LOG")" >&2; }
+ran "$nonmerge" success failure
+expect true "push to base: green run but Windows failed" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+ran "$nonmerge" success absent
+expect true "push to base: green run with no Windows job" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+ran "$nonmerge" success success
+RD_TEST_JOBS_FAIL=1 expect true "push to base: green run, jobs lookup fails" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+expect false "push to base: green run, Windows passed" push "" "$MAIN" "$m_same" "$nonmerge" "Windows job passed"
 ran "$nonmerge" failure
 expect true "push to base: the sha's newest run failed" push "" "$MAIN" "$m_same" "$nonmerge"
 ran "$nonmerge" null
@@ -253,6 +283,19 @@ m_diff=$(git rev-parse HEAD)
 [ "$(git rev-parse "$m_diff^{tree}")" != "$(git rev-parse "$m_diff^2^{tree}")" ] || { echo "push setup: tree == parent 2" >&2; exit 1; }
 ran "$f2" success
 expect true "push to base: merge, tree != parent 2, no run at the sha" push "" "$MAIN" "$other" "$m_diff" "no successful run"
+# I1: tree == second parent skips only when the parent's own run passed Windows.
+git checkout -q -b feat3 "$m_diff"
+f3=$(commit src/feat3.rs)
+git checkout -q main
+git merge -q --no-ff --no-edit feat3
+m_p2none=$(git rev-parse HEAD)
+[ "$(git rev-parse "$m_p2none^{tree}")" = "$(git rev-parse "$m_p2none^2^{tree}")" ] || { echo "push setup: tree != parent 2" >&2; exit 1; }
+expect true "push to base: tree == parent 2, no run at parent 2" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
+ran "$f3" success skipped
+expect true "push to base: tree == parent 2, parent 2 green but Windows skipped" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
+ran "$f3" success success
+expect false "push to base: tree == parent 2, parent 2 Windows-green" push "" "$MAIN" "$m_diff" "$m_p2none" "second parent"
+RD_TEST_JOBS_FAIL=1 expect true "push to base: tree == parent 2, parent 2 jobs lookup fails" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
 # Every other branch and event decides as before.
 ran "$m_same" success
 expect true "push to a feature branch: tree == parent 2 and a green run" push "" refs/heads/feat "$base" "$m_same" "push to refs/heads/feat always runs"
