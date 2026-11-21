@@ -39,8 +39,7 @@ Two holders walk this. Both have a Minted card and a synced node.
 4. **Step 8 Register signers.** One registration file for the wallet step 9 hands out, with ticks per seat (C9-6)
    `[STOP-3]`. After the first "Registered" tick the setup is live and steps 1 to 5 are read-only `[STOP-7]`. Steps 6,
    7 and 8 run in mr-gui where the card was minted (at v1 the `mr-sitting-stick`). The holder saves, opens the saved
-   Create item in mr-gui on the online computer, and runs step 9 there. If step 9 refuses the epoch, the holder saves
-   again and goes back to step 8 on the stick `[STOP-9]`.
+   Create item in mr-gui on the online computer, and runs step 9 there. Step 8 asks for two saves: the copy that goes to the online computer, and a copy on a drive that never leaves the offline computer. If step 9 finds the epoch too close, it records nothing and shows the chain's tip; the holder opens the offline copy on the stick, types that tip at step 8 and registers the new wallet `[STOP-9]`.
 5. **Step 9 First address.** The address, a tick against the signer, the ready note, the Watching block and "Open
    your Refugium" (C9-7, C9-8) `[STOP-4, STOP-8]`.
 6. **Dashboard.** This Refugium's first dashboard open on this computer shows "How Refugium works" over it (C9-9).
@@ -112,8 +111,12 @@ Two holders walk this. Both have a Minted card and a synced node.
 2. **The list.** One group per kit, in the built kit-card order of step 5 (preset) or step 6 (Build my own). The
    group heading is the kit card's built title. Under it, one row per public plate of that kit, in the kit card's
    tile order: every tile of kind MR1 (the kit's copy of the card, one row per card string) and every tile of kind
-   MK1. Tiles of kind MS1 are not listed (D-5). A row shows the tile's kind mark and title as the kit card draws them,
-   then a tick box labelled T-CE-02. The tick's accessible name is "<the tile's title>, <T-CE-02>".
+   MK1. Tiles of kind MS1 are not listed (D-5). There is one row per string: for the MR1 tile, each card string i of n,
+   titled "<kit title>, card string <i> of <n>"; for each MK1 tile with mark L, each mk1 string j of m of the key whose
+   seed letter is L (the Minted card's keys, `finish_source`, split at spaces), titled "<kit title>, key <L>, string <j>
+   of <m>". `<kit title>` is the kit card's built title. A row's string never holds a space. A row shows the tile's kind
+   mark and the row's title, then a tick box labelled T-CE-02. The tick's accessible name is "<the row's title>,
+   <T-CE-02>".
 3. **Root 1's label plate** (Build my own, W2-11). When it has been added, it is listed last in the Creator's group,
    with its tick and T-CE-03 beside it. Its tick does not count towards "done" (W2-11: "engraved last and can wait").
 4. **Done** when every listed tick except the label plate's is ticked.
@@ -138,35 +141,42 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    "<the line>, <T-CE-07>". The row is a selectable block (§5.5). For Build my own, each W2-V-01 warning (a plate
    still `verified no`) shows above Part 2 with its three actions, as at step 6 (D-7).
 4. **Part 3, the plate spot-check** (UI §8 step 7 "Checks outside the Sitting image", Q-18). Heading T-CE-08, lead
-   T-CE-09. One block per row of step 6's list (label plate included when listed). For each plate, Refugium Wallet
-   picks two ranges of 4 characters from the plate string's data part (the characters after its last `1`), not
+   T-CE-09. One block per row of step 6's list (label plate included when listed). For each row, Refugium Wallet
+   picks two ranges of 4 characters from the row's string's data part (the characters after its last `1`), not
    overlapping, chosen at random when step 7 first opens for this card, and kept until the card changes. Positions
-   are counted from the string's first character, 1-based. Each range has a field labelled T-CE-10. Matching: the
-   typed text with spaces removed, lower-cased, equal to the range's characters. On a match the field shows the
-   built check icon and T-CE-11.
+   are counted from the string's first character, 1-based. `<plate title>` in T-CE-10 and T-CE-14 to T-CE-16 is the
+   row's title (C9-4 item 2). Each range has a field labelled T-CE-10. Matching: the typed text with spaces removed,
+   lower-cased, equal to the range's characters. On a match the field shows the built check icon and T-CE-11.
    - **First mismatch** of a range: T-CE-12 under the field, and the field stays editable.
-   - **Second mismatch** of the same range: T-CE-13 and a field labelled T-CE-14 for the whole plate. The typed
-     plate (spaces removed, lower-cased) is compared with the plate string character by character, and a length
-     difference counts as differing characters. 0 differing: the plate's block shows T-CE-11. Exactly 1: T-CE-15, the
-     plate's step 6 tick is cleared, step 6 and step 7 need attention, and that plate's block is reset with new ranges.
-     2 or more: T-CE-16, and the block stays as it is. The holder can type the plate again.
-   - **Done** for Part 3 when every plate's block shows T-CE-11.
+   - **Second mismatch** of the same range: T-CE-13 and a field labelled T-CE-14 for the whole string. The typed
+     text (spaces removed, lower-cased) is compared with the row's string character by character, and a length
+     difference counts as differing characters. 0 differing: the row's block shows T-CE-11. Exactly 1: T-CE-15, the
+     row's step 6 tick is cleared, step 6 and step 7 need attention, and that row's block is reset with new ranges.
+     2 or more: T-CE-16, and the block stays as it is. The holder can type it again.
+   - **Done** for Part 3 when every row's block shows T-CE-11.
 5. **Done** for step 7 when every Part 2 tick is ticked, Part 3 is done and, for Build my own, the exchange is
    complete (Q-17).
 
 ## C9-6 Step 8 Register signers `[STOP-3]`
 
 1. **Head.** Title "Register signers". Intro T-CE-17.
-2. **The wallet.** Line T-CE-18. `<WALLET>` names (k, e) (C9-7 item 2), `<NAME>` is the registration name. The name
-   is the set id's first 8 characters, then `-e<e>s0` with `<e>` the epoch in decimal
-   (UI §4.3: letters, digits, `-` and `_`, at most 30 characters).
+2. **The wallet.** Line T-CE-18. `<WALLET>` is wallet (k, e) (C9-7 item 2) in SP-9's built form "<R>, <E>"
+   (`ReceiveCall.name`), `<NAME>` is the registration name. The name is the set id's first 8 characters, then
+   `-r<k>e<e>s0` with `<k>` the refuge and `<e>` the epoch in decimal (UI §4.3: letters, digits, `-` and `_`, at most
+   30 characters).
 3. **The file.** Button T-CE-19. It saves, from the Minted card this Create item holds and with no node call, with the built save dialog (its folder memory and replace question), the
-   wallet's BIP 388 policy as mr renders it (mr-codec `render::bip388_policy`, called through the api with the
-   card's keys) in the Coldcard file form {"name": <NAME>, "desc_template": …, "keys_info": […]}
-   (CC:shared/wallet.py@825ab7d:L541-547). The default file name is `<NAME>.json`. After a save, T-CE-20 names the
-   path. The exact mr call and the JSON mapping are owed to a fact check in the build (C9-20 item 3).
+   wallet's BIP 388 policy as mr-codec's `api::member_policy` gives it (C9-20 item 7), called on a `mr_codec::par::STACK_BYTES`
+   thread with the card and its mk1 key strings (`finish_source`), shape k (`None` for 0), epoch e, slot 0 and the tip
+   e was computed at (item 8). Its desc_template and keys_info fill the Coldcard file form {"name": <NAME>,
+   "desc_template": …, "keys_info": […]} (CC:shared/wallet.py@825ab7d:L541-547). The default file name is
+   `<NAME>.json`. After a save, T-CE-20 names the path. When mr refuses, mr's panel shows under the button and no file
+   is written. The build fact-checks the file form (C9-20 item 3).
    3a. Step 8 runs in mr-gui where the card was minted (at v1 the `mr-sitting-stick`, STOP-9). The file goes from that
    computer to each signer's microSD card and never passes through the online computer.
+   3b. **The offline copy.** When step 8 opens on a Create item that was not minted in this session (it was opened
+   from a save), the tick T-CE-47 shows above T-CE-19, unticked, and T-CE-19 is disabled with T-CE-50 as its reason
+   until it is ticked. The tick is not saved. On an item minted in this session there is no tick.
+   3c. **Two saves.** Once every seat is "Registered", T-CE-51 shows under the rows (hint role).
 4. **One row per seat** of that wallet, in seat order: the seat's name as the built glance card shows it, its holder
    ("Held by"), then two radios, T-CE-21 and T-CE-22, with none chosen at first. "Refused" shows T-CE-23 under the
    row and makes step 8 need attention. A seat a typed key record fills (no seed in Refugium's sitting) has the same
@@ -174,22 +184,36 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
 5. **Seats line.** While a seat is not "Registered", T-CE-24 shows under the rows.
 6. **Live.** The first "Registered" makes the setup live (UI §8.2, Q-19): steps 1 to 5 (preset) or 1 to 6 (Build my
    own) become read-only. Their fields are disabled, with T-CE-25 shown once at the top of each of those pages. Mint
-   is disabled with T-CE-25 as its reason `[STOP-7]`.
+   is disabled with T-CE-25 as its reason `[STOP-7]`. Live, once set, stays: a radio changed back does not end it.
 7. **Done** when every seat is "Registered".
+8. **e.** When step 8 first opens for this card, it computes e = `api::first_receivable_epoch` for shape k (`None` for
+   0) at the Mint's tip (the Mint replay record's) with `min_lead` 180, and keeps e with that tip (C9-20 item 6). It
+   computes e again only when the refuge changes (at the kept tip) or a tip is typed here. Under the rows, the fields
+   T-CE-45 and T-CE-46 (digits only) and the button T-CE-48 take the tip First address shows (T-CE-44). A tip whose
+   height or median time is below the kept tip's is refused with T-CE-49 under the fields, and e is kept. When e
+   changes, every seat's radio is cleared, step 8 is not done, and T-CE-18 names the new wallet and its name; the live
+   lock stays. When mr answers no epoch or refuses, step 8 shows mr's answer and panel, and T-CE-19 is disabled with
+   mr's line as its reason.
 
 ## C9-7 Step 9 First address `[STOP-4]`
 
 1. **Head.** Title "First address" (B-5). Intro T-CE-31 `[STOP-4]`.
 2. **The wallet.** Step 8 fixes it: refuge k (preset k = 0; Build my own with more than one refuge chooses at step 8,
-   one radio per refuge in shape order, refuge 0 chosen at first; choosing again clears step 8's rows) at epoch e =
-   `api::first_receivable_epoch` at `min_lead` 180 with the latest tip the Create item holds (the Mint's tip, or a later
-   one step 9 recorded), slot 0. e is saved with step 8's ticks. Step 9 hands out on (k, e) only. If mr refuses e at the
-   online tip, step 9 shows mr's refusal and panel, records that tip in the Create item, is not done, and its line
-   sends the holder back to step 8 to register again (the builder words the line and logs it). Step 8 then uses the
-   newer tip `[STOP-4]`.
-3. **The address.** Button T-CE-26 runs SP-9's hand-out on that wallet (its job, its states T-RH-04 to T-RH-06, its
-   amber lines and mr's panel with every line the hand-out printed). The address shows in the built read-only box.
-   Under it is a tick box T-CE-27. "Copy" is disabled with reason T-CE-28 until the tick is ticked (UI §8 step 9:
+   one radio per refuge in shape order, refuge 0 chosen at first; choosing again clears step 8's rows; the radios are
+   disabled once the setup is live) at epoch e (C9-6 item 8), slot 0. Step 9 hands out on (k, e) only. Its job (item 3)
+   first asks `api::first_receivable_epoch` for shape k at the online tip with `min_lead` 180. An answer after e means e
+   is too close: step 9 shows mr's panel and T-CE-44 with that tip's height and median time, shows no address, is not
+   done, and records nothing in the Create item `[STOP-4, STOP-9]`. An answer of e or before goes on. No epoch, or a
+   refusal, shows mr's answer and panel, and step 9 is not done.
+3. **The address.** Button T-CE-26 runs the first-address job (C9-20 item 8), a node job whose mr calls run on a
+   `mr_codec::par::STACK_BYTES` thread: `getblockchaininfo` (the tip); item 2's `api::first_receivable_epoch` at that
+   tip; `api::export` of the Minted card and its keys (`finish_source`, as the finish gives them to Restore) at that tip;
+   `deriveaddresses` of wallet (k, e)'s receive descriptor (SP-2's `wallet_descriptor`) for index 0, naming no node
+   wallet (none exists before the finish); then `api::address` with `epoch` e, `slot` 0, `shape` k (`None` for 0),
+   `index` 0, `change` false, that tip, `guards.min_lead` 180 and `guards.accept_deadline` false (SP-9's request). The
+   address shows only when mr's value equals Core's (SP-9's Ready); otherwise SP-9's T-RH-05 (they disagree) or T-RH-06
+   (no descriptor for (k, e)) or mr's refusal shows, with SP-9's amber lines and mr's panel with every line it printed.
+   The address shows in the built read-only box, with T-CE-32 under it. Under them is a tick box T-CE-27. "Copy" is disabled with reason T-CE-28 until the tick is ticked (UI §8 step 9:
    "the on-screen text and Copy unlock only then"; here only Copy waits) `[STOP-4]`. The clipboard rule is the built
    one (excluded from history, cleared after 60 seconds).
 4. **The limits.** mr's panel shows them. No new composed sentence `[STOP-5: calendar]`.
@@ -200,7 +224,10 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
 1. **Order on step 9** (B-5, B-8, B-9): the body (C9-7), then the ready note, then the Watching block, then the action
    bar with "Back to Register signers" and T-EN-01.
 2. **The finish's run.** SP-4 item 3's run (record_plates, Restore's Check, then step 6's run, with its texts, actions
-   and failure paths) starts by itself when step 9 becomes done and SP-4 item 3's enabling conditions hold. If they
+   and failure paths) starts by itself, once per opening of the item in this window, at the first moment when step 9
+   is done and SP-4 item 3's enabling conditions hold: when the tick is ticked, when the item opens with step 9 done,
+   or when the conditions come to hold. After it has started, only its own actions (Try again, Retry, Check again)
+   start it again. If they
    do not hold, T-EN-01's first applicable reason shows on the bar. The run's output is the Watching block: Restore
    step 6's built lines for its state (B-9). Its failure states show their actions (Try again, Retry, Check again) in
    the block, as built.
@@ -211,9 +238,13 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
 5. **The rest of SP-4 item 3 is unchanged**: Restore given these inputs is not Restore input for save-load, Restore's
    steps 2 to 4 show them read-only with T-EN-04, T-EN-05 for 'Checked, not every seat tied', and "Watch this
    Refugium" disabled while the finish holds the inputs.
-6. **Receive waits** `[STOP-7]`. While this computer holds a Create item (saved or open) of a set id whose step 9 is
-   not done, every hand-out on that Refugium (Receive here, the sidebar Receive, Move forward's target) is disabled.
-   Its reason is T-CE-40 with `<step>` = 'First address'. The rule ends when step 9 is done.
+6. **Receive waits** `[STOP-7]`. While the Create item open in this window, or an item of the save file open in this
+   window that holds a Create draft and the watched Refugium's card text (found as `receive_warnings` finds them,
+   crates/refugium-view/src/balance/receive.rs@ae4f190:L108-147), has step 9 not done, every hand-out on that Refugium
+   (Receive here, the sidebar Receive, Move forward's target) is disabled. Its reason is T-CE-40 with `<step>` =
+   'First address'. An item with no step record (C9-20 item 6; every file saved before this build) counts as step 9
+   not done, and its Continue opens the first of steps 6 to 9 that is not done (Engrave, for such an item). The rule
+   ends when step 9 is done.
 
 ## C9-9 The first-open explainer "How Refugium works"
 
@@ -270,7 +301,10 @@ One file, `app-settings`, in the app-data folder (`config_dir`, beside `grid-set
 {"v":1,"definitions":true|false,"explained":["<hex>",...]}. An "explained" entry is SHA-256("refugium-explained\n" ||
 the set id as mr prints it), lowercase hex, so the file names no set id in clear. A file that does not parse is read
 as {"v":1,"definitions":true,"explained":[]} and is replaced at the next write. Nothing of it goes into a save file, a
-plate or a backup (backlog 6 Q9).
+plate or a backup (backlog 6 Q9). Its folder is the one the grid's settings use, so `mr_gui::grid_round::set_settings_dir`
+sets it for tests too; with no folder (`set_settings_dir(None)`) the file is kept in memory and never written.
+`mr_gui::app_settings::mark_explained(set_id)` records a set id as explained: the explainer's opening calls it, and
+tests call it to open a dashboard with no explainer.
 
 ## C9-12 Texts (every new or changed holder-visible text)
 
@@ -298,7 +332,7 @@ plate or a backup (backlog 6 Q9).
 | T-CE-20 | step 8 after a save | Saved to <path>. From this computer, copy it to each signer's microSD card and import it on the signer. | author |
 | T-CE-21 | step 8 seat radio | Registered | author |
 | T-CE-22 | step 8 seat radio | Refused | author |
-| T-CE-23 | step 8 refused | This signer's seed or passphrase is not the one this seat was made with. Make no deposit: load the right seed with its passphrase, check the fingerprint on the Coldcard's main screen, then register again. | author, from mr ST-END-14 |
+| T-CE-23 | step 8 refused | The signer refused it. If it says "missing in descriptor" or "wrong pubkey", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase, check the fingerprint on the Coldcard's main screen, then register again. If it says "wrong chain", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered. | author, from mr ST-END-14 and Coldcard's messages (C9-15 item 7) |
 | T-CE-24 | step 8 seats line | No address is offered until every seat is registered: each signer checks its own key only. | author, from UI §8 step 8 |
 | T-CE-25 | steps 1 to 5 once live | This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it. | author, from UI §8.2 |
 | T-CE-26 | step 9 button | Show the first address | author |
@@ -307,6 +341,15 @@ plate or a backup (backlog 6 Q9).
 | T-CE-29 | ready note title | Your Refugium is ready | B-8 |
 | T-CE-30 | ready note line | Every step is done. The dashboard shows where your bitcoin rests and what needs you next. | B-8 |
 | T-CE-31 | step 9 intro | The first deposit address of this Refugium, shown on a registered signer and checked against this screen. | B-7, changed (F-3) |
+| T-CE-32 | step 9, under the address | On your signer: Address Explorer, then <NAME>. Its first address (index 0) must be this one. | author (r1 I-9) |
+| T-CE-44 | step 9, epoch too close | This wallet's first deadline is now too close to hand out an address: the chain is at height <H>, median time <T>. On the offline computer, open the copy you kept there, type this height and time at Register signers, and register the new wallet on every signer. | author (r1 C-1) |
+| T-CE-45 | step 8 tip field | Height from First address | author (r1 C-1) |
+| T-CE-46 | step 8 tip field | Median time from First address | author (r1 C-1) |
+| T-CE-47 | step 8 offline-copy tick | I opened the copy that never left this offline computer | author (r1 C-1) |
+| T-CE-48 | step 8 tip button | Use this tip | author (r1 C-1) |
+| T-CE-49 | step 8 tip refused | This tip is older than the one this wallet was worked out at. Type the height and time First address shows. | author (r1 C-1) |
+| T-CE-50 | step 8 file button reason | Tick that this is the copy that never left this computer. | author (r1 C-1) |
+| T-CE-51 | step 8 once every seat is registered | Save this work twice: one copy for the online computer, and one on a drive that never leaves this offline computer. If First address sends you back, open the second one here. | author (r1 C-1) |
 | T-CE-40 | locked step and disabled Continue | Finish <step> first. | author |
 | T-CE-41 | "Continue to Engrave" disabled | Mint the Refugium first. | author |
 | T-CE-42 | Build my own step 6, in place of Q-7 | Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail. | author |
@@ -407,22 +450,31 @@ Board text this spec takes as decided (the gate finds each in the board's text, 
   this round's file registration (C9-6), and step 9's check-sheet tick becomes the tick against a signer registered
   from the card's own computer (C9-6 item 3a, C9-7) `[STOP-3, STOP-4]`.
 - **E-C7 (W2-12, Q-16).** "on steps 5 and 6" becomes "on steps 5, 6 and 8" (C9-5 part 1).
+- **E-C8 (save-load spec, design/SPEC_gui_save_load_v0.md kinds table).** Add kind 0x000D, the step record of
+  C9-20 item 6: home tier 2, one of the kinds a save replaces. Why: STOP-7 (a) and the r1 ruling (I-8).
 
 ## C9-15 Decided by the author (technical mapping, each with its reason)
 
 1. Page titles of steps 6 to 9 are the rail titles, because the board draws step 9's that way (B-5).
 2. The spot-check counts characters from the string's start, not by "the plate's printed grouping" (UI §8 step 7):
    this round's plates have no fixed engraved grouping, and the engraving method is `[STOP-1]`.
-3. The registration name `<set id first 8>-e<e>s0` follows UI §4.3's example form (`FamVault-e3s0`). mr has no
-   `registration_name` at 3815bb4e, and the set id is the one name each kit already carries.
+3. The registration name `<set id first 8>-r<k>e<e>s0` follows UI §4.3's example form (`FamVault-e3s0`) with the
+   refuge added: names must be unique per member, and Coldcard refuses a second wallet of the same name
+   (CC:shared/wallet.py@825ab7d:L607-613). mr has no `registration_name` at 3815bb4e, and the set id is the one name
+   each kit already carries.
 4. `app-settings` is a new file rather than new keys in `grid-settings`. The grid file's parser (GR-21 item 6) needs
    "order", "yours" and "dismissed" in each entry, and app-wide values do not belong per Refugium.
 5. The explainer is recorded as shown when it opens, not when it closes, so a quit with it open does not show it again.
 6. The definition card's pointer-rest delay is 500 ms. The board says "after a short pause".
-7. "Refused" at step 8 is the holder's report, since mr-gui has no signer transport. Its text names the Coldcard
-   checks in mr's own ST-END-14 wording (Q-23).
+7. "Refused" at step 8 is the holder's report, since mr-gui has no signer transport. T-CE-23 names the Coldcard's own
+   refusal messages (CC:shared/descriptor.py@825ab7d:L196, CC:shared/desc_utils.py@825ab7d:L297,
+   CC:shared/desc_utils.py@825ab7d:L339, CC:shared/wallet.py@825ab7d:L607-613) and keeps mr's ST-END-14 wording (Q-23)
+   for the seed case.
 
 ## C9-16 Tests that change (each with its new expected value)
+
+Every mr-gui test that opens the dashboard and is not a c69_explainer row calls `set_settings_dir` with a fresh
+folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same" below means that change only.
 
 | File | Test | New expected value |
 |---|---|---|
@@ -437,11 +489,20 @@ Board text this spec takes as decided (the gate finds each in the board's text, 
 | crates/refugium-view/tests/create_round.rs | create_action_bar, step5_bar_save_gate | step 5's primary is "Continue to Engrave", and "Save as text file…" is the secondary with its gate unchanged |
 | crates/refugium-view/tests/create_menu.rs | s4_action_bar_texts, s2_bmo_rail_gates_pages_and_bar | Build my own step 6's primary is "Continue to Engrave" |
 | crates/mr-gui/tests/round_screens.rs | create_action_bar_on_screen, create_step5_bar_save_on_screen | the same two buttons on screen, with "Save as text file…" left of "Continue to Engrave" |
-| crates/mr-gui/tests/scp_create_finish.rs | scp_create_finish_opens_dashboard, scp_create_finish_not_restore_input, scp_create_finish_stays_on_failure, scp_create_finish_refuses_unmatched_seat_check, scp_create_finish_not_tied_stays, scp_create_finish_keys_pinned_at_mint, scp_create_finish_not_tied_offers_no_watch, scp_create_finish_drops_foreign_seat_check | each reaches step 9 through the c69 fixture helper (steps 6 to 8 ticked), and the run starts when step 9 is done, not on a press `[STOP-8]`. Expected outcomes are otherwise unchanged |
+| crates/mr-gui/tests/scp_create_finish.rs | scp_create_finish_opens_dashboard, scp_create_finish_not_restore_input, scp_create_finish_stays_on_failure, scp_create_finish_refuses_unmatched_seat_check, scp_create_finish_not_tied_stays, scp_create_finish_keys_pinned_at_mint, scp_create_finish_not_tied_offers_no_watch, scp_create_finish_drops_foreign_seat_check | each reaches step 9 through the c69 fixture helper (steps 6 to 8 ticked), and the run starts when step 9 is done, not on a press `[STOP-8]`. Each calls `mark_explained` with its set id before the dashboard opens. A test that pins the scripted Core's calls also expects step 9's `getblockchaininfo` and `deriveaddresses` (index 0, no wallet) before the finish's. Expected outcomes are otherwise unchanged |
 | crates/mr-gui/tests/w2_sitting_wiring.rs | scp_create_finish_bmo_step6, scp_create_finish_bmo_keys_survive_export | renamed `scp_create_finish_bmo_step10` and `…_keys_survive_export` reaching step 10 |
 | crates/mr-gui/tests/screens_plan_behaviour.rs | scp_unbuilt_target_page | Settings and "How Refugium works" are no longer T-NV-01 pages; Plates and Signers still are |
 | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_finding_your_way_page | opened from the modal; Close returns to the dashboard with the modal open; T-FW-05 reads T-HD-02 |
 | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_dashboard_header_buttons | "How Refugium works" opens the modal (Route stays Dashboard) |
+| crates/mr-gui/tests/grid_behaviour.rs | dashboard_at | calls `mark_explained` with its set id before the dashboard opens; otherwise unchanged |
+| crates/mr-gui/tests/balance_behaviour.rs | receive_copy_clipboard_rule | the same |
+| crates/mr-gui/tests/send_behaviour.rs | to_balance, send_screen_builds_and_saves, send_replace_writes_only_the_file_asked | the same, each with a fresh settings folder (`set_settings_dir`) |
+| crates/mr-gui/tests/monkey.rs | prepare | the same |
+| crates/mr-gui/tests/round_screens.rs | balance, round_entry_points, round_no_call_on_mock_time | the same |
+| crates/mr-gui/tests/restore_behaviour.rs | rescan_ruling_offer_on_step6, restore_every_step_last_control_reachable, restore_rail_six_steps | the same |
+| crates/mr-gui/tests/screens_plan_behaviour.rs | dashboard_two, dashboard_with, wait_wallet_at, scpp_dashboard_header, scpp_recheck_dims_and_disabled, scpp_walk_refresh, scp_step6_opens_dashboard, scpp_open_saved_work_lands_on_dashboard, scpp_walk_start_to_finish | the same |
+| crates/mr-gui/tests/w2_receive_warns_screen.rs | to_receive | the same |
+| crates/mr-gui/tests/w2_receive_warns_screen.rs | w2_receive_warns_on_screen | the file's finished setup gets a step record with step 9 done, so Receive shows its warnings as before (C9-8 item 6) |
 
 ## C9-17 TRACE rows (new tests; the test function carries the row name)
 
@@ -461,18 +522,25 @@ Board text this spec takes as decided (the gate finds each in the board's text, 
 | c69_spotcheck_many_chars | C9-5 item 4 | two characters changed: T-CE-16 with N = 2; the step 6 tick stays |
 | c69_closing_bmo_block | C9-5 item 2 | Build my own: W2-C-01 and "Read the closing result" on step 8; a W2-C-05 read there shows on step 6 too |
 | c69_closing_done_needs_exchange | C9-5 item 5 | Build my own with all ticks and checks but no account kept (W2-W-05): step 8 not done |
-| c69_register_file | C9-6 item 3 | "Save the registration file…" writes `<NAME>.json` whose "name" is `<set id first 8>-e<e>s0`; T-CE-20 names the path |
+| c69_register_file | C9-6 item 3 | "Save the registration file…" writes `<NAME>.json` whose "name" is `<set id first 8>-r0e<e>s0`, and whose desc_template and keys_info equal `api::member_policy`'s for that card, keys, shape and e; T-CE-20 names the path |
 | c69_register_file_no_node | C9-6 item 3 | step 8 writes the file with no node configured; the file's keys equal the Minted card's |
 | c69_register_rows | C9-6 item 4 | one row per seat of the wallet, in seat order, with "Registered" and "Refused", none chosen |
 | c69_register_refused | C9-6 item 4 | "Refused" on a seat: T-CE-23 under it; step 8 needs attention |
 | c69_register_every_seat_line | C9-6 item 5 | a 2of3 preset with two seats Registered still shows T-CE-24, and the line is gone at three |
 | c69_register_makes_live | C9-6 item 6 | after the first "Registered": steps 1 to 5 fields disabled, T-CE-25 at each page top, Mint disabled with T-CE-25 |
-| c69_first_address_handout | C9-7 item 3 | "Show the first address" runs SP-9's hand-out on wallet (0, e): api::address with epoch e, slot 0, min_lead 180; the address shows; Copy disabled with T-CE-28 |
+| c69_first_address_handout | C9-7 item 3 | "Show the first address" on wallet (0, e): the scripted Core sees getblockchaininfo, then deriveaddresses of (0, e)'s receive descriptor at [0, 0], and no call names a node wallet; api::address is called with epoch e, slot 0, index 0, min_lead 180; the address shows with T-CE-32 naming `<NAME>`; Copy disabled with T-CE-28 |
 | c69_first_address_tick_unlocks_copy | C9-7 item 3 | after T-CE-27 is ticked, Copy is enabled and copies the address |
-| c69_first_address_epoch_refused | C9-7 item 2 | a scripted tip past e's lead: mr's refusal shows, step 9 is not done, the tip is recorded, and step 8 then names the new e |
-| c69_register_refuge_choice_bmo | C9-7 item 2 | Build my own with two refuges, on step 9 (Register signers): one radio per refuge in shape order, refuge 0 chosen at first; choosing refuge 1 sets the wallet line to refuge 1's and clears step 8's rows |
-| c69_receive_waits_for_step9 | C9-8 item 6 | a Create item with step 8 done and step 9 not done: Receive here is disabled with "Finish First address first."; it is enabled once T-CE-27 is ticked |
+| c69_first_address_epoch_refused | C9-7 item 2 | the epoch seam answers e + 1 at the scripted tip: T-CE-44 shows that tip's height and median time, no address and no api::address call, step 9 is not done, and the item's step record is unchanged |
+| c69_register_refuge_choice_bmo | C9-7 item 2 | Build my own with two refuges, on step 9 (Register signers): one radio per refuge in shape order, refuge 0 chosen at first; choosing refuge 1 sets the wallet line to refuge 1's and clears step 8's rows; refuge 1's file is named `…-r1e<e>s0` and equals `api::member_policy` for shape 1; once a seat is Registered the refuge radios are disabled |
+| c69_receive_waits_for_step9 | C9-8 item 6 | a save file holding a finished setup with its Create draft and a step record with step 8 done and step 9 not done, opened (SP-4 item 2), then Restore to Watching: Receive here is disabled with "Finish First address first."; with step 9 done in the record it is enabled |
 | c69_ticks_saved_reopen | C9-20 item 6 | save at step 8 with two seats Registered, reopen: the same step, the same radios, e kept, steps 1 to 5 read-only |
+| c69_receive_waits_legacy | C9-8 item 6 | a finished setup with its Create draft and no step record, opened then Restore to Watching: Receive here is disabled with "Finish First address first."; its Continue opens Engrave |
+| c69_step_record_unparsable | C9-20 item 6 | an item whose 0x000D record does not parse: steps 1 to 5 read-only (live), steps 6 to 9 not done |
+| c69_register_typed_tip | C9-6 item 8 | e computed at the Mint's tip; typing a later tip at which the epoch seam answers e + 1 and pressing T-CE-48: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio is cleared, step 8 is not done, live stays; a tip below the kept one shows T-CE-49 and keeps e |
+| c69_register_offline_copy_tick | C9-6 item 3b | step 8 on an item opened from a save: T-CE-19 is disabled with T-CE-50 until T-CE-47 is ticked; on an item minted in this session no T-CE-47 shows; after every seat is Registered T-CE-51 shows |
+| c69_register_epoch_refused_at_mint_tip | C9-6 item 8 | the epoch seam refuses at the Mint's tip: mr's panel shows and T-CE-19 is disabled with mr's line |
+| c69_engrave_rows_per_string | C9-4 item 2 | a kit whose MK1 plate holds two mk1 strings: two rows, "<kit title>, key <L>, string 1 of 2" and "… string 2 of 2"; a spot-check whole-string entry of the first string with 0 differing shows T-CE-11 |
+| c69_finish_runs_on_reopen | C9-8 item 2 | an item saved with step 9 done, reopened with the node Synced: the run starts with no press; a failed run does not start again by itself |
 | c69_finish_order | C9-8 item 1 | step 9 at Watching: the body, then T-CE-29 with T-CE-30, then the Watching block, then the bar, in screen order top to bottom |
 | c69_finish_runs_when_done | C9-8 item 2 | ticking T-CE-27 with the node Synced starts record_plates and Restore's Check (scripted Core sees the calls); no press needed |
 | c69_ready_only_at_watching | C9-8 items 3 and 4 | at a run failure (Try again shown) there is no ready note and T-EN-01 is disabled; at Watching both show and T-EN-01 is enabled |
@@ -573,7 +641,7 @@ Today Create's entries live in memory until the app closes (Q-9), and Save write
   whose step 9 is not done; (b) no, a warning line on Receive; (c) no change.
 - Recommendation: ticks (a), lock (a), Receive (a).
 
-**Ruled: ticks (a), lock (a), Receive (a) all stand, with F-5.** Ticks are saved because the item moves stick, online, and (on an epoch refusal) stick. Receive waits for step 9 (C9-8 item 6); the save-load section carries e, k and any recorded tip (C9-20 item 6).
+**Ruled: ticks (a), lock (a), Receive (a) all stand, with F-5.** Ticks are saved because the item moves stick, online, and (on an epoch refusal) stick. Receive waits for step 9 (C9-8 item 6); the step record carries e, k and the tip e was computed at (C9-20 item 6).
 
 ### STOP-8 When the finish's watch run starts
 B-3 draws the Watching line above "Open your Refugium", as Restore step 6 does. Today one press runs and opens the
@@ -587,12 +655,11 @@ dashboard at Watching, so Watching is never seen beside the button.
 
 ### STOP-9 Where steps 8 and 9 run at v1
 Steps 6, 7 and 8 run in mr-gui where the card was minted (at v1 the `mr-sitting-stick`). The holder saves, opens the
-saved Create item in mr-gui on the online computer, and runs step 9 there. If step 9 refuses the epoch, the holder
-saves again and goes back to step 8 on the stick. Before v1 everything runs on one host, so this changes nothing in
+saved Create item in mr-gui on the online computer, and runs step 9 there. Step 8 asks for two saves: the copy that goes to the online computer, and a copy on a drive that never leaves the offline computer. If step 9 finds the epoch too close, it records nothing and shows the chain's tip; the holder opens the offline copy on the stick, types that tip at step 8 and registers the new wallet. Before v1 everything runs on one host, so this changes nothing in
 the walks, and the build needs no two-machine test. Why: step 8 needs no node (C9-7 item 2), and only the card's own
 computer can make a trusted file (STOP-3). It needs STOP-7's ticks (a).
 
-**Ruled: replaced (F-6), part of the funds correction F-1.** The text above is the ruling; the options it replaces are dropped.
+**Ruled: replaced (F-6), part of the funds correction F-1.** The text above is the ruling; the options it replaces are dropped. Its return path is the r1 ruling's (C:agent-reports/architect-create-6-9-r1.md, C-1): step 9 records nothing in the item, and step 8 reopens from the offline copy (C9-6 item 3b) with the tip typed (C9-6 item 8).
 
 ### STOP-10 Hover definitions before the glossary pass, and on which screens
 Backlog 6 Q12's record says the mr glossary pass comes "before any underline ships" (Q-10). HoverDefsRuledV2's later
@@ -647,11 +714,34 @@ than "refuge". The calendar export (§11). The hot wallet. The explainer's panel
    mr-codec's `render::bip388_policy`, and records the facts in a report.
 4. Phase D, step 9 and the finish (C9-7, C9-8) `[STOP-4, STOP-8]`. Its new TRACE rows, each shown failing before it
    passes: c69_register_file_no_node, c69_first_address_epoch_refused, c69_register_refuge_choice_bmo,
-   c69_receive_waits_for_step9 and c69_ticks_saved_reopen (the code they need is not built at ae4f190).
+   c69_receive_waits_for_step9, c69_ticks_saved_reopen, c69_receive_waits_legacy, c69_step_record_unparsable,
+   c69_register_typed_tip, c69_register_offline_copy_tick, c69_register_epoch_refused_at_mint_tip,
+   c69_engrave_rows_per_string and c69_finish_runs_on_reopen (the code they need is not built at ae4f190).
 5. Phase E, the explainer, the definitions, Settings and `app-settings` (C9-9 to C9-11) `[STOP-10 to STOP-12]`.
-6. The `[STOP-7]` (a) ruling adds a save-load change (new item fields) as its own spec section before phase B. The
-   saved section also carries e, k and any recorded tip.
-7. No mr change. No CLI text changes, so no toolkit manual change.
+6. **The step record** `[STOP-7]`. A Create-made finished setup item (item kind 3) gains one record, kind 0x000D
+   (0x000B is the saved-PSBT note's, SP E11; 0x000C is held for the Restore roles record, rw FOLLOWUPS
+   `screens-plan-r1-m8-kind-0x000b-collision`), home tier 2, added to `KNOWN_KINDS` so a save replaces it (E-C8).
+   Every save of the item writes it. Its bytes are UTF-8 JSON: {"v":1, "engraved":[[<kit>,"<string>"],…],
+   "closing":["<line>",…], "spot":[{"kit":<kit>,"string":"<string>","ranges":[[<a>,<b>],[<c>,<d>]],
+   "misses":[<m>,<m>],"matched":true|false},…], "k":<k>, "e":<e>|null, "tip":[<height>,<median time>]|null,
+   "seats":["registered"|"refused"|null,…], "first_address":true|false, "live":true|false}. `<kit>` is the kit's
+   0-based place in step 6's list; `<string>` is the row's string (C9-4 item 2), `label` for the label plate;
+   "closing" holds the ticked lines of step 7 Part 2; `<m>` is a range's mismatch count, 0 to 2; "tip" is the tip e
+   was computed at (C9-6 item 8); "seats" is in seat order. An item with no such record has nothing of steps 6 to 9
+   done and is not live. A record that does not parse is read as live with nothing of steps 6 to 9 done.
+7. **One mr change, before phase C** (UI §4.1: a library grows what the GUI needs first,
+   design/SPEC_ui_refugium_wallet.md@ae4f190:L1336-1341). mr-codec gains `api::member_policy`: `mr member --as policy`
+   as a library call. Its request holds `MemberArgs`' fields less `--as` and `--for-spend`; its value is the
+   desc_template and keys_info `Bip388Policy::for_registration` gave (mr:crates/mr-codec/src/render.rs@3815bb4e:L405);
+   it prints what `mr member --as policy` prints and refuses where it refuses, a shape k > 0 through
+   `Seating::bip388_policy_shape` (mr:crates/mr-codec/src/seating.rs@3815bb4e:L1373). `mr member` then calls it with no
+   change to its flags or printed text, so the toolkit manual does not change. Owner: the mr work item
+   `mr-api-member-policy` (its own spec, build and review in mnemonic-refugium); rw's mr pin moves to its merge before
+   phase C starts.
+8. **The first-address job (phase D).** refugium-view gains the job C9-7 item 3 runs (`create::first_address`, with
+   call, run and done types as `balance::receive` has them), built from `restore::check::Inputs::export_request`,
+   `wallet::wallet_descriptor`, `balance::receive::request` and the `AddressApi` seam with its
+   `first_receivable_epoch`. No mr change.
 
 ## C9-21 What the gate checks
 
