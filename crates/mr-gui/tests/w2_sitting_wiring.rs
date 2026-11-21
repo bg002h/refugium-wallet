@@ -1683,6 +1683,41 @@ fn w2_wire_phone_closing_and_watch() {
     drop(d);
 }
 
+/// SP-4 item 3 (T-EN-03): on step 6 of a card with a phone wallet, "Open your Refugium" is
+/// disabled with T-EN-03 until the exchange is complete; pressing it while disabled runs
+/// nothing (no Core call); once complete it is enabled.
+#[test]
+fn w2_finish_waits_for_exchange_wired() {
+    use common::shows_line;
+    let (r, d, _p) = phone_exported(true);
+    read_it(&r);
+    mint_lines(&r, hot_lines());
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(6));
+    let t_en_03 = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(false));
+    assert!(shows_line(&r.app, t_en_03), "T-EN-03 shows");
+    // Pressing the disabled button runs nothing.
+    let before = r.sc.calls().len();
+    finish.invoke_accessible_default_action();
+    settle(&r.app);
+    assert_eq!(r.sc.calls().len(), before, "no Check, no ListWallets call");
+    // Complete the exchange: pass, Watch only, an account.
+    assert!(b.invoke_open_step(5));
+    write_i9(&r, true);
+    press(&r, "Read the closing result");
+    press(&r, "Watch only; my phone spends");
+    press(&r, "BIP 84: tb1qfirstaddress84");
+    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
+    assert!(b.invoke_open_step(6));
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(true));
+    assert!(!shows_line(&r.app, t_en_03), "T-EN-03 gone");
+    drop(d);
+}
+
 #[test]
 fn w2_wire_phone_closing_write_again() {
     use common::{has_label, shows_line};

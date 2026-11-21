@@ -840,6 +840,8 @@ pub const W2_HB_W1: &str = "The sitting ran on a computer with a network (the ha
 pub const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
 /// W2-K-01 (hint).
 pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
+/// T-EN-03 (SPEC_screens_plan SP-4 item 3, architect D1): Create's finish, disabled reason.
+pub const T_EN_03: &str = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
 /// W2-M-01 (hint).
 pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
 /// W2-M-02 (warning).
