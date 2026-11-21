@@ -73,3 +73,35 @@ impl Picker for SystemPicker {
         );
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    /// H-4: `on_thread` returns while the chooser is still open, and the answer arrives
+    /// later from another thread.
+    #[test]
+    fn on_thread_returns_before_the_chooser_answers() {
+        let (release_tx, release_rx) = channel::<()>();
+        let (answer_tx, answer_rx) = channel();
+        let caller = std::thread::current().id();
+        on_thread(
+            move || {
+                release_rx.recv_timeout(Duration::from_secs(10)).ok()?;
+                Some(PathBuf::from("/chosen"))
+            },
+            Box::new(move |a| {
+                let _ = answer_tx.send((a, std::thread::current().id()));
+            }),
+        );
+        // Still open: nothing answered yet.
+        assert!(answer_rx.try_recv().is_err());
+        release_tx.send(()).unwrap();
+        let (a, on) = answer_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(a, Some(PathBuf::from("/chosen")));
+        assert_ne!(on, caller, "the answer came on the caller's thread");
+    }
+}
