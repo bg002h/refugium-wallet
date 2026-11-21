@@ -9,6 +9,14 @@ export component StartScreen inherits Rectangle {
     callback create-setup();
     callback open-from-plates();
     callback open-saved-work();
+    // One Refugium per file: the window holds work, so "Return to your work" is the first button.
+    in property <bool> work-held: false;
+    callback return-to-work();
+    // The file line (T48), under the START kicker; empty: none.
+    in property <string> file-line;
+    // Up from "Create a Refugium" moves the focus to "Return to your work".
+    property <int> return-tick: 0;
+    property <bool> return-focused: false;
     // T8, under the button, while the start screen shows it (SL-5).
     in property <string> open-refusal;
     callback connect-node();
@@ -37,6 +45,7 @@ export component StartScreen inherits Rectangle {
         key-pressed(e) => {
             if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
             if (e.text == Key.DownArrow) {
+                if (root.return-focused) { create-button.focus(); return accept; }
                 if (create-button.focused) { plates-button.focus(); return accept; }
                 if (plates-button.focused) { saved-button.focus(); return accept; }
                 if (saved-button.focused) { node-button.focus(); return accept; }
@@ -47,7 +56,11 @@ export component StartScreen inherits Rectangle {
                 if (node-button.focused) { saved-button.focus(); return accept; }
                 if (saved-button.focused) { plates-button.focus(); return accept; }
                 if (plates-button.focused) { create-button.focus(); return accept; }
-                if (create-button.focused) { return accept; }
+                if (create-button.focused) {
+                    if (root.work-held) { root.return-tick += 1; }
+                    return accept;
+                }
+                if (root.return-focused) { return accept; }
                 return reject;
             }
             reject
@@ -72,10 +85,27 @@ export component StartScreen inherits Rectangle {
                             spacing: 28px;
                             Brand { }
                             Kicker { text: "START"; }
+                            if root.file-line != "": start-file-line := Text {
+                                text: root.file-line;
+                                font-family: Theme.body;
+                                font-size: Theme.body-min;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
                         }
                         VerticalLayout {
                             spacing: 10px;
                             alignment: start;
+                            if root.work-held: HorizontalLayout {
+                                alignment: start;
+                                return-button := IceButton {
+                                    label: "Return to your work";
+                                    property <int> tick: root.return-tick;
+                                    changed tick => { self.focus(); }
+                                    changed focused => { root.return-focused = self.focused; }
+                                    clicked => { root.return-to-work(); }
+                                }
+                            }
                             EntranceStep {
                                 step: 1;
                                 play: root.fresh;

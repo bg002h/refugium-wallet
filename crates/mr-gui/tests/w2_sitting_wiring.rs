@@ -18,7 +18,7 @@ use mr_codec::api::{
 };
 use mr_gui::clipboard::Clipboard;
 use mr_gui::clock::InstantClock;
-use mr_gui::picker::Picker;
+use mr_gui::picker::{PickReply, Picker};
 use mr_gui::shell::{self, Installed};
 use mr_gui::sitting_spawn::EnvSnapshot;
 use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge};
@@ -79,17 +79,17 @@ struct StubPicker {
 }
 
 impl Picker for StubPicker {
-    fn pick_folder(&self, start: Option<&Path>) -> Option<PathBuf> {
+    fn pick_folder(&self, start: Option<&Path>, reply: PickReply) {
         self.folder_starts
             .borrow_mut()
             .push(start.map(Path::to_path_buf));
         let mut f = self.folders.borrow_mut();
-        if f.is_empty() { None } else { f.remove(0) }
+        reply(if f.is_empty() { None } else { f.remove(0) });
     }
-    fn pick_file(&self) -> Option<PathBuf> {
+    fn pick_file(&self, reply: PickReply) {
         *self.file_calls.borrow_mut() += 1;
         let mut f = self.files.borrow_mut();
-        if f.is_empty() { None } else { f.remove(0) }
+        reply(if f.is_empty() { None } else { f.remove(0) });
     }
 }
 
@@ -798,7 +798,7 @@ fn w2_wire_section_renders() {
     use common::has_label;
     let r = rig_with_example(Platform::Linux);
     // The route and the step, as a holder opens them.
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Choose the sitting folder…"));
@@ -855,7 +855,7 @@ fn w2_wire_plate_fields() {
     assert_eq!(row.holder_result, "");
     assert!(!row.done);
     // The two fields, each with its Check button, are on the screen at step 4.
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Verify code"));
     assert!(has_label(&r.app, "Holder's check"));
@@ -867,7 +867,7 @@ fn w2_wire_plate_nothing_while_typing() {
     use common::by_label;
     let (r, _d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     by_label(&r.app, "Verify code").set_accessible_value("9A6A");
     by_label(&r.app, "Holder's check").set_accessible_value("Creator checked");
@@ -928,7 +928,7 @@ fn w2_wire_plate_enter_is_check() {
     use common::by_label;
     let (r, d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     let field = by_label(&r.app, "Verify code");
     // Focus the field with a click, type a wrong code, press Enter.
@@ -975,7 +975,7 @@ fn w2_wire_plate_check_button() {
     use i_slint_backend_testing::ElementHandle;
     let (r, d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     let checks = || -> Vec<ElementHandle> {
         ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
@@ -1042,10 +1042,15 @@ fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 /// The example exported, its hand-back (all `verified yes`) read, and a card Minted by the
 /// real api through the model; the window's api is `spy`.
 fn minted(spy: Arc<Spy>) -> (Rig, TempDir) {
+    minted_with(spy, HANDBACK_FIXTURE)
+}
+
+/// [`minted`], reading `handback` (its text) instead of the fixture.
+fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
     use refugium_node::core::Method;
     let (r, d) = exported();
     r.create.set_api(spy.clone());
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), HANDBACK_FIXTURE).unwrap();
+    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), handback).unwrap();
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     settle(&r.app);
@@ -1109,7 +1114,7 @@ fn w2_wire_label_offer() {
     assert!(!b.get_label_confirming());
     assert_eq!(spy.labels.lock().unwrap().len(), 1, "Cancel runs nothing");
     // The offer is on the screen at step 5 and at step 6, with its action.
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(5), "step 5 opens");
     assert!(has_label(&r.app, "Add root 1's label plate"));
     assert!(b.invoke_open_step(6), "step 6 opens");
@@ -1138,6 +1143,90 @@ fn w2_wire_label_changed_card() {
     assert_eq!(b.get_label_added_text(), "");
     assert_eq!(b.get_label_offer_body(), W2_L_01, "the offer stays");
     assert!(!b.get_label_confirming());
+}
+
+// ---- FIX-D1 (architect D1 ruling, text (4)): Receive warns for an unsaved Minted card ----
+
+/// The fixture's hand-back with key D (its last `verified yes`) `verified no`.
+fn handback_d_unchecked() -> String {
+    let at = HANDBACK_FIXTURE.rfind("verified yes").unwrap();
+    let mut s = HANDBACK_FIXTURE.to_owned();
+    s.replace_range(at..at + "verified yes".len(), "verified no");
+    s
+}
+
+fn card_of(r: &Rig) -> Vec<String> {
+    r.app
+        .global::<CreateBridge>()
+        .get_card()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// W2-V-07 on Receive for the card Create shows Minted in this window, with no file open
+/// (W2-10 "Receive", architect D1 text (4)).
+#[test]
+fn w2_receive_warns_unsaved() {
+    let (r, _d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let card = card_of(&r);
+    assert!(!card.is_empty(), "a Minted card");
+    assert_eq!(
+        r.create.receive_warnings(&card),
+        ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
+    );
+    assert!(
+        r.create
+            .receive_warnings(&["mk1 another set".to_owned()])
+            .is_empty(),
+        "a card of another set"
+    );
+    // Every plate checked: nothing.
+    let (r, _d) = minted(Arc::new(Spy::default()));
+    assert!(r.create.receive_warnings(&card_of(&r)).is_empty());
+}
+
+/// W2-10 "Receive", text (4'): an edit that clears the card from the screen does not end
+/// the warning of the card Minted in this window.
+#[test]
+fn w2_receive_warns_cleared() {
+    let (r, _d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let card = card_of(&r);
+    assert!(!card.is_empty(), "a Minted card");
+    r.create.with_model(&r.app, |m| {
+        let a = m.people()[0];
+        let name = m.person_name(a);
+        m.set_person_name(a, &format!("{name}x"));
+        m.set_person_name(a, &name);
+        assert!(m.minted().is_none(), "the edit cleared the card");
+    });
+    assert_eq!(
+        r.create.receive_warnings(&card),
+        ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
+    );
+}
+
+/// W2-10 "Receive", text (4'): re-reading the same plan's hand-back (re-written, the same
+/// keys and `verified` lines) does not end the warning of the card Minted in this window
+/// (rw#145 fold re-review I-1).
+#[test]
+fn w2_receive_warns_reread() {
+    let (r, d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let card = card_of(&r);
+    let rewritten = handback_d_unchecked().replace("(00000000)", "(11111111)");
+    assert_ne!(
+        rewritten,
+        handback_d_unchecked(),
+        "only the made-by build id changes"
+    );
+    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), &rewritten).unwrap();
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_read_handback();
+    settle(&r.app);
+    assert_eq!(
+        r.create.receive_warnings(&card),
+        ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
+    );
 }
 
 // ---- The phone wallet's controls, the closing check and spend or watch (phase B) ----------
@@ -1305,7 +1394,7 @@ fn write_i9(r: &Rig, pass: bool) {
 fn w2_wire_phone_question() {
     use common::{has_label, shows_line};
     let r = rig_with_example(Platform::Linux);
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
     let sec = |r: &Rig| r.create.with_model(&r.app, |m| m.phone_section().unwrap());
     // The answer: No is chosen; Yes is on the screen and opens the rest.
@@ -1344,7 +1433,7 @@ fn w2_wire_phone_notice() {
     use common::{has_label, shows_line};
     let (r, _d, _p) = phone_exported(false);
     read_it(&r);
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
     let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
     assert!(shows_line(&r.app, &n.text));
@@ -1363,7 +1452,7 @@ fn w2_wire_phone_closing_and_watch() {
     read_it(&r);
     mint_lines(&r, hot_lines());
     let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(5));
     // W2-C-01 and W2-C-02 with "Read the closing result"; no spend or watch yet.
     let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
@@ -1429,7 +1518,7 @@ fn w2_wire_phone_closing_write_again() {
     // The folder cannot be written: Mint's card stands, W2-C-07 shows with its action.
     std::fs::set_permissions(&d.0, std::fs::Permissions::from_mode(0o555)).unwrap();
     mint_lines(&r, hot_lines());
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(r.app.global::<CreateBridge>().invoke_open_step(5));
     let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
     assert!(v.lines[1].starts_with(W2_C_07_HEAD), "{:?}", v.lines);
@@ -1440,4 +1529,266 @@ fn w2_wire_phone_closing_write_again() {
     press(&r, "Write the closing file again");
     assert!(has_label(&r.app, "Read the closing result"));
     assert!(!has_label(&r.app, "Write the closing file again"));
+}
+
+// ---- H-4 (host walk 2026-11-20): a chooser never blocks the UI event loop -----------------
+
+/// A picker whose chooser stays open until the test answers it. Each call counts.
+struct HeldPicker {
+    rx: std::sync::Mutex<Option<std::sync::mpsc::Receiver<Option<PathBuf>>>>,
+    calls: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+/// What a held-chooser run saw.
+struct Held {
+    ticks_at_release: usize,
+    enabled_while_open: Option<bool>,
+    calls: usize,
+}
+
+/// Press `button` from inside the event loop with a chooser that stays open about 400 ms,
+/// while a 20 ms timer counts the event-loop turns; the chooser's answer is `answer`. The
+/// button is pressed again on the third turn.
+fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // The route and the step, as a holder opens them.
+    if common::has_label(&r.app, "Return to your work") {
+        common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    }
+    assert!(
+        r.app.global::<CreateBridge>().invoke_open_step(4),
+        "step 4 opens"
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    r.create
+        .set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
+    let ticks = Arc::new(AtomicUsize::new(0));
+    let at_release = Arc::new(AtomicUsize::new(usize::MAX));
+    {
+        let (ticks, at_release) = (ticks.clone(), at_release.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            at_release.store(ticks.load(Ordering::SeqCst), Ordering::SeqCst);
+            let _ = tx.send(answer);
+        });
+    }
+    let enabled = Rc::new(RefCell::new(None));
+    let weak = r.app.as_weak();
+    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let started = Instant::now();
+    let timer = Timer::default();
+    timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        let Some(app) = weak.upgrade() else { return };
+        let n = t2.fetch_add(1, Ordering::SeqCst);
+        let b = app.global::<CreateBridge>();
+        let press = |b: &CreateBridge| match button {
+            "folder" => b.invoke_choose_sitting_folder(),
+            "export" => b.invoke_export_plan(),
+            _ => b.invoke_read_handback_other(),
+        };
+        if n == 0 {
+            press(&b);
+        } else if n == 3 {
+            let label = match button {
+                "folder" => "Choose the sitting folder…",
+                "export" => "Export the plan and start the sitting",
+                _ => "Read a hand-back from another file…",
+            };
+            *en2.borrow_mut() = common::by_label(&app, label).accessible_enabled();
+            press(&b);
+        }
+        if started.elapsed() > Duration::from_millis(1200) {
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    timer.stop();
+    settle(&r.app);
+    let seen = *enabled.borrow();
+    Held {
+        ticks_at_release: at_release.load(Ordering::SeqCst),
+        enabled_while_open: seen,
+        calls: calls.load(Ordering::SeqCst),
+    }
+}
+
+#[test]
+fn h4_folder_button_keeps_event_loop_running() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    let h = run_held(&r, "folder", Some(d.0.clone()));
+    assert!(
+        h.ticks_at_release >= 3,
+        "the event loop stopped while the chooser was open: {} turns",
+        h.ticks_at_release
+    );
+    assert_eq!(h.enabled_while_open, Some(false), "the button waits");
+    assert_eq!(h.calls, 1, "a second chooser opened");
+    r.create.with_model(&r.app, |m| {
+        assert_eq!(m.sitting_folder(), Some(d.0.as_path()));
+    });
+}
+
+#[test]
+fn h4_export_keeps_event_loop_running() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    let h = run_held(&r, "export", Some(d.0.clone()));
+    assert!(
+        h.ticks_at_release >= 3,
+        "the event loop stopped while the chooser was open: {} turns",
+        h.ticks_at_release
+    );
+    assert_eq!(h.enabled_while_open, Some(false), "the button waits");
+    assert_eq!(h.calls, 1, "a second chooser opened");
+    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    assert!(r.app.global::<CreateBridge>().get_sitting_exported());
+}
+
+#[test]
+fn h4_handback_file_keeps_event_loop_running() {
+    let (r, _d) = exported();
+    let other = TempDir::new();
+    let f = other.0.join("brought-from-elsewhere.txt");
+    std::fs::write(&f, HANDBACK_FIXTURE).unwrap();
+    let h = run_held(&r, "file", Some(f));
+    assert!(
+        h.ticks_at_release >= 3,
+        "the event loop stopped while the chooser was open: {} turns",
+        h.ticks_at_release
+    );
+    assert_eq!(h.enabled_while_open, Some(false), "the button waits");
+    assert_eq!(h.calls, 1, "a second chooser opened");
+    let b = r.app.global::<CreateBridge>();
+    assert_eq!(
+        texts(b.get_handback_notice()),
+        [(W2_HB_05.to_owned(), false)]
+    );
+}
+
+#[test]
+fn h4_cancelled_chooser_changes_nothing() {
+    let r = rig_with_example(Platform::Other);
+    let h = run_held(&r, "export", None);
+    assert!(h.ticks_at_release >= 3, "{}", h.ticks_at_release);
+    assert!(!r.app.global::<CreateBridge>().get_sitting_exported());
+    // The chooser is closed again: the button works.
+    let d = TempDir::new();
+    let h = run_held(&r, "folder", Some(d.0.clone()));
+    assert_eq!(h.calls, 1);
+    r.create.with_model(&r.app, |m| {
+        assert_eq!(m.sitting_folder(), Some(d.0.as_path()));
+    });
+}
+
+impl HeldPicker {
+    fn new(
+        rx: std::sync::mpsc::Receiver<Option<PathBuf>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> HeldPicker {
+        HeldPicker {
+            rx: std::sync::Mutex::new(Some(rx)),
+            calls,
+        }
+    }
+
+    /// Open the chooser: it answers `reply` from its own thread once the test releases it
+    /// (at most 30 s).
+    fn open(&self, reply: PickReply) {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let Some(rx) = self.rx.lock().unwrap().take() else {
+            reply(None);
+            return;
+        };
+        std::thread::spawn(move || {
+            reply(rx.recv_timeout(Duration::from_secs(30)).ok().flatten());
+        });
+    }
+}
+
+impl Picker for HeldPicker {
+    fn pick_folder(&self, _start: Option<&Path>, reply: PickReply) {
+        self.open(reply);
+    }
+    fn pick_file(&self, reply: PickReply) {
+        self.open(reply);
+    }
+}
+fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // The route and the step, as a holder opens them.
+    if common::has_label(&r.app, "Return to your work") {
+        common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    }
+    assert!(
+        r.app.global::<CreateBridge>().invoke_open_step(4),
+        "step 4 opens"
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    r.create
+        .set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
+    let ticks = Arc::new(AtomicUsize::new(0));
+    let at_release = Arc::new(AtomicUsize::new(usize::MAX));
+    {
+        let (ticks, at_release) = (ticks.clone(), at_release.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            at_release.store(ticks.load(Ordering::SeqCst), Ordering::SeqCst);
+            let _ = tx.send(answer);
+        });
+    }
+    let enabled = Rc::new(RefCell::new(None));
+    let weak = r.app.as_weak();
+    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let started = Instant::now();
+    let timer = Timer::default();
+    timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        let Some(app) = weak.upgrade() else { return };
+        let n = t2.fetch_add(1, Ordering::SeqCst);
+        let b = app.global::<CreateBridge>();
+        let press = |b: &CreateBridge| match button {
+            "folder" => b.invoke_choose_sitting_folder(),
+            "export" => b.invoke_export_plan(),
+            _ => b.invoke_read_handback_other(),
+        };
+        if n == 0 {
+            press(&b);
+        } else if n == 1 {
+            let _ = b.invoke_open_step(1);
+        } else if n == 3 {
+            let label = match button {
+                "folder" => "Choose the sitting folder…",
+                "export" => "Export the plan and start the sitting",
+                _ => "Read a hand-back from another file…",
+            };
+            let _ = (label, &en2);
+            press(&b);
+        }
+        if started.elapsed() > Duration::from_millis(1200) {
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    timer.stop();
+    settle(&r.app);
+    let seen = *enabled.borrow();
+    Held {
+        ticks_at_release: at_release.load(Ordering::SeqCst),
+        enabled_while_open: seen,
+        calls: calls.load(Ordering::SeqCst),
+    }
+}
+
+#[test]
+fn h4_export_answer_after_leaving_step_does_nothing() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    let _ = run_held_leaving(&r, "export", Some(d.0.clone()));
+    assert!(
+        plan_files(&d.0).is_empty(),
+        "an export ran after its screen was left: {:?}",
+        plan_files(&d.0)
+    );
 }
