@@ -3605,3 +3605,101 @@ fn h4_chooser_answer_after_open_saved_work_does_nothing() {
     assert_eq!(chosen, None, "an answer acted on the replaced session");
     std::mem::forget(installed);
 }
+
+#[test]
+fn rr_chooser_answer_after_close_and_open_does_nothing() {
+    let dir = root("rr_cao");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_services(services(&dir, &knobs, true));
+    let held = Rc::new(HoldPicker::default());
+    installed.create.set_picker(held.clone());
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    fill_steps_1_and_2(&app);
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQ_CLOSE);
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(chosen, None, "an answer acted on the fresh model after close-and-open");
+    std::mem::forget(installed);
+}
+
+/// A window on Create's step 2, filled and saved to `<dir>/home/work.dat`, with a chooser
+/// that stays open (rw#160 re-review I1).
+fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>, PathBuf) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_services(services(&dir, &knobs, true));
+    let held = Rc::new(HoldPicker::default());
+    installed.create.set_picker(held.clone());
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    fill_steps_1_and_2(&app);
+    first_save(&app, &dir.join("home").join("work.dat"));
+    (app, installed, held, dir)
+}
+
+#[test]
+fn rr_chooser_answer_after_close_with_save_does_nothing() {
+    let (app, installed, held, dir) = held_saved_window("rr_cws");
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start, "the Close did not end the item");
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(chosen, None, "an answer acted on the fresh model after Close with save");
+    std::mem::forget(installed);
+}
+
+#[test]
+fn rr_chooser_answer_after_header_close_does_nothing() {
+    let (app, installed, held, dir) = held_saved_window("rr_hc");
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start, "the Close did not end the item");
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(chosen, None, "an answer acted on the fresh model after header Close");
+    std::mem::forget(installed);
+}
