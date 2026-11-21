@@ -1103,7 +1103,7 @@ fn step2_seat_names_and_spends() {
                     assert_eq!(seat_name(p, 5), Some("Heir 1"), "{p}");
                     assert_eq!(
                         seat_spends(p, 5, live).as_deref(),
-                        Some("Alone, 409 days after each deposit"),
+                        Some("Alone, 65,535 blocks (409 to 501 days) after each deposit"),
                         "{p}"
                     );
                     assert_eq!(seat_name(p, 6), Some("Heir 2"), "{p}");
@@ -2923,7 +2923,10 @@ fn step1_preset_cards() {
         c.lines,
         [
             line("Any 3 of 5 keys: any time", false),
-            line("Heir 1 alone: 409 days after each deposit", true),
+            line(
+                "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit",
+                true
+            ),
             line("Heir 2 alone: from block 1,260,000", true)
         ]
     );
@@ -2931,7 +2934,7 @@ fn step1_preset_cards() {
         c.heir_note.as_deref(),
         Some(
             "Heir 1's wait starts again with each deposit: the key holders must refresh each \
-             deposit within 409 days (send it to a new address of this Refugium), or heir 1 can spend it."
+             deposit within 65,535 blocks (409 to 501 days) (send it to a new address of this Refugium), or heir 1 can spend it."
         )
     );
     // S4-1: the Build my own card.
@@ -2999,15 +3002,15 @@ fn step1_preset_cards() {
     assert_eq!(
         preset_card("3of5-2heirs", no).unwrap().spoken,
         "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any \
-         time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block \
+         time\nHeir 1 alone: 65,535 blocks (409 to 501 days) after each deposit\nHeir 2 alone: from block \
          1,260,000\nHeir 1's wait starts again with each deposit: the key holders must \
-         refresh each deposit within 409 days (send it to a new address of this Refugium), or \
+         refresh each deposit within 65,535 blocks (409 to 501 days) (send it to a new address of this Refugium), or \
          heir 1 can spend it."
     );
 }
 
 /// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's sentence, `<W>` filled.
-const HEIR1_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as \
+const HEIR1_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"65,535 blocks (409 to 501 days)\" as \
 Refugium Wallet writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block \
 it is 409.6 days.";
 
@@ -3836,7 +3839,7 @@ fn minted_who_can_spend_rule() {
         [
             "Any 3 of 5 keys: any time (Key 1 of 5, Key 2 of 5, Key 3 of 5, Key 4 of 5, Key 5 of \
              5)",
-            "Heir 1 alone: 409 days after each deposit (Heir 1)",
+            "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit (Heir 1)",
             "Heir 2 alone: from block 1,260,000 (Heir 2)"
         ]
     );

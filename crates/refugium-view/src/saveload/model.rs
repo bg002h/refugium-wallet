@@ -884,6 +884,11 @@ impl SaveSession {
         self.item.is_some() && matches!(self.shape, Shape::Restore | Shape::SetupRestore)
     }
 
+    /// Whether the open item is a finished setup shown on Restore (SP-4 item 2).
+    pub fn item_is_setup_on_restore(&self) -> bool {
+        self.item.is_some() && self.shape == Shape::SetupRestore
+    }
+
     /// Whether `draft` is not yet written.
     pub fn is_due(&self, draft: &[u8]) -> bool {
         self.is_open() && self.last_written.as_deref() != Some(draft)

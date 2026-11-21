@@ -23,10 +23,10 @@ use refugium_node::node::{Clock, Node};
 use refugium_node::reply::Reply;
 
 pub use amount::{UNIT, sats, sbtc};
-pub use read::{MemberRow, ReadCall, ReadDone, run_read};
+pub use read::{MemberRow, ReadCall, ReadDone, epoch_calls, first_epoch, run_read};
 pub use receive::{
-    AddressApi, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
-    receive_descriptor, receive_warnings, run_receive,
+    AddressApi, FirstEpoch, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
+    ReceiveStart, receive_descriptor, receive_warnings, run_receive,
 };
 pub use texts::*;
 
@@ -93,9 +93,25 @@ pub struct TitleRow {
     pub confirmed: u64,
     /// Its members' outputs with 0 confirmations, in satoshis.
     pub unconfirmed: u64,
+    /// The wallet (k, e) of this row: its refuge's shape number and its epoch;
+    /// `None` for a row whose label names no refuge and epoch.
+    pub key: Option<(usize, u64)>,
+    /// The refuge's name as written (`<R>`, SP-2), empty when `key` is `None`.
+    pub refuge: String,
 }
 
 impl TitleRow {
+    /// The stub grid's cell label `<W>` (SP-2): "<R>, <E>", `None` without a
+    /// wallet. A dev-only stand-in the grid plan deletes (ruling R1).
+    pub fn cell_label(&self) -> Option<String> {
+        let (_, e) = self.key?;
+        Some(format!(
+            "{}, {}",
+            self.refuge,
+            crate::dashboard::format::epoch_title(e)
+        ))
+    }
+
     /// [`Self::confirmed`] with 8 decimals and "sBTC".
     pub fn confirmed_text(&self) -> String {
         sbtc(self.confirmed)
@@ -116,6 +132,7 @@ fn title_rows(
 ) -> (Vec<TitleRow>, Vec<TitleRow>) {
     struct Group<'a> {
         key: Option<(usize, u64)>,
+        refuge: String,
         title: String,
         spoken: String,
         members: Vec<&'a MemberRow>,
@@ -130,8 +147,12 @@ fn title_rows(
             Some(g) => g.members.push(m),
             None => {
                 let (title, spoken) = titled.unwrap_or_default();
+                let refuge = key
+                    .and_then(|(k, _)| refuges.get(k).cloned())
+                    .unwrap_or_default();
                 groups.push(Group {
                     key,
+                    refuge,
                     title,
                     spoken,
                     members: vec![m],
@@ -165,6 +186,8 @@ fn title_rows(
                 plain,
                 confirmed: g.members.iter().map(|m| m.confirmed).sum(),
                 unconfirmed: g.members.iter().map(|m| m.unconfirmed).sum(),
+                key: g.key,
+                refuge: g.refuge,
             }
         })
         .partition(|r| r.confirmed > 0 || r.unconfirmed > 0)
@@ -198,8 +221,12 @@ pub struct BalanceView {
     pub elapsed: Vec<String>,
     /// The amounts, when it shows them.
     pub sums: Option<Sums>,
-    /// Refresh.
+    /// Recheck balance.
     pub refresh: Gate,
+    /// The dashboard's total line (T-DB-02, or T-DB-03 with no read with amounts).
+    pub total_line: String,
+    /// The dashboard panel's button (T-EN-02) when no kept results exist.
+    pub enter_button: Option<String>,
 }
 
 /// Receive's state.
@@ -247,6 +274,8 @@ pub struct ReceiveView {
     pub until: Option<&'static str>,
     /// Refresh.
     pub refresh: Gate,
+    /// The wallet (k, e) the read handed out for; `None` while no read shows.
+    pub wallet: Option<(usize, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -273,6 +302,10 @@ enum Recv {
 struct RecvAt {
     stamp: WatchStamp,
     recv: Recv,
+    /// The wallet (k, e) the read handed out for.
+    wallet: (usize, u64),
+    /// `<W>`: "<R>, <E>".
+    name: String,
 }
 
 /// Balance and Receive, this session (nothing is stored).
@@ -283,6 +316,19 @@ pub struct BalanceModel {
     /// the count it started at).
     reads: u64,
     recv: Option<RecvAt>,
+    /// The wallet a Recheck balance press runs its Receive read for after the Balance read
+    /// (SP-7); set while the two jobs are one press.
+    chain: Option<(usize, u64)>,
+}
+
+/// `<W>` (SP-2): "<R>, <E>"; `<E>` alone when the refuge has no name.
+pub(crate) fn wallet_name(refuge: &str, e: u64) -> String {
+    let e = crate::dashboard::format::epoch_title(e);
+    if refuge.is_empty() {
+        e
+    } else {
+        format!("{refuge}, {e}")
+    }
 }
 
 fn sums_of(c: &read::Counted, at: ClockTime) -> Sums {
@@ -351,6 +397,8 @@ impl BalanceModel {
             elapsed: Vec::new(),
             sums: None,
             refresh: Gate::on(),
+            total_line: String::new(),
+            enter_button: None,
         };
         let (item, lines) = match restore.amounts(node) {
             Amounts::NodeText(t) => (1, vec![t]),
@@ -377,16 +425,20 @@ impl BalanceModel {
             }
             Amounts::Watching => match self.read_now(restore.watch_stamp(node)) {
                 Some(Read::Counted(s, _)) => {
+                    v.total_line = total_line(s.confirmed, s.unconfirmed);
                     v.sums = Some(s.clone());
                     return v;
                 }
                 Some(Read::Scanning(p)) => (6, vec![read_scanning_text(*p)]),
                 Some(Read::Failed(t)) => (7, vec![t.clone()]),
-                None => (8, vec![PRESS_REFRESH_TEXT.to_owned()]),
+                None => (8, vec![PRESS_RECHECK_TEXT.to_owned()]),
             },
         };
         v.item = Some(item);
         v.lines = lines;
+        v.total_line = TOTAL_NOT_READ_TEXT.to_owned();
+        // No kept results (item 2): the panel adds T-EN-02 (SP-6).
+        v.enter_button = (item == 2).then(|| ENTER_RESTORE_LABEL.to_owned());
         v
     }
 
@@ -396,6 +448,11 @@ impl BalanceModel {
     /// disabled with the text Balance shows (MD24-5).
     pub fn refresh_gate(&self, restore: &RestoreModel, node: &Node) -> Gate {
         if let Some(line) = node.job_line() {
+            // The Receive read a Recheck balance press chains to its Balance read is that
+            // press's second job: the button stays dimmed with no other text (SP-7).
+            if self.chain.is_some() && node.running() == Some(JobKind::ReceiveRead) {
+                return Gate::off(JobKind::BalanceRead.line());
+            }
             return Gate::off(line);
         }
         if restore.watch_stamp(node).is_some() {
@@ -418,6 +475,10 @@ impl BalanceModel {
         let (Some(stamp), Some(kept)) = (restore.watch_stamp(node), restore.kept(node)) else {
             return Err(gate);
         };
+        let card = restore
+            .kept_inputs(node)
+            .map(|(i, _)| i.card.clone())
+            .unwrap_or_default();
         let ticket = node
             .begin_job(JobKind::BalanceRead)
             .map_err(|_| self.refresh_gate(restore, node))?;
@@ -427,6 +488,7 @@ impl BalanceModel {
             descriptors: kept.descriptors,
             refuges: kept.refuges,
             roles_known: kept.roles_known,
+            card,
             stamp,
         })
     }
@@ -473,9 +535,10 @@ impl BalanceModel {
         core: &mut dyn Core,
         clock: &dyn Clock,
         at: ClockTime,
+        api: &dyn AddressApi,
     ) -> Result<(), Gate> {
         let call = self.begin_read(restore, node)?;
-        let done = run_read(call, core, clock);
+        let done = run_read(call, core, clock, api);
         self.finish_read(node, done, at);
         Ok(())
     }
@@ -497,6 +560,221 @@ impl BalanceModel {
         }
     }
 
+    /// d(k), o(k) and the tip of the latest Recheck balance read, while it shows amounts (SP-7):
+    /// every screen uses them until the next read; a Receive read and a Build do not replace them.
+    pub fn epoch_values(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<&crate::epoch::EpochValues> {
+        self.latest_counted(restore, node).map(|c| &c.epochs)
+    }
+
+    /// Replace refuge k's held d and o, and the tip, by the values a Continue read (SP-11): every
+    /// screen uses them until the next Recheck balance. Does nothing without a read with amounts.
+    pub(crate) fn replace_epochs(
+        &mut self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        d: FirstEpoch,
+        o: FirstEpoch,
+        tip: refugium_node::node::Tip,
+    ) {
+        if restore.amounts(node) != Amounts::Watching {
+            return;
+        }
+        let stamp = restore.watch_stamp(node);
+        let Some(r) = self.read.as_mut().filter(|r| Some(r.stamp) == stamp) else {
+            return;
+        };
+        if let Read::Counted(_, c) = &mut r.read {
+            c.epochs.blocks = tip.blocks;
+            c.epochs.mediantime = tip.mediantime;
+            if let Some(x) = c.epochs.d.get_mut(k) {
+                *x = d;
+            }
+            if let Some(x) = c.epochs.o.get_mut(k) {
+                *x = o;
+            }
+        }
+    }
+
+    /// What wallet (k, e) of refuge `refuge` shows (SP-8 items 1, 2, 4, 5), from the latest read
+    /// with amounts; `None` without one or without that wallet's receive descriptor.
+    pub fn wallet_screen(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        e: u64,
+        refuge: &str,
+    ) -> Option<crate::wallet::WalletScreen> {
+        let c = self.latest_counted(restore, node)?;
+        let kept = restore.kept(node)?;
+        let desc = crate::wallet::wallet_descriptor(&kept.descriptors, k, e)?;
+        let (labels, _) = read::members(&kept.descriptors);
+        let member = labels.iter().position(|l| *l == desc.label)?;
+        let coins = c.coins.get(member)?;
+        let v = &c.epochs;
+        let d = v.d.get(k)?;
+        // Move forward has a target: the export lists a member of refuge k at an epoch other
+        // than 0, and d(k) is an epoch.
+        let move_target = matches!(d, FirstEpoch::Epoch(_))
+            && kept.descriptors.iter().any(|w| {
+                !w.change
+                    && title::shape_of(&w.label) == Some(k)
+                    && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
+            });
+        Some(crate::wallet::wallet_screen(&crate::wallet::WalletInput {
+            refuge,
+            e,
+            label: &desc.label,
+            roles_known: kept.roles_known,
+            coins,
+            blocks: v.blocks,
+            mediantime: v.mediantime,
+            kind: v.kind(k, e),
+            d,
+            move_target,
+        }))
+    }
+
+    /// The actions card of wallet (k, e) of refuge `refuge` (SP-8 item 6): all four off with the
+    /// panel's text (SP-6) while no read with amounts exists; empty when the wallet has no
+    /// receive descriptor in the kept export.
+    pub fn wallet_actions(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+        k: usize,
+        e: u64,
+        refuge: &str,
+    ) -> crate::wallet::Actions {
+        let none = FirstEpoch::None;
+        let Some(c) = self.latest_counted(restore, node) else {
+            let panel = self.shown(restore, node, Duration::ZERO).lines.join("\n");
+            return crate::wallet::actions(&crate::wallet::ActionsInput {
+                refuge,
+                e,
+                no_read: Some(&panel),
+                reading: None,
+                descriptor: "",
+                confirmed_coins: false,
+                d: &none,
+                kind: None,
+                later_member: false,
+                taproot_text: crate::send::texts::TAPROOT_TEXT,
+                no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
+            });
+        };
+        let Some(kept) = restore.kept(node) else {
+            return crate::wallet::Actions::default();
+        };
+        let Some(desc) = crate::wallet::wallet_descriptor(&kept.descriptors, k, e) else {
+            return crate::wallet::Actions::default();
+        };
+        let (labels, _) = read::members(&kept.descriptors);
+        let coins = labels
+            .iter()
+            .position(|l| *l == desc.label)
+            .and_then(|m| c.coins.get(m))
+            .map(|c| c.as_slice())
+            .unwrap_or_default();
+        let v = &c.epochs;
+        let Some(d) = v.d.get(k) else {
+            return crate::wallet::Actions::default();
+        };
+        let later_member = kept.descriptors.iter().any(|w| {
+            !w.change
+                && title::shape_of(&w.label) == Some(k)
+                && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
+        });
+        let reading = crate::wallet::read_label(&desc.label);
+        crate::wallet::actions(&crate::wallet::ActionsInput {
+            refuge,
+            e,
+            no_read: None,
+            reading: reading.as_ref(),
+            descriptor: &desc.descriptor,
+            confirmed_coins: coins.iter().any(|c| c.confirmations >= 1),
+            d,
+            kind: v.kind(k, e),
+            later_member,
+            taproot_text: crate::send::texts::TAPROOT_TEXT,
+            no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
+        })
+    }
+
+    /// mr's failure line d(k) was refused with in the latest read (the text of mr's panel under
+    /// the actions card), if it was refused.
+    pub fn wallet_refusal(&self, restore: &RestoreModel, node: &Node, k: usize) -> Option<String> {
+        match self.epoch_values(restore, node)?.d.get(k)? {
+            FirstEpoch::Refused(line) => Some(line.clone()),
+            _ => None,
+        }
+    }
+
+    /// What the dashboard header's Receive does (SP-9).
+    ///
+    /// Off with the panel's text (SP-6) while no read with amounts exists; otherwise one picker row
+    /// per refuge in the grid's row order (the order of the stub grid's cells: funded rows, then
+    /// empty ones, a refuge at its first row). A Refugium with one refuge whose d(0) is an epoch
+    /// skips the picker (wallet (0, d(0)) with Receive pressed); a refuge whose d is none or
+    /// refused shows its row greyed.
+    pub fn receive_entry(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> crate::wallet::ReceiveEntry {
+        use crate::wallet::{Picker, ReceiveEntry, picker, picker_row};
+        let shown = self.shown(restore, node, Duration::ZERO);
+        let (Some(c), Some(sums), Some(kept)) = (
+            self.latest_counted(restore, node),
+            &shown.sums,
+            restore.kept(node),
+        ) else {
+            return ReceiveEntry::Off(shown.lines.join("\n"));
+        };
+        let v = &c.epochs;
+        let mut seen: Vec<usize> = Vec::new();
+        let mut rows = Vec::new();
+        for r in sums.rows.iter().chain(&sums.empty_rows) {
+            let Some((k, _)) = r.key else { continue };
+            if seen.contains(&k) {
+                continue;
+            }
+            seen.push(k);
+            let Some(d) = v.d.get(k) else { continue };
+            let label = match d {
+                FirstEpoch::Epoch(e) => crate::wallet::wallet_descriptor(&kept.descriptors, k, *e)
+                    .map(|w| w.label.as_str()),
+                _ => None,
+            };
+            rows.push(picker_row(&crate::wallet::PickerRowInput {
+                k,
+                refuge: &r.refuge,
+                d,
+                label,
+                blocks: v.blocks,
+                mediantime: v.mediantime,
+            }));
+        }
+        match rows.as_slice() {
+            [only] if only.enabled => ReceiveEntry::Open {
+                k: only.k,
+                e: only.e,
+                refuge: only.refuge.clone(),
+            },
+            _ => ReceiveEntry::Pick(Picker {
+                title: picker::TITLE.to_owned(),
+                lead: picker::LEAD.to_owned(),
+                rows,
+                cancel: picker::CANCEL.to_owned(),
+            }),
+        }
+    }
+
     /// Open Balance: a read when Refresh is enabled; otherwise no call.
     pub fn open(
         &mut self,
@@ -505,8 +783,9 @@ impl BalanceModel {
         core: &mut dyn Core,
         clock: &dyn Clock,
         at: ClockTime,
+        api: &dyn AddressApi,
     ) -> Result<(), Gate> {
-        self.read(restore, node, core, clock, at)
+        self.read(restore, node, core, clock, at, api)
     }
 
     // ---- Receive ----------------------------------------------------------------------
@@ -526,11 +805,24 @@ impl BalanceModel {
         }
     }
 
-    /// Start a Receive read (opening Receive, or its Refresh).
+    /// Start a Receive read for wallet (0, 0), as a Recheck balance press does.
     pub fn begin_receive(
         &mut self,
         restore: &RestoreModel,
         node: &mut Node,
+    ) -> Result<ReceiveCall, Gate> {
+        self.begin_receive_wallet(restore, node, 0, 0, ReceiveStart::Recheck)
+    }
+
+    /// Start a Receive read for wallet (k, e) (SP-9), started by `start` (its button's name is
+    /// what row R14's text says to press).
+    pub fn begin_receive_wallet(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        k: usize,
+        e: u64,
+        start: ReceiveStart,
     ) -> Result<ReceiveCall, Gate> {
         let gate = self.receive_gate(restore, node);
         if !gate.enabled {
@@ -544,9 +836,14 @@ impl BalanceModel {
             return Err(gate);
         };
         let inputs = inputs.clone();
-        let r = receive_descriptor(&kept.descriptors).cloned();
+        let r = crate::wallet::wallet_descriptor(&kept.descriptors, k, e).cloned();
+        let name = wallet_name(kept.refuges.get(k).map_or("", String::as_str), e);
+        let button = match start {
+            ReceiveStart::Recheck => RECHECK_LABEL,
+            ReceiveStart::ShowNext => SHOW_NEXT_LABEL,
+        };
         let ticket = node
-            .begin_job(JobKind::ReceiveRead)
+            .begin_job_as(JobKind::ReceiveRead, button)
             .map_err(|_| self.receive_gate(restore, node))?;
         Ok(ReceiveCall {
             ticket,
@@ -554,6 +851,8 @@ impl BalanceModel {
             r,
             inputs,
             stamp,
+            target: (k, e),
+            name,
         })
     }
 
@@ -565,9 +864,13 @@ impl BalanceModel {
             end,
             outcome,
             stamp,
+            target,
+            name,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
+        // The second job of a Recheck balance press (SP-7) ends the press.
+        self.chain = None;
         let recv = match (outcome, reply) {
             (_, Some(r)) => match reply_text(&r) {
                 Some(t) => Recv::Failed(t),
@@ -580,7 +883,71 @@ impl BalanceModel {
             (receive::Outcome::Ended, None) => return,
             (o, None) => Recv::Outcome(o),
         };
-        self.recv = Some(RecvAt { stamp, recv });
+        self.recv = Some(RecvAt {
+            stamp,
+            recv,
+            wallet: target,
+            name,
+        });
+    }
+
+    /// [`Self::begin_receive_wallet`] and the read, on this thread (which the caller gives
+    /// `STACK_BYTES` of stack).
+    #[allow(clippy::too_many_arguments)]
+    pub fn receive_read_wallet(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn AddressApi,
+        k: usize,
+        e: u64,
+        start: ReceiveStart,
+    ) -> Result<(), Gate> {
+        let call = self.begin_receive_wallet(restore, node, k, e, start)?;
+        let done = run_receive(call, core, clock, api);
+        self.finish_receive(node, done);
+        Ok(())
+    }
+
+    /// The holder left the screen the address shows on: it goes (SP-9).
+    pub fn forget_receive(&mut self) {
+        self.recv = None;
+        self.chain = None;
+    }
+
+    /// The wallet screen shown now (`None` on any other screen): a Receive result of another
+    /// wallet, or of no wallet screen, goes (SP-9: until the holder leaves the screen).
+    pub fn keep_receive_for(&mut self, shown: Option<(usize, u64)>) {
+        if self.recv.as_ref().is_some_and(|r| Some(r.wallet) != shown) {
+            self.recv = None;
+        }
+    }
+
+    /// The wallet whose address shows now, which a Recheck balance press runs the Receive read
+    /// for after its Balance read (SP-7).
+    pub fn chain_wallet(&self, restore: &RestoreModel, node: &Node) -> Option<(usize, u64)> {
+        let v = self.receive(restore, node, Duration::ZERO);
+        v.address.as_ref().and(v.wallet)
+    }
+
+    /// Remember the wallet a Recheck balance press chains its Receive read to (`None` drops it).
+    pub fn set_chain(&mut self, wallet: Option<(usize, u64)>) {
+        self.chain = wallet;
+    }
+
+    /// After a chained Balance read ended: the wallet to run the Receive read for when the read
+    /// ended with amounts; `None` (and the chain dropped) otherwise. The chain stays set while
+    /// the Receive read runs, so that Recheck balance stays dimmed; its end drops it.
+    pub fn chain_follow_up(&mut self, restore: &RestoreModel, node: &Node) -> Option<(usize, u64)> {
+        let wallet = self.chain?;
+        if self.latest_counted(restore, node).is_some() {
+            Some(wallet)
+        } else {
+            self.chain = None;
+            None
+        }
     }
 
     /// Open Receive, or press its Refresh, and run the read on this thread
@@ -627,6 +994,7 @@ impl BalanceModel {
             amber_block: Vec::new(),
             until: None,
             refresh: self.receive_gate(restore, node),
+            wallet: None,
         };
         if b.item.is_some() {
             v.state = ReceiveState::BalanceText;
@@ -636,15 +1004,11 @@ impl BalanceModel {
             return v;
         }
         let stamp = restore.watch_stamp(node);
-        let Some(recv) = self
-            .recv
-            .as_ref()
-            .filter(|r| Some(r.stamp) == stamp)
-            .map(|r| &r.recv)
-        else {
+        let Some(at) = self.recv.as_ref().filter(|r| Some(r.stamp) == stamp) else {
             return v;
         };
-        match recv {
+        v.wallet = Some(at.wallet);
+        match &at.recv {
             Recv::Failed(t) => {
                 v.state = ReceiveState::ReadFailed;
                 v.lines = vec![t.clone()];
@@ -652,11 +1016,11 @@ impl BalanceModel {
             Recv::Outcome(o) => match o {
                 receive::Outcome::NoMember => {
                     v.state = ReceiveState::NoMember00;
-                    v.lines = vec![NO_MEMBER_TEXT.to_owned()];
+                    v.lines = vec![no_member_for(&at.name)];
                 }
                 receive::Outcome::NoUnused => {
                     v.state = ReceiveState::NoUnusedAddress;
-                    v.lines = vec![NO_UNUSED_TEXT.to_owned()];
+                    v.lines = vec![no_unused_for(&at.name)];
                 }
                 receive::Outcome::Ready {
                     address,
@@ -675,7 +1039,7 @@ impl BalanceModel {
                 }
                 receive::Outcome::Disagree { index, shown } => {
                     v.state = ReceiveState::AddressesDisagree;
-                    v.lines = vec![disagree_text(*index)];
+                    v.lines = vec![disagree_for(&at.name, *index)];
                     v.index = Some(*index);
                     v.shown = Some(shown.clone());
                 }

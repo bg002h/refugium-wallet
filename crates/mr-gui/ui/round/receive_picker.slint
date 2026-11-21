@@ -1,0 +1,98 @@
+// The Receive picker (screens plan SP-9, C1): "Receive into which refuge?", one row per refuge
+// naming the epoch that takes deposits, then Cancel. A modal over the dashboard: Esc and Cancel
+// close it and nothing else; a row opens wallet (k, d(k)) with Receive pressed (Rust decides).
+import { Theme } from "../theme.slint";
+import { FocusRing } from "../widgets.slint";
+import { WizButton } from "../wizard/parts.slint";
+import { Modal } from "modal.slint";
+import { BalanceBridge } from "balance.slint";
+
+// A row: its text wraps (a row can be two sentences); a greyed row takes no press.
+export component PickerRowButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked;
+    min-height: Theme.min-target;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    background: touch.has-hover && root.enabled ? Theme.button-hover : transparent;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: focus;
+    focus := FocusScope {
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                if (root.enabled) { root.clicked(); }
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+    }
+    HorizontalLayout {
+        padding: 14px;
+        Text {
+            text: root.label;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+        inner-ground: false;
+    }
+}
+
+export component ReceivePicker inherits Modal {
+    // Tab past the last control hands the focus to the first row.
+    property <int> tick: 0;
+    focus-first => { root.tick += 1; }
+    focus-last => { picker-cancel.focus(); }
+    cancel => { BalanceBridge.picker-open = false; }
+    VerticalLayout {
+        spacing: 14px;
+        Text {
+            text: BalanceBridge.picker-title;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: BalanceBridge.picker-lead;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        for row[i] in BalanceBridge.picker-rows: PickerRowButton {
+            property <int> t: root.tick;
+            label: row.text;
+            enabled: row.enabled;
+            changed t => { if (i == 0) { self.focus(); } }
+            init => { if (i == 0) { self.focus(); } }
+            clicked => { BalanceBridge.picker-choose(i); }
+        }
+        HorizontalLayout {
+            alignment: start;
+            picker-cancel := WizButton {
+                label: BalanceBridge.picker-cancel;
+                clicked => { BalanceBridge.picker-open = false; }
+            }
+        }
+    }
+}

@@ -55,10 +55,13 @@ fn whole(t: &str) -> Option<i128> {
         .then(|| digits.parse().ok())?
 }
 
-/// A relative wait in words: "about 30 days after each deposit", or under a
-/// day "<n> blocks after each deposit" / "<n> seconds after each deposit".
+/// A relative wait in words: a block lock in the library's form, "<n> blocks
+/// (a to b days) after each deposit"; a seconds lock "about 2 days after each
+/// deposit", or under a day "<n> seconds after each deposit".
 fn after_deposit(n: i128, unit: &str, seconds: i128) -> String {
-    if seconds >= 86_400 {
+    if unit == "block" {
+        format!("{} after each deposit", mr_codec::hot::blocks_wait_text(n))
+    } else if seconds >= 86_400 {
         format!(
             "about {} after each deposit",
             mr_codec::hot::days_text(seconds)
@@ -114,7 +117,7 @@ fn lock_words(w: &str) -> Option<String> {
 
 /// mr's locks of one path, split at each " and " outside parentheses (a
 /// height's band, "estimated between A and B", holds one).
-fn locks(w: &str) -> Vec<&str> {
+pub(crate) fn locks(w: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut depth, mut start, b) = (0i32, 0usize, w.as_bytes());
     let mut i = 0;

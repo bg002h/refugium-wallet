@@ -1168,7 +1168,7 @@ impl Real {
                 self.settle();
                 self.press_label("Watch this Refugium");
                 self.settle();
-                self.press_label("Continue");
+                self.press_label("Open your Refugium");
                 self.settle();
             }
             // 4: the dashboard of the first profile.

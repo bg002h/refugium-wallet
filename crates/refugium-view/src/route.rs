@@ -35,21 +35,39 @@ pub enum Route {
     /// §12.1; lane D23, D23-4). The stand-in flow stays at
     /// [`Route::OpenFromPlates`].
     Restore,
-    /// Balance (UI §12.2; lane D23, D23-6), opened from Restore step 6's
+    /// The dashboard (SP-6; UI §12.2 Balance is its panel), opened from Restore step 6's
     /// Continue at Watching.
-    Balance,
-    /// The round's Receive (UI §12.2 "Receive", the button on Balance; lane
-    /// D23, D23-6). The stand-in dashboard's sidebar Receive stays at
-    /// [`Route::Receive`].
-    RoundReceive,
+    Dashboard,
     /// The round's Send (UI §12.3, the button on Balance; lane D23, D23-7).
     Send,
+    /// The icon rail's Plates page (SP-3). The old `PlatesKits` stand-in stays.
+    RailPlates,
+    /// The icon rail's Signers page (SP-3). The old `Signers` stand-in stays.
+    RailSigners,
+    /// The icon rail's Settings page (SP-3).
+    RailSettings,
+    /// "How Refugium works" (SP-6, SP-13): the unbuilt tour.
+    Tour,
+    /// "Finding your way" (SP-13), opened from the tour page.
+    FindingYourWay,
+    /// The unbuilt Recovery manual page (SP-13). The old `RecoveryManual`
+    /// sidebar stand-in stays.
+    ManualPage,
+    /// The unbuilt glossary page (SP-13).
+    GlossaryPage,
+    /// A wallet screen (SP-5, SP-8): wallet (k, e) of a refuge, reached from the
+    /// dashboard's cell. Its body is phase B's.
+    Wallet,
+    /// Refresh the wait, step 1 "What changes" of wallet (k, e) (SP-11).
+    Refresh,
+    /// Move forward, step 1 "What changes" of wallet (k, e) (SP-11).
+    MoveForward,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 17] = [
+    pub const ALL: [Route; 26] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -64,9 +82,18 @@ impl Route {
         Route::Node,
         Route::CreateSetup,
         Route::Restore,
-        Route::Balance,
-        Route::RoundReceive,
+        Route::Dashboard,
         Route::Send,
+        Route::RailPlates,
+        Route::RailSigners,
+        Route::RailSettings,
+        Route::Tour,
+        Route::FindingYourWay,
+        Route::ManualPage,
+        Route::GlossaryPage,
+        Route::Wallet,
+        Route::Refresh,
+        Route::MoveForward,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -97,9 +124,18 @@ impl Route {
             Route::Node => "Node",
             Route::CreateSetup => "Create a setup",
             Route::Restore => "Open a setup from its plates",
-            Route::Balance => "Balance",
-            Route::RoundReceive => "Receive",
+            Route::Dashboard => "Dashboard",
             Route::Send => "Send",
+            Route::RailPlates => "Plates",
+            Route::RailSigners => "Signers",
+            Route::RailSettings => "Settings",
+            Route::Tour => "How Refugium works",
+            Route::FindingYourWay => "Finding your way",
+            Route::ManualPage => "Recovery manual",
+            Route::GlossaryPage => "Glossary",
+            Route::Wallet => "Wallet",
+            Route::Refresh => "Refresh the wait",
+            Route::MoveForward => "Move forward",
         }
     }
 
@@ -113,9 +149,18 @@ impl Route {
                 | Route::Node
                 | Route::CreateSetup
                 | Route::Restore
-                | Route::Balance
-                | Route::RoundReceive
+                | Route::Dashboard
                 | Route::Send
+                | Route::RailPlates
+                | Route::RailSigners
+                | Route::RailSettings
+                | Route::Tour
+                | Route::FindingYourWay
+                | Route::ManualPage
+                | Route::GlossaryPage
+                | Route::Wallet
+                | Route::Refresh
+                | Route::MoveForward
         )
     }
 }

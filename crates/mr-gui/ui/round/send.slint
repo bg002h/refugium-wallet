@@ -12,6 +12,7 @@ import { Modal } from "modal.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
+import { Crumb } from "../wallet.slint";
 
 // One member From lists: its title line (D24-E38), its label and confirmed
 // sum; greyed with its text.
@@ -52,6 +53,17 @@ export global SendBridge {
     in property <bool> amber;
     in property <[string]> elapsed;
 
+    // T-SD-02: the lead that heads the screen.
+    in property <string> lead-text;
+    // SP-10's fixed From card (a wallet opened Send): T-SD-03, its plain line, its label under
+    // "Show details" (shown unfolded when there is no plain line), T-SD-04, one T-SD-05 line each.
+    in property <bool> has-card;
+    in property <string> card-line;
+    in property <string> card-plain;
+    in property <string> card-label;
+    in property <string> card-note;
+    in property <[string]> card-stays;
+
     // The fields.
     in property <[SdFrom]> from;
     in property <string> from-none;
@@ -64,6 +76,21 @@ export global SendBridge {
     in-out property <string> fee;
     in property <string> fee-refusal;
     in property <bool> read-only;
+
+    // SP-10's change fallback block (T-SD-09 to T-SD-21), between Fee rate and Build: the heading
+    // (amber), its lines, the typed sentence (an open epoch: T-SD-13, T-AC-22, the field, T-AC-23 or
+    // T-AC-24) or the tick box (inside the lead: T-AC-28, T-AC-38 or T-AC-42).
+    in property <bool> has-fallback;
+    in property <string> fallback-heading;
+    in property <[string]> fallback-lines;
+    in property <bool> has-sentence;
+    in property <string> sentence-label;
+    in property <string> sentence;
+    in-out property <string> sentence-text;
+    in property <string> sentence-hint;
+    in property <bool> has-tick;
+    in property <string> tick-label;
+    in property <bool> ticked;
 
     // Build.
     in property <string> building;
@@ -93,11 +120,15 @@ export global SendBridge {
 
     // Send is opened from Balance: no call.
     callback opened();
+    // Back, Esc and the crumb leave Send: what it built is dropped (SP-5), as a field change drops it.
+    callback drop-result();
     callback choose(int);
     callback pay-to-edited(string);
     callback amount-edited(string);
     callback everything-toggled();
     callback fee-edited(string);
+    callback sentence-edited(string);
+    callback tick-toggled();
     callback build();
     callback open-save();
     callback save();
@@ -123,7 +154,45 @@ component Body inherits Text {
 component Fields inherits VerticalLayout {
     spacing: 14px;
     Muted { text: SendBridge.from-label; }
-    if SendBridge.from-none != "": Body { text: SendBridge.from-none; }
+    if SendBridge.has-card: VerticalLayout {
+        spacing: 4px;
+        property <bool> card-details-open: false;
+        send-card-line := SelectableText {
+            text: SendBridge.card-line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        if SendBridge.card-plain != "": send-card-plain := SelectableText {
+            text: SendBridge.card-plain;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
+        if SendBridge.card-plain != "": DetailsButton {
+            open: card-details-open;
+            toggled => { card-details-open = !card-details-open; }
+        }
+        if SendBridge.card-plain == "" || card-details-open: send-card-label := SelectableText {
+            text: SendBridge.card-label;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+        send-card-note := SelectableText {
+            text: SendBridge.card-note;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+        for s in SendBridge.card-stays: send-card-stays := SelectableText {
+            text: s;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
+    }
+    if !SendBridge.has-card && SendBridge.from-none != "": Body { text: SendBridge.from-none; }
     for f[i] in SendBridge.from: VerticalLayout {
         spacing: 4px;
         property <bool> details-open: false;
@@ -189,6 +258,41 @@ component Fields inherits VerticalLayout {
         edited(t) => { SendBridge.fee-edited(t); }
     }
     if SendBridge.fee-refusal != "": send-fee-refusal := SelectableNotice { text: SendBridge.fee-refusal; }
+    if SendBridge.has-fallback: VerticalLayout {
+        spacing: 8px;
+        send-fallback-heading := SelectableNotice { text: SendBridge.fallback-heading; font-size: Theme.body-size; }
+        for l in SendBridge.fallback-lines: send-fallback-line := SelectableText {
+            text: l;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+        }
+        if SendBridge.has-sentence: VerticalLayout {
+            spacing: 6px;
+            Body { text: SendBridge.sentence-label; }
+            send-fallback-sentence := SelectableText {
+                text: SendBridge.sentence;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            GuardedField {
+                label: "";
+                spoken: SendBridge.sentence-label;
+                font-family: Theme.body;
+                enabled: !SendBridge.read-only;
+                text <=> SendBridge.sentence-text;
+                edited(t) => { SendBridge.sentence-edited(t); }
+            }
+            Muted { text: SendBridge.sentence-hint; }
+        }
+        if SendBridge.has-tick: TickBox {
+            label: SendBridge.tick-label;
+            checked: SendBridge.ticked;
+            enabled: !SendBridge.read-only;
+            toggled => { SendBridge.tick-toggled(); }
+        }
+    }
     HorizontalLayout {
         alignment: start;
         WizButton {
@@ -233,6 +337,7 @@ export component SendScreen inherits Rectangle {
             padding: 32px;
             spacing: 18px;
             alignment: start;
+            if ShellBridge.send-from-wallet: Crumb { }
             PageTitle { text: SendBridge.title; }
             if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
             if !SendBridge.enabled: VerticalLayout {
@@ -248,15 +353,18 @@ export component SendScreen inherits Rectangle {
                 for e in SendBridge.elapsed: Muted { text: e; }
                 if !NodeBridge.synced: NodeActions { }
             }
+            if SendBridge.enabled: send-lead-text := SelectableText {
+                text: SendBridge.lead-text;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
             if SendBridge.enabled: Fields { }
             HorizontalLayout {
                 alignment: start;
                 IceButton {
                     label: "Back";
-                    clicked => {
-                        BalanceBridge.opened();
-                        ShellBridge.navigate(Route.balance);
-                    }
+                    clicked => { ShellBridge.close-page(); }
                 }
             }
         }

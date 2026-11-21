@@ -21,11 +21,24 @@ export enum Route {
     create-setup,
     // Lane D23 (D23-4): the round's Restore (UI §12.1).
     restore,
-    // Lane D23 (D23-6): Balance and the round's Receive (UI §12.2).
-    balance,
-    round-receive,
+    // Lane D23 (D23-6): Balance (UI §12.2), the dashboard (SP-6).
+    dashboard,
     // Lane D23 (D23-7): the round's Send (UI §12.3).
     round-send,
+    // Screens plan A2 (SP-3): the icon rail's pages.
+    rail-plates,
+    rail-signers,
+    rail-settings,
+    // Screens plan A3 (SP-13): the unbuilt pages.
+    tour,
+    finding-your-way,
+    manual-page,
+    glossary-page,
+    // Screens plan A4 (SP-5): a wallet screen.
+    wallet,
+    // Screens plan E1 (SP-11): step 1 of Refresh the wait and of Move forward.
+    round-refresh,
+    round-move-forward,
 }
 
 // One profile as the shell shows it (UI §4.2), built in Rust from
@@ -43,9 +56,76 @@ export struct ProfileItem {
     node-label: string,
 }
 
+// One item of "Finding your way" (SP-13): the bold name and the line.
+export struct FindingItem {
+    name: string,
+    line: string,
+}
+
+// One button of the wallet screen's actions card (SP-8 item 6): its line when on, its reason when
+// off, and Receive's T-WS-17 button (`open-label`, empty otherwise) with T-WS-18 (`note`).
+export struct WalletControl {
+    label: string,
+    enabled: bool,
+    line: string,
+    open-label: string,
+    open-epoch: int,
+    note: string,
+}
+
 export global ShellBridge {
     // Set by Rust only.
     in property <Route> route: Route.start;
     // Asks Rust to go to a route; Rust decides.
     callback navigate(Route);
+    // The icon rail (SP-3): whether this screen shows it, and the selected item
+    // (0 Dashboard, 1 Plates, 2 Signers, 3 Node, 4 Settings). Set by Rust only.
+    in property <bool> rail-shown;
+    in property <int> rail-selected;
+    // The unbuilt pages (SP-13): Close and Esc on one, and its texts (set once by Rust).
+    callback close-page();
+    in property <string> nv-unbuilt;
+    in property <string> nv-close;
+    in property <string> finding-title;
+    in property <string> finding-lead;
+    in property <[FindingItem]> finding-items;
+    // The wallet frame (SP-5): the crumb's parts (the last is no button), the
+    // wallet's title and subtitle, T-SH-03, and whether Send was opened from a
+    // wallet. A press on part i of the crumb is `crumb-pressed(i)`.
+    in property <[string]> crumb;
+    callback crumb-pressed(int);
+    in property <string> wallet-title;
+    in property <string> wallet-subtitle;
+    // The wallet being shown (SP-5) and its body (SP-8 items 1 to 5), drawn by balance_round from
+    // the latest read: `wallet-body` is false until a read with amounts exists.
+    in property <int> wallet-k: -1;
+    in property <int> wallet-e;
+    in property <bool> wallet-body;
+    in property <string> wallet-subtitle-full;
+    in property <string> wallet-plain;
+    in property <string> wallet-label;
+    in property <bool> wallet-has-note;
+    in property <string> wallet-note-heading;
+    in property <string> wallet-note;
+    in property <bool> wallet-note-solid;
+    in property <[string]> wallet-card;
+    in property <[string]> wallet-deposits;
+    in property <[string]> wallet-rows;
+    // The actions card (SP-8 item 6): the four buttons in order, mr's panel text (empty when none
+    // shows) and T-WS-15.
+    in property <[WalletControl]> wallet-controls;
+    in property <string> wallet-panel;
+    in property <string> wallet-foot;
+    in property <string> esc-hint;
+    in property <bool> send-from-wallet;
+    // The one open-wallet entry (k, e, <R>) a click, Enter or Space on a cell uses.
+    callback open-wallet(int, int, string);
+    // The same entry with Receive pressed (SP-9, C1): the picker's rows and a one-refuge Receive.
+    // The press itself is C2's; Rust sets `receive-pressed` while the wallet was opened this way.
+    callback open-wallet-receive(int, int, string);
+    in property <bool> receive-pressed;
+    // The focus-row entry: refuge k's first cell takes the keyboard focus when
+    // the dashboard opens with it set (-1: none); the cell reports it taken.
+    in property <int> focus-k: -1;
+    callback focus-done();
 }

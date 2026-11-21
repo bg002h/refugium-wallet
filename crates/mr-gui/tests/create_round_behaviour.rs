@@ -2376,7 +2376,7 @@ fn create_step1_details_on_screen() {
     };
     let ys = shown(&app, &guided, &mut failures);
     if guided[3]
-        != "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as Refugium Wallet writes it, \
+        != "Heir 1's wait is 65,535 blocks (`older(65535)`): \"65,535 blocks (409 to 501 days)\" as Refugium Wallet writes it, \
             rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block it is \
             409.6 days."
     {
