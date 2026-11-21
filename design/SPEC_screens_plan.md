@@ -499,6 +499,7 @@ Each listed test is rewritten in the RED commit of the phase that changes its be
 | scp_move_forward_target_must_be_listed | SP-8 (architect W-A1) | from (0, 1) with d = 0 and the export listing epochs 0 and 1: target 2 is unlisted, Move forward off with T-AC-43; from (0, 0) the target 1 is listed, Move forward on with T-AC-07 and T-AC-05 whole |
 | scp_due_note_target_must_be_listed | SP-8 item 2 (architect W-A1) | a wait wallet with due coins at (0, 1), d = 0, export listing epochs 0 and 1: the target is unlisted, so the note is T-WS-27, not T-WS-26 |
 | scp_move_forward_send_reason_before_target | SP-8 (architect W-A1) | a `tr(` wallet with an unlisted target: Move forward off with the taproot text (Send's reasons come before the target check), not T-AC-43 |
+| scp_move_forward_off_target_every_from_kind | SP-8 (architect W-A1) | W-A1: an unlisted target shows T-AC-43 for every `from ` lock kind (height, date, never) |
 | scp_refresh_off_date_wallet | SP-8 | a date wallet: Refresh the wait off with T-AC-05 |
 | scp_recheck_texts | SP-7 | the read button is "Recheck balance"; the read line ends "Press Recheck balance to read again."; a Syncing reply on a Balance read gives T-RB-05 |
 | scp_step6_opens_dashboard | SP-4 | at Watching, "Open your Refugium" is enabled and opens `Route::Dashboard` with a read started |

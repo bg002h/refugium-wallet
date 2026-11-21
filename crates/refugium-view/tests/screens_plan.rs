@@ -4421,3 +4421,21 @@ fn scp_move_forward_send_reason_before_target() {
         "Send's reason first"
     );
 }
+
+/// Every `from ` lock kind (height, date, never) is an epoch axis for T-AC-43.
+#[test]
+fn scp_move_forward_off_target_every_from_kind() {
+    for paths in [DATE_H, DATE_CAL, "@0 any time; @1 from after the year 9999"] {
+        let mut a = Act::on(paths);
+        a.target_listed = false;
+        let v = lines(&a.card());
+        assert_eq!(
+            (v[3].1, v[3].2.as_str()),
+            (
+                false,
+                "Epoch I (epoch 1 in mr) lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet."
+            ),
+            "{paths}"
+        );
+    }
+}
