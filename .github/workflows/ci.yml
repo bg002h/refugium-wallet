@@ -143,9 +143,9 @@ on:
   workflow_dispatch:
     inputs:
       runners:
-        description: "self-hosted (free) or github (bills minutes)"
+        description: "self-hosted (free; the pool runners), land (the reserved batch-landing runner), or github (bills minutes)"
         type: choice
-        options: [self-hosted, github]
+        options: [self-hosted, github, land]
         default: self-hosted
 
 # A newer push to a PR cancels that PR's stale run; runs on pushes to main (and
@@ -178,7 +178,7 @@ jobs:
     # reports SUCCESS and prints its reason in the step summary. If this job
     # fails, the jobs still run.
     name: run decision
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     permissions:
       contents: read # checkout
       actions: read # the run lookup: did the relied-on commit's run pass?
@@ -224,7 +224,7 @@ jobs:
     name: linux (nextest, clippy, clippy windows-gnu, fmt)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     steps:
       # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
       # longer touches this workspace. This clears read-only store trees under
@@ -358,7 +358,7 @@ jobs:
     name: deny, codec check, unwrap deny
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     steps:
       # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
       # longer touches this workspace. This clears read-only store trees under
@@ -397,7 +397,7 @@ jobs:
     name: real windows (Xvfb)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     steps:
       # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
       # longer touches this workspace. This clears read-only store trees under
@@ -434,7 +434,7 @@ jobs:
     name: regtest (Core 31.1 and 26.0)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     env:
       # scripts/regtest.sh reads nextest's `Summary` line from its log; with
       # the workflow's CARGO_TERM_COLOR=always that line carries colour codes
