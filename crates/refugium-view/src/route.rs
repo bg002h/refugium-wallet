@@ -38,10 +38,6 @@ pub enum Route {
     /// The dashboard (SP-6; UI §12.2 Balance is its panel), opened from Restore step 6's
     /// Continue at Watching.
     Dashboard,
-    /// The round's Receive (UI §12.2 "Receive", the button on Balance; lane
-    /// D23, D23-6). The stand-in dashboard's sidebar Receive stays at
-    /// [`Route::Receive`].
-    RoundReceive,
     /// The round's Send (UI §12.3, the button on Balance; lane D23, D23-7).
     Send,
     /// The icon rail's Plates page (SP-3). The old `PlatesKits` stand-in stays.
@@ -62,12 +58,16 @@ pub enum Route {
     /// A wallet screen (SP-5, SP-8): wallet (k, e) of a refuge, reached from the
     /// dashboard's cell. Its body is phase B's.
     Wallet,
+    /// Refresh the wait, step 1 "What changes" of wallet (k, e) (SP-11).
+    Refresh,
+    /// Move forward, step 1 "What changes" of wallet (k, e) (SP-11).
+    MoveForward,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 25] = [
+    pub const ALL: [Route; 26] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -83,7 +83,6 @@ impl Route {
         Route::CreateSetup,
         Route::Restore,
         Route::Dashboard,
-        Route::RoundReceive,
         Route::Send,
         Route::RailPlates,
         Route::RailSigners,
@@ -93,6 +92,8 @@ impl Route {
         Route::ManualPage,
         Route::GlossaryPage,
         Route::Wallet,
+        Route::Refresh,
+        Route::MoveForward,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -124,7 +125,6 @@ impl Route {
             Route::CreateSetup => "Create a setup",
             Route::Restore => "Open a setup from its plates",
             Route::Dashboard => "Dashboard",
-            Route::RoundReceive => "Receive",
             Route::Send => "Send",
             Route::RailPlates => "Plates",
             Route::RailSigners => "Signers",
@@ -134,6 +134,8 @@ impl Route {
             Route::ManualPage => "Recovery manual",
             Route::GlossaryPage => "Glossary",
             Route::Wallet => "Wallet",
+            Route::Refresh => "Refresh the wait",
+            Route::MoveForward => "Move forward",
         }
     }
 
@@ -148,7 +150,6 @@ impl Route {
                 | Route::CreateSetup
                 | Route::Restore
                 | Route::Dashboard
-                | Route::RoundReceive
                 | Route::Send
                 | Route::RailPlates
                 | Route::RailSigners
@@ -158,6 +159,8 @@ impl Route {
                 | Route::ManualPage
                 | Route::GlossaryPage
                 | Route::Wallet
+                | Route::Refresh
+                | Route::MoveForward
         )
     }
 }

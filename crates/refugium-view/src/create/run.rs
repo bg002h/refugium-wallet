@@ -65,6 +65,37 @@ pub(crate) struct Inputs {
     pub(crate) root_record: Option<Vec<u8>>,
     /// W2: a Co-signer seed is grown (§W2-9 `accept_grown_cosigner`).
     pub(crate) accept_grown_cosigner: bool,
+    /// W2 phase B: the hand-back's `hot` block as `create` takes it (§W2-12).
+    pub(crate) hot: Option<HotRequest>,
+}
+
+/// The `hot_*` fields a Mint sends (§W2-12 "The hand-back's `hot` block").
+#[derive(Clone, Debug, Default)]
+pub(crate) struct HotRequest {
+    /// `hot_child`: `<L>:<len>`.
+    pub(crate) child: String,
+    /// `hot_record`: `<L>/<len>/<i>=<C>`.
+    pub(crate) record: String,
+    /// `hot_key`: I2's `hot-key` values.
+    pub(crate) keys: Vec<String>,
+    /// `hot_parent_passphrase`.
+    pub(crate) parent_passphrase: bool,
+    /// `hot_parent_fp`: key `<L>`'s fingerprint.
+    pub(crate) parent_fp: String,
+    /// `first_hot_child`: `<L>`.
+    pub(crate) first: String,
+    /// The label `create` asks for on stdin: the device that holds the hot child.
+    pub(crate) device: String,
+}
+
+impl Inputs {
+    /// What `create` reads on stdin: the phone wallet's device name, one line, when the
+    /// request has a hot child (`create`'s last question), else nothing.
+    pub(crate) fn stdin(&self) -> String {
+        self.hot
+            .as_ref()
+            .map_or_else(String::new, |h| format!("{}\n", h.device))
+    }
 }
 
 /// Build my own's plane, as the shapes file (S4-8) is written from it.
@@ -178,6 +209,15 @@ impl Inputs {
             );
             r.shapes = write_shapes(&text);
         }
+        if keys && let Some(h) = &self.hot {
+            r.hot_child = Some(h.child.clone());
+            r.hot_record = vec![h.record.clone()];
+            r.hot_key.clone_from(&h.keys);
+            r.hot_parent_passphrase =
+                Some(if h.parent_passphrase { "yes" } else { "no" }.to_owned());
+            r.hot_parent_fp = Some(h.parent_fp.clone());
+            r.first_hot_child = vec![h.first.clone()];
+        }
         r.role = self.role.clone();
         r.seat_map = Some(self.seat_map.clone());
         r.heir_card = self.heir_card.clone();
@@ -224,8 +264,13 @@ pub(crate) struct Called {
 
 /// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
 /// `Io`").
-pub(crate) fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
-    let mut io = ScriptedIo::new("");
+pub(crate) fn call(
+    api: &dyn CreateApi,
+    req: CreateRequest,
+    tip: Option<Tip>,
+    stdin: &str,
+) -> Called {
+    let mut io = ScriptedIo::new(stdin);
     let shapes = req.shapes.clone();
     let root_record = req.root_record.clone();
     let o = api.create(req, NETWORK, &mut io);
@@ -259,7 +304,7 @@ pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Resu
         return Err(SHAPES_FILE_TEXT.to_owned());
     }
     req.root_label_set_id = true;
-    Ok(call(api, req, Some(tip)))
+    Ok(call(api, req, Some(tip), &inputs.stdin()))
 }
 
 /// Step 3's path line call: the inputs of steps 1 and 2 at the session tip.
@@ -285,7 +330,7 @@ pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
     let req = c.inputs.request(Some(c.tip), false);
     let unwritten = c.inputs.shapes.is_some() && req.shapes.is_none();
     PathDone {
-        result: (!unwritten).then(|| call(api, req, Some(c.tip))),
+        result: (!unwritten).then(|| call(api, req, Some(c.tip), "")),
         generation: c.generation,
         refusal: unwritten.then(|| SHAPES_FILE_TEXT.to_owned()),
     }
@@ -372,7 +417,7 @@ pub fn run_mint(
                         refusal = Some(SHAPES_FILE_TEXT.to_owned());
                         None
                     } else {
-                        Some(call(api, req, Some(tip)))
+                        Some(call(api, req, Some(tip), &inputs.stdin()))
                     }
                 }
             }

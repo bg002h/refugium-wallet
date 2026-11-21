@@ -876,3 +876,81 @@ pub const W2_L_02: &str = "Adding the label changed the card, so it was not adde
 /// W2-L-03 (body).
 pub const W2_L_03: &str =
     "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
+
+// ---- W2 phase B, step B1: the phone wallet question (§W2-12, §W2-17).
+/// W2-H-01 (body).
+pub const W2_H_01: &str = "Make a phone wallet in this sitting?";
+/// W2-H-02 (hint); `<index>` stays as written (the sitting finds it).
+pub fn w2_h_02(parent_title: &str, l: char, len: u8) -> String {
+    "The phone wallet's seed is a BIP-85 child of <parent title> (seed <L>), at m/83696968'/39'/0'/<len>'/<index>', the index found in the sitting. More phone wallets can be added later, each on a new card, in another sitting with <parent title>."
+        .replace("<parent title>", parent_title)
+        .replace("<L>", &l.to_string())
+        .replace("<len>", &len.to_string())
+}
+/// W2-H-06 (hint); `l` is `None` for a brought parent (no ` (seed <L>)`).
+pub fn w2_h_06(parent_title: &str, l: Option<char>) -> String {
+    let seed = l.map_or(String::new(), |l| format!(" (seed {l})"));
+    format!(
+        "The phone wallet's plate is optional: its seed can be made again from {parent_title}'s plate{seed} and the index the sitting records on the card."
+    )
+}
+/// W2-H-08 (hint).
+pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
+    "<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own."
+        .replace("<holder>", holder)
+        .replace("<parent title>", parent_title)
+}
+
+// ---- W2 phase B, step B4: spend or watch (§W2-13, §W2-17).
+/// W2-W-01 (body).
+pub const W2_W_01: &str = "The phone wallet's words were shown in the sitting. Where do they go?";
+/// W2-W-02 (description).
+pub const W2_W_02: &str =
+    "Spending from this computer comes with Refugium Wallet's hot wallet, in a later version.";
+/// W2-W-03 (body).
+pub const W2_W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
+/// W2-W-04 (body); `account` is `<account>`, `BIP <n>`.
+pub fn w2_w_04(account: &str) -> String {
+    "Watching the phone wallet: its first address matches <account>.".replace("<account>", account)
+}
+/// W2-W-05 (warning).
+pub const W2_W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
+/// W2-W-06 (radio).
+pub const W2_W_06: &str = "None of these";
+
+// ---- W2 phase B, step B3: the closing check (§W2-12, W1T §T19.3 items 4 and 8).
+/// W2-C-01 (warning).
+pub const W2_C_01: &str = "Wallet check before any deposit: not yet done.";
+/// W2-C-02 (body); `<path>` is filled by the caller.
+pub const W2_C_02: &str =
+    "Refugium wallet file written: <path>. Go back to mr-sitting to verify it.";
+/// W2-C-03 (warning); `<path>` and `<os error>` are filled by the caller.
+pub const W2_C_03: &str = "The closing result <path> could not be read (<os error>).";
+/// W2-C-04 (warning); `<path>` and `<plan-id, plan-sha256 or network>` are filled by the caller.
+pub const W2_C_04: &str = "The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.";
+/// W2-C-05 (body).
+pub const W2_C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
+/// W2-C-06 (warning).
+pub const W2_C_06: &str =
+    "Wallet check failed: make no deposit to this wallet. The sitting's screen says why.";
+/// W2-C-07 (warning); `<path>` and `<os error>` are filled by the caller.
+pub const W2_C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
+/// W2-C-08 (warning).
+pub const W2_C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
+/// W2-C-09 (warning); `<path>` is filled by the caller.
+pub const W2_C_09: &str = "The closing result <path> is not for this wallet card: the sitting checked a closing file other than the one Refugium Wallet wrote for this card.";
+
+// ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
+/// W2-H-03 (warning); `l` is `<L>`.
+pub fn w2_h_03(l: char) -> String {
+    "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card."
+        .replace("<L>", &l.to_string())
+}
+/// W2-H-05 (body).
+pub const W2_H_05: &str =
+    "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
+/// W2-H-07 (warning); `l` is `<L>`.
+pub fn w2_h_07(l: char) -> String {
+    "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card."
+        .replace("<L>", &l.to_string())
+}

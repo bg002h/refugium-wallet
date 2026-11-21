@@ -41,6 +41,8 @@ pub struct AppView {
     /// Whether Send was opened from a wallet screen (its crumb has a fourth
     /// part and Back returns there) rather than from the dashboard.
     send_from_wallet: bool,
+    /// Whether the wallet screen was opened with Receive pressed (SP-9).
+    receive_pressed: bool,
 }
 
 /// The wallet (k, e) of refuge `refuge` (`<R>`).
@@ -77,6 +79,7 @@ impl AppView {
             page_opened_from: None,
             wallet: None,
             send_from_wallet: false,
+            receive_pressed: false,
         }
     }
 
@@ -136,6 +139,7 @@ impl AppView {
             self.page_opened_from = Some(self.route);
         }
         self.route = route;
+        self.receive_pressed = false;
         Ok(())
     }
 
@@ -170,7 +174,6 @@ impl AppView {
             Some(Route::CreateSetup) => (Route::CreateSetup, texts::CONTINUE_CREATE.to_owned()),
             Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE.to_owned()),
             Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD.to_owned()),
-            Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE.to_owned()),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND.to_owned()),
             Some(Route::Wallet) if self.wallet.is_some() => {
                 let w = self.wallet.as_ref();
@@ -195,7 +198,8 @@ impl AppView {
                 r,
                 Route::Dashboard
                     | Route::Wallet
-                    | Route::RoundReceive
+                    | Route::Refresh
+                    | Route::MoveForward
                     | Route::Send
                     | Route::RailPlates
                     | Route::RailSigners
@@ -239,6 +243,19 @@ impl AppView {
             refuge: refuge.to_owned(),
         });
         self.route = Route::Wallet;
+        self.receive_pressed = false;
+    }
+
+    /// Open wallet (k, e) with Receive pressed (SP-9: the picker's rows and a one-refuge
+    /// Receive). The press itself is the wallet screen's.
+    pub fn open_wallet_receive(&mut self, k: usize, e: u64, refuge: &str) {
+        self.open_wallet(k, e, refuge);
+        self.receive_pressed = true;
+    }
+
+    /// Whether the wallet screen was opened with Receive pressed and not left since.
+    pub fn receive_pressed(&self) -> bool {
+        self.receive_pressed
     }
 
     /// The wallet the wallet screen shows.
@@ -260,6 +277,14 @@ impl AppView {
                 v.push(texts::SEND_TITLE.to_owned());
                 v
             }
+            Route::Refresh => {
+                v.push(crate::action::REFRESH_TITLE.to_owned());
+                v
+            }
+            Route::MoveForward => {
+                v.push(crate::action::MOVE_TITLE.to_owned());
+                v
+            }
             _ => Vec::new(),
         }
     }
@@ -276,8 +301,9 @@ impl AppView {
     pub fn up_target(&self) -> Option<Route> {
         match self.route {
             Route::Wallet => Some(Route::Dashboard),
+            Route::Refresh | Route::MoveForward => Some(Route::Wallet),
             Route::Send if self.send_from_wallet => Some(Route::Wallet),
-            Route::Send | Route::RoundReceive => Some(Route::Dashboard),
+            Route::Send => Some(Route::Dashboard),
             Route::Node if self.rail_shown() => Some(Route::Dashboard),
             _ => self.close_target(),
         }

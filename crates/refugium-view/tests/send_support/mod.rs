@@ -38,11 +38,10 @@ pub const BUILDING: &str = "Building…";
 pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
 pub const CHANGE_MARK: &str = "Change, back to this Refugium";
 pub const FEE_WARNING: &str = "The fee is more than a tenth of the amount.";
-pub const SAME_COINS: &str =
-    "Building another PSBT may spend the same coins; only one of them can confirm.";
+pub const SAME_COINS: &str = "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
 /// The coins-gone line (architect xr-send-stale-review-s1).
 pub const COINS_GONE: &str = "Balance's latest read no longer shows every coin this PSBT spends as \
-confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one.";
+confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, is refused by Bitcoin Core; build a new one.";
 
 pub fn amount_refused(sum: &str) -> String {
     format!(
@@ -182,8 +181,20 @@ pub fn watching_set(
     descs: Vec<WatchDescriptor>,
     outputs: &[String],
 ) -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {
+    watching_set_in(restore_set(), descs, outputs)
+}
+
+/// A card with two refuges (shape 0 `wsh(pk(@0))`, shape 1 `wsh(or_i(multi(2,@1,@2),
+/// and_v(v:pkh(@3),older(26280))))`, as `mr create` minted it for regtest_send.rs), no plates.
+pub const TWO_CARD: &str = "mr1l7032qsqzs3zzpqrmyyyqpq3p332ml40veqpqqgqpsg5z6pxn2ykqzpqakgxcnm7h2fxl\nmr1l7032qsgsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphvqk63nfkw2kvf5v";
+
+/// [`watching_set`] on the restore set `m`.
+pub fn watching_set_in(
+    mut m: RestoreModel,
+    descs: Vec<WatchDescriptor>,
+    outputs: &[String],
+) -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
-    let mut m = restore_set();
     let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),

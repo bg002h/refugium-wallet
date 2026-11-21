@@ -117,7 +117,7 @@ fn lock_words(w: &str) -> Option<String> {
 
 /// mr's locks of one path, split at each " and " outside parentheses (a
 /// height's band, "estimated between A and B", holds one).
-fn locks(w: &str) -> Vec<&str> {
+pub(crate) fn locks(w: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut depth, mut start, b) = (0i32, 0usize, w.as_bytes());
     let mut i = 0;

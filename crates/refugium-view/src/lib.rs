@@ -14,10 +14,12 @@
 //! Restore, [`balance`] the round's Balance and Receive, and [`send`] its
 //! Send.
 
+pub mod action;
 pub mod app;
 pub mod balance;
 pub mod create;
 pub mod dashboard;
+pub mod epoch;
 pub mod field_guard;
 pub mod fixtures;
 pub mod mr_panel;
@@ -29,4 +31,5 @@ pub mod route;
 pub mod saveload;
 pub mod send;
 pub mod texts;
+pub mod wallet;
 pub mod wizard;

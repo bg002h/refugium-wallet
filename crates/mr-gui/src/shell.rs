@@ -159,6 +159,16 @@ pub fn install_round(
             v.borrow_mut().open_wallet(k, e, refuge.as_str());
             refresh_weak(&w, &v);
         });
+    // The same entry with Receive pressed (SP-9): the picker's rows and a one-refuge Receive.
+    let (w, v) = (app.as_weak(), view.clone());
+    app.global::<ShellBridge>()
+        .on_open_wallet_receive(move |k, e, refuge| {
+            let (Ok(k), Ok(e)) = (usize::try_from(k), u64::try_from(e)) else {
+                return;
+            };
+            v.borrow_mut().open_wallet_receive(k, e, refuge.as_str());
+            refresh_weak(&w, &v);
+        });
     // A press on part i of the crumb (SP-5): "All refuges" opens the dashboard,
     // "<R>" the dashboard with refuge k's first cell focused, "<E>" wallet (k, e).
     let (w, v) = (app.as_weak(), view.clone());
@@ -259,8 +269,11 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .collect::<Vec<_>>(),
     )));
     sb.set_send_from_wallet(view.send_from_wallet());
+    sb.set_receive_pressed(view.receive_pressed());
     if let Some(w) = view.wallet() {
         sb.set_wallet_title(w.refuge.as_str().into());
+        sb.set_wallet_k(i32::try_from(w.k).unwrap_or(-1));
+        sb.set_wallet_e(i32::try_from(w.e).unwrap_or(0));
         sb.set_wallet_subtitle(format!("{}{}", w.gloss(), texts::MAIN_WALLET_SUFFIX).into());
     }
     app.global::<ShellBridge>()
@@ -278,6 +291,10 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
         .set_continue_label(view.continue_to().1.into());
     dashboard::refresh(app, view);
     wizard::refresh(app, view);
+    if view.route() == Route::Wallet {
+        app.global::<crate::ui::BalanceBridge>()
+            .invoke_wallet_changed();
+    }
 }
 
 /// A profile as the Slint struct; every string computed in refugium-view.
@@ -310,7 +327,6 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::CreateSetup => ui::Route::CreateSetup,
         Route::Restore => ui::Route::Restore,
         Route::Dashboard => ui::Route::Dashboard,
-        Route::RoundReceive => ui::Route::RoundReceive,
         Route::Send => ui::Route::RoundSend,
         Route::RailPlates => ui::Route::RailPlates,
         Route::RailSigners => ui::Route::RailSigners,
@@ -320,6 +336,8 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::ManualPage => ui::Route::ManualPage,
         Route::GlossaryPage => ui::Route::GlossaryPage,
         Route::Wallet => ui::Route::Wallet,
+        Route::Refresh => ui::Route::RoundRefresh,
+        Route::MoveForward => ui::Route::RoundMoveForward,
     }
 }
 
@@ -341,7 +359,6 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::CreateSetup => Route::CreateSetup,
         ui::Route::Restore => Route::Restore,
         ui::Route::Dashboard => Route::Dashboard,
-        ui::Route::RoundReceive => Route::RoundReceive,
         ui::Route::RoundSend => Route::Send,
         ui::Route::RailPlates => Route::RailPlates,
         ui::Route::RailSigners => Route::RailSigners,
@@ -351,6 +368,8 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::ManualPage => Route::ManualPage,
         ui::Route::GlossaryPage => Route::GlossaryPage,
         ui::Route::Wallet => Route::Wallet,
+        ui::Route::RoundRefresh => Route::Refresh,
+        ui::Route::RoundMoveForward => Route::MoveForward,
     }
 }
 
@@ -376,7 +395,6 @@ mod tests {
             Route::CreateSetup,
             Route::Restore,
             Route::Dashboard,
-            Route::RoundReceive,
             Route::Send,
             Route::RailPlates,
             Route::RailSigners,

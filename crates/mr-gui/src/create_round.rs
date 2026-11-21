@@ -39,6 +39,7 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod phone;
 mod sitting;
 
 /// What the bridge last showed of each panel, so a refresh redraws a panel
@@ -220,6 +221,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
     sitting::wire(app, &ctl);
+    phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -1910,6 +1912,7 @@ fn draw(app: &AppWindow, c: &Shared) {
     let sit = &ctl.sit;
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
+        phone::draw(&b, m);
         let rail: Vec<CrRail> = m
             .rail()
             .into_iter()
@@ -2026,6 +2029,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             b.set_h_make(h::MAKE.into());
             b.set_h_root(h::ROOT.into());
             b.set_h_plates(h::PLATES.into());
+            b.set_h_phone(h::PHONE.into());
             b.set_h_sitting(h::SITTING.into());
             b.set_h_keys(h::KEYS.into());
             let shown = b.get_s5_headings();
@@ -2033,6 +2037,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             b.set_show_make(has(h::MAKE));
             b.set_show_root(has(h::ROOT));
             b.set_show_plates(has(h::PLATES));
+            b.set_show_phone(has(h::PHONE));
+            b.set_phone_question(m.phone_section().map_or("", |s| s.question).into());
             b.set_show_sitting(has(h::SITTING));
             let root = m.root_section();
             b.set_root_line(root.as_ref().map_or("", |r| r.line.as_str()).into());
