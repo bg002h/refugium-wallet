@@ -159,7 +159,7 @@ fn owner_heir_step_2(b: &CreateBridge) {
     b.invoke_tick_row_role(a, common::role_index("creator"), true);
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = b.invoke_add_participant();
+    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
     b.invoke_tick_row_role(h, common::role_index("heir"), true);
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
@@ -226,7 +226,6 @@ fn length_rule_create_names_take_200() {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    b.invoke_add_participant();
     assert_eq!(
         fields(&app, "Name").len(),
         2,

@@ -33,6 +33,7 @@ use refugium_view::create::{
 use refugium_view::dashboard::format::{Dating, Tip as DTip};
 use refugium_view::mr_panel::{CallState, LegendContext, Panel, Shown};
 use serde_json::{Value, json};
+use support::BarePreset;
 use support::{PLATE0, REC0, REC1, TIP_HEIGHT, TIP_TIME};
 
 // ---- fixtures ---------------------------------------------------------------
@@ -359,13 +360,14 @@ fn set_notices(n: &create::RowNotices) -> Vec<String> {
 /// a creator (B) and an heir (P), seat map `B,P`, the sibling tick.
 fn owner_heir() -> CreateModel {
     let mut m = CreateModel::new();
+    // H-11: the preset fills the Creator and Heir rows; nothing is added.
     assert!(m.choose_preset("owner-heir"));
     let a = m.participants()[0];
-    m.one_set_role(a, Role::Creator);
+    assert_eq!(m.roles(a), [Role::Creator]);
     m.set_name(a, "Ann");
     m.one_toggle(a, 'B');
-    let b = m.add_participant();
-    m.one_set_role(b, Role::Heir);
+    let b = m.participants()[1];
+    assert_eq!(m.roles(b), [Role::Heir]);
     m.set_name(b, "Ben");
     m.one_toggle(b, 'P');
     assert!(m.choose_seat_seed(0, 'B'));
@@ -391,7 +393,7 @@ fn example() -> CreateModel {
 fn same_seed_fixture(preset: &str) -> CreateModel {
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.choose_preset(preset));
+    assert!(m.choose_preset_bare(preset));
     assert!(m.choose_slot_table(SlotTable::None));
     for (i, (role, letter)) in [
         (Role::Creator, 'B'),
@@ -561,7 +563,7 @@ fn create_step1_advanced_choices() {
     assert_eq!(cards[5].title, "3-of-5 and two heirs (taproot)");
     // Each -tr form is a preset of its own, and `classic` reaches the request.
     for p in ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"] {
-        assert!(m.choose_preset(p), "{p}");
+        assert!(m.choose_preset_bare(p), "{p}");
         assert_eq!(m.preset(), Some(p));
     }
     let mut m = example();
@@ -629,7 +631,7 @@ fn create_step1_advanced_to_guided() {
 #[test]
 fn create_step2_role_values() {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.choose_preset_bare("3of5-2heirs"));
     let rows: Vec<_> = [
         (Role::Heir, "Hal, Jr.", &['P'][..]),
         (Role::Creator, "Ann = me: #1", &['B', 'C'][..]),
@@ -687,7 +689,7 @@ fn create_step2_role_values() {
 #[test]
 fn create_step2_seat_map() {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     assert_eq!(m.seat_count(), 4);
     m.set_level(Level::Advanced);
     let a = m.participants()[0];
@@ -707,7 +709,7 @@ fn create_step2_seat_map() {
 #[test]
 fn create_step2_heir_card() {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.choose_preset_bare("3of5-2heirs"));
     let h1 = m.participants()[0];
     m.one_set_role(h1, Role::Heir);
     let h2 = m.add_participant();
@@ -796,7 +798,7 @@ fn build(
 ) -> (CreateModel, Vec<RowId>) {
     let mut m = CreateModel::new();
     m.set_level(level);
-    assert!(m.choose_preset(preset));
+    assert!(m.choose_preset_bare(preset));
     let mut ids = Vec::new();
     for (i, (role, name, letters)) in rows.iter().enumerate() {
         let r = if i == 0 {
@@ -834,7 +836,7 @@ fn step2_starts_with_one_creator() {
     assert!(m.one_kit(r).is_empty());
     assert_eq!(m.name(r), "");
     assert_eq!(m.row_title(r), "Creator");
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     for s in 0..m.seat_count() {
         assert_eq!(m.key_field(s).cleared_text(), None, "seat {s}");
     }
@@ -848,7 +850,7 @@ fn step2_starts_with_one_creator() {
 #[test]
 fn step2_row_titles() {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.choose_preset_bare("3of5-2heirs"));
     let a = m.participants()[0];
     m.set_name(a, "Ann");
     assert_eq!(m.row_title(a), "Ann");
@@ -931,7 +933,7 @@ fn step2_seat_choices() {
     assert_eq!(m.seat_letter(0), Some('B'));
     assert_eq!(m.seat_letter(1), Some('B'), "kept through the switch");
     let mut fresh = CreateModel::new();
-    assert!(fresh.choose_preset("owner-heir"));
+    assert!(fresh.choose_preset_bare("owner-heir"));
     assert!(fresh.seat_choices(0).is_empty());
     // D24-E33 (9): one reason per disabled letter, naming the first seat.
     let (mut m, _) = build(
@@ -1127,7 +1129,7 @@ fn step2_gate_order() {
     use Role::{Creator, Heir, Helper};
     let reason = |m: &CreateModel| m.step2_gate().reason;
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     let r = m.participants()[0];
     m.remove_participant(r);
     assert_eq!(reason(&m).as_deref(), Some("Add a participant first."));
@@ -1288,7 +1290,7 @@ fn step2_gate_notices() {
     );
     // No row, and no Creator: those two texts stand under nothing.
     let mut none = CreateModel::new();
-    assert!(none.choose_preset("owner-heir"));
+    assert!(none.choose_preset_bare("owner-heir"));
     let r = none.participants()[0];
     none.remove_participant(r);
     let (no_creator, ids) = build(
@@ -1786,7 +1788,7 @@ fn create_refused_warnings_above_details() {
     assert_eq!(texts(&m.shown_warnings()), tip_100_lines(), "(i)");
     assert!(m.refused_warnings().is_empty(), "(iv) after (i)");
     // (iv) a step 1 change clears them with the result.
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     assert!(m.shown_warnings().is_empty(), "(iv) cleared by step 1");
     // (ii) at 324,700: none.
     let mut m = swapped();
@@ -2250,7 +2252,7 @@ fn mint_summary_heir_modes() {
     );
     // One row: no heir line, "1 kit".
     let mut one = CreateModel::new();
-    assert!(one.choose_preset("owner-heir"));
+    assert!(one.choose_preset_bare("owner-heir"));
     let a = one.participants()[0];
     one.set_name(a, "Ann");
     one.one_toggle(a, 'B');
@@ -2426,7 +2428,7 @@ fn create_step1_change_clears_shown() {
     };
     let mut m = example();
     refused(&mut m, &mut node);
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     assert_eq!(m.mint_shown(), None, "a preset change clears it");
     let mut m = same_seed_fixture("2of3-heir");
     refused(&mut m, &mut node);
@@ -2780,7 +2782,7 @@ fn create_rail_statuses() {
     };
     let mut m = CreateModel::new();
     assert_eq!(st(&m), [No; 9]);
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert_eq!(
         st(&m),
         [Done, No, No, No, No, No, No, No, No],
@@ -2839,7 +2841,7 @@ fn create_action_bar() {
         Some("Pick a refuge for this Refugium first.")
     );
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert!(m.open_step(2));
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to step 1: Start", Some(1), true)));
@@ -2989,7 +2991,7 @@ fn step1_preset_cards() {
             "3of5-2heirs-tr"
         ]
     );
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     let chosen: Vec<bool> = m.preset_cards(no).into_iter().map(|(_, s)| s).collect();
     assert_eq!(chosen, [false, false, true, false, false, false]);
     // Walk-2 PR 3 [D24-E20]: mr's description is no longer part of the
@@ -3083,7 +3085,7 @@ fn create_disclosures_state() {
     // Kept across a step 1 change and a step opened again.
     m.toggle_details(Disclosure::Step3);
     m.toggle_details(Disclosure::Minted);
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     assert!(m.open_step(1));
     assert!(m.details_open(&Disclosure::Step3), "Step3 kept");
     assert!(m.details_open(&Disclosure::Minted), "Minted kept");
@@ -3444,7 +3446,7 @@ fn create_keys_cleared_on_step1_change() {
         let mut m = example();
         m.set_level(Level::Advanced);
         match change {
-            "preset" => assert!(m.choose_preset("owner-heir-tr")),
+            "preset" => assert!(m.choose_preset_bare("owner-heir-tr")),
             _ => assert!(m.choose_slot_table(SlotTable::Classic)),
         }
         for seat in 0..2 {
@@ -3463,7 +3465,7 @@ fn create_keys_cleared_on_step1_change() {
     assert!(m.key_field(0).record().is_none());
     assert!(m.keys_values().is_empty());
     m.edit_key(0, REC0);
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert!(m.key_field(0).record().is_none());
     assert_eq!(m.key_field(0).text(), "");
 }
@@ -4309,7 +4311,7 @@ fn create_change_after_minted() {
     let changes: [(&str, Change); 4] = [
         ("step 1 preset", |m| {
             m.set_level(Level::Advanced);
-            assert!(m.choose_preset("owner-heir-tr"));
+            assert!(m.choose_preset_bare("owner-heir-tr"));
         }),
         ("step 2 name", |m| {
             let r = m.participants()[0];
@@ -4399,7 +4401,7 @@ fn create_remint_failure_keeps_card() {
         assert_eq!(m.needs_close_question(), !save_first, "{case}");
         // (d) Then a step 1 change clears it.
         if case.starts_with("(b)") {
-            assert!(m.choose_preset("2of3-heir"));
+            assert!(m.choose_preset_bare("2of3-heir"));
             assert!(m.minted().is_none(), "(d)");
             assert!(!m.step_open(5), "(d)");
             assert!(m.current_step() <= 4, "(d)");
@@ -5040,7 +5042,7 @@ fn create_gating_order() {
     assert_eq!(m.current_step(), 1);
     assert!(!m.step_open(2), "step 2 opens after step 1");
     assert!(!m.open_step(2));
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.choose_preset_bare("owner-heir"));
     assert!(m.step_open(2));
     assert!(!m.step_open(3), "step 3 opens after step 2");
     let mut m = owner_heir();
@@ -5538,7 +5540,7 @@ fn stop_5_wrong_path_refusal_no_keys_legend() {
 #[test]
 fn stop_6_tokens_keep_numbers() {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.choose_preset_bare("3of5-2heirs"));
     let c = m.participants()[0];
     m.one_set_role(c, Role::Creator);
     let heir = |m: &mut CreateModel| {
@@ -5669,7 +5671,7 @@ fn s2_choosing_the_same_preset_again_keeps_the_keys() {
 /// and Heir G, Carol Co-signer F, seats B, M, F, G.
 fn pm_example() -> (CreateModel, RowId, RowId, RowId) {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     let alice = m.participants()[0];
     m.set_name(alice, "Alice");
     m.toggle_kit_letter(alice, Role::Creator, 'B');
@@ -5740,7 +5742,7 @@ fn pm_cosigner_disabled_on_owner_heir() {
     ] {
         let mut m = CreateModel::new();
         m.set_level(Level::Advanced);
-        assert!(m.choose_preset(preset), "{preset}");
+        assert!(m.choose_preset_bare(preset), "{preset}");
         let row = m.participants()[0];
         let extra = m.add_participant();
         assert_eq!(
@@ -5959,7 +5961,7 @@ type PmRow<'a> = (&'a str, &'a [(Role, &'a str)]);
 fn pm_model(preset: &str, rows: &[PmRow], seats: &[Option<char>]) -> (CreateModel, Vec<RowId>) {
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.choose_preset(preset), "{preset}");
+    assert!(m.choose_preset_bare(preset), "{preset}");
     let mut ids = Vec::new();
     for (i, (name, roles)) in rows.iter().enumerate() {
         let id = if i == 0 {
@@ -6265,7 +6267,7 @@ fn pm_item4_role_count() {
          role: 4 kits."
     );
     let mut one = CreateModel::new();
-    assert!(one.choose_preset("owner-heir"));
+    assert!(one.choose_preset_bare("owner-heir"));
     let a = one.participants()[0];
     one.set_name(a, "Ann");
     one.toggle_kit_letter(a, Role::Creator, 'B');

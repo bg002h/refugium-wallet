@@ -575,8 +575,9 @@ pub fn create_example() -> CreateModel {
     assert!(m.roles(a).contains(&Role::Creator));
     m.set_name(a, "Ann");
     m.toggle_kit_letter(a, Role::Creator, 'B');
-    let b = m.add_participant();
-    assert!(m.tick_row_role(b, Role::Heir, true));
+    // H-11: the preset already filled the Heir row.
+    let b = m.participants()[1];
+    assert!(m.roles(b).contains(&Role::Heir));
     m.set_name(b, "Ben");
     m.toggle_kit_letter(b, Role::Heir, 'P');
     assert!(m.choose_seat_seed(0, 'B'));
