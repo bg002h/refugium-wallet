@@ -69,8 +69,11 @@ pub(super) struct SittingUi {
     pub(super) anchor_running: bool,
     /// H-4: an OS chooser is open (on its own thread); no second one opens meanwhile.
     chooser_open: bool,
-    pick_tx: Sender<(PickFor, Option<PathBuf>)>,
-    pick_rx: Receiver<(PickFor, Option<PathBuf>)>,
+    /// The chooser's generation: an answer of an older one is dropped (the holder left its
+    /// screen, or the work was replaced, while it was open).
+    chooser_gen: u64,
+    pick_tx: Sender<(u64, PickFor, Option<PathBuf>)>,
+    pick_rx: Receiver<(u64, PickFor, Option<PathBuf>)>,
 }
 
 /// Which press a chooser was opened for.
@@ -104,9 +107,16 @@ impl SittingUi {
             anchor_rx,
             anchor_running: false,
             chooser_open: false,
+            chooser_gen: 0,
             pick_tx,
             pick_rx,
         }
+    }
+
+    /// Open choosers' answers no longer apply: the screen they were opened on is left, or
+    /// the work was replaced.
+    pub(super) fn drop_chooser_answers(&mut self) {
+        self.chooser_gen = self.chooser_gen.wrapping_add(1);
     }
 
     pub(super) fn set_picker(&mut self, p: Rc<dyn Picker>) {
@@ -233,7 +243,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
 /// own thread and its answer comes back through `chooser-done` to [`finish_picks`]. While
 /// one is open no second opens.
 fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
-    let (picker, start, tx) = {
+    let (picker, start, tx, generation) = {
         let mut ctl = c.borrow_mut();
         if ctl.sit.chooser_open {
             return;
@@ -243,11 +253,12 @@ fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
             ctl.sit.picker.clone(),
             ctl.model.sitting_folder().map(std::path::Path::to_path_buf),
             ctl.sit.pick_tx.clone(),
+            ctl.sit.chooser_gen,
         )
     };
     let weak = app.as_weak();
     let reply: PickReply = Box::new(move |answer| {
-        let _ = tx.send((what, answer));
+        let _ = tx.send((generation, what, answer));
         let _ = weak.upgrade_in_event_loop(|app| {
             app.global::<CreateBridge>().invoke_chooser_done();
         });
@@ -273,7 +284,10 @@ fn finish_picks(app: &AppWindow, c: &Shared) {
             if next.is_some() {
                 ctl.sit.chooser_open = false;
             }
-            next
+            next.map(|(generation, what, answer)| {
+                // An answer of an older generation changes nothing.
+                (what, answer.filter(|_| generation == ctl.sit.chooser_gen))
+            })
         };
         let Some((what, answer)) = next else { break };
         match (what, answer) {

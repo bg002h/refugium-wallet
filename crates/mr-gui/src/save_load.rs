@@ -509,6 +509,7 @@ fn start_finish(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
         ctl.save.session.close();
+        ctl.drop_chooser_answers();
     }
 }
 
@@ -690,6 +691,7 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     let mut ctl = c.borrow_mut();
     ctl.save.saving = false;
     ctl.save.session.close();
+    ctl.drop_chooser_answers();
     false
 }
 
@@ -737,12 +739,14 @@ fn close_item(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
         ctl.save.session.close();
+        ctl.drop_chooser_answers();
     }
     refresh(app, c);
 }
 
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().drop_chooser_answers();
     release_waiting_run(c);
     app.invoke_switch_profile();
     redraw_restore(app, c);
@@ -775,6 +779,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
+    c.borrow_mut().drop_chooser_answers();
     let on_restore = c.borrow().save.session.item_on_restore();
     let to_dashboard = dashboard && {
         let ctl = c.borrow();
@@ -846,6 +851,7 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
         ctl.save.session.close();
+        ctl.drop_chooser_answers();
     }
     refresh(app, c);
 }
@@ -1083,6 +1089,7 @@ fn show_new(app: &AppWindow, c: &Shared, what: NewWork) {
 
 /// New work shows its first step: Create's step 1, or Restore's after its `opened`.
 fn begin_new(app: &AppWindow, c: &Shared, what: NewWork) {
+    c.borrow_mut().drop_chooser_answers();
     match what {
         NewWork::Create => {
             app.global::<ShellBridge>()
@@ -1105,6 +1112,7 @@ fn close_and_start(app: &AppWindow, c: &Shared) {
         let ctl = &mut *guard;
         ctl.save.after = None;
         ctl.save.question_message.clear();
+        ctl.drop_chooser_answers();
         let restore = ctl.save.restore.clone();
         with_restore(&restore, |r| {
             ctl.save.session.close_and_start(&mut ctl.model, r)
