@@ -399,10 +399,20 @@ fn create_steps_1_and_2(app: &AppWindow) {
     create_fill_1_and_2(app);
 }
 
+/// FIX file workflow D4: when the window holds work, the start screen's "Create a Refugium" and
+/// "Open a Refugium from its plates" ask the New question first; these rows start fresh work,
+/// so they answer "Close without saving".
+fn answer_new(app: &AppWindow) {
+    if let Some(b) = by_role(app, AccessibleRole::Button, "Close without saving") {
+        b.invoke_accessible_default_action();
+    }
+}
+
 /// The Create route, from the start screen.
 fn create_open(app: &AppWindow) {
     to_start(app);
     by_label(app, "Create a Refugium").invoke_accessible_default_action();
+    answer_new(app);
     assert_eq!(route(app), Route::CreateSetup);
 }
 
@@ -415,7 +425,7 @@ fn create_fill_1_and_2(app: &AppWindow) {
     b.invoke_tick_row_role(a, common::role_index("creator"), true);
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = b.invoke_add_participant();
+    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
     b.invoke_tick_row_role(h, common::role_index("heir"), true);
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
@@ -461,6 +471,7 @@ fn fill_restore_set(b: &RestoreBridge) {
 fn restore_step5(app: &AppWindow) {
     to_start(app);
     by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    answer_new(app);
     assert_eq!(route(app), Route::Restore);
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
@@ -595,6 +606,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     // Restore.
     to_start(&app);
     by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    answer_new(&app);
     let r = app.global::<RestoreBridge>();
     assert_eq!(r.get_step(), 2, "Synced: step 1 is skipped");
     visit("Restore step 2", &app);
@@ -1552,7 +1564,8 @@ fn stop_1_node_opener_only_while_not_synced() {
     pump_for(Duration::from_millis(20));
     assert!(sc.events().is_empty(), "the opener calls Core");
     to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    // FIX file workflow D12: Create's work is held; it is reached by "Return to your work".
+    by_label(&app, "Return to your work").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
     assert_eq!(b.get_step(), 4, "Create's step");
@@ -5711,18 +5724,14 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     let r = app.global::<RestoreBridge>();
     assert!(r.invoke_open_step(5));
     want(&app, "Check", false, "while the run waits");
-    to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    // FIX file workflow D2: one work per window, so Create cannot be filled while the Restore
+    // run waits; the New question's "Close without saving" discards the waiting run and gives
+    // back its node job lock (review rw#149 I-1), so Restore's Check works again and Create's
+    // Mint is enabled once Create is filled.
+    restore_step5(&app);
+    want(&app, "Check", true, "after the waiting run was discarded");
+    create_step4(&app);
     let c = app.global::<CreateBridge>();
-    assert!(c.invoke_open_step(4));
-    want(&app, "Mint", false, "while a Restore run waits");
-    to_start(&app);
-    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
-    assert!(r.invoke_open_step(6));
-    press(&app, "Back");
-    to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
-    assert!(c.invoke_open_step(4));
     want(&app, "Mint", true, "after the run ended");
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Mint");
@@ -6702,7 +6711,7 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]

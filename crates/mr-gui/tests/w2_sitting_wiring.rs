@@ -798,7 +798,7 @@ fn w2_wire_section_renders() {
     use common::has_label;
     let r = rig_with_example(Platform::Linux);
     // The route and the step, as a holder opens them.
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Choose the sitting folder…"));
@@ -855,7 +855,7 @@ fn w2_wire_plate_fields() {
     assert_eq!(row.holder_result, "");
     assert!(!row.done);
     // The two fields, each with its Check button, are on the screen at step 4.
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4), "step 4 opens");
     assert!(has_label(&r.app, "Verify code"));
     assert!(has_label(&r.app, "Holder's check"));
@@ -867,7 +867,7 @@ fn w2_wire_plate_nothing_while_typing() {
     use common::by_label;
     let (r, _d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     by_label(&r.app, "Verify code").set_accessible_value("9A6A");
     by_label(&r.app, "Holder's check").set_accessible_value("Creator checked");
@@ -928,7 +928,7 @@ fn w2_wire_plate_enter_is_check() {
     use common::by_label;
     let (r, d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     let field = by_label(&r.app, "Verify code");
     // Focus the field with a click, type a wrong code, press Enter.
@@ -975,7 +975,7 @@ fn w2_wire_plate_check_button() {
     use i_slint_backend_testing::ElementHandle;
     let (r, d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
     let checks = || -> Vec<ElementHandle> {
         ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
@@ -1109,7 +1109,7 @@ fn w2_wire_label_offer() {
     assert!(!b.get_label_confirming());
     assert_eq!(spy.labels.lock().unwrap().len(), 1, "Cancel runs nothing");
     // The offer is on the screen at step 5 and at step 6, with its action.
-    by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(5), "step 5 opens");
     assert!(has_label(&r.app, "Add root 1's label plate"));
     assert!(b.invoke_open_step(6), "step 6 opens");
@@ -1305,7 +1305,7 @@ fn write_i9(r: &Rig, pass: bool) {
 fn w2_wire_phone_question() {
     use common::{has_label, shows_line};
     let r = rig_with_example(Platform::Linux);
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
     let sec = |r: &Rig| r.create.with_model(&r.app, |m| m.phone_section().unwrap());
     // The answer: No is chosen; Yes is on the screen and opens the rest.
@@ -1344,7 +1344,7 @@ fn w2_wire_phone_notice() {
     use common::{has_label, shows_line};
     let (r, _d, _p) = phone_exported(false);
     read_it(&r);
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
     let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
     assert!(shows_line(&r.app, &n.text));
@@ -1363,7 +1363,7 @@ fn w2_wire_phone_closing_and_watch() {
     read_it(&r);
     mint_lines(&r, hot_lines());
     let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(5));
     // W2-C-01 and W2-C-02 with "Read the closing result"; no spend or watch yet.
     let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
@@ -1429,7 +1429,7 @@ fn w2_wire_phone_closing_write_again() {
     // The folder cannot be written: Mint's card stands, W2-C-07 shows with its action.
     std::fs::set_permissions(&d.0, std::fs::Permissions::from_mode(0o555)).unwrap();
     mint_lines(&r, hot_lines());
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(r.app.global::<CreateBridge>().invoke_open_step(5));
     let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
     assert!(v.lines[1].starts_with(W2_C_07_HEAD), "{:?}", v.lines);
