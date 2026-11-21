@@ -4093,9 +4093,19 @@ fn w2_finish_reopen_keeps_exchange() {
     };
     let done = big(|| refugium_view::create::run_replay(call, &api));
     let m2 = CreateModel::new()
-        .replayed(&draft, &replay, done, &card.strings.join("\n"), &card.digest, &notes)
+        .replayed(
+            &draft,
+            &replay,
+            done,
+            &card.strings.join("\n"),
+            &card.digest,
+            &notes,
+        )
         .expect("the reopened item");
-    assert!(m2.exchange_complete(), "the kept exchange survives the reopen");
+    assert!(
+        m2.exchange_complete(),
+        "the kept exchange survives the reopen"
+    );
     let g = m2.finish_gate(&node);
     assert!(g.enabled, "{:?}", g.reason);
 }

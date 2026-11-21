@@ -157,7 +157,9 @@ fn rig() -> Rig {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-    let Installed { create, restore, .. } = shell::install_round(
+    let Installed {
+        create, restore, ..
+    } = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.clone().factory()),
@@ -1711,7 +1713,8 @@ fn w2_finish_waits_for_exchange_wired() {
     settle(&r.app);
     assert_eq!(r.sc.calls().len(), before, "the handler itself refuses");
     assert!(
-        !r.restore.with_model(|m| m.held() || m.finish_note().is_some()),
+        !r.restore
+            .with_model(|m| m.held() || m.finish_note().is_some()),
         "Restore was given no inputs"
     );
     // Complete the exchange: pass, Watch only, an account.
