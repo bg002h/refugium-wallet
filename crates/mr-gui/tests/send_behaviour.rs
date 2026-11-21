@@ -210,7 +210,8 @@ fn press(app: &AppWindow, label: &str) {
     // Balance has no Send button of its own (G-S3): Send is the wallet's. Without a wallet open
     // the test makes the two calls that the wallet's Send button makes.
     if label == "Send" && by_role(app, AccessibleRole::Button, label).is_none() {
-        app.global::<mr_gui::ui::BalanceBridge>().invoke_send_opened();
+        app.global::<mr_gui::ui::BalanceBridge>()
+            .invoke_send_opened();
         app.global::<mr_gui::ui::ShellBridge>()
             .invoke_navigate(mr_gui::ui::Route::RoundSend);
         return;
