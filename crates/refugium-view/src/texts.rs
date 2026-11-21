@@ -113,8 +113,73 @@ pub const CONTINUE_CREATE: &str = "Continue to Create a Refugium";
 /// The place Restore (UI §12.1).
 pub const CONTINUE_RESTORE: &str = "Continue to Open a Refugium from its plates";
 /// The place Balance.
-pub const CONTINUE_BALANCE: &str = "Continue to Balance";
+pub const CONTINUE_DASHBOARD: &str = "Continue to Dashboard";
 /// The place Receive.
 pub const CONTINUE_RECEIVE: &str = "Continue to Receive";
 /// The place Send.
 pub const CONTINUE_SEND: &str = "Continue to Send";
+/// The place Plates (screens plan A2, coordinator ruling 2026-11-19: the
+/// built `CONTINUE_*` pattern).
+pub const CONTINUE_PLATES: &str = "Continue to Plates";
+/// The place Signers (same ruling).
+pub const CONTINUE_SIGNERS: &str = "Continue to Signers";
+/// The place Settings (same ruling).
+pub const CONTINUE_SETTINGS: &str = "Continue to Settings";
+
+/// T-NV-01: the page of every unbuilt target (SP-13).
+pub const NV_UNBUILT: &str = "Not in this version yet.";
+/// T-NV-02: the button on an unbuilt page.
+pub const NV_CLOSE: &str = "Close";
+/// T-FW-01: the title of "Finding your way".
+pub const FW_TITLE: &str = "Finding your way in Refugium Wallet";
+/// T-FW-02: its lead.
+pub const FW_LEAD: &str = "Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.";
+/// T-FW-03 to T-FW-15, in order: each item is a bold name (up to and
+/// including its first full stop) and a line (the rest).
+pub const FW_ITEMS: [&str; 13] = [
+    "Dashboard: home. Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next.",
+    "Plates. Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page.",
+    "Signers. Which signer has each wallet's policy registered, as this app recorded it.",
+    "Node. Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it.",
+    "Settings. This computer's settings, with rows for the Recovery manual and the glossary.",
+    "Any cell opens its wallet. Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too.",
+    "Recheck balance. Reads this Refugium from your node again. The time of the last read is beside it.",
+    "Receive. Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address.",
+    "How Refugium works. The short tour of Refugium. The Recovery manual and the glossary open from it too.",
+    "The path: where you are. All refuges, then the refuge, then the epoch. Click All refuges to go back to the dashboard, or the refuge's name to go back with its row picked out.",
+    "Esc goes up one level. From an action to its wallet, from a wallet to the dashboard.",
+    "This wallet's actions. Refresh the wait and Move forward each open a screen of two steps: what changes, then save for signing. When you finish, you come back to this wallet.",
+    "Send. Sends from this wallet only, the same way: build, save for signing, then back here.",
+];
+
+/// An item of [`FW_ITEMS`] split into its bold name and its line: the name is
+/// the text up to and including the first ". ".
+pub fn fw_item(item: &str) -> (&str, &str) {
+    match item.find(". ") {
+        Some(i) => (&item[..=i], &item[i + 2..]),
+        None => (item, ""),
+    }
+}
+
+/// The dashboard's "How Refugium works" button (SP-6).
+pub const HOW_REFUGIUM_WORKS: &str = "How Refugium works";
+/// The "Recovery manual" button and rows (SP-13).
+pub const RECOVERY_MANUAL: &str = "Recovery manual";
+/// The "Glossary" rows and entries (SP-13).
+pub const GLOSSARY: &str = "Glossary";
+/// The "Finding your way" entry (SP-13).
+pub const FINDING_YOUR_WAY: &str = "Finding your way";
+
+/// T-SH-02: the crumb's first part (SP-5).
+pub const ALL_REFUGES: &str = "All refuges";
+/// T-SH-03: beside the crumb.
+pub const ESC_HINT: &str = "Esc up one level";
+/// T-SD-01: Send's crumb part and title.
+pub const SEND_TITLE: &str = "Send";
+/// A wallet screen's subtitle after `<GLOSS e>` (SP-8 item 1).
+pub const MAIN_WALLET_SUFFIX: &str = " · Main wallet";
+
+/// `<GLOSS e>` (SP-2) of `<E>` `epoch`: "<E> (epoch e in mr)".
+pub fn gloss(epoch: &str, e: u64) -> String {
+    format!("{epoch} (epoch {e} in mr)")
+}

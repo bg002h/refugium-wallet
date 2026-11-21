@@ -1299,8 +1299,8 @@ fn run_e34_r14_tip_check() {
     for (job, button) in [
         (JobKind::Check, "Check"),
         (JobKind::Mint, "Mint"),
-        (JobKind::BalanceRead, "Refresh"),
-        (JobKind::ReceiveRead, "Refresh"),
+        (JobKind::BalanceRead, "Recheck balance"),
+        (JobKind::ReceiveRead, "Recheck balance"),
         (JobKind::Build, "Build PSBT"),
     ] {
         for (check, reply, want) in [

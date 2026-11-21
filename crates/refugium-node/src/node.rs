@@ -239,12 +239,20 @@ pub struct Ticket {
     values: NodeValues,
     network: Network,
     start_up: bool,
+    /// The starting button's name when it is not the job kind's own (SP-7).
+    button: Option<&'static str>,
 }
 
 impl Ticket {
     /// The job.
     pub fn kind(&self) -> JobKind {
         self.token.kind()
+    }
+
+    /// The name of the button that started the job, for row R14's text: the one the job was
+    /// started as, else its kind's own.
+    pub fn button(&self) -> Option<&'static str> {
+        self.button.or_else(|| self.kind().button())
     }
 
     /// The values it uses.
@@ -546,6 +554,7 @@ impl Node {
             },
             network: self.network,
             start_up,
+            button: None,
         })
     }
 
@@ -611,7 +620,16 @@ impl Node {
             values,
             network: self.network,
             start_up: false,
+            button: None,
         })
+    }
+
+    /// [`Self::begin_job`] for a job whose starting button is named `button` (row R14's text names
+    /// the button that started the job, SP-7).
+    pub fn begin_job_as(&mut self, kind: JobKind, button: &'static str) -> Result<Ticket, Refusal> {
+        let mut ticket = self.begin_job(kind)?;
+        ticket.button = Some(button);
+        Ok(ticket)
     }
 
     /// A job other than a Connect ended. A reply of row R1 to R4, R12 or R13

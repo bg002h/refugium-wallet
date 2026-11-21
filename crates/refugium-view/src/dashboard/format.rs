@@ -118,11 +118,11 @@ pub fn when(height: i64, dating: Dating) -> String {
     }
 }
 
-/// A relative wait of `blocks` in the library's "after N days" family: whole
-/// days rounded down, at 9 minutes per block (`mr_codec::hot::days_text` over
-/// `tip::DATE_SECONDS_PER_BLOCK`, as mr's own hand-out text does).
+/// A relative wait of `blocks` in the library's own form, "52,560 blocks (328
+/// to 402 days)" (`mr_codec::hot::blocks_wait_text`, SP-23): no conversion of
+/// ours.
 pub fn wait_text(blocks: u32) -> String {
-    mr_codec::hot::days_text(i128::from(blocks) * i128::from(tip::DATE_SECONDS_PER_BLOCK))
+    mr_codec::hot::blocks_wait_text(i128::from(blocks))
 }
 
 /// The epoch's numeral: Roman up to XXXIX, Arabic above (UI §5.4). Epoch 0 has

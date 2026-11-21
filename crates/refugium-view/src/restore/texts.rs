@@ -101,7 +101,7 @@ pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every p
 pub const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
 /// §12.1 step 6 [W3b]: under Continue while it is disabled.
 pub const CONTINUE_WAITS: &str =
-    "Continue opens Balance once Bitcoin Core is watching this Refugium.";
+    "Open your Refugium works once Bitcoin Core is watching this Refugium.";
 /// §12.1 item 8 [W3d]: what the watch wallet holds, `n` the run's last
 /// `getwalletinfo` `txcount`.
 pub fn holds_text(n: u64) -> String {
