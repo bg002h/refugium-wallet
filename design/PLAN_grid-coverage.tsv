@@ -132,9 +132,9 @@
 120	GR-5	The grid has no move, refresh or bulk button (plane walk P12;	grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer
 121	GR-5	**Tags** (each a pill, 12 px weight 600 Plex Sans, 0.06em, `radius-pill`,	grp_tag_table, grid_cell_tags_by_first_coins
 121	GR-5	The tag follows the first coins (backlog 2 Q1; AGREED (i): with	grp_tag_table, grid_cell_tags_by_first_coins
-122	GR-5	T-GR-21 **Empty**: the cell is empty.	grp_tag_table
-122	GR-5	Outline 1 px `line-muted`, text `caption`.	grp_tag_table
-123	GR-5	T-GR-22 **Open to heir**: funded, and either epoch e is open (SP-2	grp_tag_table
+122	GR-5	T-GR-21 **Empty**: the cell is empty.	grp_tag_table, grid_floored_wait_open_epoch_not_open_to_heir
+122	GR-5	Outline 1 px `line-muted`, text `caption`.	grp_tag_table, grid_floored_wait_open_epoch_not_open_to_heir
+123	GR-5	T-GR-22 **Open to heir**: funded, and either the first coins are due,	grp_tag_table
 123	GR-5	Solid `amber-500` fill, `on-amber` text, warning icon (11-17 Q2).	grp_tag_table
 124	GR-5	**One pill** (Brian 2026-11-19, drop the second pill, Q-53, Q-54, E-G11): a	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
 124	GR-5	The move or the refresh that an Open to heir cell calls	grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target
@@ -144,16 +144,16 @@
 125	GR-5	Outline 1 px `amber-500`, `amber-500` text, arrow icon.	grp_tag_table
 126	GR-5	T-GR-24 **Refresh soon**: funded, not Open to heir, the opening path is	grp_tag_table
 126	GR-5	Outline 1 px `amber-500`, `amber-500` text, clock icon.	grp_tag_table
-127	GR-5	T-GR-25 **Funded**: funded and none of the above.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-127	GR-5	`ice-200` fill, `on-ice` text, check icon.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-128	GR-5	With d(k) refused (SP-2 "Kinds when d(k) is refused") a cell shows	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-128	GR-5	With d(k) none, kinds follow SP-2 "Kinds when d(k) is none".	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-129	GR-5	A **calendar cell** (GR-2) has an opening, its date, but no opening	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-129	GR-5	It shows the tag the list above gives, whatever its lock format	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-129	GR-5	Its bar takes that tag's look (item 2).	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-129	GR-5	It draws no rail mark, no ring arc and no leader (each	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-130	GR-5	A cell has **no opening** when it is not a calendar cell,	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
-130	GR-5	Such a cell shows no tag, no rail mark, no ring arc	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state
+127	GR-5	T-GR-25 **Funded**: funded and none of the above.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+127	GR-5	`ice-200` fill, `on-ice` text, check icon.	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+128	GR-5	With d(k) or o(k) refused (SP-2 "Kinds when d(k) is refused"; o(k)	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+128	GR-5	With d(k) none, kinds follow SP-2 "Kinds when d(k) is none".	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+129	GR-5	A **calendar cell** (GR-2) has an opening, its date, but no opening	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+129	GR-5	It shows the tag the list above gives, whatever its lock format	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+129	GR-5	Its bar takes that tag's look (item 2).	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+129	GR-5	It draws no rail mark, no ring arc and no leader (each	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+130	GR-5	A cell has **no opening** when it is not a calendar cell,	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
+130	GR-5	Such a cell shows no tag, no rail mark, no ring arc	grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim
 131	GR-5	**Rail marks** (on the row rail, at F's x; a funded cell	grp_rail_marks, grid_empty_cell_ideal_x
 131	GR-5	An empty wait cell with no d(k) has no mark.	grp_rail_marks, grid_empty_cell_ideal_x
 135	GR-6	On every wait cell, in the stopwatch at the top of the	grid_ring_drains_from_twelve, grp_ring_cases, grp_cell_faces
@@ -195,7 +195,7 @@
 157	GR-8	Funded, date path, not Open to heir: the parent's T-WS-09 (design/SPEC_screens_plan.md@38ad064:L225); Move	grid_hover_card_texts
 158	GR-8	Funded, wait path, not Open to heir: the parent's T-WS-07 (design/SPEC_screens_plan.md@38ad064:L223) with	grid_cell_short_reading_lines, grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_hover_card_texts
 159	GR-8	Only unconfirmed wait coins: T-GR-38.	grid_hover_card_texts
-160	GR-8	Open to heir, epoch e open: T-GR-39 then T-GR-40 (the stays-open sentence,	grid_hover_card_texts, grid_cell_tags_by_first_coins
+160	GR-8	Open to heir, epoch e open: T-GR-39 then T-GR-40 (the stays-open sentence,	grid_hover_card_texts, grid_cell_tags_by_first_coins, grid_floored_wait_open_epoch_not_open_to_heir
 161	GR-8	Open to heir, wait coins due: T-GR-39 then T-GR-109 when Move forward	grid_due_hover_by_target
 162	GR-8	d(k) refused: T-GR-42. 4.	grid_refused_row, grid_variant_coins_lead_the_cell
 163	GR-8	Variant share (only when a variant wallet holds coins; AGREED (iii); VARIANT	grid_variant_coins_lead_the_cell, grid_hover_card_texts
@@ -263,14 +263,15 @@
 194	GR-11	The right-edge marker (GR-3.7) is a button; its accessible name is T-GR-90,	grid_more_marker_looks, grp_a11y_names
 195	GR-11	After an order is chosen from the menu, the order button's description	grp_order_button_and_menu_look
 196	GR-11	Each banner (GR-12) is one selectable block with its heading; its buttons	grp_banner_on_screen
-200	GR-12	**Shows** (plane walk P10 (a); 11-17 Q6 "stays separate"; GRID WALK Q8	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	A wallet's arrival height is its epoch date H; with no epoch	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	A coin whose own opening is not reached is never an arrived	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	A wallet with no arrival height (a calendar cell's wallet, a calendar	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	There are two banners, two separate notices (Q-57): an arrived coin is	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	(slot 0) holds it and the **variant banner**'s when a hidden variant	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	Each banner shows when, in the latest read, one of its own	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
-200	GR-12	They sit above the grid panel, below the read line, full width	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening
+200	GR-12	**Shows** (plane walk P10 (a); 11-17 Q6 "stays separate"; GRID WALK Q8	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	A coin of a refuge whose d(k) or o(k) is refused is	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	A wallet's arrival height is its epoch date H; with no epoch	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	A coin whose own opening is not reached is never an arrived	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	A wallet with no arrival height (a calendar cell's wallet, a calendar	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	There are two banners, two separate notices (Q-57): an arrived coin is	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	(slot 0) holds it and the **variant banner**'s when a hidden variant	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	Each banner shows when, in the latest read, one of its own	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
+200	GR-12	They sit above the grid panel, below the read line, full width	grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries
 201	GR-12	**Look**: each banner is the amber notice (DR "Feedback: warning": `amber-surface` fill,	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_both_stacked, grid_banner_confirmed_over_own_coins
 201	GR-12	Each banner's body is judged over its own arrived coins not in	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_both_stacked, grid_banner_confirmed_over_own_coins
 201	GR-12	**Main banner** (E-G12): one cell and every one of its coins confirmed:	grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_both_stacked, grid_banner_confirmed_over_own_coins
