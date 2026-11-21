@@ -267,6 +267,31 @@ fn fixtures_cover_every_network() {
     }
 }
 
+/// build-journey-closure row 2: Back to start leaves nothing of the closed Refugium's screens
+/// (the open wallet, how Send and Receive were reached, where the Node and unbuilt pages were
+/// opened from) for the next Refugium to read.
+#[test]
+fn journey_back_to_start_clears_the_screens_state() {
+    let mut app = AppView::new(fixtures::profiles());
+    app.select_profile(0).unwrap();
+    app.navigate(Route::Dashboard).unwrap();
+    app.navigate(Route::Node).unwrap();
+    app.open_wallet_receive(0, 1, "Everyday");
+    app.navigate(Route::Send).unwrap();
+    assert!(app.send_from_wallet());
+    app.navigate(Route::Tour).unwrap();
+    app.back_to_start();
+    assert_eq!(app.route(), Route::Start);
+    assert!(app.wallet().is_none(), "the closed Refugium's wallet");
+    assert!(!app.send_from_wallet(), "Send's origin");
+    assert!(!app.receive_pressed(), "Receive's press");
+    assert_eq!(
+        app.continue_to().0,
+        Route::Start,
+        "the Node screen's origin"
+    );
+}
+
 #[test]
 fn start_flows_carry_no_profile_chrome() {
     let mut app = AppView::new(fixtures::profiles());

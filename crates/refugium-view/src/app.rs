@@ -313,6 +313,12 @@ impl AppView {
     pub fn back_to_start(&mut self) {
         self.active = None;
         self.route = Route::Start;
+        // Nothing of the closed Refugium's screens stays for the next one to read.
+        self.wallet = None;
+        self.send_from_wallet = false;
+        self.receive_pressed = false;
+        self.node_opened_from = None;
+        self.page_opened_from = None;
     }
 
     /// Whether the window shows the open profile's chrome (the sidebar with the

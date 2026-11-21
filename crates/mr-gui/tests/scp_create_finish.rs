@@ -19,7 +19,8 @@ use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::CreateBridge;
 use mr_gui::ui::{
-    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    AppWindow, BalanceBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
+    ShellBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -941,5 +942,194 @@ fn scp_create_finish_drops_foreign_seat_check() {
         req.seat_checks.seat_check.len(),
         2,
         "the card's own, one per seat"
+    );
+}
+
+// ---- the journey's loop: Back to Start, a second Refugium (build-journey-closure) -----
+
+/// The window with a preset minted, finished (T-EN-01) to the dashboard, the read settled.
+fn finished_dashboard(sc: &ScriptedCore, spy: &Arc<KeySpy>) -> (AppWindow, shell::Installed) {
+    let (app, installed) = app_with_api(sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let descs = descriptors_of(card_lines(&app), spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(sc, &rn, &descs);
+    script_read(sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    (app, installed)
+}
+
+/// SP-4 item 4, from the dashboard: "Back to start" shows Start with Create's work and the
+/// minted card still held, so the built close question asks (Save / Not now), and no dashboard
+/// chrome shows.
+#[test]
+fn journey_back_to_start_from_dashboard() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, _installed) = finished_dashboard(&sc, &spy);
+    press(&app, "Back to start");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(has_label(&app, "Create a Refugium"), "Start's entries");
+    assert!(
+        has_label(&app, "Return to your work"),
+        "the unsaved work is offered back"
+    );
+    assert!(
+        has_label(
+            &app,
+            "Save this Refugium? It records your plates. Losing it never loses funds."
+        ),
+        "the minted question asks"
+    );
+    assert!(!has_label(&app, "Confirmed"), "no dashboard left on screen");
+}
+
+/// A second Refugium: after Back to start, Create a Refugium asks the New question, "Close
+/// without saving" opens Create on step 1 with every input, the card, Restore's finish inputs, the
+/// kept results and the hand-back and phone state of the first Refugium gone.
+#[test]
+fn journey_second_refugium_is_fresh() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = finished_dashboard(&sc, &spy);
+    let first_set_id = app.global::<CreateBridge>().get_set_id().to_string();
+    assert!(!first_set_id.is_empty());
+    assert!(
+        installed
+            .restore
+            .with_model(|m| m.verify_request())
+            .is_some(),
+        "the first Refugium's inputs sit in Restore"
+    );
+    press(&app, "Back to start");
+    settle(&app);
+    press(&app, "Create a Refugium");
+    settle(&app);
+    assert!(has_label(&app, "Close without saving"), "the New question");
+    press(&app, "Close without saving");
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 1, "step 1");
+    assert!(!b.get_minted(), "no Minted card");
+    assert_eq!(b.get_card().row_count(), 0, "no card lines");
+    assert!(b.get_set_id().is_empty(), "no set id");
+    assert!(b.get_digest().is_empty(), "no digest");
+    assert!(
+        b.get_rows().iter().all(|r| r.name.is_empty()),
+        "no typed names (a fresh Create shows one empty row)"
+    );
+    assert!(b.get_summary_preset().is_empty(), "no preset chosen");
+    assert!(!b.get_phone_on(), "no phone wallet");
+    assert_eq!(
+        b.get_handback_notice().row_count(),
+        0,
+        "no hand-back notice"
+    );
+    assert!(!b.get_sitting_exported(), "no sitting exported");
+    assert!(
+        installed
+            .restore
+            .with_model(|m| m.verify_request())
+            .is_none(),
+        "Restore holds nothing of the first Refugium"
+    );
+    let bl = app.global::<BalanceBridge>();
+    assert!(!bl.get_has_sums(), "no kept results");
+    assert!(!has_label(&app, "Confirmed"), "no sums on screen");
+    assert!(bl.get_address().is_empty(), "no hand-out address");
+    assert!(
+        !app.global::<mr_gui::ui::GridBridge>().get_shown(),
+        "no grid of the first Refugium"
+    );
+    // The preset starts a second Refugium that is the first's equal, not its leftovers.
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    assert_eq!(b.get_rows().row_count(), 2, "the preset's two rows");
+    assert!(
+        b.get_rows().iter().all(|r| r.name.is_empty()),
+        "no name of the first Refugium (Ann, Ben)"
+    );
+}
+
+fn open_saved_work(app: &AppWindow, path: &Path) {
+    press(app, "Open saved work");
+    field(app, "Open from").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    press_id(app, "SlOpenDialog::open-button");
+    settle(app);
+}
+
+/// SL-10, "Continuing a minted setup", on this build's own file: a preset is minted and saved,
+/// the window dropped; Open saved work asks T30, Continue (the working pulse shows while it runs)
+/// reaches Create's step 5 with the same card, never T31.
+#[test]
+fn journey_reopen_minted_save() {
+    let dir = root("journey_reopen");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let (app, _i) = app_with_api(
+        &sc,
+        Some(services(&dir, &knobs, true)),
+        Arc::new(KeySpy::default()),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(app);
+
+    let (app, _i) = app_with_api(
+        &script(),
+        Some(services(&dir, &knobs, true)),
+        Arc::new(KeySpy::default()),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    open_saved_work(&app, &path);
+    let cont = ElementHandle::find_by_element_id(&app, "SlReopenQuestion::reopen-continue")
+        .next()
+        .expect("the file's question (T30)");
+    assert!(has_label(&app, "Continue at Plate plan"));
+    let idle_dots = ElementHandle::find_by_element_type_name(&app, "PulseDot").count();
+    drop(cont);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Continue started", |a| {
+        a.global::<SaveLoadBridge>().get_running() || route(a) == Route::CreateSetup
+    });
+    if app.global::<SaveLoadBridge>().get_running() {
+        assert_eq!(
+            ElementHandle::find_by_element_type_name(&app, "PulseDot").count(),
+            idle_dots + 1,
+            "the working pulse while Continue runs"
+        );
+    }
+    pump_until(&app, "Create's step 5", |a| {
+        idle(a) && route(a) == Route::CreateSetup
+    });
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 5, "SL-10: Plate plan");
+    assert!(b.get_minted(), "the card shows");
+    assert_eq!(card_lines(&app), card, "the same card");
+    assert!(
+        !has_label(
+            &app,
+            "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet."
+        ),
+        "no T31 refusal"
     );
 }
