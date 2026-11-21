@@ -33,7 +33,10 @@ fn on_thread(ask: impl FnOnce() -> Option<PathBuf> + Send + 'static, reply: Pick
     let started = std::thread::Builder::new()
         .name("refugium-chooser".into())
         .spawn(move || {
-            let answer = ask();
+            // A panic in the chooser answers `None`, so the caller's chooser never stays open.
+            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask))
+                .ok()
+                .flatten();
             let taken = theirs.lock().ok().and_then(|mut g| g.take());
             if let Some(reply) = taken {
                 reply(answer);
@@ -103,5 +106,22 @@ mod tests {
         let (a, on) = answer_rx.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(a, Some(PathBuf::from("/chosen")));
         assert_ne!(on, caller, "the answer came on the caller's thread");
+    }
+
+    /// M1: a chooser that panics still answers (`None`), so the caller's chooser-open flag
+    /// clears and its buttons come back.
+    #[test]
+    fn on_thread_answers_none_when_the_chooser_panics() {
+        let (answer_tx, answer_rx) = channel();
+        on_thread(
+            || panic!("the chooser broke"),
+            Box::new(move |a| {
+                let _ = answer_tx.send(a);
+            }),
+        );
+        let a = answer_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("a panicking chooser never answered");
+        assert_eq!(a, None);
     }
 }
