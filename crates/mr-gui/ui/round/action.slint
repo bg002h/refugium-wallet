@@ -3,7 +3,7 @@
 // component shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { IceButton, PageKey } from "../widgets.slint";
+import { IceButton, PageKey, Shield } from "../widgets.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Modal } from "modal.slint";
 import { PageTitle } from "parts.slint";
@@ -11,7 +11,41 @@ import { TickBox } from "create.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { Crumb } from "../wallet.slint";
 
+// One tile of the picture: a wait ring or a calendar page.
+export struct PicTile {
+    ring: bool,
+    amber: bool,
+    arc-path: string,
+    arc-full: bool,
+    big: string,
+    small: string,
+    shield: bool,
+}
+
+// One row of the Details table.
+export struct DetailRowView {
+    label: string,
+    value: string,
+}
+
 export global ActionBridge {
+    // The picture and the Details table (Rust sets them from the model).
+    in property <bool> has-picture;
+    in property <string> pic-before-head;
+    in property <PicTile> pic-before;
+    in property <string> pic-before-caption;
+    in property <string> pic-into-head;
+    in property <string> pic-into-refuge;
+    in property <string> pic-into-epoch;
+    in property <string> pic-into-amount;
+    in property <string> pic-after-head;
+    in property <PicTile> pic-after;
+    in property <string> pic-after-caption;
+    in property <string> pic-now-ends;
+    in property <string> pic-will-end;
+    in property <string> details-heading;
+    in property <[DetailRowView]> details;
+
     // The texts set once by Rust.
     in property <string> fee-label;
     in property <string> stepper;
@@ -89,6 +123,140 @@ component Line inherits SelectableText {
     color: Theme.text;
 }
 
+component Card inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 12px;
+}
+
+// A wait ring (the grid's ring at twice the size) or a calendar page.
+component PicTileView inherits Rectangle {
+    in property <PicTile> t;
+    width: 96px;
+    height: 96px;
+    if root.t.ring: Rectangle {
+        Rectangle {
+            x: 8px;
+            y: 8px;
+            width: 80px;
+            height: 80px;
+            border-radius: 40px;
+            border-width: 8px;
+            border-color: Theme.line;
+        }
+        if root.t.arc-full: Rectangle {
+            x: 8px;
+            y: 8px;
+            width: 80px;
+            height: 80px;
+            border-radius: 40px;
+            border-width: 8px;
+            border-color: root.t.amber ? Theme.amber : Theme.ice;
+        }
+        // The grid's arc (a 48 box, radius 14.28) scaled to this ring's centre line (radius 36).
+        if root.t.arc-path != "": Path {
+            x: -12.5px;
+            y: -12.5px;
+            width: 121px;
+            height: 121px;
+            viewbox-width: 48;
+            viewbox-height: 48;
+            commands: root.t.arc-path;
+            fill: transparent;
+            stroke-width: 8px;
+            stroke-line-cap: round;
+            stroke: root.t.amber ? Theme.amber : Theme.ice;
+        }
+        VerticalLayout {
+            padding-left: 26px;
+            padding-right: 26px;
+            alignment: center;
+            Text {
+                text: root.t.big;
+                horizontal-alignment: center;
+                font-family: Theme.display;
+                font-weight: 700;
+                font-size: 20px;
+                color: Theme.text;
+            }
+            Text {
+                text: root.t.small;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-family: Theme.body;
+                font-size: 10px;
+                color: Theme.text-muted;
+            }
+        }
+    }
+    if !root.t.ring: Rectangle {
+        x: (parent.width - 68px) / 2;
+        y: 6px;
+        width: 68px;
+        height: 80px;
+        border-radius: 8px;
+        background: Theme.panel-deep;
+        border-width: 2px;
+        border-color: root.t.amber ? Theme.amber : Theme.line-soft;
+        Rectangle {
+            height: 18px;
+            y: 0px;
+            border-radius: 6px;
+            background: root.t.amber ? Theme.amber : Theme.ice-deep;
+        }
+        if root.t.shield: Shield {
+            scale: 0.55;
+            x: (parent.width - self.width) / 2;
+            y: 28px;
+        }
+        if !root.t.shield: Text {
+            text: root.t.big;
+            y: 18px;
+            width: parent.width;
+            height: parent.height - 18px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: Theme.display;
+            font-weight: 700;
+            font-size: 28px;
+            color: Theme.text;
+        }
+    }
+}
+
+component PicColumn inherits VerticalLayout {
+    in property <string> head;
+    in property <string> caption;
+    in property <bool> caption-amber;
+    in property <PicTile> t;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    spacing: 8px;
+    alignment: start;
+    Text {
+        text: root.head;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        font-family: Theme.mono;
+        font-size: Theme.tag-min;
+        color: Theme.caption;
+    }
+    HorizontalLayout {
+        alignment: center;
+        PicTileView { t: root.t; }
+    }
+    Text {
+        text: root.caption;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        font-family: Theme.body;
+        font-weight: 700;
+        font-size: Theme.body-min;
+        color: root.caption-amber ? Theme.amber : Theme.ice;
+    }
+}
+
 export component ActionScreen inherits Rectangle {
     public function page(k: PageKey) { page.page(k); }
     page := RoundPage {
@@ -134,6 +302,70 @@ export component ActionScreen inherits Rectangle {
                         toggled => { ActionBridge.tick-toggled(); }
                     }
                 }
+                if ActionBridge.has-picture: Card {
+                    picture-body := VerticalLayout {
+                        padding: 18px;
+                        spacing: 12px;
+                        Text {
+                            text: "What changes";
+                            font-family: Theme.display;
+                            font-weight: 700;
+                            font-size: 17px;
+                            color: Theme.text;
+                        }
+                        HorizontalLayout {
+                            spacing: 16px;
+                            PicColumn {
+                                head: ActionBridge.pic-before-head;
+                                t: ActionBridge.pic-before;
+                                caption: ActionBridge.pic-before-caption;
+                                caption-amber: ActionBridge.pic-before.amber;
+                            }
+                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: 22px; }
+                            VerticalLayout {
+                                width: 240px;
+                                spacing: 8px;
+                                alignment: start;
+                                Text {
+                                    text: ActionBridge.pic-into-head;
+                                    horizontal-alignment: center;
+                                    font-family: Theme.mono;
+                                    font-size: Theme.tag-min;
+                                    color: Theme.caption;
+                                }
+                                Rectangle {
+                                    height: 96px;
+                                    border-radius: 10px;
+                                    border-width: 1px;
+                                    border-color: Theme.line-soft;
+                                    background: Theme.panel-deep;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text { text: ActionBridge.pic-into-refuge; horizontal-alignment: center; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; overflow: elide; }
+                                        Text { text: ActionBridge.pic-into-epoch; horizontal-alignment: center; font-family: Theme.display; font-weight: 700; font-size: 18px; color: Theme.text; }
+                                        Text { text: ActionBridge.pic-into-amount; horizontal-alignment: center; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; }
+                                    }
+                                }
+                            }
+                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: 22px; }
+                            PicColumn {
+                                head: ActionBridge.pic-after-head;
+                                t: ActionBridge.pic-after;
+                                caption: ActionBridge.pic-after-caption;
+                                caption-amber: false;
+                            }
+                        }
+                        if ActionBridge.pic-now-ends != "": HorizontalLayout {
+                            spacing: 24px;
+                            alignment: center;
+                            Text { text: "Today"; font-family: Theme.body; font-weight: 700; font-size: Theme.body-min; color: Theme.ice; }
+                            Text { text: ActionBridge.pic-now-ends; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.amber; }
+                            Text { text: "·"; color: Theme.caption; }
+                            Text { text: ActionBridge.pic-will-end; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.ice; }
+                        }
+                    }
+                }
                 GuardedField {
                     label: ActionBridge.fee-label;
                     text <=> ActionBridge.fee;
@@ -141,9 +373,38 @@ export component ActionScreen inherits Rectangle {
                 }
                 if ActionBridge.fee-refusal != "": action-fee-refusal := SelectableNotice { text: ActionBridge.fee-refusal; }
                 VerticalLayout {
-                    spacing: 6px;
-                    action-box-heading := Line { text: ActionBridge.box-heading; }
-                    for l in ActionBridge.box-lines: action-box-line := Muted { text: l; }
+                    spacing: 18px;
+                    if ActionBridge.details.length > 0: Card {
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: ActionBridge.details-heading;
+                                font-family: Theme.display;
+                                font-weight: 700;
+                                font-size: 17px;
+                                color: Theme.text;
+                            }
+                            for row in ActionBridge.details: HorizontalLayout {
+                                spacing: 12px;
+                                action-detail-label := Text { text: row.label; horizontal-stretch: 1; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; }
+                                action-detail-value := Text {
+                                    text: row.value;
+                                    horizontal-alignment: right;
+                                    font-family: Theme.mono;
+                                    font-size: Theme.body-min;
+                                    color: Theme.text;
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        action-box-heading := Line { text: ActionBridge.box-heading; }
+                        for l in ActionBridge.box-lines: action-box-line := Muted { text: l; }
+                    }
                 }
                 HorizontalLayout {
                     spacing: 16px;

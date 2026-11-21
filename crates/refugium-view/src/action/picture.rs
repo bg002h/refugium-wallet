@@ -1,0 +1,462 @@
+//! Step 1's "What changes" picture (Before / Same wallet or New wallet / After, boards D5,
+//! SynthConfirm, DarkRefresh) and its Details table. Pure: drawn from the facts the action
+//! already holds, plus an ESTIMATE of the network fee (the typed rate x the estimated size;
+//! Brian 2026-11-21): the exact fee is step 2's.
+
+use crate::balance::sbtc;
+use crate::dashboard::format::{self, Dating, Tip, epoch_numeral, epoch_title};
+use crate::dashboard::grid::lead_blocks;
+use crate::epoch::Kind;
+use crate::wallet::label::{Reading, read_label, wallet_open_height};
+
+use super::ActionKind;
+
+/// Blocks in a month as the ring counts them (52,560 blocks are 12 months).
+pub const MONTH_BLOCKS: u64 = 4380;
+/// The Details table's heading.
+pub const DETAILS_HEADING: &str = "Details";
+/// The Before caption of coins that are open to the heirs now.
+pub const OPEN_NOW: &str = "Open to your heirs now";
+/// The Before caption of a wait that is nearly over.
+pub const NEARLY_OVER: &str = "Wait nearly over";
+/// The fee rows' value while the estimate is not known (no valid rate typed yet).
+pub const FEE_LATER: &str = "Shown at the next step";
+
+/// A tile of the picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TileView {
+    /// A wait ring (else a calendar page).
+    pub ring: bool,
+    /// Amber (open or soon), else ice.
+    pub amber: bool,
+    /// The ring's filled arc in thousandths of a turn; `None` draws no arc.
+    pub arc: Option<u32>,
+    /// The ring's months left, or the calendar's numeral.
+    pub big: String,
+    /// "of N months left" (a ring).
+    pub small: String,
+    /// Origin's calendar page draws the shield instead of a numeral.
+    pub shield: bool,
+}
+
+/// The time line under the picture (Refresh with a running wait).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimeLine {
+    /// "now ends about Feb 2036".
+    pub now_ends: String,
+    /// "will end about Feb 2037".
+    pub will_end: String,
+}
+
+/// The picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PictureView {
+    /// "Before, oldest coins" or "Before, in Origin".
+    pub before_head: String,
+    /// The Before tile.
+    pub before: TileView,
+    /// Under it.
+    pub before_caption: String,
+    /// "Same wallet" or "New wallet".
+    pub into_head: &'static str,
+    /// The refuge's name.
+    pub into_refuge: String,
+    /// "Origin", "Epoch I".
+    pub into_epoch: String,
+    /// "0.35 BTC" or "1.20 + 0.05 BTC".
+    pub into_amount: String,
+    /// "After, every coin" or "After, in Epoch II".
+    pub after_head: String,
+    /// The After tile.
+    pub after: TileView,
+    /// Under it.
+    pub after_caption: String,
+    /// The time line, when a wait is running.
+    pub time_line: Option<TimeLine>,
+}
+
+/// One row of the Details table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DetailRow {
+    /// The left cell.
+    pub label: String,
+    /// The right cell; lines are joined by a newline.
+    pub value: String,
+}
+
+/// What the picture and the table are drawn from.
+pub struct Facts<'a> {
+    /// The action.
+    pub kind: ActionKind,
+    /// The wallet's epoch.
+    pub e: u64,
+    /// The target epoch.
+    pub t: u64,
+    /// The refuge's name.
+    pub refuge: &'a str,
+    /// The source wallet's receive label.
+    pub src_label: &'a str,
+    /// The target wallet's receive label, when it has one.
+    pub tgt_label: Option<&'a str>,
+    /// The source epoch's kind.
+    pub src_kind: Option<Kind>,
+    /// The tip height.
+    pub blocks: u64,
+    /// The tip's median time.
+    pub mediantime: u64,
+    /// The confirmed coins' sum.
+    pub confirmed: u64,
+    /// How many confirmed coins.
+    pub deposits: usize,
+    /// The unconfirmed coins' sum.
+    pub unconfirmed: u64,
+    /// The oldest confirmed coin's confirmations.
+    pub oldest: Option<u64>,
+    /// The target wallet's coins already there (Move forward).
+    pub target_existing: u64,
+    /// The estimated network fee in satoshis; `None` before a valid rate is typed.
+    pub fee: Option<u64>,
+}
+
+fn months(blocks: u64) -> u64 {
+    ((blocks + MONTH_BLOCKS / 2) / MONTH_BLOCKS).max(1)
+}
+
+fn tip(f: &Facts) -> Dating {
+    Dating::Live(Tip {
+        height: i64::try_from(f.blocks).unwrap_or(i64::MAX),
+        time: i64::try_from(f.mediantime).unwrap_or(i64::MAX),
+    })
+}
+
+fn about(h: u64, f: &Facts) -> Option<String> {
+    format::about_when(i64::try_from(h).ok()?, tip(f))
+}
+
+fn has_date(r: &Reading) -> bool {
+    r.epoch_date.is_some() || r.calendar_date.is_some()
+}
+
+/// The ring of a wait still running or full again.
+fn ring(left: u64, of: u64, arc: Option<u32>, amber: bool) -> TileView {
+    TileView {
+        ring: true,
+        amber,
+        arc,
+        big: left.to_string(),
+        small: format!("of {of} months left"),
+        shield: false,
+    }
+}
+
+fn calendar(e: u64, amber: bool) -> TileView {
+    TileView {
+        ring: false,
+        amber,
+        arc: None,
+        big: epoch_numeral(e),
+        small: String::new(),
+        shield: e == 0,
+    }
+}
+
+/// The coins' opening height now (`None`: no confirmed coin or no height answer).
+fn open_now(r: &Reading, f: &Facts) -> Option<u64> {
+    f.oldest?;
+    wallet_open_height(r, f.blocks, f.oldest)
+}
+
+/// The Before tile and caption of a wait wallet's coins.
+fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)> {
+    let n = r.wait_blocks?;
+    let of = months(n);
+    let open = open_now(r, f);
+    let left = open.map_or(0, |h| {
+        i64::try_from(h).unwrap_or(i64::MAX) - f.blocks as i64
+    });
+    if f.src_kind == Some(Kind::Open) || left <= 0 {
+        return Some((ring(0, of, None, true), OPEN_NOW.to_owned(), None));
+    }
+    let l = u64::try_from(left).unwrap_or(0);
+    let amber = left < lead_blocks();
+    let caption = if amber {
+        NEARLY_OVER.to_owned()
+    } else {
+        format!("Opens in {}", wait_in(l).unwrap_or_default())
+    };
+    let arc = Some(
+        u32::try_from((u128::from(l) * 1000 / u128::from(n.max(1))).min(1000)).unwrap_or(1000),
+    );
+    Some((
+        ring(l.div_ceil(MONTH_BLOCKS).clamp(1, of), of, arc, amber),
+        caption,
+        open,
+    ))
+}
+
+/// A wait of `blocks` as "N blocks (A to B days)"; `None` for no wait.
+fn wait_in(blocks: u64) -> Option<String> {
+    (blocks >= 1).then(|| format::wait_text(u32::try_from(blocks).unwrap_or(u32::MAX)))
+}
+
+/// The After line of a wallet read `r` whose coins start a full wait now, and its open height
+/// (none when the coins are open now or the label gives no height).
+fn after_line(r: &Reading, f: &Facts, epoch: u64) -> (String, Option<u64>) {
+    let Some(h) = r.coin_open_height(f.blocks + 1) else {
+        return ("Full wait again".to_owned(), None);
+    };
+    let Some(wait) = wait_in(h.saturating_sub(f.blocks)) else {
+        return (OPEN_NOW.to_owned(), None);
+    };
+    let mut s = format!("Opens to your heirs at {}", format::block(h as i64));
+    if let Some(a) = about(h, f) {
+        s.push_str(&format!(", {a}"));
+    }
+    s.push_str(&format!(": in {wait}"));
+    if has_date(r) {
+        s.push_str(&format!(
+            ", or on {}'s date if that comes first",
+            epoch_title(epoch)
+        ));
+    }
+    (s, Some(h))
+}
+
+fn amount_pair(existing: u64, moved: u64) -> String {
+    if existing == 0 {
+        sbtc(moved)
+    } else {
+        format!("{} + {}", format::amount(existing), sbtc(moved))
+    }
+}
+
+/// The picture; `None` when the wallet's label gives no wait to draw (a date wallet).
+pub fn picture(f: &Facts) -> Option<PictureView> {
+    let r = read_label(f.src_label)?;
+    match f.kind {
+        ActionKind::Refresh => {
+            let (before, before_caption, open) = before_wait(&r, f)?;
+            let of = months(r.wait_blocks?);
+            let (after_caption, new_open) = after_line(&r, f, f.e);
+            let time_line = open.zip(new_open).and_then(|(a, b)| {
+                Some(TimeLine {
+                    now_ends: format!("now ends {}", about(a, f)?),
+                    will_end: format!("will end {}", about(b, f)?),
+                })
+            });
+            Some(PictureView {
+                before_head: "Before, oldest coins".to_owned(),
+                before,
+                before_caption,
+                into_head: "Same wallet",
+                into_refuge: f.refuge.to_owned(),
+                into_epoch: epoch_title(f.e),
+                into_amount: sbtc(f.confirmed),
+                after_head: "After, every coin".to_owned(),
+                after: ring(of, of, Some(1000), false),
+                after_caption,
+                time_line,
+            })
+        }
+        ActionKind::Move => {
+            let src_open = f.src_kind == Some(Kind::Open);
+            let (before, before_caption) = match before_wait(&r, f) {
+                Some((t, c, _)) => (t, c),
+                None if src_open => (calendar(f.e, true), OPEN_NOW.to_owned()),
+                None => (
+                    calendar(f.e, false),
+                    r.epoch_date
+                        .map(|h| format!("Opens to your heirs at {}", format::block(h)))
+                        .unwrap_or_default(),
+                ),
+            };
+            let rt = f.tgt_label.and_then(read_label);
+            let (after, after_caption) = match &rt {
+                Some(rt) if rt.wait_blocks.is_some() => {
+                    let of = months(rt.wait_blocks.unwrap_or(MONTH_BLOCKS));
+                    (ring(of, of, Some(1000), false), after_line(rt, f, f.t).0)
+                }
+                Some(rt) => (
+                    calendar(f.t, false),
+                    rt.epoch_date
+                        .map(|h| {
+                            let mut s = format!("Opens to your heirs at {}", format::block(h));
+                            if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
+                                s.push_str(&format!(", {a}"));
+                            }
+                            s
+                        })
+                        .unwrap_or_default(),
+                ),
+                None => (calendar(f.t, false), String::new()),
+            };
+            Some(PictureView {
+                before_head: format!("Before, in {}", epoch_title(f.e)),
+                before,
+                before_caption,
+                into_head: "New wallet",
+                into_refuge: f.refuge.to_owned(),
+                into_epoch: epoch_title(f.t),
+                into_amount: amount_pair(f.target_existing, f.confirmed),
+                after_head: format!("After, in {}", epoch_title(f.t)),
+                after,
+                after_caption,
+                time_line: None,
+            })
+        }
+    }
+}
+
+fn fee_rows(f: &Facts, label: String) -> [DetailRow; 2] {
+    let fee = f
+        .fee
+        .map_or_else(|| FEE_LATER.to_owned(), |v| format!("about {}", sbtc(v)));
+    let minus = f.fee.map_or_else(
+        || format!("{} minus the network fee", sbtc(f.confirmed)),
+        |v| format!("{} minus about {}", sbtc(f.confirmed), sbtc(v)),
+    );
+    [
+        DetailRow {
+            label: "Network fee, paid from these coins".to_owned(),
+            value: fee,
+        },
+        DetailRow {
+            label,
+            value: minus,
+        },
+    ]
+}
+
+fn row(label: &str, value: String) -> DetailRow {
+    DetailRow {
+        label: label.to_owned(),
+        value,
+    }
+}
+
+/// The Details table.
+pub fn details(f: &Facts) -> Vec<DetailRow> {
+    let deposits = if f.deposits == 1 {
+        "1 deposit".to_owned()
+    } else {
+        format!("{} deposits", f.deposits)
+    };
+    let mut rows = Vec::new();
+    match f.kind {
+        ActionKind::Refresh => {
+            rows.push(row(
+                &format!("Coins refreshed, {deposits}"),
+                sbtc(f.confirmed),
+            ));
+            let [fee, stays] = fee_rows(f, "Stays in this wallet".to_owned());
+            rows.extend([fee, stays]);
+            if let Some(r) = read_label(f.src_label) {
+                let (_, open) = after_line(&r, f, f.e);
+                if let Some(h) = open {
+                    let mut lines = vec![match about(h, f) {
+                        Some(a) => format!("{a} · {}", format::block(h as i64)),
+                        None => format::block(h as i64),
+                    }];
+                    lines.push(format!(
+                        "{} from now,",
+                        wait_in(h.saturating_sub(f.blocks)).unwrap_or_default()
+                    ));
+                    if has_date(&r) {
+                        lines.push(format!(
+                            "or on {}'s date if that comes first",
+                            epoch_title(f.e)
+                        ));
+                    } else if let Some(l) = lines.last_mut() {
+                        *l = l.trim_end_matches(',').to_owned();
+                    }
+                    rows.push(row("Opens to your heirs", lines.join("\n")));
+                }
+            }
+            if f.deposits >= 2 {
+                rows.push(row(
+                    "Deposits",
+                    format!("Your {} deposits become 1, with one wait", f.deposits),
+                ));
+            }
+        }
+        ActionKind::Move => {
+            rows.push(row(
+                &format!("Coins moved, from {}", epoch_title(f.e)),
+                sbtc(f.confirmed),
+            ));
+            let [fee, arrives] = fee_rows(f, format!("Arrives in {}", epoch_title(f.t)));
+            rows.extend([fee, arrives]);
+            if let Some(rt) = f.tgt_label.and_then(read_label) {
+                let (_, open) = after_line(&rt, f, f.t);
+                let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
+                if let Some(h) = h {
+                    rows.push(row(
+                        "Opens to your heirs",
+                        match about(h, f) {
+                            Some(a) => format!("{} · {a}", format::block(h as i64)),
+                            None => format::block(h as i64),
+                        },
+                    ));
+                }
+            }
+            if f.unconfirmed == 0 {
+                rows.push(row(
+                    &format!("After this, the {} cell", epoch_title(f.e)),
+                    "Empty; the arrival banner clears".to_owned(),
+                ));
+            }
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LABEL: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; shape 0 (id 00000000)";
+
+    fn facts(oldest: Option<u64>, fee: Option<u64>) -> Facts<'static> {
+        Facts {
+            kind: ActionKind::Refresh,
+            e: 1,
+            t: 1,
+            refuge: "Rainy-day refuge",
+            src_label: LABEL,
+            tgt_label: None,
+            src_kind: Some(Kind::TakesDeposits),
+            blocks: 1_000_000,
+            mediantime: 1_700_000_000,
+            confirmed: 15_000_000,
+            deposits: 3,
+            unconfirmed: 0,
+            oldest,
+            target_existing: 0,
+            fee,
+        }
+    }
+
+    /// Confirm picture, row 1: the Before ring counts months left (5 of 12 here), is amber and
+    /// says "Wait nearly over" when soon, and the fee rows carry the labelled estimate.
+    #[test]
+    fn confirm_picture_ring_and_fee() {
+        // 52,560 - 22,000 = 30,560 blocks left: 7 months of 12, ice, with the opening caption.
+        let p = picture(&facts(Some(22_001), Some(1234))).unwrap();
+        assert_eq!(p.before.big, "7");
+        assert_eq!(p.before.small, "of 12 months left");
+        assert!(!p.before.amber);
+        assert!(
+            p.before_caption.starts_with("Opens in 30,560 blocks"),
+            "{}",
+            p.before_caption
+        );
+        // 2,000 blocks left: nearly over, amber.
+        let p = picture(&facts(Some(50_561), None)).unwrap();
+        assert!(p.before.amber);
+        assert_eq!(p.before_caption, NEARLY_OVER);
+        assert_eq!(p.before.big, "1");
+        let d = details(&facts(Some(22_001), Some(1234)));
+        assert_eq!(d[1].value, "about 0.00001234 sBTC");
+        assert_eq!(d[2].value, "0.15000000 sBTC minus about 0.00001234 sBTC");
+    }
+}
