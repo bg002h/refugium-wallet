@@ -20,6 +20,7 @@
 //! again shows them again.
 
 mod amounts;
+mod rate;
 pub(crate) mod build;
 pub mod fallback;
 pub mod texts;
@@ -296,6 +297,11 @@ fn pay_to_trimmed(text: &str) -> &str {
     text.trim_matches([' ', '\n', '\r'])
 }
 
+/// The fee rate Review shows beside `built`'s fee (`None`: the line has no rate).
+pub(crate) fn built_rate(built: &build::Built, any_time_parts: usize) -> Option<FeeRateShown> {
+    rate::shown(built.fee, built.vsize, built.typed, any_time_parts)
+}
+
 fn review_of(built: &build::Built, any_time: &[String]) -> Review {
     let paid: u64 = built
         .outputs
@@ -309,7 +315,7 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         .iter()
         .map(|o| output_line(&o.address, o.sats, o.change))
         .collect();
-    lines.push(fee_line(built.fee));
+    lines.push(fee_line(built.fee, built_rate(built, any_time.len())));
     lines.push(inputs_line(built.inputs, built.inputs_sum));
     if let Some(w) = fee_warning {
         lines.push(w.to_owned());

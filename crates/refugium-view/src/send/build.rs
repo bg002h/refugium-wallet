@@ -98,6 +98,11 @@ pub(crate) struct Built {
     /// The outputs it spends, as (txid, vout): every one Build gave
     /// `walletcreatefundedpsbt` (with `add_inputs` false Core spends each).
     pub(crate) spent: Vec<(String, u64)>,
+    /// The virtual size of the transaction signed by its cheapest any-time path (`None`: no
+    /// rate can be shown).
+    pub(crate) vsize: Option<u64>,
+    /// The typed Fee rate, in thousandths of a sat/vB.
+    pub(crate) typed: u64,
 }
 
 /// How a Build ended.
@@ -283,6 +288,8 @@ struct Unspent {
     sats: u64,
     confirmations: u64,
     parents: Vec<String>,
+    /// The output's definite descriptor (display only: the paid fee rate).
+    desc: Option<String>,
 }
 
 fn unspent(raw: &RawValue) -> Option<Vec<Unspent>> {
@@ -299,6 +306,7 @@ fn unspent(raw: &RawValue) -> Option<Vec<Unspent>> {
                     Some(p) => serde_json::from_str::<Vec<String>>(p.get()).ok()?,
                     None => Vec::new(),
                 },
+                desc: text(e, "desc"),
             })
         })
         .collect()
@@ -328,6 +336,13 @@ fn decoded(raw: &RawValue, changepos: i64) -> Option<(Vec<ReviewOutput>, usize, 
         sum = sum.checked_add(sats(utxo.get("amount")?.get())?)?;
     }
     Some((outputs, inputs.len(), sum))
+}
+
+/// `decodepsbt`'s `tx.weight` (the unsigned transaction's weight).
+fn tx_weight(raw: &RawValue) -> Option<u64> {
+    let top = object(raw)?;
+    let tx = object(top.get("tx")?)?;
+    val(&tx, "weight")?.as_u64()
 }
 
 /// SP-10 Change: d(k) read at `min_lead` 180 with Build's tip, then the change address of
@@ -545,6 +560,8 @@ fn fund(
         .map_err(|_| Stop::Reply)?;
     let (outputs, inputs, inputs_sum) =
         decoded(&raw, changepos).ok_or(unreadable(Method::DecodePsbt))?;
+    let descs: Vec<Option<&str>> = mine.iter().map(|o| o.desc.as_deref()).collect();
+    let vsize = tx_weight(&raw).and_then(|w| super::rate::vsize(w, &descs));
     Ok(Built {
         psbt,
         outputs,
@@ -552,6 +569,8 @@ fn fund(
         inputs,
         inputs_sum,
         spent: mine.iter().map(|o| (o.txid.clone(), o.vout)).collect(),
+        vsize,
+        typed: fee_rate,
     })
 }
 

@@ -3,6 +3,7 @@
 //! batch; the save dialog's words are
 //! D23-3 STOP 7's, in [`crate::create`]).
 
+use super::amounts::fee_string;
 use crate::balance::sbtc;
 
 /// The button on the Balance screen and its screen's title.
@@ -107,8 +108,32 @@ pub fn output_line(address: &str, sats: u64, change: bool) -> String {
 
 /// Review: the fee (D23-7 STOP 2, ratified, Brian 2026-10-21 ratification
 /// batch).
-pub fn fee_line(sats: u64) -> String {
-    format!("Fee: {}", sbtc(sats))
+pub fn fee_line(sats: u64, rate: Option<FeeRateShown>) -> String {
+    match rate {
+        None => format!("Fee: {}", sbtc(sats)),
+        Some(FeeRateShown::One(r)) => format!("Fee: {} ({} sat/vB)", sbtc(sats), fee_string(r)),
+        Some(FeeRateShown::Range { typed, paid }) => format!(
+            "Fee: {} ({} to {} sat/vB, by the path that signs)",
+            sbtc(sats),
+            fee_string(typed),
+            fee_string(paid)
+        ),
+    }
+}
+
+/// The fee rate Review shows beside the fee (architect send-actual-fee-rate, Brian 2026-11-20),
+/// in thousandths of a sat/vB.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeeRateShown {
+    /// One value: the rate the transaction pays when signed by its cheapest any-time path.
+    One(u64),
+    /// The typed rate to the cheapest path's, when the label has several any-time paths.
+    Range {
+        /// The typed Fee rate.
+        typed: u64,
+        /// The rate paid when signed by the cheapest any-time path.
+        paid: u64,
+    },
 }
 
 /// Review: the inputs' count and sum (D23-7 STOP 2, ratified, Brian
