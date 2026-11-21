@@ -1699,7 +1699,11 @@ fn grid_sort_calendar_refuge_by_placement() {
     };
     assert_eq!(order("2030-03-01"), vec![3, 0, 1, 2], "Hp = tip + 8,496");
     assert_eq!(order("2031-01-01"), vec![0, 3, 1, 2], "Hp = tip + 52,560");
-    assert_eq!(order("2029-12-22"), vec![3, 0, 1, 2], "Hp = tip - 1,440 counts as the tip");
+    assert_eq!(
+        order("2029-12-22"),
+        vec![3, 0, 1, 2],
+        "Hp = tip - 1,440 counts as the tip"
+    );
 }
 
 /// GR-9.7: a move starts from the rows shown, not the stored order, and the active order becomes Your order.
@@ -1716,7 +1720,11 @@ fn grid_move_switches_to_your_order() {
     };
     assert!(s.move_row(&g, 0, true));
     assert_eq!(s.order, Order::Yours);
-    assert_eq!(s.shown(&g), vec![1, 0, 2], "from the rows shown, not the stored order");
+    assert_eq!(
+        s.shown(&g),
+        vec![1, 0, 2],
+        "from the rows shown, not the stored order"
+    );
     let mut s = OrderState {
         order: Order::Largest,
         yours: vec![2, 1, 0],
@@ -1724,8 +1732,15 @@ fn grid_move_switches_to_your_order() {
     assert_eq!(s.shown(&g), vec![1, 2, 0]);
     assert!(s.move_row(&g, 1, true));
     assert_eq!(s.order, Order::Yours, "the menu checks Your order");
-    assert_eq!(s.shown(&g), vec![2, 1, 0], "the sorted order with that move");
-    assert!(!s.move_row(&g, 0, true), "Move down on the bottom row does nothing");
+    assert_eq!(
+        s.shown(&g),
+        vec![2, 1, 0],
+        "the sorted order with that move"
+    );
+    assert!(
+        !s.move_row(&g, 0, true),
+        "Move down on the bottom row does nothing"
+    );
     let before = s.clone();
     assert!(!s.move_row(&g, 2, false));
     assert_eq!(s, before, "Move up on the top row does nothing");
@@ -1736,8 +1751,16 @@ fn grid_move_switches_to_your_order() {
 fn grid_new_refuge_joins_end() {
     let g = Fx::new().grid();
     assert_eq!(g.order(Order::Yours, &[2, 0]), vec![2, 0, 1]);
-    assert_eq!(g.order(Order::Yours, &[]), vec![0, 1, 2], "before the first move it equals Creation order");
-    assert_eq!(g.order(Order::Yours, &[1, 1, 7, 0]), vec![1, 0, 2], "a repeat or an unknown index is dropped");
+    assert_eq!(
+        g.order(Order::Yours, &[]),
+        vec![0, 1, 2],
+        "before the first move it equals Creation order"
+    );
+    assert_eq!(
+        g.order(Order::Yours, &[1, 1, 7, 0]),
+        vec![1, 0, 2],
+        "a repeat or an unknown index is dropped"
+    );
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
@@ -1777,17 +1800,33 @@ fn grid_order_remembered_hashed() {
     let v: serde_json::Value = serde_json::from_str(&text).expect("JSON");
     assert_eq!(v["v"], 1);
     assert_eq!(v["refugia"][key(set_id)]["order"], "yours");
-    assert_eq!(v["refugia"][key(set_id)]["yours"], serde_json::json!([2, 0, 1]));
+    assert_eq!(
+        v["refugia"][key(set_id)]["yours"],
+        serde_json::json!([2, 0, 1])
+    );
     // The key is SHA-256("refugium-grid\n" + set id), lowercase hex.
     assert_eq!(key(set_id).len(), 64);
-    assert!(key(set_id).chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+    assert!(
+        key(set_id)
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    );
     // A file that does not parse is absent, and replaced at the next write.
     std::fs::write(dir.join("grid-settings"), "{ not json").expect("write");
     let mut st = Store::open(Some(&dir));
     assert_eq!(st.record(set_id), Record::default(), "absent");
-    st.set(set_id, Record { order: Order::Largest, ..Record::default() });
+    st.set(
+        set_id,
+        Record {
+            order: Order::Largest,
+            ..Record::default()
+        },
+    );
     let text = std::fs::read_to_string(dir.join("grid-settings")).expect("the file");
-    assert!(serde_json::from_str::<serde_json::Value>(&text).is_ok(), "replaced");
+    assert!(
+        serde_json::from_str::<serde_json::Value>(&text).is_ok(),
+        "replaced"
+    );
     assert_eq!(Store::open(Some(&dir)).record(set_id).order, Order::Largest);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1800,16 +1839,40 @@ fn grp_settings_file_robustness() {
     let dir = scratch("robust");
     let (a, b) = ("2137a84b584e5429", "aaaaaaaaaaaaaaaa");
     let mut st = Store::open(Some(&dir));
-    st.set(a, Record { order: Order::Soonest, yours: vec![1, 0], dismissed: vec![dismissed_entry(a, &"ab".repeat(32), 1)] });
-    assert!(!dir.join("grid-settings.tmp").exists(), "the .tmp is renamed away");
+    st.set(
+        a,
+        Record {
+            order: Order::Soonest,
+            yours: vec![1, 0],
+            dismissed: vec![dismissed_entry(a, &"ab".repeat(32), 1)],
+        },
+    );
+    assert!(
+        !dir.join("grid-settings.tmp").exists(),
+        "the .tmp is renamed away"
+    );
     let mut other = Store::open(Some(&dir));
-    other.set(b, Record { order: Order::Largest, ..Record::default() });
+    other.set(
+        b,
+        Record {
+            order: Order::Largest,
+            ..Record::default()
+        },
+    );
     let both = Store::open(Some(&dir));
-    assert_eq!(both.record(a).order, Order::Soonest, "a write keeps the other Refugia's records");
+    assert_eq!(
+        both.record(a).order,
+        Order::Soonest,
+        "a write keeps the other Refugia's records"
+    );
     assert_eq!(both.record(b).order, Order::Largest);
     let e = dismissed_entry(a, &"ab".repeat(32), 1);
     assert_eq!(e.len(), 64);
-    assert!(e.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)), "hex");
+    assert!(
+        e.chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
+        "hex"
+    );
     assert_ne!(e, dismissed_entry(a, &"ab".repeat(32), 2));
     // Another `v`: absent.
     std::fs::write(dir.join("grid-settings"), r#"{"v":2,"refugia":{}}"#).expect("write");
@@ -1818,8 +1881,18 @@ fn grp_settings_file_robustness() {
     let file = dir.join("a-file");
     std::fs::write(&file, "x").expect("write");
     let mut st = Store::open(Some(&file.join("sub")));
-    st.set(a, Record { order: Order::Largest, ..Record::default() });
-    assert_eq!(st.record(a).order, Order::Largest, "applies for the session");
+    st.set(
+        a,
+        Record {
+            order: Order::Largest,
+            ..Record::default()
+        },
+    );
+    assert_eq!(
+        st.record(a).order,
+        Order::Largest,
+        "applies for the session"
+    );
     assert!(!file.join("sub").exists(), "no file appears");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1837,7 +1910,10 @@ fn grid_banner_arrived_coin() {
     let b = banners(&fx.read, &[]);
     let m = b.main.expect("the Main banner");
     assert!(b.variant.is_none(), "no variant banner");
-    assert_eq!(m.heading, "Coins arrived in an epoch that is already open to your heirs");
+    assert_eq!(
+        m.heading,
+        "Coins arrived in an epoch that is already open to your heirs"
+    );
     assert_eq!(
         m.body,
         "0.00010000 sBTC reached Family vault, Origin in block 1,302,555. Your heirs can spend these coins now. Open the wallet to move them forward."
@@ -1845,11 +1921,19 @@ fn grid_banner_arrived_coin() {
     assert_eq!(m.open.as_deref(), Some("Open Origin"));
     let mut fx = Fx::new();
     fx.coin(0, 0, 0, TIP - 30_000, 10_000);
-    assert_eq!(banners(&fx.read, &[]), Default::default(), "a coin confirmed below the epoch date shows none");
+    assert_eq!(
+        banners(&fx.read, &[]),
+        Default::default(),
+        "a coin confirmed below the epoch date shows none"
+    );
     let mut fx = Fx::new();
     fx.unconfirmed(0, 0, 0, 10_000);
     let m = banners(&fx.read, &[]).main.expect("the Main banner");
-    assert!(m.body.contains("is not confirmed yet"), "T-GR-68: {}", m.body);
+    assert!(
+        m.body.contains("is not confirmed yet"),
+        "T-GR-68: {}",
+        m.body
+    );
 }
 
 #[test]
@@ -1857,10 +1941,17 @@ fn grid_banner_arrival_boundaries() {
     // date cell (0, 0): epoch date H = TIP - 20,000: a coin confirmed AT H arrives, one block before does not.
     let mut fx = Fx::new();
     fx.coin(0, 0, 0, TIP - 20_000, 10_000);
-    assert!(banners(&fx.read, &[]).main.is_some(), "confirmed at H arrives");
+    assert!(
+        banners(&fx.read, &[]).main.is_some(),
+        "confirmed at H arrives"
+    );
     let mut fx = Fx::new();
     fx.coin(0, 0, 0, TIP - 20_001, 10_000);
-    assert_eq!(banners(&fx.read, &[]), Default::default(), "confirmed at H - 1 does not");
+    assert_eq!(
+        banners(&fx.read, &[]),
+        Default::default(),
+        "confirmed at H - 1 does not"
+    );
     // floored wait (2, 0): the coin's own opening h + N <= tip: at the tip arrives, one past does not.
     let floored = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
     let build = |tip: u64, at: u64| {
@@ -1872,10 +1963,22 @@ fn grid_banner_arrival_boundaries() {
         fx.coin(k, 0, 0, at, 1_000);
         banners(&fx.read, &[]).main.is_some()
     };
-    assert!(build(1_332_560, 1_280_000), "h + N = tip: open now, arrives");
-    assert!(!build(1_332_559, 1_280_000), "h + N = tip + 1: not open yet");
-    assert!(build(1_340_000, 1_260_000), "confirmed at the floor arrives");
-    assert!(!build(1_340_000, 1_259_999), "confirmed one block before the floor does not");
+    assert!(
+        build(1_332_560, 1_280_000),
+        "h + N = tip: open now, arrives"
+    );
+    assert!(
+        !build(1_332_559, 1_280_000),
+        "h + N = tip + 1: not open yet"
+    );
+    assert!(
+        build(1_340_000, 1_260_000),
+        "confirmed at the floor arrives"
+    );
+    assert!(
+        !build(1_340_000, 1_259_999),
+        "confirmed one block before the floor does not"
+    );
 }
 
 #[test]
@@ -1887,7 +1990,12 @@ fn grid_o_refused_no_open_claim() {
     let g = fx.grid();
     assert_ne!(g.cell(0, 3).and_then(|c| c.tag), Some(Tag::OpenToHeir));
     let hover = g.cell_text(0, 3, fx.dating()).unwrap().hover;
-    assert!(!hover.iter().any(|l| l == "Your heirs can spend these coins now."), "{hover:?}");
+    assert!(
+        !hover
+            .iter()
+            .any(|l| l == "Your heirs can spend these coins now."),
+        "{hover:?}"
+    );
     assert_eq!(banners(&fx.read, &[]).main, None);
 }
 
@@ -1899,11 +2007,17 @@ fn grid_floored_wait_open_epoch_not_open_to_heir() {
         fx.set_o(2, Epoch(1)).set_d(2, Epoch(2));
         fx.coin(2, 0, 0, 1_299_990, 50_000);
         let g = fx.grid();
-        assert_ne!(g.cell(2, 0).and_then(|c| c.tag), Some(Tag::OpenToHeir), "{floor}");
+        assert_ne!(
+            g.cell(2, 0).and_then(|c| c.tag),
+            Some(Tag::OpenToHeir),
+            "{floor}"
+        );
         let hover = g.cell_text(2, 0, fx.dating()).unwrap().hover;
         assert!(
-            !hover.iter().any(|l| l == "Your heirs can spend these coins now."
-                || l == "Coins sent here later are open to your heirs at once."),
+            !hover
+                .iter()
+                .any(|l| l == "Your heirs can spend these coins now."
+                    || l == "Coins sent here later are open to your heirs at once."),
             "{floor}: {hover:?}"
         );
     }
@@ -1935,7 +2049,11 @@ fn grp_tag_soon_boundary_and_two_heir_parts_and_oldest_coin() {
         "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @2 each UTXO's confirmation + 26,280 blocks",
     );
     fx.coin(0, 0, 0, 1_200_000, 100);
-    assert_eq!(first_f(&fx.grid(), 0, 0), Some(1_226_280), "the shorter wait");
+    assert_eq!(
+        first_f(&fx.grid(), 0, 0),
+        Some(1_226_280),
+        "the shorter wait"
+    );
     // a calendar floor: the card names the OLDEST coin's opening, not the newest's.
     let mut fx = Fx::at(1_060_000);
     fx.paths(2, 0, 0, &paths_of("calendar_floor"));
@@ -1972,10 +2090,18 @@ fn grid_banner_dismiss_until_new_coin() {
     fx.coin(0, 0, 0, TIP - 5, 10_000);
     let m = banners(&fx.read, &[]).main.expect("shown");
     let set = dismiss(&fx.read, &[], &m);
-    assert_eq!(banners(&fx.read, &set), Default::default(), "hidden at the next read");
+    assert_eq!(
+        banners(&fx.read, &set),
+        Default::default(),
+        "hidden at the next read"
+    );
     fx.coin(0, 0, 0, TIP - 3, 5_000);
     let again = banners(&fx.read, &set).main.expect("shown again");
-    assert!(again.body.starts_with("0.00005000 sBTC"), "only the new coin: {}", again.body);
+    assert!(
+        again.body.starts_with("0.00005000 sBTC"),
+        "only the new coin: {}",
+        again.body
+    );
 }
 
 /// GR-12.4: a read with a Refresh soon cell, a Move soon cell and no arrived coin: no banner is drawn.
@@ -2003,7 +2129,12 @@ fn grid_banner_variant_only() {
     let mut fx = Fx::new();
     fx.unconfirmed(0, 0, 1, 10_000);
     let v = banners(&fx.read, &[]).variant.expect("the variant banner");
-    assert!(v.body.contains("is reaching a variant wallet of Family vault, Origin"), "{}", v.body);
+    assert!(
+        v.body
+            .contains("is reaching a variant wallet of Family vault, Origin"),
+        "{}",
+        v.body
+    );
 }
 
 /// GR-12.2 (E-G12): confirmed coins at slot 1 of cells (0, 0) and (1, 0): T-GR-119 with <COUNT> 2; a coin at slot 2 of
@@ -2021,7 +2152,11 @@ fn grid_banner_variant_only_several() {
     assert!(v.open.is_none());
     fx.coin(0, 0, 2, TIP - 5, 1_000);
     let v = banners(&fx.read, &[]).variant.expect("the variant banner");
-    assert!(v.body.contains("variant wallets of 2 open wallets"), "cells, not variant wallets: {}", v.body);
+    assert!(
+        v.body.contains("variant wallets of 2 open wallets"),
+        "cells, not variant wallets: {}",
+        v.body
+    );
 }
 
 /// GR-12.1, GR-12.2 (E-G12): a coin in wallet (1, 0) and one at slot 1 of cell (0, 0): two banners, each from its own coins.
@@ -2033,9 +2168,19 @@ fn grid_banner_both_stacked() {
     let b = banners(&fx.read, &[]);
     let m = b.main.expect("Main");
     let v = b.variant.expect("variant");
-    assert!(m.body.starts_with("0.00010000 sBTC reached Long horizon, Origin in block"), "{}", m.body);
+    assert!(
+        m.body
+            .starts_with("0.00010000 sBTC reached Long horizon, Origin in block"),
+        "{}",
+        m.body
+    );
     assert_eq!(m.open.as_deref(), Some("Open Origin"));
-    assert!(v.body.starts_with("0.00020000 sBTC reached a variant wallet of Family vault, Origin"), "{}", v.body);
+    assert!(
+        v.body
+            .starts_with("0.00020000 sBTC reached a variant wallet of Family vault, Origin"),
+        "{}",
+        v.body
+    );
     assert!(v.open.is_none());
     // A cell of both banners: wallets (0, 0) and (0, 1) hold Main coins, slot 1 of (0, 0) and (1, 0) variant ones.
     let mut fx = Fx::new();
@@ -2046,9 +2191,22 @@ fn grid_banner_both_stacked() {
     fx.coin(1, 0, 1, TIP - 5, 8_000);
     let b = banners(&fx.read, &[]);
     let (m, v) = (b.main.expect("Main"), b.variant.expect("variant"));
-    assert!(m.body.contains("reached 2 wallets") && m.body.contains("first Family vault, Origin"), "{}", m.body);
-    assert!(v.body.contains("variant wallets of 2 open wallets, first Family vault, Origin"), "{}", v.body);
-    assert_eq!((m.amount, v.amount), (3_000, 12_000), "each from its own coins");
+    assert!(
+        m.body.contains("reached 2 wallets") && m.body.contains("first Family vault, Origin"),
+        "{}",
+        m.body
+    );
+    assert!(
+        v.body
+            .contains("variant wallets of 2 open wallets, first Family vault, Origin"),
+        "{}",
+        v.body
+    );
+    assert_eq!(
+        (m.amount, v.amount),
+        (3_000, 12_000),
+        "each from its own coins"
+    );
 }
 
 /// GR-12.3 (E-G12): Dismiss on the Main banner hides it and leaves the variant banner; a new coin of one kind raises
@@ -2062,16 +2220,32 @@ fn grid_banner_dismiss_each() {
     let set = dismiss(&fx.read, &[], &b.main.clone().expect("Main"));
     let after = banners(&fx.read, &set);
     assert!(after.main.is_none(), "Main hidden");
-    assert_eq!(after.variant, b.variant, "the variant banner stays with the same texts");
+    assert_eq!(
+        after.variant, b.variant,
+        "the variant banner stays with the same texts"
+    );
     let set = dismiss(&fx.read, &set, &after.variant.expect("variant"));
     assert_eq!(set.len(), 2, "the two coins' entries");
-    assert_eq!(banners(&fx.read, &set), Default::default(), "no banner at the next read");
+    assert_eq!(
+        banners(&fx.read, &set),
+        Default::default(),
+        "no banner at the next read"
+    );
     fx.coin(1, 0, 0, TIP - 4, 1_000);
     let b = banners(&fx.read, &set);
-    assert!(b.variant.is_none() && b.main.expect("Main").body.starts_with("0.00001000 sBTC"), "the new coin only");
+    assert!(
+        b.variant.is_none() && b.main.expect("Main").body.starts_with("0.00001000 sBTC"),
+        "the new coin only"
+    );
     fx.coin(0, 0, 1, TIP - 4, 2_000);
     let b = banners(&fx.read, &set);
-    assert!(b.variant.expect("variant").body.starts_with("0.00002000 sBTC"), "the new variant coin only");
+    assert!(
+        b.variant
+            .expect("variant")
+            .body
+            .starts_with("0.00002000 sBTC"),
+        "the new variant coin only"
+    );
 }
 
 /// GR-12.2 (E-G12): the body is judged over each banner's own coins: Main T-GR-67 with <HEIGHT> its newest coin's height,
@@ -2083,14 +2257,32 @@ fn grid_banner_confirmed_over_own_coins() {
     fx.coin(0, 0, 1, TIP - 90, 2_000);
     fx.unconfirmed(0, 0, 1, 3_000);
     let b = banners(&fx.read, &[]);
-    assert!(b.main.expect("Main").body.contains("in block 1,302,460."), "block(h), not h + 10 and not T-GR-68");
-    assert!(b.variant.expect("variant").body.contains("is reaching a variant wallet"), "T-GR-118");
+    assert!(
+        b.main.expect("Main").body.contains("in block 1,302,460."),
+        "block(h), not h + 10 and not T-GR-68"
+    );
+    assert!(
+        b.variant
+            .expect("variant")
+            .body
+            .contains("is reaching a variant wallet"),
+        "T-GR-118"
+    );
     let mut fx = Fx::new();
     fx.unconfirmed(1, 0, 0, 1_000);
     fx.coin(0, 0, 1, TIP - 90, 2_000);
     let b = banners(&fx.read, &[]);
-    assert!(b.main.expect("Main").body.contains("is reaching"), "T-GR-68");
-    assert!(b.variant.expect("variant").body.contains("Your heirs can spend these coins now"), "T-GR-117");
+    assert!(
+        b.main.expect("Main").body.contains("is reaching"),
+        "T-GR-68"
+    );
+    assert!(
+        b.variant
+            .expect("variant")
+            .body
+            .contains("Your heirs can spend these coins now"),
+        "T-GR-117"
+    );
 }
 
 /// GR-12.1 (DQ-2): a floored wait's coin raises a banner only from its own opening h + N; a coin before the floor never does.
@@ -2110,13 +2302,35 @@ fn grid_banner_coin_own_opening() {
         }
         banners(&fx.read, &[])
     };
-    assert_eq!(build(1_302_560, 1_280_000, 0, false), Default::default(), "before its opening h + N");
-    assert_eq!(build(1_302_560, 0, 0, true), Default::default(), "an unconfirmed coin raises none");
+    assert_eq!(
+        build(1_302_560, 1_280_000, 0, false),
+        Default::default(),
+        "before its opening h + N"
+    );
+    assert_eq!(
+        build(1_302_560, 0, 0, true),
+        Default::default(),
+        "an unconfirmed coin raises none"
+    );
     let b = build(1_340_000, 1_280_000, 0, false);
-    assert!(b.main.expect("Main").body.contains("in block 1,280,000."), "at tip 1,340,000");
-    assert_eq!(build(1_340_000, 1_250_000, 0, false), Default::default(), "a coin before the floor raises none");
-    assert_eq!(build(1_302_560, 1_280_000, 1, false), Default::default(), "a variant before its opening");
-    assert!(build(1_340_000, 1_280_000, 1, false).variant.is_some(), "the variant banner at tip 1,340,000");
+    assert!(
+        b.main.expect("Main").body.contains("in block 1,280,000."),
+        "at tip 1,340,000"
+    );
+    assert_eq!(
+        build(1_340_000, 1_250_000, 0, false),
+        Default::default(),
+        "a coin before the floor raises none"
+    );
+    assert_eq!(
+        build(1_302_560, 1_280_000, 1, false),
+        Default::default(),
+        "a variant before its opening"
+    );
+    assert!(
+        build(1_340_000, 1_280_000, 1, false).variant.is_some(),
+        "the variant banner at tip 1,340,000"
+    );
 }
 
 /// GR-5.4, GR-8.4, GR-12.1, GR-13.1 (review r3 I-2): a fourth refuge of calendar-date wallets, one epoch every 182 days:
@@ -2128,7 +2342,12 @@ fn grid_calendar_cell_tags_by_kind() {
     let k = fx.add_refuge("Calendar four", TIP as i64, 0, Kind::Date);
     assert_eq!(k, 3, "a fourth refuge");
     fx.trim(k, 3);
-    for (e, date) in [(0, "2029-12-22"), (1, "2030-06-22"), (2, "2030-12-21"), (3, "2031-06-21")] {
+    for (e, date) in [
+        (0, "2029-12-22"),
+        (1, "2030-06-22"),
+        (2, "2030-12-21"),
+        (3, "2031-06-21"),
+    ] {
         fx.paths(k, e, 0, &format!("@0 any time; @1 from {date}"));
     }
     fx.set_o(k, Epoch(1)).set_d(k, Epoch(2));
@@ -2137,7 +2356,11 @@ fn grid_calendar_cell_tags_by_kind() {
         .coin(k, 2, 0, TIP - 5, 400);
     let g = fx.grid();
     assert_eq!(tag(&g, k, 0), Some(Tag::OpenToHeir), "epoch 0 is open");
-    assert_eq!(tag(&g, k, 1), Some(Tag::MoveSoon), "172 days away, inside the lead");
+    assert_eq!(
+        tag(&g, k, 1),
+        Some(Tag::MoveSoon),
+        "172 days away, inside the lead"
+    );
     assert_eq!(tag(&g, k, 2), Some(Tag::Funded), "354 days away");
     assert_eq!(tag(&g, k, 3), Some(Tag::Empty));
     let d = fx.dating();
@@ -2145,7 +2368,10 @@ fn grid_calendar_cell_tags_by_kind() {
     let hover_has = |e: u64, lines: &[&str]| {
         let h = text(e).hover;
         for l in lines {
-            assert!(h.iter().any(|x| x == l), "hover of ({k}, {e}) lacks {l:?}: {h:?}");
+            assert!(
+                h.iter().any(|x| x == l),
+                "hover of ({k}, {e}) lacks {l:?}: {h:?}"
+            );
         }
     };
     // Open to heir alone: T-GR-39, T-GR-40 then T-GR-109.
@@ -2159,9 +2385,15 @@ fn grid_calendar_cell_tags_by_kind() {
     );
     hover_has(
         1,
-        &["Every coin in this wallet opens to your heirs on 2030-06-22.", "Move these coins forward before then."],
+        &[
+            "Every coin in this wallet opens to your heirs on 2030-06-22.",
+            "Move these coins forward before then.",
+        ],
     );
-    hover_has(2, &["Every coin in this wallet opens to your heirs on 2030-12-21."]);
+    hover_has(
+        2,
+        &["Every coin in this wallet opens to your heirs on 2030-12-21."],
+    );
     hover_has(
         3,
         &["This wallet holds no coins. Coins sent here open to your heirs on 2031-06-21."],
@@ -2173,26 +2405,59 @@ fn grid_calendar_cell_tags_by_kind() {
         (2, "opens 2030-12-21"),
         (3, "opens 2031-06-21"),
     ] {
-        assert_eq!(text(e).reading, vec![line.to_owned()], "the reading line of ({k}, {e})");
+        assert_eq!(
+            text(e).reading,
+            vec![line.to_owned()],
+            "the reading line of ({k}, {e})"
+        );
     }
     let l = g.layout(false);
     for e in 0..4 {
         let c = l.cell(k, e).expect("drawn");
-        assert!(c.mark.is_none() && !c.leader, "no rail mark or leader on ({k}, {e})");
-        assert!(g.cell(k, e).and_then(|c| c.ring()).is_none(), "no ring arc on ({k}, {e})");
+        assert!(
+            c.mark.is_none() && !c.leader,
+            "no rail mark or leader on ({k}, {e})"
+        );
+        assert!(
+            g.cell(k, e).and_then(|c| c.ring()).is_none(),
+            "no ring arc on ({k}, {e})"
+        );
     }
     // The footer's Origin cell counts (k, 0)'s amount and its open amount.
-    let origin = l.footer.iter().find(|f| f.e == 0).expect("the Origin footer cell");
+    let origin = l
+        .footer
+        .iter()
+        .find(|f| f.e == 0)
+        .expect("the Origin footer cell");
     let own = g.cell(k, 0).map(|c| c.amount);
     assert_eq!(own, Some(100));
-    assert!(origin.sum >= 100, "the Origin sum counts it: {}", origin.sum);
-    assert!(origin.open_sum.is_some_and(|s| s >= 100), "T-GR-74 counts it: {:?}", origin.open_sum);
+    assert!(
+        origin.sum >= 100,
+        "the Origin sum counts it: {}",
+        origin.sum
+    );
+    assert!(
+        origin.open_sum.is_some_and(|s| s >= 100),
+        "T-GR-74 counts it: {:?}",
+        origin.open_sum
+    );
     // Banners: the confirmed coin of (k, 0) raises none; an unconfirmed one T-GR-66 with T-GR-68.
-    assert_eq!(banners(&fx.read, &[]), Default::default(), "no other arrived coin");
+    assert_eq!(
+        banners(&fx.read, &[]),
+        Default::default(),
+        "no other arrived coin"
+    );
     fx.unconfirmed(k, 0, 0, 50);
     let m = banners(&fx.read, &[]).main.expect("the Main banner");
-    assert_eq!(m.heading, "Coins arrived in an epoch that is already open to your heirs", "T-GR-66");
-    assert!(m.body.contains("is not confirmed yet"), "T-GR-68: {}", m.body);
+    assert_eq!(
+        m.heading, "Coins arrived in an epoch that is already open to your heirs",
+        "T-GR-66"
+    );
+    assert!(
+        m.body.contains("is not confirmed yet"),
+        "T-GR-68: {}",
+        m.body
+    );
 }
 
 /// GR-12 (E-G12): zero, one or two banners, Main then variant; each banner's cells, text and amount from its own coins;
@@ -2205,10 +2470,15 @@ fn grp_banner_texts_and_set() {
         fx.reanchor(0, TIP as i64 - 60_000, 52_560);
         fx
     };
-    assert_eq!(banners(&fresh().read, &[]), Default::default(), "zero banners");
+    assert_eq!(
+        banners(&fresh().read, &[]),
+        Default::default(),
+        "zero banners"
+    );
     // Main, one cell, several coins: T-GR-67 with the newest coin's confirmation height.
     let mut fx = fresh();
-    fx.coin(0, 0, 0, TIP - 5, 1_000).coin(0, 0, 0, TIP - 3, 2_000);
+    fx.coin(0, 0, 0, TIP - 5, 1_000)
+        .coin(0, 0, 0, TIP - 3, 2_000);
     let m = banners(&fx.read, &[]).main.expect("Main");
     assert_eq!(
         m.body,
@@ -2229,15 +2499,25 @@ fn grp_banner_texts_and_set() {
     );
     // T-GR-69: two cells, refuge then epoch order, <W> the first, the Open target its wallet.
     let mut fx = fresh();
-    fx.coin(1, 0, 0, TIP - 5, 4_000).coin(0, 1, 0, TIP - 5, 2_000).coin(0, 0, 0, TIP - 5, 1_000);
+    fx.coin(1, 0, 0, TIP - 5, 4_000)
+        .coin(0, 1, 0, TIP - 5, 2_000)
+        .coin(0, 0, 0, TIP - 5, 1_000);
     let m = banners(&fx.read, &[]).main.expect("Main");
-    assert_eq!(m.cells, vec![(0, 0), (0, 1), (1, 0)], "refuge then epoch order");
+    assert_eq!(
+        m.cells,
+        vec![(0, 0), (0, 1), (1, 0)],
+        "refuge then epoch order"
+    );
     assert_eq!(
         m.body,
         "0.00007000 sBTC reached 3 wallets that are already open to your heirs, first Family vault, Origin. Your heirs can spend these coins now. Open each wallet to move them forward.",
         "T-GR-69"
     );
-    assert_eq!(m.open.as_deref(), Some("Open Origin"), "the first cell's wallet");
+    assert_eq!(
+        m.open.as_deref(),
+        Some("Open Origin"),
+        "the first cell's wallet"
+    );
     // Variant banner: T-GR-117, T-GR-118, T-GR-119, no Open target.
     let mut fx = fresh();
     fx.coin(0, 0, 1, TIP - 5, 20_000);
@@ -2266,16 +2546,27 @@ fn grp_banner_texts_and_set() {
     );
     // Both, Main first; each amount its own coins only; Dismiss adds only its own coins.
     let mut fx = fresh();
-    fx.coin(0, 0, 0, TIP - 5, 1_000).coin(1, 0, 1, TIP - 5, 8_000);
+    fx.coin(0, 0, 0, TIP - 5, 1_000)
+        .coin(1, 0, 1, TIP - 5, 8_000);
     let b = banners(&fx.read, &[]);
-    let (m, v) = (b.main.clone().expect("Main"), b.variant.clone().expect("variant"));
-    assert_eq!((m.amount, v.amount), (1_000, 8_000), "each over its own coins");
+    let (m, v) = (
+        b.main.clone().expect("Main"),
+        b.variant.clone().expect("variant"),
+    );
+    assert_eq!(
+        (m.amount, v.amount),
+        (1_000, 8_000),
+        "each over its own coins"
+    );
     assert_eq!(m.cells, vec![(0, 0)]);
     assert_eq!(v.cells, vec![(1, 0)], "a hidden variant's cell");
     let set = dismiss(&fx.read, &[], &m);
     assert_eq!(set.len(), 1, "only the Main banner's coin");
     let after = banners(&fx.read, &set);
-    assert!(after.main.is_none() && after.variant.is_some(), "the variant banner stays");
+    assert!(
+        after.main.is_none() && after.variant.is_some(),
+        "the variant banner stays"
+    );
     let both = dismiss(&fx.read, &set, &v);
     assert_eq!(both.len(), 2, "one list for both banners");
     assert_eq!(banners(&fx.read, &both), Default::default());
@@ -2284,15 +2575,29 @@ fn grp_banner_texts_and_set() {
     for w in spent.wallets.iter_mut().filter(|w| w.k == 0 && w.s == 0) {
         w.coins.clear();
     }
-    assert_eq!(prune(&spent, &both).len(), 1, "the unlisted coin leaves the set");
+    assert_eq!(
+        prune(&spent, &both).len(),
+        1,
+        "the unlisted coin leaves the set"
+    );
     // The settings write failing: the dismissal still hides the banner for the session.
     let dir = scratch("banner-write");
     let file = dir.join("a-file");
     std::fs::write(&file, "x").expect("write");
     let mut st = Store::open(Some(&file.join("sub")));
-    st.set(&fx.read.set_id, Record { dismissed: both.clone(), ..Record::default() });
+    st.set(
+        &fx.read.set_id,
+        Record {
+            dismissed: both.clone(),
+            ..Record::default()
+        },
+    );
     let kept = st.record(&fx.read.set_id).dismissed;
     assert_eq!(kept, both, "applies for the session");
-    assert_eq!(banners(&fx.read, &kept), Default::default(), "nothing is shown");
+    assert_eq!(
+        banners(&fx.read, &kept),
+        Default::default(),
+        "nothing is shown"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

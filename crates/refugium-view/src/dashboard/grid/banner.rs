@@ -5,7 +5,7 @@
 use super::settings::dismissed_entry;
 use super::texts::{fill, t};
 use super::{GridRead, GridWallet, Lock, PartKind, openings, reading_of};
-use crate::balance::sbtc;
+use crate::balance::{FirstEpoch, sbtc};
 use crate::dashboard::format::{block, epoch_title};
 use crate::epoch::Kind;
 
@@ -60,7 +60,11 @@ fn arrival_height(w: &GridWallet) -> Option<u64> {
     if let Some(h) = r.epoch_date {
         return u64::try_from(h).ok();
     }
-    let heirs: Vec<_> = r.parts.iter().filter(|p| p.kind != PartKind::Open).collect();
+    let heirs: Vec<_> = r
+        .parts
+        .iter()
+        .filter(|p| p.kind != PartKind::Open)
+        .collect();
     if heirs.is_empty() || heirs.iter().any(|p| p.kind != PartKind::Floored) {
         return None;
     }
@@ -82,7 +86,9 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
     let blocks = read.epochs.blocks;
     let mut out = vec![];
     for w in &read.wallets {
-        if read.epochs.kind(w.k, w.e) != Some(Kind::Open) {
+        if matches!(read.epochs.o.get(w.k), Some(FirstEpoch::Refused(_)))
+            || read.epochs.kind(w.k, w.e) != Some(Kind::Open)
+        {
             continue;
         }
         let Some(r) = reading_of(w) else { continue };
@@ -90,7 +96,9 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
         for c in &w.coins {
             let hit = if c.confirmations == 0 {
                 // An unconfirmed coin arrives when a date part of the label has all its locks reached.
-                openings(&r, None, blocks, true).0.is_some()
+                openings(&r, None, blocks, true)
+                    .0
+                    .is_some_and(|d| d <= blocks)
             } else {
                 let h = blocks.saturating_sub(c.confirmations).saturating_add(1);
                 let (date, wait) = openings(&r, Some(h), blocks, true);

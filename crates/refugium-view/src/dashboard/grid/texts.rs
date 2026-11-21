@@ -531,8 +531,8 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return v;
     }
     if c.tag == Some(Tag::OpenToHeir) {
-        let epoch_open =
-            c.kind == Some(Kind::Open) || c.first.is_some_and(|f| f.path == Path::Date);
+        let epoch_open = (c.kind == Some(Kind::Open) && !c.floored)
+            || c.first.is_some_and(|f| f.path == Path::Date);
         v.push(t("T-GR-39").to_owned());
         if epoch_open {
             v.push(t("T-GR-40").to_owned());

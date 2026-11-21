@@ -109,7 +109,11 @@ impl Fx {
 
     /// The block `coin` confirmed in.
     fn height_of(&self, coin: &Coin) -> u64 {
-        let tx = json(&self.r.cli(&["-rpcwallet=funder", "gettransaction", &coin.txid]));
+        let tx = json(
+            &self
+                .r
+                .cli(&["-rpcwallet=funder", "gettransaction", &coin.txid]),
+        );
         tx["blockheight"].as_u64().unwrap()
     }
 
@@ -152,7 +156,10 @@ impl Fx {
             .grid_read(&self.s.m, &self.s.node)
             .expect("a read with amounts");
         let kept = self.s.m.kept(&self.s.node).unwrap();
-        assert_eq!(read.set_id, kept.set_id, "the grid read carries the Refugium's set id");
+        assert_eq!(
+            read.set_id, kept.set_id,
+            "the grid read carries the Refugium's set id"
+        );
         assert_eq!(read.set_id.len(), 16, "mr prints a set id as 16 hex digits");
         Grid::build(&read)
     }
@@ -386,8 +393,7 @@ fn grp_regtest_wait_cell_floor() {
     }
     // A date floor in the past: T-GR-113 is absent and F is h + N.
     let past = unix() - 30 * DAY;
-    let template =
-        format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:older(50),after({past})))))");
+    let template = format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:older(50),after({past})))))");
     if let Some(mut fx) = Fx::new("grid-floor-past", &template, 2, Delta::Seconds(31_536_000)) {
         let heir = fx.signer("heir", &[1]);
         let c1 = fx.pay(0);
@@ -419,9 +425,8 @@ fn grp_regtest_cell_both_dates() {
     // The date (2 days ahead) comes before the estimate of block 450 (about 3.5 days): the cell
     // shows both lines. mr's date lock and the height lock are separate paths of the B2 card.
     let t = unix() + 2 * DAY;
-    let template = format!(
-        "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),after(450)),and_v(v:pkh(@2),after({t})))))"
-    );
+    let template =
+        format!("wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),after(450)),and_v(v:pkh(@2),after({t})))))");
     let delta = Delta::Both(52_560, 31_536_000);
     let Some(mut fx) = Fx::new("grid-both", &template, 3, delta) else {
         return;
@@ -432,29 +437,66 @@ fn grp_regtest_cell_both_dates() {
     let all = lines(&fx, &g);
     let date = ymd(t);
     assert!(
-        all.iter().any(|l| l == &format!("opens {date} at the latest")),
+        all.iter()
+            .any(|l| l == &format!("opens {date} at the latest")),
         "T-GR-105: {all:?}"
     );
     assert!(
-        all.iter()
-            .any(|l| l.contains(&format!("itself opens to your heirs on {date}, if that comes first."))),
+        all.iter().any(|l| l.contains(&format!(
+            "itself opens to your heirs on {date}, if that comes first."
+        ))),
         "T-GR-106: {all:?}"
     );
     let f = f_of(&g).expect("F of the cell");
     assert_eq!(f, 450, "F is the height lock");
     // Neither lock is reached yet.
-    fx.expect("the date's heir", &date_heir, &c1, (NOT_FINAL, t), u64::MAX, LOCKTIME);
-    fx.expect("the height's heir", &height_heir, &c1, (NOT_FINAL, 450), f, LOCKTIME);
+    fx.expect(
+        "the date's heir",
+        &date_heir,
+        &c1,
+        (NOT_FINAL, t),
+        u64::MAX,
+        LOCKTIME,
+    );
+    fx.expect(
+        "the height's heir",
+        &height_heir,
+        &c1,
+        (NOT_FINAL, 450),
+        f,
+        LOCKTIME,
+    );
     // The first moment is the date: Core's clock passes it (mock time), a dozen blocks carry the
     // median time over it, and the date's heir is accepted with the tip far before F.
     fx.r.cli(&["setmocktime", &(t + 3600).to_string()]);
     fx.r.mine(12);
     assert!(fx.tip() < f - 1, "the tip {} is before F {f}", fx.tip());
-    fx.expect("the date's heir", &date_heir, &c1, (NOT_FINAL, t), 0, LOCKTIME);
-    fx.expect("the height's heir", &height_heir, &c1, (NOT_FINAL, 450), f, LOCKTIME);
+    fx.expect(
+        "the date's heir",
+        &date_heir,
+        &c1,
+        (NOT_FINAL, t),
+        0,
+        LOCKTIME,
+    );
+    fx.expect(
+        "the height's heir",
+        &height_heir,
+        &c1,
+        (NOT_FINAL, 450),
+        f,
+        LOCKTIME,
+    );
     // The height's heir at F.
     for at in [f - 1, f] {
         fx.mine_to(at);
-        fx.expect("the height's heir", &height_heir, &c1, (NOT_FINAL, 450), f, LOCKTIME);
+        fx.expect(
+            "the height's heir",
+            &height_heir,
+            &c1,
+            (NOT_FINAL, 450),
+            f,
+            LOCKTIME,
+        );
     }
 }

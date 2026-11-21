@@ -140,6 +140,9 @@ pub struct Cell {
     pub oldest_open: Option<u64>,
     /// N of the first coins: the smallest N among the wallets that hold them (GR-6, ruling Q2).
     pub first_n: Option<u64>,
+    /// Some wallet of the cell holding coins has a floor (SP-2): epoch e being open does not open its coins
+    /// (GR-5.4, rw#155 class B s1 I-2).
+    pub floored: bool,
 }
 
 /// The wait ring of a wait cell (GR-6).
@@ -186,13 +189,23 @@ impl Cell {
 impl Cell {
     /// Due: L at most 0 (GR-2).
     pub fn due(&self) -> bool {
-        self.first.is_some_and(|f| f.l <= 0)
+        self.first.is_some_and(is_due)
     }
 
     /// Soon: 0 < L < S (GR-2).
     pub fn soon(&self) -> bool {
-        self.first.is_some_and(|f| f.l > 0 && f.l < lead_blocks())
+        self.first.is_some_and(is_soon)
     }
+}
+
+/// Due: L at most 0 (GR-2); the one predicate of `Cell::due` and `tag_of`.
+fn is_due(f: First) -> bool {
+    f.l <= 0
+}
+
+/// Soon: 0 < L < S (GR-2); the one predicate of `Cell::soon` and `tag_of`.
+fn is_soon(f: First) -> bool {
+    f.l > 0 && f.l < lead_blocks()
 }
 
 /// S = `Lead::from_days(180).blocks`, mr's own conversion of the 180-day lead (GR-21 item 1).
@@ -453,7 +466,13 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         .collect();
     let slot0 = wallets.iter().find(|w| w.s == 0);
     let r0 = slot0.and_then(|w| reading_of(w));
-    let kind = read.epochs.kind(k, e);
+    // With o(k) refused the cell shows no tag and no open claim, as with d(k) refused (GR-5.4, Brian 2026-11-20).
+    let o_refused = matches!(read.epochs.o.get(k), Some(FirstEpoch::Refused(_)));
+    let kind = if o_refused {
+        None
+    } else {
+        read.epochs.kind(k, e)
+    };
     let open = kind == Some(Kind::Open);
     let sum = |f: &dyn Fn(&GridWallet, &GridCoin) -> bool| {
         wallets
@@ -565,7 +584,18 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     } else {
         first.map(|f| f.path)
     };
-    let tag = tag_of(kind, funded, calendar.is_some(), no_opening, first, path);
+    let floored = considered
+        .iter()
+        .any(|w| reading_of(w).is_some_and(|r| r.floor != crate::wallet::Floor::None));
+    let tag = tag_of(
+        kind,
+        funded,
+        calendar.is_some(),
+        no_opening,
+        first,
+        path,
+        floored,
+    );
     Cell {
         k,
         e,
@@ -584,6 +614,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         reading: r0,
         oldest_open,
         first_n,
+        floored,
     }
 }
 
@@ -595,6 +626,7 @@ fn tag_of(
     no_opening: bool,
     first: Option<First>,
     path: Option<Path>,
+    floored: bool,
 ) -> Option<Tag> {
     let kind = kind?;
     if no_opening {
@@ -603,9 +635,9 @@ fn tag_of(
     if !funded {
         return Some(Tag::Empty);
     }
-    let due = first.is_some_and(|f| f.l <= 0);
-    let soon = first.is_some_and(|f| f.l > 0 && f.l < lead_blocks());
-    Some(if kind == Kind::Open || due {
+    let due = first.is_some_and(is_due);
+    let soon = first.is_some_and(is_soon);
+    Some(if (kind == Kind::Open && !floored) || due {
         Tag::OpenToHeir
     } else if path == Some(Path::Date) && kind == Kind::InsideLead {
         Tag::MoveSoon
