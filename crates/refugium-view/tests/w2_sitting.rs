@@ -3963,3 +3963,72 @@ fn w2_mint_needs_no_first_word_tick_for_sitting_seeds() {
     let g = ex.m.mint_gate(&node);
     assert!(g.enabled, "Mint is enabled with no tick: {:?}", g.reason);
 }
+
+// ---- Create's finish waits for the exchange (SP-4 item 3, T-EN-03; Claude Sonnet 5.5, claude-sonnet-5-5) ----
+
+/// T-EN-03's text, read from its row in SPEC_screens_plan's table.
+fn t_en_03() -> String {
+    let spec = std::fs::read_to_string(workspace_root().join("design/SPEC_screens_plan.md")).unwrap();
+    let row = spec
+        .lines()
+        .find(|l| l.starts_with("| T-EN-03 | "))
+        .expect("the T-EN-03 row");
+    row.split(" | ").nth(2).expect("the text cell").to_owned()
+}
+
+#[test]
+fn w2_finish_waits_for_exchange() {
+    let (mut ex, _dir) = hot_example();
+    let node = synced_node();
+    mint_card(&mut ex, k16_with_addresses());
+    // A phone wallet planned, the exchange not complete: disabled, T-EN-03.
+    assert!(!ex.m.exchange_complete());
+    let g = ex.m.finish_gate(&node);
+    assert!(!g.enabled, "the finish waits");
+    assert_eq!(g.reason.as_deref(), Some(t_en_03().as_str()));
+    // The exchange's steps (w2_sitting_wiring.rs:1663-1679): pass, watch only, an account.
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(!ex.m.finish_gate(&node).enabled, "still waiting at W2-C-05");
+    assert!(ex.m.choose_watch(true));
+    assert!(!ex.m.finish_gate(&node).enabled, "an account is kept first");
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.exchange_complete());
+    let g = ex.m.finish_gate(&node);
+    assert!(g.enabled, "complete: {:?}", g.reason);
+    assert_eq!(g.reason, None);
+    // None of these un-keeps the account: waiting again.
+    assert!(ex.m.choose_account(None));
+    assert_eq!(ex.m.finish_gate(&node).reason.as_deref(), Some(t_en_03().as_str()));
+}
+
+#[test]
+fn w2_finish_no_phone_wallet_stays_enabled() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let node = synced_node();
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    let g = ex.m.finish_gate(&node);
+    assert!(g.enabled, "{:?}", g.reason);
+    // "Make the card without a phone wallet" completes it too.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(!ex.m.finish_gate(&node).enabled);
+    assert!(ex.m.decline_phone_wallet());
+    assert!(ex.m.finish_gate(&node).enabled);
+}
+
+#[test]
+fn w2_finish_node_line_before_exchange() {
+    let (mut ex, _dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    assert!(!ex.m.exchange_complete());
+    let idle = idle_node();
+    let g = ex.m.finish_gate(&idle);
+    assert!(!g.enabled);
+    let reason = g.reason.expect("a reason");
+    assert_ne!(reason, t_en_03(), "the node's line comes first");
+    assert_eq!(reason, refugium_view::restore::check_waits(idle.state().name()));
+}
