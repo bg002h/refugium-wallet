@@ -127,13 +127,14 @@ record does (at crates/refugium-view/src/restore/scan_record.rs:L526-L545 "File:
 The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension), once the name's trailing dots and spaces are dropped (Windows drops them itself, so `w.dat.` and `w.dat` are one file there); the `.lock` name below is made the same way.
 A save never writes bytes outside [32, 1,048,608) differently from the bytes it read.
 The `.tmp` is created new, so an entry already at its name is never written through and never removed: any entry there (a regular file, which may be the holder's own, a symbolic link, a folder) fails the save with T17b (§SL-7 "In the way") and is left as it is. Only `last-save-path` (§SL-8), in the app-data folder, removes a regular file left at its `.tmp` and creates the `.tmp` once more.
+On Unix the `.tmp` is created with mode 0600 (the umask can only narrow it), so a save file is 0600 after every save, and a wider mode the holder gave it is not kept; on Windows the `.tmp` takes the folder's default permissions.
 
 **Creating.** A new save file's 4,194,336 bytes come from the OS CSPRNG; then the salt is
 kept, K1 is made, slot 0's wrap and body are sealed, and the file is written as above
 (`.tmp`, flush, rename). Creation never replaces an existing file (§SL-4, T6); another window cannot race it, since a first save holds `<name>.lock` from before its last check to after its rename (§SL-4).
 
 **The lock.** While a window has a save file open it holds an exclusive OS advisory lock on
-`<file name>.lock` beside it (created when missing, empty, never deleted), taken with the
+`<file name>.lock` beside it (created when missing, with mode 0600 on Unix, empty, never deleted), taken with the
 lock call the scan record uses (at crates/refugium-view/src/restore/lock_diag.rs:L307 "std's `try_lock`").
 The OS releases it when the window closes or the process ends, a crash included, so a lock
 is never stale. The lock is on a separate file because each save renames a new file into
@@ -666,6 +667,7 @@ One line per ruling: does it contradict existing spec or plan text?
 | Brian's zxcvbn wording, whole-diff P6+P7 s1 N1 | Yes: SL-E30 |
 | Architect, whole-diff P4+P5 s1 I-2 (a Mint again of the same card) and I-4 (a failed Close on the other screen) | Yes: SL-E31, SL-E32 |
 | Brian 2026-11-16, reopen walk: ask on open for a minted, unengraved setup | Yes: SL-E33, SL-E34 |
+| Architect rw#163 I-1, the save file and `.lock` created 0600 on Unix | No spec text affected (new sentences in §SL-2 "Writing" and "The lock") |
 
 ## SL-17 Tests
 

@@ -6002,7 +6002,11 @@ fn slp4_restore_draft_public_only() {
     assert!(m.edit_digest(seed));
     let i = m.add_plate();
     assert!(m.edit_plate(i, seed));
-    let bytes: Vec<u8> = m.to_draft().into_iter().flat_map(|r| r.data).collect();
+    let bytes: Vec<u8> = m
+        .to_draft()
+        .into_iter()
+        .flat_map(|mut r| std::mem::take(&mut r.data))
+        .collect();
     assert!(!String::from_utf8_lossy(&bytes).contains("abandon"));
 
     // Check's results are not in it: a model that ran Check holds the records
@@ -8739,5 +8743,104 @@ fn sl5_continue_change_detaches() {
         fs::read(&path).unwrap(),
         before,
         "the file is as Continue left it"
+    );
+}
+
+// ---- slzero rows: file-layer secret hardening ---------------------------------
+
+fn assert_zeroize_on_drop<T: zeroize::ZeroizeOnDrop>(_: &T) {}
+
+#[test]
+fn slzero_record_and_body_are_zeroize_on_drop() {
+    let r = Record {
+        kind: KIND_NAME,
+        tier: 0,
+        data: vec![1, 2, 3],
+    };
+    assert_zeroize_on_drop(&r);
+    let item = Item {
+        id: [0; 16],
+        kind: 1,
+        saved_at: 0,
+        records: vec![r],
+    };
+    assert_zeroize_on_drop(&item);
+    let body = Body { items: vec![item] };
+    assert_zeroize_on_drop(&body);
+}
+
+#[test]
+fn slzero_commit_clone_is_zeroizing_type() {
+    // `commit` and the previews work on `self.body.clone()`; the copy is a `Body`, and the
+    // preview hands back an `Item`: both zeroize on drop, so no plaintext clone is left behind.
+    fn clone_of<T: Clone>(t: &T) -> T {
+        t.clone()
+    }
+    let body = Body::default();
+    assert_zeroize_on_drop(&clone_of(&body));
+    let rec = draft(7, 8);
+    assert_zeroize_on_drop(&clone_of(&rec));
+    let dir = scratch("slzero_clone");
+    let path = dir.join("w.dat");
+    let f = create_file(&std_services(), &path, "pw", vec![draft(1, 4)]);
+    let preview = f.preview_save(item_id(&f), None, &[draft(2, 4)]).unwrap();
+    assert_zeroize_on_drop(&preview);
+}
+
+#[cfg(unix)]
+#[test]
+fn slzero_tmp_and_lock_mode_0600_under_umask_022() {
+    use std::os::unix::fs::PermissionsExt;
+    // SAFETY: umask only sets this process's file-mode mask; nextest runs one test per process.
+    unsafe { libc::umask(0o022) };
+    let dir = scratch("slzero_mode");
+    let tmp = dir.join("w.dat.tmp");
+    let lock = dir.join("w.dat.lock");
+    drop(StdOps.create(&tmp).unwrap());
+    let _guard = StdOps.lock(&lock).unwrap();
+    let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&tmp), 0o600, ".tmp mode");
+    assert_eq!(mode(&lock), 0o600, ".lock mode");
+}
+
+#[cfg(unix)]
+#[test]
+fn slzero_saved_file_mode_0600_under_umask_022() {
+    use std::os::unix::fs::PermissionsExt;
+    // SAFETY: umask only sets this process's file-mode mask; nextest runs one test per process.
+    unsafe { libc::umask(0o022) };
+    let dir = scratch("slzero_saved_mode");
+    let path = dir.join("w.dat");
+    let mut f = create_file(&std_services(), &path, "pw", vec![draft(1, 4)]);
+    let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&path), 0o600, "created save file mode");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 4)]).unwrap();
+    assert_eq!(mode(&path), 0o600, "a save leaves the file 0600");
+}
+
+#[test]
+fn slzero_close_drops_body() {
+    let dir = scratch("slzero_close");
+    let path = dir.join("w.dat");
+    let mut f = create_file(&std_services(), &path, "pw", vec![draft(1, 4)]);
+    assert!(!f.body().items.is_empty());
+    f.close();
+    assert!(f.body().items.is_empty(), "close keeps the decrypted body");
+}
+
+#[test]
+fn slzero_argon2_zeroize_feature_on() {
+    let out = std::process::Command::new(env!("CARGO"))
+        .args(["tree", "-e", "features", "-i", "argon2", "--locked"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "cargo tree failed: {text}");
+    assert!(
+        text.contains("argon2 feature \"zeroize\""),
+        "argon2's zeroize feature is off:\n{text}"
     );
 }
