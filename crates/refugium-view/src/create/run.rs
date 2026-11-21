@@ -260,6 +260,8 @@ pub(crate) struct Called {
     /// The request's tip (`run_mint`: the job's read; `run_path_call`: the
     /// session tip), kept with a Minted card [D24-E27].
     pub(crate) tip: Option<Tip>,
+    /// The request's `keys.keys`, kept with a Minted card (Create's finish plates them, D1b).
+    pub(crate) keys: Vec<String>,
 }
 
 /// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
@@ -273,6 +275,7 @@ pub(crate) fn call(
     let mut io = ScriptedIo::new(stdin);
     let shapes = req.shapes.clone();
     let root_record = req.root_record.clone();
+    let keys = req.keys.keys.clone();
     let o = api.create(req, NETWORK, &mut io);
     for f in [shapes, root_record].into_iter().flatten() {
         let _ = std::fs::remove_file(f);
@@ -287,6 +290,7 @@ pub(crate) fn call(
         stdout,
         card,
         tip,
+        keys,
     }
 }
 

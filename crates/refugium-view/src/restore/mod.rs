@@ -167,6 +167,34 @@ pub struct RestoreModel {
     /// Whether the card's later one-key paths are known to be heirs': a
     /// finished setup made from a preset (D24-E38). Dropped with the card.
     roles_known: bool,
+    /// Create's finish (SP-4 item 3): the holder's own inputs, set aside while the fields above
+    /// hold the finish's inputs read-only. Every save-load reader sees these, never the held ones.
+    parked: Option<Box<Parked>>,
+    /// Create's finish: why it watches nothing (a refused `record_plates`, T-EN-05).
+    finish_note: Option<String>,
+}
+
+/// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
+#[derive(Debug, Default)]
+struct Parked {
+    card: GuardedText,
+    digest: GuardedText,
+    plates: Vec<Entry>,
+    seat_checks: Vec<Entry>,
+}
+
+/// What Create's finish gives Restore (SP-4 item 3): the Minted card, its digest, its plates and
+/// the Mint's seat checks, each as Restore's fields take them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeldInputs {
+    /// The card's strings.
+    pub card: Vec<String>,
+    /// The card's digest.
+    pub digest: String,
+    /// One value per plate, `@i=` kept.
+    pub plates: Vec<String>,
+    /// One value per seat check.
+    pub seat_checks: Vec<String>,
 }
 
 fn call_panel(call: Call, c: &check::Called) -> CallPanel {
@@ -337,8 +365,77 @@ impl RestoreModel {
     pub fn inputs_gate(&self, node: &Node) -> Gate {
         match node.job_line() {
             Some(line) => Gate::off(line),
+            None if self.parked.is_some() => Gate::off(T_EN_04.to_owned()),
             None => Gate::on(),
         }
+    }
+
+    // ---- Create's finish ----------------------------------------------------------
+
+    /// Create's finish gives Restore `h`: the fields of steps 2 to 4 hold it read-only
+    /// ([`Self::inputs_gate`]) and the holder's own inputs wait, unseen by every save-load
+    /// reader, until [`Self::release_held`] or a new input replaces them. Step 5 and 6's results
+    /// go (row E1).
+    pub fn hold(&mut self, h: HeldInputs) {
+        if self.parked.is_none() {
+            self.parked = Some(Box::new(Parked {
+                card: std::mem::take(&mut self.card),
+                digest: std::mem::take(&mut self.digest),
+                plates: std::mem::take(&mut self.plates),
+                seat_checks: std::mem::take(&mut self.seat_checks),
+            }));
+        }
+        let text = |v: &str| {
+            let mut g = GuardedText::default();
+            g.edit(v);
+            g
+        };
+        self.card = text(&h.card.join("\n"));
+        self.digest = text(&h.digest);
+        self.plates = h.plates.iter().map(|p| Entry { text: text(p) }).collect();
+        self.seat_checks = h
+            .seat_checks
+            .iter()
+            .map(|s| Entry { text: text(s) })
+            .collect();
+        self.kit_notes = None;
+        self.roles_known = false;
+        self.finish_note = None;
+        self.generation += 1;
+        self.results = None;
+        self.interrupted = None;
+        self.current = 5;
+    }
+
+    /// Whether the fields hold what Create's finish gave.
+    pub fn held(&self) -> bool {
+        self.parked.is_some()
+    }
+
+    /// The holder's own inputs come back, and the finish's note goes; the results go when the
+    /// finish's inputs did.
+    pub fn release_held(&mut self) {
+        self.finish_note = None;
+        if let Some(p) = self.parked.take() {
+            self.card = p.card;
+            self.digest = p.digest;
+            self.plates = p.plates;
+            self.seat_checks = p.seat_checks;
+            self.generation += 1;
+            self.results = None;
+            self.interrupted = None;
+        }
+    }
+
+    /// Create's finish watches nothing, with `note` as its reason (a refused `record_plates`,
+    /// T-EN-05).
+    pub fn set_finish_note(&mut self, note: Option<String>) {
+        self.finish_note = note;
+    }
+
+    /// Why Create's finish watches nothing, when it does not.
+    pub fn finish_note(&self) -> Option<&str> {
+        self.finish_note.as_deref()
     }
 
     fn changed(&mut self, before: &Option<check::Inputs>, refusals_before: bool) {
@@ -353,6 +450,10 @@ impl RestoreModel {
     }
 
     fn edit_with(&mut self, f: impl FnOnce(&mut RestoreModel) -> bool) -> bool {
+        // Create's finish holds the fields read-only (T-EN-04).
+        if self.parked.is_some() {
+            return false;
+        }
         let before = self.inputs();
         let refusals = self.first_refusal().is_some();
         let refused = f(self);
@@ -752,6 +853,13 @@ impl RestoreModel {
         let s = self.step5(node);
         if let Some(line) = node.job_line() {
             return Gate::off(line);
+        }
+        // Create's finish watches its held inputs only on Checked (SP-4 item 3, D1b Q2).
+        if self.parked.is_some() && s.state == Step5State::NotEveryTied {
+            return Gate {
+                enabled: false,
+                reason: None,
+            };
         }
         if s.state.watchable() && node.state() == &NodeState::Synced {
             return match (self.watch.session_setup(), s.set_id.as_deref()) {
