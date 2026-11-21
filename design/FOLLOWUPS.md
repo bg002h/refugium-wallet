@@ -7406,7 +7406,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## mrgui-w3d-balance-to-grid
 
 - Tier: Minor
-- Status: deferred-minor
+- Status: closed (GREEN 1.5: the grid is home and the stub grid is gone; Claude Sonnet 5.5, claude-sonnet-5-5)
 - Owning phase: the grid build brief (not yet written)
 - Source: refugium-coordinator `coordinator/agent-reports/architect-w3-w4-walk-batch.md` (walk W3/W4 batch, 2026-11-17)
 - Owed: as Q4.
@@ -8245,7 +8245,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## grid-spec-r3-i1
 
 - Tier: grid build
-- Status: owed-to-build
+- Status: closed (GREEN 1.3: `grid_no_opening_cell`; Claude Sonnet 5.5, claude-sonnet-5-5)
 - Owning phase: grid build
 - Source: design/SPEC_grid.md GR-2 (a refuge with no lock) and GR-23 row grid_no_opening_cell; design/agent-reports/review-grid-spec-r3.md I-1; refugium-coordinator agent-reports/architect-grid-r3-fixtexts.md
 - Owed: RED row grid_no_opening_cell as fixed (a build that reads "any time" as a whole label fails its `2 of @0, @1, @2 any time` case; one that takes any part ending ` any time` fails its Family vault case, which must read T-GR-11). Closed by its GREEN commit.
@@ -8293,7 +8293,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-grid-coin-opening
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN grid 6.1: `grp_regtest_coin_opening_oldest`, `grp_regtest_wait_cell_floor`, `grp_regtest_cell_both_dates` in refugium-view `tests/regtest_grid.rs` on Core 31.1 via `scripts/regtest.sh`; the unit rows `grid_coin_opening_oldest`, `grid_wait_cell_floor`, `grid_cell_both_dates` of 1.1 and 1.2)
 - Owning phase: grid build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: grid_coin_opening_oldest, grid_wait_cell_floor, grid_cell_both_dates, T-GR-116 (this entry and `lock-kind-grid-unordered` are one bullet in the report: "`lock-kind-grid-coin-opening` / `lock-kind-grid-unordered` owed-to-build, grid build").
@@ -8301,7 +8301,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-grid-unordered
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN grid 6.1: the three `grp_regtest_*` rows with `lock-kind-grid-coin-opening`; the unit rows of 1.1 and 1.2)
 - Owning phase: grid build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: grid_coin_opening_oldest, grid_wait_cell_floor, grid_cell_both_dates, T-GR-116 (shared bullet with `lock-kind-grid-coin-opening`; see that entry).

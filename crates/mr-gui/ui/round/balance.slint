@@ -10,6 +10,7 @@ import { DetailsButton, MrPanel, PanelView, RoundBridge, RoundPage, SelectableNo
 import { PageTitle, TitleLine } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
+import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.slint";
 
 // One row (a refuge and epoch; D24-E38): its title line, the labels of its
 // members (each verbatim, smaller) and its two sums.
@@ -23,16 +24,6 @@ export struct BlMember {
     unconfirmed: string,
 }
 
-// A stub-grid cell (screens plan A4, ruling R1): wallet (k, e) of refuge
-// `refuge`, labelled `<W>`; `first` marks the first cell of its refuge.
-export struct StubCellItem {
-    label: string,
-    k: int,
-    e: int,
-    refuge: string,
-    first: bool,
-}
-
 // One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
 export struct PickerItem {
     text: string,
@@ -40,7 +31,6 @@ export struct PickerItem {
 }
 
 export global BalanceBridge {
-    in property <[StubCellItem]> cells;
     // The header's Receive (SP-9, C1): off with the panel's text while no read with amounts
     // exists; a press opens the picker, or the wallet that takes deposits when one refuge does.
     in property <bool> header-receive-enabled;
@@ -180,11 +170,14 @@ export component RefreshRow inherits VerticalLayout {
     // above" is that one text, so it is not shown twice (walk1 N-2). The
     // button still carries it as its reason.
     in property <bool> show-reason: true;
+    // A counter: each change moves the keyboard focus to the button (GR-10.5).
+    in property <int> grab: 0;
     callback pressed();
     spacing: 8px;
     HorizontalLayout {
         alignment: start;
         WizButton {
+            grab: root.grab;
             label: BalanceBridge.refresh-label;
             primary: root.primary;
             enabled: root.enabled;
@@ -234,20 +227,6 @@ component MemberRow inherits VerticalLayout {
     }
 }
 
-// A dev-only stand-in the grid plan deletes: one plain button per wallet; a
-// click, Enter or Space opens wallet (k, e) through the one open-wallet entry.
-component StubCell inherits IceButton {
-    in property <StubCellItem> c;
-    label: root.c.label;
-    clicked => { ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge); }
-    init => {
-        if (root.c.first && root.c.k == ShellBridge.focus-k) {
-            root.focus();
-            ShellBridge.focus-done();
-        }
-    }
-}
-
 export component BalanceScreen inherits RoundPage {
     property <bool> show-empty: false;
     content-height: body.preferred-height;
@@ -277,6 +256,7 @@ export component BalanceScreen inherits RoundPage {
                 }
                 RefreshRow {
                     primary: true;
+                    grab: GridBridge.grab-recheck;
                     enabled: BalanceBridge.refresh-enabled;
                     reason: BalanceBridge.refresh-reason;
                     show-reason: BalanceBridge.refresh-reason-shown;
@@ -317,10 +297,11 @@ export component BalanceScreen inherits RoundPage {
             }
         }
         if !NodeBridge.synced: NodeActions { }
-        if BalanceBridge.has-sums: VerticalLayout {
-            spacing: 8px;
-            for c in BalanceBridge.cells: StubCell { c: c; }
-        }
+        // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
+        // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
+        if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
+        if GridBridge.shown: GridPanel { }
+        if GridBridge.shown: GridKey { }
         if BalanceBridge.has-sums: VerticalLayout {
             spacing: 14px;
             HorizontalLayout {

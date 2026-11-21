@@ -570,6 +570,60 @@ impl BalanceModel {
         self.latest_counted(restore, node).map(|c| &c.epochs)
     }
 
+    /// The latest read with amounts as the grid takes it (design/SPEC_grid.md GR-21 item 11):
+    /// every receive member with its label and counted outputs, `<R>` by shape, and the tip,
+    /// d(k) and o(k) of the read; `None` without a read with amounts.
+    pub fn grid_read(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<crate::dashboard::grid::GridRead> {
+        use crate::dashboard::grid::{GridCoin, GridWallet};
+        let c = self.latest_counted(restore, node)?;
+        let kept = restore.kept(node)?;
+        let (labels, _) = read::members(&kept.descriptors);
+        let mut wallets: Vec<GridWallet> = vec![];
+        for (i, label) in labels.iter().enumerate() {
+            if labels[..i].contains(label) {
+                continue;
+            }
+            let (Some((e, s)), Some(k)) = (title::member_of(label), title::shape_of(label)) else {
+                continue;
+            };
+            let coins = c.coins.get(i).map(Vec::as_slice).unwrap_or_default();
+            let outs = c
+                .coin_outpoints
+                .get(i)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            wallets.push(GridWallet {
+                k,
+                e,
+                s,
+                label: label.clone(),
+                coins: coins
+                    .iter()
+                    .enumerate()
+                    .map(|(j, coin)| {
+                        let (txid, vout) = outs.get(j).cloned().flatten().unwrap_or_default();
+                        GridCoin {
+                            sats: coin.sats,
+                            confirmations: coin.confirmations,
+                            txid,
+                            vout: u32::try_from(vout).unwrap_or(u32::MAX),
+                        }
+                    })
+                    .collect(),
+            });
+        }
+        Some(crate::dashboard::grid::GridRead {
+            refuges: c.refuges.clone(),
+            wallets,
+            epochs: c.epochs.clone(),
+            set_id: kept.set_id.clone(),
+        })
+    }
+
     /// Replace refuge k's held d and o, and the tip, by the values a Continue read (SP-11): every
     /// screen uses them until the next Recheck balance. Does nothing without a read with amounts.
     pub(crate) fn replace_epochs(

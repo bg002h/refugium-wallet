@@ -1,0 +1,1 @@
+@0 any time; @1 each UTXO's confirmation + 52,560 blocks

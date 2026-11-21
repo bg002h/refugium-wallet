@@ -1207,10 +1207,11 @@ fn scpp_finding_your_way_page() {
 
 use mr_gui::ui::CreateBridge;
 
-/// The stub grid's cells, top to bottom, with their labels `<R>, <E>`.
+/// The grid's cells, top to bottom, with their accessible names T-GR-56
+/// (`<R>, <EPOCH A11Y>: <TAG>, <AMOUNT>`); the grid build's lookup in place of the stub's `<W>`.
 fn stub_cells(app: &AppWindow) -> Vec<(String, ElementHandle)> {
     let mut v: Vec<(String, ElementHandle)> =
-        ElementHandle::find_by_element_type_name(app, "StubCell")
+        ElementHandle::find_by_element_type_name(app, "GridCell")
             .map(|e| (e.accessible_label().unwrap_or_default().to_string(), e))
             .collect();
     v.sort_by(|a, b| {
@@ -1220,10 +1221,26 @@ fn stub_cells(app: &AppWindow) -> Vec<(String, ElementHandle)> {
     v
 }
 
-/// `<R>` and `<E>` of a cell label `<R>, <E>` (`<E>` is "Origin" or "Epoch <numeral>").
+/// `<R>` and `<E>` of a cell name T-GR-56 (`<E>` is "Origin" or "Epoch <numeral>": the name
+/// carries the spoken form "Origin epoch" or "Epoch 3").
 fn split_cell(label: &str) -> (String, String) {
-    let i = label.rfind(", ").expect("a cell label <R>, <E>");
-    (label[..i].to_string(), label[i + 2..].to_string())
+    let head = label
+        .split(": ")
+        .next()
+        .expect("a cell name <R>, <EPOCH A11Y>: ...");
+    let i = head.rfind(", ").expect("a cell name <R>, <EPOCH A11Y>");
+    let spoken = &head[i + 2..];
+    let e = match spoken.strip_prefix("Epoch ") {
+        None => "Origin".to_string(),
+        Some(n) => {
+            let n: usize = n.parse().expect("an epoch number");
+            let roman = [
+                "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+            ];
+            format!("Epoch {}", roman[n])
+        }
+    };
+    (head[..i].to_string(), e)
 }
 
 /// `<GLOSS e>` of an `<E>`: "Origin (epoch 0 in mr)", "Epoch II (epoch 2 in mr)".
@@ -1506,7 +1523,7 @@ fn scpp_wallet_texts_on_screen() {
     let app = dashboard_at(1440.0);
     let (label, cell) = stub_cells(&app)
         .into_iter()
-        .find(|(l, _)| l.ends_with("Origin"))
+        .find(|(l, _)| split_cell(l).1 == "Origin")
         .expect("the Origin cell");
     cell.invoke_accessible_default_action();
     pump_until(&app, "the wallet", |_| true);
@@ -1595,6 +1612,17 @@ fn wallet_with(
 }
 
 fn open_first_wallet(app: &AppWindow) {
+    // The grid places a wait refuge's cell at its date (GR-5.1): when it lies past the panel the
+    // right-edge marker (GR-3.7) scrolls it into view.
+    if stub_cells(app).is_empty() {
+        let marker = ElementHandle::find_by_element_type_name(app, "MoreMarker")
+            .next()
+            .expect("a cell or the marker");
+        marker.invoke_accessible_default_action();
+        pump_until(app, "the marker", |_| true);
+        mock_elapsed_time(Duration::from_millis(1));
+        pump_until(app, "the marker's focus", |_| true);
+    }
     let (_, cell) = stub_cells(app).into_iter().next().expect("a cell");
     cell.invoke_accessible_default_action();
     pump_until(app, "the wallet", |_| true);

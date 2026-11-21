@@ -3922,8 +3922,9 @@ text holds).
 
 ### 5.3 Motifs
 
-- **Epoch columns:** a numeral, a bar for funds held, the next date any non-quorum path
-  opens, and a status tag (§7).
+- **Grid cells:** a numeral on a calendar page (date wallets) or in a stopwatch whose ring
+  drains with the time left on the first coins (wait wallets), a reading line, a bar for funds
+  held, the amount and a status tag (§7; design/SPEC_grid.md).
 - **Seed letters:** a square tile with the letter in Cinzel, its role tag, and the
   first and last words of its BIP-39 block; the letter is never derived from word 1's
   initial [A-M1].
@@ -3932,8 +3933,18 @@ text holds).
 
 ### 5.4 Numbers, dates and epochs [A-I9, A-M4, B-I14, B2-M12]
 
-- Every date, duration and block-to-time conversion comes from the library, with mr's
-  rules (durations rounded down in the "after N days" family). The height is shown beside every date. The UI never converts blocks to time.
+- Every date, duration and block-to-time figure the holder reads comes from the library, verbatim,
+  with mr's rules (durations rounded down in the "after N days" family). A wait of N blocks always
+  shows the block count and a range at 9 and 11 minutes a block, mr's `hot::blocks_wait_text`
+  verbatim: "52,560 blocks (328 to 402 days)" (low end rounded down, high end rounded up; hours,
+  then minutes, when the low end is under a day, then under an hour). The height is shown beside
+  every date, except a calendar lock's date, which has no height. The UI may convert between dates
+  and heights only to place something on an axis (a position, never printed text), using mr's own
+  block-rate constants. The grid's time line places cells by block height at one scale per Refugium
+  (131 px per epoch of its shortest delta), marks a tick every 52,560 blocks (mr's 10-minute
+  anchor), labels the ticks "+1 yr", "+2 yr", and from fewer than 68 px apart only every k-th
+  ("+5 yr", "+10 yr"), and says so in a key line. This rule governs text estimates, not graphic
+  labels (design/SPEC_grid.md GR-3).
 - A block height's date is mr's, verbatim (`mr_codec::tip::height_when`): 'estimated
   between YYYY-MM-DD and YYYY-MM-DD' (UTC), 'estimated after the year 9999', 'reached',
   or 'any time, an open row'. A record's date stays 'D Mon YYYY' (`record_date`).
@@ -4155,20 +4166,18 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
   |---|---|---|
   | Empty | No coins | Neutral, `control-edge` outline |
   | Funded | Coins, and no non-quorum path opens inside the lead | `ice` |
-  | Refresh soon | A coin's relative-lock path opens inside the lead | `amber`, clock icon, hatched bar |
-  | Move soon | The epoch's absolute lock opens inside the lead | `amber`, arrow icon, hatched bar |
-  | Open | A non-quorum path can spend some coins now | `amber`, warning icon, solid bar |
+  | Refresh soon | A coin's relative-lock path opens inside the lead (within mr's lead in blocks, `Lead::from_days(180).blocks`) | `amber` outlined, clock icon, hatched bar |
+  | Move soon | The epoch's absolute lock opens inside the lead | `amber` outlined, arrow icon, hatched bar |
+  | Open to heir | A non-quorum path can spend some coins now | solid `amber`, warning icon, solid bar |
+
+  Every epoch takes the tag its state gives, whatever its lock format (a block height or a calendar date, an after() or an older() lock).
 
 - **D-2 Next action banner** (amber): the earliest Refresh soon, Move soon or Open coin
   among **funded** epochs; a deposit whose deadline is not yet on the user's calendar
   (§11); a signer gap (D-5); a plate re-check the user scheduled. With none of these,
   no banner. Example: "Heir 1 can spend 0.30000000 sBTC in Epoch III from block H,
   estimated between <e> and <l>: refresh these coins before then."
-- **D-3 Epoch horizon** per setup: one column per epoch in the horizon, starting at
-  Origin. A column's date is the earliest moment any non-quorum path can spend any of
-  its coins, absolute or relative. Selecting a column lists each path in words with
-  its own opening, every duration from the library ("Heir 2 alone: from block H";
-  "Heir 1 alone: <library duration> after each deposit, earliest block H") [A3-N4].
+- **D-3 The grid**: one row per refuge, its cells on one time line (design/SPEC_grid.md).
 - **D-4 Plates:** plates the user holds show "verified <date>" from step 7 or a later
   re-check. The card and mk1 plates may be re-checked here by typing them (public);
   an ms1 plate only in a sitting ("Check plate <L> in a sitting"), whose

@@ -14,6 +14,7 @@
 
 pub mod fixtures;
 pub mod format;
+pub mod grid;
 pub mod texts;
 
 use format::{Dating, Tip};

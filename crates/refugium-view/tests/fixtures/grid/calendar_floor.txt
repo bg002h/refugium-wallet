@@ -1,0 +1,1 @@
+@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks

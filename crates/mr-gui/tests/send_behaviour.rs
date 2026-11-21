@@ -568,9 +568,14 @@ fn dialog_key(app: &AppWindow, k: slint::platform::Key) {
 /// leave the page under it where it is and the focus ring where it is.
 #[test]
 fn page_keys_stay_in_send_save_dialog() {
-    let (app, _sc, _label) = to_balance((1440.0, 800.0));
+    // The grid, its banners and its key make Balance taller than 1200 px, so Balance's read
+    // and its Send button sit below a 1200 px window; open Send in a tall window, then
+    // shrink it to the 1200 px the paging check needs (Send's page scrolls at that size).
+    let (app, _sc, _label) = to_balance((1440.0, 1800.0));
     press(&app, "Send");
     pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1200.0));
     app.global::<SendBridge>().set_save_open(true);
     for _ in 0..3 {
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
