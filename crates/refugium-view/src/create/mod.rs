@@ -2504,11 +2504,69 @@ impl CreateModel {
                 self.seats = seats;
                 self.first_words = ticks;
             }
+            // H-11: rows the holder has not touched are replaced by the new
+            // preset's People; rows with edits stay as they are.
+            let untouched = self.rows_untouched();
             self.preset = Some(p);
             self.entry = Entry::Preset;
+            if untouched {
+                self.prefill_rows(p);
+            }
             self.step1_changed();
         }
         true
+    }
+
+    /// The roles a preset's People start with, one per row: the Creator,
+    /// then a Co-signer for each other owner seat, then an Heir for each
+    /// heir seat. A seat is an heir's when the template gates it as
+    /// `and_v(v:pk(@j),after(..))` or `older(..)` (the pk or pkh form).
+    fn preset_roles(name: &str) -> Vec<Role> {
+        let Some((_, template, _)) = preset_entry(name) else {
+            return vec![Role::Creator];
+        };
+        let seats = seat_count_of(template);
+        let heirs = (0..seats)
+            .filter(|j| {
+                ["v:pk(@", "v:pkh(@"].iter().any(|k| {
+                    template.contains(&format!("and_v({k}{j}),after("))
+                        || template.contains(&format!("and_v({k}{j}),older("))
+                })
+            })
+            .count();
+        let mut roles = vec![Role::Creator];
+        roles.extend((1..seats.saturating_sub(heirs)).map(|_| Role::Cosigner));
+        roles.extend((0..heirs).map(|_| Role::Heir));
+        roles
+    }
+
+    /// Whether the rows are exactly what the chosen preset (or, with none
+    /// chosen, a new Create) starts with, and the holder has typed nothing
+    /// into them: no name, no letter, no card mode.
+    fn rows_untouched(&self) -> bool {
+        let start = self
+            .preset
+            .map_or_else(|| vec![Role::Creator], Self::preset_roles);
+        self.rows.len() == start.len()
+            && self.rows.iter().zip(&start).all(|(r, role)| {
+                r.name.is_empty()
+                    && r.heir_card == HeirCard::Sealed
+                    && r.sets.iter().all(BTreeSet::is_empty)
+                    && Role::ALL.into_iter().all(|x| r.has(x) == (x == *role))
+            })
+    }
+
+    /// Replace the rows by the preset's People: one row per participant, its
+    /// role ticked, the name blank, no letters.
+    fn prefill_rows(&mut self, name: &str) {
+        self.rows.clear();
+        for role in Self::preset_roles(name) {
+            let id = RowId(self.next_id);
+            self.next_id += 1;
+            self.rows.push(Row::new(id));
+            self.tick_row_role(id, role, true);
+        }
+        self.letter_loss();
     }
 
     /// The slot tables this level offers.
