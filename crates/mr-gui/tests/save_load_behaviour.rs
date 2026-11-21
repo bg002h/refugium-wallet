@@ -79,6 +79,8 @@ struct Knobs {
     delay_ms: AtomicU64,
     /// While set, a write waits (at most 30 s): a gate, not a clock.
     hold: AtomicBool,
+    /// While set, a read of the file waits (at most 30 s): the Open dialog's slow part.
+    hold_read: AtomicBool,
 }
 
 struct NoLock;
@@ -96,6 +98,11 @@ impl FileOps for TestOps {
         StdOps.len(path)
     }
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        let gate = Instant::now();
+        while self.knobs.hold_read.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30)
+        {
+            std::thread::sleep(Duration::from_millis(2));
+        }
         StdOps.read(path)
     }
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
@@ -194,6 +201,14 @@ fn file_draft(dir: &Path, path: &Path) -> String {
 /// The window over a scripted Core; `services` as the row gives them (none:
 /// the app's own).
 fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
+    app_with_api(sc, svc, None)
+}
+
+fn app_with_api(
+    sc: &ScriptedCore,
+    svc: Option<SaveServices>,
+    api: Option<Arc<dyn create::CreateApi>>,
+) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
     app.window()
@@ -206,6 +221,9 @@ fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
     );
     if let Some(svc) = svc {
         installed.create.set_services(svc);
+    }
+    if let Some(api) = api {
+        installed.create.set_api(api);
     }
     std::mem::forget(installed);
     app.show().unwrap();
@@ -3416,4 +3434,99 @@ fn sl3_close_after_save_gives_back_a_waiting_run() {
     assert_eq!(route(&app), Route::Start);
     assert!(!lock_held(&dir, &path), "the file closed");
     assert_run_given_back(&app, "after the Close's save");
+}
+
+// ---- H-2 (host walk 2026-11-20): a working pulse while Open or Continue runs -------------
+
+/// A `CreateApi` that waits while `hold` is set (at most 30 s), then passes to the real one.
+struct HoldApi(Arc<AtomicBool>);
+
+impl create::CreateApi for HoldApi {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        let gate = Instant::now();
+        while self.0.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        create::RealApi.create(req, network, io)
+    }
+}
+
+fn pulse_dots(app: &AppWindow) -> usize {
+    ElementHandle::find_by_element_type_name(app, "PulseDot").count()
+}
+
+#[test]
+fn h2_continue_shows_working_pulse() {
+    let dir = root("h2_continue_pulse");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    drop(app);
+
+    let hold = Arc::new(AtomicBool::new(false));
+    let app = app_with_api(
+        &script(),
+        Some(services(&dir, &knobs, true)),
+        Some(Arc::new(HoldApi(hold.clone()))),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    open_saved_work(&app, &path);
+    assert!(!handles(&app, "SlReopenQuestion::reopen-continue").is_empty());
+    let idle_dots = pulse_dots(&app);
+    assert!(!has_label(&app, refugium_view::mr_panel::WORKING), "the line shows idle");
+    hold.store(true, Ordering::SeqCst);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Continue did not start", |a| {
+        a.global::<SaveLoadBridge>().get_running()
+    });
+    assert_eq!(pulse_dots(&app), idle_dots + 1, "no pulse while Continue runs");
+    assert!(
+        has_label(&app, refugium_view::mr_panel::WORKING),
+        "no working line while Continue runs"
+    );
+    hold.store(false, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Continue");
+}
+
+#[test]
+fn h2_open_shows_working_pulse() {
+    let (first, dir, path, knobs) = saved_window("h2_open_pulse", true);
+    request_close(&first);
+    drop(first);
+    let app = start_window(&dir, &knobs);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    let idle_dots = pulse_dots(&app);
+    assert!(!has_label(&app, refugium_view::mr_panel::WORKING), "the line shows idle");
+    knobs.hold_read.store(true, Ordering::SeqCst);
+    press_id(&app, "SlOpenDialog::open-button");
+    pump_until(&app, "Open did not start", |a| {
+        a.global::<SaveLoadBridge>().get_open_busy()
+    });
+    assert_eq!(pulse_dots(&app), idle_dots + 1, "no pulse while Open runs");
+    assert!(
+        has_label(&app, refugium_view::mr_panel::WORKING),
+        "no working line while Open runs"
+    );
+    knobs.hold_read.store(false, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Open");
 }

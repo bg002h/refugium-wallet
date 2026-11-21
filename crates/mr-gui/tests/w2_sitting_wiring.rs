@@ -1441,3 +1441,178 @@ fn w2_wire_phone_closing_write_again() {
     assert!(has_label(&r.app, "Read the closing result"));
     assert!(!has_label(&r.app, "Write the closing file again"));
 }
+
+// ---- H-4 (host walk 2026-11-20): a chooser never blocks the UI event loop -----------------
+
+/// A picker whose chooser stays open until the test answers it. Each call counts.
+struct HeldPicker {
+    rx: std::sync::Mutex<std::sync::mpsc::Receiver<Option<PathBuf>>>,
+    calls: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+/// What a held-chooser run saw.
+struct Held {
+    ticks_at_release: usize,
+    enabled_while_open: Option<bool>,
+    calls: usize,
+}
+
+/// Press `button` from inside the event loop with a chooser that stays open about 400 ms,
+/// while a 20 ms timer counts the event-loop turns; the chooser's answer is `answer`. The
+/// button is pressed again on the third turn.
+fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // The route and the step, as a holder opens them.
+    if common::has_label(&r.app, "Return to your work") {
+        common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    }
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(4), "step 4 opens");
+    let (tx, rx) = std::sync::mpsc::channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    r.create.set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
+    let ticks = Arc::new(AtomicUsize::new(0));
+    let at_release = Arc::new(AtomicUsize::new(usize::MAX));
+    {
+        let (ticks, at_release) = (ticks.clone(), at_release.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            at_release.store(ticks.load(Ordering::SeqCst), Ordering::SeqCst);
+            let _ = tx.send(answer);
+        });
+    }
+    let enabled = Rc::new(RefCell::new(None));
+    let weak = r.app.as_weak();
+    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let started = Instant::now();
+    let timer = Timer::default();
+    timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        let Some(app) = weak.upgrade() else { return };
+        let n = t2.fetch_add(1, Ordering::SeqCst);
+        let b = app.global::<CreateBridge>();
+        let press = |b: &CreateBridge| match button {
+            "folder" => b.invoke_choose_sitting_folder(),
+            "export" => b.invoke_export_plan(),
+            _ => b.invoke_read_handback_other(),
+        };
+        if n == 0 {
+            press(&b);
+        } else if n == 3 {
+            let label = match button {
+                "folder" => "Choose the sitting folder…",
+                "export" => "Export the plan and start the sitting",
+                _ => "Read a hand-back from another file…",
+            };
+            *en2.borrow_mut() = common::by_label(&app, label).accessible_enabled();
+            press(&b);
+        }
+        if started.elapsed() > Duration::from_millis(1200) {
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    timer.stop();
+    settle(&r.app);
+    let seen = *enabled.borrow();
+    Held {
+        ticks_at_release: at_release.load(Ordering::SeqCst),
+        enabled_while_open: seen,
+        calls: calls.load(Ordering::SeqCst),
+    }
+}
+
+#[test]
+fn h4_folder_button_keeps_event_loop_running() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    let h = run_held(&r, "folder", Some(d.0.clone()));
+    assert!(
+        h.ticks_at_release >= 3,
+        "the event loop stopped while the chooser was open: {} turns",
+        h.ticks_at_release
+    );
+    assert_eq!(h.enabled_while_open, Some(false), "the button waits");
+    assert_eq!(h.calls, 1, "a second chooser opened");
+    r.create.with_model(&r.app, |m| {
+        assert_eq!(m.sitting_folder(), Some(d.0.as_path()));
+    });
+}
+
+#[test]
+fn h4_export_keeps_event_loop_running() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    let h = run_held(&r, "export", Some(d.0.clone()));
+    assert!(
+        h.ticks_at_release >= 3,
+        "the event loop stopped while the chooser was open: {} turns",
+        h.ticks_at_release
+    );
+    assert_eq!(h.enabled_while_open, Some(false), "the button waits");
+    assert_eq!(h.calls, 1, "a second chooser opened");
+    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    assert!(r.app.global::<CreateBridge>().get_sitting_exported());
+}
+
+#[test]
+fn h4_handback_file_keeps_event_loop_running() {
+    let (r, _d) = exported();
+    let other = TempDir::new();
+    let f = other.0.join("brought-from-elsewhere.txt");
+    std::fs::write(&f, HANDBACK_FIXTURE).unwrap();
+    let h = run_held(&r, "file", Some(f));
+    assert!(
+        h.ticks_at_release >= 3,
+        "the event loop stopped while the chooser was open: {} turns",
+        h.ticks_at_release
+    );
+    assert_eq!(h.enabled_while_open, Some(false), "the button waits");
+    assert_eq!(h.calls, 1, "a second chooser opened");
+    let b = r.app.global::<CreateBridge>();
+    assert_eq!(
+        texts(b.get_handback_notice()),
+        [(W2_HB_05.to_owned(), false)]
+    );
+}
+
+#[test]
+fn h4_cancelled_chooser_changes_nothing() {
+    let r = rig_with_example(Platform::Other);
+    let h = run_held(&r, "export", None);
+    assert!(h.ticks_at_release >= 3, "{}", h.ticks_at_release);
+    assert!(!r.app.global::<CreateBridge>().get_sitting_exported());
+    // The chooser is closed again: the button works.
+    let d = TempDir::new();
+    let h = run_held(&r, "folder", Some(d.0.clone()));
+    assert_eq!(h.calls, 1);
+    r.create.with_model(&r.app, |m| {
+        assert_eq!(m.sitting_folder(), Some(d.0.as_path()));
+    });
+}
+
+impl HeldPicker {
+    fn new(
+        rx: std::sync::mpsc::Receiver<Option<PathBuf>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> HeldPicker {
+        HeldPicker {
+            rx: std::sync::Mutex::new(rx),
+            calls,
+        }
+    }
+
+    /// Wait for the test's answer (at most 30 s).
+    fn wait(&self) -> Option<PathBuf> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let rx = self.rx.lock().unwrap();
+        rx.recv_timeout(Duration::from_secs(30)).ok().flatten()
+    }
+}
+
+impl Picker for HeldPicker {
+    fn pick_folder(&self, _start: Option<&Path>) -> Option<PathBuf> {
+        self.wait()
+    }
+    fn pick_file(&self) -> Option<PathBuf> {
+        self.wait()
+    }
+}
