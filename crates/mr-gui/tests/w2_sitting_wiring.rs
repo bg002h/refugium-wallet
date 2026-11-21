@@ -144,6 +144,7 @@ fn now() -> u64 {
 struct Rig {
     app: AppWindow,
     create: mr_gui::create_round::CreateHandle,
+    restore: mr_gui::restore_round::RestoreHandle,
     picker: Rc<StubPicker>,
     clip: Recording,
     /// The window's own scripted Core.
@@ -156,7 +157,7 @@ fn rig() -> Rig {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-    let Installed { create, .. } = shell::install_round(
+    let Installed { create, restore, .. } = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.clone().factory()),
@@ -169,6 +170,7 @@ fn rig() -> Rig {
     let r = Rig {
         app,
         create,
+        restore,
         picker: Rc::new(StubPicker::default()),
         clip,
         sc,
@@ -1704,6 +1706,14 @@ fn w2_finish_waits_for_exchange_wired() {
     finish.invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(r.sc.calls().len(), before, "no Check, no ListWallets call");
+    // The Rust handler's own guard, called past the disabled widget.
+    b.invoke_open_refugium();
+    settle(&r.app);
+    assert_eq!(r.sc.calls().len(), before, "the handler itself refuses");
+    assert!(
+        !r.restore.with_model(|m| m.held() || m.finish_note().is_some()),
+        "Restore was given no inputs"
+    );
     // Complete the exchange: pass, Watch only, an account.
     assert!(b.invoke_open_step(5));
     write_i9(&r, true);
