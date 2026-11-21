@@ -99,6 +99,9 @@ export component WizButton inherits Rectangle {
     in property <bool> amber: false;
     in property <bool> enabled: true;
     in property <string> reason;
+    // A counter: each change moves the keyboard focus here (GR-10.5: a read without amounts).
+    in property <int> grab: 0;
+    changed grab => { focus.focus(); }
     callback clicked;
     min-height: Theme.min-target;
     min-width: Theme.min-target;

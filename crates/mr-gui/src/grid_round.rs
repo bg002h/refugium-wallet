@@ -507,7 +507,14 @@ fn render(app: &AppWindow) {
     card.set_card_over(false);
     card.set_dismissed(false);
     let b = app.global::<GridBridge>();
+    // GR-10.5: where the focus was, by the stop the glue last saw focused (a stop that went keeps its id).
+    let stop = b.get_stop();
     let Some(read) = read else {
+        // A read that ends without amounts while focus is in the grid panel or a banner: Recheck balance.
+        if stop != 0 || prev_focus >= 0 {
+            b.set_grab_recheck(b.get_grab_recheck().wrapping_add(1));
+        }
+        b.set_stop(0);
         b.set_shown(false);
         return;
     };
@@ -808,6 +815,31 @@ fn render(app: &AppWindow) {
         b.set_focus_k(k);
         b.set_focus_e(e);
         b.set_focus_order(order);
+    }
+    // GR-10.5: a banner that held focus and goes (its Dismiss, or a read that leaves it nothing) passes it to the
+    // other banner's first button when that banner is shown, else to the panel's first Tab stop.
+    if (101..=103).contains(&stop) {
+        let main_stop = stop != 103;
+        let gone = if main_stop {
+            shown_banners.main.is_none()
+        } else {
+            shown_banners.variant.is_none()
+        };
+        if gone {
+            if main_stop && shown_banners.variant.is_some() {
+                b.set_grab_dv(b.get_grab_dv().wrapping_add(1));
+            } else if !main_stop && shown_banners.main.is_some() {
+                b.set_grab_open(b.get_grab_open().wrapping_add(1));
+            } else if layout.earlier_button.is_some() {
+                b.set_grab_earlier(b.get_grab_earlier().wrapping_add(1));
+            } else if shown.len() > 1 {
+                b.set_focus_order(true);
+            } else if let Some(k) = shown.first() {
+                b.set_focus_k(i32::try_from(*k).unwrap_or(-1));
+                b.set_focus_e(-1);
+            }
+            b.set_stop(0);
+        }
     }
     b.set_rows(ModelRc::new(VecModel::from(rows)));
     b.set_shown(true);

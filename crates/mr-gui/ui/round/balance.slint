@@ -170,11 +170,14 @@ export component RefreshRow inherits VerticalLayout {
     // above" is that one text, so it is not shown twice (walk1 N-2). The
     // button still carries it as its reason.
     in property <bool> show-reason: true;
+    // A counter: each change moves the keyboard focus to the button (GR-10.5).
+    in property <int> grab: 0;
     callback pressed();
     spacing: 8px;
     HorizontalLayout {
         alignment: start;
         WizButton {
+            grab: root.grab;
             label: BalanceBridge.refresh-label;
             primary: root.primary;
             enabled: root.enabled;
@@ -253,6 +256,7 @@ export component BalanceScreen inherits RoundPage {
                 }
                 RefreshRow {
                     primary: true;
+                    grab: GridBridge.grab-recheck;
                     enabled: BalanceBridge.refresh-enabled;
                     reason: BalanceBridge.refresh-reason;
                     show-reason: BalanceBridge.refresh-reason-shown;

@@ -253,6 +253,24 @@ export global GridBridge {
     // The cell that takes the focus next (k, e; -1 none): cells watch these.
     in-out property <int> focus-k: -1;
     in-out property <int> focus-e: -1;
+    // GR-10.5: the last focused stop of the panel and the banners (0 none; 101 the Main banner's Open, 102 its
+    // Dismiss, 103 the variant banner's Dismiss, 104 the earlier button, 105 the order button, 106 an arrow, 107 the
+    // marker); a stop that goes while holding focus leaves its id here, so the glue knows where focus was.
+    in-out property <int> stop: 0;
+    public function stop-focus(id: int, on: bool) {
+        if (on) {
+            GridBridge.stop = id;
+        } else if (GridBridge.stop == id) {
+            GridBridge.stop = 0;
+        }
+    }
+    // Counters: each change moves the focus to that button (the Main banner's Open, the Main and the variant
+    // banner's Dismiss, the earlier button, Recheck balance).
+    in-out property <int> grab-open: 0;
+    in-out property <int> grab-dm: 0;
+    in-out property <int> grab-dv: 0;
+    in-out property <int> grab-earlier: 0;
+    in-out property <int> grab-recheck: 0;
     // A press on the track moved more than 4 px pans it and opens nothing (Q4).
     in-out property <length> press-x: 0px;
     in-out property <length> press-s: 0px;
@@ -882,6 +900,7 @@ component RowArrow inherits Rectangle {
     }
     focus := FocusScope {
         changed has-focus => {
+            GridBridge.stop-focus(106, self.has-focus);
             if (!self.has-focus && GridBridge.moved-k == root.r.k && root.born == GridBridge.moved-gen) {
                 GridBridge.moved-k = -1;
             }
@@ -972,6 +991,7 @@ component OrderButton inherits Rectangle {
     }
     focus := FocusScope {
         changed has-focus => {
+            GridBridge.stop-focus(105, self.has-focus);
             if (!self.has-focus) {
                 GridBridge.order-desc = "";
             }
@@ -1322,6 +1342,7 @@ component MoreMarker inherits Rectangle {
     accessible-action-default => { GridBridge.marker-pressed(root.r.k); }
     forward-focus: focus;
     focus := FocusScope {
+        changed has-focus => { GridBridge.stop-focus(107, self.has-focus); }
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 GridBridge.marker-pressed(root.r.k);
@@ -1530,13 +1551,17 @@ component GridBanner inherits Rectangle {
             alignment: center;
             if !root.variant: IceButton {
                 amber: true;
+                grab: GridBridge.grab-open;
                 label: GridBridge.main-open;
+                changed focused => { GridBridge.stop-focus(101, self.focused); }
                 clicked => {
                     GridBridge.keep = true;
                     ShellBridge.open-wallet(GridBridge.main-k, GridBridge.main-e, GridBridge.main-refuge);
                 }
             }
             IceButton {
+                grab: root.variant ? GridBridge.grab-dv : GridBridge.grab-dm;
+                changed focused => { GridBridge.stop-focus(root.variant ? 103 : 102, self.focused); }
                 label: GridBridge.dismiss-text;
                 clicked => { GridBridge.dismiss-banner(root.variant); }
             }
@@ -1725,6 +1750,8 @@ export component GridPanel inherits Rectangle {
             }
             // T-GR-03, T-GR-27 or T-GR-05, only when an epoch lies before the window (GR-3.2).
             if GridBridge.earlier-button != "": IceButton {
+                grab: GridBridge.grab-earlier;
+                changed focused => { GridBridge.stop-focus(104, self.focused); }
                 label: GridBridge.earlier-button;
                 clicked => { GridBridge.toggle-earlier(); }
             }

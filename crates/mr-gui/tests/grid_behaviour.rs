@@ -2034,6 +2034,75 @@ fn grid_footer_totals() {
     assert!(texts(&app).contains(&"All refuges\n0.00020000 sBTC".to_owned()) || texts(&app).iter().any(|t| t.contains("0.00020000 sBTC")));
 }
 
+/// GR-10.5: a banner holding focus that goes (its Dismiss, or a read that leaves it nothing) passes focus to the other
+/// banner's first button when it is shown, else to the panel's first Tab stop (here the order button, two refuges).
+#[test]
+fn grid_banner_focus_rules() {
+    let app = dashboard_at(1440.0);
+    let order = |app: &AppWindow| app.global::<GridBridge>().get_order_name().to_string();
+    let settle_focus = |app: &AppWindow| {
+        pump_until(app, "the glue", |_| true);
+        ms(1);
+        pump_until(app, "the focus request", |_| true);
+    };
+    // Dismiss on the Main banner: focus goes to the variant banner's Dismiss, the only one left.
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
+    pump_until(&app, "the banners", |_| true);
+    tab_to(&app, "Dismiss");
+    key(&app, slint::platform::Key::Return);
+    settle_focus(&app);
+    let g = app.global::<GridBridge>();
+    assert!(!g.get_main_shown() && g.get_var_shown(), "the Main banner went");
+    assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
+    assert_eq!(focused(&app).as_deref(), Some("Dismiss"), "the variant banner's Dismiss");
+    // Dismiss on the last banner: the panel's first Tab stop, the order button (no earlier button here).
+    key(&app, slint::platform::Key::Return);
+    settle_focus(&app);
+    assert!(!g.get_main_shown() && !g.get_var_shown());
+    assert_eq!(focused(&app), Some(order(&app)), "the order button");
+    // A read that leaves the Main banner nothing while it holds focus: the variant banner's Dismiss.
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
+    pump_until(&app, "the banners", |_| true);
+    tab_to(&app, "Open Origin");
+    mr_gui::grid_round::show(&app, Some(&banner_read(false, true)));
+    settle_focus(&app);
+    assert_eq!(focused(&app).as_deref(), Some("Dismiss"), "the variant banner's Dismiss");
+    // A read that leaves the variant banner nothing while it holds focus: the Main banner's Open button.
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
+    settle_focus(&app);
+    assert_eq!(buttons_named(&app, "Dismiss").len(), 2);
+    let lower = buttons_named(&app, "Dismiss")
+        .iter()
+        .map(|b| b.absolute_position().y)
+        .fold(0.0_f32, f32::max);
+    let ring = common::focus_rings(&app);
+    assert!(
+        ring.first().is_some_and(|r| r.1 > lower - 20.0 && r.1 < lower + 20.0),
+        "the variant banner's Dismiss (y {lower}) holds focus: {ring:?}"
+    );
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, false)));
+    settle_focus(&app);
+    assert_eq!(focused(&app).as_deref(), Some("Open Origin"), "the Main banner's Open button");
+}
+
+/// GR-10.5: a read that ends without amounts while focus is in the grid panel moves focus to Recheck balance (T-RB-01).
+#[test]
+fn grid_read_without_amounts_focus_recheck() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&banner_read(false, false)));
+    pump_until(&app, "the grid", |_| true);
+    let (name, cell) = cells(&app).into_iter().next().expect("a cell");
+    tab_to(&app, &name);
+    assert_eq!(focused(&app).as_deref(), Some(name.as_str()), "a cell holds focus");
+    let _ = cell;
+    mr_gui::grid_round::show(&app, None);
+    pump_until(&app, "the glue", |_| true);
+    ms(1);
+    pump_until(&app, "the focus request", |_| true);
+    assert_eq!(focused(&app).as_deref(), Some("Recheck balance"));
+}
+
 /// GR-13.1: 54 px, a 2 px top border, "All refuges" under the label column, one 131 px cell per epoch index.
 #[test]
 fn grp_footer_on_screen() {
