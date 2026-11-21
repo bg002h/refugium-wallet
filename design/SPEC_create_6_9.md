@@ -112,9 +112,16 @@ Two holders walk this. Both have a Minted card and a synced node.
    group heading is the kit card's built title. Under it, one row per public plate of that kit, in the kit card's
    tile order: every tile of kind MR1 (the kit's copy of the card, one row per card string) and every tile of kind
    MK1. Tiles of kind MS1 are not listed (D-5). There is one row per string: for the MR1 tile, each card string i of n,
-   titled "<kit title>, card string <i> of <n>"; for each MK1 tile with mark L, each mk1 string j of m of the key whose
-   seed letter is L (the Minted card's keys, `finish_source`, split at spaces), titled "<kit title>, key <L>, string <j>
-   of <m>". `<kit title>` is the kit card's built title. A row's string never holds a space. A row shows the tile's kind
+   titled "<kit title>, card string <i> of <n>"; for each MK1 tile, of seat @<s> (the seat its kit's `mk1 plates:` line names,
+   crates/refugium-view/src/create/kits.rs@ae4f190:L133-150) and mark L, each mk1 string j of m of seat @<s>'s plate,
+   titled "<kit title>, key <L>, string <j> of <m>". Seat @<s>'s plate is the value `api::record_plates` gives, called
+   as `finish::held_inputs` calls it (crates/refugium-view/src/create/finish.rs@ae4f190:L53-69) on the Minted card and
+   `finish_source.keys`, whose binding is `@<s>=`, with that `@<s>=` dropped and the rest split at spaces: an mk1 plate
+   as given, or the plate `mk encode` mints for a `[fingerprint/path]xpub` record
+   (mr:crates/mr-codec/src/api.rs@da1115c1:L276-317). Every seat has such a value: Mint needs a key record at every
+   seat (crates/refugium-view/src/create/mod.rs@ae4f190:L3359-3361), a sitting seat's being the hand-back's `record`
+   line (crates/refugium-view/src/create/sitting.rs@ae4f190:L1232-1252). If `api::record_plates` refuses, mr's panel
+   shows in place of the list and step 6 is not done. `<kit title>` is the kit card's built title. A row's string never holds a space. A row shows the tile's kind
    mark and the row's title, then a tick box labelled T-CE-02. The tick's accessible name is "<the row's title>,
    <T-CE-02>".
 3. **Root 1's label plate** (Build my own, W2-11). When it has been added, it is listed last in the Creator's group,
@@ -166,8 +173,11 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    30 characters).
 3. **The file.** Button T-CE-19. It saves, from the Minted card this Create item holds and with no node call, with the built save dialog (its folder memory and replace question), the
    wallet's BIP 388 policy as mr-codec's `api::member_policy` gives it (C9-20 item 7), called on a `mr_codec::par::STACK_BYTES`
-   thread with the card and its mk1 key strings (`finish_source`), shape k (`None` for 0), epoch e, slot 0 and the tip
-   e was computed at (item 8). Its desc_template and keys_info fill the Coldcard file form {"name": <NAME>,
+   thread with the card and its keys (`finish_source.keys`), shape k (`None` for 0), epoch e, slot 0 and the tip
+   e was computed at (item 8), with `guards.min_lead` 180, every guard consent false (`open_slot`, `accept_clamped`,
+   `reorder_slot`, `lockup_slot`, `lockup_no_window`, `accept_deadline`, `beyond_horizon`), `tip.accept_tip` false and
+   every other field at its default, as SP-9's request has them
+   (crates/refugium-view/src/balance/receive.rs@ae4f190:L219-250). Its desc_template and keys_info fill the Coldcard file form {"name": <NAME>,
    "desc_template": …, "keys_info": […]} (CC:shared/wallet.py@825ab7d:L541-547). The default file name is
    `<NAME>.json`. After a save, T-CE-20 names the path. When mr refuses, mr's panel shows under the button and no file
    is written. The build fact-checks the file form (C9-20 item 3).
@@ -192,7 +202,10 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    T-CE-45 and T-CE-46 (digits only) and the button T-CE-48 take the tip First address shows (T-CE-44). A tip whose
    height or median time is below the kept tip's is refused with T-CE-49 under the fields, and e is kept. When e
    changes, every seat's radio is cleared, step 8 is not done, and T-CE-18 names the new wallet and its name; the live
-   lock stays. When mr answers no epoch or refuses, step 8 shows mr's answer and panel, and T-CE-19 is disabled with
+   lock stays. When e changes, T-CE-27 is cleared, step 9 is not done, the step record's "first_address" is false
+   (C9-20 item 6), and step 9 shows no address until T-CE-26 runs again on the new e. The tip fields and T-CE-48 show
+   only while item 3b does not hold T-CE-19 back (the item was minted in this session, or T-CE-47 is ticked). When mr
+   answers no epoch or refuses, step 8 shows mr's answer and panel, and T-CE-19 is disabled with
    mr's line as its reason.
 
 ## C9-7 Step 9 First address `[STOP-4]`
@@ -202,7 +215,8 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    one radio per refuge in shape order, refuge 0 chosen at first; choosing again clears step 8's rows; the radios are
    disabled once the setup is live) at epoch e (C9-6 item 8), slot 0. Step 9 hands out on (k, e) only. Its job (item 3)
    first asks `api::first_receivable_epoch` for shape k at the online tip with `min_lead` 180. An answer after e means e
-   is too close: step 9 shows mr's panel and T-CE-44 with that tip's height and median time, shows no address, is not
+   is too close: step 9 shows mr's panel and T-CE-44 with that tip's height and median time (`<H>` the height and `<T>` the median time in Unix
+   seconds, both as digits only, exactly as T-CE-45 and T-CE-46 take them), shows no address, is not
    done, and records nothing in the Create item `[STOP-4, STOP-9]`. An answer of e or before goes on. No epoch, or a
    refusal, shows mr's answer and panel, and step 9 is not done.
 3. **The address.** Button T-CE-26 runs the first-address job (C9-20 item 8), a node job whose mr calls run on a
@@ -522,7 +536,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_spotcheck_many_chars | C9-5 item 4 | two characters changed: T-CE-16 with N = 2; the step 6 tick stays |
 | c69_closing_bmo_block | C9-5 item 2 | Build my own: W2-C-01 and "Read the closing result" on step 8; a W2-C-05 read there shows on step 6 too |
 | c69_closing_done_needs_exchange | C9-5 item 5 | Build my own with all ticks and checks but no account kept (W2-W-05): step 8 not done |
-| c69_register_file | C9-6 item 3 | "Save the registration file…" writes `<NAME>.json` whose "name" is `<set id first 8>-r0e<e>s0`, and whose desc_template and keys_info equal `api::member_policy`'s for that card, keys, shape and e; T-CE-20 names the path |
+| c69_register_file | C9-6 item 3 | "Save the registration file…" writes `<NAME>.json` whose "name" is `<set id first 8>-r0e<e>s0`, and whose desc_template and keys_info equal `api::member_policy`'s for that card, keys, shape, e, slot 0 and the kept tip with `guards.min_lead` 180 and every consent false; with the epoch seam answering an e whose first deadline at the kept tip is under 180 days away and over 30, no file is written and mr's panel shows; T-CE-20 names the path |
 | c69_register_file_no_node | C9-6 item 3 | step 8 writes the file with no node configured; the file's keys equal the Minted card's |
 | c69_register_rows | C9-6 item 4 | one row per seat of the wallet, in seat order, with "Registered" and "Refused", none chosen |
 | c69_register_refused | C9-6 item 4 | "Refused" on a seat: T-CE-23 under it; step 8 needs attention |
@@ -530,16 +544,16 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_register_makes_live | C9-6 item 6 | after the first "Registered": steps 1 to 5 fields disabled, T-CE-25 at each page top, Mint disabled with T-CE-25 |
 | c69_first_address_handout | C9-7 item 3 | "Show the first address" on wallet (0, e): the scripted Core sees getblockchaininfo, then deriveaddresses of (0, e)'s receive descriptor at [0, 0], and no call names a node wallet; api::address is called with epoch e, slot 0, index 0, min_lead 180; the address shows with T-CE-32 naming `<NAME>`; Copy disabled with T-CE-28 |
 | c69_first_address_tick_unlocks_copy | C9-7 item 3 | after T-CE-27 is ticked, Copy is enabled and copies the address |
-| c69_first_address_epoch_refused | C9-7 item 2 | the epoch seam answers e + 1 at the scripted tip: T-CE-44 shows that tip's height and median time, no address and no api::address call, step 9 is not done, and the item's step record is unchanged |
+| c69_first_address_epoch_refused | C9-7 item 2 | the epoch seam answers e + 1 at the scripted tip: T-CE-44 shows that tip's height and median time as the digits of the scripted getblockchaininfo's `blocks` and `mediantime`, no address and no api::address call, step 9 is not done, and the item's step record is unchanged |
 | c69_register_refuge_choice_bmo | C9-7 item 2 | Build my own with two refuges, on step 9 (Register signers): one radio per refuge in shape order, refuge 0 chosen at first; choosing refuge 1 sets the wallet line to refuge 1's and clears step 8's rows; refuge 1's file is named `…-r1e<e>s0` and equals `api::member_policy` for shape 1; once a seat is Registered the refuge radios are disabled |
 | c69_receive_waits_for_step9 | C9-8 item 6 | a save file holding a finished setup with its Create draft and a step record with step 8 done and step 9 not done, opened (SP-4 item 2), then Restore to Watching: Receive here is disabled with "Finish First address first."; with step 9 done in the record it is enabled |
 | c69_ticks_saved_reopen | C9-20 item 6 | save at step 8 with two seats Registered, reopen: the same step, the same radios, e kept, steps 1 to 5 read-only |
 | c69_receive_waits_legacy | C9-8 item 6 | a finished setup with its Create draft and no step record, opened then Restore to Watching: Receive here is disabled with "Finish First address first."; its Continue opens Engrave |
 | c69_step_record_unparsable | C9-20 item 6 | an item whose 0x000D record does not parse: steps 1 to 5 read-only (live), steps 6 to 9 not done |
-| c69_register_typed_tip | C9-6 item 8 | e computed at the Mint's tip; typing a later tip at which the epoch seam answers e + 1 and pressing T-CE-48: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio is cleared, step 8 is not done, live stays; a tip below the kept one shows T-CE-49 and keeps e |
+| c69_register_typed_tip | C9-6 item 8 | e computed at the Mint's tip; typing a later tip at which the epoch seam answers e + 1 and pressing T-CE-48: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio is cleared, step 8 is not done, live stays; a tip below the kept one shows T-CE-49 and keeps e; with step 9 done before the tip is typed, a change of e clears T-CE-27, step 9 is not done, step 9 shows no address and a save writes "first_address":false; on an item opened from a save, the tip fields and T-CE-48 show only once T-CE-47 is ticked |
 | c69_register_offline_copy_tick | C9-6 item 3b | step 8 on an item opened from a save: T-CE-19 is disabled with T-CE-50 until T-CE-47 is ticked; on an item minted in this session no T-CE-47 shows; after every seat is Registered T-CE-51 shows |
 | c69_register_epoch_refused_at_mint_tip | C9-6 item 8 | the epoch seam refuses at the Mint's tip: mr's panel shows and T-CE-19 is disabled with mr's line |
-| c69_engrave_rows_per_string | C9-4 item 2 | a kit whose MK1 plate holds two mk1 strings: two rows, "<kit title>, key <L>, string 1 of 2" and "… string 2 of 2"; a spot-check whole-string entry of the first string with 0 differing shows T-CE-11 |
+| c69_engrave_rows_per_string | C9-4 item 2 | a kit whose MK1 plate holds two mk1 strings: two rows, "<kit title>, key <L>, string 1 of 2" and "… string 2 of 2"; a spot-check whole-string entry of the first string with 0 differing shows T-CE-11; a seat whose key was typed as a `[fingerprint/path]xpub` record gives one row per string of `api::record_plates`' plate for that seat, no row's string holding `@` or `[` |
 | c69_finish_runs_on_reopen | C9-8 item 2 | an item saved with step 9 done, reopened with the node Synced: the run starts with no press; a failed run does not start again by itself |
 | c69_finish_order | C9-8 item 1 | step 9 at Watching: the body, then T-CE-29 with T-CE-30, then the Watching block, then the bar, in screen order top to bottom |
 | c69_finish_runs_when_done | C9-8 item 2 | ticking T-CE-27 with the node Synced starts record_plates and Restore's Check (scripted Core sees the calls); no press needed |
