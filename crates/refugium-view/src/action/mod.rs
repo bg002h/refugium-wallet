@@ -503,7 +503,10 @@ impl ActionModel {
             .iter()
             .map(|o| format!("{}: {} {}", o.address, sbtc(o.sats), output_mark(&s.name)))
             .collect();
-        lines.push(crate::send::fee_line(s.built.fee));
+        lines.push(crate::send::fee_line(
+            s.built.fee,
+            crate::send::built_rate(&s.built, s.any_time.len()),
+        ));
         lines.push(crate::send::inputs_line(s.built.inputs, s.built.inputs_sum));
         if let Some(w) = fee_warning {
             lines.push(w.to_owned());

@@ -492,6 +492,21 @@ export component MrWorking inherits HorizontalLayout {
     }
 }
 
+// H-2: the same dot and line as `MrWorking`, shown by a dialog while its own work runs
+// (Open's key derivation, Continue's rebuild); the caller decides when. No new words.
+export component BusyLine inherits HorizontalLayout {
+    alignment: start;
+    spacing: 8px;
+    PulseDot { running: true; y: (parent.height - self.height) / 2; }
+    Text {
+        text: RoundBridge.working-text;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+}
+
 // Where the selectable text that took the focus is (walk1 I-1). Slint 1.18.1
 // scrolls a Flickable to a focused item only when the whole item fits in it
 // (i-slint-core `Flickable::choose_min_move` returns no move otherwise), and

@@ -43,7 +43,8 @@ name: CI
 # Redundant runs (Brian 2026-10-20): the "run decision" job runs
 # ci/run-decision.sh first, and every other job needs it and is SKIPPED when
 # it says run=false: a docs-only push to a PR whose previous head's run of this
-# workflow passed. Every push (main, master and ci/** alike) runs. A path
+# workflow passed, or a push to main whose sha already has a green run or whose
+# tree is its second parent's (Brian 2026-11-20). Every other push runs. A path
 # filter alone cannot make that skip, because on pull_request it is matched
 # against the whole PR diff. Docs files that a test or script reads count as code (ci/run-decision.sh's CODE_DOCS,
 # re-included in the path filters above). The policy job runs the script's
@@ -143,9 +144,9 @@ on:
   workflow_dispatch:
     inputs:
       runners:
-        description: "self-hosted (free) or github (bills minutes)"
+        description: "self-hosted (free; the pool runners), land (the reserved batch-landing runner), or github (bills minutes)"
         type: choice
-        options: [self-hosted, github]
+        options: [self-hosted, github, land]
         default: self-hosted
 
 # A newer push to a PR cancels that PR's stale run; runs on pushes to main (and
@@ -173,12 +174,13 @@ jobs:
     # ci/run-decision.sh decides whether the jobs below do their work: run=false
     # only for a docs-only push to a PR (every new commit touches only
     # design/** or **/*.md, none on CODE_DOCS) whose previous head's run
-    # passed. Every other case, every push (main included), a manual run,
+    # passed, or a push to main that was already tested (a green run at the sha, or
+    # the tree of its second parent). Every other case, every other push, a manual run,
     # and any doubt, run. A job skipped by it reports SKIPPED; this job
     # reports SUCCESS and prints its reason in the step summary. If this job
     # fails, the jobs still run.
     name: run decision
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     permissions:
       contents: read # checkout
       actions: read # the run lookup: did the relied-on commit's run pass?
@@ -224,7 +226,7 @@ jobs:
     name: linux (nextest, clippy, clippy windows-gnu, fmt)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     steps:
       # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
       # longer touches this workspace. This clears read-only store trees under
@@ -358,7 +360,7 @@ jobs:
     name: deny, codec check, unwrap deny
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     steps:
       # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
       # longer touches this workspace. This clears read-only store trees under
@@ -397,7 +399,7 @@ jobs:
     name: real windows (Xvfb)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     steps:
       # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
       # longer touches this workspace. This clears read-only store trees under
@@ -434,7 +436,7 @@ jobs:
     name: regtest (Core 31.1 and 26.0)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     env:
       # scripts/regtest.sh reads nextest's `Summary` line from its log; with
       # the workflow's CARGO_TERM_COLOR=always that line carries colour codes

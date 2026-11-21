@@ -121,7 +121,7 @@ fn fill_steps_1_and_2(app: &AppWindow) {
     b.invoke_tick_row_role(a, common::role_index("creator"), true);
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = b.invoke_add_participant();
+    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
     b.invoke_tick_row_role(h, common::role_index("heir"), true);
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
@@ -477,7 +477,7 @@ fn stop_8_inputs_disabled_during_mint() {
         "No other mr1 or md1 card of mine is on these paths",
     );
     // A change pressed anyway is refused.
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_set_name(0, "Anne".into());
     // The Mint ends: its card, for the inputs it was pressed with.
     go.send(()).unwrap();
@@ -620,7 +620,7 @@ fn stop_2_save_waits_on_screen() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
@@ -713,7 +713,7 @@ fn ratify_item_34_guided_consent_text() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
@@ -803,7 +803,7 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
@@ -1352,7 +1352,7 @@ fn row_at(b: &CreateBridge, i: usize) -> i32 {
 /// the seats chosen, on owner-heir.
 fn step2_with(app: &AppWindow, rows: &[(&str, &str, &str)], seats: &[&str]) {
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
+    common::bare_preset(&b, "owner-heir");
     assert!(b.invoke_open_step(2));
     for (i, (role, name, letters)) in rows.iter().enumerate() {
         let r = if i == 0 {
@@ -1777,7 +1777,8 @@ fn create_step2_letter_table_disclosure() {
             .all(|t| t.family.as_deref() == Some("IBM Plex Mono"))
     );
     press(&app, "Back to start");
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    // FIX file workflow D12: the work is reached by "Return to your work".
+    by_label(&app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(2));
     settle(&app);
     assert!(
@@ -2247,7 +2248,7 @@ fn create_step4_first_words_on_screen() {
     let a = row_at(&b, 0);
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = b.invoke_add_participant();
+    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
     b.invoke_tick_row_role(h, common::role_index("heir"), true);
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
@@ -3029,7 +3030,7 @@ fn pm_step2_multi_role_on_screen() {
     let sc = script();
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     let ann = row_at(&b, 0);
@@ -3325,7 +3326,7 @@ fn survivor_row_sets_carry_their_role_index() {
     let sc = script();
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     let bob = b.invoke_add_participant();
@@ -3401,7 +3402,7 @@ fn preset_name_fields_follow_their_rows() {
     let sc = script();
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
+    common::bare_preset(&b, "owner-heir");
     assert!(b.invoke_open_step(2));
     let _ = b.invoke_add_participant();
     let _ = b.invoke_add_participant();
@@ -3538,4 +3539,18 @@ fn page_keys_stay_in_create_save_dialog() {
             "SL-E36: {k:?} in Create's save dialog pages nothing under it and keeps its focus"
         );
     }
+}
+
+/// H-11: choosing a Preset on the screen fills step 2's rows, one per
+/// participant, each with its role ticked.
+#[test]
+fn h11_gui_preset_fills_the_rows() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("2of3-heir".into());
+    assert!(b.invoke_open_step(2));
+    assert_eq!(slint::Model::row_count(&b.get_rows()), 4);
+    b.invoke_choose_preset("owner-heir".into());
+    assert_eq!(slint::Model::row_count(&b.get_rows()), 2);
 }

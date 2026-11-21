@@ -279,6 +279,11 @@ component StartFlowHeader inherits Rectangle {
     // The save line (SL-4), under the header Save; empty: no line.
     in property <string> save-line;
     callback save();
+    // One Refugium per file: "Save as…" between Save and Close while a file is open.
+    in property <bool> save-as-shown: false;
+    callback save-as();
+    // The file line (T48), under the header on every screen that has no save line; empty: none.
+    in property <string> file-line: SaveLoadBridge.file-line;
     // P3: Close right of Save while a file is open.
     in property <bool> close-shown: false;
     callback close();
@@ -300,6 +305,10 @@ component StartFlowHeader inherits Rectangle {
         if root.save-shown: header-save := IceButton {
             label: "Save";
             clicked => { root.save(); }
+        }
+        if root.save-as-shown: header-save-as := IceButton {
+            label: "Save as…";
+            clicked => { root.save-as(); }
         }
         if root.close-shown: header-close := IceButton {
             label: "Close";
@@ -324,11 +333,24 @@ component StartFlowHeader inherits Rectangle {
             wrap: word-wrap;
         }
     }
+    // The file line (T48): which file is open, on the screens that have no save line.
+    if !root.save-shown && root.file-line != "": HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-bottom: 8px;
+        header-file-line := Text {
+            text: root.file-line;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
     }
 }
 
 export component AppWindow inherits Window {
-    title: "Refugium Wallet";
+    title: SaveLoadBridge.window-title;
     preferred-width: 1440px;
     preferred-height: 1080px;
     min-width: 960px;
@@ -367,13 +389,15 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 start-screen := StartScreen {
                     vertical-stretch: 1;
-                    create-setup => { ShellBridge.navigate(Route.create-setup); }
+                    // One Refugium per file: both buttons start new work through the save
+                    // state, which asks the New question when the window holds work.
+                    create-setup => { SaveLoadBridge.start-create(); }
                     // D23-4: the round's Restore (UI §12.1); the stand-in flow
                     // stays at Route.open-from-plates, reached by the test hooks.
-                    open-from-plates => {
-                        RestoreBridge.opened();
-                        ShellBridge.navigate(Route.restore);
-                    }
+                    open-from-plates => { SaveLoadBridge.start-restore(); }
+                    work-held: SaveLoadBridge.work-held;
+                    file-line: SaveLoadBridge.file-line;
+                    return-to-work => { SaveLoadBridge.return-to-work(); }
                     open-saved-work => { SaveLoadBridge.open-saved-work(); }
                     open-refusal: SaveLoadBridge.open-refusal;
                     connect-node => { ShellBridge.navigate(Route.node); }
@@ -422,6 +446,8 @@ export component AppWindow inherits Window {
                     save-shown: true;
                     save-line: SaveLoadBridge.save-line;
                     save => { SaveLoadBridge.header-save(); }
+                    save-as-shown: SaveLoadBridge.file-open;
+                    save-as => { SaveLoadBridge.header-save-as(); }
                     close-shown: SaveLoadBridge.file-open;
                     close => { SaveLoadBridge.header-close(); }
                 }
@@ -447,6 +473,8 @@ export component AppWindow inherits Window {
                     save-shown: true;
                     save-line: SaveLoadBridge.save-line;
                     save => { SaveLoadBridge.header-save(); }
+                    save-as-shown: SaveLoadBridge.file-open;
+                    save-as => { SaveLoadBridge.header-save-as(); }
                     close-shown: SaveLoadBridge.file-open;
                     close => { SaveLoadBridge.header-close(); }
                 }

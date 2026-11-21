@@ -4,7 +4,7 @@
 // refugium-view's `saveload` model (src/save_load.rs sets this bridge).
 import { Theme } from "../theme.slint";
 import { FocusRing, IceButton } from "../widgets.slint";
-import { GuardedField, RoundBridge, SelectableNotice } from "parts.slint";
+import { BusyLine, GuardedField, RoundBridge, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 
 // One row of the list (SL-9).
@@ -41,6 +41,8 @@ export global SaveLoadBridge {
     in-out property <string> open-password;
     in property <string> open-message;
     in property <bool> open-busy;
+    // H-2: Continue's rebuild runs (T30's buttons wait): the working line shows.
+    in property <bool> reopen-busy;
 
     // Whether the typed text names a file (not empty, no trailing separator).
     pure callback names-a-file(string) -> bool;
@@ -48,6 +50,22 @@ export global SaveLoadBridge {
     pure callback save-to-warning(string) -> string;
     // T26 or T27 for the typed "Password" text (SL-13), "" for none.
     pure callback password-warning(string) -> string;
+
+    // One Refugium per file (the file-workflow FIX): the window title (T47), the file line
+    // (T48; empty for none), whether the window holds work (the start screen's "Return to
+    // your work"), the Save as dialog's first line (T38; empty: the plain Save dialog), the
+    // list's first line (T41) and the first button of the close question ("Close and open" or
+    // "Close and start").
+    in property <string> window-title: "Refugium Wallet";
+    in property <string> file-line;
+    in property <bool> work-held;
+    in property <string> save-intro;
+    in property <string> list-intro;
+    in property <string> open-question-go-label: "Close and open";
+    callback header-save-as();
+    callback start-create();
+    callback start-restore();
+    callback return-to-work();
 
     // The header Save and the start screen's "Open saved work".
     callback header-save();
@@ -175,6 +193,12 @@ export component SlSaveDialog inherits Modal {
     cancel => { if (!SaveLoadBridge.save-busy) { SaveLoadBridge.save-cancel(); } }
     VerticalLayout {
         spacing: 14px;
+        if SaveLoadBridge.save-intro != "": save-intro-line := Text {
+            text: SaveLoadBridge.save-intro;
+            color: Theme.text;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
         save-path := GuardedField {
             label: "Save to";
             in-page: false;
@@ -262,6 +286,7 @@ export component SlOpenDialog inherits Modal {
             accepted => { root.press-default(); }
         }
         if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
+        if SaveLoadBridge.open-busy: BusyLine { }
         if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
             text: SaveLoadBridge.open-reason;
             color: Theme.text-muted;
@@ -298,6 +323,7 @@ export component SlItemList inherits Modal {
     changed asking => { if (!self.asking) { list-go-back.focus(); } }
     VerticalLayout {
         spacing: 14px;
+        if SaveLoadBridge.list-intro != "": list-intro-line := Text { text: SaveLoadBridge.list-intro; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
         for row[i] in SaveLoadBridge.list-rows: VerticalLayout {
             spacing: 4px;
@@ -373,6 +399,7 @@ export component SlReopenQuestion inherits Modal {
         spacing: 14px;
         Text { text: SaveLoadBridge.reopen-question; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.reopen-message != "": SelectableNotice { text: SaveLoadBridge.reopen-message; in-page: false; }
+        if SaveLoadBridge.reopen-busy: BusyLine { }
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
@@ -409,7 +436,7 @@ export component SlOpenQuestionSaved inherits Modal {
             spacing: 12px;
             alignment: start;
             oq-close := IceButton {
-                label: "Close and open";
+                label: SaveLoadBridge.open-question-go-label;
                 primary: true;
                 enabled: !SaveLoadBridge.running;
                 clicked => { SaveLoadBridge.open-question-close(); }
