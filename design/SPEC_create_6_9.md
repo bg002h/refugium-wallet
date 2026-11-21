@@ -173,7 +173,12 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    30 characters).
 3. **The file.** Button T-CE-19. It saves, from the Minted card this Create item holds and with no node call, with the built save dialog (its folder memory and replace question), the
    wallet's BIP 388 policy as mr-codec's `api::member_policy` gives it (C9-20 item 7), called on a `mr_codec::par::STACK_BYTES`
-   thread with the card and its keys (`finish_source.keys`), shape k (`None` for 0), epoch e, slot 0 and the tip
+   thread with the card, as `keys.keys` the plates and as `seat_checks` the seat checks (each through
+   `seatcheck::parse`) that `finish::held_inputs` gives for `finish_source`
+   (crates/refugium-view/src/create/finish.rs@ae4f190:L26-69: `api::record_plates`' plates of the Minted card and
+   `finish_source.keys`, and the Mint's `--seat-check` values of this set), never `finish_source.keys` itself
+   (`mr member --as policy` refuses a seat's key record, and a plate no seat check ties; a refusal of
+   `api::record_plates` is mr refusing, below), shape k (`None` for 0), epoch e, slot 0 and the tip
    e was computed at (item 8), with `guards.min_lead` 180, every guard consent false (`open_slot`, `accept_clamped`,
    `reorder_slot`, `lockup_slot`, `lockup_no_window`, `accept_deadline`, `beyond_horizon`), `tip.accept_tip` false and
    every other field at its default, as SP-9's request has them
@@ -536,7 +541,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_spotcheck_many_chars | C9-5 item 4 | two characters changed: T-CE-16 with N = 2; the step 6 tick stays |
 | c69_closing_bmo_block | C9-5 item 2 | Build my own: W2-C-01 and "Read the closing result" on step 8; a W2-C-05 read there shows on step 6 too |
 | c69_closing_done_needs_exchange | C9-5 item 5 | Build my own with all ticks and checks but no account kept (W2-W-05): step 8 not done |
-| c69_register_file | C9-6 item 3 | "Save the registration file…" writes `<NAME>.json` whose "name" is `<set id first 8>-r0e<e>s0`, and whose desc_template and keys_info equal `api::member_policy`'s for that card, keys, shape, e, slot 0 and the kept tip with `guards.min_lead` 180 and every consent false; with the epoch seam answering an e whose first deadline at the kept tip is under 180 days away and over 30, no file is written and mr's panel shows; T-CE-20 names the path |
+| c69_register_file | C9-6 item 3 | "Save the registration file…" writes `<NAME>.json` whose "name" is `<set id first 8>-r0e<e>s0`, and whose desc_template and keys_info equal `api::member_policy`'s for that card, the plates and seat checks `finish::held_inputs` gives (C9-6 item 3), shape, e, slot 0 and the kept tip, on a Create minted from `[fingerprint/path]xpub` records (so `finish_source.keys` holds records) with `guards.min_lead` 180 and every consent false; with the epoch seam answering an e whose first deadline at the kept tip is under 180 days away and over 30, no file is written and mr's panel shows; T-CE-20 names the path |
 | c69_register_file_no_node | C9-6 item 3 | step 8 writes the file with no node configured; the file's keys equal the Minted card's |
 | c69_register_rows | C9-6 item 4 | one row per seat of the wallet, in seat order, with "Registered" and "Refused", none chosen |
 | c69_register_refused | C9-6 item 4 | "Refused" on a seat: T-CE-23 under it; step 8 needs attention |
@@ -545,7 +550,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_first_address_handout | C9-7 item 3 | "Show the first address" on wallet (0, e): the scripted Core sees getblockchaininfo, then deriveaddresses of (0, e)'s receive descriptor at [0, 0], and no call names a node wallet; api::address is called with epoch e, slot 0, index 0, min_lead 180; the address shows with T-CE-32 naming `<NAME>`; Copy disabled with T-CE-28 |
 | c69_first_address_tick_unlocks_copy | C9-7 item 3 | after T-CE-27 is ticked, Copy is enabled and copies the address |
 | c69_first_address_epoch_refused | C9-7 item 2 | the epoch seam answers e + 1 at the scripted tip: T-CE-44 shows that tip's height and median time as the digits of the scripted getblockchaininfo's `blocks` and `mediantime`, no address and no api::address call, step 9 is not done, and the item's step record is unchanged |
-| c69_register_refuge_choice_bmo | C9-7 item 2 | Build my own with two refuges, on step 9 (Register signers): one radio per refuge in shape order, refuge 0 chosen at first; choosing refuge 1 sets the wallet line to refuge 1's and clears step 8's rows; refuge 1's file is named `…-r1e<e>s0` and equals `api::member_policy` for shape 1; once a seat is Registered the refuge radios are disabled |
+| c69_register_refuge_choice_bmo | C9-7 item 2 | Build my own with two refuges, on step 9 (Register signers): one radio per refuge in shape order, refuge 0 chosen at first; choosing refuge 1 sets the wallet line to refuge 1's and clears step 8's rows; refuge 1's file is named `…-r1e<e>s0` and equals `api::member_policy` for shape 1 on C9-6 item 3's inputs; once a seat is Registered the refuge radios are disabled |
 | c69_receive_waits_for_step9 | C9-8 item 6 | a save file holding a finished setup with its Create draft and a step record with step 8 done and step 9 not done, opened (SP-4 item 2), then Restore to Watching: Receive here is disabled with "Finish First address first."; with step 9 done in the record it is enabled |
 | c69_ticks_saved_reopen | C9-20 item 6 | save at step 8 with two seats Registered, reopen: the same step, the same radios, e kept, steps 1 to 5 read-only |
 | c69_receive_waits_legacy | C9-8 item 6 | a finished setup with its Create draft and no step record, opened then Restore to Watching: Receive here is disabled with "Finish First address first."; its Continue opens Engrave |
