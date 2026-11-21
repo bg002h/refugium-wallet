@@ -2005,3 +2005,181 @@ fn grid_banner_coin_own_opening() {
     assert_eq!(build(1_302_560, 1_280_000, 1, false), Default::default(), "a variant before its opening");
     assert!(build(1_340_000, 1_280_000, 1, false).variant.is_some(), "the variant banner at tip 1,340,000");
 }
+
+/// GR-5.4, GR-8.4, GR-12.1, GR-13.1 (review r3 I-2): a fourth refuge of calendar-date wallets, one epoch every 182 days:
+/// each cell takes its kind's tag, its date lines and hover, no rail mark, ring or leader; the open cell counts in the
+/// footer's Origin cell; its confirmed coin raises no banner, an unconfirmed one T-GR-66 with T-GR-68.
+#[test]
+fn grid_calendar_cell_tags_by_kind() {
+    let mut fx = Fx::new();
+    let k = fx.add_refuge("Calendar four", TIP as i64, 0, Kind::Date);
+    assert_eq!(k, 3, "a fourth refuge");
+    fx.trim(k, 3);
+    for (e, date) in [(0, "2029-12-22"), (1, "2030-06-22"), (2, "2030-12-21"), (3, "2031-06-21")] {
+        fx.paths(k, e, 0, &format!("@0 any time; @1 from {date}"));
+    }
+    fx.set_o(k, Epoch(1)).set_d(k, Epoch(2));
+    fx.coin(k, 0, 0, TIP - 5, 100)
+        .coin(k, 1, 0, TIP - 5, 200)
+        .coin(k, 2, 0, TIP - 5, 400);
+    let g = fx.grid();
+    assert_eq!(tag(&g, k, 0), Some(Tag::OpenToHeir), "epoch 0 is open");
+    assert_eq!(tag(&g, k, 1), Some(Tag::MoveSoon), "172 days away, inside the lead");
+    assert_eq!(tag(&g, k, 2), Some(Tag::Funded), "354 days away");
+    assert_eq!(tag(&g, k, 3), Some(Tag::Empty));
+    let d = fx.dating();
+    let text = |e: u64| g.cell_text(k, e, d).expect("cell text");
+    let hover_has = |e: u64, lines: &[&str]| {
+        let h = text(e).hover;
+        for l in lines {
+            assert!(h.iter().any(|x| x == l), "hover of ({k}, {e}) lacks {l:?}: {h:?}");
+        }
+    };
+    // Open to heir alone: T-GR-39, T-GR-40 then T-GR-109.
+    hover_has(
+        0,
+        &[
+            "Your heirs can spend these coins now.",
+            "Coins sent here later are open to your heirs at once.",
+            "Move them forward to put them back under a later date.",
+        ],
+    );
+    hover_has(
+        1,
+        &["Every coin in this wallet opens to your heirs on 2030-06-22.", "Move these coins forward before then."],
+    );
+    hover_has(2, &["Every coin in this wallet opens to your heirs on 2030-12-21."]);
+    hover_has(
+        3,
+        &["This wallet holds no coins. Coins sent here open to your heirs on 2031-06-21."],
+    );
+    // The reading lines are the date lines: T-GR-104 for the date already passed, T-GR-100 for the others.
+    for (e, line) in [
+        (0, "opened 2029-12-22"),
+        (1, "opens 2030-06-22"),
+        (2, "opens 2030-12-21"),
+        (3, "opens 2031-06-21"),
+    ] {
+        assert_eq!(text(e).reading, vec![line.to_owned()], "the reading line of ({k}, {e})");
+    }
+    let l = g.layout(false);
+    for e in 0..4 {
+        let c = l.cell(k, e).expect("drawn");
+        assert!(c.mark.is_none() && !c.leader, "no rail mark or leader on ({k}, {e})");
+        assert!(g.cell(k, e).and_then(|c| c.ring()).is_none(), "no ring arc on ({k}, {e})");
+    }
+    // The footer's Origin cell counts (k, 0)'s amount and its open amount.
+    let origin = l.footer.iter().find(|f| f.e == 0).expect("the Origin footer cell");
+    let own = g.cell(k, 0).map(|c| c.amount);
+    assert_eq!(own, Some(100));
+    assert!(origin.sum >= 100, "the Origin sum counts it: {}", origin.sum);
+    assert!(origin.open_sum.is_some_and(|s| s >= 100), "T-GR-74 counts it: {:?}", origin.open_sum);
+    // Banners: the confirmed coin of (k, 0) raises none; an unconfirmed one T-GR-66 with T-GR-68.
+    assert_eq!(banners(&fx.read, &[]), Default::default(), "no other arrived coin");
+    fx.unconfirmed(k, 0, 0, 50);
+    let m = banners(&fx.read, &[]).main.expect("the Main banner");
+    assert_eq!(m.heading, "Coins arrived in an epoch that is already open to your heirs", "T-GR-66");
+    assert!(m.body.contains("is not confirmed yet"), "T-GR-68: {}", m.body);
+}
+
+/// GR-12 (E-G12): zero, one or two banners, Main then variant; each banner's cells, text and amount from its own coins;
+/// Dismiss on one adds only its coins to the one `dismissed` list; a spent coin leaves the set; a failing write still hides.
+#[test]
+fn grp_banner_texts_and_set() {
+    use refugium_view::dashboard::grid::banner::prune;
+    let fresh = || {
+        let mut fx = Fx::new();
+        fx.reanchor(0, TIP as i64 - 60_000, 52_560);
+        fx
+    };
+    assert_eq!(banners(&fresh().read, &[]), Default::default(), "zero banners");
+    // Main, one cell, several coins: T-GR-67 with the newest coin's confirmation height.
+    let mut fx = fresh();
+    fx.coin(0, 0, 0, TIP - 5, 1_000).coin(0, 0, 0, TIP - 3, 2_000);
+    let m = banners(&fx.read, &[]).main.expect("Main");
+    assert_eq!(
+        m.body,
+        format!(
+            "0.00003000 sBTC reached Family vault, Origin in block {}. Your heirs can spend these coins now. Open the wallet to move them forward.",
+            n(TIP as i64 - 3)
+        ),
+        "T-GR-67: the newest coin's height, both coins' amount"
+    );
+    assert_eq!(m.cells, vec![(0, 0)]);
+    // T-GR-68: any coin of the cell unconfirmed.
+    fx.unconfirmed(0, 0, 0, 500);
+    let m = banners(&fx.read, &[]).main.expect("Main");
+    assert_eq!(
+        m.body,
+        "0.00003500 sBTC is reaching Family vault, Origin and is not confirmed yet. Once it confirms your heirs can spend it at once. Open the wallet to move it forward.",
+        "T-GR-68"
+    );
+    // T-GR-69: two cells, refuge then epoch order, <W> the first, the Open target its wallet.
+    let mut fx = fresh();
+    fx.coin(1, 0, 0, TIP - 5, 4_000).coin(0, 1, 0, TIP - 5, 2_000).coin(0, 0, 0, TIP - 5, 1_000);
+    let m = banners(&fx.read, &[]).main.expect("Main");
+    assert_eq!(m.cells, vec![(0, 0), (0, 1), (1, 0)], "refuge then epoch order");
+    assert_eq!(
+        m.body,
+        "0.00007000 sBTC reached 3 wallets that are already open to your heirs, first Family vault, Origin. Your heirs can spend these coins now. Open each wallet to move them forward.",
+        "T-GR-69"
+    );
+    assert_eq!(m.open.as_deref(), Some("Open Origin"), "the first cell's wallet");
+    // Variant banner: T-GR-117, T-GR-118, T-GR-119, no Open target.
+    let mut fx = fresh();
+    fx.coin(0, 0, 1, TIP - 5, 20_000);
+    let b = banners(&fx.read, &[]);
+    assert!(b.main.is_none());
+    let v = b.variant.expect("variant");
+    assert_eq!(
+        v.body,
+        "0.00020000 sBTC reached a variant wallet of Family vault, Origin, which this version does not show. Your heirs can spend these coins now; a future version of Refugium Wallet can move them.",
+        "T-GR-117"
+    );
+    assert!(v.open.is_none(), "no Open target");
+    fx.unconfirmed(0, 0, 1, 100);
+    let v = banners(&fx.read, &[]).variant.expect("variant");
+    assert_eq!(
+        v.body,
+        "0.00020100 sBTC is reaching a variant wallet of Family vault, Origin, which this version does not show, and is not confirmed yet. Once it confirms your heirs can spend it at once; a future version of Refugium Wallet can move it.",
+        "T-GR-118"
+    );
+    fx.coin(0, 1, 1, TIP - 5, 300);
+    let v = banners(&fx.read, &[]).variant.expect("variant");
+    assert!(
+        v.body.starts_with("0.00020400 sBTC reached variant wallets of 2 open wallets, first Family vault, Origin, which this version does not show."),
+        "T-GR-119: {}",
+        v.body
+    );
+    // Both, Main first; each amount its own coins only; Dismiss adds only its own coins.
+    let mut fx = fresh();
+    fx.coin(0, 0, 0, TIP - 5, 1_000).coin(1, 0, 1, TIP - 5, 8_000);
+    let b = banners(&fx.read, &[]);
+    let (m, v) = (b.main.clone().expect("Main"), b.variant.clone().expect("variant"));
+    assert_eq!((m.amount, v.amount), (1_000, 8_000), "each over its own coins");
+    assert_eq!(m.cells, vec![(0, 0)]);
+    assert_eq!(v.cells, vec![(1, 0)], "a hidden variant's cell");
+    let set = dismiss(&fx.read, &[], &m);
+    assert_eq!(set.len(), 1, "only the Main banner's coin");
+    let after = banners(&fx.read, &set);
+    assert!(after.main.is_none() && after.variant.is_some(), "the variant banner stays");
+    let both = dismiss(&fx.read, &set, &v);
+    assert_eq!(both.len(), 2, "one list for both banners");
+    assert_eq!(banners(&fx.read, &both), Default::default());
+    // A spent coin leaves the set at the next read that does not list it.
+    let mut spent = fx.read.clone();
+    for w in spent.wallets.iter_mut().filter(|w| w.k == 0 && w.s == 0) {
+        w.coins.clear();
+    }
+    assert_eq!(prune(&spent, &both).len(), 1, "the unlisted coin leaves the set");
+    // The settings write failing: the dismissal still hides the banner for the session.
+    let dir = scratch("banner-write");
+    let file = dir.join("a-file");
+    std::fs::write(&file, "x").expect("write");
+    let mut st = Store::open(Some(&file.join("sub")));
+    st.set(&fx.read.set_id, Record { dismissed: both.clone(), ..Record::default() });
+    let kept = st.record(&fx.read.set_id).dismissed;
+    assert_eq!(kept, both, "applies for the session");
+    assert_eq!(banners(&fx.read, &kept), Default::default(), "nothing is shown");
+    let _ = std::fs::remove_dir_all(&dir);
+}
