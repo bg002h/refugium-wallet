@@ -79,6 +79,8 @@ struct Knobs {
     delay_ms: AtomicU64,
     /// While set, a write waits (at most 30 s): a gate, not a clock.
     hold: AtomicBool,
+    /// While set, a read of the file waits (at most 30 s): the Open dialog's slow part.
+    hold_read: AtomicBool,
 }
 
 struct NoLock;
@@ -96,6 +98,12 @@ impl FileOps for TestOps {
         StdOps.len(path)
     }
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        let gate = Instant::now();
+        while self.knobs.hold_read.load(Ordering::SeqCst)
+            && gate.elapsed() < Duration::from_secs(30)
+        {
+            std::thread::sleep(Duration::from_millis(2));
+        }
         StdOps.read(path)
     }
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
@@ -194,6 +202,14 @@ fn file_draft(dir: &Path, path: &Path) -> String {
 /// The window over a scripted Core; `services` as the row gives them (none:
 /// the app's own).
 fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
+    app_with_api(sc, svc, None)
+}
+
+fn app_with_api(
+    sc: &ScriptedCore,
+    svc: Option<SaveServices>,
+    api: Option<Arc<dyn create::CreateApi>>,
+) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
     app.window()
@@ -206,6 +222,9 @@ fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
     );
     if let Some(svc) = svc {
         installed.create.set_services(svc);
+    }
+    if let Some(api) = api {
+        installed.create.set_api(api);
     }
     std::mem::forget(installed);
     app.show().unwrap();
@@ -3416,4 +3435,282 @@ fn sl3_close_after_save_gives_back_a_waiting_run() {
     assert_eq!(route(&app), Route::Start);
     assert!(!lock_held(&dir, &path), "the file closed");
     assert_run_given_back(&app, "after the Close's save");
+}
+
+// ---- H-2 (host walk 2026-11-20): a working pulse while Open or Continue runs -------------
+
+/// A `CreateApi` that waits while `hold` is set (at most 30 s), then passes to the real one.
+struct HoldApi(Arc<AtomicBool>);
+
+impl create::CreateApi for HoldApi {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        let gate = Instant::now();
+        while self.0.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        create::RealApi.create(req, network, io)
+    }
+}
+
+fn pulse_dots(app: &AppWindow) -> usize {
+    ElementHandle::find_by_element_type_name(app, "PulseDot").count()
+}
+
+#[test]
+fn h2_continue_shows_working_pulse() {
+    let dir = root("h2_continue_pulse");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    drop(app);
+
+    let hold = Arc::new(AtomicBool::new(false));
+    let app = app_with_api(
+        &script(),
+        Some(services(&dir, &knobs, true)),
+        Some(Arc::new(HoldApi(hold.clone()))),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    open_saved_work(&app, &path);
+    assert!(!handles(&app, "SlReopenQuestion::reopen-continue").is_empty());
+    let idle_dots = pulse_dots(&app);
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the line shows idle"
+    );
+    hold.store(true, Ordering::SeqCst);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Continue did not start", |a| {
+        a.global::<SaveLoadBridge>().get_running()
+    });
+    assert_eq!(
+        pulse_dots(&app),
+        idle_dots + 1,
+        "no pulse while Continue runs"
+    );
+    assert!(
+        has_label(&app, refugium_view::mr_panel::WORKING),
+        "no working line while Continue runs"
+    );
+    hold.store(false, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(
+        pulse_dots(&app),
+        idle_dots,
+        "the pulse stays after Continue"
+    );
+}
+
+#[test]
+fn h2_open_shows_working_pulse() {
+    let (first, dir, path, knobs) = saved_window("h2_open_pulse", true);
+    request_close(&first);
+    drop(first);
+    let app = start_window(&dir, &knobs);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    let idle_dots = pulse_dots(&app);
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the line shows idle"
+    );
+    knobs.hold_read.store(true, Ordering::SeqCst);
+    press_id(&app, "SlOpenDialog::open-button");
+    pump_until(&app, "Open did not start", |a| {
+        a.global::<SaveLoadBridge>().get_open_busy()
+    });
+    assert_eq!(pulse_dots(&app), idle_dots + 1, "no pulse while Open runs");
+    assert!(
+        has_label(&app, refugium_view::mr_panel::WORKING),
+        "no working line while Open runs"
+    );
+    knobs.hold_read.store(false, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Open");
+}
+
+/// A chooser that stays open until the test answers it.
+#[derive(Default)]
+struct HoldPicker {
+    reply: std::cell::RefCell<Option<mr_gui::picker::PickReply>>,
+}
+
+impl mr_gui::picker::Picker for HoldPicker {
+    fn pick_folder(&self, _start: Option<&Path>, reply: mr_gui::picker::PickReply) {
+        *self.reply.borrow_mut() = Some(reply);
+    }
+    fn pick_file(&self, reply: mr_gui::picker::PickReply) {
+        *self.reply.borrow_mut() = Some(reply);
+    }
+}
+
+/// H-4 (rw#160 review I2): a chooser opened on Create's screen, then Open saved work
+/// replaces the session; the chooser's old answer changes nothing.
+#[test]
+fn h4_chooser_answer_after_open_saved_work_does_nothing() {
+    let dir = root("h4_replaced");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let sc = script();
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_services(services(&dir, &knobs, true));
+    let held = Rc::new(HoldPicker::default());
+    installed.create.set_picker(held.clone());
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    // The chooser opens on Create's screen, and the holder leaves for the start screen.
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    app.global::<ShellBridge>().invoke_navigate(Route::Start);
+    settle(&app);
+    // Open saved work replaces the session.
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    // The old answer arrives.
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(chosen, None, "an answer acted on the replaced session");
+    std::mem::forget(installed);
+}
+
+#[test]
+fn rr_chooser_answer_after_close_and_open_does_nothing() {
+    let dir = root("rr_cao");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_services(services(&dir, &knobs, true));
+    let held = Rc::new(HoldPicker::default());
+    installed.create.set_picker(held.clone());
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    fill_steps_1_and_2(&app);
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQ_CLOSE);
+    assert!(has_field(&app, "Open from"), "no Open dialog");
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(
+        chosen, None,
+        "an answer acted on the fresh model after close-and-open"
+    );
+    std::mem::forget(installed);
+}
+
+/// A window on Create's step 2, filled and saved to `<dir>/home/work.dat`, with a chooser
+/// that stays open (rw#160 re-review I1).
+fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>, PathBuf) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_services(services(&dir, &knobs, true));
+    let held = Rc::new(HoldPicker::default());
+    installed.create.set_picker(held.clone());
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    fill_steps_1_and_2(&app);
+    first_save(&app, &dir.join("home").join("work.dat"));
+    (app, installed, held, dir)
+}
+
+#[test]
+fn rr_chooser_answer_after_close_with_save_does_nothing() {
+    let (app, installed, held, dir) = held_saved_window("rr_cws");
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    rename(&app, "Ann1");
+    press_id(&app, "StartFlowHeader::header-close");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start, "the Close did not end the item");
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(
+        chosen, None,
+        "an answer acted on the fresh model after Close with save"
+    );
+    std::mem::forget(installed);
+}
+
+#[test]
+fn rr_chooser_answer_after_header_close_does_nothing() {
+    let (app, installed, held, dir) = held_saved_window("rr_hc");
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    press_id(&app, "StartFlowHeader::header-close");
+    assert_eq!(route(&app), Route::Start, "the Close did not end the item");
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(
+        chosen, None,
+        "an answer acted on the fresh model after header Close"
+    );
+    std::mem::forget(installed);
 }

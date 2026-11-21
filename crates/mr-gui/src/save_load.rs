@@ -30,7 +30,8 @@ use crate::create_round::{Ctl, Shared, refresh};
 use crate::restore_round::RestoreHandle;
 use crate::round_timers::AutosaveDelay;
 use crate::ui::{
-    AppWindow, CreateBridge, RestoreBridge, Route, SaveLoadBridge, ShellBridge, SlItemRow,
+    AppWindow, CreateBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    SlItemRow,
 };
 use crate::{diag, worker};
 
@@ -508,6 +509,7 @@ fn start_finish(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
         ctl.save.session.close();
+        ctl.drop_chooser_answers();
     }
 }
 
@@ -583,6 +585,10 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     b.set_reopen_continue_enabled(buttons.continue_enabled);
     b.set_reopen_restore_enabled(buttons.restore_enabled);
     b.set_reopen_back_enabled(buttons.back_enabled);
+    // H-2: Back waits exactly while Continue's call runs (`reopen_buttons`).
+    let mut open_busy = false;
+    let reopen_busy = session.reopen_question().is_some() && !buttons.back_enabled;
+    b.set_reopen_busy(reopen_busy);
     let asked = ctl.save.delete_row.and_then(|r| session.delete_question(r));
     if asked.is_none() {
         ctl.save.delete_row = None;
@@ -602,6 +608,12 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     if let Some(d) = &ctl.save.open_dialog {
         b.set_open_message(d.message().unwrap_or_default().into());
         b.set_open_busy(d.busy());
+        open_busy = d.busy();
+    }
+    if reopen_busy || open_busy {
+        // Open's job is no mr call, so nothing else has set the line.
+        app.global::<RoundBridge>()
+            .set_working_text(refugium_view::mr_panel::WORKING.into());
     }
     // The first due change starts the timer; changes after it wait for it.
     let due = with_restore(&restore, |r| {
@@ -679,6 +691,7 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     let mut ctl = c.borrow_mut();
     ctl.save.saving = false;
     ctl.save.session.close();
+    ctl.drop_chooser_answers();
     false
 }
 
@@ -726,12 +739,14 @@ fn close_item(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
         ctl.save.session.close();
+        ctl.drop_chooser_answers();
     }
     refresh(app, c);
 }
 
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().drop_chooser_answers();
     release_waiting_run(c);
     app.invoke_switch_profile();
     redraw_restore(app, c);
@@ -764,6 +779,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
+    c.borrow_mut().drop_chooser_answers();
     let on_restore = c.borrow().save.session.item_on_restore();
     let to_dashboard = dashboard && {
         let ctl = c.borrow();
@@ -835,6 +851,7 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
         ctl.save.session.close();
+        ctl.drop_chooser_answers();
     }
     refresh(app, c);
 }
@@ -1072,6 +1089,7 @@ fn show_new(app: &AppWindow, c: &Shared, what: NewWork) {
 
 /// New work shows its first step: Create's step 1, or Restore's after its `opened`.
 fn begin_new(app: &AppWindow, c: &Shared, what: NewWork) {
+    c.borrow_mut().drop_chooser_answers();
     match what {
         NewWork::Create => {
             app.global::<ShellBridge>()
@@ -1094,6 +1112,7 @@ fn close_and_start(app: &AppWindow, c: &Shared) {
         let ctl = &mut *guard;
         ctl.save.after = None;
         ctl.save.question_message.clear();
+        ctl.drop_chooser_answers();
         let restore = ctl.save.restore.clone();
         with_restore(&restore, |r| {
             ctl.save.session.close_and_start(&mut ctl.model, r)
@@ -1216,6 +1235,9 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                 });
                 ctl.save.saving = false;
                 ctl.save.judge = true;
+                if closed {
+                    ctl.drop_chooser_answers();
+                }
                 failed_close = !closed && ctl.save.session.close_failed();
                 // Create changed while the Close's save ran: Close goes on with the newer draft.
                 ctl.save.closing_item =
@@ -1519,6 +1541,9 @@ fn advance(app: &AppWindow, c: &Shared) {
                     ctl.save.session.press_close_with(&mut ctl.model, r)
                 });
                 let ended = matches!(closing, Closing::Ended);
+                if ended {
+                    ctl.drop_chooser_answers();
+                }
                 if let Closing::Save(job) = closing {
                     // Nothing was due, so no save can come back; do not lose the file's key.
                     drop(job);
@@ -1586,6 +1611,7 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
         let restore = ctl.save.restore.clone();
         ctl.save.after = None;
         ctl.save.question_message.clear();
+        ctl.drop_chooser_answers();
         let dialog = with_restore(&restore, |r| {
             ctl.save.session.close_and_open(&svc, &mut ctl.model, r)
         });
