@@ -477,6 +477,12 @@ export component Brand inherits HorizontalLayout {
 export enum PageKey { up, down, top, bottom }
 
 export global Paging {
+    // Bumped by a page's own scroll (the wheel or a drag) and by a dialog
+    // over the screen closing: PageKeys then takes the focus, since Slint 1.18.1 drops the focus of a control
+    // scrolled out of view and the keys would reach nothing (H-13).
+    in-out property <int> scrolled;
+    // True while an editable field has the focus: a scroll leaves it there.
+    in-out property <bool> typing;
     // A page is the visible height less 40 px, at least half of it.
     public pure function target(k: PageKey, y: length, view: length, content: length) -> length {
         let lowest = min(0px, view - content);
@@ -502,6 +508,16 @@ export component PageKeys inherits FocusScope {
     callback escaped();
     focus-on-tab-navigation: false;
     focus-on-click: false;
+    // It holds the focus, so no field does.
+    focus-gained => { Paging.typing = false; }
+    property <int> scrolls: Paging.scrolled;
+    changed scrolls => {
+        if (root.paging && !Paging.typing) { root.focus(); }
+    }
+    // The screen's own dialog closing (Create's save dialog).
+    changed paging => {
+        if (root.paging && !Paging.typing) { root.focus(); }
+    }
     // Before the focused element: no text input here sets `page-height`, so
     // Slint's TextInput moves nothing on these keys yet accepts them.
     capture-key-pressed(e) => {

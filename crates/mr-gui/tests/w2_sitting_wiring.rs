@@ -146,6 +146,8 @@ struct Rig {
     create: mr_gui::create_round::CreateHandle,
     picker: Rc<StubPicker>,
     clip: Recording,
+    /// The window's own scripted Core.
+    sc: ScriptedCore,
 }
 
 fn rig() -> Rig {
@@ -157,7 +159,7 @@ fn rig() -> Rig {
     let Installed { create, .. } = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        Box::new(sc.clone().factory()),
         Rc::new(InstantClock::new()),
     );
     let clip = Recording::default();
@@ -169,6 +171,7 @@ fn rig() -> Rig {
         create,
         picker: Rc::new(StubPicker::default()),
         clip,
+        sc,
     };
     settle(&r.app);
     assert_eq!(r.app.global::<NodeBridge>().get_state_name(), "Synced");
@@ -1006,6 +1009,10 @@ const W2_L_03: &str =
 struct Spy {
     labels: std::sync::Mutex<Vec<bool>>,
     change: bool,
+    /// The `keys.keys` of the latest request that had keys (the Mint's).
+    keys: std::sync::Mutex<Vec<String>>,
+    /// The printed lines of the latest call that had keys.
+    stdout: std::sync::Mutex<Vec<String>>,
 }
 
 impl refugium_view::create::CreateApi for Spy {
@@ -1016,7 +1023,14 @@ impl refugium_view::create::CreateApi for Spy {
         io: &mut dyn Io,
     ) -> Outcome<Option<MintedCard>> {
         self.labels.lock().unwrap().push(req.root_label_set_id);
+        let minting = !req.keys.keys.is_empty();
+        if minting {
+            *self.keys.lock().unwrap() = req.keys.keys.clone();
+        }
         let mut o = refugium_view::create::RealApi.create(req, network, io);
+        if minting {
+            *self.stdout.lock().unwrap() = o.stdout().lines().map(str::to_owned).collect();
+        }
         if self.change
             && self.labels.lock().unwrap().len() > 1
             && let Ok((_, Some(card))) = &mut o.result
@@ -1145,6 +1159,8 @@ fn w2_wire_label_changed_card() {
     assert!(!b.get_label_confirming());
 }
 
+// ---- FIX-D1 (architect D1, D1b): Create's finish ----
+
 // ---- FIX-D1 (architect D1 ruling, text (4)): Receive warns for an unsaved Minted card ----
 
 /// The fixture's hand-back with key D (its last `verified yes`) `verified no`.
@@ -1162,6 +1178,164 @@ fn card_of(r: &Rig) -> Vec<String> {
         .iter()
         .map(|s| s.to_string())
         .collect()
+}
+
+fn tip_reply() -> serde_json::Value {
+    serde_json::json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": EXPORT_T, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+/// The descriptors `api::export` gives for `card`, the Mint's keys as `api::record_plates` makes
+/// them, and the Mint's printed seat checks, at the scripted tip.
+fn descriptors_of(card: Vec<String>, spy: &Spy) -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo};
+    let mut checks = Vec::new();
+    for l in spy.stdout.lock().unwrap().iter() {
+        let mut rest = l.as_str();
+        while let Some((_, after)) = rest.split_once("`--seat-check ") {
+            let v = after.split('`').next().unwrap_or(after);
+            if let Ok(a) = mr_codec::seatcheck::parse(v)
+                && !checks.contains(&a)
+            {
+                checks.push(a);
+            }
+            rest = &after[v.len()..];
+        }
+    }
+    let keys = spy.keys.lock().unwrap().clone();
+    big(|| {
+        let keys = mr_codec::api::record_plates(card.clone(), keys, MrNetwork::Signet).unwrap();
+        let req = ExportRequest {
+            card,
+            keys: KeyRequest {
+                keys,
+                ..Default::default()
+            },
+            seat_checks: mr_codec::api::SeatCheckRequest { seat_check: checks },
+            height: Some(324_700),
+            time: Some(EXPORT_T as u32),
+            ..Default::default()
+        };
+        let mut io = ScriptedIo::new("");
+        let o = mr_codec::api::export(req, MrNetwork::Signet, &mut io);
+        o.result
+            .unwrap()
+            .1
+            .into_iter()
+            .map(|w| serde_json::json!({ "desc": w.descriptor }))
+            .collect()
+    })
+}
+
+fn button(app: &AppWindow, label: &str) -> Option<i_slint_backend_testing::ElementHandle> {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    ElementHandle::find_by_accessible_label(app, label)
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+}
+
+/// SP-4 item 3 on Build my own: the button is on Backup kits (step 6), not on step 5, and
+/// pressing it checks and watches the Minted card with the Mint request's keys.
+#[test]
+fn scp_create_finish_bmo_step6() {
+    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
+    use refugium_node::core::Method;
+    let spy = Arc::new(Spy::default());
+    let (r, _d) = minted(spy.clone());
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(5), "step 5 opens");
+    assert!(
+        button(&r.app, "Open your Refugium").is_none(),
+        "not on step 5"
+    );
+    assert!(b.invoke_open_step(6), "step 6 opens");
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(true));
+    let card = card_of(&r);
+    let descs = descriptors_of(card.clone(), &spy);
+    let set_id = b.get_set_id().to_string();
+    let rn = format!("watch-{}", &set_id[..8]);
+    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
+        "descriptors": true, "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
+    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
+    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
+    r.sc.reply(Method::GetWalletInfo, usable.clone());
+    r.sc.reply(Method::GetWalletInfo, usable);
+    r.sc.reply(
+        Method::ListDescriptors,
+        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
+    );
+    finish.invoke_accessible_default_action();
+    let until = Instant::now() + Duration::from_secs(60);
+    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        assert!(Instant::now() < until, "the dashboard did not open");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let rb = r.app.global::<RestoreBridge>();
+    assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
+    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
+}
+
+/// SP-4 item 3 on Build my own: Export again to another folder, after the Mint, writes a new plan
+/// and empties the sitting seats' key fields WITHOUT clearing the Minted card
+/// (`export_inner`: `refresh_handback` and the new plan's `KeyField::default()`). The finish's
+/// plates are still `record_plates` of the keys of the Mint that gave the card, not of the fields.
+#[test]
+fn scp_create_finish_bmo_keys_survive_export() {
+    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
+    use refugium_node::core::Method;
+    let spy = Arc::new(Spy::default());
+    let (r, _d) = minted(spy.clone());
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    let seats_filled = |b: &CreateBridge| b.get_seats().iter().any(|s| !s.key.is_empty());
+    assert!(
+        seats_filled(&b),
+        "the sitting seats' key fields are filled at the Mint"
+    );
+    assert!(b.invoke_open_step(3), "step 3 opens again");
+    assert!(b.get_show_sitting(), "the sitting section shows on step 3");
+    assert!(b.get_inputs_enabled(), "its buttons are enabled");
+    assert!(b.get_minted(), "moving between steps keeps the card");
+    let other = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(other.0.clone()));
+    b.invoke_choose_sitting_folder();
+    b.invoke_export_plan();
+    assert!(b.get_minted(), "the card stays shown after the new export");
+    assert!(!seats_filled(&b), "the new export emptied the key fields");
+    assert!(b.invoke_open_step(6), "step 6 opens");
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(true));
+    let card = card_of(&r);
+    let descs = descriptors_of(card.clone(), &spy);
+    let set_id = b.get_set_id().to_string();
+    let rn = format!("watch-{}", &set_id[..8]);
+    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
+        "descriptors": true, "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
+    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
+    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
+    r.sc.reply(Method::GetWalletInfo, usable.clone());
+    r.sc.reply(Method::GetWalletInfo, usable);
+    r.sc.reply(
+        Method::ListDescriptors,
+        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
+    );
+    finish.invoke_accessible_default_action();
+    let until = Instant::now() + Duration::from_secs(60);
+    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        assert!(Instant::now() < until, "the dashboard did not open");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let rb = r.app.global::<RestoreBridge>();
+    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
 }
 
 /// W2-V-07 on Receive for the card Create shows Minted in this window, with no file open
@@ -1529,6 +1703,166 @@ fn w2_wire_phone_closing_write_again() {
     press(&r, "Write the closing file again");
     assert!(has_label(&r.app, "Read the closing result"));
     assert!(!has_label(&r.app, "Write the closing file again"));
+}
+
+// ---- H-12: the hand-back is read on its own when it appears ---------------------------
+
+use mr_gui::ui::{Route, ShellBridge};
+
+/// Run the event loop until `done` holds or `secs` pass; true when `done` held.
+fn run_until(app: &AppWindow, secs: u64, done: impl Fn(&AppWindow) -> bool + 'static) -> bool {
+    let weak = app.as_weak();
+    let done = Rc::new(done);
+    let inner = done.clone();
+    let deadline = Instant::now() + Duration::from_secs(secs);
+    let t = Timer::default();
+    t.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        let ok = weak.upgrade().is_some_and(|a| inner(&a));
+        if ok || Instant::now() > deadline {
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    t.stop();
+    done(app)
+}
+
+fn read_shown(a: &AppWindow) -> bool {
+    a.global::<CreateBridge>().get_handback_notice().row_count() > 0
+}
+
+fn hb_path(d: &TempDir) -> PathBuf {
+    d.0.join("refugium-handback-2290d2c2.txt")
+}
+
+fn on_create(r: &Rig) {
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+}
+
+#[test]
+fn w2_wire_autoread_reads_when_appears() {
+    let (r, d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    assert!(!run_until(&r.app, 2, read_shown), "nothing to read yet");
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    assert!(run_until(&r.app, 8, read_shown), "read on its own");
+    settle(&r.app);
+    assert_eq!(
+        texts(b.get_handback_notice()),
+        [(W2_HB_05.to_owned(), false)]
+    );
+    assert_eq!(b.get_handback_refusal(), "");
+    assert!(b.get_seats().iter().all(|s| s.key_readonly));
+}
+
+#[test]
+fn w2_wire_autoread_bad_file_once() {
+    let (r, d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
+    assert!(
+        run_until(&r.app, 8, |a| !a
+            .global::<CreateBridge>()
+            .get_handback_refusal()
+            .is_empty()),
+        "the failure text shows"
+    );
+    let shown = b.get_handback_refusal().to_string();
+    assert!(
+        shown.starts_with(&format!("The hand-back {}", hb_path(&d).display())),
+        "{shown}"
+    );
+    // A second read would show it again: clear it and watch two ticks pass.
+    b.set_handback_refusal("".into());
+    assert!(!run_until(&r.app, 3, |a| !a
+        .global::<CreateBridge>()
+        .get_handback_refusal()
+        .is_empty()));
+    // A changed file is read again.
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    assert!(run_until(&r.app, 8, read_shown), "the changed file is read");
+    settle(&r.app);
+    assert_eq!(b.get_handback_refusal(), "");
+}
+
+#[test]
+fn w2_wire_autoread_button_first() {
+    let (r, d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    b.invoke_read_handback();
+    settle(&r.app);
+    assert!(read_shown(&r.app));
+    // A second read of a now-bad file would refuse and show text: it does not happen.
+    std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
+    assert!(!run_until(&r.app, 3, |a| !a
+        .global::<CreateBridge>()
+        .get_handback_refusal()
+        .is_empty()));
+    assert!(read_shown(&r.app));
+}
+
+#[test]
+fn w2_wire_autoread_new_export_new_path() {
+    let (r, d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    let d2 = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d2.0.clone()));
+    b.invoke_choose_sitting_folder();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_exported());
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    assert!(
+        !run_until(&r.app, 3, read_shown),
+        "the old folder is not watched"
+    );
+    std::fs::write(hb_path(&d2), HANDBACK_FIXTURE).unwrap();
+    assert!(run_until(&r.app, 8, read_shown), "the new folder is");
+}
+
+#[test]
+fn w2_wire_autoread_waits_off_create() {
+    let (r, d) = exported();
+    r.app.global::<ShellBridge>().invoke_navigate(Route::Node);
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    assert!(!run_until(&r.app, 3, read_shown), "not on Create: no read");
+    on_create(&r);
+    assert!(run_until(&r.app, 8, read_shown), "back on Create: read");
+}
+
+#[test]
+fn w2_wire_autoread_waits_while_hidden() {
+    let (r, d) = exported();
+    on_create(&r);
+    r.create.with_model(&r.app, |m| {
+        for s in m.build_seeds() {
+            assert!(m.set_seed_make(s, Make::Record));
+        }
+    });
+    settle(&r.app);
+    let b = r.app.global::<CreateBridge>();
+    assert!(!b.get_sitting_exported(), "section hidden: no read button");
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    run_until(&r.app, 3, read_shown);
+    // Show the section again: an unseen read would have left the stale line (W2-HB-06).
+    r.create.with_model(&r.app, |m| {
+        for s in m.build_seeds() {
+            assert!(m.set_seed_make(s, Make::Draws));
+        }
+    });
+    settle(&r.app);
+    assert!(b.get_sitting_exported());
+    assert_eq!(
+        b.get_sitting_stale(),
+        "",
+        "read while the section was hidden"
+    );
 }
 
 // ---- H-4 (host walk 2026-11-20): a chooser never blocks the UI event loop -----------------

@@ -6,9 +6,8 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { CrRail, DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
-import { CrRail } from "create.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
@@ -46,6 +45,10 @@ export global RestoreBridge {
     // (§4.2.1; row E2).
     in property <bool> inputs-enabled: true;
     in property <string> inputs-reason;
+    // Create's finish (SPEC_screens_plan SP-4 item 3): its press gave Restore inputs, or a
+    // note (a refusal, T-EN-05) says why it watches nothing; Create's screen shows both.
+    in property <bool> finish-shown;
+    in property <string> finish-note;
     // The texts (refugium-view's `restore::texts`).
     in property <string> card-label;
     in property <string> digest-label;

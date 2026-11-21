@@ -8712,3 +8712,32 @@ fn sl3_several_item_file_is_never_written() {
     session.close();
     assert_eq!(peek(&svc, &path), before);
 }
+
+#[test]
+fn sl5_continue_change_detaches() {
+    // SL-11 "Continuing a minted setup", last sentence (SL-E38): after Continue, a change
+    // that clears the card is a different Refugium: T39, nothing written, Save as.
+    let mut m = example();
+    m.set_now(NOW);
+    let (svc, path) = minted_file("fix-reopen-continue-change", &mut m);
+    let before = fs::read(&path).unwrap();
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    create.set_now(NOW);
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert!(create.minted().is_some(), "Continue shows the card");
+    let ann = create.participants()[0];
+    create.set_name(ann, "Bo");
+    assert!(create.minted().is_none(), "a step-2 change clears the card");
+    assert!(!session.autosave_due_with(&create, &restore));
+    assert!(session.begin_save_with(&create, &restore).is_none());
+    assert_eq!(
+        session.new_file_needed(&create, &restore),
+        Some(texts::fill(texts::T39, &[("file name", "w.dat")]))
+    );
+    session.close();
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        before,
+        "the file is as Continue left it"
+    );
+}

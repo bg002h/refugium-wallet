@@ -2,7 +2,7 @@
 // routed content and the footer. On a narrow window the sidebar stacks above
 // the content.
 import { Motion, Theme } from "theme.slint";
-import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PageKeys, PulseDot } from "widgets.slint";
+import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PageKeys, Paging, PulseDot } from "widgets.slint";
 import { Route, ProfileItem, ShellBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
@@ -376,9 +376,15 @@ export component AppWindow inherits Window {
 
     property <bool> narrow: root.width < Theme.narrow-below;
     // A modal is open over the screen: Esc closes it and nothing else (SP-5).
+    // A question or dialog over the screen closing leaves the keyboard focus
+    // on a control that is gone (Slint 1.18.1 then drops it at the next
+    // key): the screen's PageKeys takes it back (H-13).
     property <bool> modal-open: CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
         || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
         || SaveLoadBridge.reopen-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open;
+    changed modal-open => {
+        if (!root.modal-open) { Paging.typing = false; Paging.scrolled += 1; }
+    }
 
     ground := IceGround {
         // This round's start screen and Node screen, each with the status bar:

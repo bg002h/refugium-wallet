@@ -344,3 +344,69 @@ fn dialog_keys_do_not_page() {
         "SL-E36: the dialog's keys page nothing"
     );
 }
+
+/// H-13, a second screen: a control with the focus is scrolled out of view
+/// with the wheel; Home still pages to the top.
+#[test]
+fn h13_restore_step5_home_after_the_wheel_scrolled_the_focus_away() {
+    let app = checked_open((1440.0, 900.0));
+    let y0 = button_y(&app, "Check").unwrap();
+    // Tab onto the page's first control (Check), then scroll it away.
+    for _ in 0..8 {
+        key(&app, Key::Tab, &[]);
+        if common::focus_rings(&app)
+            .iter()
+            .any(|r| (r.1 - (y0 - 4.0)).abs() < 1.0)
+        {
+            break;
+        }
+    }
+    let position = slint::LogicalPosition::new(900.0, 250.0);
+    for _ in 0..40 {
+        use slint::platform::WindowEvent;
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position,
+            delta_x: 0.0,
+            delta_y: -600.0,
+        });
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(1000));
+        pump_once();
+    }
+    assert!(!in_view(&app, "Check"), "the wheel scrolled Check away");
+    key(&app, Key::Home, &[]);
+    assert_eq!(
+        button_y(&app, "Check"),
+        Some(y0),
+        "H-13: Home pages to the top after the wheel"
+    );
+}
+
+/// H-13 review I-1: a small wheel scroll does not take the focus from a
+/// selectable block; End still moves the text cursor, not the page.
+#[test]
+fn h13_wheel_leaves_the_focus_in_a_selectable_block() {
+    let app = checked_open((1440.0, 900.0));
+    tab_to_block(&app);
+    let position = slint::LogicalPosition::new(900.0, 250.0);
+    {
+        use slint::platform::WindowEvent;
+        app.window()
+            .dispatch_event(WindowEvent::PointerMoved { position });
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position,
+            delta_x: 0.0,
+            delta_y: -20.0,
+        });
+    }
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(1000));
+    pump_once();
+    let y1 = button_y(&app, "Check");
+    key(&app, Key::End, &[]);
+    assert_eq!(
+        button_y(&app, "Check"),
+        y1,
+        "End leaves the page: the block keeps the focus"
+    );
+}

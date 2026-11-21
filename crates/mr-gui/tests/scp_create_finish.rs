@@ -1,0 +1,930 @@
+//! FIX-D1 (architect D1 ruling, SPEC_screens_plan SP-4 item 3): Create's finish opens the
+//! Refugium wallet. Each row's test is named exactly as the row. The file helpers are copied
+//! from `screens_plan_behaviour.rs`.
+#![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+
+mod common;
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use common::{has_label, press_id, shows_line};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
+use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
+use mr_gui::clock::InstantClock;
+use mr_gui::shell;
+use mr_gui::ui::CreateBridge;
+use mr_gui::ui::{
+    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock as NodeClock, SystemClock};
+use refugium_view::create::{CreateApi, RealApi};
+use refugium_view::fixtures;
+use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::saveload::file::{
+    Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
+};
+use refugium_view::saveload::format::{Item, KdfParams, Password};
+use refugium_view::saveload::texts;
+use serde_json::json;
+use slint::ComponentHandle;
+use slint::Model;
+use slint::platform::WindowEvent;
+
+const TIP_TIME: u64 = 1_790_985_704;
+const PW: &str = "correct horse";
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+/// A Connect that gives Synced, then one Mint tip read that passes.
+fn script() -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    sc
+}
+
+/// Slint's testing backend with mock time, once per test binary.
+fn init() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_mock_time);
+}
+
+// ---- the file system the rows inject ------------------------------------------------
+
+/// What a row can break or slow in the file system.
+#[derive(Default)]
+struct Knobs {
+    fail_write: AtomicBool,
+    delay_ms: AtomicU64,
+    /// While set, a write waits (at most 30 s): a gate, not a clock.
+    hold: AtomicBool,
+}
+
+struct NoLock;
+impl LockGuard for NoLock {}
+
+/// The real file system, with a write that can fail or take time, and a lock
+/// that can be left out (the rows' reader opens a file a window holds).
+struct TestOps {
+    knobs: Arc<Knobs>,
+    locks: bool,
+}
+
+impl FileOps for TestOps {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        if self.knobs.fail_write.load(Ordering::SeqCst) {
+            return Err(io::Error::other("disk full"));
+        }
+        let gate = Instant::now();
+        while self.knobs.hold.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let ms = self.knobs.delay_ms.load(Ordering::SeqCst);
+        if ms > 0 {
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        if self.locks {
+            StdOps.lock(path)
+        } else {
+            Ok(Box::new(NoLock))
+        }
+    }
+}
+
+struct FixedClock;
+impl Clock for FixedClock {
+    fn now_secs(&self) -> u64 {
+        1_000
+    }
+}
+
+fn root(name: &str) -> PathBuf {
+    // One folder per test (the harness names the test's thread): two tests
+    // that share a `name` must not empty each other's folder.
+    let test = std::thread::current()
+        .name()
+        .unwrap_or("main")
+        .replace("::", "_");
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("screens_plan_behaviour")
+        .join(test)
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("home")).unwrap();
+    std::fs::create_dir_all(d.join("cfg")).unwrap();
+    d
+}
+
+fn services(dir: &Path, knobs: &Arc<Knobs>, locks: bool) -> SaveServices {
+    let home = dir.join("home").to_string_lossy().into_owned();
+    let cfg = dir.join("cfg").to_string_lossy().into_owned();
+    SaveServices {
+        clock: Arc::new(FixedClock),
+        ops: Arc::new(TestOps {
+            knobs: knobs.clone(),
+            locks,
+        }),
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(cfg.clone()),
+            home: Some(home),
+            appdata: Some(cfg),
+        },
+    }
+}
+
+// ---- the window -----------------------------------------------------------------------
+
+/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
+const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
+/// T-EN-04 (SPEC_screens_plan SP-14, D1b).
+const T_EN_04: &str = "These are the card, the key plates and the seat checks this card was minted with. To check your engraved plates, close this Refugium and open Restore from Start.";
+/// T-EN-05 (SPEC_screens_plan SP-14, D1b).
+const T_EN_05: &str = "mr could not tie every seat's key to this card with the seat checks its Mint printed, so nothing is watched. Open Restore from Start with your plates and kit notes.";
+/// The wrong-key seat check of the architect's probe M (D1b Q2).
+const WRONG_CHECK: &str = "sc:179a-220f-5dad-e053-60b7-b8cb-8ce3-a65d";
+
+/// What the fake does to the Mint's printed lines.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Print {
+    #[default]
+    Real,
+    /// Seat @0's printed `--seat-check` value is `WRONG_CHECK`.
+    WrongSeat0,
+    /// Every line with a `--seat-check` value is dropped.
+    NoChecks,
+    /// One more printed line: a seat check whose set id is another card's.
+    Foreign,
+}
+
+/// The set id of the extra printed seat check (not the card's).
+const FOREIGN_ID: &str = "deadbeef";
+
+/// A `CreateApi` that keeps each Mint's keys and printed lines, calls the real `api::create`,
+/// and can give the card a wrong digest (so Restore's verify refuses it) or change what mr
+/// printed.
+#[derive(Default)]
+struct KeySpy {
+    keys: Mutex<Vec<Vec<String>>>,
+    stdout: Mutex<Vec<String>>,
+    wrong_digest: bool,
+    print: Print,
+    /// A Mint after the first is refused by mr.
+    refuse_second: bool,
+}
+
+impl KeySpy {
+    fn last_keys(&self) -> Vec<String> {
+        self.keys
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The Mint's printed lines, as the fake handed them back.
+    fn last_stdout(&self) -> Vec<String> {
+        self.stdout.lock().unwrap().clone()
+    }
+
+    /// The `--seat-check` values of the Mint's output, in order, each once.
+    fn seat_checks(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for l in self.last_stdout() {
+            let mut rest = l.as_str();
+            while let Some((_, after)) = rest.split_once("`--seat-check ") {
+                let v = after.split('`').next().unwrap_or(after);
+                if mr_codec::seatcheck::parse(v).is_ok()
+                    && !v.starts_with(FOREIGN_ID)
+                    && !out.iter().any(|o| o == v)
+                {
+                    out.push(v.to_owned());
+                }
+                rest = &after[v.len()..];
+            }
+        }
+        out
+    }
+}
+
+impl CreateApi for KeySpy {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let minting = !req.keys.keys.is_empty();
+        if minting {
+            self.keys.lock().unwrap().push(req.keys.keys.clone());
+        }
+        if self.refuse_second && self.keys.lock().unwrap().len() >= 2 {
+            return Outcome {
+                report: mr_codec::api::Report::default(),
+                result: Err(mr_codec::api::Failure {
+                    code: 1,
+                    message: "a later Mint mr refuses".to_owned(),
+                    keep: None,
+                }),
+            };
+        }
+        let mut o = RealApi.create(req, network, io);
+        match self.print {
+            Print::Real => {}
+            Print::Foreign => o
+                .report
+                .out
+                .push(format!("`--seat-check {FOREIGN_ID}:@0={WRONG_CHECK}`")),
+            Print::NoChecks => {
+                for l in &mut o.report.out {
+                    *l = l
+                        .split('\n')
+                        .filter(|x| !x.contains("--seat-check"))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                }
+            }
+            Print::WrongSeat0 => {
+                for l in &mut o.report.out {
+                    if let Some(at) = l.find("@0=sc:") {
+                        let from = at + "@0=".len();
+                        let to = from + WRONG_CHECK.len();
+                        l.replace_range(from..to, WRONG_CHECK);
+                    }
+                }
+            }
+        }
+        if minting {
+            *self.stdout.lock().unwrap() = o.stdout().lines().map(str::to_owned).collect();
+        }
+        if self.wrong_digest
+            && let Ok((_, Some(card))) = &mut o.result
+        {
+            card.digest = "0000000000000000".to_owned();
+        }
+        o
+    }
+}
+
+/// The window over a scripted Core, its Create on `api`; `svc` as the row gives them.
+fn app_with_api(
+    sc: &ScriptedCore,
+    svc: Option<SaveServices>,
+    api: Arc<dyn CreateApi>,
+) -> (AppWindow, shell::Installed) {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_api(api);
+    if let Some(svc) = svc {
+        installed.create.set_services(svc);
+    }
+    app.show().unwrap();
+    (app, installed)
+}
+
+fn route(app: &AppWindow) -> Route {
+    app.global::<ShellBridge>().get_route()
+}
+
+/// Process the window's queued events until `cond` holds (the testing
+/// backend's mock time runs no timer by itself).
+fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        if cond(app) {
+            return;
+        }
+        assert!(Instant::now() < until, "timed out: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn idle(a: &AppWindow) -> bool {
+    !a.global::<NodeBridge>().get_job_running()
+        && a.global::<RoundBridge>().get_mr_running() == 0
+        && !a.global::<SaveLoadBridge>().get_running()
+}
+
+fn settle(app: &AppWindow) {
+    pump_until(app, "a job did not end", idle);
+}
+
+fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+fn press(app: &AppWindow, label: &str) {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+fn enabled(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .accessible_enabled()
+        .unwrap_or(false)
+}
+
+fn field(app: &AppWindow, label: &str) -> ElementHandle {
+    by_role(app, AccessibleRole::TextInput, label).unwrap_or_else(|| panic!("no field {label:?}"))
+}
+
+fn has_field(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::TextInput, label).is_some()
+}
+
+fn request_close(app: &AppWindow) {
+    app.window().dispatch_event(WindowEvent::CloseRequested);
+}
+
+fn first_save(app: &AppWindow, path: &Path) {
+    press_id(app, "StartFlowHeader::header-save");
+    field(app, "Save to").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    field(app, "Password again, hidden").set_accessible_value(PW);
+    press_id(app, "SlSaveDialog::save-button");
+    settle(app);
+    assert!(!has_field(app, "Save to"), "the Save dialog stays open");
+}
+
+fn items_in(dir: &Path, path: &Path) -> Vec<Item> {
+    let svc = services(dir, &Arc::new(Knobs::default()), false);
+    OpenFile::open(&svc, path, Password::new(PW))
+        .expect("the reader opens the file")
+        .body()
+        .items
+        .clone()
+}
+
+fn tip() -> serde_json::Value {
+    json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+/// The example (UI §8.3), minted through the screens' callbacks: step 5 is open.
+fn minted_preset(app: &AppWindow) {
+    by_role(app, AccessibleRole::Button, "Create a Refugium")
+        .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
+        .expect("the Create entry")
+        .invoke_accessible_default_action();
+    assert_eq!(route(app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
+    b.invoke_tick_row_role(a, common::role_index("creator"), true);
+    b.invoke_set_name(a, "Ann".into());
+    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
+    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
+    b.invoke_tick_row_role(h, common::role_index("heir"), true);
+    b.invoke_set_name(h, "Ben".into());
+    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(3));
+    settle(app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    press(app, "Mint");
+    settle(app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    assert!(b.invoke_open_step(5), "step 5 opens");
+}
+
+fn card_lines(app: &AppWindow) -> Vec<String> {
+    app.global::<CreateBridge>()
+        .get_card()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// `api::record_plates` of `card` and `keys`.
+fn plates_of(card: &[String], keys: &[String]) -> Vec<String> {
+    let (card, keys) = (card.to_vec(), keys.to_vec());
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || mr_codec::api::record_plates(card, keys, MrNetwork::Signet).unwrap())
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// The descriptors `api::export` gives for `card`, the Mint's keys as plates, and its seat
+/// checks, at the scripted tip.
+fn descriptors_of(card: Vec<String>, spy: &KeySpy) -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo};
+    let keys = plates_of(&card, &spy.last_keys());
+    let checks: Vec<_> = spy
+        .seat_checks()
+        .iter()
+        .map(|v| mr_codec::seatcheck::parse(v).unwrap())
+        .collect();
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = ExportRequest {
+                card,
+                keys: KeyRequest {
+                    keys,
+                    ..Default::default()
+                },
+                seat_checks: mr_codec::api::SeatCheckRequest { seat_check: checks },
+                height: Some(324_700),
+                time: Some(u32::try_from(TIP_TIME).unwrap()),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let o = mr_codec::api::export(req, MrNetwork::Signet, &mut io);
+            o.result
+                .unwrap()
+                .1
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+fn usable(rn: &str) -> serde_json::Value {
+    json!({ "walletname": rn, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": 0,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
+}
+
+/// The wallet name of the Minted card (`watch-<first eight of the set id>`).
+fn wallet_of(app: &AppWindow) -> String {
+    let id = app.global::<CreateBridge>().get_set_id().to_string();
+    format!("watch-{}", &id[..8])
+}
+
+/// A Check's tip reply, then the calls of a run that finds every descriptor present.
+fn script_check_and_run(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([rn]));
+    sc.reply(Method::GetWalletInfo, usable(rn));
+    sc.reply(Method::GetWalletInfo, usable(rn));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": rn, "descriptors": descs }),
+    );
+}
+
+/// One Balance read that finds `trusted` sBTC (text amounts) on the receive descriptor.
+fn script_read(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
+    let d0 = descs[0]["desc"].as_str().unwrap();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetWalletInfo, usable(rn));
+    sc.reply_text(
+        Method::ListUnspent,
+        &format!(
+            "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": 0.00150000, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}]",
+            1,
+            json!(d0)
+        ),
+    );
+    sc.reply_text(
+        Method::GetBalances,
+        "{\"mine\": {\"trusted\": 0.00150000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+    );
+}
+
+// ---- the rows -------------------------------------------------------------------------
+
+/// SP-4 item 3: a preset minted; T-EN-01 on step 5; the fake Core runs to Watching; the route
+/// is the dashboard, a Recheck read started, and the VerifyRequest's keys are the Mint's.
+#[test]
+fn scp_create_finish_opens_dashboard() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let keys = spy.last_keys();
+    assert_eq!(keys.len(), 2, "the Mint's keys");
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    assert!(enabled(&app, "Open your Refugium"), "on at Minted");
+    let before = sc.calls().len();
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(
+        sc.calls()[before..].contains(&Method::ListUnspent),
+        "a Recheck read started: {:?}",
+        sc.calls()
+    );
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.keys.keys,
+        plates_of(&card, &keys),
+        "api::record_plates of the Mint request's keys"
+    );
+    assert_eq!(spy.seat_checks().len(), 2, "one printed value per seat");
+    let want: Vec<_> = spy
+        .seat_checks()
+        .iter()
+        .map(|v| mr_codec::seatcheck::parse(v).unwrap())
+        .collect();
+    assert_eq!(req.seat_checks.seat_check, want, "the Mint's seat checks");
+    assert_eq!(req.card, card, "the Minted card");
+    assert_eq!(
+        req.digest.as_deref(),
+        Some(app.global::<CreateBridge>().get_digest().as_str()),
+        "the digest"
+    );
+}
+
+/// SP-4 item 3: nothing is written for Restore, no Restore question counts it, and Restore's
+/// steps 2 to 4 show it read-only with T-EN-04.
+#[test]
+fn scp_create_finish_not_restore_input() {
+    let dir = root("finish_not_restore_input");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, _installed) = app_with_api(&sc, Some(services(&dir, &knobs, true)), spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
+    let card = card_lines(&app);
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    mock_elapsed_time(Duration::from_millis(3000));
+    settle(&app);
+    for item in items_in(&dir, &path) {
+        for r in &item.records {
+            assert!(
+                ![0x0006, 0x0007, 0x0008].contains(&r.kind),
+                "a Restore record {:#06x} was written",
+                r.kind
+            );
+        }
+    }
+    // Restore's steps 2 to 4 hold the inputs read-only, with T-EN-04.
+    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
+    let rb = app.global::<RestoreBridge>();
+    assert!(!rb.get_inputs_enabled(), "read-only");
+    assert_eq!(rb.get_inputs_reason().as_str(), T_EN_04);
+    assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
+    drop(rb);
+    // No Restore question: the card and the setup are saved, and Restore holds no work.
+    request_close(&app);
+    assert!(
+        !has_label(&app, texts::T15_RESTORE) && !has_label(&app, texts::T16_RESTORE),
+        "a Restore close question"
+    );
+    assert!(!app.window().is_visible(), "the window closes");
+}
+
+/// SP-4 item 3: a refused verify, or a run that ends Import failed, leaves Create on its step
+/// with Restore's text for that state.
+#[test]
+fn scp_create_finish_stays_on_failure() {
+    // Verify refused: the card's digest is wrong.
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        wrong_digest: true,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let step = app.global::<CreateBridge>().get_step();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 3
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert_eq!(app.global::<CreateBridge>().get_step(), step, "on its step");
+    let rb = app.global::<RestoreBridge>();
+    let lead = rb
+        .get_s5_lead()
+        .iter()
+        .next()
+        .expect("Restore's text")
+        .to_string();
+    assert!(
+        shows_line(&app, &lead),
+        "Restore's text shows on Create: {lead}"
+    );
+    drop(rb);
+    assert!(
+        enabled(&app, "Check"),
+        "the action: Check again from Create"
+    );
+    drop(installed);
+    drop(app);
+
+    // Import failed: the wallet lacks the descriptors and Core refuses them.
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, _installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([rn]));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": rn, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(
+            descs
+                .iter()
+                .map(|_| json!({ "success": false, "error": { "code": -4, "message": "no" } }))
+                .collect(),
+        ),
+    );
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the run ends", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(enabled(&app, "Try again"), "Restore's action: Try again");
+}
+
+/// D1b Q2: a Mint whose printed seat check for seat @0 is the wrong key's value: Restore's Check
+/// is refused, the route stays and no wallet call is made.
+#[test]
+fn scp_create_finish_refuses_unmatched_seat_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::WrongSeat0,
+        ..Default::default()
+    });
+    let (app, _installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    assert!(
+        spy.seat_checks().iter().any(|v| v.ends_with(WRONG_CHECK)),
+        "the fake printed the wrong value: {:?}",
+        spy.seat_checks()
+    );
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 3
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no wallet call: {calls:?}"
+    );
+}
+
+/// D1b Q2: a Mint that printed no seat checks: Checked, not every seat tied: T-EN-05, no run.
+#[test]
+fn scp_create_finish_not_tied_stays() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::NoChecks,
+        ..Default::default()
+    });
+    let (app, _installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    assert!(spy.seat_checks().is_empty(), "the fake printed no checks");
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no run: {calls:?}"
+    );
+}
+
+/// D1b Q2: the finish's plates are `record_plates` of the keys of the Mint that gave the card.
+/// A later Mint that mr refuses leaves the card and the Mint's keys as they were. A key edited
+/// after the Mint clears the card (`CreateModel::changed` calls `clear_card`), so no card is
+/// shown with other keys and the button is gone. Build my own's re-export after the Mint does
+/// change the key fields while the card shows (it empties them): that path is the row
+/// `scp_create_finish_bmo_keys_survive_export`.
+#[test]
+fn scp_create_finish_keys_pinned_at_mint() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        refuse_second: true,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let first = spy.last_keys();
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.keys.keys,
+        plates_of(&card, &first),
+        "the first Mint's keys"
+    );
+    // A later Mint that mr refuses: the card and the finish's keys stay the first Mint's.
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "the refused Mint keeps the card");
+    assert_eq!(card_lines(&app), card, "the card is the first Mint's");
+    let src = installed
+        .create
+        .with_model(&app, |m| m.finish_source())
+        .expect("the finish has a source");
+    assert_eq!(
+        src.keys,
+        spy.keys.lock().unwrap()[0],
+        "the finish's keys are still the first Mint's"
+    );
+    // A later edit of a key: the card goes, so the finish has no card to give.
+    b.invoke_edit_key(0, REC1.replace("@1=", "@0=").into());
+    assert!(!b.get_minted(), "the key edit clears the card");
+}
+
+/// D1b Q2 (review s1 I-1): after T-EN-05 the held inputs are watched by no button: Create's
+/// finish block offers no enabled "Watch this Refugium", and neither Restore's step 5 watch nor
+/// step 6's first action starts a run.
+#[test]
+fn scp_create_finish_not_tied_offers_no_watch() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::NoChecks,
+        ..Default::default()
+    });
+    let (app, _installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert!(shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let before = sc.calls().len();
+    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium");
+    assert!(
+        watch
+            .as_ref()
+            .is_none_or(|w| w.accessible_enabled() != Some(true)),
+        "'Watch this Refugium' is offered after T-EN-05"
+    );
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_s6_action(0);
+    rb.invoke_watch();
+    drop(rb);
+    settle(&app);
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ListWallets),
+        "a run on 'Checked, not every seat tied': {calls:?}"
+    );
+}
+
+/// SP-4 item 3: a seat check the Mint printed for another card's set id is not given to Restore
+/// ("whose set id is the card's"): the finish still reaches Watching.
+#[test]
+fn scp_create_finish_drops_foreign_seat_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::Foreign,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    assert!(
+        spy.last_stdout()
+            .iter()
+            .any(|l| l.contains(&format!("--seat-check {FOREIGN_ID}:"))),
+        "the fake printed a foreign seat check"
+    );
+    let card = card_lines(&app);
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.seat_checks.seat_check.len(),
+        2,
+        "the card's own, one per seat"
+    );
+}
