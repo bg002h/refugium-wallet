@@ -608,6 +608,8 @@ fn node_states_6_7_9_reach_other_screens() {
         // Restore: it opens at step 1 (the node is not Synced); steps 1 to 5
         // open; Check waits.
         by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+        // FIX file workflow D4: Create's work is held, so the New question asks first.
+        by_label(&app, "Close without saving").invoke_accessible_default_action();
         assert_eq!(route(&app), Route::Restore, "{name}");
         let r = app.global::<RestoreBridge>();
         assert_eq!(r.get_step(), 1, "{name}");
