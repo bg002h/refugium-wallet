@@ -1,6 +1,7 @@
 //! The grid's glue (design/SPEC_grid.md): the model's rows, cells, ticks and texts into
 //! `GridBridge`. Every number and text is refugium-view's `dashboard::grid`; this file formats
 //! the model for the screen and holds no rule of its own.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::balance::sbtc;
 use refugium_view::dashboard::format::{Dating, Tip, epoch_numeral};
