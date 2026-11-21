@@ -263,8 +263,9 @@ fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
             app.global::<CreateBridge>().invoke_chooser_done();
         });
     });
-    // The window shows the wait (the buttons that open a chooser are disabled) before the
-    // chooser opens.
+    // The window shows the wait (only the three buttons that open a chooser are disabled;
+    // an answer of an older generation is dropped in `finish_picks`) before the chooser
+    // opens.
     redraw(&app.as_weak(), c);
     match what {
         PickFor::Folder | PickFor::ExportFolder => picker.pick_folder(start.as_deref(), reply),
