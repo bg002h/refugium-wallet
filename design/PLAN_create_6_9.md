@@ -1,7 +1,7 @@
 # PLAN: Create steps 6 to 9, the ready note, the first-open explainer and the hover definitions (mr-gui)
 
 Status: plan draft 1, 2026-11-21. Author: Claude Sonnet 5.5 (claude-sonnet-5-5). Branch `plan/create-6-9`, stacked on
-`spec/create-6-9` (rw#165, FINAL spec at adb0b4d after three review rounds). Spec: `design/SPEC_create_6_9.md` (C9-1 to
+`spec/create-6-9` (rw#165, FINAL spec, checked against its head e8042f3, after three review rounds). Spec: `design/SPEC_create_6_9.md` (C9-1 to
 C9-22). Gate: `scripts/plan-gate-create-6-9.sh` (what it checks and does not: its header and "Gates" below).
 Coverage map: `design/plan-create-6-9-coverage.tsv`. Slim plan: no code blocks; every expected output is the spec's.
 
@@ -27,8 +27,10 @@ Five phases, each a run of commits (RED, then GREEN) on one build branch, each G
 
 **C1 is the first step of phase C and nothing else comes before it.** `api::member_policy` is delivered by the mr work
 item `mr-api-member-policy` (its own spec, build and review in mnemonic-refugium; C9-20 item 7). C1 moves the mr-codec
-`rev` in the workspace `Cargo.toml` (the line that pins mnemonic-refugium) to the merge commit of that work item,
-copied from `gh pr view` on the day C1 runs, never typed from memory, and runs the full suite once (`cargo nextest run
+`rev` in the workspace `Cargo.toml` (the line that pins mnemonic-refugium) to the merge of the mnemonic-refugium BUILD PR
+of `mr-api-member-policy` (not the spec PR mr#217), copied from `gh pr view` on the day C1 runs, never typed from memory,
+confirmed by `git -C <mr checkout> grep -n 'pub fn member_policy' <rev> -- crates/mr-codec/src/api.rs`; it runs
+`cargo update -p mr-codec`, re-copies mr's `[patch.crates-io]` miniscript line at that rev, updates the pin comment, and runs the full suite once (`cargo nextest run
 --locked`, output to a file, grepped). Every row that needs `api::member_policy` is in C or later (c69_register_file,
 c69_register_file_no_node, c69_register_refuge_choice_bmo, c69_register_typed_tip, c69p_c_typed_tip_step8). If the mr
 merge has not landed, phase C does not start; A and B do not wait for it.
@@ -60,9 +62,13 @@ placement: each of those rows is written in the phase that builds the code it as
 - **The epoch seam.** `balance::receive::AddressApi::first_receivable_epoch` (typed `FirstEpoch`: epoch, none, refused).
   Fakes record each request (shape, `min_lead`, tip) and answer from a script. Step 8 and step 9 both call it through
   this seam, so the same fake serves both.
-- **mr calls that are not behind a seam.** `api::member_policy`, `api::export`, `api::record_plates`, `api::address`
-  run for real in tests (after C1); expected values are computed in the test by calling the same mr function on the
-  same inputs (the spec's rows say "equal `api::member_policy`'s").
+- **mr calls.** `api::address` and `api::first_receivable_epoch` go through `balance::receive::AddressApi` (mr-gui:
+  `balance_round::set_test_api`) and `api::export` through `restore::check::RestoreApi` (mr-gui:
+  `restore_round::set_test_api`); the D tests give recording fakes that forward to the real call and log each request,
+  and the call order of c69_first_address_handout is the ScriptedCore log and the two fakes' logs merged by one shared
+  counter. `api::member_policy` and `api::record_plates` have no seam and run for real (after C1); their expected
+  values are computed in the test by calling the same mr function on the same inputs (the spec's rows say "equal
+  `api::member_policy`'s").
 - **The plate source of step 6.** Step 6's list is built by one function that takes the plate source (default: the
   call `finish::held_inputs` makes to `api::record_plates`) as an argument, so c69p_b_plates_refused passes a source
   that returns an mr refusal; production passes the default.
@@ -73,7 +79,7 @@ placement: each of those rows is written in the phase that builds the code it as
   opens no modal, so A to D tests need neither.
 - **The c69 fixture helper.** One helper in `crates/mr-gui/tests/common/mod.rs`: reach step 9 on a Minted card with steps
   6 to 8 ticked (every engraved tick, every closing tick, every spot-check matched, every seat Registered, with the epoch
-  seam answering e). It is built in D and is the one door the ten rewritten finish tests use. A model-level twin
+  seam answering e). It is built in D1 and is the one door the ten rewritten finish tests use. A model-level twin
   lives in `crates/refugium-view/tests/create_6_9.rs` for the model rows.
 - **Time.** `mock_elapsed_time` (as `scp_create_finish.rs`) for the 500 ms rest and the 60 s clipboard clear.
 - **Files.** The registration file and the save file go to a fresh temp folder per test; the default folder memory of
@@ -101,7 +107,7 @@ VEC whole mk1qpzry9x8gf2tvdw0s3jn54khce6mua7l mk1qpzry9x8gf2tvdw0s3jn54khce6mub7
 The mutants it plants: M1 compares case-sensitively; M2 keeps the typed spaces; M3 counts positions from 0; M4 counts
 from the data part's start; M5 accepts a typed prefix of the range; M6 ignores a length difference in the whole-plate
 count (it counts only paired characters). Row tests (c69_spotcheck_match, c69_spotcheck_one_char,
-c69_spotcheck_many_chars) use these values; a builder's test values that these mutants pass are a plan defect.
+c69_spotcheck_many_chars) use these values: they pass the step-6 plate source a plate `@0=mk1qpzry9x8gf2tvdw0s3jn54khce6mua7l` and a fixed picker answering position 5; a builder's test values that these mutants pass are a plan defect.
 
 ## Rows
 
@@ -117,7 +123,7 @@ cover spec sentences no TRACE row quotes.
 | c69p_a_end_note_text_gone | A | model | preset step 5 and Build my own step 6 show no Q-5 text, no Q-6 text; Build my own step 6 shows T-CE-42 where Q-7 was; the to-do reads T-CE-43 (C9-3 item 5) | the old texts are still there | deleting the const but leaving a shim line; T-CE-43 changed in one entry only |
 | c69p_a_numbering | A | model | kickers "STEP 6 OF 9" to "STEP 9 OF 9" (preset) and "STEP 7 OF 10" to "STEP 10 OF 10" (Build my own), spoken forms as the rail says them (C9-3 item 1) | steps 6 to 9 have no kicker | using the preset numbers on Build my own (the S + 1 rule off by one) |
 | c69p_a_rail_open_lock | A | model | with a Minted card and nothing ticked step 6 opens and steps 7 to 9 are locked, the rail's reason line reading T-CE-40 with `<step>` the rail title of the first step before it that is not done; with no Minted card step 6 is locked with T-CE-40 and that title (the test reads the title from the built rail model); statuses are only done or needs attention (C9-3 item 2) | steps 6 to 9 still carry Q-6 | locking by step number instead of "the step before is done"; a wrong `<step>` (this step's own title) |
-| c69p_a_bar_steps_6_to_8 | A | model | on steps 6, 7, 8 the left button is "Back to <previous rail title>" and the right "Continue to <next rail title>", enabled when this step is done and otherwise disabled with T-CE-40 and `<step>` this step's title; on step 9 the right button slot is T-EN-01 (C9-3 item 3) | no bar for these steps | Continue enabled while the step is undone; reason naming the next step |
+| c69p_a_bar_steps_6_to_8 | A | model | on steps 6, 7, 8 the left button is "Back to <previous rail title>" and the right "Continue to <next rail title>", disabled with T-CE-40 and `<step>` this step's title while this step is not done (in A no step 6 to 8 can be done; the enabled leg is c69p_d_statuses_only_two's) | no bar for these steps | Continue enabled while the step is undone; reason naming the next step |
 
 FILTER A refugium-view create_6_9 5 c69_step5_bar c69p_a_end_note_text_gone c69p_a_numbering c69p_a_rail_open_lock c69p_a_bar_steps_6_to_8
 
@@ -158,7 +164,7 @@ Note: M1 to M5 above are the five matcher mutants; M6 is the whole-plate one. Th
 | c69_register_every_seat_line | C | model | TRACE | no seats line | a quorum rule (T-CE-24 gone at two of three) |
 | c69_register_makes_live | C | model | TRACE; plan leg: after the first "Registered" the radio is set back to none: steps 1 to 5 stay read-only and Mint stays disabled (C9-6 item 6 "Live, once set, stays") | nothing locks | live computed from the current radios |
 | c69_register_refuge_choice_bmo | C | model | TRACE | no refuge radios | radios shown for a one-refuge card or a preset; refuge radios enabled once live |
-| c69_register_offline_copy_tick | C | model | TRACE | no T-CE-47 | tick shown on an item minted in this session; T-CE-19 enabled before the tick |
+| c69_register_offline_copy_tick | C | model | TRACE; plan leg: tick T-CE-47, save, reopen: T-CE-47 shows unticked and T-CE-19 is disabled with T-CE-50 again, and the step record's bytes are the same with the tick ticked or not (the tick is not saved) | no T-CE-47 | tick shown on an item minted in this session; T-CE-19 enabled before the tick |
 | c69_register_epoch_refused_at_mint_tip | C | model | TRACE | no refusal path | disabling T-CE-19 without showing mr's panel |
 | c69_step_record_unparsable | C | model | TRACE | live is false on a bad record | treating a bad record as "no record" (not live) |
 | c69p_c_typed_tip_step8 | C | model | step 8's half of c69_register_typed_tip: e computed at the Mint's tip; the fields T-CE-45 and T-CE-46 take digits only and T-CE-48 takes the tip; a typed later tip at which the epoch seam answers e + 1 and T-CE-48 pressed: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio cleared, step 8 not done, live stays; a tip below the kept one shows T-CE-49 and keeps e; the tip fields and T-CE-48 show only while T-CE-19 is not held back by item 3b. Plan leg of C9-6 item 8's last sentence (the I-3 fold): when the seam refuses or answers none for a TYPED tip, e, the kept tip, the rows and the record stay as they were, mr's answer and panel show under the fields, and T-CE-19 is not disabled for that reason | step 8 has no tip fields | clearing e on a mistyped tip; accepting an older tip |
@@ -167,8 +173,9 @@ Note: M1 to M5 above are the five matcher mutants; M6 is the whole-plate one. Th
 | c69_register_file | C | gui | TRACE | no file button | calling a node; a consent set true; desc_template or keys_info differing from `api::member_policy` for the same card; `finish_source.keys` passed as `keys.keys` (mr refuses the records: no file); the seat checks left out (mr refuses the untied plates: no file) |
 | c69_register_file_no_node | C | gui | TRACE; plan leg: on c69_register_file's records Create, so the plates are minted with no node | no file with no node | step 8 reading a node tip; a node call to make the plates |
 | c69_ticks_saved_reopen | C | gui | TRACE | the record is not read back | ticks kept in memory only (STOP-7 (a)) |
+| c69p_c_continue_first_undone | C | model | a minted item with no step record, or one with nothing of steps 6 to 9 done, lists "Step 6: Engrave" (preset) or "Step 7: Engrave" (Build my own), T30 and its button read "Continue at Engrave", and Continue opens that step; with steps 6 and 7 done it opens Register signers (C9-8 item 6) | Continue opens Plate plan | opening after_mint_step; numbering Build my own with the preset number |
 
-FILTER C refugium-view create_6_9 11 c69_register_rows c69_register_refused c69_register_every_seat_line c69_register_makes_live c69_register_refuge_choice_bmo c69_register_offline_copy_tick c69_register_epoch_refused_at_mint_tip c69_step_record_unparsable c69p_c_typed_tip_step8 c69p_c_epoch_kept c69p_c_heads
+FILTER C refugium-view create_6_9 12 c69_register_rows c69_register_refused c69_register_every_seat_line c69_register_makes_live c69_register_refuge_choice_bmo c69_register_offline_copy_tick c69_register_epoch_refused_at_mint_tip c69_step_record_unparsable c69p_c_typed_tip_step8 c69p_c_epoch_kept c69p_c_heads c69p_c_continue_first_undone
 FILTER C mr-gui create_6_9_behaviour 3 c69_register_file c69_register_file_no_node c69_ticks_saved_reopen
 
 **Erratum STOP-mpol-1 (architect mpol-stop1, 2026-11-21).** C9-6 item 3 calls `api::member_policy` with the plates and
@@ -190,7 +197,7 @@ C) fails if that file (the gate's FACTS) is absent.
 | c69_end_note_gone | D | model | TRACE | the finish block is still on step 5 or 6 | removing the text but leaving T-EN-01 on step 5 |
 | c69_register_typed_tip | D | model | TRACE | step 9 does not clear on a change of e | keeping T-CE-27 ticked after e changed (a tick against an old address) |
 | c69p_d_new_mint_clears_ticks | D | model | a new Mint, or a change that clears the Minted card (before the setup is live), clears every tick and field of steps 6 to 9 (engraved, closing, spot-check, tip, seats, T-CE-27); after step 8 makes the setup live Mint is disabled so the case cannot arise (C9-3 item 6) | stale ticks remain | clearing steps 6 and 7 only |
-| c69p_d_statuses_only_two | D | model | steps 6 to 9 show only done or needs attention, the latter only for a spot-check misengraving (steps 6 and 7) or a "Refused" seat (step 8); never otherwise (C9-3 item 2) | an extra status | "needs attention" for an unticked step |
+| c69p_d_statuses_only_two | D | model | steps 6 to 9 show only done or needs attention, the latter only for a spot-check misengraving (steps 6 and 7) or a "Refused" seat (step 8); never otherwise (C9-3 item 2); on each of steps 6, 7 and 8 the right button is enabled exactly when that step is done, and step 9's bar reads "Back to Register signers" and T-EN-01 (C9-3 item 3) | an extra status | "needs attention" for an unticked step |
 | c69p_d_head | D | model | step 9 head: title "First address", intro T-CE-31, kicker; step 9's tick label T-CE-27; Copy reason T-CE-28; with a Build my own card with more than one refuge step 9 offers no picker (the refuge is step 8's) (C9-7 item 1, 2) | no step 9 | a refuge picker on step 9 |
 | c69_first_address_handout | D | gui | TRACE; plan leg: the recorded call list is exactly `getblockchaininfo`, `first_receivable_epoch` (shape k, `min_lead` 180, that tip), `export` of the Minted card and its keys at that tip, `deriveaddresses` of wallet (k, e)'s receive descriptor for index 0, `api::address`: epoch e, slot 0, index 0, change false, `guards.accept_deadline` false; and when `deriveaddresses` answers a different address, SP-9's T-RH-05 shows, no address, and no T-CE-27 | no job | export at another tip; an address shown on a disagree; a node wallet named |
 | c69_first_address_tick_unlocks_copy | D | gui | TRACE | Copy is enabled at once | unlocking the on-screen text (only Copy waits) |
@@ -206,7 +213,7 @@ FILTER D refugium-view create_6_9 5 c69_end_note_gone c69_register_typed_tip c69
 FILTER D mr-gui create_6_9_behaviour 9 c69_first_address_handout c69_first_address_tick_unlocks_copy c69_first_address_epoch_refused c69_receive_waits_for_step9 c69_receive_waits_legacy c69_finish_runs_on_reopen c69_finish_order c69_finish_runs_when_done c69_ready_only_at_watching
 
 The first-address job is `create::first_address` in refugium-view (C9-20 item 8): it calls `restore::check::Inputs::export_request`,
-`wallet::wallet_descriptor`, `balance::receive::request` and the `AddressApi` seam. No mr change.
+`wallet::wallet_descriptor`, `balance::receive::request` and the `AddressApi` seam with its `first_receivable_epoch` and its `address`. No mr change.
 
 ### Phase E rows
 
@@ -262,6 +269,11 @@ their own commit. The gate checks that each named test exists (`fn <name>`).
 | A | crates/refugium-view/tests/create_menu.rs | s2_bmo_rail_gates_pages_and_bar | C9-16 row 10 |
 | A | crates/mr-gui/tests/round_screens.rs | create_action_bar_on_screen | C9-16 row 11 |
 | A | crates/mr-gui/tests/round_screens.rs | create_step5_bar_save_on_screen | C9-16 row 11 |
+| C | crates/refugium-view/tests/save_file.rs | sl5_continue_opens_plate_plan | Continue opens Engrave (step 6, 7, 7) |
+| C | crates/refugium-view/tests/save_file.rs | sl5_continue_consented | step 6 |
+| C | crates/refugium-view/tests/save_file.rs | sl5_reopen_list_row | "Step 6: Engrave" / "Step 7: Engrave", "Continue at Engrave" |
+| C | crates/mr-gui/tests/save_load_behaviour.rs | sl5_gui_reopen_question | "Engrave" for "Plate plan" |
+| C | crates/mr-gui/tests/save_load_behaviour.rs | g2_modal_keyboard_t30 | "Continue at Engrave" |
 | D | crates/mr-gui/tests/scp_create_finish.rs | scp_create_finish_opens_dashboard | C9-16 row 12; mark_explained added in E |
 | D | crates/mr-gui/tests/scp_create_finish.rs | scp_create_finish_not_restore_input | C9-16 row 12; mark_explained added in E |
 | D | crates/mr-gui/tests/scp_create_finish.rs | scp_create_finish_stays_on_failure | C9-16 row 12; mark_explained added in E |
@@ -301,23 +313,28 @@ their own commit. The gate checks that each named test exists (`fn <name>`).
 
 **Added by this plan's grep (not in C9-16, phase E):** every mr-gui test that reaches the dashboard through a helper
 that C9-16 names (`dashboard_at`, `dashboard_with`, `dashboard_two`, `wait_wallet_at`, `to_balance`, `to_receive`, `balance`,
-`prepare`) is covered by that helper's change. The tests below navigate to `Route::Dashboard` directly or through
-those helpers and are candidates: they change only if E's RED run shows the modal over them, in which case they call
-`set_settings_dir` and `mark_explained` in the same commit. The rule for E: after the seam lands, run the whole
-mr-gui suite once to a file; every test that fails because the modal shows is added to this table by name in the
-RED commit (the gate's `--existing` mode then checks it exists):
+`prepare`) is covered by that helper's change. Every mr-gui test that reaches the dashboard (the rows above, the rows
+below, and any other test the E1 RED author finds with `grep -n 'Route::Dashboard' crates/mr-gui/tests/*.rs`) calls
+`set_settings_dir` with a fresh folder (or `None`) and `mark_explained` with its set id first, in E1's RED commit,
+whether or not it fails (C9-16 preamble); each is a row of this table with change `C9-16 preamble` (the gate's
+`--existing` mode checks it exists). From E2 on, each GREEN runs the mr-gui suite once with `XDG_CONFIG_HOME` set to a
+fresh empty folder and then `test ! -e "$XDG_CONFIG_HOME/refugium/app-settings"` (a test that wrote the real settings
+file fails it). After E3 GREEN, every mr-gui test the suite run shows failing because of the new Tab stop (definitions
+On by default makes "refuges" in T-GR-01 a Tab stop whose card opens on focus, C9-10 items 2, 3 and 5) or its card is
+added to this table with change `C9-10 Tab stop` and changed in E3's GREEN commit (they show only once the Tab stop
+exists). Likely: `grid_tab_order`, `grp_walk_through_the_grid`, `grid_hover_card_opens_on_focus_and_esc_closes`.
 
 | phase | file | test | change |
 |---|---|---|---|
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_rail_captions_and_targets | candidate |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_stub_grid_opens_wallet | candidate |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scp_breadcrumb_and_esc | candidate |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_picker_choose | candidate |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_node_continue_returns | candidate |
-| E | crates/mr-gui/tests/grid_behaviour.rs | grid_cell_opens_wallet | candidate |
-| E | crates/mr-gui/tests/grid_behaviour.rs | grid_hover_card_opens_on_focus_and_esc_closes | candidate |
-| E | crates/mr-gui/tests/grid_behaviour.rs | grp_walk_through_the_grid | candidate |
-| E | crates/mr-gui/tests/round_screens.rs | continue_after_synced_connect | candidate |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_rail_captions_and_targets | C9-16 preamble |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_stub_grid_opens_wallet | C9-16 preamble |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scp_breadcrumb_and_esc | C9-16 preamble |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_picker_choose | C9-16 preamble |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_node_continue_returns | C9-16 preamble |
+| E | crates/mr-gui/tests/grid_behaviour.rs | grid_cell_opens_wallet | C9-16 preamble |
+| E | crates/mr-gui/tests/grid_behaviour.rs | grid_hover_card_opens_on_focus_and_esc_closes | C9-16 preamble |
+| E | crates/mr-gui/tests/grid_behaviour.rs | grp_walk_through_the_grid | C9-16 preamble |
+| E | crates/mr-gui/tests/round_screens.rs | continue_after_synced_connect | C9-16 preamble |
 
 Not changed: the older "wizard" tests (`crates/mr-gui/tests/wizard_behaviour.rs` and its siblings, route Overview, a different
 model with its own nine steps) and `crates/refugium-view/tests/shell_model.rs`.
@@ -328,14 +345,18 @@ Each step is a RED commit (tests only, run to show the failing line) and a GREEN
 
 - A1 RED: c69_step5_bar, c69p_a_* and the eleven C9-16 rows of phase A rewritten. A1 GREEN: texts (T-CE-40 to T-CE-43),
   rail rules, bars, end note and closing line leave.
-- B1 RED, B1 GREEN: step 6 (c69_rail_locked_reason, c69_engrave_*, c69p_b_engrave_done, c69p_b_plates_refused, the step 6 half of
-  c69p_b_heads). B2: step 7 (checklist, spot-check with the picker seam, closing block, c69p_b_spot_ranges); B3: the step record
+- B1 RED, B1 GREEN: step 6 (c69_rail_locked_reason, c69_engrave_list, c69_engrave_label_optional, c69p_b_engrave_done, c69p_b_plates_refused, the step 6 half of
+  c69p_b_heads). B2: step 7 and c69_engrave_rows_per_string (checklist, spot-check with the picker seam, closing block, c69p_b_spot_ranges); B3: the step record
   kind (c69p_b_step_record_replaced; E-C8, E-C7 applied here).
-- C1: the pin move (alone). C0: the fact report. C2: the registration file and its name (c69_register_file*, c69p_c_heads);
-  C3: rows, live, refuge radios, e and tip, offline tick, saved ticks (the model rows and c69_ticks_saved_reopen).
-- D1: the first-address job (`create::first_address`, item 8) and step 9 (c69_first_address_*); D2: the ready note, the run,
-  the finish block moves (c69_finish_*, c69_ready_only_at_watching, c69_end_note_gone, the ten rewritten tests and the
-  c69 fixture helper); D3: Receive waits (c69_receive_*, w2_receive_warns_on_screen), c69_register_typed_tip.
+- C1: the pin move (alone). C0: the fact report. C2: e at the Mint's tip and its refusal, then the registration file and
+  its name (c69p_c_epoch_kept, c69_register_epoch_refused_at_mint_tip, c69_register_file, c69_register_file_no_node);
+  C3: rows, live, refuge radios, the typed tip, offline tick, saved ticks and the heads (the other C model rows,
+  c69p_c_heads and c69_ticks_saved_reopen), and the reopen Continue (`saveload::items::continuation` opens the first of
+  steps 6 to 9 not done, C9-8 item 6: c69p_c_continue_first_undone and the five changed save/reopen tests).
+- D1: the c69 fixture helper, the first-address job (`create::first_address`, item 8) and step 9 (c69_first_address_*,
+  c69p_d_head); D2: the ready note, the run, the finish block moves (c69_finish_*, c69_ready_only_at_watching,
+  c69_end_note_gone and the ten rewritten tests); D3: Receive waits (c69_receive_*, w2_receive_warns_on_screen),
+  c69_register_typed_tip, c69p_d_new_mint_clears_ticks, c69p_d_statuses_only_two.
 - E1: `app_settings` and its seams, with the dashboard-test changes; E2: the explainer; E3: definitions, Settings, off modal; E4:
   journeys and the route walk (c69p_e_def_every_route).
 
@@ -348,7 +369,7 @@ ERRATA A design/SPEC_ui_refugium_wallet.md Steps 6 to 9 are design/SPEC_create_6
 ERRATA B design/SPEC_w2_mr_gui_sitting.md on steps 5, 6 and 8
 ERRATA B design/SPEC_gui_save_load_v0.md 0x000D
 ERRATA D design/SPEC_screens_plan.md design/SPEC_create_6_9.md C9-8
-ERRATA E design/SPEC_screens_plan.md Built by design/SPEC_create_6_9.md
+ERRATA E design/SPEC_grid.md Built by design/SPEC_create_6_9.md C9-10.
 ERRATA E design/SPEC_grid.md design/SPEC_create_6_9.md C9-9 and C9-10
 
 (E-C1 and E-C6's step 8 and 9 meaning are applied in A and D with the text of the spec's errata; the lines above are

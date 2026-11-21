@@ -289,7 +289,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     plant "3 C9-16 test dropped" plan "t=t.replace('| scp_create_finish_not_tied_stays |','| ',1) if False else t.replace('scp_create_finish_not_tied_stays','scp_create_finish_not_tied_stay',1)"
     plant "4 FILTER count" plan "t=t.replace('FILTER A refugium-view create_6_9 5 ','FILTER A refugium-view create_6_9 6 ',1)"
     plant "4 FILTER phase" plan "t=t.replace('FILTER B mr-gui create_6_9_behaviour 2 c69_engrave_list','FILTER B mr-gui create_6_9_behaviour 2 c69_register_file',1)"
-    plant "4 row in no FILTER" plan "t=t.replace(' c69p_c_heads\nFILTER C mr-gui','\nFILTER C mr-gui',1).replace('FILTER C refugium-view create_6_9 11','FILTER C refugium-view create_6_9 10',1)"
+    plant "4 row in no FILTER" plan "t=t.replace(' c69p_c_continue_first_undone\nFILTER C mr-gui','\nFILTER C mr-gui',1).replace('FILTER C refugium-view create_6_9 12','FILTER C refugium-view create_6_9 11',1)"
     plant "5 member_policy row too early" plan "t=t.replace('| c69_register_file | C | gui |','| c69_register_file | B | gui |',1)"
     plant "5 C1 not first" plan "t=t.replace('C1 is the first step of phase C','C1 is a step of phase C',1)"
     plant "6 mutant passes (vector dropped)" plan "t='\n'.join(l for l in t.split('\n') if not l.startswith('VEC range'))"

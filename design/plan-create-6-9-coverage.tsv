@@ -76,6 +76,7 @@ The build fact-checks the file form	C9-6	GATE:facts
 Step 8 runs in mr-gui where the card was minted	C9-6	NOT:c69-two-machine-walks-not-tested
 the tick T-CE-47 shows above T-CE-19, unticked, and T-CE-19 is disabled with T-CE-50 as its reason until it is ticked	C9-6	c69_register_offline_copy_tick
 On an item minted in this session there is no tick	C9-6	c69_register_offline_copy_tick
+The tick is not saved	C9-6	c69_register_offline_copy_tick
 Once every seat is "Registered", T-CE-51 shows under the rows	C9-6	c69_register_offline_copy_tick,c69p_c_heads
 One row per seat** of that wallet, in seat order	C9-6	c69_register_rows
 then two radios, T-CE-21 and T-CE-22, with none chosen at first	C9-6	c69_register_rows
