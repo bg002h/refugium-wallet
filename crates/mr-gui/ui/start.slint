@@ -67,6 +67,7 @@ export component StartScreen inherits Rectangle {
         }
         page := Flickable {
             content-height: col.preferred-height;
+            flicked => { Paging.scrolled += 1; }
             col := VerticalLayout {
                 padding-top: 48px;
                 padding-bottom: 48px;

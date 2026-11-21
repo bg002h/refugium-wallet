@@ -110,6 +110,7 @@ export component SelectableText {
             accessible-label: root.text;
             edited => { self.text = root.text; }
             changed has-focus => {
+                Paging.typing = self.has-focus && root.in-page;
                 if (self.has-focus && root.in-page) {
                     PanelFocus.y = self.absolute-position.y;
                     PanelFocus.h = self.height;
@@ -449,6 +450,7 @@ export component GuardedField inherits VerticalLayout {
             // multi-line field, under the status bar (whole-diff r1 I-1). The
             // round page keeps the whole frame in view.
             changed has-focus => {
+                Paging.typing = self.has-focus && root.in-page;
                 if (self.has-focus && root.in-page) {
                     PanelFocus.y = frame.absolute-position.y;
                     PanelFocus.h = frame.height;
@@ -525,6 +527,7 @@ export component RoundPage inherits Flickable {
     public function page(k: PageKey) {
         self.content-y = Paging.target(k, self.content-y, self.height, self.content-height);
     }
+    flicked => { Paging.scrolled += 1; }
     property <int> panel-focus: PanelFocus.serial;
     changed panel-focus => {
         let top = PanelFocus.y - self.absolute-position.y;
@@ -608,6 +611,7 @@ export component PanelLines inherits Rectangle {
         accessible-label: root.text;
         edited => { self.text = root.text; }
         changed has-focus => {
+            Paging.typing = self.has-focus;
             if (self.has-focus) {
                 PanelFocus.y = self.absolute-position.y;
                 PanelFocus.h = self.height;
