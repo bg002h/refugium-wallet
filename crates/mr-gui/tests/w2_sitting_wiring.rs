@@ -18,7 +18,7 @@ use mr_codec::api::{
 };
 use mr_gui::clipboard::Clipboard;
 use mr_gui::clock::InstantClock;
-use mr_gui::picker::Picker;
+use mr_gui::picker::{PickReply, Picker};
 use mr_gui::shell::{self, Installed};
 use mr_gui::sitting_spawn::EnvSnapshot;
 use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge};
@@ -79,17 +79,17 @@ struct StubPicker {
 }
 
 impl Picker for StubPicker {
-    fn pick_folder(&self, start: Option<&Path>) -> Option<PathBuf> {
+    fn pick_folder(&self, start: Option<&Path>, reply: PickReply) {
         self.folder_starts
             .borrow_mut()
             .push(start.map(Path::to_path_buf));
         let mut f = self.folders.borrow_mut();
-        if f.is_empty() { None } else { f.remove(0) }
+        reply(if f.is_empty() { None } else { f.remove(0) });
     }
-    fn pick_file(&self) -> Option<PathBuf> {
+    fn pick_file(&self, reply: PickReply) {
         *self.file_calls.borrow_mut() += 1;
         let mut f = self.files.borrow_mut();
-        if f.is_empty() { None } else { f.remove(0) }
+        reply(if f.is_empty() { None } else { f.remove(0) });
     }
 }
 
@@ -1446,7 +1446,7 @@ fn w2_wire_phone_closing_write_again() {
 
 /// A picker whose chooser stays open until the test answers it. Each call counts.
 struct HeldPicker {
-    rx: std::sync::Mutex<std::sync::mpsc::Receiver<Option<PathBuf>>>,
+    rx: std::sync::Mutex<Option<std::sync::mpsc::Receiver<Option<PathBuf>>>>,
     calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
@@ -1595,24 +1595,30 @@ impl HeldPicker {
         calls: Arc<std::sync::atomic::AtomicUsize>,
     ) -> HeldPicker {
         HeldPicker {
-            rx: std::sync::Mutex::new(rx),
+            rx: std::sync::Mutex::new(Some(rx)),
             calls,
         }
     }
 
-    /// Wait for the test's answer (at most 30 s).
-    fn wait(&self) -> Option<PathBuf> {
+    /// Open the chooser: it answers `reply` from its own thread once the test releases it
+    /// (at most 30 s).
+    fn open(&self, reply: PickReply) {
         self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let rx = self.rx.lock().unwrap();
-        rx.recv_timeout(Duration::from_secs(30)).ok().flatten()
+        let Some(rx) = self.rx.lock().unwrap().take() else {
+            reply(None);
+            return;
+        };
+        std::thread::spawn(move || {
+            reply(rx.recv_timeout(Duration::from_secs(30)).ok().flatten());
+        });
     }
 }
 
 impl Picker for HeldPicker {
-    fn pick_folder(&self, _start: Option<&Path>) -> Option<PathBuf> {
-        self.wait()
+    fn pick_folder(&self, _start: Option<&Path>, reply: PickReply) {
+        self.open(reply);
     }
-    fn pick_file(&self) -> Option<PathBuf> {
-        self.wait()
+    fn pick_file(&self, reply: PickReply) {
+        self.open(reply);
     }
 }

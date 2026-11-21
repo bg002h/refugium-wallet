@@ -15,7 +15,7 @@ use refugium_view::create::{self, CreateModel, PathDone};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Shared, redraw};
-use crate::picker::{Picker, SystemPicker};
+use crate::picker::{PickReply, Picker, SystemPicker};
 use crate::sitting_spawn::{self, EnvSnapshot, Launch};
 use crate::ui::{AppWindow, CrLine, CrPlate, CreateBridge, RoundBridge};
 use crate::{diag, worker};
@@ -67,12 +67,28 @@ pub(super) struct SittingUi {
     anchor_tx: Sender<PathDone>,
     pub(super) anchor_rx: Receiver<PathDone>,
     pub(super) anchor_running: bool,
+    /// H-4: an OS chooser is open (on its own thread); no second one opens meanwhile.
+    chooser_open: bool,
+    pick_tx: Sender<(PickFor, Option<PathBuf>)>,
+    pick_rx: Receiver<(PickFor, Option<PathBuf>)>,
+}
+
+/// Which press a chooser was opened for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PickFor {
+    /// "Choose the sitting folder…".
+    Folder,
+    /// Export, which found no folder chosen yet.
+    ExportFolder,
+    /// "Read a hand-back from another file…".
+    Handback,
 }
 
 impl SittingUi {
     pub(super) fn new() -> SittingUi {
         let (launch_tx, launch_rx) = channel();
         let (anchor_tx, anchor_rx) = channel();
+        let (pick_tx, pick_rx) = channel();
         SittingUi {
             label_confirming: false,
             label_refusal: String::new(),
@@ -87,6 +103,9 @@ impl SittingUi {
             anchor_tx,
             anchor_rx,
             anchor_running: false,
+            chooser_open: false,
+            pick_tx,
+            pick_rx,
         }
     }
 
@@ -104,8 +123,15 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     let b = app.global::<CreateBridge>();
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_sitting_folder(move || {
-        choose_folder(&c);
-        redraw(&w, &c);
+        if let Some(app) = w.upgrade() {
+            open_chooser(&app, &c, PickFor::Folder);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_chooser_done(move || {
+        if let Some(app) = w.upgrade() {
+            finish_picks(&app, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_export_plan(move || {
@@ -203,22 +229,66 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     });
 }
 
-/// "Choose the sitting folder…": the OS folder picker, opened at the last folder chosen.
-fn choose_folder(c: &Shared) -> bool {
-    let (picker, start) = {
-        let ctl = c.borrow();
+/// Open an OS chooser for `what` without waiting for it (H-4): the chooser runs on its
+/// own thread and its answer comes back through `chooser-done` to [`finish_picks`]. While
+/// one is open no second opens.
+fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
+    let (picker, start, tx) = {
+        let mut ctl = c.borrow_mut();
+        if ctl.sit.chooser_open {
+            return;
+        }
+        ctl.sit.chooser_open = true;
         (
             ctl.sit.picker.clone(),
             ctl.model.sitting_folder().map(std::path::Path::to_path_buf),
+            ctl.sit.pick_tx.clone(),
         )
     };
-    match picker.pick_folder(start.as_deref()) {
-        Some(p) => {
-            c.borrow_mut().model.choose_sitting_folder(p);
-            true
-        }
-        None => false,
+    let weak = app.as_weak();
+    let reply: PickReply = Box::new(move |answer| {
+        let _ = tx.send((what, answer));
+        let _ = weak.upgrade_in_event_loop(|app| {
+            app.global::<CreateBridge>().invoke_chooser_done();
+        });
+    });
+    // The window shows the wait (the buttons that open a chooser are disabled) before the
+    // chooser opens.
+    redraw(&app.as_weak(), c);
+    match what {
+        PickFor::Folder | PickFor::ExportFolder => picker.pick_folder(start.as_deref(), reply),
+        PickFor::Handback => picker.pick_file(reply),
     }
+    // A picker that answered inside the call (a stub) is taken up here, not a turn later.
+    finish_picks(app, c);
+}
+
+/// Take up the answers of the choosers that have ended: the chooser is closed again, then
+/// each answer does what its press would have done.
+fn finish_picks(app: &AppWindow, c: &Shared) {
+    loop {
+        let next = {
+            let mut ctl = c.borrow_mut();
+            let next = ctl.sit.pick_rx.try_recv().ok();
+            if next.is_some() {
+                ctl.sit.chooser_open = false;
+            }
+            next
+        };
+        let Some((what, answer)) = next else { break };
+        match (what, answer) {
+            (_, None) => {}
+            (PickFor::Folder, Some(p)) => c.borrow_mut().model.choose_sitting_folder(p),
+            (PickFor::ExportFolder, Some(p)) => {
+                c.borrow_mut().model.choose_sitting_folder(p);
+                let out = run_export(c);
+                after_export(app, c, out);
+            }
+            (PickFor::Handback, Some(p)) => read_from(app, c, Some(p)),
+        }
+        redraw(&app.as_weak(), c);
+    }
+    redraw(&app.as_weak(), c);
 }
 
 /// Run Export (§W2-5): on a thread with `STACK_BYTES` of stack, as the anchor call it may
@@ -242,17 +312,23 @@ fn run_export(c: &Shared) -> Option<ExportOutcome> {
 
 /// Press "Export the plan and start the sitting" (§W2-6).
 fn export(app: &AppWindow, c: &Shared) {
+    if c.borrow().sit.chooser_open {
+        return;
+    }
     c.borrow_mut().sit.start = None;
     c.borrow_mut().sit.refusal.clear();
-    let mut out = run_export(c);
+    let out = run_export(c);
     if matches!(out, Some(ExportOutcome::PickFolder)) {
-        // The picker opens after refusals 1 and 2 passed; cancelling exports nothing.
-        out = if choose_folder(c) {
-            run_export(c)
-        } else {
-            None
-        };
+        // The chooser opens after refusals 1 and 2 passed; cancelling exports nothing, and
+        // an answer exports through `finish_picks`.
+        open_chooser(app, c, PickFor::ExportFolder);
+        return;
     }
+    after_export(app, c, out);
+}
+
+/// What follows an export's run: the sitting starts when the plan was written.
+fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
     if matches!(
         out,
         Some(ExportOutcome::Written(_) | ExportOutcome::Unchanged(_))
@@ -425,15 +501,15 @@ fn check(app: &AppWindow, c: &Shared, plate: Plate) {
 
 /// Press "Read the hand-back" (or "from another file…"): §W2-7; never on its own.
 fn read(app: &AppWindow, c: &Shared, other: bool) {
-    let from: Option<PathBuf> = if other {
-        let picker = c.borrow().sit.picker.clone();
-        match picker.pick_file() {
-            Some(p) => Some(p),
-            None => return,
-        }
+    if other {
+        open_chooser(app, c, PickFor::Handback);
     } else {
-        None
-    };
+        read_from(app, c, None);
+    }
+}
+
+/// Read the hand-back at `from` (`None`: the one beside the plan).
+fn read_from(app: &AppWindow, c: &Shared, from: Option<PathBuf>) {
     let out = c.borrow_mut().model.read_handback(from.as_deref());
     match out {
         ReadOutcome::Refused(t) => c.borrow_mut().sit.refusal = t,
@@ -571,6 +647,7 @@ pub(super) fn draw(
     b.set_sitting_start(lines(start));
     b.set_sitting_command(command.into());
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());
+    b.set_chooser_open(sit.chooser_open);
     b.set_handback_refusal(sit.refusal.clone().into());
     b.set_plate_check_label(CHECK_LABEL.into());
     let offer = m.label_offer();

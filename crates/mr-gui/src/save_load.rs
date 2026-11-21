@@ -30,7 +30,7 @@ use crate::create_round::{Ctl, Shared, refresh};
 use crate::restore_round::RestoreHandle;
 use crate::round_timers::AutosaveDelay;
 use crate::ui::{
-    AppWindow, CreateBridge, RestoreBridge, Route, SaveLoadBridge, ShellBridge, SlItemRow,
+    AppWindow, CreateBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge, SlItemRow,
 };
 use crate::{diag, worker};
 
@@ -583,6 +583,10 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     b.set_reopen_continue_enabled(buttons.continue_enabled);
     b.set_reopen_restore_enabled(buttons.restore_enabled);
     b.set_reopen_back_enabled(buttons.back_enabled);
+    // H-2: Back waits exactly while Continue's call runs (`reopen_buttons`).
+    let mut open_busy = false;
+    let reopen_busy = session.reopen_question().is_some() && !buttons.back_enabled;
+    b.set_reopen_busy(reopen_busy);
     let asked = ctl.save.delete_row.and_then(|r| session.delete_question(r));
     if asked.is_none() {
         ctl.save.delete_row = None;
@@ -602,6 +606,12 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     if let Some(d) = &ctl.save.open_dialog {
         b.set_open_message(d.message().unwrap_or_default().into());
         b.set_open_busy(d.busy());
+        open_busy = d.busy();
+    }
+    if reopen_busy || open_busy {
+        // Open's job is no mr call, so nothing else has set the line.
+        app.global::<RoundBridge>()
+            .set_working_text(refugium_view::mr_panel::WORKING.into());
     }
     // The first due change starts the timer; changes after it wait for it.
     let due = with_restore(&restore, |r| {
