@@ -4300,3 +4300,124 @@ fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
         s.rows
     );
 }
+
+/// W-A1 (architect ruling): an epoch-axis card whose kept export holds epoch 0 only (d = o = 0):
+/// Move forward off with T-AC-43, not T-AC-08; Refresh's T-AC-05 without its last sentence (W-A2).
+#[test]
+fn scp_move_forward_off_target_beyond_export() {
+    let wallets = [(0usize, 0u64, DATE_H)];
+    let f = act(
+        &wallets,
+        (0, 0),
+        &[("0.75000000", 3)],
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Move,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Epoch I (epoch 1 in mr) lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet."
+        ),
+        "T-AC-43"
+    );
+    assert_eq!(
+        (v[2].1, v[2].2.as_str()),
+        (
+            false,
+            "R opens by date, so there is no wait to start again."
+        ),
+        "T-AC-05 without its last sentence while Move forward is off"
+    );
+}
+
+/// W-A1 (architect ruling): Move forward is on only when the kept export lists wallet (k, t):
+/// from (0, 1) with d = 0 the target is 2, which the export (epochs 0 and 1) does not list.
+#[test]
+fn scp_move_forward_target_must_be_listed() {
+    let wallets = [(0usize, 0u64, DATE_H), (0, 1, DATE_H)];
+    let f = act(
+        &wallets,
+        (0, 1),
+        &[("0.75000000", 3)],
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Move,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 1, "R"));
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Epoch II (epoch 2 in mr) lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet."
+        ),
+        "T-AC-43"
+    );
+    // From (0, 0) the target 1 is listed: on with T-AC-07, and T-AC-05 keeps its last sentence.
+    let f = act(
+        &wallets,
+        (0, 0),
+        &[("0.75000000", 3)],
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Move,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            true,
+            "Your coins go to Epoch I (epoch 1 in mr), the next epoch, with a later date."
+        ),
+        "T-AC-07"
+    );
+    assert_eq!(
+        (v[2].1, v[2].2.as_str()),
+        (
+            false,
+            "R opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+        ),
+        "T-AC-05 whole while Move forward is on"
+    );
+}
+
+/// W-A1 (architect ruling): the due note names the move only when Move forward has a target
+/// (the kept export lists wallet (k, t)): from (0, 1) with d = 0, target 2 unlisted: T-WS-27.
+#[test]
+fn scp_due_note_target_must_be_listed() {
+    let paths = wait_dated();
+    let wallets = [(0usize, 0u64, paths.as_str()), (0, 1, paths.as_str())];
+    let f = act(
+        &wallets,
+        (0, 1),
+        &[("0.75000000", 60_000)],
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Move,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 1, "R").expect("screen");
+    assert_eq!(
+        s.note.map(|n| n.body).as_deref(),
+        Some(
+            "Your heirs can spend the oldest coins here now: their wait has ended. Refresh the wait to start their wait again."
+        ),
+        "T-WS-27"
+    );
+}
+
+/// W-A1 (architect ruling): Send's reasons come before the target check: a `tr(` wallet with
+/// a `from ` lock and an unlisted target shows the taproot text, not T-AC-43.
+#[test]
+fn scp_move_forward_send_reason_before_target() {
+    let mut a = Act::on(DATE_H);
+    a.later_member = false;
+    a.descriptor = "tr(A)#aaaaaaaa";
+    let v = lines(&a.card());
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (false, TAPROOT_TEXT),
+        "Send's reason first"
+    );
+}
