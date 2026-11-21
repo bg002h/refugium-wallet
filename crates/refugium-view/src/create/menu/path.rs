@@ -611,12 +611,8 @@ impl Path {
 
     fn wait_phrase(&self, v: u32) -> String {
         match self.unit {
-            Unit::Blocks => format!(
-                "{} {} (about {})",
-                commas(u64::from(v)),
-                if v == 1 { "block" } else { "blocks" },
-                wait_text(v)
-            ),
+            // The library's own form already names the blocks (SP-23).
+            Unit::Blocks => wait_text(v),
             Unit::Days => format!("{v} {}", if v == 1 { "day" } else { "days" }),
         }
     }

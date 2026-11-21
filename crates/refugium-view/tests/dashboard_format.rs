@@ -110,10 +110,10 @@ fn record_dates_are_utc_calendar_dates_in_words() {
 fn relative_waits_are_the_librarys_after_n_days_family() {
     // §5.4: "durations rounded down in the "after N days" family"; mr's
     // hot::days_text at 540 s a block. 65,535 blocks = 409.6 days -> 409.
-    assert_eq!(wait_text(65_535), "409 days");
-    assert_eq!(wait_text(160), "1 day");
-    assert_eq!(wait_text(144), "21 hours");
-    assert_eq!(wait_text(52_560), "328 days");
+    assert_eq!(wait_text(65_535), "65,535 blocks (409 to 501 days)");
+    assert_eq!(wait_text(160), "160 blocks (1 to 2 days)");
+    assert_eq!(wait_text(144), "144 blocks (21 to 27 hours)");
+    assert_eq!(wait_text(52_560), "52,560 blocks (328 to 402 days)");
 }
 
 #[test]
@@ -243,12 +243,12 @@ fn paths_are_listed_in_words_with_their_own_opening() {
     };
     assert_eq!(
         path_line(&rel, Dating::Unknown),
-        "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000"
+        "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit, earliest block 1,000,000"
     );
     let rel_dated = path_line(&rel, Dating::Live(TIP));
     assert_eq!(
         rel_dated,
-        "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000, estimated between 2027-03-25 and 2027-05-25"
+        "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit, earliest block 1,000,000, estimated between 2027-03-25 and 2027-05-25"
     );
     let rel_empty = PathData {
         who: "Heir 1 alone".into(),
@@ -259,7 +259,7 @@ fn paths_are_listed_in_words_with_their_own_opening() {
     };
     assert_eq!(
         path_line(&rel_empty, Dating::Unknown),
-        "Heir 1 alone: 409 days after each deposit"
+        "Heir 1 alone: 65,535 blocks (409 to 501 days) after each deposit"
     );
 }
 

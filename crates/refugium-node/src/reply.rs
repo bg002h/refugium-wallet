@@ -232,6 +232,8 @@ pub struct CallContext<'a> {
     pub method: Method,
     /// Whether it is the job's first call.
     pub first: bool,
+    /// The name of the button that started the job (row R14's text).
+    pub button: Option<&'static str>,
     /// The port the job uses.
     pub port: u16,
     /// The cookie file the job uses.
@@ -285,7 +287,7 @@ pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -
                     Ok(_) => Reply::Used,
                     Err(fail) => Reply::TipCheckFailed {
                         check: fail.check(),
-                        text: fail.text(ctx.kind.button().unwrap_or("Retry")),
+                        text: fail.text(ctx.button.unwrap_or("Retry")),
                     },
                 },
             }

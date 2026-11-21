@@ -2,12 +2,8 @@
 
 use super::ClockTime;
 
-/// The screens' titles.
-pub const BALANCE_TITLE: &str = "Balance";
-/// Receive: the button on the Balance screen and its screen's title.
+/// Receive: the button on the dashboard and its screen's title.
 pub const RECEIVE_LABEL: &str = "Receive";
-/// Balance's and Receive's read button.
-pub const REFRESH_LABEL: &str = "Refresh";
 /// Address ready's button.
 pub const COPY_LABEL: &str = "Copy";
 /// The sum of the counted outputs with 1 confirmation or more.
@@ -22,18 +18,18 @@ pub const AMOUNTS_SHOW_TEXT: &str = "Amounts show when it ends.";
 /// Item 5, after the state's text.
 pub const OPEN_STEP6_TEXT: &str = "Open step 6 to go on.";
 /// Item 8.
-pub const PRESS_REFRESH_TEXT: &str = "Press Refresh to read this Refugium's amounts.";
+pub const PRESS_RECHECK_TEXT: &str = "Press Recheck balance to read this Refugium's amounts.";
 
 /// Item 6: `p` is `scanning.progress` times 100, rounded down.
 pub fn read_scanning_text(p: u32) -> String {
     format!(
-        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Refresh when it has finished."
+        "Bitcoin Core is scanning this Refugium's wallet: {p} %. Press Recheck balance when it has finished."
     )
 }
 
 /// Under the amounts: when the read ended, and its tip read's `blocks`.
 pub fn read_line(at: ClockTime, blocks: u64) -> String {
-    format!("Read from Bitcoin Core at {at}, block {blocks}. Press Refresh to read again.")
+    format!("Read from Bitcoin Core at {at}, block {blocks}. Press Recheck balance to read again.")
 }
 
 /// The `getbalances` check line, `difference` with 8 decimals.
@@ -66,7 +62,57 @@ pub const SIGNER_TRAILER: &str =
 /// Address ready, in amber, after mr's trailer line (MD23-9).
 pub const NO_SIGNER_TEXT: &str =
     "This version cannot show it on a signer. On signet you may use it without that check.";
-/// Address ready, under the address (RCV-7).
+/// T-RB-06: under a shown address.
 pub const SHOWN_UNTIL_TEXT: &str = "Shown until a payment to it arrives. Before you give it to \
-a second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh gives a new \
-address.";
+a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck \
+balance gives a new address.";
+
+/// T-RH-01: the Receive here section's heading.
+pub const RECEIVE_HERE_HEADING: &str = "Receive here";
+/// T-RH-02: the section's button.
+pub const SHOW_NEXT_LABEL: &str = "Show the next address";
+/// T-RH-03: the empty address box.
+pub const EMPTY_BOX_TEXT: &str =
+    "Press Show the next address to see where to send coins into this wallet.";
+/// T-RH-04: No unused address, naming wallet `w` (`<W>`).
+pub fn no_unused_for(w: &str) -> String {
+    format!(
+        "Every address 0 to 999 of {w} has received a payment. This version cannot hand out another."
+    )
+}
+/// T-RH-05: Addresses disagree, naming wallet `w`.
+pub fn disagree_for(w: &str, i: u32) -> String {
+    format!(
+        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for {w}, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
+    )
+}
+/// T-RH-06: No member, naming wallet `w`.
+pub fn no_member_for(w: &str) -> String {
+    format!(
+        "mr listed no receive descriptor for {w}. This version cannot hand out an address for it."
+    )
+}
+
+/// T-RB-01: the read button.
+pub const RECHECK_LABEL: &str = "Recheck balance";
+/// T-DB-01: the dashboard title.
+pub const DASHBOARD_TITLE: &str = "Dashboard";
+/// T-DB-03: the total line with no read with amounts.
+pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
+/// T-EN-01: Restore step 6's last button.
+pub const ENTER_LABEL: &str = "Open your Refugium";
+/// T-EN-02: the dashboard panel's button with no kept results.
+pub const ENTER_RESTORE_LABEL: &str = "Open Restore, step 5";
+
+/// T-DB-02: the total line; the "of which" part only when `unconfirmed` is above 0.
+pub fn total_line(confirmed: u64, unconfirmed: u64) -> String {
+    let total = super::amount::sbtc(confirmed.saturating_add(unconfirmed));
+    if unconfirmed > 0 {
+        format!(
+            "Total in this Refugium: {total}, of which {} unconfirmed",
+            super::amount::sbtc(unconfirmed)
+        )
+    } else {
+        format!("Total in this Refugium: {total}")
+    }
+}

@@ -76,6 +76,11 @@ windows-sys = { version = "0.52", features = [
 # SL-2/D-2: the cheap `KdfParams::TEST` and the counting seam exist behind
 # `test-kdf`; this crate's own tests turn it on (never `required-features`).
 refugium-view = { path = ".", features = ["test-kdf"] }
+# Plan G1 (regtest_screens.rs): the test cards' keys come from public test seeds, their
+# mk1 plates from mk-codec, and the heir spends are signed with the seeds' private keys.
+# Both crates are already in Cargo.lock through mr-codec (same versions): no crate new to the graph.
+bitcoin = "0.32.102"
+mk-codec = "0.5.0"
 
 [features]
 # Save/load v0: `KdfParams::TEST` and the KDF/wrap/zeroize counting seam.
@@ -94,4 +99,8 @@ required-features = ["test-regtest"]
 
 [[test]]
 name = "regtest_send"
+required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_screens"
 required-features = ["test-regtest"]

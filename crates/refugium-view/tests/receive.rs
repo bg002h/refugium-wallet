@@ -144,7 +144,7 @@ fn receive_descriptor_r() {
     assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
     let r = view(&b, &m, &node);
     assert_eq!(r.state, ReceiveState::NoMember00);
-    assert_eq!(r.lines, [NO_MEMBER]);
+    assert_eq!(r.lines, [NO_MEMBER_RH]);
     assert_eq!(r.address, None);
     assert_eq!(node.running(), None, "the job ended");
 }
@@ -243,7 +243,7 @@ fn receive_api_address_request() {
     );
     assert!(!r.accept_tip);
     assert!(!r.change);
-    assert!(r.guards_default, "the guards at their default");
+    assert_eq!((r.min_lead, r.accept_deadline), (180, false), "SP-9 guards");
     assert!(!r.accept_stub_mismatch);
     assert!(!r.accept_unconfirmed_seeds);
     assert_eq!(
@@ -315,7 +315,7 @@ fn receive_addresses_disagree() {
     receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
     let r = view(&b, &m, &node);
     assert_eq!(r.state, ReceiveState::AddressesDisagree);
-    assert_eq!(r.lines, [disagree(0)]);
+    assert_eq!(r.lines, [disagree_rh(0)]);
     assert_eq!(r.address, None, "no address");
     // No value with code 0 (FOLLOWUPS gui-plan-d23-r1 tests M-6, d24 tests M-5).
     let (mut b, m, mut node, sc) = amounts_a();
@@ -323,7 +323,7 @@ fn receive_addresses_disagree() {
     receive_read(&mut b, &m, &mut node, &sc, &Constructed::none()).unwrap();
     let r = view(&b, &m, &node);
     assert_eq!(r.state, ReceiveState::AddressesDisagree, "code 0, no value");
-    assert_eq!(r.lines, [disagree(0)]);
+    assert_eq!(r.lines, [disagree_rh(0)]);
     assert_eq!(r.address, None);
 }
 

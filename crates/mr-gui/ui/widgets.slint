@@ -499,6 +499,10 @@ export component PageKeys inherits FocusScope {
     // False while a modal inside this screen is open (SL-E36): its keys
     // page nothing under it and leave its focus where it is.
     in property <bool> paging: true;
+    // Esc on this screen (SP-5): after the focused element, so a modal that
+    // takes Esc itself keeps it.
+    in property <bool> esc: false;
+    callback escaped();
     focus-on-tab-navigation: false;
     focus-on-click: false;
     // It holds the focus, so no field does.
@@ -522,6 +526,7 @@ export component PageKeys inherits FocusScope {
     }
     // After it: a text input keeps Home and End for its cursor.
     key-pressed(e) => {
+        if (root.esc && e.text == Key.Escape) { root.escaped(); return accept; }
         if (!root.paging) { return reject; }
         if (e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
         if (e.text == Key.Home) { root.paged(PageKey.top); root.focus(); return accept; }

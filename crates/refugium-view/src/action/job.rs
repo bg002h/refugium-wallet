@@ -1,0 +1,188 @@
+//! Continue's Build job of Refresh the wait and Move forward (SP-11): the tip, d(k) and o(k) read
+//! again; a changed kind or target stops before any hand-out; otherwise the target wallet's
+//! next unused address (Receive's steps 1 to 4) and one PSBT spending the wallet's confirmed
+//! outputs to it.
+
+use mr_codec::api::{ScriptedIo, WatchDescriptor};
+use refugium_node::core::{Core, Method};
+use refugium_node::job::{JobEnd, JobRun};
+use refugium_node::node::{Clock, Ticket};
+
+use super::{ActionKind, target_epoch};
+use crate::balance::receive::{self, Stop, unused};
+use crate::balance::{AddressApi, FirstEpoch, first_epoch};
+use crate::epoch::{Kind, LEAD_DAYS, kind_of};
+use crate::mr_panel::Shown;
+use crate::restore::check::{Inputs, mr_network};
+use crate::send::build::{Built, SweepStop, sweep};
+
+/// A Continue, started: the lock it holds and every value it uses.
+#[derive(Debug)]
+pub struct ActionCall {
+    pub(crate) ticket: Ticket,
+    pub(crate) wallet: String,
+    pub(crate) descriptors: Vec<WatchDescriptor>,
+    pub(crate) inputs: Inputs,
+    pub(crate) kind: ActionKind,
+    /// The wallet (k, e) the action runs on.
+    pub(crate) at: (usize, u64),
+    /// [`super::ActionModel`]'s opening count when Continue was pressed.
+    pub(crate) opened: u64,
+    /// The kind of wallet (k, e) and the target epoch step 1 was drawn for.
+    pub(crate) held_kind: Option<Kind>,
+    pub(crate) held_target: Option<u64>,
+    /// The descriptors of the wallet's member (both chains).
+    pub(crate) from: Vec<String>,
+    /// Refuge k's name, for the states' wallet name.
+    pub(crate) refuge: String,
+    /// Fee rate in thousandths of a sat/vB.
+    pub(crate) fee: u64,
+}
+
+impl ActionCall {
+    /// The values the job uses ("Which values a job uses").
+    pub fn values(&self) -> &refugium_node::node::NodeValues {
+        self.ticket.values()
+    }
+
+    /// A Continue that never ran (its thread could not start): the lock is given back.
+    pub fn abandon(self, node: &mut refugium_node::node::Node) {
+        node.abandon(self.ticket);
+    }
+}
+
+/// How a Continue ended.
+#[derive(Debug)]
+pub(crate) enum Outcome {
+    /// The PSBT, built and decoded, mr's panel of the hand-out and the target wallet's name.
+    Built(Built, Shown, String),
+    /// The kind of wallet (k, e), or the target, differs from what step 1 showed.
+    Changed,
+    /// The action is off now (d(k) refused, or a Move forward with no target).
+    Off,
+    /// No receive descriptor of the target wallet.
+    NoMember { name: String },
+    /// Every index 0 to 999 of the target has received a payment.
+    NoUnused { name: String },
+    /// mr's value differs from Core's address, or code 0 with no value.
+    Disagree {
+        index: u32,
+        shown: Shown,
+        name: String,
+    },
+    /// `api::address` refused (code 1 or 2).
+    Refused { shown: Shown },
+    /// A reply ended it: the reply is in the job's end.
+    Ended,
+    /// A result the job cannot use.
+    Unreadable(Method),
+}
+
+/// A Continue, ended.
+#[derive(Debug)]
+pub struct ActionDone {
+    pub(crate) ticket: Ticket,
+    pub(crate) end: JobEnd,
+    pub(crate) outcome: Outcome,
+    /// d(k), o(k) and the tip it read, once it got that far.
+    pub(crate) values: Option<(FirstEpoch, FirstEpoch, refugium_node::node::Tip)>,
+    pub(crate) at: (usize, u64),
+    /// [`ActionCall`]'s `opened`.
+    pub(crate) opened: u64,
+}
+
+fn calls(
+    call: &ActionCall,
+    job: &mut JobRun<'_>,
+    api: &dyn AddressApi,
+    values: &mut Option<(FirstEpoch, FirstEpoch, refugium_node::node::Tip)>,
+) -> Result<Outcome, Stop> {
+    let unreadable = |m: Method| Stop::Outcome(receive::Outcome::Unreadable(m));
+    job.call(None, Method::GetBlockchainInfo, vec![])
+        .map_err(|_| Stop::Reply)?;
+    let tip = job.tip().ok_or(unreadable(Method::GetBlockchainInfo))?;
+    let (k, e) = call.at;
+    let network = mr_network(call.ticket.network());
+    let card = &call.inputs.card;
+    let d = first_epoch(card, k, LEAD_DAYS, network, tip, api);
+    let o = first_epoch(card, k, 0, network, tip, api);
+    *values = Some((d.clone(), o.clone(), tip));
+    let kind = kind_of(e, &d, &o);
+    let target = target_epoch(call.kind, e, &d);
+    let off = match call.kind {
+        ActionKind::Refresh => kind.is_none(),
+        ActionKind::Move => target.is_none(),
+    };
+    if off {
+        return Ok(Outcome::Off);
+    }
+    let changed = match call.kind {
+        ActionKind::Refresh => kind != call.held_kind,
+        ActionKind::Move => target != call.held_target,
+    };
+    if changed {
+        return Ok(Outcome::Changed);
+    }
+    let t = target.ok_or(unreadable(Method::GetBlockchainInfo))?;
+    let name = crate::balance::wallet_name(&call.refuge, t);
+    let Some(r) = crate::wallet::wallet_descriptor(&call.descriptors, k, t) else {
+        return Ok(Outcome::NoMember { name });
+    };
+    let (index, core_address) = match unused(&call.wallet, r, job) {
+        Ok(x) => x,
+        Err(Stop::Outcome(receive::Outcome::NoUnused)) => {
+            return Ok(Outcome::NoUnused { name });
+        }
+        Err(s) => return Err(s),
+    };
+    // The deadline is accepted only for an epoch whose deadline the holder acknowledged.
+    let accept_deadline =
+        call.kind == ActionKind::Refresh && matches!(kind, Some(Kind::Open | Kind::InsideLead));
+    let req = receive::request(&call.inputs, (k, t), index, tip, accept_deadline)
+        .ok_or(unreadable(Method::GetBlockchainInfo))?;
+    let mut io = ScriptedIo::new("");
+    let out = api.address(req, network, &mut io);
+    let shown = Shown::of(&out, &io);
+    let code = out.code();
+    let value = out.result.ok().and_then(|(_, a)| a);
+    let address = match (code, value) {
+        (0, Some(a)) if a == core_address => a,
+        (0, _) => {
+            return Ok(Outcome::Disagree { index, shown, name });
+        }
+        _ => return Ok(Outcome::Refused { shown }),
+    };
+    match sweep(job, &call.wallet, &call.from, &address, call.fee) {
+        Ok(b) => Ok(Outcome::Built(b, shown, name)),
+        Err(SweepStop::Reply) => Err(Stop::Reply),
+        Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
+    }
+}
+
+/// Run a Continue (on a `STACK_BYTES` thread): each Core call through "Replies after Connect",
+/// `api::first_receivable_epoch` twice, then `api::address` with `ScriptedIo::new("")`.
+pub fn run_continue(
+    call: ActionCall,
+    core: &mut dyn Core,
+    clock: &dyn Clock,
+    api: &dyn AddressApi,
+) -> ActionDone {
+    let mut values = None;
+    let (outcome, end) = {
+        let mut job = JobRun::new(&call.ticket, core, clock);
+        let outcome = match calls(&call, &mut job, api, &mut values) {
+            Ok(o) => o,
+            Err(Stop::Outcome(receive::Outcome::Unreadable(m))) => Outcome::Unreadable(m),
+            Err(Stop::Outcome(_)) | Err(Stop::Reply) => Outcome::Ended,
+        };
+        (outcome, job.end())
+    };
+    ActionDone {
+        ticket: call.ticket,
+        end,
+        outcome,
+        values,
+        at: call.at,
+        opened: call.opened,
+    }
+}

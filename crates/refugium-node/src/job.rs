@@ -105,7 +105,7 @@ impl JobKind {
         match self {
             JobKind::Check => Some("Check"),
             JobKind::Mint => Some("Mint"),
-            JobKind::BalanceRead | JobKind::ReceiveRead => Some("Refresh"),
+            JobKind::BalanceRead | JobKind::ReceiveRead => Some("Recheck balance"),
             JobKind::Build => Some("Build PSBT"),
             JobKind::Connect | JobKind::Run => None,
         }
@@ -272,6 +272,7 @@ impl<'a> JobRun<'a> {
             kind,
             method,
             first,
+            button: self.ticket.button(),
             port: values.port,
             cookie_file: &values.cookie_file,
             network: self.ticket.network(),
