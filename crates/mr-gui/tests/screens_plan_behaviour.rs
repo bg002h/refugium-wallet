@@ -1661,12 +1661,12 @@ fn scpp_actions_card_layout() {
         (
             "Refresh the wait",
             format!(
-                "{FIXTURE_R} opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+                "{FIXTURE_R} opens by date, so there is no wait to start again."
             ),
         ),
         (
             "Move forward",
-            format!("{FIXTURE_R} has one epoch only, so there is no later date to move to."),
+            "Epoch I (epoch 1 in mr) lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.".to_owned(),
         ),
     ];
     for (label, reason) in reasons {

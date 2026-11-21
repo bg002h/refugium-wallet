@@ -1492,7 +1492,7 @@ struct Act<'a> {
     read: bool,
     confirmed: bool,
     descriptor: &'a str,
-    later_member: bool,
+    target_listed: bool,
 }
 
 impl<'a> Act<'a> {
@@ -1505,7 +1505,7 @@ impl<'a> Act<'a> {
             read: true,
             confirmed: true,
             descriptor: "wsh(or_d(pk(A),and_v(v:pkh(B),older(1))))#aaaaaaaa",
-            later_member: true,
+            target_listed: true,
         }
     }
     fn card(&self) -> Actions {
@@ -1520,7 +1520,7 @@ impl<'a> Act<'a> {
             confirmed_coins: self.confirmed,
             d: &self.d,
             kind: self.kind,
-            later_member: self.later_member,
+            target_listed: self.target_listed,
             taproot_text: TAPROOT_TEXT,
             no_any_time_text: NO_ANYTIME_TEXT,
         })
@@ -1650,7 +1650,7 @@ fn scpp_actions_table() {
 #[test]
 fn scp_move_forward_off_one_epoch() {
     let mut a = Act::on(WAIT_ONLY);
-    a.later_member = false;
+    a.target_listed = false;
     let v = lines(&a.card());
     assert_eq!(
         (v[3].1, v[3].2.as_str()),
@@ -4412,7 +4412,7 @@ fn scp_due_note_target_must_be_listed() {
 #[test]
 fn scp_move_forward_send_reason_before_target() {
     let mut a = Act::on(DATE_H);
-    a.later_member = false;
+    a.target_listed = false;
     a.descriptor = "tr(A)#aaaaaaaa";
     let v = lines(&a.card());
     assert_eq!(

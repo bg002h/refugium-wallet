@@ -143,6 +143,8 @@ pub struct Cell {
     /// Some wallet of the cell holding coins has a floor (SP-2): epoch e being open does not open its coins
     /// (GR-5.4, rw#155 class B s1 I-2).
     pub floored: bool,
+    /// Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
+    pub move_target: bool,
 }
 
 /// The wait ring of a wait cell (GR-6).
@@ -230,8 +232,6 @@ pub struct Row {
     pub refused: bool,
     /// A wait refuge: wallet (k, d(k)), or (k, 0) without d(k), is a wait wallet (GR-4.3).
     pub wait_refuge: bool,
-    /// Move forward has a target: d(k) is an epoch and the refuge has a member at an epoch other than 0.
-    pub move_target: bool,
     /// The refuge's first delta H(e+1) - H(e) in blocks (a time lock's counted at 600 s a block).
     pub delta: Option<i64>,
 }
@@ -280,7 +280,22 @@ impl Grid {
                 .collect();
             epochs.sort_unstable();
             epochs.dedup();
-            let cells: Vec<Cell> = epochs.iter().map(|e| build_cell(read, k, *e)).collect();
+            let d_k = read.epochs.d.get(k).cloned().unwrap_or(FirstEpoch::None);
+            let cells: Vec<Cell> = epochs
+                .iter()
+                .map(|e| {
+                    let mut c = build_cell(read, k, *e);
+                    // Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
+                    c.move_target =
+                        crate::action::target_epoch(crate::action::ActionKind::Move, *e, &d_k)
+                            .is_some_and(|t| {
+                                read.wallets
+                                    .iter()
+                                    .any(|w| w.k == k && w.e == t && w.s == 0)
+                            });
+                    c
+                })
+                .collect();
             let total = cells.iter().fold(0u64, |t, c| t.saturating_add(c.amount));
             let axis = axis_of(read, k);
             let d = read.epochs.d.get(k).cloned().unwrap_or(FirstEpoch::None);
@@ -298,7 +313,6 @@ impl Grid {
                 FirstEpoch::Epoch(x) => is_wait_at(x),
                 _ => is_wait_at(0),
             };
-            let move_target = matches!(d, FirstEpoch::Epoch(_)) && epochs.iter().any(|e| *e != 0);
             rows.push(Row {
                 k,
                 name: read.refuges.get(k).cloned().unwrap_or_default(),
@@ -310,7 +324,6 @@ impl Grid {
                 o,
                 refused,
                 wait_refuge,
-                move_target,
             });
         }
         Grid {
@@ -615,6 +628,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         oldest_open,
         first_n,
         floored,
+        move_target: false,
     }
 }
 
