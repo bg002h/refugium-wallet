@@ -144,7 +144,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    result as on step 6 (one result per card).
 3. **Part 2, mr's closing checklist.** Heading T-CE-06. One row per line of the closing checklist the built step 5
    shows under "Show the closing checklist": each line that follows mr's line `closing checklist:` and starts with
-   `  - `, shown without that prefix, verbatim. Each row has a tick box labelled T-CE-07. The tick's accessible name is
+   `  - `, shown without that prefix, verbatim, except each signer-screen line: a line that starts `before the first deposit to ` and holds `'s policy on a signer and check its first `. Steps 8 and 9 do that (T-CE-27 is its tick), so it is no row, and when one was left out T-CE-52 shows under the rows (hint role). Each row has a tick box labelled T-CE-07. The tick's accessible name is
    "<the line>, <T-CE-07>". The row is a selectable block (§5.5). For Build my own, each W2-V-01 warning (a plate
    still `verified no`) shows above Part 2 with its three actions, as at step 6 (D-7).
 4. **Part 3, the plate spot-check** (UI §8 step 7 "Checks outside the Sitting image", Q-18). Heading T-CE-08, lead
@@ -206,7 +206,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    (C9-20 item 6), and step 9 shows no address until T-CE-26 runs again on the new e. The tip fields and T-CE-48 show
    only while item 3b does not hold T-CE-19 back (the item was minted in this session, or T-CE-47 is ticked). When mr
    answers no epoch or refuses, step 8 shows mr's answer and panel, and T-CE-19 is disabled with
-   mr's line as its reason.
+   mr's line as its reason, except that when the answer is to a tip typed at T-CE-48, e, the kept tip and the rows stay as they were and mr's answer and panel show under the fields.
 
 ## C9-7 Step 9 First address `[STOP-4]`
 
@@ -241,8 +241,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    and failure paths) starts by itself, once per opening of the item in this window, at the first moment when step 9
    is done and SP-4 item 3's enabling conditions hold: when the tick is ticked, when the item opens with step 9 done,
    or when the conditions come to hold. After it has started, only its own actions (Try again, Retry, Check again)
-   start it again. If they
-   do not hold, T-EN-01's first applicable reason shows on the bar. The run's output is the Watching block: Restore
+   start it again. While step 9 is not done, T-EN-01 is disabled with T-CE-40 (`<step>` = 'First address'). When step 9 is done and the conditions do not hold, T-EN-01's first applicable reason shows on the bar. The run's output is the Watching block: Restore
    step 6's built lines for its state (B-9). Its failure states show their actions (Try again, Retry, Check again) in
    the block, as built.
 3. **The ready note** (B-8): a notice with the built check icon in `ice`, title T-CE-29 and line T-CE-30. It shows
@@ -364,6 +363,7 @@ tests call it to open a dashboard with no explainer.
 | T-CE-49 | step 8 tip refused | This tip is older than the one this wallet was worked out at. Type the height and time First address shows. | author (r1 C-1) |
 | T-CE-50 | step 8 file button reason | Tick that this is the copy that never left this computer. | author (r1 C-1) |
 | T-CE-51 | step 8 once every seat is registered | Save this work twice: one copy for the online computer, and one on a drive that never leaves this offline computer. If First address sends you back, open the second one here. | author (r1 C-1) |
+| T-CE-52 | step 7 part 2, under the rows | mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it. | author |
 | T-CE-40 | locked step and disabled Continue | Finish <step> first. | author |
 | T-CE-41 | "Continue to Engrave" disabled | Mint the Refugium first. | author |
 | T-CE-42 | Build my own step 6, in place of Q-7 | Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail. | author |
@@ -529,7 +529,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_rail_locked_reason | C9-3 item 2 | step 7 locked with "Finish Engrave first." while any step 6 tick is unticked; opens when all are ticked |
 | c69_engrave_list | C9-4 | owner-heir example card: one group per kit in kit order, rows for every MR1 and MK1 tile, none for MS1; each tick's accessible name "<title>, Engraved"; T-CE-04 under the list |
 | c69_engrave_label_optional | C9-4 item 3 | Build my own with root 1's label plate added: its row is last in the Creator's group with T-CE-03; step 6 is done with it unticked |
-| c69_closing_checklist_rows | C9-5 item 3 | the rows equal mr's `  - ` lines after `closing checklist:` of the fixture Mint, prefix removed, in order; step 7 not done until each is ticked |
+| c69_closing_checklist_rows | C9-5 item 3 | the rows equal mr's `  - ` lines after `closing checklist:` of the fixture Mint, prefix removed, in order, less each signer-screen line, for which T-CE-52 shows; step 7 not done until each is ticked |
 | c69_spotcheck_match | C9-5 item 4 | a seeded range pick; typing the range's characters in upper case with spaces gives T-CE-11 |
 | c69_spotcheck_mismatch_twice | C9-5 item 4 | two wrong entries in one range: T-CE-12, then T-CE-13 and the whole-plate field |
 | c69_spotcheck_one_char | C9-5 item 4 | a whole plate with one character changed: T-CE-15; the plate's step 6 tick is cleared; steps 6 and 7 show "needs attention" |
@@ -557,7 +557,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_finish_runs_on_reopen | C9-8 item 2 | an item saved with step 9 done, reopened with the node Synced: the run starts with no press; a failed run does not start again by itself |
 | c69_finish_order | C9-8 item 1 | step 9 at Watching: the body, then T-CE-29 with T-CE-30, then the Watching block, then the bar, in screen order top to bottom |
 | c69_finish_runs_when_done | C9-8 item 2 | ticking T-CE-27 with the node Synced starts record_plates and Restore's Check (scripted Core sees the calls); no press needed |
-| c69_ready_only_at_watching | C9-8 items 3 and 4 | at a run failure (Try again shown) there is no ready note and T-EN-01 is disabled; at Watching both show and T-EN-01 is enabled |
+| c69_ready_only_at_watching | C9-8 items 3 and 4 | at a run failure (Try again shown) there is no ready note and T-EN-01 is disabled; at Watching both show and T-EN-01 is enabled; with the tick unticked T-EN-01 is disabled with "Finish First address first." |
 | c69_explainer_first_open | C9-9 item 2 | the first dashboard open of a set id shows the modal; `app-settings` gains its explained key; a second open shows no modal |
 | c69_explainer_header | C9-9 item 3 | the header button opens the modal over Route::Dashboard; Esc closes it with focus on the header button |
 | c69_explainer_line_always | C9-9 item 1 | B-14 shows in the modal with definitions On and with definitions Off |
