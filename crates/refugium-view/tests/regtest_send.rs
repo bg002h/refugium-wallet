@@ -466,7 +466,10 @@ fn regtest_send_change_stays_in_its_refuge() {
     assert!(digits(rate.0, true, 8), "{fee_line:?}");
     assert!(digits(rate.1, false, 3), "{fee_line:?}");
     let milli: u64 = rate.1.replace('.', "").parse().unwrap();
-    assert!(milli >= 2_000, "the paid rate is not below the typed one: {fee_line:?}");
+    assert!(
+        milli >= 2_000,
+        "the paid rate is not below the typed one: {fee_line:?}"
+    );
     let (vault0, everyday0) = (mr_addr(&s, 3, 0), mr_addr(&s, 1, 0));
     let marked: Vec<&str> = review
         .outputs

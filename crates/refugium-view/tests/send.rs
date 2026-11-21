@@ -1500,13 +1500,26 @@ const RATE_OR_D_PKH: &str = "wsh(or_d(pk(038f7b26a68bdc08f7f57f085c0eb715438b0b2
 
 /// A Build of member (0, 0) whose one output carries `desc` and whose `decodepsbt` carries
 /// `weight`; the Review's fee line.
-fn rate_fee_line(paths: &str, desc: Option<&str>, weight: Option<u64>, fee: &str, typed: &str) -> String {
+fn rate_fee_line(
+    paths: &str,
+    desc: Option<&str>,
+    weight: Option<u64>,
+    fee: &str,
+    typed: &str,
+) -> String {
     let parent = "wsh(pk(A00))#aaaaaaaa";
     let descs = vec![
         wd(&member(0, paths), parent, false),
         wd("", "wsh(pk(A00c))#aaaaaaab", true),
     ];
-    let outs = [send_support::out_desc(1, 0, "0.00200000", 1, &[parent], desc)];
+    let outs = [send_support::out_desc(
+        1,
+        0,
+        "0.00200000",
+        1,
+        &[parent],
+        desc,
+    )];
     let (mut s, b, m, mut node, sc) = watching_set(descs, &outs);
     assert!(s.choose_from(&b, &m, &node, 0));
     assert!(!s.edit_pay_to(PAY));
@@ -1526,10 +1539,22 @@ fn rate_fee_line(paths: &str, desc: Option<&str>, weight: Option<u64>, fee: &str
         fee,
         weight,
     );
-    build(&mut s, &b, &m, &mut node, &sc, &Constructed::address("tb1qchange0")).unwrap();
+    build(
+        &mut s,
+        &b,
+        &m,
+        &mut node,
+        &sc,
+        &Constructed::address("tb1qchange0"),
+    )
+    .unwrap();
     let v = view(&s, &b, &m, &node);
     let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
-    r.lines.iter().find(|l| l.starts_with("Fee: ")).cloned().unwrap()
+    r.lines
+        .iter()
+        .find(|l| l.starts_with("Fee: "))
+        .cloned()
+        .unwrap()
 }
 
 /// R1: Core sizes for the largest path; the any-time path signs smaller, so the paid rate is
@@ -1546,7 +1571,13 @@ fn review_fee_line_paid_rate_above_typed() {
 #[test]
 fn review_fee_line_rate_is_typed_when_any_time_is_largest() {
     assert_eq!(
-        rate_fee_line("@0 any time", Some(RATE_OR_I), Some(376), "0.00000237", "1.5"),
+        rate_fee_line(
+            "@0 any time",
+            Some(RATE_OR_I),
+            Some(376),
+            "0.00000237",
+            "1.5"
+        ),
         "Fee: 0.00000237 sBTC (1.500 sat/vB)"
     );
 }

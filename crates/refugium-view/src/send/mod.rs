@@ -20,9 +20,9 @@
 //! again shows them again.
 
 mod amounts;
-mod rate;
 pub(crate) mod build;
 pub mod fallback;
+mod rate;
 pub mod texts;
 
 use std::path::{Path, PathBuf};
