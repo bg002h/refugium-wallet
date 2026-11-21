@@ -151,6 +151,9 @@ impl Fx {
             .b
             .grid_read(&self.s.m, &self.s.node)
             .expect("a read with amounts");
+        let kept = self.s.m.kept(&self.s.node).unwrap();
+        assert_eq!(read.set_id, kept.set_id, "the grid read carries the Refugium's set id");
+        assert_eq!(read.set_id.len(), 16, "mr prints a set id as 16 hex digits");
         Grid::build(&read)
     }
 

@@ -1852,6 +1852,119 @@ fn grid_banner_arrived_coin() {
     assert!(m.body.contains("is not confirmed yet"), "T-GR-68: {}", m.body);
 }
 
+#[test]
+fn grid_banner_arrival_boundaries() {
+    // date cell (0, 0): epoch date H = TIP - 20,000: a coin confirmed AT H arrives, one block before does not.
+    let mut fx = Fx::new();
+    fx.coin(0, 0, 0, TIP - 20_000, 10_000);
+    assert!(banners(&fx.read, &[]).main.is_some(), "confirmed at H arrives");
+    let mut fx = Fx::new();
+    fx.coin(0, 0, 0, TIP - 20_001, 10_000);
+    assert_eq!(banners(&fx.read, &[]), Default::default(), "confirmed at H - 1 does not");
+    // floored wait (2, 0): the coin's own opening h + N <= tip: at the tip arrives, one past does not.
+    let floored = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+    let build = |tip: u64, at: u64| {
+        let mut fx = Fx::at(tip);
+        let k = fx.add_refuge("Floored", 1_260_000, 0, Kind::Date);
+        fx.trim(k, 0);
+        fx.paths(k, 0, 0, floored);
+        fx.set_o(k, Epoch(1)).set_d(k, Epoch(1));
+        fx.coin(k, 0, 0, at, 1_000);
+        banners(&fx.read, &[]).main.is_some()
+    };
+    assert!(build(1_332_560, 1_280_000), "h + N = tip: open now, arrives");
+    assert!(!build(1_332_559, 1_280_000), "h + N = tip + 1: not open yet");
+    assert!(build(1_340_000, 1_260_000), "confirmed at the floor arrives");
+    assert!(!build(1_340_000, 1_259_999), "confirmed one block before the floor does not");
+}
+
+#[test]
+fn grid_o_refused_no_open_claim() {
+    let mut fx = Fx::new();
+    fx.coin(0, 3, 0, TIP - 10, 50_000);
+    fx.unconfirmed(0, 4, 0, 7_000);
+    fx.set_o(0, Refused("mr: no".to_owned()));
+    let g = fx.grid();
+    assert_ne!(g.cell(0, 3).and_then(|c| c.tag), Some(Tag::OpenToHeir));
+    let hover = g.cell_text(0, 3, fx.dating()).unwrap().hover;
+    assert!(!hover.iter().any(|l| l == "Your heirs can spend these coins now."), "{hover:?}");
+    assert_eq!(banners(&fx.read, &[]).main, None);
+}
+
+#[test]
+fn grid_floored_wait_open_epoch_not_open_to_heir() {
+    for floor in ["ordered_floor", "calendar_floor"] {
+        let mut fx = Fx::at(1_300_000);
+        fx.paths(2, 0, 0, &paths_of(floor));
+        fx.set_o(2, Epoch(1)).set_d(2, Epoch(2));
+        fx.coin(2, 0, 0, 1_299_990, 50_000);
+        let g = fx.grid();
+        assert_ne!(g.cell(2, 0).and_then(|c| c.tag), Some(Tag::OpenToHeir), "{floor}");
+        let hover = g.cell_text(2, 0, fx.dating()).unwrap().hover;
+        assert!(
+            !hover.iter().any(|l| l == "Your heirs can spend these coins now."
+                || l == "Coins sent here later are open to your heirs at once."),
+            "{floor}: {hover:?}"
+        );
+    }
+}
+
+#[test]
+fn grp_tag_soon_boundary_and_two_heir_parts_and_oldest_coin() {
+    // 0 < L < S: L = S - 1 is soon, L = S and L = 1 + S are not; L = 1 is soon, L = 0 is due.
+    let s = lead_blocks();
+    let l = |l: i64| {
+        let mut fx = Fx::new();
+        fx.set_o(2, Epoch(0)).set_d(2, Epoch(1));
+        fx.paths(2, 0, 0, &paths_of("wait_plain"));
+        fx.coin(2, 0, 0, (TIP as i64 + l - 52_560) as u64, 10);
+        let g = fx.grid();
+        (tag(&g, 2, 0), g.cell(2, 0).map(|c| c.soon()))
+    };
+    assert_eq!(l(s - 1), (Some(Tag::RefreshSoon), Some(true)));
+    assert_eq!(l(s), (Some(Tag::Funded), Some(false)), "L = S is not soon");
+    assert_eq!(l(s + 1), (Some(Tag::Funded), Some(false)));
+    assert_eq!(l(1), (Some(Tag::RefreshSoon), Some(true)));
+    assert_eq!(l(0).0, Some(Tag::OpenToHeir));
+    // a coin opens at the earliest of its heir parts (GR-2): two wait parts of one wallet.
+    let mut fx = Fx::at(1_250_000);
+    fx.paths(
+        0,
+        0,
+        0,
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @2 each UTXO's confirmation + 26,280 blocks",
+    );
+    fx.coin(0, 0, 0, 1_200_000, 100);
+    assert_eq!(first_f(&fx.grid(), 0, 0), Some(1_226_280), "the shorter wait");
+    // a calendar floor: the card names the OLDEST coin's opening, not the newest's.
+    let mut fx = Fx::at(1_060_000);
+    fx.paths(2, 0, 0, &paths_of("calendar_floor"));
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.coin(2, 0, 0, 1_000_000, 50).coin(2, 0, 0, 1_050_000, 50);
+    let oldest = fx.grid().cell(2, 0).and_then(|c| c.oldest_open);
+    assert_eq!(oldest, Some(1_000_000 + 52_560), "oldest coin h + N");
+}
+
+#[test]
+fn grp_about_when_early_edge_far_height() {
+    let t = Tip {
+        height: 1_302_560,
+        time: 1_893_456_000,
+    };
+    let h = 1_302_560 + 1_052_800;
+    let (early, late) = mr_codec::tip::height_band(h, t);
+    assert_ne!(
+        format::about_date(&early),
+        format::about_date(&late),
+        "the band spans months, so the edges differ"
+    );
+    assert_eq!(
+        format::about_when(h, Dating::Live(t)),
+        Some(format::about_date(&early)),
+        "the early edge"
+    );
+}
+
 /// GR-12.3: Dismiss hides it; the same coins at the next read: hidden; one more arrived coin: shown again.
 #[test]
 fn grid_banner_dismiss_until_new_coin() {
