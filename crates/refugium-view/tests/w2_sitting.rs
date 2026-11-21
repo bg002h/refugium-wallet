@@ -4039,3 +4039,34 @@ fn w2_finish_node_line_before_exchange() {
         refugium_view::restore::check_waits(idle.state().name())
     );
 }
+
+/// Export again after a Mint that sent `hot_*` fields drops the hand-back the exchange reads
+/// (§W2-9), so it clears the card as a change at steps 1 to 4 does (architect rw161 I-1); a
+/// card minted with no phone wallet stays (scp_create_finish_bmo_keys_survive_export).
+#[test]
+fn w2_export_again_clears_phone_wallet_card() {
+    let (mut ex, _dir) = hot_example();
+    let node = synced_node();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.finish_gate(&node).enabled);
+    let (_other, _bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(
+        ex.m.minted().is_none(),
+        "Export again clears the phone-wallet card"
+    );
+    let g = ex.m.finish_gate(&node);
+    assert_eq!((g.enabled, g.reason), (false, None));
+    // Declined: the Mint sent no `hot_*` fields; the card and its finish stay.
+    let mut ex = example_at(EXPORT_T);
+    assert!(ex.m.set_phone_wallet(true));
+    let (_dir2, _bytes) = hot_read(&mut ex, &[], None);
+    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(ex.m.decline_phone_wallet());
+    let (_other2, _bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    assert!(ex.m.minted().is_some(), "a card with no phone wallet stays");
+    assert!(ex.m.finish_gate(&node).enabled);
+}

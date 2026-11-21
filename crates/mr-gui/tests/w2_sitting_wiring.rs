@@ -2161,3 +2161,82 @@ fn h4_export_answer_after_leaving_step_does_nothing() {
         plan_files(&d.0)
     );
 }
+
+/// SP-4 item 3 (architect rw161 I-2): taking the phone-wallet answer back ("None of these")
+/// after "Open your Refugium" releases what the finish gave Restore, as a new Mint does: the
+/// step 6 items under the button go and its Check or run goes on to nothing.
+#[test]
+fn w2_finish_released_when_exchange_taken_back() {
+    use mr_gui::ui::RestoreBridge;
+    let (r, d, _p) = phone_exported(true);
+    let spy = Arc::new(Spy::default());
+    r.create.set_api(spy.clone());
+    read_it(&r);
+    real_mint(&r, &spy);
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(5));
+    write_i9(&r, true);
+    press(&r, "Read the closing result");
+    press(&r, "Watch only; my phone spends");
+    b.invoke_choose_account(1);
+    settle(&r.app);
+    assert!(
+        r.create.with_model(&r.app, |m| m.exchange_complete()),
+        "BIP 84 kept"
+    );
+    assert!(b.invoke_open_step(6));
+    press(&r, "Open your Refugium");
+    let rb = r.app.global::<RestoreBridge>();
+    assert!(rb.get_finish_shown(), "the finish gave Restore its inputs");
+    assert_eq!(
+        rb.get_finish_note().as_str(),
+        "",
+        "no refusal: Restore holds the inputs"
+    );
+    assert!(b.invoke_open_step(5));
+    press(&r, "None of these");
+    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
+    assert!(
+        !rb.get_finish_shown(),
+        "taking the answer back releases them"
+    );
+    assert_ne!(r.app.global::<ShellBridge>().get_route(), Route::Dashboard);
+    drop(d);
+}
+
+/// Mint through the model with the real api (spied); a node a Connect gave Synced.
+fn real_mint(r: &Rig, spy: &Arc<Spy>) {
+    use refugium_node::core::Method;
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(1_790_986_000, Method::GetBlockchainInfo, info.clone());
+    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
+    let mut node = refugium_node::node::Node::new(refugium_node::node::Network::signet(), cookie());
+    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    r.create.with_model(&r.app, |m| {
+        m.set_sibling_tick(true);
+        for c in m.first_word_checks() {
+            m.set_first_word_tick(c.letter, true);
+        }
+        let mut core = sc.clone();
+        let out = big(|| {
+            m.mint(
+                &mut node,
+                &mut core,
+                &FixedClock(1_790_986_000),
+                spy.as_ref(),
+            )
+        });
+        assert!(
+            m.minted().is_some(),
+            "a card: {out:?} {:?}",
+            m.mint_shown().map(|s| s.panel().copy_all())
+        );
+    });
+}

@@ -21,8 +21,21 @@ fn nth<T: Copy>(list: &[Pick<T>], i: i32) -> Option<T> {
 /// Run `f` on the model whatever the inputs' state (the closing check and spend or watch come
 /// after Mint, when the inputs are no longer editable), then redraw.
 fn after_mint(w: &slint::Weak<AppWindow>, c: &Shared, f: impl FnOnce(&mut CreateModel)) {
+    let was = c.borrow().model.exchange_complete();
     f(&mut c.borrow_mut().model);
+    let (now, restore) = {
+        let ctl = c.borrow();
+        (ctl.model.exchange_complete(), ctl.save.restore_handle())
+    };
     redraw(w, c);
+    // Taking the exchange back releases what Create's finish gave Restore, as a new Mint does
+    // (SP-4 item 3); a run of the finish waiting at item 3's screen is given back first.
+    if let (true, false, Some(r), Some(app)) = (was, now, restore, w.upgrade()) {
+        if r.with_model(refugium_view::restore::RestoreModel::held) {
+            r.back_at_wallet_file();
+        }
+        r.release_finish(&app);
+    }
 }
 
 /// Register the controls' callbacks.

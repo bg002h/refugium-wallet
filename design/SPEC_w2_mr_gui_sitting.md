@@ -361,7 +361,8 @@ letter, including one a brought seed's answer moves (§W2-2 item 4), phase B's c
 shows in "The sitting" and in the cleared-keys notice's place (S4-7 "Inherited texts"), and
 Mint waits for a new export and hand-back. A change that keeps the plan's bytes (a name, a
 lock value, an heir card mode) keeps the hand-back. A minted card is cleared by any change at
-steps 1 to 4, as today.
+steps 1 to 4, as today. An export that writes a new plan file also clears a card whose Mint sent `hot_*` fields (§W2-12),
+because its exchange reads the hand-back that export makes obsolete; a card with no phone wallet stays.
 
 **Current while no path result exists** (plan STOP-P6, Brian 2026-11-18). "Current" reads the seat
 paths from step 3's result for steps 1 and 2 as they are or, when there is none, from the anchor
