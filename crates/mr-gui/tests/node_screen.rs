@@ -585,7 +585,7 @@ fn node_states_6_7_9_reach_other_screens() {
         let a = slint::Model::row_data(&c.get_rows(), 0).unwrap().id;
         c.invoke_tick_row_role(a, common::role_index("creator"), true);
         c.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-        let h = c.invoke_add_participant();
+        let h = slint::Model::row_data(&c.get_rows(), 1).unwrap().id;
         c.invoke_tick_row_role(h, common::role_index("heir"), true);
         c.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
         c.invoke_choose_seed(0, "B".into());
@@ -608,6 +608,8 @@ fn node_states_6_7_9_reach_other_screens() {
         // Restore: it opens at step 1 (the node is not Synced); steps 1 to 5
         // open; Check waits.
         by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+        // FIX file workflow D4: Create's work is held, so the New question asks first.
+        by_label(&app, "Close without saving").invoke_accessible_default_action();
         assert_eq!(route(&app), Route::Restore, "{name}");
         let r = app.global::<RestoreBridge>();
         assert_eq!(r.get_step(), 1, "{name}");

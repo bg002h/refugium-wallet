@@ -590,25 +590,34 @@ impl OpenFile {
         kind: Option<u8>,
         records: &[Record],
     ) -> Result<(), SaveError> {
-        self.commit(|body, svc| {
-            let target = body.items.iter_mut().find(|i| i.id == item)?;
-            target.saved_at = svc.clock.now_secs();
-            if let Some(kind) = kind {
-                target.kind = kind;
-            }
-            let mut fresh = records.iter();
-            let mut merged: Vec<Record> = Vec::new();
-            for old in &target.records {
-                if KNOWN_KINDS.contains(&old.kind) {
-                    merged.extend(fresh.next().cloned());
-                } else {
-                    merged.push(old.clone());
-                }
-            }
-            merged.extend(fresh.cloned());
-            target.records = merged;
-            Some(())
-        })
+        self.commit(|body, svc| edit_rewrite(body, svc, item, kind, records))
+    }
+
+    /// Replace `item`'s Restore plates and seat checks (kinds 0x0006 and 0x0007) by `records`,
+    /// appended after the item's other records; every other record stays byte for byte and
+    /// the kind is kept (FIX file workflow D7). With `save`'s checks and write.
+    pub fn set_inputs(&mut self, item: [u8; 16], records: &[Record]) -> Result<(), SaveError> {
+        self.commit(|body, svc| edit_inputs(body, svc, item, records))
+    }
+
+    /// The item `save` (or, with `kind`, `convert`) would leave, computed on a copy of the body
+    /// and never written; `None` when `item` is not in the body.
+    pub fn preview_save(
+        &self,
+        item: [u8; 16],
+        kind: Option<u8>,
+        records: &[Record],
+    ) -> Option<Item> {
+        let mut body = self.body.clone();
+        edit_rewrite(&mut body, &self.svc, item, kind, records)?;
+        body.items.into_iter().find(|i| i.id == item)
+    }
+
+    /// The item `set_inputs` would leave, computed on a copy of the body and never written.
+    pub fn preview_inputs(&self, item: [u8; 16], records: &[Record]) -> Option<Item> {
+        let mut body = self.body.clone();
+        edit_inputs(&mut body, &self.svc, item, records)?;
+        body.items.into_iter().find(|i| i.id == item)
     }
 
     /// Append a new item of `kind` holding `records` (its id from the
@@ -703,6 +712,49 @@ impl OpenFile {
     pub fn k1_is_held(&self) -> bool {
         self.k1.is_some()
     }
+}
+
+/// The body change `save` and `convert` make, shared with their previews.
+fn edit_rewrite(
+    body: &mut Body,
+    svc: &SaveServices,
+    item: [u8; 16],
+    kind: Option<u8>,
+    records: &[Record],
+) -> Option<()> {
+    let target = body.items.iter_mut().find(|i| i.id == item)?;
+    target.saved_at = svc.clock.now_secs();
+    if let Some(kind) = kind {
+        target.kind = kind;
+    }
+    let mut fresh = records.iter();
+    let mut merged: Vec<Record> = Vec::new();
+    for old in &target.records {
+        if KNOWN_KINDS.contains(&old.kind) {
+            merged.extend(fresh.next().cloned());
+        } else {
+            merged.push(old.clone());
+        }
+    }
+    merged.extend(fresh.cloned());
+    target.records = merged;
+    Some(())
+}
+
+/// The body change `set_inputs` makes, shared with its preview.
+fn edit_inputs(
+    body: &mut Body,
+    svc: &SaveServices,
+    item: [u8; 16],
+    records: &[Record],
+) -> Option<()> {
+    let target = body.items.iter_mut().find(|i| i.id == item)?;
+    target.saved_at = svc.clock.now_secs();
+    target.records.retain(|r| {
+        r.kind != super::format::KIND_PLATE && r.kind != super::format::KIND_SEAT_CHECK
+    });
+    target.records.extend(records.iter().cloned());
+    Some(())
 }
 
 /// The record kinds this build owns (the Create draft, the name, Restore's
