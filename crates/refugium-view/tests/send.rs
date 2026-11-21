@@ -1492,6 +1492,80 @@ fn send_review() {
     assert_eq!(r.not_signed, not_signed("@0 any time or @1 any time"));
 }
 
+// ---- send-actual-fee-rate (architect-send-actual-fee-rate, Brian 2026-11-20) -----------
+
+const RATE_OR_D: &str = "wsh(or_d(pk([9a6a2580/270028h/1h/0h/1/0]033919738faf405d3dd9906ede0a0b13942aa5e6ba1ce9906a5dd4b4cc08b24d98),and_v(v:pkh([5d388376/270028h/1h/1h/1/0]037aaef61941a909ec503895dcfd334918ae62138361f3224d328348c0bc06de18),after(1260000))))#shklljz2";
+const RATE_OR_I: &str = "wsh(or_i(multi(2,038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a,03700c4c1d8eb7bb4d654787155e15ecd3cc248c35bb0fa350fb41877047803185),and_v(v:pkh(0372dd611f40b3e4b7686e155d7010011dc8faba51a0898e841a6bc237664d54c3),older(26280))))#565tstrk";
+const RATE_OR_D_PKH: &str = "wsh(or_d(pk(038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a),pkh(03700c4c1d8eb7bb4d654787155e15ecd3cc248c35bb0fa350fb41877047803185)))";
+
+/// A Build of member (0, 0) whose one output carries `desc` and whose `decodepsbt` carries
+/// `weight`; the Review's fee line.
+fn rate_fee_line(paths: &str, desc: Option<&str>, weight: Option<u64>, fee: &str, typed: &str) -> String {
+    let parent = "wsh(pk(A00))#aaaaaaaa";
+    let descs = vec![
+        wd(&member(0, paths), parent, false),
+        wd("", "wsh(pk(A00c))#aaaaaaab", true),
+    ];
+    let outs = [send_support::out_desc(1, 0, "0.00200000", 1, &[parent], desc)];
+    let (mut s, b, m, mut node, sc) = watching_set(descs, &outs);
+    assert!(s.choose_from(&b, &m, &node, 0));
+    assert!(!s.edit_pay_to(PAY));
+    assert!(!s.edit_amount("0.0015"));
+    assert!(!s.edit_fee(typed));
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    sc.reply(Method::DeriveAddresses, json!(["tb1qchange0"]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    script_unspent(&sc, &outs);
+    script_funded(&sc, fee, 1);
+    script_decode_weight(
+        &sc,
+        &[(PAY, "0.00150000"), ("tb1qchange0", "0.00049000")],
+        &["0.00200000"],
+        fee,
+        weight,
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &Constructed::address("tb1qchange0")).unwrap();
+    let v = view(&s, &b, &m, &node);
+    let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
+    r.lines.iter().find(|l| l.starts_with("Fee: ")).cloned().unwrap()
+}
+
+/// R1: Core sizes for the largest path; the any-time path signs smaller, so the paid rate is
+/// above the typed one and Review says so.
+#[test]
+fn review_fee_line_paid_rate_above_typed() {
+    assert_eq!(
+        rate_fee_line("@0 any time", Some(RATE_OR_D), Some(548), "0.00000364", "2"),
+        "Fee: 0.00000364 sBTC (2.091 sat/vB)"
+    );
+}
+
+/// R2: the any-time path is the largest, so the typed rate is the paid rate.
+#[test]
+fn review_fee_line_rate_is_typed_when_any_time_is_largest() {
+    assert_eq!(
+        rate_fee_line("@0 any time", Some(RATE_OR_I), Some(376), "0.00000237", "1.5"),
+        "Fee: 0.00000237 sBTC (1.500 sat/vB)"
+    );
+}
+
+/// R3: two any-time parts and a rate above the typed one: the range form.
+#[test]
+fn review_fee_line_range_two_any_time_parts() {
+    assert_eq!(
+        rate_fee_line(
+            "@0 any time; @1 any time",
+            Some(RATE_OR_D_PKH),
+            Some(376),
+            "0.00000276",
+            "2"
+        ),
+        "Fee: 0.00000276 sBTC (2.000 to 2.139 sat/vB, by the path that signs)"
+    );
+}
+
 #[test]
 fn send_review_fee_warning() {
     let review = |fee: &str| {

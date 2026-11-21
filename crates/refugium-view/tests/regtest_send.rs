@@ -444,6 +444,29 @@ fn regtest_send_change_stays_in_its_refuge() {
     let review = v
         .review
         .unwrap_or_else(|| panic!("{:?} {:?}", v.result, v.shown));
+    // send-actual-fee-rate R5: real Core replies give the rate form (not the silent "No rate"
+    // fallback), at or above the typed 2 sat/vB.
+    let fee_line = review
+        .lines
+        .iter()
+        .find(|l| l.starts_with("Fee: "))
+        .unwrap_or_else(|| panic!("{:?}", review.lines));
+    let rate = fee_line
+        .strip_suffix(" sat/vB)")
+        .and_then(|l| l.split_once(" sBTC ("))
+        .map(|(amount, rate)| (amount.strip_prefix("Fee: ").unwrap_or(""), rate))
+        .unwrap_or_else(|| panic!("no rate in {fee_line:?}"));
+    let digits = |t: &str, int: bool, dec: usize| {
+        t.split_once('.').is_some_and(|(i, d)| {
+            (!int || (i.len() == 1 && i.bytes().all(|c| c.is_ascii_digit())))
+                && d.len() == dec
+                && d.bytes().all(|c| c.is_ascii_digit())
+        })
+    };
+    assert!(digits(rate.0, true, 8), "{fee_line:?}");
+    assert!(digits(rate.1, false, 3), "{fee_line:?}");
+    let milli: u64 = rate.1.replace('.', "").parse().unwrap();
+    assert!(milli >= 2_000, "the paid rate is not below the typed one: {fee_line:?}");
     let (vault0, everyday0) = (mr_addr(&s, 3, 0), mr_addr(&s, 1, 0));
     let marked: Vec<&str> = review
         .outputs
