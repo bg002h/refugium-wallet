@@ -4300,3 +4300,84 @@ fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
         s.rows
     );
 }
+
+// ---- wallet visuals: total, deposit lanes, Activity, who-can-spend (boards D3, D4) -------
+
+/// D3 "This wallet": the wallet's own coins, confirmed and unconfirmed, with the unit.
+#[test]
+fn wv_total_is_the_wallets_coins() {
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(20_000_000, 10), (15_000_000, 5), (1_000, 0)])
+        .screen();
+    assert_eq!(s.total, sbtc(35_001_000));
+}
+
+/// D3 "Each deposit's wait": one lane per coin, the oldest first and marked, the bar from its
+/// arrival to its opening on an axis a year of blocks wide either side of today (0.5).
+#[test]
+fn wv_lanes_one_per_coin_oldest_first() {
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(15_000_000, 5), (20_000_000, 10), (1_000, 0)])
+        .screen();
+    assert_eq!(s.lanes.len(), 3);
+    assert_eq!(s.lanes[0].amount, sbtc(20_000_000));
+    assert!(s.lanes[0].oldest && !s.lanes[1].oldest && !s.lanes[2].oldest);
+    assert_eq!(s.lanes[2].amount, sbtc(1_000), "unconfirmed last");
+    assert!(s.lanes[0].bar && s.lanes[1].bar && !s.lanes[2].bar);
+    assert!(s.lanes[0].x0 < 0.5 && s.lanes[0].x0 > 0.49, "{}", s.lanes[0].x0);
+    assert!(s.lanes[0].x1 > 0.99 && s.lanes[0].x1 <= 1.0, "{}", s.lanes[0].x1);
+    assert!(s.lanes[0].x0 < s.lanes[1].x0, "older arrived earlier");
+    assert_eq!(
+        s.lanes[0].note,
+        s.rows[1],
+        "a lane's note is the coin's own row text"
+    );
+}
+
+/// A date wallet draws no deposit lanes.
+#[test]
+fn wv_date_wallet_has_no_lanes() {
+    let s = Wal::new(DATE_H).coins(&[(5_000_000, 3)]).screen();
+    assert!(s.lanes.is_empty());
+}
+
+/// D3/D4 Activity: newest first; WHEN, WHAT (block), AMOUNT and OPENS.
+#[test]
+fn wv_activity_rows_with_opens() {
+    let w = Wal::new(WAIT_ONLY);
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(20_000_000, 10), (15_000_000, 5), (1_000, 0)])
+        .screen();
+    assert_eq!(s.activity.len(), 3);
+    assert_eq!(s.activity[0].amount, sbtc(1_000), "unconfirmed first");
+    assert_eq!(s.activity[0].block, "");
+    assert_eq!(s.activity[0].opens, "");
+    assert_eq!(s.activity[1].amount, sbtc(15_000_000));
+    assert_eq!(s.activity[1].block, "block 999,996");
+    assert_eq!(s.activity[1].opens, w.when(999_996 + 52_560));
+    assert_eq!(s.activity[2].block, "block 999,991");
+    assert!(s.activity[2].when.starts_with("estimated between"), "{}", s.activity[2].when);
+}
+
+/// D4 Activity on a date wallet: Opens is the epoch date, or "open" when the epoch is open.
+#[test]
+fn wv_activity_opens_on_a_date_wallet() {
+    let w = Wal::new(DATE_H);
+    let s = Wal::new(DATE_H).coins(&[(5_000_000, 3)]).screen();
+    assert_eq!(s.activity[0].opens, w.when(1_260_000));
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .coins(&[(5_000_000, 3)])
+        .screen();
+    assert_eq!(s.activity[0].opens, "open");
+}
+
+/// D4 "Who can spend, and from when": the plain line's pairs, on a date wallet only.
+#[test]
+fn wv_who_can_spend_table() {
+    let s = Wal::new(DATE_H).screen();
+    assert_eq!(s.who.len(), 2, "{:?}", s.who);
+    assert_eq!(s.who[0].1, "any time");
+    assert!(Wal::new(WAIT_ONLY).screen().who.is_empty());
+}
