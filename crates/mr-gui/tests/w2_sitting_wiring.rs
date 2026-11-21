@@ -1626,3 +1626,80 @@ impl Picker for HeldPicker {
         self.open(reply);
     }
 }
+fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // The route and the step, as a holder opens them.
+    if common::has_label(&r.app, "Return to your work") {
+        common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    }
+    assert!(
+        r.app.global::<CreateBridge>().invoke_open_step(4),
+        "step 4 opens"
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    r.create
+        .set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
+    let ticks = Arc::new(AtomicUsize::new(0));
+    let at_release = Arc::new(AtomicUsize::new(usize::MAX));
+    {
+        let (ticks, at_release) = (ticks.clone(), at_release.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            at_release.store(ticks.load(Ordering::SeqCst), Ordering::SeqCst);
+            let _ = tx.send(answer);
+        });
+    }
+    let enabled = Rc::new(RefCell::new(None));
+    let weak = r.app.as_weak();
+    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let started = Instant::now();
+    let timer = Timer::default();
+    timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        let Some(app) = weak.upgrade() else { return };
+        let n = t2.fetch_add(1, Ordering::SeqCst);
+        let b = app.global::<CreateBridge>();
+        let press = |b: &CreateBridge| match button {
+            "folder" => b.invoke_choose_sitting_folder(),
+            "export" => b.invoke_export_plan(),
+            _ => b.invoke_read_handback_other(),
+        };
+        if n == 0 {
+            press(&b);
+        } else if n == 1 {
+            let _ = b.invoke_open_step(1);
+        } else if n == 3 {
+            let label = match button {
+                "folder" => "Choose the sitting folder…",
+                "export" => "Export the plan and start the sitting",
+                _ => "Read a hand-back from another file…",
+            };
+            let _ = (label, &en2);
+            press(&b);
+        }
+        if started.elapsed() > Duration::from_millis(1200) {
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    timer.stop();
+    settle(&r.app);
+    let seen = *enabled.borrow();
+    Held {
+        ticks_at_release: at_release.load(Ordering::SeqCst),
+        enabled_while_open: seen,
+        calls: calls.load(Ordering::SeqCst),
+    }
+}
+
+#[test]
+fn h4_export_answer_after_leaving_step_does_nothing() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    let _ = run_held_leaving(&r, "export", Some(d.0.clone()));
+    assert!(
+        plan_files(&d.0).is_empty(),
+        "an export ran after its screen was left: {:?}",
+        plan_files(&d.0)
+    );
+}

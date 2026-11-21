@@ -3545,3 +3545,63 @@ fn h2_open_shows_working_pulse() {
     assert_eq!(route(&app), Route::CreateSetup);
     assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Open");
 }
+
+/// A chooser that stays open until the test answers it.
+#[derive(Default)]
+struct HoldPicker {
+    reply: std::cell::RefCell<Option<mr_gui::picker::PickReply>>,
+}
+
+impl mr_gui::picker::Picker for HoldPicker {
+    fn pick_folder(&self, _start: Option<&Path>, reply: mr_gui::picker::PickReply) {
+        *self.reply.borrow_mut() = Some(reply);
+    }
+    fn pick_file(&self, reply: mr_gui::picker::PickReply) {
+        *self.reply.borrow_mut() = Some(reply);
+    }
+}
+
+/// H-4 (rw#160 review I2): a chooser opened on Create's screen, then Open saved work
+/// replaces the session; the chooser's old answer changes nothing.
+#[test]
+fn h4_chooser_answer_after_open_saved_work_does_nothing() {
+    let dir = root("h4_replaced");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let sc = script();
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_services(services(&dir, &knobs, true));
+    let held = Rc::new(HoldPicker::default());
+    installed.create.set_picker(held.clone());
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    // The chooser opens on Create's screen, and the holder leaves for the start screen.
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    app.global::<CreateBridge>().invoke_choose_sitting_folder();
+    let reply = held.reply.borrow_mut().take().expect("the chooser opened");
+    app.global::<ShellBridge>().invoke_navigate(Route::Start);
+    settle(&app);
+    // Open saved work replaces the session.
+    open_saved_work(&app, &path);
+    handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    // The old answer arrives.
+    reply(Some(dir.clone()));
+    settle(&app);
+    let chosen = installed
+        .create
+        .with_model(&app, |m| m.sitting_folder().map(Path::to_path_buf));
+    assert_eq!(chosen, None, "an answer acted on the replaced session");
+    std::mem::forget(installed);
+}
