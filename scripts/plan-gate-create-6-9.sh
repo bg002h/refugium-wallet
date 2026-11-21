@@ -4,12 +4,14 @@
 #
 # usage: scripts/plan-gate-create-6-9.sh PLAN                 static checks, no build; exit 0 = every check passed
 #        scripts/plan-gate-create-6-9.sh --existing PLAN      static, then `cargo nextest list` for the filters of
-#                                                             tests that exist today (run once to a file)
+#                                                             tests that exist today (run once to a file; a helper marked "helper, not a test" is skipped)
 #        scripts/plan-gate-create-6-9.sh --built PHASE PLAN   static, then the errata lines up to PHASE, the fact report
 #                                                             (from C) and the FILTER counts of PHASE in nextest list
 #        scripts/plan-gate-create-6-9.sh --self-test PLAN     plants one fault per check; each must fail
-# env:   SPEC (default design/SPEC_create_6_9.md), COV (default design/plan-create-6-9-coverage.tsv),
-#        RW_RUN (words that run cargo; default empty = the cargo on PATH; put $HOME/.cargo/bin first), OUT (output dir)
+# env (required, so this script names no docs file: ci/code-docs-check.sh): SPEC (the spec path), COV (the coverage
+#        TSV path), both relative to the repository root; FACTS (the phase C fact report path, built mode only).
+#        Optional: RW_RUN (words that run cargo; default empty = the cargo on PATH; put $HOME/.cargo/bin first),
+#        OUT (output dir for nextest list files)
 #
 # Static checks:
 #  1. every coverage quote occurs, whitespace-normalised, in the spec; every coverage tag is a spec TRACE row, a plan
@@ -32,8 +34,9 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/.." && pwd)
 export ROOT=$root
-export SPEC=${SPEC:-design/SPEC_create_6_9.md}
-export COV=${COV:-design/plan-create-6-9-coverage.tsv}
+export SPEC=${SPEC:?SPEC is the spec path}
+export COV=${COV:?COV is the coverage TSV path}
+export FACTS=${FACTS:-}
 
 check() {  # plan spec cov
 python3 -I - "$1" "$2" "$3" <<'PY'
@@ -311,8 +314,8 @@ if [[ $mode == existing ]]; then
     res=$(python3 -I - "$plan" <<'PY' | list_counts
 import re, sys
 for ln in open(sys.argv[1], encoding="utf-8"):
-    m = re.match(r"\| ([A-E]) \| crates/([^/]+)/tests/(\S+)\.rs \| (\w+) \|", ln)
-    if m:
+    m = re.match(r"\| ([A-E]) \| crates/([^/]+)/tests/(\S+)\.rs \| (\w+) \| (.*) \|$", ln)
+    if m and "helper, not a test" not in m.group(5):
         print(m.group(2), m.group(3), m.group(4))
 PY
     ) || true
@@ -321,17 +324,17 @@ PY
 fi
 
 if [[ $mode == built ]]; then
-    python3 -I - "$plan" "$phase" "$ROOT" <<'PY' || rc=1
+    python3 -I - "$plan" "$phase" "$ROOT" "$FACTS" <<'PY' || rc=1
 import os, re, sys
-plan, phase, root = open(sys.argv[1], encoding="utf-8").read(), sys.argv[2], sys.argv[3]
+plan, phase, root, facts = open(sys.argv[1], encoding="utf-8").read(), sys.argv[2], sys.argv[3], sys.argv[4]
 bad = 0
 for m in re.finditer(r"^ERRATA ([A-E]) (\S+) (.+)$", plan, re.M):
     if m.group(1) <= phase:
         p = os.path.join(root, m.group(2))
         if not os.path.isfile(p) or m.group(3) not in open(p, encoding="utf-8").read():
             print(f"MISS errata {m.group(1)}: {m.group(3)!r} not in {m.group(2)}"); bad += 1
-if phase >= "C" and not os.path.isfile(os.path.join(root, "design/c69-registration-form-facts.md")):
-    print("MISS C0: design/c69-registration-form-facts.md is absent"); bad += 1
+if phase >= "C" and (not facts or not os.path.isfile(os.path.join(root, facts))):
+    print("MISS C0: the fact report (FACTS) is absent"); bad += 1
 sys.exit(1 if bad else 0)
 PY
     res=$(python3 -I - "$plan" "$phase" <<'PY' | list_counts

@@ -174,7 +174,7 @@ FILTER C mr-gui create_6_9_behaviour 3 c69_register_file c69_register_file_no_no
 C0 (before any file is written, C9-20 item 3): the build fact-checks the BIP 388 JSON form, the multipath key form and the
 name rule against Coldcard Edge at 825ab7d (`shared/wallet.py`, `shared/descriptor.py`) and mr-codec's
 `render::bip388_policy`, and writes the facts to `design/c69-registration-form-facts.md`. The plan gate (built mode, phase
-C) fails if that file is absent.
+C) fails if that file (the gate's FACTS) is absent.
 
 ### Phase D rows
 
@@ -268,28 +268,28 @@ their own commit. The gate checks that each named test exists (`fn <name>`).
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scp_unbuilt_target_page | C9-16 row 14 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_finding_your_way_page | C9-16 row 15 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_dashboard_header_buttons | C9-16 row 16 |
-| E | crates/mr-gui/tests/grid_behaviour.rs | dashboard_at | C9-16 row 17 |
+| E | crates/mr-gui/tests/grid_behaviour.rs | dashboard_at | C9-16 row 17; helper, not a test |
 | E | crates/mr-gui/tests/balance_behaviour.rs | receive_copy_clipboard_rule | C9-16 row 18 |
-| E | crates/mr-gui/tests/send_behaviour.rs | to_balance | C9-16 row 19 |
+| E | crates/mr-gui/tests/send_behaviour.rs | to_balance | C9-16 row 19; helper, not a test |
 | E | crates/mr-gui/tests/send_behaviour.rs | send_screen_builds_and_saves | C9-16 row 19 |
 | E | crates/mr-gui/tests/send_behaviour.rs | send_replace_writes_only_the_file_asked | C9-16 row 19 |
-| E | crates/mr-gui/tests/monkey.rs | prepare | C9-16 row 20 |
-| E | crates/mr-gui/tests/round_screens.rs | balance | C9-16 row 21 |
+| E | crates/mr-gui/tests/monkey.rs | prepare | C9-16 row 20; helper, not a test |
+| E | crates/mr-gui/tests/round_screens.rs | balance | C9-16 row 21; helper, not a test |
 | E | crates/mr-gui/tests/round_screens.rs | round_entry_points | C9-16 row 21 |
 | E | crates/mr-gui/tests/round_screens.rs | round_no_call_on_mock_time | C9-16 row 21 |
 | E | crates/mr-gui/tests/restore_behaviour.rs | rescan_ruling_offer_on_step6 | C9-16 row 22 |
 | E | crates/mr-gui/tests/restore_behaviour.rs | restore_every_step_last_control_reachable | C9-16 row 22 |
 | E | crates/mr-gui/tests/restore_behaviour.rs | restore_rail_six_steps | C9-16 row 22 |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | dashboard_two | C9-16 row 23 |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | dashboard_with | C9-16 row 23 |
-| E | crates/mr-gui/tests/screens_plan_behaviour.rs | wait_wallet_at | C9-16 row 23 |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | dashboard_two | C9-16 row 23; helper, not a test |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | dashboard_with | C9-16 row 23; helper, not a test |
+| E | crates/mr-gui/tests/screens_plan_behaviour.rs | wait_wallet_at | C9-16 row 23; helper, not a test |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_dashboard_header | C9-16 row 23 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_recheck_dims_and_disabled | C9-16 row 23 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_walk_refresh | C9-16 row 23 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scp_step6_opens_dashboard | C9-16 row 23 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_open_saved_work_lands_on_dashboard | C9-16 row 23 |
 | E | crates/mr-gui/tests/screens_plan_behaviour.rs | scpp_walk_start_to_finish | C9-16 row 23 |
-| E | crates/mr-gui/tests/w2_receive_warns_screen.rs | to_receive | C9-16 row 24 |
+| E | crates/mr-gui/tests/w2_receive_warns_screen.rs | to_receive | C9-16 row 24; helper, not a test |
 | D | crates/mr-gui/tests/w2_receive_warns_screen.rs | w2_receive_warns_on_screen | C9-16 row 25 |
 
 **Added by this plan's grep (not in C9-16, phase E):** every mr-gui test that reaches the dashboard through a helper
@@ -366,11 +366,11 @@ OWED c69-build-r3-i3-typed-tip-refusal C
 
 ## Gates
 
-- The plan gate: `scripts/plan-gate-create-6-9.sh design/PLAN_create_6_9.md` (static, no build: coverage quotes occur in the spec,
+- The plan gate: `SPEC=design/SPEC_create_6_9.md COV=design/plan-create-6-9-coverage.tsv scripts/plan-gate-create-6-9.sh design/PLAN_create_6_9.md` (`FACTS` names the C0 report in built mode; static, no build: coverage quotes occur in the spec,
   every spec TRACE row has a plan row once, every row name used exists, every named existing test exists as `fn <name>`, every
   FILTER count equals its names and its rows' phase and where, the mutant vectors, no code fence, the owed lines).
   `--existing` lists each existing test filter with `cargo nextest list --locked` and compares counts (run once to a file).
-  `--built PHASE` also checks the errata lines, and from C that `design/c69-registration-form-facts.md` exists, and from the
+  `--built PHASE` also checks the errata lines, and from C that the file named by FACTS (`design/c69-registration-form-facts.md`) exists, and from the
   phase on that every `FILTER` of that phase matches its printed count in `cargo nextest list` (new rows then exist).
   `--self-test` plants one fault per check and shows each caught.
 - The spec gate: `scripts/spec-gate-create-6-9.sh design/SPEC_create_6_9.md` stays green after each RED commit appends legs.
