@@ -22,6 +22,7 @@
 #  6. STOP-1 … STOP-n are defined once (### in C9-18) without a gap, every one named is defined, every defined one
 #     is named outside C9-18;
 #  7. every test C9-16 names exists as `fn <name>(` or `fn <name><` in its file at ae4f190;
+#  9. every STOP section of C9-18 holds a paragraph starting `**Ruled: `;
 #  8. no fenced code block; no C9-12 text holds a hedge word (may, maybe, might, could).
 #
 # Does NOT check: that a text reads well or is the right decision; that a STOP's options are complete; that a TRACE
@@ -177,6 +178,11 @@ for n in sdef:
     if not re.search(rf"\bSTOP-{n}\b", souts):
         fails.append(f"6 STOP-{n} not named outside C9-18")
 
+# 9. every STOP section ends in a ruling paragraph
+for part in re.split(r"(?m)^(?=### STOP-)", ssec)[1:]:
+    if not re.search(r"(?m)^\*\*Ruled: ", part):
+        fails.append("9 " + part.split("\n")[0].split(" ")[1] + " has no ruling paragraph")
+
 # 7. tests that change
 for r in rows(section("C9-16")):
     if not r or r[0] == "File":
@@ -224,6 +230,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
     plant "4 id unused" "t=t.replace('Intro T-CE-01.','Intro.',1)"
     plant "5 TRACE dup" "t=t.replace('| c69_journey_bmo |','| c69_journey_preset |',1)"
     plant "6 STOP gap" "t=t.replace('### STOP-13 ','### STOP-14 ',1)"
+    plant "9 STOP not ruled" "t=t.replace('**Ruled: (a) stands, no fold.** A checklist','**Open: (a) stands, no fold.** A checklist',1)"
     plant "7 test missing" "t=t.replace('| create_steps_6_to_9_disabled |','| create_steps_6_to_9_gone |',1)"
     plant "8 fence" "t=t+'\n\`\`\`\nx\n\`\`\`\n'"
     plant "8 hedge" "t=t.replace('| Engraved | author |','| Engraved, it may be | author |',1)"
