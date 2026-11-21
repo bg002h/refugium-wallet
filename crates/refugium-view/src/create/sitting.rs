@@ -347,6 +347,10 @@ pub(super) struct State {
     pub(super) label: bool,
     /// W2-L-02 after a label run that changed the card (not kept in the draft).
     pub(super) label_refusal: Option<String>,
+    /// The strings of the last card Minted in this window, kept when an edit clears it from
+    /// the screen; Receive's W2-V-07 still matches it (W2-10, text (4')). Only a Mint that
+    /// gives another card replaces it; reading a hand-back does not end it.
+    pub(super) kept_card: Vec<String>,
     /// The phone wallet answers (§W2-15 `hot`, phase B).
     pub(super) hot: super::phone::Hot,
     /// The closing file's state for the card shown (§W2-12; not kept in the draft).
@@ -1691,6 +1695,24 @@ impl CreateModel {
             }
         }
         out
+    }
+
+    /// W2-V-07 for a Receive read of `card` (its strings) when `card` is the card this window
+    /// Minted in this window and has not replaced since (W2-10 "Receive", text (4')):
+    /// [`Self::receive_plate_warnings`]; empty for any other card or while none was Minted.
+    pub fn receive_warnings_for(&self, card: &[String]) -> Vec<String> {
+        let lines = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .map(|l| l.trim().to_owned())
+                .filter(|l| !l.is_empty())
+                .collect()
+        };
+        let kept = lines(&self.sitting.kept_card);
+        if !kept.is_empty() && kept == lines(card) {
+            self.receive_plate_warnings()
+        } else {
+            Vec::new()
+        }
     }
 }
 
