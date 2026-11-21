@@ -672,14 +672,8 @@ impl BalanceModel {
         let coins = c.coins.get(member)?;
         let v = &c.epochs;
         let d = v.d.get(k)?;
-        // Move forward has a target: the export lists a member of refuge k at an epoch other
-        // than 0, and d(k) is an epoch.
-        let move_target = matches!(d, FirstEpoch::Epoch(_))
-            && kept.descriptors.iter().any(|w| {
-                !w.change
-                    && title::shape_of(&w.label) == Some(k)
-                    && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
-            });
+        // Move forward has a target: d(k) is an epoch and the kept export lists wallet (k, t).
+        let move_target = move_target_listed(&kept.descriptors, k, e, d);
         Some(crate::wallet::wallet_screen(&crate::wallet::WalletInput {
             refuge,
             e,
@@ -717,7 +711,7 @@ impl BalanceModel {
                 confirmed_coins: false,
                 d: &none,
                 kind: None,
-                later_member: false,
+                target_listed: false,
                 taproot_text: crate::send::texts::TAPROOT_TEXT,
                 no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
             });
@@ -739,11 +733,7 @@ impl BalanceModel {
         let Some(d) = v.d.get(k) else {
             return crate::wallet::Actions::default();
         };
-        let later_member = kept.descriptors.iter().any(|w| {
-            !w.change
-                && title::shape_of(&w.label) == Some(k)
-                && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
-        });
+        let target_listed = move_target_listed(&kept.descriptors, k, e, d);
         let reading = crate::wallet::read_label(&desc.label);
         crate::wallet::actions(&crate::wallet::ActionsInput {
             refuge,
@@ -754,7 +744,7 @@ impl BalanceModel {
             confirmed_coins: coins.iter().any(|c| c.confirmations >= 1),
             d,
             kind: v.kind(k, e),
-            later_member,
+            target_listed,
             taproot_text: crate::send::texts::TAPROOT_TEXT,
             no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
         })
@@ -1106,6 +1096,18 @@ impl BalanceModel {
         }
         v
     }
+}
+
+/// Move forward has a target (SP-8 item 2): d(k) is an epoch and the kept export lists wallet
+/// (k, t), t Move forward's target from `e` (SP-11).
+fn move_target_listed(
+    descs: &[mr_codec::api::WatchDescriptor],
+    k: usize,
+    e: u64,
+    d: &FirstEpoch,
+) -> bool {
+    crate::action::target_epoch(crate::action::ActionKind::Move, e, d)
+        .is_some_and(|t| crate::wallet::wallet_descriptor(descs, k, t).is_some())
 }
 
 #[cfg(test)]
