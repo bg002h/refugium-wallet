@@ -1597,6 +1597,36 @@ fn review_fee_line_range_two_any_time_parts() {
     );
 }
 
+/// R6 (review s2): an input without a readable `desc`, a missing `tx.weight`, or a desc with no
+/// any-time path: no rate is shown, though the other inputs of the fixture are complete.
+#[test]
+fn review_fee_line_omits_rate_when_not_computable() {
+    let no_rate = "Fee: 0.00000364 sBTC";
+    assert_eq!(
+        rate_fee_line("@0 any time", None, Some(548), "0.00000364", "2"),
+        no_rate,
+        "no desc"
+    );
+    assert_eq!(
+        rate_fee_line("@0 any time", Some(RATE_OR_D), None, "0.00000364", "2"),
+        no_rate,
+        "no weight"
+    );
+    assert_eq!(
+        rate_fee_line(
+            "@0 any time",
+            Some(
+                "wsh(and_v(v:pk(038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a),after(1260000)))"
+            ),
+            Some(548),
+            "0.00000364",
+            "2"
+        ),
+        no_rate,
+        "no any-time path"
+    );
+}
+
 #[test]
 fn send_review_fee_warning() {
     let review = |fee: &str| {
