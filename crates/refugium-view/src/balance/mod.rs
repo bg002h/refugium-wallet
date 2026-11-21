@@ -680,7 +680,7 @@ impl BalanceModel {
                     && title::shape_of(&w.label) == Some(k)
                     && title::member_of(&w.label).is_some_and(|(e, _)| e != 0)
             });
-        Some(crate::wallet::wallet_screen(&crate::wallet::WalletInput {
+        let mut screen = crate::wallet::wallet_screen(&crate::wallet::WalletInput {
             refuge,
             e,
             label: &desc.label,
@@ -691,7 +691,26 @@ impl BalanceModel {
             kind: v.kind(k, e),
             d,
             move_target,
-        }))
+        });
+        // The picture's state is the grid's own cell for the wallet (ring, tag, blocks left).
+        let cell = self
+            .grid_read(restore, node)
+            .and_then(|g| crate::dashboard::grid::Grid::build(&g).cell(k, e).cloned());
+        screen.visual = cell.map(|c| {
+            let ring = c.ring();
+            crate::wallet::Visual {
+                is_wait: ring.is_some(),
+                arc: ring.and_then(|r| r.arc),
+                amber: ring.is_some_and(|r| r.amber),
+                tag: c.tag,
+                left: c
+                    .first
+                    .filter(|f| f.l > 0)
+                    .map(|f| crate::dashboard::format::int(f.l))
+                    .unwrap_or_default(),
+            }
+        });
+        Some(screen)
     }
 
     /// The actions card of wallet (k, e) of refuge `refuge` (SP-8 item 6): all four off with the

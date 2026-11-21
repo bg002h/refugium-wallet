@@ -44,6 +44,11 @@ pub fn record_date(iso: &str) -> String {
     }
 }
 
+/// A count with thousands separators: `52,560`.
+pub fn int(n: i64) -> String {
+    tip::fmt_int(i128::from(n))
+}
+
 /// A height as the app shows it: `block 1,260,000`.
 pub fn block(height: i64) -> String {
     format!("block {}", tip::fmt_int(i128::from(height)))

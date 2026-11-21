@@ -56,7 +56,7 @@ pub struct Note {
 }
 
 /// The wallet screen's content.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct WalletScreen {
     /// `<R>`.
     pub title: String,
@@ -78,6 +78,78 @@ pub struct WalletScreen {
     pub confirmed: u64,
     /// `<UNCONFIRMED>` in satoshis.
     pub unconfirmed: u64,
+    /// "This wallet": the wallet's own coins (confirmed and unconfirmed) with the unit.
+    pub total: String,
+    /// The deposit lanes (wait wallets only), the oldest coins first, unconfirmed ones last.
+    pub lanes: Vec<Lane>,
+    /// One row per counted output, newest first, for the Activity list (every wallet).
+    pub activity: Vec<ActivityRow>,
+    /// "Who can spend, and from when": the plain line's (who, when) pairs (date wallets only).
+    pub who: Vec<(String, String)>,
+    /// The picture's state, set by the balance model from the grid's cell; `None` without one.
+    pub visual: Option<Visual>,
+}
+
+/// The half-width of a lane's time axis in blocks: a year of blocks, 52,560.
+pub const LANE_SPAN: i64 = 52_560;
+
+impl Visual {
+    /// The picture's state word: a wait wallet's are Plenty of time, Refresh soon and Open to
+    /// heir; a date wallet's are the grid's tag words (Funded, Move soon, Open to heir).
+    pub fn state(&self) -> &'static str {
+        use crate::dashboard::grid::{Tag, texts::tag_word};
+        match self.tag {
+            None | Some(Tag::Empty) => "",
+            Some(Tag::Funded) if self.is_wait => texts::STATE_PLENTY,
+            Some(t) => tag_word(t),
+        }
+    }
+}
+
+/// One deposit lane (D3): a coin's bar between its arrival and its opening on a time axis that
+/// runs LANE_SPAN blocks back and forward from today (at 0.5).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lane {
+    /// The coin's amount with the unit.
+    pub amount: String,
+    /// The coin's own row text (the same line `rows` holds).
+    pub note: String,
+    /// The oldest coins (the ring follows them).
+    pub oldest: bool,
+    /// Whether a bar is drawn (a coin with an opening).
+    pub bar: bool,
+    /// The bar's start and end on the axis, 0 to 1.
+    pub x0: f64,
+    /// The bar's end.
+    pub x1: f64,
+}
+
+/// One row of the Activity list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActivityRow {
+    /// Its confirmations (mr dates no past block); empty while unconfirmed.
+    pub when: String,
+    /// The arrival block, `block 999,996`; empty while unconfirmed.
+    pub block: String,
+    /// The amount with the unit.
+    pub amount: String,
+    /// When it opens: `block H, <date>`, or "open" once open; empty when it has no opening.
+    pub opens: String,
+}
+
+/// The wallet picture's state, from the grid's cell of the wallet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Visual {
+    /// A wait wallet (a stopwatch ring); otherwise a calendar tile.
+    pub is_wait: bool,
+    /// The ring's filled fraction of a turn; `None` draws no arc.
+    pub arc: Option<f64>,
+    /// The ring is amber (soon).
+    pub amber: bool,
+    /// The state tag (the grid's).
+    pub tag: Option<crate::dashboard::grid::Tag>,
+    /// The first coins' blocks left, with thousands separators; empty when none.
+    pub left: String,
 }
 
 /// What wallet (k, e) shows.
@@ -107,6 +179,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             .sum(),
         ..WalletScreen::default()
     };
+    s.total = sbtc(s.confirmed.saturating_add(s.unconfirmed));
     let mut subtitle = vec![
         format!("{e} (epoch {} in mr)", input.e),
         texts::MAIN_WALLET.to_owned(),
@@ -256,6 +329,83 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             };
             s.rows.push(row);
         }
+        // The deposit lanes (D3): the oldest coins first, unconfirmed ones last.
+        let span = LANE_SPAN as f64;
+        let axis = |ahead: i64| ((ahead as f64 + span) / (2.0 * span)).clamp(0.0, 1.0);
+        let mut by_age: Vec<Coin> = input.coins.to_vec();
+        by_age.sort_by_key(|c| std::cmp::Reverse(c.confirmations));
+        let first_confirmed = by_age.first().is_some_and(|c| c.confirmations >= 1);
+        for (i, coin) in by_age.iter().enumerate() {
+            let amount = sbtc(coin.sats);
+            let mut lane = Lane {
+                amount: amount.clone(),
+                note: amount,
+                oldest: i == 0 && first_confirmed,
+                bar: false,
+                x0: 0.5,
+                x1: 0.5,
+            };
+            if coin.confirmations == 0 {
+                lane.note = texts::row_unconfirmed(&lane.amount);
+            } else if !floor_ahead {
+                let h = blocks.saturating_sub(coin.confirmations) + 1;
+                if let Some(open) = r.coin_open_height_reached(h, calendar_reached) {
+                    lane.note = texts::row_confirmed(&lane.amount, &when(open));
+                    lane.bar = true;
+                    lane.x0 = axis(-(coin.confirmations as i64 - 1));
+                    lane.x1 = axis(open as i64 - blocks as i64);
+                }
+            }
+            s.lanes.push(lane);
+        }
+    } else if let Some(plain) = s.plain.clone() {
+        // The date wallet's table: "who: when" pairs of the plain line.
+        for part in plain.split(" · ") {
+            if let Some((who, when)) = part.split_once(": ") {
+                s.who.push((who.to_owned(), when.to_owned()));
+            }
+        }
+    }
+
+    // The Activity list: newest first, with its Opens column.
+    let mut coins: Vec<Coin> = input.coins.to_vec();
+    coins.sort_by_key(|c| c.confirmations);
+    let date_opens = match &c.dates {
+        Dates::Epoch(h) | Dates::Both(h, _) => Some(when(*h as u64)),
+        Dates::Calendar(d) => Some(d.clone()),
+        Dates::None => None,
+    };
+    for coin in coins {
+        let amount = sbtc(coin.sats);
+        if coin.confirmations == 0 {
+            s.activity.push(ActivityRow {
+                when: String::new(),
+                block: String::new(),
+                amount,
+                opens: String::new(),
+            });
+            continue;
+        }
+        let h = blocks.saturating_sub(coin.confirmations) + 1;
+        let opens = if r.is_wait {
+            if floor_ahead {
+                String::new()
+            } else {
+                r.coin_open_height_reached(h, calendar_reached)
+                    .map(&when)
+                    .unwrap_or_default()
+            }
+        } else if input.kind == Some(Kind::Open) && !floor_ahead {
+            texts::ACTIVITY_OPEN.to_owned()
+        } else {
+            date_opens.clone().unwrap_or_default()
+        };
+        s.activity.push(ActivityRow {
+            when: texts::confirmations(coin.confirmations),
+            block: format::block(h as i64),
+            amount,
+            opens,
+        });
     }
     s
 }

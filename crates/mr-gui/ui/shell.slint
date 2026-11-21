@@ -579,7 +579,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    wallet-screen := WalletScreen { vertical-stretch: 1; }
+                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: root.narrow; }
                     Footer {
                         round: true;
                         node-label: NodeBridge.state-name;

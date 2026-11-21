@@ -4329,7 +4329,7 @@ fn wv_lanes_one_per_coin_oldest_first() {
     assert!(s.lanes[0].x0 < s.lanes[1].x0, "older arrived earlier");
     assert_eq!(
         s.lanes[0].note,
-        s.rows[1],
+        s.rows[2],
         "a lane's note is the coin's own row text"
     );
 }
@@ -4356,7 +4356,8 @@ fn wv_activity_rows_with_opens() {
     assert_eq!(s.activity[1].block, "block 999,996");
     assert_eq!(s.activity[1].opens, w.when(999_996 + 52_560));
     assert_eq!(s.activity[2].block, "block 999,991");
-    assert!(s.activity[2].when.starts_with("estimated between"), "{}", s.activity[2].when);
+    assert_eq!(s.activity[2].when, "10 confirmations");
+    assert_eq!(s.activity[1].when, "5 confirmations");
 }
 
 /// D4 Activity on a date wallet: Opens is the epoch date, or "open" when the epoch is open.

@@ -34,7 +34,7 @@ fn px(v: f64) -> f32 {
     v as f32
 }
 
-fn tag_kind(tag: Option<Tag>) -> i32 {
+pub(crate) fn tag_kind(tag: Option<Tag>) -> i32 {
     match tag {
         None => 0,
         Some(Tag::Empty) => 1,
@@ -46,7 +46,7 @@ fn tag_kind(tag: Option<Tag>) -> i32 {
 }
 
 /// The SVG path of an arc from 12 o'clock clockwise over `f` of a turn (48 x 48 view box).
-fn arc_path(f: f64) -> String {
+pub(crate) fn arc_path(f: f64) -> String {
     let (c, r) = (24.0_f64, f64::from(RING_R));
     let a = std::f64::consts::TAU * f;
     let (x, y) = (c + r * a.sin(), c - r * a.cos());
