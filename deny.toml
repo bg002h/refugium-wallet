@@ -31,6 +31,17 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
+    # pin-utils 0.1.1 is unmaintained. It comes only through spin_on 0.1.1, which
+    # slint-build 1.18.1 (a build-dependency of mr-gui) and slint-macros 1.18.1
+    # (-> slint -> mr-gui) use, under the slint =1.18.1 pin (G-1). No upgrade
+    # exists inside the pin; re-checked at every Slint upgrade.
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils unmaintained; transitive via spin_on/slint-build/slint-macros under the slint =1.18.1 pin; re-check on Slint upgrade" },
+    # chrono 0.4.45 is flagged unmaintained and no maintained release exists. It
+    # is a direct dependency of mr-gui and of refugium-view (-> mr-gui), and also
+    # comes through i-slint-core 1.18.1 (-> slint and the i-slint-backend-*
+    # crates) under the slint =1.18.1 pin (G-1). Re-check before any non-alpha
+    # release.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no maintained release exists; direct dependency of mr-gui and refugium-view, also transitive via i-slint-core; re-check before any non-alpha release" },
 ]
 
 [bans]
