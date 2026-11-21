@@ -2866,3 +2866,81 @@ fn grp_walk_through_the_grid() {
     pump_until(&app, "dismissed", |_| true);
     assert!(!g.get_main_shown(), "the banner is gone");
 }
+
+/// G-S1: a status tag sits inside its cell, never below the cell's foot where the next row covers it (the amount's
+/// eight decimals pushed the unit and the tag past the cell's height). At the default width and at 960 px.
+#[test]
+fn grid_tag_inside_cell() {
+    for width in [1440.0_f32, 960.0] {
+        let app = dashboard_at(width);
+        let pills: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(&app, "TagPill").collect();
+        let mut seen = 0;
+        for (name, c) in cells(&app) {
+            let (cp, cs) = (c.absolute_position(), c.size());
+            for p in &pills {
+                let (pp, ps) = (p.absolute_position(), p.size());
+                let inside_x = pp.x >= cp.x && pp.x < cp.x + cs.width;
+                let starts_in = pp.y >= cp.y && pp.y < cp.y + cs.height + 40.0;
+                if inside_x && starts_in {
+                    seen += 1;
+                    assert!(
+                        pp.y + ps.height <= cp.y + cs.height + 0.01,
+                        "{width}: {name}: the tag ends at {} but the cell at {}",
+                        pp.y + ps.height,
+                        cp.y + cs.height
+                    );
+                }
+            }
+        }
+        assert!(seen > 0, "{width}: some cell shows a tag");
+    }
+}
+
+/// G-S2: the Origin wait cell draws its ring and the shield glyph sits inside the ring's hole, not over its stroke.
+#[test]
+fn grid_origin_ring_visible() {
+    let app = dashboard_at(1440.0);
+    let g = app.global::<GridBridge>();
+    let rows = g.get_rows();
+    let mut row = rows.row_data(0).expect("a row");
+    let cells_model = row.cells.clone();
+    let mut c0 = cells_model.row_data(0).expect("a cell");
+    c0.origin = true;
+    c0.wait = true;
+    c0.ring = true;
+    c0.arc_full = true;
+    cells_model.set_row_data(0, c0);
+    row.cells = cells_model;
+    rows.set_row_data(0, row);
+    pump_until(&app, "the cell", |_| true);
+    let first = cells(&app).into_iter().next().expect("a cell").1;
+    let (cp, cs) = (first.absolute_position(), first.size());
+    let shields: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "Shield")
+        .filter(|s| {
+            let p = s.absolute_position();
+            p.x >= cp.x && p.x < cp.x + cs.width && p.y >= cp.y && p.y < cp.y + cs.height
+        })
+        .collect();
+    assert_eq!(shields.len(), 1, "the Origin glyph is in the cell");
+    let s = shields[0].size();
+    // The ring's hole is 28.56 less two 4 px strokes: 20.56 px across.
+    assert!(
+        s.width <= 20.56 && s.height <= 20.56,
+        "the glyph is {} x {} px; the ring's hole is 20.56",
+        s.width,
+        s.height
+    );
+}
+
+/// G-S3: no older member list with Show details and a Send button under the grid key; Send is the wallet's.
+#[test]
+fn grid_no_member_list_under_key() {
+    let app = dashboard_at(1440.0);
+    assert!(!has_label(&app, "Show details"), "no Show details");
+    assert!(!has_label(&app, "Send"), "no Send under the key");
+    assert!(
+        !texts(&app).iter().any(|t| t.starts_with("Confirmed: ")),
+        "no per-member amounts line"
+    );
+}
