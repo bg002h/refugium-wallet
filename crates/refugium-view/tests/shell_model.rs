@@ -331,10 +331,6 @@ fn continue_place_labels() {
             Route::Dashboard,
             (Route::Dashboard, "Continue to Dashboard"),
         ),
-        (
-            Route::RoundReceive,
-            (Route::RoundReceive, "Continue to Receive"),
-        ),
         (Route::Send, (Route::Send, "Continue to Send")),
         (
             Route::OpenFromPlates,

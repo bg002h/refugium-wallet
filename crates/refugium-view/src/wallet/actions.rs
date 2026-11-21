@@ -86,10 +86,7 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         FirstEpoch::Epoch(d) => Some(*d),
         _ => None,
     };
-    let none_text = format!(
-        "Every epoch of {} has opened to your heirs or opens within 180 days, so none of them takes deposits.",
-        input.refuge
-    );
+    let none_text = texts::none_receivable(input.refuge);
     let off = |label: &str, reason: String| Control {
         label: label.to_owned(),
         enabled: false,

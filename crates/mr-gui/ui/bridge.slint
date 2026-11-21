@@ -21,9 +21,8 @@ export enum Route {
     create-setup,
     // Lane D23 (D23-4): the round's Restore (UI §12.1).
     restore,
-    // Lane D23 (D23-6): Balance and the round's Receive (UI §12.2).
+    // Lane D23 (D23-6): Balance (UI §12.2), the dashboard (SP-6).
     dashboard,
-    round-receive,
     // Lane D23 (D23-7): the round's Send (UI §12.3).
     round-send,
     // Screens plan A2 (SP-3): the icon rail's pages.
@@ -37,6 +36,9 @@ export enum Route {
     glossary-page,
     // Screens plan A4 (SP-5): a wallet screen.
     wallet,
+    // Screens plan E1 (SP-11): step 1 of Refresh the wait and of Move forward.
+    round-refresh,
+    round-move-forward,
 }
 
 // One profile as the shell shows it (UI §4.2), built in Rust from
@@ -118,6 +120,10 @@ export global ShellBridge {
     in property <bool> send-from-wallet;
     // The one open-wallet entry (k, e, <R>) a click, Enter or Space on a cell uses.
     callback open-wallet(int, int, string);
+    // The same entry with Receive pressed (SP-9, C1): the picker's rows and a one-refuge Receive.
+    // The press itself is C2's; Rust sets `receive-pressed` while the wallet was opened this way.
+    callback open-wallet-receive(int, int, string);
+    in property <bool> receive-pressed;
     // The focus-row entry: refuge k's first cell takes the keyboard focus when
     // the dashboard opens with it set (-1: none); the cell reports it taken.
     in property <int> focus-k: -1;

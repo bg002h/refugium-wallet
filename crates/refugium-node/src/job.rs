@@ -272,6 +272,7 @@ impl<'a> JobRun<'a> {
             kind,
             method,
             first,
+            button: self.ticket.button(),
             port: values.port,
             cookie_file: &values.cookie_file,
             network: self.ticket.network(),

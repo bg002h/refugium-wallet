@@ -129,6 +129,27 @@ impl RestoreHandle {
     }
 }
 
+#[cfg(debug_assertions)]
+thread_local! {
+    static TEST_API: std::cell::RefCell<Option<Arc<dyn RestoreApi>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tests only (debug builds): the verify and export API the next window installed on this thread
+/// uses in place of the real one; `None` restores the real one.
+#[cfg(debug_assertions)]
+pub fn set_test_api(api: Option<Arc<dyn RestoreApi>>) {
+    TEST_API.with(|t| *t.borrow_mut() = api);
+}
+
+/// The restore API a window uses: the real one, or (debug builds) the test's.
+fn api_in_use() -> Arc<dyn RestoreApi> {
+    #[cfg(debug_assertions)]
+    if let Some(a) = TEST_API.with(|t| t.borrow().clone()) {
+        return a;
+    }
+    Arc::new(RealApi)
+}
+
 /// Install the round's Restore on the window, over the session's node; the
 /// elapsed-time display reads `clock`. Makes no call.
 pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>) -> RestoreHandle {
@@ -139,7 +160,7 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: RestoreModel::new(),
         node: node.clone(),
-        api: Arc::new(RealApi),
+        api: api_in_use(),
         tx,
         rx,
         plates: plates.clone(),

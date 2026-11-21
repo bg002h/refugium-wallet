@@ -220,6 +220,33 @@ fn w2_spawn_argv() {
         term.keys().all(|k| allowed.contains(&k.as_str())),
         "{term:?}"
     );
+    // B1: the plan with a `hot` block adds the closing pair to `mr-sitting sit`.
+    let d4 = stubs();
+    let (m, dir) = exported_model_with(Platform::Linux, true);
+    let hot_cmd = m.sit_command().unwrap();
+    let id = hot_cmd
+        .plan
+        .file_stem()
+        .unwrap()
+        .to_string_lossy()
+        .trim_start_matches("refugium-plan-")
+        .to_owned();
+    let env = snapshot(&search(&d4), &[]);
+    assert_eq!(sitting_spawn::launch(&env, &hot_cmd), Launch::Started);
+    let at = |name: &str| dir.0.join(format!("{name}-{id}.txt")).display().to_string();
+    let want: Vec<String> = [
+        "sit".to_owned(),
+        "--plan".to_owned(),
+        at("refugium-plan"),
+        "--hand-back".to_owned(),
+        at("refugium-handback"),
+        "--closing-in".to_owned(),
+        at("refugium-closing-in"),
+        "--closing-out".to_owned(),
+        at("refugium-closing-out"),
+    ]
+    .to_vec();
+    assert_eq!(lines(&d4.0.join("sit.argv")), want);
 }
 
 #[test]
@@ -255,6 +282,32 @@ fn w2_spawn_holds() {
     assert_eq!(
         lines(&d.0.join("term.argv")).last().map(String::as_str),
         Some("--hot")
+    );
+}
+
+/// Walk H-8 interim: the femtovg UI child runs without `WAYLAND_DISPLAY`, but carries it as
+/// `REFUGIUM_HOST_WAYLAND_DISPLAY`; the terminal it starts gets the host's value back, and
+/// never the helper name.
+#[test]
+fn h8_terminal_gets_host_wayland_display() {
+    let d = stubs();
+    let env = snapshot(
+        &search(&d),
+        &[
+            ("DISPLAY", ":0"),
+            ("REFUGIUM_HOST_WAYLAND_DISPLAY", "wayland-7"),
+        ],
+    );
+    assert_eq!(sitting_spawn::launch(&env, &command()), Launch::Started);
+    let term = env_map(&d.0.join("term.env"));
+    assert_eq!(
+        term.get("WAYLAND_DISPLAY").map(String::as_str),
+        Some("wayland-7")
+    );
+    assert_eq!(term.get("DISPLAY").map(String::as_str), Some(":0"));
+    assert!(
+        !term.contains_key("REFUGIUM_HOST_WAYLAND_DISPLAY"),
+        "{term:?}"
     );
 }
 
@@ -416,6 +469,11 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 
 /// S4's example, exported to a folder; the model and the folder.
 fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
+    exported_model_with(platform, false)
+}
+
+/// The same, with the phone wallet question answered Yes when `phone`.
+fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir) {
     let mut m = CreateModel::new();
     assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
@@ -427,6 +485,9 @@ fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
     add_path(&mut m, v, &[a, b], PathKind::Multisig);
     add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
     m.set_platform(platform);
+    if phone {
+        assert!(m.set_phone_wallet(true));
+    }
     let dir = TempDir::new();
     m.choose_sitting_folder(dir.0.clone());
     let node = Node::new(
@@ -603,6 +664,35 @@ fn w2_check_plate_spawns() {
     let argv = lines(&d.0.join("sit.argv"));
     assert_eq!(argv[0], "verify");
     assert_eq!(argv.last().map(String::as_str), Some("C"));
+    assert!(!argv.iter().any(|a| a.starts_with("--closing")));
+    // B4: a plan with a `hot` block, "Check this plate" on `hot`.
+    let (mut m, _dir) = exported_model_with(Platform::Linux, true);
+    let hot = mr_codec::sitting::handback::Hot {
+        letter: 'B',
+        words: 24,
+        index: 5,
+        word1: "D".to_owned(),
+        parent_passphrase: false,
+        seat: None,
+        keys: HOT_KEYS.map(str::to_owned).to_vec(),
+        verified: Some(false),
+    };
+    std::fs::write(
+        m.sit_command().unwrap().hand_back,
+        hot_handback(&m, Some(hot)),
+    )
+    .unwrap();
+    assert_eq!(
+        m.read_handback(None),
+        refugium_view::create::sitting::ReadOutcome::Read
+    );
+    let d = stubs();
+    let env = snapshot(&search(&d), &[]);
+    let shown = sitting_spawn::check_plate(&env, &m, Plate::Hot).unwrap();
+    assert_eq!(shown.lines, [W2_SI_07]);
+    let argv = lines(&d.0.join("sit.argv"));
+    assert_eq!(argv[0], "verify");
+    assert_eq!(argv.last().map(String::as_str), Some("--hot"));
     assert!(!argv.iter().any(|a| a.starts_with("--closing")));
 }
 
@@ -820,4 +910,142 @@ fn w2_label_added_survives_reload() {
         "the label plate is added after the reload"
     );
     assert!(m2.label_offer().is_none(), "added: no offer");
+}
+
+// ---- The phone wallet (phase B; §W2-12) --------------------------------------------------
+
+/// The four `hot-key` values of seed B's child 24/5 (the hot-wallet test vectors).
+const HOT_KEYS: [&str; 4] = [
+    "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
+    "[7fc514ac/84h/1h/0h]tpubDCvoHhSAPYRVn5ozh4NB9Ak1PHa2XnRuBSYAkPykEskARouivBtAbT5SC5UTsUKhhom3C6sJPxAxiJtBgwo3RuHCk5tUZowWVWdQTvVbTjY",
+    "[7fc514ac/49h/1h/0h]tpubDD1gJWZgci2NPHGNCZdpz8uJJos2K2hSyuLNkkbxm25zGTeKJvCCipPVHMyQXVA81Mknmsgm8XnywXY7iUxZMjfEHJyLpPU3hYCLVqCP863",
+    "[7fc514ac/44h/1h/0h]tpubDC6xBU757D6K21qHLnYvDSCszvFcjTXfiBQCVTCuid8WJbss6YoBMhoHUBEB9vMy64eBeP812tTX6rqqAmgusmEbGw6pQHskLUsQbMvWoZk",
+];
+/// Seed B's seat 0 record (the vectors' REC0).
+const REC0_XPUB: &str = "tpubDDdi2r5yUWu5vCM9JqCGnynmaiofgwwU3p2B3ohankCUcxesyaoqZw5RgKgrgBdQVoB3XQHkytuAZHHNQkbBVTU9dgNzHFBM3bLoKpDD3YH";
+
+fn sha_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A hand-back answering the exported plan of `m` (keys B, C and a third key), the fixture's
+/// records by seat; with `hot` its `hot` block.
+fn hot_handback(m: &CreateModel, hot: Option<mr_codec::sitting::handback::Hot>) -> Vec<u8> {
+    use mr_codec::sitting::{handback, plan};
+    let plan_bytes = m.exported_plan().unwrap();
+    let p = plan::parse(plan_bytes).unwrap();
+    let mut h = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    h.plan_id = p.plan_id.clone();
+    h.plan_sha256 = sha_hex(plan_bytes);
+    if p.roots.is_empty() {
+        h.roots.clear();
+    }
+    h.hot = hot;
+    for (hk, pk) in h.keys.iter_mut().zip(&p.keys) {
+        hk.letter = pk.letter.unwrap();
+        hk.verified = true;
+    }
+    handback::write(&h)
+}
+
+#[test]
+fn w2_hot_mint_real() {
+    use mr_codec::sitting::{closing, handback};
+    use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
+    let (mut m, dir) = exported_model_with(Platform::Linux, false);
+    // Every seed drawn, Carol's seed on letter E (child 24/5's letter is D, which a seat's
+    // letter must not be), a phone wallet for Alice's seed.
+    for s in m.build_seeds() {
+        assert!(m.set_seed_make(s, Make::Draws) || m.seed_make(s) == Some(Make::Draws));
+    }
+    let carol = SeedId {
+        person: m.people()[2],
+        kind: SeedKind::Heir,
+    };
+    assert!(m.set_seed_letter(carol, 'E'));
+    assert!(m.set_phone_wallet(true));
+    let node = Node::new(
+        Network::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
+    let out = m.export_plan(&node, &PathApi(Mutex::new(())));
+    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+    let plan_bytes = m.exported_plan().unwrap().to_vec();
+    let text = String::from_utf8(plan_bytes.clone()).unwrap();
+    assert!(text.contains("hot-taken C,E"), "{text}");
+    // Key B is seed B of the vectors (fp 863fd901); its hot child is 24/5 (letter D).
+    let mut h = handback::parse(&hot_handback(&m, None)).unwrap();
+    h.keys[0].fingerprint = "863fd901".to_owned();
+    h.keys[0].records[0].fingerprint = "863fd901".to_owned();
+    h.keys[0].records[0].xpub = REC0_XPUB.to_owned();
+    h.hot = Some(handback::Hot {
+        letter: 'B',
+        words: 24,
+        index: 5,
+        word1: "D".to_owned(),
+        parent_passphrase: false,
+        seat: None,
+        keys: HOT_KEYS.map(str::to_owned).to_vec(),
+        verified: Some(true),
+    });
+    std::fs::write(m.sit_command().unwrap().hand_back, handback::write(&h)).unwrap();
+    assert_eq!(
+        m.read_handback(None),
+        refugium_view::create::sitting::ReadOutcome::Read
+    );
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    let (mut node, sc) = synced_pair();
+    let mut core = sc.clone();
+    big(|| {
+        m.mint(
+            &mut node,
+            &mut core,
+            &FixedClock(1_790_986_000),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let why: Vec<String> = m
+        .mint_shown()
+        .map(|s| s.panel().lines().iter().map(|l| l.text.clone()).collect())
+        .unwrap_or_default();
+    let card = m
+        .minted()
+        .unwrap_or_else(|| panic!("a card (code 0): {why:?}"));
+    assert!(!card.strings.is_empty());
+    // The closing file: one `arg` per seat of key B after `--keys`, no `KEY_` word, the hot
+    // words and no `--set-id`.
+    let i8 =
+        closing::parse_i8(&std::fs::read(m.sit_command().unwrap().closing.unwrap().0).unwrap())
+            .unwrap();
+    let at = i8.args.iter().position(|a| a == "--keys").unwrap();
+    assert!(
+        i8.args[at + 1].starts_with("@0=[863fd901/"),
+        "{:?}",
+        i8.args
+    );
+    assert_eq!(i8.args[at + 2], "--hot-record");
+    assert!(
+        !i8.args.iter().any(|a| a.starts_with("KEY_")),
+        "{:?}",
+        i8.args
+    );
+    assert!(!i8.args.iter().any(|a| a == "--set-id"));
+    assert!(i8.args.iter().any(|a| a == "B/24/5"));
+    let hk = i8.args.iter().position(|a| a == "--hot-key").unwrap();
+    // mr prints the hot keys' paths with `'` for a hardened step.
+    let printed = HOT_KEYS.map(|k| {
+        let (head, xpub) = k.split_once(']').unwrap();
+        format!("{}]{xpub}", head.replace('h', "'"))
+    });
+    assert_eq!(&i8.args[hk + 1..hk + 5], printed);
+    assert_eq!(i8.cards, card.strings);
+    drop(dir);
 }

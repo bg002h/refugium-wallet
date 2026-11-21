@@ -20,8 +20,10 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
 use super::amounts::{amount_string, fee_string};
+use super::fallback::{FallbackKind, FallbackText, fallback_text};
 use crate::balance::receive::LAST_INDEX;
-use crate::balance::{AddressApi, sats};
+use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
+use crate::epoch::LEAD_DAYS;
 use crate::mr_panel::Shown;
 use crate::restore::WatchStamp;
 use crate::restore::check::{Inputs, mr_network};
@@ -34,13 +36,18 @@ pub struct BuildCall {
     pub(crate) wallet: String,
     /// The From member's descriptors (its receive and change chains).
     pub(crate) from: Vec<String>,
-    /// The change descriptor right after member (0, 0)'s receive descriptor
-    /// of the From member's shape (PMD-7b: `None` without that receive
-    /// descriptor).
-    pub(crate) change: Option<WatchDescriptor>,
-    pub(crate) has_r: bool,
-    /// The From member's shape k, when it is not shape 0 (mr's default).
-    pub(crate) shape: Option<usize>,
+    /// Every kept descriptor: the change step finds wallet (k, c)'s receive descriptor and the
+    /// change descriptor right after it (PMD-7b, SP-10).
+    pub(crate) descriptors: Vec<WatchDescriptor>,
+    /// The From member's wallet (k, e): its shape and epoch (`None` when its label has no
+    /// readable ones).
+    pub(crate) at: Option<(usize, u64)>,
+    /// The name of the From member's refuge, for the states' wallet name.
+    pub(crate) refuge: String,
+    /// The From member's label, for the fallback block's texts.
+    pub(crate) label: String,
+    /// The kind of fallback block the holder has acknowledged (SP-10), if any.
+    pub(crate) ack: Option<FallbackKind>,
     pub(crate) inputs: Inputs,
     /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
     pub(crate) pay_to: String,
@@ -51,6 +58,8 @@ pub struct BuildCall {
     pub(crate) stamp: WatchStamp,
     /// Balance's read count when "Build PSBT" was pressed.
     pub(crate) read: u64,
+    /// [`super::SendModel`]'s opening count when "Build PSBT" was pressed.
+    pub(crate) opened: u64,
 }
 
 impl BuildCall {
@@ -100,13 +109,24 @@ pub(crate) enum Outcome {
     PayToInvalid,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
     SumShort(u64),
-    /// PMD-7b: no member (0, 0) receive descriptor of the From member's
-    /// shape (or no change descriptor after it).
-    NoMember,
-    /// Every change index 0 to 999 has received a payment.
-    NoUnused,
-    /// mr's change address differs from Core's, or code 0 with no value.
-    Disagree { index: u32, shown: Shown },
+    /// PMD-7b: no receive descriptor of wallet (k, c) (or no change descriptor after it); `name`
+    /// is the wallet's name (T-RH-06).
+    NoMember { name: String },
+    /// Every change index 0 to 999 has received a payment (T-RH-04).
+    NoUnused { name: String },
+    /// mr's change address differs from Core's, or code 0 with no value (T-RH-05).
+    Disagree {
+        index: u32,
+        shown: Shown,
+        name: String,
+    },
+    /// `api::first_receivable_epoch` refused d(k): mr's failure line (SP-10).
+    DepositRefused(String),
+    /// d(k) is none and the Build has no acknowledgement of e's kind: the block to draw (SP-10).
+    Fallback {
+        kind: FallbackKind,
+        text: FallbackText,
+    },
     /// `api::address` refused (code 1 or 2).
     Refused { shown: Shown },
     /// A reply ended it: the reply is in the job's end.
@@ -123,9 +143,15 @@ pub struct BuildDone {
     pub(crate) outcome: Outcome,
     /// `getaddressinfo`'s `ismine`, when the Build got that far.
     pub(crate) ismine: Option<bool>,
+    /// Whether the change step read d(k): `Some(true)` when it was none, `Some(false)` when it
+    /// was an epoch (the fallback block goes), `None` when the Build never read it or d was
+    /// refused.
+    pub(crate) d_none: Option<bool>,
     pub(crate) stamp: WatchStamp,
     /// [`BuildCall`]'s `read`.
     pub(crate) read: u64,
+    /// [`BuildCall`]'s `opened`.
+    pub(crate) opened: u64,
 }
 
 enum Stop {
@@ -155,21 +181,26 @@ fn list(o: &Obj, k: &str) -> Option<Vec<Obj>> {
     serde_json::from_str(o.get(k)?.get()).ok()
 }
 
-/// Receive's item 3 for the change: the card, keys and seat checks of
-/// §12.1, `epoch` 0, `slot` 0, the From member's `shape` k (`None` for
-/// shape 0), `index` `i`, `change` true and Build's tip; every other field
-/// at its default.
+/// SP-10's change request for wallet (k, c): the card, keys and seat checks of §12.1, `epoch` c,
+/// `slot` 0, `shape` k (`None` for 0), `index` `i`, `change` true, Build's tip, `guards.min_lead`
+/// 180 and `guards.accept_deadline` as given; every other field at its default.
 fn change_request(
     inputs: &Inputs,
-    shape: Option<usize>,
+    (k, c): (usize, u64),
     index: u32,
     tip: Tip,
+    accept_deadline: bool,
 ) -> Option<AddressRequest> {
     Some(AddressRequest {
         card: inputs.card.clone(),
-        epoch: 0,
+        epoch: c,
         slot: 0,
-        shape,
+        shape: (k > 0).then_some(k),
+        guards: mr_codec::api::GuardRequest {
+            min_lead: LEAD_DAYS,
+            accept_deadline,
+            ..mr_codec::api::GuardRequest::default()
+        },
         index,
         keys: inputs.keys(),
         seat_checks: inputs.seat_checks(),
@@ -183,15 +214,25 @@ fn change_request(
     })
 }
 
-/// The change address: Receive's steps 1 to 4 on the change descriptor.
+/// The change descriptor of wallet (k, c): the one right after wallet (k, c)'s receive descriptor.
+fn change_descriptor(descs: &[WatchDescriptor], k: usize, c: u64) -> Option<&WatchDescriptor> {
+    let r = crate::wallet::wallet_descriptor(descs, k, c)?;
+    let at = descs.iter().position(|w| std::ptr::eq(w, r))?;
+    descs.get(at + 1).filter(|w| w.change)
+}
+
+/// The change address of wallet (k, c): Receive's steps 1 to 4 on its change descriptor.
 fn change_address(
     call: &BuildCall,
     job: &mut JobRun<'_>,
     tip: Tip,
     api: &dyn AddressApi,
+    (k, c): (usize, u64),
+    accept_deadline: bool,
 ) -> Result<String, Stop> {
-    let Some(c) = call.change.as_ref().filter(|_| call.has_r) else {
-        return Err(Stop::Outcome(Outcome::NoMember));
+    let name = crate::balance::wallet_name(&call.refuge, c);
+    let Some(chg) = change_descriptor(&call.descriptors, k, c) else {
+        return Err(Stop::Outcome(Outcome::NoMember { name }));
     };
     let mut found = None;
     for i in 0..=LAST_INDEX {
@@ -199,7 +240,7 @@ fn change_address(
             .call(
                 None,
                 Method::DeriveAddresses,
-                vec![json!(c.descriptor), json!([i, i])],
+                vec![json!(chg.descriptor), json!([i, i])],
             )
             .map_err(|_| Stop::Reply)?;
         let address = serde_json::from_str::<Value>(raw.get())
@@ -219,8 +260,9 @@ fn change_address(
             break;
         }
     }
-    let (index, core_address) = found.ok_or(Stop::Outcome(Outcome::NoUnused))?;
-    let req = change_request(&call.inputs, call.shape, index, tip)
+    let (index, core_address) =
+        found.ok_or(Stop::Outcome(Outcome::NoUnused { name: name.clone() }))?;
+    let req = change_request(&call.inputs, (k, c), index, tip, accept_deadline)
         .ok_or(unreadable(Method::GetBlockchainInfo))?;
     let mut io = ScriptedIo::new("");
     let o = api.address(req, mr_network(call.ticket.network()), &mut io);
@@ -229,7 +271,7 @@ fn change_address(
     let value = o.result.ok().and_then(|(_, a)| a);
     match (code, value) {
         (0, Some(a)) if a == core_address => Ok(a),
-        (0, _) => Err(Stop::Outcome(Outcome::Disagree { index, shown })),
+        (0, _) => Err(Stop::Outcome(Outcome::Disagree { index, shown, name })),
         _ => Err(Stop::Outcome(Outcome::Refused { shown })),
     }
 }
@@ -288,11 +330,58 @@ fn decoded(raw: &RawValue, changepos: i64) -> Option<(Vec<ReviewOutput>, usize, 
     Some((outputs, inputs.len(), sum))
 }
 
+/// SP-10 Change: d(k) read at `min_lead` 180 with Build's tip, then the change address of
+/// wallet (k, c), c = max(e, d(k)). A refused d stops Build before any hand-out. With d none the
+/// change goes back to (k, e) (the fallback): o(k) is read at `min_lead` 0 for e's kind, and a
+/// Build whose acknowledgement is not of that kind stops before any hand-out with the block's
+/// texts; one that has it asks for (k, e) with `accept_deadline` true.
+fn change_step(
+    call: &BuildCall,
+    job: &mut JobRun<'_>,
+    tip: Tip,
+    api: &dyn AddressApi,
+    d_none: &mut Option<bool>,
+) -> Result<String, Stop> {
+    let Some((k, e)) = call.at else {
+        let name = crate::balance::wallet_name(&call.refuge, 0);
+        return Err(Stop::Outcome(Outcome::NoMember { name }));
+    };
+    let network = mr_network(call.ticket.network());
+    let card = &call.inputs.card;
+    match first_epoch(card, k, LEAD_DAYS, network, tip, api) {
+        FirstEpoch::Epoch(d) => {
+            *d_none = Some(false);
+            change_address(call, job, tip, api, (k, e.max(d)), false)
+        }
+        FirstEpoch::Refused(line) => Err(Stop::Outcome(Outcome::DepositRefused(line))),
+        FirstEpoch::None => {
+            *d_none = Some(true);
+            let kind = match first_epoch(card, k, 0, network, tip, api) {
+                FirstEpoch::Epoch(o) if o <= e => FallbackKind::InsideLead,
+                _ => FallbackKind::Open,
+            };
+            if call.ack != Some(kind) {
+                let text = fallback_text(
+                    &call.refuge,
+                    e,
+                    &call.label,
+                    kind,
+                    tip.blocks,
+                    tip.mediantime,
+                );
+                return Err(Stop::Outcome(Outcome::Fallback { kind, text }));
+            }
+            change_address(call, job, tip, api, (k, e), true)
+        }
+    }
+}
+
 fn calls(
     call: &BuildCall,
     job: &mut JobRun<'_>,
     api: &dyn AddressApi,
     ismine: &mut Option<bool>,
+    d_none: &mut Option<bool>,
 ) -> Result<Outcome, Stop> {
     let n = Some(call.wallet.as_str());
     job.call(None, Method::GetBlockchainInfo, vec![])
@@ -319,7 +408,12 @@ fn calls(
             .ok_or(unreadable(Method::GetAddressInfo))?,
     );
 
-    let change = change_address(call, job, tip, api)?;
+    // The change step: only a Build that sends an amount makes change (SP-10).
+    let change = if call.amount.is_some() {
+        Some(change_step(call, job, tip, api, d_none)?)
+    } else {
+        None
+    };
 
     let raw = job
         .call(n, Method::ListUnspent, vec![json!(1)])
@@ -339,12 +433,82 @@ fn calls(
         return Ok(Outcome::SumShort(sum));
     }
 
+    let amount = call.amount.unwrap_or(sum);
+    fund(
+        job,
+        n,
+        &mine,
+        &call.pay_to,
+        amount,
+        call.fee,
+        change.as_deref(),
+        call.amount.is_none(),
+    )
+    .map(Outcome::Built)
+}
+
+/// Why [`sweep`] stopped.
+pub(crate) enum SweepStop {
+    /// A reply ended the job (it is in the job's end).
+    Reply,
+    /// A result the job cannot use.
+    Unreadable(Method),
+}
+
+/// Refresh the wait and Move forward (SP-11, I-8): `listunspent`, then one
+/// `walletcreatefundedpsbt` spending exactly the confirmed outputs of the wallet whose descriptors
+/// are `from`, all of them to `pay_to` with the fee taken from the output and no change address.
+pub(crate) fn sweep(
+    job: &mut JobRun<'_>,
+    wallet: &str,
+    from: &[String],
+    pay_to: &str,
+    fee_rate: u64,
+) -> Result<Built, SweepStop> {
+    let part = |s: Stop| match s {
+        Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
+        Stop::Outcome(_) => SweepStop::Unreadable(Method::ListUnspent),
+    };
+    let n = Some(wallet);
+    let raw = job
+        .call(n, Method::ListUnspent, vec![json!(1)])
+        .map_err(|_| SweepStop::Reply)?;
+    let outs = unspent(&raw).ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
+    let mine: Vec<&Unspent> = outs
+        .iter()
+        .filter(|o| o.confirmations >= 1 && o.parents.iter().any(|p| from.contains(p)))
+        .collect();
+    let sum = mine
+        .iter()
+        .try_fold(0u64, |s, o| s.checked_add(o.sats))
+        .ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
+    fund(job, n, &mine, pay_to, sum, fee_rate, None, true).map_err(part)
+}
+
+/// `walletcreatefundedpsbt` over exactly `mine` as inputs (with `add_inputs` false), one output of
+/// `amount` to `pay_to`, and `decodepsbt` of the result; the change address when given, the fee
+/// taken from the output when `subtract_fee`.
+#[allow(clippy::too_many_arguments)]
+fn fund(
+    job: &mut JobRun<'_>,
+    wallet: Option<&str>,
+    mine: &[&Unspent],
+    pay_to: &str,
+    amount: u64,
+    fee_rate: u64,
+    change: Option<&str>,
+    subtract_fee: bool,
+) -> Result<Built, Stop> {
+    let n = wallet;
     let mut options = Map::new();
     options.insert("add_inputs".into(), json!(false));
-    options.insert("changeAddress".into(), json!(change));
-    options.insert("fee_rate".into(), json!(fee_string(call.fee)));
+    if let Some(change) = change {
+        options.insert("changeAddress".into(), json!(change));
+    }
+    options.insert("fee_rate".into(), json!(fee_string(fee_rate)));
     options.insert("replaceable".into(), json!(true));
-    if call.amount.is_none() {
+    if subtract_fee {
         options.insert("subtractFeeFromOutputs".into(), json!([0]));
     }
     let mut params = Map::new();
@@ -356,11 +520,7 @@ fn calls(
                 .collect(),
         ),
     );
-    let amount = call.amount.unwrap_or(sum);
-    params.insert(
-        "outputs".into(),
-        json!([{ call.pay_to.as_str(): amount_string(amount) }]),
-    );
+    params.insert("outputs".into(), json!([{ pay_to: amount_string(amount) }]));
     params.insert("locktime".into(), json!(0));
     params.insert("options".into(), Value::Object(options));
     params.insert("bip32derivs".into(), json!(true));
@@ -385,14 +545,14 @@ fn calls(
         .map_err(|_| Stop::Reply)?;
     let (outputs, inputs, inputs_sum) =
         decoded(&raw, changepos).ok_or(unreadable(Method::DecodePsbt))?;
-    Ok(Outcome::Built(Built {
+    Ok(Built {
         psbt,
         outputs,
         fee,
         inputs,
         inputs_sum,
         spent: mine.iter().map(|o| (o.txid.clone(), o.vout)).collect(),
-    }))
+    })
 }
 
 /// Run a Build (on a `STACK_BYTES` thread): each Core call through "Replies
@@ -405,9 +565,10 @@ pub fn run_build(
     api: &dyn AddressApi,
 ) -> BuildDone {
     let mut ismine = None;
+    let mut d_none = None;
     let (outcome, end) = {
         let mut job = JobRun::new(&call.ticket, core, clock);
-        let outcome = match calls(&call, &mut job, api, &mut ismine) {
+        let outcome = match calls(&call, &mut job, api, &mut ismine, &mut d_none) {
             Ok(o) | Err(Stop::Outcome(o)) => o,
             Err(Stop::Reply) => Outcome::Ended,
         };
@@ -416,9 +577,11 @@ pub fn run_build(
     BuildDone {
         stamp: call.stamp,
         read: call.read,
+        opened: call.opened,
         ticket: call.ticket,
         end,
         outcome,
         ismine,
+        d_none,
     }
 }

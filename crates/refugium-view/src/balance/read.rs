@@ -365,31 +365,38 @@ pub fn epoch_calls(
         mediantime: tip.mediantime,
         ..EpochValues::default()
     };
-    let tip_request = match (u32::try_from(tip.blocks), u32::try_from(tip.mediantime)) {
-        (Ok(height), Ok(time)) => Some(mr_codec::api::TipRequest {
+    for k in 0..refuges {
+        out.d
+            .push(first_epoch(card, k, LEAD_DAYS, network, tip, api));
+        out.o.push(first_epoch(card, k, 0, network, tip, api));
+    }
+    out
+}
+
+/// One `api::first_receivable_epoch` call for refuge k at `min_lead` with `tip` (SP-2); a tip out
+/// of range is a refusal.
+pub fn first_epoch(
+    card: &[String],
+    k: usize,
+    min_lead: u32,
+    network: mr_codec::api::Network,
+    tip: refugium_node::node::Tip,
+    api: &dyn AddressApi,
+) -> FirstEpoch {
+    let (Ok(height), Ok(time)) = (u32::try_from(tip.blocks), u32::try_from(tip.mediantime)) else {
+        return FirstEpoch::Refused("the tip is out of range".to_owned());
+    };
+    let req = mr_codec::api::FirstReceivableEpochRequest {
+        card: card.to_vec(),
+        shape: (k > 0).then_some(k),
+        tip: mr_codec::api::TipRequest {
             height,
             time,
             accept_tip: false,
-        }),
-        _ => None,
+        },
+        min_lead,
+        ..Default::default()
     };
-    for k in 0..refuges {
-        let ask = |min_lead: u32| match tip_request {
-            None => FirstEpoch::Refused("the tip is out of range".to_owned()),
-            Some(tip) => {
-                let req = mr_codec::api::FirstReceivableEpochRequest {
-                    card: card.to_vec(),
-                    shape: (k > 0).then_some(k),
-                    tip,
-                    min_lead,
-                    ..Default::default()
-                };
-                let mut io = mr_codec::api::ScriptedIo::new("");
-                api.first_receivable_epoch(req, network, &mut io)
-            }
-        };
-        out.d.push(ask(LEAD_DAYS));
-        out.o.push(ask(0));
-    }
-    out
+    let mut io = mr_codec::api::ScriptedIo::new("");
+    api.first_receivable_epoch(req, network, &mut io)
 }

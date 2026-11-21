@@ -146,6 +146,15 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
     out
 }
 
+/// What started a Receive read (SP-7: row R14 names the starting button).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReceiveStart {
+    /// A Recheck balance press on a wallet that shows an address.
+    Recheck,
+    /// T-RH-02, "Show the next address".
+    ShowNext,
+}
+
 /// A Receive read, started.
 #[derive(Debug)]
 pub struct ReceiveCall {
@@ -154,6 +163,10 @@ pub struct ReceiveCall {
     pub(crate) r: Option<WatchDescriptor>,
     pub(crate) inputs: Inputs,
     pub(crate) stamp: WatchStamp,
+    /// The wallet (k, e) the read hands out for (SP-9).
+    pub(crate) target: (usize, u64),
+    /// `<W>`: "<R>, <E>".
+    pub(crate) name: String,
 }
 
 impl ReceiveCall {
@@ -199,16 +212,30 @@ pub struct ReceiveDone {
     pub(crate) end: JobEnd,
     pub(crate) outcome: Outcome,
     pub(crate) stamp: WatchStamp,
+    pub(crate) target: (usize, u64),
+    pub(crate) name: String,
 }
 
-/// Item 3's request: the card, keys and seat checks of §12.1, `epoch` 0,
-/// `slot` 0, `index` `i`, `change` false and this read's tip; every other
-/// field at its default.
-fn request(inputs: &Inputs, index: u32, tip: Tip) -> Option<AddressRequest> {
+/// Item 3's request (SP-9): the card, keys and seat checks of §12.1, `epoch` e, `slot` 0, `shape`
+/// k (`None` for 0), `index` `i`, `change` false, this read's tip, `guards.min_lead` 180 and
+/// `guards.accept_deadline` false; every other field at its default.
+pub(crate) fn request(
+    inputs: &Inputs,
+    (k, e): (usize, u64),
+    index: u32,
+    tip: Tip,
+    accept_deadline: bool,
+) -> Option<AddressRequest> {
     Some(AddressRequest {
         card: inputs.card.clone(),
-        epoch: 0,
+        epoch: e,
         slot: 0,
+        shape: (k > 0).then_some(k),
+        guards: mr_codec::api::GuardRequest {
+            min_lead: 180,
+            accept_deadline,
+            ..mr_codec::api::GuardRequest::default()
+        },
         index,
         keys: inputs.keys(),
         seat_checks: inputs.seat_checks(),
@@ -222,14 +249,14 @@ fn request(inputs: &Inputs, index: u32, tip: Tip) -> Option<AddressRequest> {
     })
 }
 
-enum Stop {
+pub(crate) enum Stop {
     Outcome(Outcome),
     Reply,
 }
 
 /// Item 2: the smallest unused index and Core's address of it.
-fn unused(
-    call: &ReceiveCall,
+pub(crate) fn unused(
+    wallet: &str,
     r: &WatchDescriptor,
     job: &mut JobRun<'_>,
 ) -> Result<(u32, String), Stop> {
@@ -247,7 +274,7 @@ fn unused(
             .ok_or(Stop::Outcome(Outcome::Unreadable(Method::DeriveAddresses)))?;
         let raw = job
             .call(
-                Some(&call.wallet),
+                Some(wallet),
                 Method::GetReceivedByAddress,
                 vec![json!(address), json!(0)],
             )
@@ -273,10 +300,10 @@ fn calls(
     let tip = job.tip().ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
-    let (index, core_address) = unused(call, r, job)?;
-    let req = request(&call.inputs, index, tip).ok_or(Stop::Outcome(Outcome::Unreadable(
-        Method::GetBlockchainInfo,
-    )))?;
+    let (index, core_address) = unused(&call.wallet, r, job)?;
+    let req = request(&call.inputs, call.target, index, tip, false).ok_or(Stop::Outcome(
+        Outcome::Unreadable(Method::GetBlockchainInfo),
+    ))?;
     let mut io = ScriptedIo::new("");
     let o = api.address(req, mr_network(call.ticket.network()), &mut io);
     let shown = Shown::of(&o, &io);
@@ -318,5 +345,7 @@ pub fn run_receive(
         ticket: call.ticket,
         end,
         outcome,
+        target: call.target,
+        name: call.name,
     }
 }
