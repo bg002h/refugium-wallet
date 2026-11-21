@@ -8803,6 +8803,33 @@ fn slzero_tmp_and_lock_mode_0600_under_umask_022() {
     assert_eq!(mode(&lock), 0o600, ".lock mode");
 }
 
+#[cfg(unix)]
+#[test]
+fn slzero_saved_file_mode_0600_under_umask_022() {
+    use std::os::unix::fs::PermissionsExt;
+    // SAFETY: umask only sets this process's file-mode mask; nextest runs one test per process.
+    unsafe { libc::umask(0o022) };
+    let dir = scratch("slzero_saved_mode");
+    let path = dir.join("w.dat");
+    let mut f = create_file(&std_services(), &path, "pw", vec![draft(1, 4)]);
+    let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&path), 0o600, "created save file mode");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 4)]).unwrap();
+    assert_eq!(mode(&path), 0o600, "a save leaves the file 0600");
+}
+
+#[test]
+fn slzero_close_drops_body() {
+    let dir = scratch("slzero_close");
+    let path = dir.join("w.dat");
+    let mut f = create_file(&std_services(), &path, "pw", vec![draft(1, 4)]);
+    assert!(!f.body().items.is_empty());
+    f.close();
+    assert!(f.body().items.is_empty(), "close keeps the decrypted body");
+}
+
 #[test]
 fn slzero_argon2_zeroize_feature_on() {
     let out = std::process::Command::new(env!("CARGO"))
