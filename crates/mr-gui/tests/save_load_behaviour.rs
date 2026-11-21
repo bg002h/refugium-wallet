@@ -99,7 +99,8 @@ impl FileOps for TestOps {
     }
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let gate = Instant::now();
-        while self.knobs.hold_read.load(Ordering::SeqCst) && gate.elapsed() < Duration::from_secs(30)
+        while self.knobs.hold_read.load(Ordering::SeqCst)
+            && gate.elapsed() < Duration::from_secs(30)
         {
             std::thread::sleep(Duration::from_millis(2));
         }
@@ -3487,13 +3488,20 @@ fn h2_continue_shows_working_pulse() {
     open_saved_work(&app, &path);
     assert!(!handles(&app, "SlReopenQuestion::reopen-continue").is_empty());
     let idle_dots = pulse_dots(&app);
-    assert!(!has_label(&app, refugium_view::mr_panel::WORKING), "the line shows idle");
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the line shows idle"
+    );
     hold.store(true, Ordering::SeqCst);
     press_id(&app, "SlReopenQuestion::reopen-continue");
     pump_until(&app, "Continue did not start", |a| {
         a.global::<SaveLoadBridge>().get_running()
     });
-    assert_eq!(pulse_dots(&app), idle_dots + 1, "no pulse while Continue runs");
+    assert_eq!(
+        pulse_dots(&app),
+        idle_dots + 1,
+        "no pulse while Continue runs"
+    );
     assert!(
         has_label(&app, refugium_view::mr_panel::WORKING),
         "no working line while Continue runs"
@@ -3501,7 +3509,11 @@ fn h2_continue_shows_working_pulse() {
     hold.store(false, Ordering::SeqCst);
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
-    assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Continue");
+    assert_eq!(
+        pulse_dots(&app),
+        idle_dots,
+        "the pulse stays after Continue"
+    );
 }
 
 #[test]
@@ -3514,7 +3526,10 @@ fn h2_open_shows_working_pulse() {
     field(&app, "Open from").set_accessible_value(path.display().to_string());
     field(&app, "Password, hidden").set_accessible_value(PW);
     let idle_dots = pulse_dots(&app);
-    assert!(!has_label(&app, refugium_view::mr_panel::WORKING), "the line shows idle");
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the line shows idle"
+    );
     knobs.hold_read.store(true, Ordering::SeqCst);
     press_id(&app, "SlOpenDialog::open-button");
     pump_until(&app, "Open did not start", |a| {

@@ -30,7 +30,8 @@ use crate::create_round::{Ctl, Shared, refresh};
 use crate::restore_round::RestoreHandle;
 use crate::round_timers::AutosaveDelay;
 use crate::ui::{
-    AppWindow, CreateBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge, SlItemRow,
+    AppWindow, CreateBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    SlItemRow,
 };
 use crate::{diag, worker};
 

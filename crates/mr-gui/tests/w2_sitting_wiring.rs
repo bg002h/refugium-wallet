@@ -1466,10 +1466,14 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     if common::has_label(&r.app, "Return to your work") {
         common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     }
-    assert!(r.app.global::<CreateBridge>().invoke_open_step(4), "step 4 opens");
+    assert!(
+        r.app.global::<CreateBridge>().invoke_open_step(4),
+        "step 4 opens"
+    );
     let (tx, rx) = std::sync::mpsc::channel();
     let calls = Arc::new(AtomicUsize::new(0));
-    r.create.set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
+    r.create
+        .set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
     let ticks = Arc::new(AtomicUsize::new(0));
     let at_release = Arc::new(AtomicUsize::new(usize::MAX));
     {
