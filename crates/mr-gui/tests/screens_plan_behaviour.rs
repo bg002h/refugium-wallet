@@ -3013,14 +3013,30 @@ fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
     use slint::Model as _;
     let app = wait_wallet(Epoch(2), Epoch(1));
     let sb = app.global::<ShellBridge>();
-    assert!(sb.get_wallet_total().ends_with("sBTC"), "{}", sb.get_wallet_total());
-    assert!(sb.get_wallet_visual() && sb.get_wallet_is_wait(), "a stopwatch, not a tile");
+    assert!(
+        sb.get_wallet_total().ends_with("sBTC"),
+        "{}",
+        sb.get_wallet_total()
+    );
+    assert!(
+        sb.get_wallet_visual() && sb.get_wallet_is_wait(),
+        "a stopwatch, not a tile"
+    );
     assert!(!sb.get_wallet_state().is_empty(), "the state word");
-    assert!(!sb.get_wallet_tag().is_empty(), "the state tag beside the title");
+    assert!(
+        !sb.get_wallet_tag().is_empty(),
+        "the state tag beside the title"
+    );
     assert!(sb.get_wallet_lanes().row_count() >= 1);
-    assert_eq!(sb.get_wallet_lanes().row_count(), sb.get_wallet_activity().row_count());
+    assert_eq!(
+        sb.get_wallet_lanes().row_count(),
+        sb.get_wallet_activity().row_count()
+    );
     let a = sb.get_wallet_activity().row_data(0).expect("a row");
     assert!(a.block.starts_with("block "), "{}", a.block);
     assert!(!a.opens.is_empty(), "the Opens column");
-    assert!(enabled(&app, "Move forward"), "the actions card still works");
+    assert!(
+        enabled(&app, "Move forward"),
+        "the actions card still works"
+    );
 }

@@ -4324,12 +4324,19 @@ fn wv_lanes_one_per_coin_oldest_first() {
     assert!(s.lanes[0].oldest && !s.lanes[1].oldest && !s.lanes[2].oldest);
     assert_eq!(s.lanes[2].amount, sbtc(1_000), "unconfirmed last");
     assert!(s.lanes[0].bar && s.lanes[1].bar && !s.lanes[2].bar);
-    assert!(s.lanes[0].x0 < 0.5 && s.lanes[0].x0 > 0.49, "{}", s.lanes[0].x0);
-    assert!(s.lanes[0].x1 > 0.99 && s.lanes[0].x1 <= 1.0, "{}", s.lanes[0].x1);
+    assert!(
+        s.lanes[0].x0 < 0.5 && s.lanes[0].x0 > 0.49,
+        "{}",
+        s.lanes[0].x0
+    );
+    assert!(
+        s.lanes[0].x1 > 0.99 && s.lanes[0].x1 <= 1.0,
+        "{}",
+        s.lanes[0].x1
+    );
     assert!(s.lanes[0].x0 < s.lanes[1].x0, "older arrived earlier");
     assert_eq!(
-        s.lanes[0].note,
-        s.rows[2],
+        s.lanes[0].note, s.rows[2],
         "a lane's note is the coin's own row text"
     );
 }

@@ -47,12 +47,15 @@ export component Crumb inherits HorizontalLayout {
 
 // A card of the wallet screen (boards D3, D4): the panel with its 1 px edge.
 component Card inherits Rectangle {
+    // The bottom edge's room under the last line.
+    in property <length> slack: 24px;
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.line-soft;
     border-radius: 12px;
     VerticalLayout {
         padding: 18px;
+        padding-bottom: root.slack;
         spacing: 10px;
         alignment: start;
         @children
@@ -152,16 +155,9 @@ component WaitRing inherits Rectangle {
             text: ShellBridge.wallet-left;
             horizontal-alignment: center;
             font-family: Theme.mono;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             color: Theme.text;
-        }
-        if ShellBridge.wallet-left != "": Text {
-            text: "blocks left";
-            horizontal-alignment: center;
-            font-family: Theme.body;
-            font-size: Theme.tag-min;
-            color: Theme.caption;
         }
     }
 }
@@ -216,7 +212,7 @@ component Lane inherits HorizontalLayout {
     in property <float> x1;
     spacing: 12px;
     VerticalLayout {
-        width: 120px;
+        width: 150px;
         alignment: start;
         Text {
             text: root.amount;
@@ -274,10 +270,107 @@ component ColHead inherits Text {
     color: Theme.caption;
 }
 
+// The wait or date card of the picture row (D3, D4, DarkWait): the stopwatch or the calendar
+// tile, its state and the card's lines.
+component RingCard inherits Card {
+        CardHeading { text: ShellBridge.wallet-is-wait ? "The wait" : "The date"; }
+        HorizontalLayout {
+            alignment: center;
+            if ShellBridge.wallet-is-wait: WaitRing { }
+            if !ShellBridge.wallet-is-wait: DateTile { }
+        }
+        if ShellBridge.wallet-is-wait && ShellBridge.wallet-left != "": Text {
+            text: "blocks left";
+            horizontal-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: Theme.caption;
+        }
+        if ShellBridge.wallet-state != "": Text {
+            text: ShellBridge.wallet-state;
+            horizontal-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: ShellBridge.wallet-ring-amber || ShellBridge.wallet-tag-kind == 2 || ShellBridge.wallet-tag-kind == 3 ? Theme.amber : Theme.ice;
+        }
+        for line in ShellBridge.wallet-card: Text {
+            text: line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+}
+
+// The deposit lanes or the who-can-spend table (D3, D4).
+component LanesCard inherits Card {
+    in property <bool> medium;
+    in property <bool> narrow;
+        if ShellBridge.wallet-is-wait: CardHeading { text: "Each deposit's wait"; }
+        if !ShellBridge.wallet-is-wait: CardHeading { text: "Who can spend, and from when"; }
+        for line in ShellBridge.wallet-deposits: Text {
+            text: line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if ShellBridge.wallet-is-wait && ShellBridge.wallet-lanes.length > 0 && !root.narrow: HorizontalLayout {
+            spacing: 12px;
+            Rectangle { width: 150px; }
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: space-between;
+                ColHead { text: root.medium ? "12 mo ago" : "12 months ago"; }
+                if !root.medium: ColHead { text: "6 months ago"; }
+                ColHead { text: "Today"; }
+                if !root.medium: ColHead { text: "in 6 months"; }
+                ColHead { text: root.medium ? "in 12 mo" : "in 12 months"; }
+            }
+        }
+        if ShellBridge.wallet-is-wait: VerticalLayout {
+            spacing: 12px;
+            for l in ShellBridge.wallet-lanes: Lane {
+                amount: l.amount;
+                note: l.note;
+                tag: l.oldest ? "oldest: the ring" : "its own wait";
+                bar: l.bar;
+                x0: l.x0;
+                x1: l.x1;
+            }
+        }
+        if !ShellBridge.wallet-is-wait: VerticalLayout {
+            spacing: 6px;
+            for w in ShellBridge.wallet-who: HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: w.who;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: w.when;
+                    horizontal-alignment: right;
+                    font-family: Theme.mono;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 2;
+                }
+            }
+        }
+}
+
 export component WalletScreen inherits RoundPage {
     // Set from the window's width (below 960 px the cards stack, UI §6); the Activity list keeps
     // its Opens column down to 960 px (pass 2 Q11).
     in property <bool> narrow;
+    // Set from the window's width (below 1200 px the Activity list takes its own row, R4).
+    in property <bool> medium;
     in-out property <bool> details-open: false;
     // The actions card's Receive, and a wallet opened with Receive pressed (SP-9): scroll to the
     // Receive here section, focus its button and press it when no address shows yet.
@@ -421,96 +514,16 @@ export component WalletScreen inherits RoundPage {
             }
         }
         // The picture row (D3, D4): the stopwatch or the calendar tile, then the deposit lanes or
-        // who can spend and from when.
-        if ShellBridge.wallet-body && ShellBridge.wallet-visual: GridLayout {
+        // who can spend and from when; the cards stack in the narrow window.
+        if ShellBridge.wallet-body && ShellBridge.wallet-visual && !root.narrow: HorizontalLayout {
             spacing: 16px;
-            Card {
-                row: 0;
-                col: 0;
-                horizontal-stretch: 1;
-                CardHeading { text: ShellBridge.wallet-is-wait ? "The wait" : "The date"; }
-                HorizontalLayout {
-                    alignment: center;
-                    if ShellBridge.wallet-is-wait: WaitRing { }
-                    if !ShellBridge.wallet-is-wait: DateTile { }
-                }
-                if ShellBridge.wallet-state != "": Text {
-                    text: ShellBridge.wallet-state;
-                    horizontal-alignment: center;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    font-weight: 600;
-                    color: ShellBridge.wallet-ring-amber || ShellBridge.wallet-tag-kind == 2 || ShellBridge.wallet-tag-kind == 3 ? Theme.amber : Theme.ice;
-                }
-                for line in ShellBridge.wallet-card: Text {
-                    text: line;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                }
-            }
-            Card {
-                row: root.narrow ? 1 : 0;
-                col: root.narrow ? 0 : 1;
-                horizontal-stretch: 2;
-                if ShellBridge.wallet-is-wait: CardHeading { text: "Each deposit's wait"; }
-                if !ShellBridge.wallet-is-wait: CardHeading { text: "Who can spend, and from when"; }
-                for line in ShellBridge.wallet-deposits: Text {
-                    text: line;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                }
-                if ShellBridge.wallet-is-wait && ShellBridge.wallet-lanes.length > 0 && !root.narrow: HorizontalLayout {
-                    spacing: 12px;
-                    Rectangle { width: 120px; }
-                    HorizontalLayout {
-                        horizontal-stretch: 1;
-                        alignment: space-between;
-                        ColHead { text: "12 months ago"; }
-                        ColHead { text: "6 months ago"; }
-                        ColHead { text: "Today"; }
-                        ColHead { text: "in 6 months"; }
-                        ColHead { text: "in 12 months"; }
-                    }
-                }
-                if ShellBridge.wallet-is-wait: VerticalLayout {
-                    spacing: 12px;
-                    for l in ShellBridge.wallet-lanes: Lane {
-                        amount: l.amount;
-                        note: l.note;
-                        tag: l.oldest ? "oldest: the ring" : "its own wait";
-                        bar: l.bar;
-                        x0: l.x0;
-                        x1: l.x1;
-                    }
-                }
-                if !ShellBridge.wallet-is-wait: VerticalLayout {
-                    spacing: 6px;
-                    for w in ShellBridge.wallet-who: HorizontalLayout {
-                        spacing: 12px;
-                        Text {
-                            text: w.who;
-                            font-family: Theme.body;
-                            font-size: Theme.body-size;
-                            color: Theme.text;
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
-                        }
-                        Text {
-                            text: w.when;
-                            horizontal-alignment: right;
-                            font-family: Theme.mono;
-                            font-size: Theme.body-min;
-                            color: Theme.text;
-                            wrap: word-wrap;
-                            horizontal-stretch: 2;
-                        }
-                    }
-                }
-            }
+            RingCard { horizontal-stretch: 1; }
+            LanesCard { horizontal-stretch: 2; medium: root.medium; narrow: root.narrow; }
+        }
+        if ShellBridge.wallet-body && ShellBridge.wallet-visual && root.narrow: VerticalLayout {
+            spacing: 16px;
+            RingCard { }
+            LanesCard { medium: root.medium; narrow: root.narrow; }
         }
         // The lower row (D3, D4): the actions card, the Activity list with its Opens column, and
         // Receive here.
@@ -519,7 +532,7 @@ export component WalletScreen inherits RoundPage {
             Card {
                 row: 0;
                 col: 0;
-                horizontal-stretch: 2;
+                horizontal-stretch: 3;
                 CardHeading { text: "This wallet's actions"; }
         // The actions card (SP-8 item 6): each button with its line or off reason beside it;
         // Receive's T-WS-17 button and T-WS-18 under it; mr's panel once; then T-WS-15. Send
@@ -591,16 +604,17 @@ export component WalletScreen inherits RoundPage {
         }
             }
             Card {
-                row: root.narrow ? 1 : 0;
-                col: root.narrow ? 0 : 1;
-                horizontal-stretch: 3;
+                row: root.narrow ? 2 : root.medium ? 1 : 0;
+                col: root.narrow || root.medium ? 0 : 1;
+                colspan: root.medium && !root.narrow ? 2 : 1;
+                horizontal-stretch: 5;
                 CardHeading { text: "Activity"; }
                 if !root.narrow: HorizontalLayout {
                     spacing: 8px;
-                    ColHead { text: "WHEN"; width: 80px; }
+                    ColHead { text: "WHEN"; width: 96px; }
                     ColHead { text: "WHAT"; horizontal-stretch: 1; }
-                    ColHead { text: "AMOUNT"; width: 110px; horizontal-alignment: right; }
-                    ColHead { text: "OPENS"; width: 110px; }
+                    ColHead { text: "AMOUNT"; width: 130px; horizontal-alignment: right; }
+                    ColHead { text: "OPENS"; width: 150px; }
                 }
                 for a in ShellBridge.wallet-activity: VerticalLayout {
                     if root.narrow: VerticalLayout {
@@ -631,8 +645,8 @@ export component WalletScreen inherits RoundPage {
                     spacing: 8px;
                     Text {
                         text: a.when;
-                        width: 80px;
-                        font-family: Theme.mono;
+                        width: 96px;
+                        font-family: Theme.body;
                         font-size: Theme.tag-min;
                         color: Theme.text-muted;
                         wrap: word-wrap;
@@ -655,7 +669,7 @@ export component WalletScreen inherits RoundPage {
                     }
                     Text {
                         text: a.amount;
-                        width: 110px;
+                        width: 130px;
                         horizontal-alignment: right;
                         font-family: Theme.mono;
                         font-size: Theme.body-min;
@@ -664,7 +678,7 @@ export component WalletScreen inherits RoundPage {
                     }
                     Text {
                         text: a.opens;
-                        width: 110px;
+                        width: 150px;
                         font-family: Theme.body;
                         font-size: Theme.tag-min;
                         color: Theme.text-muted;
@@ -674,9 +688,9 @@ export component WalletScreen inherits RoundPage {
                 }
             }
             Card {
-                row: root.narrow ? 2 : 0;
-                col: root.narrow ? 0 : 2;
-                horizontal-stretch: 2;
+                row: root.narrow ? 1 : 0;
+                col: root.narrow ? 0 : root.medium ? 1 : 2;
+                horizontal-stretch: 3;
         // Receive here (SP-9): the heading, the button, the box, Copy, the amber lines, T-RB-06,
         // mr's panel; off, the Receive off reason (SP-8) stands under the heading, as on the card.
         receive-section := VerticalLayout {

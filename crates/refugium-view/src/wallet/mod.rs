@@ -14,4 +14,6 @@ pub use label::{
     days_to_date, read_label, wallet_descriptor, wallet_open_height,
 };
 pub use picker::{Picker, PickerRow, PickerRowInput, ReceiveEntry, picker_row};
-pub use screen::{ActivityRow, Coin, LANE_SPAN, Lane, Note, Visual, WalletInput, WalletScreen, wallet_screen};
+pub use screen::{
+    ActivityRow, Coin, LANE_SPAN, Lane, Note, Visual, WalletInput, WalletScreen, wallet_screen,
+};
