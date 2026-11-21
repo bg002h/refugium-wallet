@@ -157,19 +157,26 @@ Note: M1 to M5 above are the five matcher mutants; M6 is the whole-plate one. Th
 | c69_register_refused | C | model | TRACE | no radios | T-CE-23 shown for every seat; needs attention not set |
 | c69_register_every_seat_line | C | model | TRACE | no seats line | a quorum rule (T-CE-24 gone at two of three) |
 | c69_register_makes_live | C | model | TRACE; plan leg: after the first "Registered" the radio is set back to none: steps 1 to 5 stay read-only and Mint stays disabled (C9-6 item 6 "Live, once set, stays") | nothing locks | live computed from the current radios |
-| c69_register_refuge_choice_bmo | C | model | TRACE | no refuge radios | radios shown for a one-refuge card or a preset; refuge radios enabled once live |
+| c69_register_refuge_choice_bmo | C | model | TRACE [pending erratum STOP-mpol-1] | no refuge radios | radios shown for a one-refuge card or a preset; refuge radios enabled once live |
 | c69_register_offline_copy_tick | C | model | TRACE | no T-CE-47 | tick shown on an item minted in this session; T-CE-19 enabled before the tick |
 | c69_register_epoch_refused_at_mint_tip | C | model | TRACE | no refusal path | disabling T-CE-19 without showing mr's panel |
 | c69_step_record_unparsable | C | model | TRACE | live is false on a bad record | treating a bad record as "no record" (not live) |
 | c69p_c_typed_tip_step8 | C | model | step 8's half of c69_register_typed_tip: e computed at the Mint's tip; the fields T-CE-45 and T-CE-46 take digits only and T-CE-48 takes the tip; a typed later tip at which the epoch seam answers e + 1 and T-CE-48 pressed: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio cleared, step 8 not done, live stays; a tip below the kept one shows T-CE-49 and keeps e; the tip fields and T-CE-48 show only while T-CE-19 is not held back by item 3b. Plan leg of C9-6 item 8's last sentence (the I-3 fold): when the seam refuses or answers none for a TYPED tip, e, the kept tip, the rows and the record stay as they were, mr's answer and panel show under the fields, and T-CE-19 is not disabled for that reason | step 8 has no tip fields | clearing e on a mistyped tip; accepting an older tip |
 | c69p_c_epoch_kept | C | model | e is computed once, when step 8 first opens for the card (one seam request at the Mint's tip), and again only when the refuge changes (at the kept tip) or a tip is typed: reopening step 8 makes no request (C9-6 item 8) | every render calls the seam | recomputing at each open (a moving e) |
 | c69p_c_heads | C | model | step 8 head: title "Register signers", intro T-CE-17; T-CE-18 line with `<WALLET>` in SP-9's "<R>, <E>" form and `<NAME>` = set id first 8, `-r<k>e<e>s0`; T-CE-19 button; the default file name `<NAME>.json`; T-CE-20 after a save; T-CE-51 under the rows once every seat is Registered (C9-6 items 1 to 3c) | no step 8 | NAME with the wrong separator or the refuge and epoch swapped |
-| c69_register_file | C | gui | TRACE | no file button | calling a node; a consent set true; desc_template or keys_info differing from `api::member_policy` for the same card |
-| c69_register_file_no_node | C | gui | TRACE | no file with no node | step 8 reading a node tip |
+| c69_register_file | C | gui | TRACE [pending erratum STOP-mpol-1] | no file button | calling a node; a consent set true; desc_template or keys_info differing from `api::member_policy` for the same card |
+| c69_register_file_no_node | C | gui | TRACE [pending erratum STOP-mpol-1] | no file with no node | step 8 reading a node tip |
 | c69_ticks_saved_reopen | C | gui | TRACE | the record is not read back | ticks kept in memory only (STOP-7 (a)) |
 
 FILTER C refugium-view create_6_9 11 c69_register_rows c69_register_refused c69_register_every_seat_line c69_register_makes_live c69_register_refuge_choice_bmo c69_register_offline_copy_tick c69_register_epoch_refused_at_mint_tip c69_step_record_unparsable c69p_c_typed_tip_step8 c69p_c_epoch_kept c69p_c_heads
 FILTER C mr-gui create_6_9_behaviour 3 c69_register_file c69_register_file_no_node c69_ticks_saved_reopen
+
+**[pending erratum STOP-mpol-1] (coordinator, 2026-11-21).** The mr spec for `api::member_policy` (mr#217) found that C9-6 item 3's
+input, `finish_source.keys`, is refused by `mr member --as policy` (records are refused). The recommended fix, pending the
+architect, is an rw erratum so step 8 passes `api::record_plates`' plates with the Mint's seat checks. The plan does not
+choose: every phase-C row that depends on that input is marked "[pending erratum STOP-mpol-1]" in its expected cell
+(c69_register_file, c69_register_file_no_node, c69_register_refuge_choice_bmo). Their Rule cells are not final until the
+erratum lands; the C0 fact report also covers the input form.
 
 C0 (before any file is written, C9-20 item 3): the build fact-checks the BIP 388 JSON form, the multipath key form and the
 name rule against Coldcard Edge at 825ab7d (`shared/wallet.py`, `shared/descriptor.py`) and mr-codec's
