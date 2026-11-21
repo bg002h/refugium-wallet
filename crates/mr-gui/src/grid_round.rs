@@ -23,8 +23,8 @@ use crate::ui::{
 
 /// The row's height without a taller cell (GR-4.1).
 const ROW_H: f32 = 222.0;
-/// A cell's least height (GR-5.1).
-const CELL_H: f32 = 190.0;
+/// A cell's least height (GR-5.1): the tag ends inside the cell (G-S1).
+const CELL_H: f32 = 236.0;
 /// The bar well's height (GR-5.2).
 const BAR_WELL: f32 = 58.0;
 /// The stopwatch's dial radius (GR-6).

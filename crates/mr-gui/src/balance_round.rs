@@ -27,7 +27,7 @@ use refugium_view::action::{
 };
 use refugium_view::balance::{
     self, AddressApi, BalanceModel, ClockTime, ReadCall, ReadDone, RealAddressApi, ReceiveCall,
-    ReceiveDone, ReceiveStart, TitleRow,
+    ReceiveDone, ReceiveStart,
 };
 use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -42,7 +42,7 @@ use crate::node_screen::NodeHandle;
 use crate::restore_round::RestoreHandle;
 use crate::round_fields::panel_view;
 use crate::ui::{
-    ActionBridge, AppWindow, BalanceBridge, BlMember, PanelView, RoundBridge, SdFrom, SendBridge,
+    ActionBridge, AppWindow, BalanceBridge, PanelView, RoundBridge, SdFrom, SendBridge,
 };
 use crate::{diag, worker};
 
@@ -179,7 +179,6 @@ pub fn install(
     b.set_copy_label(balance::COPY_LABEL.into());
     b.set_confirmed_label(balance::CONFIRMED_LABEL.into());
     b.set_unconfirmed_label(balance::UNCONFIRMED_LABEL.into());
-    b.set_send_label(send_model::SEND_LABEL.into());
     install_send(app, &ctl);
     install_action(app, &ctl);
 
@@ -1196,21 +1195,6 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
 
-fn members(rows: &[TitleRow]) -> ModelRc<BlMember> {
-    let v: Vec<BlMember> = rows
-        .iter()
-        .map(|m| BlMember {
-            title: m.title.as_str().into(),
-            spoken: m.spoken.as_str().into(),
-            labels: strings(&m.labels),
-            plain: strings(&m.plain),
-            confirmed: m.confirmed_text().into(),
-            unconfirmed: m.unconfirmed_text().into(),
-        })
-        .collect();
-    ModelRc::new(VecModel::from(v))
-}
-
 /// Push the model's state into `BalanceBridge`.
 fn refresh(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
@@ -1282,9 +1266,6 @@ fn refresh(app: &AppWindow, c: &Shared) {
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
-                b.set_members(members(&s.rows));
-                b.set_empty_members(members(&s.empty_rows));
-                b.set_fold_label(s.fold.clone().unwrap_or_default().into());
                 b.set_core_line(s.core_line.clone().unwrap_or_default().into());
                 b.set_read_line(s.read_line.as_str().into());
             }

@@ -6,23 +6,11 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { DetailsButton, MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
-import { PageTitle, TitleLine } from "parts.slint";
+import { MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { PageTitle } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.slint";
-
-// One row (a refuge and epoch; D24-E38): its title line, the labels of its
-// members (each verbatim, smaller) and its two sums.
-export struct BlMember {
-    title: string,
-    spoken: string,
-    labels: [string],
-    // [W3e] Its labels in plain words; empty: the labels show unfolded.
-    plain: [string],
-    confirmed: string,
-    unconfirmed: string,
-}
 
 // One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
 export struct PickerItem {
@@ -66,9 +54,6 @@ export global BalanceBridge {
     in property <[string]> elapsed;
     in property <string> confirmed;
     in property <string> unconfirmed;
-    in property <[BlMember]> members;
-    in property <[BlMember]> empty-members;
-    in property <string> fold-label;
     in property <string> core-line;
     in property <string> read-line;
     // §12.2 "The offer note" (rescan ruling 2026-10-21): on Balance,
@@ -105,7 +90,6 @@ export global BalanceBridge {
     callback refresh();
     // Send (D23-7, §12.3): the button on Balance, enabled only while Balance
     // shows amounts, otherwise disabled with Balance's text.
-    in property <string> send-label;
     in property <bool> send-enabled;
     in property <string> send-reason;
 
@@ -188,47 +172,7 @@ export component RefreshRow inherits VerticalLayout {
     if root.show-reason && root.reason != "": Muted { text: root.reason; }
 }
 
-component MemberRow inherits VerticalLayout {
-    in property <BlMember> m;
-    spacing: 4px;
-    if root.m.title != "": TitleLine {
-        text: root.m.title;
-        spoken: root.m.spoken;
-    }
-    // [W3e] The spending conditions in plain words, under the title.
-    for p in root.m.plain: member-plain := SelectableText {
-        text: p;
-        font-family: Theme.body;
-        font-size: Theme.body-size;
-        color: Theme.text;
-    }
-    // Its two amounts, one block on one line, three spaces between
-    // (D24-E32 (15)).
-    member-amounts := SelectableText {
-        text: BalanceBridge.confirmed-label + ": " + root.m.confirmed + "   " + BalanceBridge.unconfirmed-label + ": " + root.m.unconfirmed;
-        font-family: Theme.body;
-        font-size: Theme.body-min;
-        color: Theme.text-muted;
-    }
-    // [W3e] mr's labels: under "Show details" when the plain line shows.
-    property <bool> details-open: false;
-    if root.m.plain.length > 0: DetailsButton {
-        open: root.details-open;
-        toggled => { root.details-open = !root.details-open; }
-    }
-    if root.m.plain.length == 0 || root.details-open: VerticalLayout {
-        spacing: 4px;
-        for l in root.m.labels: member-label := SelectableText {
-            text: l;
-            font-family: Theme.body;
-            font-size: Theme.body-min;
-            color: Theme.text-muted;
-        }
-    }
-}
-
 export component BalanceScreen inherits RoundPage {
-    property <bool> show-empty: false;
     content-height: body.preferred-height;
     body := VerticalLayout {
         padding: 32px;
@@ -326,36 +270,11 @@ export component BalanceScreen inherits RoundPage {
                     }
                 }
             }
-            for m in BalanceBridge.members: MemberRow { m: m; }
-            if BalanceBridge.fold-label != "": HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: BalanceBridge.fold-label;
-                    clicked => { root.show-empty = !root.show-empty; }
-                }
-            }
-            if root.show-empty: VerticalLayout {
-                spacing: 14px;
-                for m in BalanceBridge.empty-members: MemberRow { m: m; }
-            }
             if BalanceBridge.core-line != "": balance-core-line := SelectableText {
                 text: BalanceBridge.core-line;
                 font-family: Theme.body;
                 font-size: Theme.body-size;
                 color: Theme.text;
-            }
-        }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 12px;
-            WizButton {
-                label: BalanceBridge.send-label;
-                enabled: BalanceBridge.send-enabled;
-                reason: BalanceBridge.send-reason;
-                clicked => {
-                    BalanceBridge.send-opened();
-                    ShellBridge.navigate(Route.round-send);
-                }
             }
         }
     }

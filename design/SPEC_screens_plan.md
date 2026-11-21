@@ -203,7 +203,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-EN-03 | Create's finish, disabled reason | Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go. | architect D1 |
 | T-EN-04 | Restore steps 2 to 4, inputs held by Create's finish | These are the card, the key plates and the seat checks this card was minted with. To check your engraved plates, close this Refugium and open Restore from Start. | architect D1b |
 | T-EN-05 | Create's finish, 'Checked, not every seat tied' | mr could not tie every seat's key to this card with the seat checks its Mint printed, so nothing is watched. Open Restore from Start with your plates and kit notes. | architect D1b |
-| T-DB-01 | dashboard title | Dashboard | author (the rail caption) |
+| T-DB-01 | dashboard title | Where your bitcoin rests | Brian 2026-11-21 (the canvas boards; was "Dashboard", the rail caption) |
 | T-DB-02 | dashboard total line | Total in this Refugium: <TOTAL>, of which <UNCONFIRMED> unconfirmed | pass 1 board D1, author |
 | T-DB-03 | dashboard total line, no read with amounts | Total in this Refugium: not read yet | pass 1 W-D2-3 |
 | T-DB-04 | wait wallet cell with an epoch date | opens <EPOCH WHEN> at the latest | pass 2 Q9 (a) |

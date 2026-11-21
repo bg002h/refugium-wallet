@@ -96,7 +96,7 @@ pub fn no_member_for(w: &str) -> String {
 /// T-RB-01: the read button.
 pub const RECHECK_LABEL: &str = "Recheck balance";
 /// T-DB-01: the dashboard title.
-pub const DASHBOARD_TITLE: &str = "Dashboard";
+pub const DASHBOARD_TITLE: &str = "Where your bitcoin rests";
 /// T-DB-03: the total line with no read with amounts.
 pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
 /// T-EN-01: Restore step 6's last button.
