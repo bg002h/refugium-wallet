@@ -6002,7 +6002,11 @@ fn slp4_restore_draft_public_only() {
     assert!(m.edit_digest(seed));
     let i = m.add_plate();
     assert!(m.edit_plate(i, seed));
-    let bytes: Vec<u8> = m.to_draft().into_iter().flat_map(|r| r.data).collect();
+    let bytes: Vec<u8> = m
+        .to_draft()
+        .into_iter()
+        .flat_map(|mut r| std::mem::take(&mut r.data))
+        .collect();
     assert!(!String::from_utf8_lossy(&bytes).contains("abandon"));
 
     // Check's results are not in it: a model that ran Check holds the records
