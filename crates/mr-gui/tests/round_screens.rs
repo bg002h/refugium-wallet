@@ -5016,7 +5016,12 @@ fn round_no_call_on_mock_time() {
     let mut found_four = Vec::new();
     let mut found_wide = Vec::new();
     for p in &entries {
-        let name = p.strip_prefix(&src).unwrap().display().to_string();
+        let name = p
+            .strip_prefix(&src)
+            .unwrap()
+            .display()
+            .to_string()
+            .replace('\\', "/");
         let text = std::fs::read_to_string(p).unwrap();
         let n4 = text
             .lines()
