@@ -4220,3 +4220,38 @@ fn scpp_send_result_after_reopen() {
         "(0, 0)'s fallback block shows on Send of (0, 2)"
     );
 }
+
+#[test]
+fn rr_two_floors_only_the_earliest_date_is_reached() {
+    let two = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks; @1 from 2040-01-01 and each UTXO's confirmation + 100 blocks";
+    let w = Wal::new(two)
+        .coins(&[(150_000u64, 10u64)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(999_991 + 52_560)
+        )]
+    );
+}
+
+#[test]
+fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
+    let w = Wal::new(WAIT_CAL)
+        .coins(&[(150_000u64, 10u64)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let s = w.screen();
+    assert_eq!(
+        s.card,
+        vec![format!(
+            "The oldest coins here open to your heirs at {}.",
+            w.when(999_991 + 52_560)
+        )]
+    );
+    assert!(
+        s.rows[0].ends_with(&w.when(999_991 + 52_560)),
+        "{:?}",
+        s.rows
+    );
+}

@@ -394,6 +394,15 @@ impl Reading {
         if self.seconds_wait {
             return None;
         }
+        let earliest = self
+            .parts
+            .iter()
+            .flat_map(|p| p.locks.iter())
+            .filter_map(|l| match l {
+                Lock::FromDate(d) => Some(d.as_str()),
+                _ => None,
+            })
+            .min();
         self.parts
             .iter()
             .filter(|p| p.kind != PartKind::Open)
@@ -415,7 +424,7 @@ impl Reading {
                             heights = true;
                             0
                         }
-                        Lock::FromDate(_) if date_reached => {
+                        Lock::FromDate(d) if date_reached && Some(d.as_str()) == earliest => {
                             dated = true;
                             0
                         }
