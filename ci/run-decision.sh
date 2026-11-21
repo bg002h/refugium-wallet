@@ -164,6 +164,10 @@ CODE_DOCS=(
   design/PLAN_gui_save_load_v0-coverage.tsv
   # Named by scripts/spec-gate-grid.sh (Q-11 self-test plant; not run by CI).
   design/SPEC_screens_plan.md
+  # Read by a test: crates/refugium-view/tests/grid.rs (include_str!); named in grid code comments.
+  design/SPEC_grid.md
+  # Named in comments (crates/refugium-view/tests/regtest_grid.rs).
+  design/PLAN_grid.md
   # A design/ script: ci/run-decision-test.sh uses it as the listed-code case.
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).
