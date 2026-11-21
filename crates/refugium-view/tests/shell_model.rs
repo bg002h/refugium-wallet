@@ -284,12 +284,23 @@ fn journey_back_to_start_clears_the_screens_state() {
     assert_eq!(app.route(), Route::Start);
     assert!(app.wallet().is_none(), "the closed Refugium's wallet");
     assert!(!app.send_from_wallet(), "Send's origin");
+    // navigate() already resets this; journey_back_to_start_clears_receive_press pins back_to_start.
     assert!(!app.receive_pressed(), "Receive's press");
     assert_eq!(
         app.continue_to().0,
         Route::Start,
         "the Node screen's origin"
     );
+}
+
+#[test]
+fn journey_back_to_start_clears_receive_press() {
+    let mut app = AppView::new(fixtures::profiles());
+    app.select_profile(0).unwrap();
+    app.open_wallet_receive(0, 1, "Everyday");
+    assert!(app.receive_pressed());
+    app.back_to_start();
+    assert!(!app.receive_pressed(), "Receive's press");
 }
 
 #[test]
