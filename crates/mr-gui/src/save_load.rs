@@ -662,8 +662,23 @@ fn list_open_item(app: &AppWindow, c: &Shared, i: i32) {
 /// An item was opened: its screen shows. A Restore item opens Restore where it
 /// was saved, not at its first step, so Restore's `opened` is not called.
 fn show_opened_item(app: &AppWindow, c: &Shared) {
+    show_opened(app, c, true);
+}
+
+/// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
+fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
     let on_restore = c.borrow().save.session.item_on_restore();
-    if on_restore {
+    let to_dashboard = dashboard && {
+        let ctl = c.borrow();
+        let restore = ctl.save.restore.clone();
+        ctl.save.session.item_is_setup_on_restore()
+            && with_restore(&restore, |r| r.current_step()) == 5
+    };
+    if to_dashboard {
+        app.global::<ShellBridge>()
+            .invoke_navigate(Route::Dashboard);
+        redraw_restore(app, c);
+    } else if on_restore {
         app.global::<ShellBridge>().invoke_navigate(Route::Restore);
         redraw_restore(app, c);
     } else {
@@ -699,7 +714,7 @@ fn reopen_restore(app: &AppWindow, c: &Shared) {
         with_restore(&restore, |r| ctl.save.session.open_in_restore(r))
     };
     if opened {
-        show_opened_item(app, c);
+        show_opened(app, c, false);
     }
     refresh(app, c);
 }

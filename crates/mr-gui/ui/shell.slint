@@ -11,9 +11,14 @@ import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
 import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
-import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
+import { BalanceBridge, BalanceScreen } from "round/balance.slint";
+import { ReceivePicker } from "round/receive_picker.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
+import { ActionBridge, ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
+import { RailFrame } from "rail.slint";
+import { FindingPage, NvPage } from "pages.slint";
+import { WalletScreen } from "wallet.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
@@ -326,11 +331,14 @@ export component AppWindow inherits Window {
     title: "Refugium Wallet";
     preferred-width: 1440px;
     preferred-height: 1080px;
-    min-width: 360px;
+    min-width: 960px;
     min-height: 560px;
     background: Theme.ground;
     default-font-family: Theme.body;
     default-font-size: Theme.body-size;
+
+    // The window's minimum width (SP-3), read by tests.
+    out property <length> window-min-width: root.min-width;
 
     in property <[ProfileItem]> profiles;
     in property <ProfileItem> active-profile;
@@ -341,8 +349,14 @@ export component AppWindow inherits Window {
     in property <bool> profile-chrome;
     callback open-profile(int);
     callback switch-profile();
+    // An item of the icon rail was chosen (SP-3): 0 Dashboard, 1 Plates, 2 Signers, 3 Node, 4 Settings.
+    callback rail-picked(int);
 
     property <bool> narrow: root.width < Theme.narrow-below;
+    // A modal is open over the screen: Esc closes it and nothing else (SP-5).
+    property <bool> modal-open: CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
+        || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
+        || SaveLoadBridge.reopen-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open;
 
     ground := IceGround {
         // This round's start screen and Node screen, each with the status bar:
@@ -375,17 +389,25 @@ export component AppWindow inherits Window {
             }
         }
         if ShellBridge.route == Route.node: node-keys := PageKeys {
+            esc: ShellBridge.rail-shown && !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { if (ShellBridge.rail-shown) { self.focus(); } }
             paged(k) => { node-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                node-screen := NodeScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    name-only: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: ShellBridge.rail-shown;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    node-screen := NodeScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        name-only: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
@@ -443,31 +465,22 @@ export component AppWindow inherits Window {
             }
         }
         // Balance and the round's Receive (D23-6), with the same status bar.
-        if ShellBridge.route == Route.balance: balance-keys := PageKeys {
+        if ShellBridge.route == Route.dashboard: balance-keys := PageKeys {
             paged(k) => { balance-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                balance-screen := BalanceScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
-                }
-            }
-        }
-        if ShellBridge.route == Route.round-receive: receive-keys := PageKeys {
-            paged(k) => { receive-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                receive-screen := ReceiveScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    balance-screen := BalanceScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
@@ -475,23 +488,141 @@ export component AppWindow inherits Window {
         if ShellBridge.route == Route.round-send: send-keys := PageKeys {
             // SL-E36: Send's save dialog is inside SendScreen.
             paging: !SendBridge.save-open;
+            esc: !SendBridge.save-open && !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { self.focus(); }
             paged(k) => { send-screen.page(k); }
-            VerticalLayout {
-                StartFlowHeader { back => { root.switch-profile(); } }
-                send-screen := SendScreen { vertical-stretch: 1; }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    send-screen := SendScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        // Refresh the wait and Move forward, step 1 (SP-11), with the same status bar.
+        if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward: action-keys := PageKeys {
+            esc: !root.modal-open && !ActionBridge.save-open;
+            escaped => { ActionBridge.escaped(); }
+            init => { self.focus(); }
+            paged(k) => { action-screen.page(k); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    action-screen := ActionScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        // A wallet screen (A4, SP-5): the crumb, the title and the subtitle; its
+        // body is phase B's.
+        if ShellBridge.route == Route.wallet: wallet-keys := PageKeys {
+            esc: !root.modal-open;
+            escaped => { ShellBridge.close-page(); }
+            init => { self.focus(); }
+            paged(k) => { wallet-screen.page(k); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    wallet-screen := WalletScreen { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        // The rail's pages and the unbuilt pages behind them (A3, SP-13): each
+        // inside the icon rail, Esc doing what Close does.
+        if ShellBridge.route == Route.rail-plates || ShellBridge.route == Route.rail-signers
+            || ShellBridge.route == Route.rail-settings || ShellBridge.route == Route.tour
+            || ShellBridge.route == Route.manual-page || ShellBridge.route == Route.glossary-page: nv-keys := PageKeys {
+            esc: true;
+            escaped => { ShellBridge.close-page(); }
+            paged(k) => { nv-page.page(k); }
+            init => { self.focus(); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    nv-page := NvPage {
+                        vertical-stretch: 1;
+                        top-button: ShellBridge.route == Route.rail-plates ? "Recovery manual" : "";
+                        entries: ShellBridge.route == Route.rail-settings ? ["Recovery manual", "Glossary"]
+                            : ShellBridge.route == Route.tour ? ["Finding your way", "Recovery manual", "Glossary"] : [];
+                        entry(e) => {
+                            if (e == "Finding your way") { ShellBridge.navigate(Route.finding-your-way); }
+                            else if (e == "Recovery manual") { ShellBridge.navigate(Route.manual-page); }
+                            else { ShellBridge.navigate(Route.glossary-page); }
+                        }
+                    }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
+        if ShellBridge.route == Route.finding-your-way: finding-keys := PageKeys {
+            esc: true;
+            escaped => { ShellBridge.close-page(); }
+            paged(k) => { finding-page.page(k); }
+            init => { self.focus(); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    finding-page := FindingPage { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
                 }
             }
         }
         if ShellBridge.route != Route.start && ShellBridge.route != Route.node
             && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
-            && ShellBridge.route != Route.balance && ShellBridge.route != Route.round-receive
+            && ShellBridge.route != Route.dashboard
             && ShellBridge.route != Route.round-send
+            && ShellBridge.route != Route.round-refresh && ShellBridge.route != Route.round-move-forward
+            && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
+            && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
+            && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page
+            && ShellBridge.route != Route.glossary-page && ShellBridge.route != Route.wallet
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }
@@ -556,4 +687,6 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.reopen-question != "": SlReopenQuestion { }
     if SaveLoadBridge.open-question != "" && SaveLoadBridge.open-question-saved: SlOpenQuestionSaved { }
     if SaveLoadBridge.open-question != "" && !SaveLoadBridge.open-question-saved: SlOpenQuestionUnsaved { }
+    // The Receive picker (SP-9), over the dashboard.
+    if BalanceBridge.picker-open && ShellBridge.route == Route.dashboard: ReceivePicker { }
 }

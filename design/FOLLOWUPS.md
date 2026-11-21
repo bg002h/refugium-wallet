@@ -8261,7 +8261,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-coin-opening
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_coin_opening` on Core 31.1 with small locks (older(50), after(120 to 300)) per ruling R4 and the resume 11 ruling (a); the boundary values older(65535) and after(1260000) stay proven by the label-driven rows `scp_coin_opening_oldest` and `scp_coin_opening_no_confirmed` in screens_plan.rs, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: TRACE scp_coin_opening_oldest / _no_confirmed on signet coins from a funded preset card (3of5-2heirs: older(65535) | after(1260000)) and a Build-my-own S5 card: T-WS-07, T-WS-13 rows, T-RC-12, T-WS-34 match `testmempoolaccept` of an heir spend at the named height (RED at h + N - 1 too).
@@ -8269,7 +8269,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-refresh-recompute
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_refresh_recompute` on Core 31.1 with small locks (older(50)) per ruling R4 and the resume 11 ruling (a); the label-driven side is `scp_coin_opening_oldest`'s refresh leg in screens_plan.rs, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: refresh the oldest signet coin; the next read's T-WS-07 names the next-oldest coin's opening (no carried value).
@@ -8277,7 +8277,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-height-floor
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_height_floor` on Core 31.1 with a small floor (older(50) and after(300)) per ruling R4 and the resume 11 ruling (a); the boundary values stay proven by the label-driven S2 rows in screens_plan.rs (`scpp_wallet_cards` and `scpp_wallet_deposits`' T-WS-34 legs, `scpp_fallback_texts_calendar`'s T-SD-21 leg), ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: S2 label; open height the later; T-WS-34, T-SD-21.
@@ -8285,7 +8285,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## lock-kind-unordered
 
 - Tier: build
-- Status: owed-to-build
+- Status: closed (GREEN G1: regtest row `scpp_regtest_unordered` on Core 31.1 (B1, B2 and S4 cards; a date 30 days ahead or 30 days past at creation, small height locks) per ruling R4 and the resume 11 ruling (a); the label-driven unordered rows in screens_plan.rs (`scpp_wallet_cards`, `scpp_wallet_deposits`, `scpp_fallback_texts_calendar`) stay the proof of the preset's boundary values, ruling (b))
 - Owning phase: screens-plan build
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 5
 - Owed: (QT (a)) B1, B2 and S4 cards; texts while unreached, the one answer after each lock is reached (signet: a date in the past at mint and a height ahead).
@@ -8330,6 +8330,226 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: rw `design/agent-reports/architect-lock-kind-sweep-truth.md` (coordinator agent-reports; Claude Opus 5.5, claude-opus-5-5), section 4
 - Owed: "a date is reached" via o(k) is exact only when e's dates are one value per kind; a calendar floor beside a separate earlier date part reads "reached" at the earlier date. Build-my-own-only; QT (a) texts stay true (they name both), the floor's due test may be early.
 
+## screens-plan-plan-r1-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-1 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:460 `scpp_continue_action_off_to_wallet` "RED fails because Build hands out to step 1's target": at E2's RED Continue's body is a stub that sends nothing, so the row's first leg ("no AddressRequest is sent") PASSES on the stub and the row fails later, on the route (still step 1). The R3-revised fc keeps this cell. Fix: "RED fails because the stub stays on step 1 (no wallet screen)"; order the route assertion first.
+
+## screens-plan-plan-r1-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-2 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:385 D2 leg "RED state: `shape` None": built Send already passes the From member's shape (crates/refugium-view/src/send/mod.rs:632 `shape_of(&item.label)`, :662 `shape: shape.filter(|k| *k != 0)`; send/build.rs:162-170 `change_request(.., shape, ..)`), so the RED request has `shape` Some(1) and fails on `epoch` 0 (vs 3). Fix: "RED state: `epoch` 0 (Q-20), `shape` already Some(1)"; the "shape fixed at 0" mutant is still caught.
+
+## screens-plan-plan-r1-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-3 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:289, :305, :306 "stub shows T-WS-07", "Move forward is on", "Refresh is on" contradict the plan's own stub rule (PLAN:15-16, stubs return empty / `false`): an empty stub shows no card and leaves both buttons off; each row still fails, on the empty `<WAIT>` text or the missing T-AC-08 / T-AC-05 reason. Fix the three cells to "stub `<WAIT>` is empty", "no T-AC-08 reason", "no T-AC-05 reason".
+
+## screens-plan-plan-r1-m4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-4 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:88 R2 names "B3a (T-WS-06, T-WS-29, row `scpp_days_to_date`)" but that row is B1's (PLAN:255). Fix: "B1 (row `scpp_days_to_date`) and B3a (T-WS-06, T-WS-29)".
+
+## screens-plan-plan-r1-m5
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-5 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: the closing commit of `screens-plan-r1-m4-days-to-date-zero` ("the B3a commit made once the pin carries the mr fix", PLAN table and R5) has no step, FILTER, row name or pin check: the build can end with no owner scheduling it. Two conditions (mr fix lands after the build; nobody re-reads R5). Fix: a step "P3 (after mr's R2 fix lands): repin, add the equal-case legs to `scpp_days_to_date`, T-SD-12, T-AC-27, T-AC-28 rows", or a FOLLOWUPS line owned by the repin.
+
+## screens-plan-plan-r1-m6
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-6 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: Phase F amends design/SPEC_gui_save_load_v0.md (E11), which scripts/spec-saveload-gate.sh and scripts/plan-saveload-check.py quote-check (not in CI, ci/run-decision.sh:105-106); F does not say to run them (lesson 193). F is blocked on the notes erratum, which rewrites F. Fix: F's lead adds "run scripts/spec-saveload-gate.sh and the save-load plan gate after E11".
+
+## screens-plan-plan-r1-m7
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-7 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: SPEC:156 SP-10 Change says "with the everything choice on, Build needs no d(k) and runs as built", but the built Build always makes the change request (send/build.rs:322 `change_address(..)` and :344 `changeAddress`, also with everything; regtest_send.rs:214), while the binding TRACE rule (SPEC:505, "With the everything choice: no block and no change request") and PLAN's `scpp_send_change_everything_no_change` say none. The plan follows the TRACE row (binding), so no build choice; record a spec wording erratum ("runs as built, without the change request").
+
+## screens-plan-plan-r1-m8
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md M-8 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: the CHANGE lines omit tests the steps must rewrite: round_screens.rs `continue_after_synced_connect` (2305), `fold_i1_status_bar_not_reachable_text_and_retry` (1742), `status_bar_name_only_on_node_form` (2176), `stop_1_retry_beside_node_text` (1577) hold `Route::Balance` (A1) and the first and last `Route::RoundReceive` (C2, "Continue to Balance"/"Continue to Receive" presses), and C2 lists no round_screens test though SP-19 names its 9 `RoundReceive` sites (`round_entry_points`, `round_no_call_on_mock_time` hold 2 each and are listed at A1 only). Fails closed (the variant removals break the build), but the gate's counts do not cover them. Fix: add `CHANGE A1 mr-gui round_screens` names (fold_i1..., status_bar_name_only_on_node_form, continue_after_synced_connect, stop_1_retry_beside_node_text) and a `CHANGE C2 mr-gui round_screens 4 round_entry_points round_no_call_on_mock_time continue_after_synced_connect stop_1_retry_beside_node_text`.
+
+## screens-plan-plan-r1-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md N-1 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: PLAN:3-5 "rw#140 was OPEN when this was written; when it merges, merge origin/main": done at bbc4976; drop the sentence.
+
+## screens-plan-plan-r1-n2
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r1.md N-2 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: SPEC:431 E12 reuses `<W>` for `wait_text(N)` while SP-2 (SPEC:81) and ruling R1's stub label use `<W>` = "<R>, <E>"; name E12's placeholder `<WAIT>` (P1 applies E12, A4 uses `<W>`).
+
+## screens-plan-plan-r2-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md M-1 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 272 (`scpp_epoch_values_until_next_recheck`, B2): the new clause "a Continue whose reads leave the action off replaces refuge k's d, o and tip" is an E2 behaviour, but the row sits in B2, where Continue's Build does not exist. B2's GREEN cannot exercise it, and the clause is covered only by the E2 row. Move the clause out of B2 (or mark "(tested at E2)").
+## screens-plan-plan-r2-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md M-3 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 520 (G1 command): without `--no-fail-fast` nextest stops scheduling after the first failure, so "4 tests run, 4 failed" is likely but not guaranteed; `scripts/regtest.sh` uses `--no-fail-fast --no-tests=fail`. Add both flags. I ran the command as printed with `RW_BITCOIN_BIN` unset on this HEAD: it stops with "no test target named regtest_screens" (exit 101), as expected before G1 writes that file; the RED claim is therefore only checkable in G1's own RED commit.
+## screens-plan-plan-r2-m4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md M-4 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 279 "every row asserts H above `blocks` only": G1's `scpp_regtest_coin_opening` has a `from height` spend that succeeds at tip X = H, i.e. H equal to `blocks`. If that row renders the app's text at that tip it asserts the equal case, before the pin may carry R2's mr change. Say that G1 names X from the label only and renders no text at tip = H until the pin, or scope the sentence to B3a.
+## screens-plan-plan-r2-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r2.md N-1 (Claude Sonnet 5.5, claude-sonnet-5-5)
+- Owed: PLAN 520: expected "4 tests run, 4 failed" is not nextest's printed line ("4 tests run: 0 passed, 4 failed, 0 skipped"); quote the real line.
+
+## screens-plan-plan-r3-i1
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-1, line 9 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step G1: the folded text is built and its RED row runs as printed (G1's one RED plant (h + N - 1) does not make three of its four rows fail, or not for their stated reason).
+
+## screens-plan-plan-r3-i2
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-2, line 45 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step D2: the folded text is built and its RED row runs as printed (D3's RED row `scp_send_change_refusal_is_not_fallback` passes on D2's head).
+
+## screens-plan-plan-r3-i3
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-3, line 94 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step E2: the folded text is built and its RED row runs as printed (No row tests the r2 I-2 rule "a refresh with d none at Continue goes on" (missing case)).
+
+## screens-plan-plan-r3-i4
+
+- Tier: Important (round 3, fixed by its exact fix text)
+- Status: owed-to-build
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md I-4, line 122 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: step A1: the folded text is built and its RED row runs as printed (The per-step gate command fails as printed).
+
+## screens-plan-plan-r3-m1
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-1, line 148 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold efffe45] PLAN:461 `scpp_continue_kind_changed_replaces_held` RED cell "Continue keeps the held values": at E2's RED, Continue's body is a stub that reads nothing and shows nothing, so the row fails on its first leg (no T-AC-33), not on held values (the class of filed `screens-plan-plan-r1-m1`; same at :454 "`accept_deadline` false" and :456 "the call has a change address", where no request or call is made at all) [pre-existing for :454/:456]. Fix: "the stub Continue makes no reads and shows no T-AC-33".
+
+## screens-plan-plan-r3-m2
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-2, line 149 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold r1 1af7c83, kept by efffe45] PLAN:460 `scpp_continue_action_off_to_wallet`, d-refused leg: the row does not assert mr's panel on the wallet it lands on, but T-WS-19 (SPEC:246) ends "mr refused, as shown below". A build that holds "refused" without Continue's failure passes the row and shows T-WS-19 pointing at nothing (two conditions: d refused at Continue but not at step 1; the build drops the failure). Fix: add "with mr's panel of Continue's refused call once under the buttons".
+
+## screens-plan-plan-r3-m3
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-3, line 150 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:604-612 "The full gate (every CI job)" omits three steps of CI's `regtest` job: `cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings` and the two "test-regtest" graph checks (.github/workflows/ci.yml:472-480). G1's new `regtest_screens` target is linted only by that clippy line. Fails closed on the head's CI.
+
+## screens-plan-plan-r3-m4
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-4, line 151 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:551 closes "screens-save-note-kind (SP-22)" at GREEN F1, but design/FOLLOWUPS.md has no `## screens-save-note-kind` entry (only SPEC:565 names it). F is blocked on the notes erratum. Fix: file the entry, or say F1's commit files and closes it.
+
+## screens-plan-plan-r3-m5
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-5, line 152 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:458 `scpp_continue_target_hand_out` "shape k (Some(1) for refuge 1)" names no refuge-1 case; both its fixtures are refuge 0 ((0, 0), (0, 2)). The builder has to make up the refuge-1 wallet and d. Fix: "and Move forward from (1, 0) with d(1) = 2 sends epoch 2 with `shape` Some(1)".
+
+## screens-plan-plan-r3-m6
+
+- Tier: Minor
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md M-6, line 184 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:126 `CHANGE P1 refugium-view create_menu 3 ...` omits `s4_minted_who_can_spend` (crates/refugium-view/tests/create_menu.rs:4048), which reads mr's own `create` output and changes with the pin alone. Run: a scratch worktree at 267f7f5 with only the mr-codec rev moved to 6a5d05c9eb58c22fb149b37edade7c04a51a23f5 (Cargo.toml and Cargo.lock), `nix develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast -j 8`: "1358 tests run: 1357 passed (3 slow), 1 failed, 20 skipped", the one failure `refugium-view::create_menu s4_minted_who_can_spend` at create_menu.rs:4067, left "spending path 2: @1 (creator) alone, 61,215 blocks (382 to 468 days) after each deposit", right "... 382 days after each deposit". Fails closed (the phase's full gate), the class of filed `screens-plan-plan-r1-m8` (SP-19's grep list is incomplete). Fix: "CHANGE P1 refugium-view create_menu 4 s4_editor_field_refusals s4_path_summaries s4_what_mint_makes s4_minted_who_can_spend". The run also shows the pin compiles with no rw change (no epoch seam exists before B2), so P1's "minimal compile fix" is empty when P1 precedes B2.
+
+## screens-plan-plan-r3-n1
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-1, line 156 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:33-34, :41, :107-110 still say phase 0 "waits on mr#201 landing"; it landed (mr master merge 6a5d05c9eb58c22fb149b37edade7c04a51a23f5, 2026-11-19) and P1 can name that rev. Add that this pin does NOT carry R2's mr change (mr 6a5d05c9 crates/mr-codec/src/guard.rs:2385 is still `if v < now`), so R2's "until the pin carries it" stays in force after P1.
+
+## screens-plan-plan-r3-n2
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-2, line 157 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold r1 1af7c83] PLAN:340, :386 "appends the leg to the row's TRACE Rule cell, the Quote cell unchanged": SP-20's columns are name | rule | expected (SPEC:482); there is no Quote cell, and "Rule cell" can be read as the `rule` column (which holds "SP-9") or the expected cell. Say "the expected cell".
+
+## screens-plan-plan-r3-n3
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-3, line 158 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [fold r1, efffe45] PLAN:89, :450, :460 "wallet (k, e) drawn for (or shows for) the new read": SPEC:174 says "drawn for the new values"; Continue makes no balance read, and "new read" can be taken as running one. Use "the new values".
+
+## screens-plan-plan-r3-n4
+
+- Tier: Nit
+- Status: deferred-minor
+- Owning phase: screens-plan build
+- Source: rw design/agent-reports/review-screens-plan-r3.md N-4, line 159 (Claude Opus 5.5, claude-opus-5-5)
+- Owed: [pre-existing] PLAN:104 "expected "N tests run, N failed"" is not nextest's line ("N tests run: 0 passed, N failed, 0 skipped"); filed `screens-plan-plan-r2-n1` names only :521.
 ## grid-plan-r3-deferred-minors
 
 - Tier: Minor
@@ -8433,6 +8653,43 @@ line reads "pending" until the owning thread files the primary entry.
   - M-2. W2-C-09 (texts.rs `W2_C_09`, SPEC_w2:695) names no next step. After a re-Mint on a finished sitting a new `mr-sitting sit` refuses the existing closing-out path (ST-START-07, mr SPEC_mr_sitting:1200), and W2-C-02 beside it says "Go back to mr-sitting to verify it", which is not runnable then. Safe (no deposit is enabled) but a dead end. Proposed ending, matching W2-C-08's own wording: append ` Make no deposit to this card until a wallet check passes.` A recovery step (answer ready again in the open sitting, or move the old closing result aside and run a new sitting) is undecided; see mr's `w1t-recheck-after-pass`.
   - N-2. FOLLOWUPS "Source: ... (a761c728)" lines name a superseded rev; fine as history.
 
+## h8-wayland-root-cause
+
+- Tier: mr-gui renderer (walk H-8)
+- Status: open
+- Owner: unset
+- Source: coordinator agent-reports/triage-femtovg-glyph-ghosting.md; branch fix/h8-x11-interim
+- Owed: find and fix why femtovg on native Wayland ghosts glyphs (clean under X11 and under the software renderer). Re-test native Wayland on slint 1.19 / femtovg 0.28, which needs Rust 1.95. Then drop the interim in `launcher.rs` (`renderers`, `drops_wayland`, `REFUGIUM_FEMTOVG_WAYLAND`).
+
+## g4-spec-erratum-x11
+
+- Tier: spec erratum (not edited here)
+- Status: open
+- Owner: unset
+- Source: walk H-8; branch fix/h8-x11-interim
+- Owed: `design/SPEC_framework_slint.md` G-4 step 1 ("It checks the X11 set or the Wayland set, according to the session (`WAYLAND_DISPLAY` or `DISPLAY`), not both") and step 2 ("It starts the real UI with femtovg in a child process") are out of step: on Wayland the femtovg child now runs with `WAYLAND_DISPLAY` removed (X11 via Xwayland) when `DISPLAY` is set, and with no `DISPLAY` the launcher starts software only. Opt-out: `REFUGIUM_FEMTOVG_WAYLAND=1`. Remove with `h8-wayland-root-cause`.
+
+## h8-interim-review-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/review-rw148-h8.md (Sonnet), fold r1; branch fix/h8-x11-interim
+- Owed: (M-1 CLOSED in fold r1: `WAYLAND_SOCKET` counts as Wayland and is removed from the femtovg child with `WAYLAND_DISPLAY`.)
+  - M-2. `libcheck` on Wayland checks only the Wayland set and `WAYLAND_GL`; the femtovg child, now on X11, needs `X11_SET` and libEGL/libGL. If they are missing it fails before the first frame and falls to software (safe, but a failed start or a 20 s timeout), and `--check-libs` still says "Session: Wayland". Fix: check the X11 set when `HostEnv` sends femtovg to X11.
+  - M-3. Under `--diagnostic` nothing prints the `HostEnv` decision or that `WAYLAND_DISPLAY` was removed for femtovg. Fix: `diag!("host env: {host:?}")` after `HostEnv::from_env()` in `launcher::run`.
+
+## h8-interim-rereview-minors
+
+- Tier: mr-gui renderer (walk H-8 interim), rw#148 re-review minors
+- Status: deferred-minor
+- Owner: none (ownerless); remove with `h8-wayland-root-cause`
+- Source: coordinator agent-reports/rereview-rw148-fold1.md (Sonnet 5.5), fold r2; branch fix/h8-x11-interim
+- Owed: (I-A and M-B CLOSED in fold r2: the `run` carrier wiring has an integration row, and the launcher removes an inherited `REFUGIUM_HOST_WAYLAND_DISPLAY` from every child.)
+  - M-A. `libcheck` (libcheck.rs ~111) checks only `WAYLAND_DISPLAY`, while `HostEnv.wayland` also counts `WAYLAND_SOCKET`; with SOCKET only, libcheck picks the X11 set while `renderers()` treats the host as Wayland. Harmless today (SOCKET-only plus DISPLAY drops it; SOCKET-only without DISPLAY goes software). Fix: make both read the same source.
+  - M-C. A WAYLAND_SOCKET-only host with an empty `WAYLAND_DISPLAY` makes the carrier `Some("")`, so the sitting terminal gets an empty `WAYLAND_DISPLAY` (set but empty). Fix: skip the carrier when the value is empty.
+  - N-A. Process notes only (the r1 fold report's "not re-run for terminal-spawn sanity" and an unfenced final batch); no action.
+
 ## fwc-first-word-checks-minors
 
 - Tier: walk 2026-11-20 H-7 fix (first-word checks dropped for sitting-made seeds), architect minors
@@ -8451,3 +8708,14 @@ line reads "pending" until the owning thread files the primary entry.
   - M-1. The brought (`Make::Existing`) leg of `sitting_letter` has no row that can fail: a regression that re-asks brought seeds' checks passes every suite (plant: 1307/1307 PASS). Fix: a third row in w2_sitting.rs with a seed set to `Make::Existing`, asserting `first_word_checks() == []` and `mint_gate(&node).enabled` with no tick.
   - M-2. The ruling's "plate type-back is strictly stronger" holds only when the plate is verified: with `verified no` (W2-V-01) a brought seed whose first word was mistyped in the sitting loses the old check (needs a skipped plate and a mistyped first word with a valid checksum). Read the SPEC erratum "checks its plate against them" as conditional.
   - N-1. The doc comment on `sitting_letter` (mod.rs:4435-4437) says the sitting "checks its plate against them"; make it "can check" (see M-2). Wording-only.
+
+## rw151-whole-diff-minors
+
+- Tier: walk 2026-11-20 mr-gui tests never open a real terminal (rw#151), whole-diff review minors
+- Status: deferred-minor
+- Owner: none (cross-cutting residue)
+- Source: rw#151 whole-diff (coordinator agent-reports/review-rw151-term-leak.md)
+  - M-1. w2_sitting_wiring.rs:398-400: the doc comment says the export "shows the not-found text", but the assertion is only `assert_ne!(... W2_SI_02)`, which also passes on an empty start line. Fix: reword the comment to "does not show the started text", or assert the exact not-found StartText.
+  - M-2. The guard covers rows built through `rig()` only. A future row calling `set_env(EnvSnapshot::from_process())`, or a new test file building the controller with the default env, would leak unnoticed. Acceptable now (no other file reaches the export).
+  - M-3. The guard sets process PATH with `unsafe set_var`, sound only under nextest (one process per test); under threaded `cargo test` it races other rows. Same pre-existing pattern at w2_sitting_behaviour.rs:211; CI uses nextest.
+  - N-1. `inert_env()` assumes `<tmp>/w2-wire-no-such-dir` does not exist; a leftover directory of that name holding an `x-terminal-emulator` would be found. Negligible.

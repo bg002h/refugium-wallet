@@ -26,7 +26,7 @@ const AT: ClockTime = ClockTime {
 fn balance_read(s: &mut Session, b: &mut BalanceModel) {
     let call = b.begin_read(&s.m, &mut s.node).unwrap();
     let mut core = s.core(call.values());
-    let done = refugium_view::balance::run_read(call, core.as_mut(), &SystemClock);
+    let done = refugium_view::balance::run_read(call, core.as_mut(), &SystemClock, &RealAddressApi);
     b.finish_read(&mut s.node, done, AT);
 }
 

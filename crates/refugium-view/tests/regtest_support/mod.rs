@@ -5,6 +5,8 @@
 //! session (its node, its Restore model and the Core factory its jobs use).
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
+pub mod cards;
+
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -270,16 +272,24 @@ pub struct Session {
 
 impl Session {
     pub fn new(r: &Regtest) -> Session {
+        Session::with_model(
+            r,
+            model(
+                CARD,
+                &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+                &[SC0, SC1],
+            ),
+        )
+    }
+
+    /// A session on `r` for the setup `m` holds (a Connect run).
+    pub fn with_model(r: &Regtest, m: RestoreModel) -> Session {
         let mut node = Node::new(Network::regtest(), r.cookie());
         node.edit_port(&r.rpc_port.to_string());
         node.edit_cookie_file(r.cookie().to_str().unwrap());
         let mut s = Session {
             node,
-            m: model(
-                CARD,
-                &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
-                &[SC0, SC1],
-            ),
+            m,
             log: Arc::default(),
             before: Arc::default(),
             after: Arc::default(),
@@ -311,6 +321,11 @@ impl Session {
     }
 
     pub fn check(&mut self) {
+        self.check_as(Step5State::Checked);
+    }
+
+    /// Step 5's Check, expecting `want` (a setup with no seat check reads `NotEveryTied`).
+    pub fn check_as(&mut self, want: Step5State) {
         let call = self.m.begin_check(&mut self.node).unwrap();
         let mut core = self.core(call.values());
         let done = std::thread::scope(|s| {
@@ -326,7 +341,7 @@ impl Session {
         self.m.finish_check(&mut self.node, done);
         assert_eq!(
             self.m.step5(&self.node).state,
-            Step5State::Checked,
+            want,
             "{:?}",
             self.m.step5(&self.node).panels
         );
@@ -378,13 +393,17 @@ pub fn expected_version() -> u64 {
 
 /// A first session that creates N and reaches Watching by an import.
 pub fn first_session(r: &Regtest) -> Session {
-    let mut s = Session::new(r);
+    first_session_of(Session::new(r), Step5State::Checked)
+}
+
+/// [`first_session`] for a session already made (its own card); step 5 reads `want`.
+pub fn first_session_of(mut s: Session, want: Step5State) -> Session {
     assert_eq!(
         s.node.version(),
         Some(expected_version()),
         "RW_CORE_VERSION"
     );
-    s.check();
+    s.check_as(want);
     s.watch_through();
     assert_eq!(
         s.state(),

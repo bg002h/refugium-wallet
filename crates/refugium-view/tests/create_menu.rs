@@ -1062,7 +1062,7 @@ fn s4_editor_field_refusals() {
     m.set_field(p, Field::Wait, "26280");
     assert_eq!(
         m.field_hint(p, Field::Wait).as_deref(),
-        Some("About 164 days after each deposit or refresh.")
+        Some("About 26,280 blocks (164 to 201 days) after each deposit or refresh.")
     );
     // Days: 1 to 388.
     m.set_path_unit(p, Unit::Days);
@@ -1104,14 +1104,22 @@ fn s4_editor_field_refusals() {
     m.set_field(p, Field::NotBefore, "13140");
     assert_eq!(
         m.field_hint(p, Field::NotBefore).as_deref(),
-        Some("About 82 days after Mint.")
+        Some("About 13,140 blocks (82 to 101 days) after Mint.")
     );
     // A4: under 4,800 blocks the hint adds its sentence.
     let low = "Under 4,800 blocks, the Refugium may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
     for (t, base, sentence) in [
-        ("4799", "About 29 days after Mint.", true),
-        ("1", "About less than 1 hour after Mint.", true),
-        ("4800", "About 30 days after Mint.", false),
+        (
+            "4799",
+            "About 4,799 blocks (29 to 37 days) after Mint.",
+            true,
+        ),
+        ("1", "About 1 block (9 to 11 minutes) after Mint.", true),
+        (
+            "4800",
+            "About 4,800 blocks (30 to 37 days) after Mint.",
+            false,
+        ),
     ] {
         m.set_field(p, Field::NotBefore, t);
         let want = if sentence {
@@ -1299,9 +1307,9 @@ fn s4_path_summaries() {
         .collect();
     let want = [
         "Spending path 1: Multisig: Alice alone, any time",
-        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (about 382 days) after each deposit",
-        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (about 164 days) after each deposit",
-        "Spending path 4: Secondary heir: Carol alone, from 105,120 blocks after Mint, and 65,535 blocks (about 409 days) after each deposit",
+        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (382 to 468 days) after each deposit",
+        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (164 to 201 days) after each deposit",
+        "Spending path 4: Secondary heir: Carol alone, from 105,120 blocks after Mint, and 65,535 blocks (409 to 501 days) after each deposit",
     ];
     for (id, w) in ids.iter().zip(want) {
         assert_eq!(m.path_row(*id), w);
@@ -1350,7 +1358,7 @@ fn s4_path_summaries() {
     m.set_field(one, Field::NotBefore, "1");
     assert_eq!(
         m.path_summary(one),
-        "Multisig: Alice and Bob together, from 1 block after Mint, and 1 block (about less than 1 hour) after each deposit"
+        "Multisig: Alice and Bob together, from 1 block after Mint, and 1 block (9 to 11 minutes) after each deposit"
     );
     m.set_path_unit(one, Unit::Days);
     m.set_field(one, Field::Wait, "1");
@@ -1362,19 +1370,19 @@ fn s4_path_summaries() {
     let dp = add_path(m, v, &[a, b, d], PathKind::Decaying);
     assert_eq!(
         m.path_summary(dp),
-        "Decaying multisig: 2 of Alice, Bob and Dan any time, then 1 of them once a coin has waited 52,560 blocks (about 328 days)"
+        "Decaying multisig: 2 of Alice, Bob and Dan any time, then 1 of them once a coin has waited 52,560 blocks (328 to 402 days)"
     );
     // Plan leg s4-spec-r3-i2: the path's own wait is longer than the decay wait.
     m.set_wait_on(dp, true);
     m.set_field(dp, Field::Wait, "60000");
     assert_eq!(
         m.path_summary(dp),
-        "Decaying multisig: 2 of Alice, Bob and Dan 60,000 blocks (about 375 days) after each deposit, then 1 of them once a coin has waited 60,000 blocks (about 375 days)"
+        "Decaying multisig: 2 of Alice, Bob and Dan 60,000 blocks (375 to 459 days) after each deposit, then 1 of them once a coin has waited 60,000 blocks (375 to 459 days)"
     );
     m.set_field(dp, Field::Wait, "100");
     assert!(
         m.path_summary(dp)
-            .ends_with("once a coin has waited 52,560 blocks (about 328 days)")
+            .ends_with("once a coin has waited 52,560 blocks (328 to 402 days)")
     );
     // Plan leg (architect s4-build-choices-2 Q4): a refused field is left out.
     let pe = add_path(m, v, &[b], PathKind::PrimaryHeir);
@@ -3940,8 +3948,8 @@ fn s4_what_mint_makes() {
     assert_eq!(s.refuges[0].name, "Vault");
     let rows = [
         "Spending path 1: Multisig: Alice and Bob together, any time",
-        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (about 382 days) after each deposit",
-        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (about 164 days) after each deposit",
+        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (382 to 468 days) after each deposit",
+        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (164 to 201 days) after each deposit",
     ];
     assert_eq!(s.refuges[0].rows, rows);
     // Item 2: seats, seeds, holders.
