@@ -4070,3 +4070,32 @@ fn w2_export_again_clears_phone_wallet_card() {
     assert!(ex.m.minted().is_some(), "a card with no phone wallet stays");
     assert!(ex.m.finish_gate(&node).enabled);
 }
+
+/// SPEC_w2 §W2-15 keeps `hot.use` and `hot.account`; a reopened item whose exchange was
+/// complete keeps it, so Create's finish stays enabled (SP-4 item 3).
+#[test]
+fn w2_finish_reopen_keeps_exchange() {
+    let (mut ex, _dir) = hot_example();
+    let node = synced_node();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.finish_gate(&node).enabled);
+    let card = ex.m.minted().unwrap().clone();
+    let draft = ex.m.to_draft();
+    let replay = ex.m.mint_replay().unwrap();
+    let notes = ex.m.save_text().unwrap();
+    let call = CreateModel::replay_call(&draft, &replay).unwrap();
+    let api = CardApi {
+        lines: k16_with_addresses(),
+    };
+    let done = big(|| refugium_view::create::run_replay(call, &api));
+    let m2 = CreateModel::new()
+        .replayed(&draft, &replay, done, &card.strings.join("\n"), &card.digest, &notes)
+        .expect("the reopened item");
+    assert!(m2.exchange_complete(), "the kept exchange survives the reopen");
+    let g = m2.finish_gate(&node);
+    assert!(g.enabled, "{:?}", g.reason);
+}
