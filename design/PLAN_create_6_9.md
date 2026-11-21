@@ -157,26 +157,26 @@ Note: M1 to M5 above are the five matcher mutants; M6 is the whole-plate one. Th
 | c69_register_refused | C | model | TRACE | no radios | T-CE-23 shown for every seat; needs attention not set |
 | c69_register_every_seat_line | C | model | TRACE | no seats line | a quorum rule (T-CE-24 gone at two of three) |
 | c69_register_makes_live | C | model | TRACE; plan leg: after the first "Registered" the radio is set back to none: steps 1 to 5 stay read-only and Mint stays disabled (C9-6 item 6 "Live, once set, stays") | nothing locks | live computed from the current radios |
-| c69_register_refuge_choice_bmo | C | model | TRACE [pending erratum STOP-mpol-1] | no refuge radios | radios shown for a one-refuge card or a preset; refuge radios enabled once live |
+| c69_register_refuge_choice_bmo | C | model | TRACE | no refuge radios | radios shown for a one-refuge card or a preset; refuge radios enabled once live |
 | c69_register_offline_copy_tick | C | model | TRACE | no T-CE-47 | tick shown on an item minted in this session; T-CE-19 enabled before the tick |
 | c69_register_epoch_refused_at_mint_tip | C | model | TRACE | no refusal path | disabling T-CE-19 without showing mr's panel |
 | c69_step_record_unparsable | C | model | TRACE | live is false on a bad record | treating a bad record as "no record" (not live) |
 | c69p_c_typed_tip_step8 | C | model | step 8's half of c69_register_typed_tip: e computed at the Mint's tip; the fields T-CE-45 and T-CE-46 take digits only and T-CE-48 takes the tip; a typed later tip at which the epoch seam answers e + 1 and T-CE-48 pressed: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio cleared, step 8 not done, live stays; a tip below the kept one shows T-CE-49 and keeps e; the tip fields and T-CE-48 show only while T-CE-19 is not held back by item 3b. Plan leg of C9-6 item 8's last sentence (the I-3 fold): when the seam refuses or answers none for a TYPED tip, e, the kept tip, the rows and the record stay as they were, mr's answer and panel show under the fields, and T-CE-19 is not disabled for that reason | step 8 has no tip fields | clearing e on a mistyped tip; accepting an older tip |
 | c69p_c_epoch_kept | C | model | e is computed once, when step 8 first opens for the card (one seam request at the Mint's tip), and again only when the refuge changes (at the kept tip) or a tip is typed: reopening step 8 makes no request (C9-6 item 8) | every render calls the seam | recomputing at each open (a moving e) |
 | c69p_c_heads | C | model | step 8 head: title "Register signers", intro T-CE-17; T-CE-18 line with `<WALLET>` in SP-9's "<R>, <E>" form and `<NAME>` = set id first 8, `-r<k>e<e>s0`; T-CE-19 button; the default file name `<NAME>.json`; T-CE-20 after a save; T-CE-51 under the rows once every seat is Registered (C9-6 items 1 to 3c) | no step 8 | NAME with the wrong separator or the refuge and epoch swapped |
-| c69_register_file | C | gui | TRACE [pending erratum STOP-mpol-1] | no file button | calling a node; a consent set true; desc_template or keys_info differing from `api::member_policy` for the same card |
-| c69_register_file_no_node | C | gui | TRACE [pending erratum STOP-mpol-1] | no file with no node | step 8 reading a node tip |
+| c69_register_file | C | gui | TRACE | no file button | calling a node; a consent set true; desc_template or keys_info differing from `api::member_policy` for the same card; `finish_source.keys` passed as `keys.keys` (mr refuses the records: no file); the seat checks left out (mr refuses the untied plates: no file) |
+| c69_register_file_no_node | C | gui | TRACE; plan leg: on c69_register_file's records Create, so the plates are minted with no node | no file with no node | step 8 reading a node tip; a node call to make the plates |
 | c69_ticks_saved_reopen | C | gui | TRACE | the record is not read back | ticks kept in memory only (STOP-7 (a)) |
 
 FILTER C refugium-view create_6_9 11 c69_register_rows c69_register_refused c69_register_every_seat_line c69_register_makes_live c69_register_refuge_choice_bmo c69_register_offline_copy_tick c69_register_epoch_refused_at_mint_tip c69_step_record_unparsable c69p_c_typed_tip_step8 c69p_c_epoch_kept c69p_c_heads
 FILTER C mr-gui create_6_9_behaviour 3 c69_register_file c69_register_file_no_node c69_ticks_saved_reopen
 
-**[pending erratum STOP-mpol-1] (coordinator, 2026-11-21).** The mr spec for `api::member_policy` (mr#217) found that C9-6 item 3's
-input, `finish_source.keys`, is refused by `mr member --as policy` (records are refused). The recommended fix, pending the
-architect, is an rw erratum so step 8 passes `api::record_plates`' plates with the Mint's seat checks. The plan does not
-choose: every phase-C row that depends on that input is marked "[pending erratum STOP-mpol-1]" in its expected cell
-(c69_register_file, c69_register_file_no_node, c69_register_refuge_choice_bmo). Their Rule cells are not final until the
-erratum lands; the C0 fact report also covers the input form.
+**Erratum STOP-mpol-1 (architect mpol-stop1, 2026-11-21).** C9-6 item 3 calls `api::member_policy` with the plates and
+the seat checks `finish::held_inputs` gives for `finish_source`, never `finish_source.keys` itself (a records Create's
+key records, which `mr member --as policy` refuses). The spec carries it (fixes E-MP-1, E-MP-3, E-MP-4). The tests of
+c69_register_file, c69_register_file_no_node and c69_register_refuge_choice_bmo mint their Create from
+`[fingerprint/path]xpub` records and compute the expected value by calling `api::member_policy` on that same
+`finish::held_inputs` value.
 
 C0 (before any file is written, C9-20 item 3): the build fact-checks the BIP 388 JSON form, the multipath key form and the
 name rule against Coldcard Edge at 825ab7d (`shared/wallet.py`, `shared/descriptor.py`) and mr-codec's
@@ -228,7 +228,7 @@ The first-address job is `create::first_address` in refugium-view (C9-20 item 8)
 | c69_fw_settings_item | E | gui | TRACE | still T-FW-05 | wrong text |
 | c69_journey_preset | E | gui | TRACE | modal missing at the end | skipping the modal |
 | c69_journey_bmo | E | gui | TRACE | finish on step 6 | step 8 without the W2 block |
-| c69p_e_explainer_form | E | gui | the modal over the dashboard has the title "How Refugium works", a close button (an × icon, accessible name "Close", T-NV-02), the panel area showing T-NV-01 (STOP-11 (b); the test pins that T-NV-01 appears in the panel area above the buttons, not its count), three buttons "Finding your way", "Recovery manual" and "Glossary" (STOP-12 (a)), a separator, then B-14 (C9-9 item 1) | no modal | text links instead of buttons; B-14 missing |
+| c69p_e_explainer_form | E | gui | the modal over the dashboard has the title "How Refugium works", a close button (an × icon, accessible name "Close", T-NV-02), the panel area showing T-NV-01 (STOP-11 (b), ruled mpol-stop1 Q3: one T-NV-01 in place of the three panels; the test pins that T-NV-01 appears exactly once in the modal, in the panel area above the buttons), three buttons "Finding your way", "Recovery manual" and "Glossary" (STOP-12 (a)), a separator, then B-14 (C9-9 item 1) | no modal | text links instead of buttons; B-14 missing; T-NV-01 shown three times |
 | c69p_e_explainer_focus | E | gui | focus on the close button on open; Tab cycles close, Finding your way, Recovery manual, Glossary and back; Esc and Close close it; focus returns to the header button after a header opening and the dashboard takes focus silently after an automatic one (C9-9 item 4) | focus stays on the dashboard | a focus trap that skips a button |
 | c69p_e_card_pointer_rest | E | gui | the card opens after 500 ms of pointer rest (closed at 499, open at 500, `mock_elapsed_time`), at once on focus; it closes when the pointer leaves both the word and the card, stays while the pointer is on the card; with More open it is a dialog that stays while focus is inside; at most one card shows; below the word, above it when there is no room (C9-10 items 2 and 3) | card opens at once | a pointer-leave that closes while the pointer is on the card |
 | c69p_e_def_every_route | E | gui | the walk of every route (C9-20 item 5, STOP-10 (a)): on each route the first occurrence of the word "refuge" or "refuges" (whole word, any case) in a text outside buttons, tags and cards carries the underline, no other occurrence does, and the dashboard's is T-GR-01; the test prints each route's first occurrence | no walk | underlining a second occurrence; underlining inside a button |
