@@ -151,3 +151,23 @@ pub fn records_everywhere(m: &mut refugium_view::create::CreateModel) {
         m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
     }
 }
+
+/// H-11: `choose_preset` now fills step 2's People (one row per participant
+/// the preset has). Tests written for the older shape, one Creator row with
+/// the rest added by hand, choose the preset through this and get that shape
+/// back: every row after the first is removed.
+#[allow(dead_code)]
+pub trait BarePreset {
+    /// Choose `name`, then drop the prefilled rows after the first.
+    fn choose_preset_bare(&mut self, name: &str) -> bool;
+}
+
+impl BarePreset for refugium_view::create::CreateModel {
+    fn choose_preset_bare(&mut self, name: &str) -> bool {
+        let ok = self.choose_preset(name);
+        for id in self.participants().into_iter().skip(1) {
+            self.remove_participant(id);
+        }
+        ok
+    }
+}

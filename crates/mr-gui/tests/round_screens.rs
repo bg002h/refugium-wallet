@@ -415,7 +415,7 @@ fn create_fill_1_and_2(app: &AppWindow) {
     b.invoke_tick_row_role(a, common::role_index("creator"), true);
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = b.invoke_add_participant();
+    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
     b.invoke_tick_row_role(h, common::role_index("heir"), true);
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
@@ -6702,7 +6702,7 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    b.invoke_choose_preset("2of3-heir".into());
+    common::bare_preset(&b, "2of3-heir");
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
     for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
