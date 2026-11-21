@@ -137,11 +137,21 @@ impl CreateHandle {
     }
 
     /// W2-V-07 for a Receive read of `card`: the warnings of the open file's saved minted
-    /// items that hold the same card (§W2-10 "Receive"). Display only.
+    /// items that hold the same card, then those of the card Create shows Minted in this
+    /// window when no saved item gave the same line (§W2-10 "Receive"). Display only.
     pub fn receive_warnings(&self, card: &[String]) -> Vec<String> {
-        self.ctl
-            .try_borrow()
-            .map_or_else(|_| Vec::new(), |c| c.save.receive_warnings(card))
+        self.ctl.try_borrow().map_or_else(
+            |_| Vec::new(),
+            |c| {
+                let mut out = c.save.receive_warnings(card);
+                for w in c.model.receive_warnings_for(card) {
+                    if !out.contains(&w) {
+                        out.push(w);
+                    }
+                }
+                out
+            },
+        )
     }
 
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
