@@ -43,7 +43,8 @@ name: CI
 # Redundant runs (Brian 2026-10-20): the "run decision" job runs
 # ci/run-decision.sh first, and every other job needs it and is SKIPPED when
 # it says run=false: a docs-only push to a PR whose previous head's run of this
-# workflow passed. Every push (main, master and ci/** alike) runs. A path
+# workflow passed, or a push to main whose sha already has a green run or whose
+# tree is its second parent's (Brian 2026-11-20). Every other push runs. A path
 # filter alone cannot make that skip, because on pull_request it is matched
 # against the whole PR diff. Docs files that a test or script reads count as code (ci/run-decision.sh's CODE_DOCS,
 # re-included in the path filters above). The policy job runs the script's
@@ -173,7 +174,8 @@ jobs:
     # ci/run-decision.sh decides whether the jobs below do their work: run=false
     # only for a docs-only push to a PR (every new commit touches only
     # design/** or **/*.md, none on CODE_DOCS) whose previous head's run
-    # passed. Every other case, every push (main included), a manual run,
+    # passed, or a push to main that was already tested (a green run at the sha, or
+    # the tree of its second parent). Every other case, every other push, a manual run,
     # and any doubt, run. A job skipped by it reports SKIPPED; this job
     # reports SUCCESS and prints its reason in the step summary. If this job
     # fails, the jobs still run.
