@@ -69,8 +69,8 @@ fn shape_words_table() {
     let rows: [(&str, &str, &str); 12] = [
         (
             "wsh(and_v(v:pk(@0),older(65535)))",
-            "Owner, wait 409 days",
-            "Owner, wait 409 days",
+            "Owner, wait 65,535 blocks (409 to 501 days)",
+            "Owner, wait 65,535 blocks (409 to 501 days)",
         ),
         (
             "wsh(and_v(v:pk(@0),older(4194404)))",
@@ -91,8 +91,8 @@ fn shape_words_table() {
         ),
         (
             "wsh(and_v(v:multi(2,@0,@1),older(4320)))",
-            "2-of-2, wait 27 days",
-            "2-of-2, wait 27 days",
+            "2-of-2, wait 4,320 blocks (27 to 33 days)",
+            "2-of-2, wait 4,320 blocks (27 to 33 days)",
         ),
         (
             "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(1)),or_i(and_v(v:pkh(@2),older(2)),and_v(v:pkh(@3),older(3))))))",
@@ -101,8 +101,8 @@ fn shape_words_table() {
         ),
         (
             "wsh(or_i(and_v(v:pk(@0),older(65535)),and_v(v:pkh(@1),older(26280))))",
-            "Owner, wait 409 days and heir",
-            "Owner, wait 409 days and heir or emergency key",
+            "Owner, wait 65,535 blocks (409 to 501 days) and heir",
+            "Owner, wait 65,535 blocks (409 to 501 days) and heir or emergency key",
         ),
         (
             "wsh(or_d(multi(2,@0,@1,@2),and_v(v:pkh(@3),older(26280))))",

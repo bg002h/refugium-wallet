@@ -303,7 +303,11 @@ fn continue_place_kept_when_node_reopens() {
         app.navigate(from).unwrap();
         app.navigate(Route::Node).unwrap();
         app.navigate(Route::Node).unwrap();
-        assert_eq!(app.continue_to(), want, "from {from:?}");
+        assert_eq!(
+            (app.continue_to().0, app.continue_to().1.as_str()),
+            want,
+            "from {from:?}"
+        );
     }
 }
 
@@ -323,10 +327,9 @@ fn continue_place_labels() {
                 "Continue to Open a Refugium from its plates",
             ),
         ),
-        (Route::Balance, (Route::Balance, "Continue to Balance")),
         (
-            Route::RoundReceive,
-            (Route::RoundReceive, "Continue to Receive"),
+            Route::Dashboard,
+            (Route::Dashboard, "Continue to Dashboard"),
         ),
         (Route::Send, (Route::Send, "Continue to Send")),
         (
@@ -337,6 +340,33 @@ fn continue_place_labels() {
         let mut app = AppView::new(fixtures::profiles());
         app.navigate(from).unwrap();
         app.navigate(Route::Node).unwrap();
-        assert_eq!(app.continue_to(), want, "from {from:?}");
+        assert_eq!(
+            (app.continue_to().0, app.continue_to().1.as_str()),
+            want,
+            "from {from:?}"
+        );
     }
+    // The rail's pages (coordinator ruling 2026-11-19, by the built pattern).
+    for (from, label) in [
+        (Route::RailPlates, "Continue to Plates"),
+        (Route::RailSigners, "Continue to Signers"),
+        (Route::RailSettings, "Continue to Settings"),
+    ] {
+        let mut app = AppView::new(fixtures::profiles());
+        app.navigate(from).unwrap();
+        app.navigate(Route::Node).unwrap();
+        assert_eq!(app.continue_to(), (from, label.to_owned()), "from {from:?}");
+    }
+    // A wallet screen: the crumb's names, "Continue to <R>, <E>" (same ruling).
+    let mut app = AppView::new(fixtures::profiles());
+    app.navigate(Route::Dashboard).unwrap();
+    app.open_wallet(0, 2, "Family vault");
+    app.navigate(Route::Node).unwrap();
+    assert_eq!(
+        app.continue_to(),
+        (
+            Route::Wallet,
+            "Continue to Family vault, Epoch II".to_owned()
+        )
+    );
 }

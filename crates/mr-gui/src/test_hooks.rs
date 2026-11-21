@@ -349,7 +349,7 @@ mod restore_set {
                 STAGE.with(|s| s.set(Stage::Reading));
                 // Step 6's Continue.
                 b.invoke_opened();
-                shell.invoke_navigate(Route::Balance);
+                shell.invoke_navigate(Route::Dashboard);
             }
             Stage::Reading => {
                 STAGE.with(|s| s.set(Stage::Done));

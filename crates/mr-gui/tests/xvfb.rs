@@ -598,7 +598,7 @@ fn a_real_session_writes_nothing() {
 /// launched with the debug-only hook `scripted-core-restore-set` (plan "Test
 /// seams"), whose scripted Core serves checks 1 to 9, a Check, step 6 and a
 /// Balance read for the restore set: the window walks Restore to Watching,
-/// opens Balance, which shows the restore set's amounts, and opens Send,
+/// opens the dashboard, which shows the restore set's amounts, and opens Send,
 /// enabled. The hook reports each stage on stderr, read from the window's
 /// own state, then closes the window; the window is drawn on Xvfb's
 /// framebuffer meanwhile.

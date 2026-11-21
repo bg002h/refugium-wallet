@@ -86,7 +86,7 @@ fn signet_banner_is_the_specs_d2_example() {
         s.epochs[s.initial_epoch].paths,
         [
             "Any 2 of 3: any time",
-            "Heir 1 alone: 328 days after each deposit, earliest block 270,000, estimated between 2025-10-18 and 2025-11-01",
+            "Heir 1 alone: 52,560 blocks (328 to 402 days) after each deposit, earliest block 270,000, estimated between 2025-10-18 and 2025-11-01",
             "Heir 1 with any 1 of 3: from block 415,200, estimated between 2028-06-02 and 2028-09-24",
         ]
     );
@@ -176,7 +176,7 @@ fn mainnet_shows_balances_ceiling_and_several_setups() {
     assert_eq!(
         r.lines,
         [
-            "path @5 opens about 409 days after each deposit confirms: spend or refresh each UTXO before then (§7a)"
+            "path @5 opens about 65,535 blocks (409 to 501 days) after each deposit confirms: spend or refresh each UTXO before then (§7a)"
         ]
     );
     // No test-chain note on mainnet.

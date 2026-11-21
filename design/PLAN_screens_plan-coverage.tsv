@@ -1,0 +1,480 @@
+# Coverage map of the screens-plan build plan: spec start line, section, a quote of the spec text (verbatim, whitespace-normalised), and the rows or owner tags that cover it.
+# Row tags: a spec TRACE row (scp_...), a plan row (scpp_...), GATE:<errata|pin|followups|changed-tests>, NOT:<owner>.
+# Granularity: one line per sentence of SP-2 to SP-13 and SP-23, with the rows assigned per spec bullet; one line per SP-14 text id, SP-17 erratum, SP-19 row and SP-20 row.
+# Checked by scripts/plan-screens-gate.sh. Tab-separated: line, section, quote, rows.
+63	SP-2	**Refugium**: the card opened in this window (one per window, GRID WALK Q8 (e)).	NOT:terms
+63	SP-2	**Refuge k**: mr's shape k.	NOT:terms
+63	SP-2	**Epoch e**: mr epoch e (0 = Origin).	NOT:terms
+64	SP-2	**Wallet (k, e)**: the Main wallet of refuge k in epoch e, mr member (e, 0) of	scpp_wallet_descriptor_lookup,scp_receive_hands_out_deposit_epoch
+64	SP-2	Members (e, s) with s above 0 are refuge k's hidden variants in epoch e (v1	scpp_wallet_descriptor_lookup,scp_receive_hands_out_deposit_epoch
+65	SP-2	**The lead L**: 180 days, the UI spec's default lead (Q-21). v1 has no lead	scp_deposit_epoch_at_lead_180
+66	SP-2	**The deposit epoch d(k)**: `api::first_receivable_epoch` with refuge k's	scp_deposit_epoch_at_lead_180,scp_epoch_kinds_from_o_and_d
+66	SP-2	This is mr's current rule, `mr current --lead 180d` (recon Q19; run M-07).	scp_deposit_epoch_at_lead_180,scp_epoch_kinds_from_o_and_d
+66	SP-2	It is "the earliest epoch mr still hands out" at the lead.	scp_deposit_epoch_at_lead_180,scp_epoch_kinds_from_o_and_d
+67	SP-2	**d(k) none and d(k) refused** (typed; no message text is read): the call's	scpp_epoch_answers_three_typed,scpp_epoch_api_typed_none,scp_send_change_d_refused,scp_deposit_epoch_refused_kinds
+67	SP-2	At `3815bb4e` the no-epoch case is still a refusal, `Error::NoReceivableEpoch`	scpp_epoch_answers_three_typed,scpp_epoch_api_typed_none,scp_send_change_d_refused,scp_deposit_epoch_refused_kinds
+68	SP-2	**The first unopened epoch o(k)**: the same call with `min_lead` 0.	scp_epoch_reads_in_read_job,scp_epoch_kinds_from_o_and_d
+68	SP-2	An epoch e below o(k) has a deadline the tip has passed (mr's "already past",	scp_epoch_reads_in_read_job,scp_epoch_kinds_from_o_and_d
+68	SP-2	On the SP-16 run, `address` refuses Origin with M-01 and names the override	scp_epoch_reads_in_read_job,scp_epoch_kinds_from_o_and_d
+69	SP-2	**A card with no epoch axis** carries no `after()` lock: mr refuses any shape	scpp_no_epoch_axis_card,scp_move_forward_off_one_epoch
+69	SP-2	Its one epoch 0 has no deadline, so o = d = 0 at every tip	scpp_no_epoch_axis_card,scp_move_forward_off_one_epoch
+70	SP-2	**Each epoch's kind** (from o and d only; the GUI never compares heights	scp_epoch_kinds_from_o_and_d
+71	SP-2	**Kinds when d(k) is none**: e is open when o(k) is none or refused or e <	scpp_kinds_when_d_none,scp_no_deposit_epoch_kinds,scpp_wallet_notes_by_kind
+71	SP-2	No epoch takes deposits, so on every wallet of refuge k: Receive and Move	scpp_kinds_when_d_none,scp_no_deposit_epoch_kinds,scpp_wallet_notes_by_kind
+72	SP-2	**Kinds when d(k) is refused**: Refugium Wallet cannot tell e's kind.	scp_deposit_epoch_refused_kinds,scp_send_change_d_refused,scpp_actions_table
+72	SP-2	The wallet screen shows no kind note (SP-8 item 2); Receive, Refresh the wait	scp_deposit_epoch_refused_kinds,scp_send_change_d_refused,scpp_actions_table
+73	SP-2	**One refuge with d(0) none or refused**: the dashboard header's Receive opens	scp_no_deposit_epoch_kinds,scpp_picker_none_row
+74	SP-2	**A wait wallet**: its receive label has a part containing `each UTXO's	scpp_label_reading_table,scp_wait_is_shortest_part,scp_seconds_wait_has_no_open_height,scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,scpp_label_reading_is_total
+74	SP-2	Its **wait** N is the smallest block count among the label's `each UTXO's	scpp_label_reading_table,scp_wait_is_shortest_part,scp_seconds_wait_has_no_open_height,scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,scpp_label_reading_is_total
+74	SP-2	When every relative lock counts seconds, `<WAIT>` is the built "N days" text of	scpp_label_reading_table,scp_wait_is_shortest_part,scp_seconds_wait_has_no_open_height,scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,scpp_label_reading_is_total
+74	SP-2	Without N (a seconds or mixed label), T-WS-07, T-WS-08 and T-WS-13's " · opens	scpp_label_reading_table,scp_wait_is_shortest_part,scp_seconds_wait_has_no_open_height,scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,scpp_label_reading_is_total
+74	SP-2	A wait that is a time-axis delay (an `older()` in 512-second units, or a	scpp_label_reading_table,scp_wait_is_shortest_part,scp_seconds_wait_has_no_open_height,scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,scpp_label_reading_is_total
+74	SP-2	A wallet with no such part is a **date wallet**.	scpp_label_reading_table,scp_wait_is_shortest_part,scp_seconds_wait_has_no_open_height,scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,scpp_label_reading_is_total
+75	SP-2	**The epoch date**: the smallest `from height H` value among the receive	scpp_label_reading_table,scpp_wallet_cards,scpp_wallet_notes_by_kind
+75	SP-2	`<EPOCH WHEN>` is the built `when(H, dating)` with the latest read's tip	scpp_label_reading_table,scpp_wallet_cards,scpp_wallet_notes_by_kind
+75	SP-2	A label with no `from height` date part has **no epoch date**.	scpp_label_reading_table,scpp_wallet_cards,scpp_wallet_notes_by_kind
+75	SP-2	`<HEIGHT>` is `block(H)` ("block 1,260,000").	scpp_label_reading_table,scpp_wallet_cards,scpp_wallet_notes_by_kind
+76	SP-2	**Label parts** (architect lock-kind sweep Q4/Q6; Brian 2026-11-19: "It's	scp_label_parts_split_date,scp_label_parts_floor,scpp_label_reading_table
+76	SP-2	The locks of one part hold together, so its path opens at the latest of them;	scp_label_parts_split_date,scp_label_parts_floor,scpp_label_reading_table
+76	SP-2	A part is read by what it contains and never split at ` and ` (mr's height	scp_label_parts_split_date,scp_label_parts_floor,scpp_label_reading_table
+76	SP-2	The epoch date and the calendar date are read from date parts only; a floor is	scp_label_parts_split_date,scp_label_parts_floor,scpp_label_reading_table
+77	SP-2	**The calendar date** (STOP-R3-B, Brian 2026-11-19: "Read the date.	scp_label_parts_split_date,scpp_label_reading_table,scpp_wallet_cards
+77	SP-2	Please, very simple"; the standing rule that a calendar lock reports its exact	scp_label_parts_split_date,scpp_label_reading_table,scpp_wallet_cards
+77	SP-2	A lock mr prints as "from after the year 9999" is not one.	scp_label_parts_split_date,scpp_label_reading_table,scpp_wallet_cards
+77	SP-2	`<DATE>` is that date as mr printed it ("2031-06-01"), never converted to a	scp_label_parts_split_date,scpp_label_reading_table,scpp_wallet_cards
+77	SP-2	Texts written for an epoch date have calendar twins that name `<DATE>` (SP-8 to	scp_label_parts_split_date,scpp_label_reading_table,scpp_wallet_cards
+78	SP-2	**A coin's opening** (Brian 2026-11-19: "Apply to earliest opening utxo in the	scp_coin_opening_oldest,scp_coin_opening_no_confirmed,scpp_coin_open_height
+78	SP-2	For a coin first confirmed at height h, an heir part opens at the latest of its	scp_coin_opening_oldest,scp_coin_opening_no_confirmed,scpp_coin_open_height
+78	SP-2	The oldest counted output (the most confirmations c, h = blocks - c + 1) opens	scp_coin_opening_oldest,scp_coin_opening_no_confirmed,scpp_coin_open_height
+78	SP-2	Each read recomputes these from the outputs it counts and its tip, so a refresh	scp_coin_opening_oldest,scp_coin_opening_no_confirmed,scpp_coin_open_height
+78	SP-2	A label with a seconds wait has no open height (P1 (a): rw reads no block time	scp_coin_opening_oldest,scp_coin_opening_no_confirmed,scpp_coin_open_height
+79	SP-2	**Unordered locks** (architect lock-kind sweep truth QT): a coin's opening that	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	A height is reached when it is at or below `blocks`; a date when epoch e is	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	Once one is reached the opening is one answer again (the reached one for	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	Until then the texts name both.	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	**Both dates** (a `from height` date part and a `from <YYYY-MM-DD>` date part,	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	A wait wallet with a **calendar date**: T-WS-24 after T-WS-07 and T-WS-25 after	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	A **calendar floor**: T-WS-32 in place of T-WS-07 and the deposit rows read	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+79	SP-2	A **floor** of either kind (every part with a wait also has a `from` lock)	scp_label_parts_floor,scp_label_parts_both_dates,scpp_wallet_notes_by_kind,scpp_wallet_cards,scpp_fallback_texts_calendar,scpp_picker_rows
+80	SP-2	**`<DAYS TO DATE>`**: `wait_text(H - blocks)`, blocks from the latest read, in	scpp_days_to_date
+81	SP-2	**`<E>`**: the built `epoch_title(e)` ("Origin", "Epoch II").	scpp_wallet_header_subtitle,scpp_wallet_frame
+81	SP-2	**`<GLOSS e>`**: "<E> (epoch e in mr)", for example "Epoch II (epoch 2 in mr)"	scpp_wallet_header_subtitle,scpp_wallet_frame
+81	SP-2	**`<R>`**: refuge k's built title part (its kit-note name, else its shape	scpp_wallet_header_subtitle,scpp_wallet_frame
+81	SP-2	**`<W>`**: "<R>, <E>".	scpp_wallet_header_subtitle,scpp_wallet_frame
+82	SP-2	**Amounts**: the built `sbtc` form, 8 decimals and "sBTC" (UI §5.4).	scpp_wallet_deposits,scpp_dashboard_header
+82	SP-2	`<CONFIRMED>` is the sum of wallet (k, e)'s counted outputs with 1 or more	scpp_wallet_deposits,scpp_dashboard_header
+83	SP-2	**A read with amounts**: a Balance read that UI §12.2 "What Balance shows" lets	scpp_dashboard_no_sums_panel
+87	SP-3	An opened Refugium (the dashboard, every wallet screen, every action screen,	scpp_rail_captions_and_targets,scpp_node_mark_states
+87	SP-3	Each caption is 13 px; the rail is 88 px wide.	scpp_rail_captions_and_targets,scpp_node_mark_states
+87	SP-3	The node mark sits at the rail's foot: the built node state name (§4.2.1)	scpp_rail_captions_and_targets,scpp_node_mark_states
+88	SP-3	Rail targets: Dashboard -> the dashboard (SP-6); Plates, Signers, Settings ->	scpp_rail_captions_and_targets,scpp_node_continue_returns,scp_unbuilt_target_page
+89	SP-3	The item of the screen shown is marked selected (bright border,	scpp_rail_captions_and_targets,scpp_wallet_frame
+90	SP-3	**Width.** At 1200 px and wider the rail is on the left.	scp_window_min_and_top_bar
+90	SP-3	Below 1200 px the same five items and the node mark move into a top bar, icon	scp_window_min_and_top_bar
+90	SP-3	The rail never hides.	scp_window_min_and_top_bar
+90	SP-3	The window's minimum width is 960 px (pass 2 Q13).	scp_window_min_and_top_bar
+91	SP-3	Start, Create (its 1-9 step rail) and Restore (its 1-6 step rail) keep their	scpp_no_rail_on_start_create_restore
+95	SP-4	**Restore step 6.** Its last button reads T-EN-01 (was "Continue", Q-02).	scp_step6_opens_dashboard
+95	SP-4	Enabled exactly when the built Continue is (the run ended at Watching).	scp_step6_opens_dashboard
+95	SP-4	It opens the dashboard and starts a Recheck balance read there (as "Continue"	scp_step6_opens_dashboard
+96	SP-4	**Open saved work, a finished setup.** A finished setup that opens with no question and holds a plate record	scpp_open_saved_work_lands_on_dashboard,scpp_dashboard_no_sums_panel
+96	SP-4	Without kept results the dashboard shows the no-sums panel (SP-6) with the	scpp_open_saved_work_lands_on_dashboard,scpp_dashboard_no_sums_panel
+96	SP-4	Every other opened item opens as the save-load spec says	scpp_open_saved_work_lands_on_dashboard
+97	SP-4	**Create's finish** (Create step 9, not built): its last button reads T-EN-01,	NOT:Create steps 6-9 (SP-22)
+97	SP-4	It is built with Create step 9 (SP-22), not in this spec's build.	NOT:Create steps 6-9 (SP-22)
+98	SP-4	From the dashboard, Back to Start is the built close question path: the rail	scpp_open_saved_work_lands_on_dashboard
+102	SP-5	Every wallet screen shows the crumb "All refuges › <R> › <E>" (T-SH-02) at the	scp_breadcrumb_and_esc,scpp_wallet_frame,scpp_send_fourth_crumb_back,scpp_action_step1_layout
+102	SP-5	Every action screen (Send, Refresh the wait, Move forward) adds a fourth part:	scp_breadcrumb_and_esc,scpp_wallet_frame,scpp_send_fourth_crumb_back,scpp_action_step1_layout
+102	SP-5	The dashboard and the rail screens carry no crumb (pass 1 Q7).	scp_breadcrumb_and_esc,scpp_wallet_frame,scpp_send_fourth_crumb_back,scpp_action_step1_layout
+103	SP-5	Every part except the last is a button: "All refuges" opens the dashboard;	scp_breadcrumb_and_esc,scpp_stub_grid_opens_wallet
+104	SP-5	**Esc** goes up one level: action screen -> its wallet screen (as Cancel, SP-10	scp_breadcrumb_and_esc,scpp_modal_esc_closes_modal_only,scpp_finding_your_way_page,scpp_send_fourth_crumb_back
+104	SP-5	On a T-NV-01 page (SP-13) Esc does what its Close button (T-NV-02) does.	scp_breadcrumb_and_esc,scpp_modal_esc_closes_modal_only,scpp_finding_your_way_page,scpp_send_fourth_crumb_back
+104	SP-5	While a modal (the picker, a save dialog, a close question) is open, Esc closes	scp_breadcrumb_and_esc,scpp_modal_esc_closes_modal_only,scpp_finding_your_way_page,scpp_send_fourth_crumb_back
+104	SP-5	Esc on an action screen drops what the screen built and anything typed (a PSBT	scp_breadcrumb_and_esc,scpp_modal_esc_closes_modal_only,scpp_finding_your_way_page,scpp_send_fourth_crumb_back
+108	SP-6	**Header**, left: the title T-DB-01.	scpp_dashboard_header,scpp_dashboard_header_buttons
+108	SP-6	Right, top to bottom: the total line T-DB-02 (amounts: confirmed plus	scpp_dashboard_header,scpp_dashboard_header_buttons
+109	SP-6	**Without a read with amounts**, the total line reads T-DB-03, the read line is	scpp_dashboard_no_sums_panel,scpp_dashboard_no_sums_panel_screen,scpp_dashboard_header_buttons
+109	SP-6	"Receive" is then disabled with that same text as its reason.	scpp_dashboard_no_sums_panel,scpp_dashboard_no_sums_panel_screen,scpp_dashboard_header_buttons
+109	SP-6	Recheck balance is enabled exactly when Balance's built Refresh was.	scpp_dashboard_no_sums_panel,scpp_dashboard_no_sums_panel_screen,scpp_dashboard_header_buttons
+109	SP-6	With no kept results the panel adds the button T-EN-02 (SP-4).	scpp_dashboard_no_sums_panel,scpp_dashboard_no_sums_panel_screen,scpp_dashboard_header_buttons
+109	SP-6	Nothing else is drawn in the panel (pass 1 Q17).	scpp_dashboard_no_sums_panel,scpp_dashboard_no_sums_panel_screen,scpp_dashboard_header_buttons
+110	SP-6	**With amounts**, the panel shows the grid (body not this spec's).	scpp_stub_grid_opens_wallet,NOT:grid plan - the grid body in SPEC_grid
+110	SP-6	A click, Enter or Space on any cell, empty or funded, opens wallet (k, e) (GRID	scpp_stub_grid_opens_wallet,NOT:grid plan - the grid body in SPEC_grid
+111	SP-6	**The Rainy-day date texts (pass 2 Q9)**, for a wait wallet that has an epoch	scpp_picker_rows,NOT:grid plan - T-DB-04 to T-DB-07 cell and key lines
+111	SP-6	A wait wallet with a calendar date (SP-2) takes the same lines with its date:	scpp_picker_rows,NOT:grid plan - T-DB-04 to T-DB-07 cell and key lines
+111	SP-6	A wait wallet with any `from` heir lock and an ordered opening has the picker	scpp_picker_rows,NOT:grid plan - T-DB-04 to T-DB-07 cell and key lines
+112	SP-6	**"How Refugium works"** opens the page of SP-13: until the tour is built it	scp_unbuilt_target_page,scpp_finding_your_way_page
+113	SP-6	The getbalances check line (Q-07) shows under the grid, as on Balance.	scpp_dashboard_header
+117	SP-7	The read button is labelled T-RB-01 everywhere it was "Refresh" (Q-04).	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
+117	SP-7	A Recheck balance read is the built Balance read (UI §12.2 "Reads"), same calls	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
+117	SP-7	A refusal of either call makes that value refused (SP-2) and does not stop the	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
+117	SP-7	The read ends with amounts only after these calls; the dashboard, the picker	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
+117	SP-7	A Continue (SP-11) whose new values leave the action off replaces refuge k's d,	scpp_continue_action_off_to_wallet
+117	SP-7	A Continue that ends on T-AC-33 (SP-11) replaces them the same way, so a step 1	scpp_continue_kind_changed_replaces_held
+117	SP-7	It runs when the dashboard opens from SP-4 item 1, and on a press.	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
+118	SP-7	While its own read runs the button dims (walk-1118 Q5) and no other text	scpp_recheck_dims_and_disabled
+118	SP-7	While another job runs it is disabled with that job's line (UI §4.2.1).	scpp_recheck_dims_and_disabled
+119	SP-7	Texts that change: Q-04 -> T-RB-01; Q-05 -> T-RB-03; Q-06 -> T-RB-04; Q-08 ->	scp_recheck_texts,scp_r14_names_pressed_button,scpp_r14_balance_button,scpp_r14_receive_buttons
+119	SP-7	Row R14's {button} (Q-10, Q-11) is the button the holder pressed to start the	scp_recheck_texts,scp_r14_names_pressed_button,scpp_r14_balance_button,scpp_r14_receive_buttons
+119	SP-7	The job carries the button that started it, in place of one fixed button per	scp_recheck_texts,scp_r14_names_pressed_button,scpp_r14_balance_button,scpp_r14_receive_buttons
+120	SP-7	On a wallet screen, Recheck balance sits at the header's right with its read	scpp_recheck_reruns_receive,scpp_recheck_reruns_receive_on_screen
+120	SP-7	When that screen's Receive here shows an address, a press runs the Balance read	scpp_recheck_reruns_receive,scpp_recheck_reruns_receive_on_screen
+120	SP-7	One press, two jobs in a row; the button stays dimmed until the second ends.	scpp_recheck_reruns_receive,scpp_recheck_reruns_receive_on_screen
+124	SP-8	Opened from a cell, the picker (SP-9), the crumb, or after an action (SP-10,	scpp_wallet_frame,scpp_stub_grid_opens_wallet,scpp_picker_choose,scpp_action_save_lines
+124	SP-8	It shows wallet (k, e) in the shell, with the crumb (SP-5).	scpp_wallet_frame,scpp_stub_grid_opens_wallet,scpp_picker_choose,scpp_action_save_lines
+124	SP-8	Top to bottom:	scpp_wallet_frame,scpp_stub_grid_opens_wallet,scpp_picker_choose,scpp_action_save_lines
+126	SP-8	**Header.** Title: <R>.	scpp_wallet_header_subtitle
+126	SP-8	Subtitle: "<GLOSS e> · Main wallet · <KIND>", where <KIND> is T-WS-01 (wait	scpp_wallet_header_subtitle
+126	SP-8	Under the subtitle: the plain line of wallet (k, e)'s receive label and "Show	scpp_wallet_header_subtitle
+126	SP-8	Right: Recheck balance and its read line (SP-7).	scpp_wallet_header_subtitle
+127	SP-8	**Notes**, only one, by the epoch's kind: open: T-WS-04 (heading) and T-WS-05,	scpp_wallet_notes_by_kind
+127	SP-8	A wallet with a calendar date shows T-WS-21 for T-WS-05 and T-WS-22 for T-WS-06.	scpp_wallet_notes_by_kind
+127	SP-8	Takes deposits and later: none, except that a wait wallet whose oldest coin is	scpp_wallet_notes_by_kind
+128	SP-8	**Saved-PSBT notes** of this wallet, then T-PN-06 under them when one or more	scpp_note_texts
+129	SP-8	**The wait or date card.** A wait wallet with counted outputs: T-WS-07,	scpp_wallet_cards,scp_coin_opening_oldest
+129	SP-8	T-WS-08 is retired: an epoch date that comes first is that open height.	scpp_wallet_cards,scp_coin_opening_oldest
+129	SP-8	A date wallet with coins and an epoch date: T-WS-09; with coins and a calendar	scpp_wallet_cards,scp_coin_opening_oldest
+129	SP-8	A wait wallet with counted outputs and a calendar date shows T-WS-24 after	scpp_wallet_cards,scp_coin_opening_oldest
+129	SP-8	Any wallet with no counted output: T-WS-10.	scpp_wallet_cards,scp_coin_opening_oldest
+129	SP-8	The oldest coin is the confirmed counted output with the most confirmations c;	scpp_wallet_cards,scp_coin_opening_oldest
+130	SP-8	**Deposits** (wait wallets only): the lead T-WS-11, then T-WS-12 only when the	scpp_wallet_deposits
+131	SP-8	**Actions card**: the buttons "Receive", "Send", "Refresh the wait", "Move	scpp_actions_card_layout
+132	SP-8	**Receive here** (SP-9).	scpp_receive_section
+134	SP-8	Action lines and states (every off control is shown at 0.5 with its reason	scpp_actions_card_layout
+138	SP-8	| Receive | a read with amounts, and e = d(k) | none | no read with amounts:	scpp_actions_table,scp_receive_off_outside_deposit_epoch
+139	SP-8	| Send | a read with amounts, wallet (k, e) has confirmed counted outputs, its	scpp_actions_table
+140	SP-8	| Refresh the wait | as Send, and the wallet is a wait wallet | T-AC-03, and	scp_refresh_off_date_wallet,scpp_actions_table
+141	SP-8	| Move forward | as Send, and the target epoch (SP-11) exists | T-AC-06 (target	scp_move_forward_off_one_epoch,scpp_actions_table,scpp_continue_refusal_keeps_step1
+141	SP-8	A target wallet missing from the export stops Continue with T-RH-06 |	scp_move_forward_off_one_epoch,scpp_actions_table,scpp_continue_refusal_keeps_step1
+145	SP-9	**From the dashboard header.** "Receive" opens the picker (title T-RC-01, lead	scpp_picker_rows,scpp_picker_choose,scp_header_receive_picker,scpp_picker_none_row
+145	SP-9	A row names its deposit epoch: T-RC-03 (date wallet with an epoch date),	scpp_picker_rows,scpp_picker_choose,scp_header_receive_picker,scpp_picker_none_row
+145	SP-9	Choosing a row opens wallet (k, d(k)) with Receive pressed (pass 1 Q1).	scpp_picker_rows,scpp_picker_choose,scp_header_receive_picker,scpp_picker_none_row
+145	SP-9	A Refugium with one refuge skips the picker: "Receive" opens wallet (0, d(0))	scpp_picker_rows,scpp_picker_choose,scp_header_receive_picker,scpp_picker_none_row
+147	SP-9	**On the wallet screen.** The actions card's "Receive" scrolls to the Receive	scpp_receive_section,scpp_receive_scroll_focus_press,scpp_receive_address_stays
+147	SP-9	The section, top to bottom (pass 1 Q2): the heading T-RH-01; the button	scpp_receive_section,scpp_receive_scroll_focus_press,scpp_receive_address_stays
+147	SP-9	Off (e is not d(k)): the section shows the Receive off reason (SP-8) instead of	scpp_receive_section,scpp_receive_scroll_focus_press,scpp_receive_address_stays
+149	SP-9	**The hand-out.** A press of T-RH-02 runs a Receive read (the built job, UI	scp_receive_hands_out_deposit_epoch,scpp_receive_state_texts,scpp_receive_address_stays
+149	SP-9	Its states and texts are the built ones with the wallet named: No unused	scp_receive_hands_out_deposit_epoch,scpp_receive_state_texts,scpp_receive_address_stays
+149	SP-9	The address stays until the next Receive read or until the holder leaves the	scp_receive_hands_out_deposit_epoch,scpp_receive_state_texts,scpp_receive_address_stays
+153	SP-10	Opened from wallet (k, e)'s "Send" (SP-8).	scpp_send_fourth_crumb_back,scpp_send_texts_on_screen
+153	SP-10	The crumb's fourth part is T-SD-01.	scpp_send_fourth_crumb_back,scpp_send_texts_on_screen
+153	SP-10	The lead T-SD-02 heads the screen.	scpp_send_fourth_crumb_back,scpp_send_texts_on_screen
+154	SP-10	**From** is fixed, a card, not a list: T-SD-03, under it the From member's	scpp_send_from_card
+154	SP-10	When refuge k's members (e, s), s above 0, hold counted coins, one line per	scpp_send_from_card
+155	SP-10	The fields Pay to, Amount, the everything choice and Fee rate, Build, Review,	scp_texts_q18,scpp_send_texts_on_screen
+156	SP-10	**Change** (SEND CHANGE RULED 2026-11-18; fixes the built epoch-0 change,	scp_send_change_in_deposit_epoch,scp_send_change_d_refused,scpp_send_change_everything_no_change,scpp_send_change_mark_stays
+156	SP-10	As UI §12.3 "Change address", on the change descriptor of wallet (k, c), with	scp_send_change_in_deposit_epoch,scp_send_change_d_refused,scpp_send_change_everything_no_change,scpp_send_change_mark_stays
+156	SP-10	Its refusals and states stop Build as today, with T-RH-04 to T-RH-06 naming	scp_send_change_in_deposit_epoch,scp_send_change_d_refused,scpp_send_change_everything_no_change,scpp_send_change_mark_stays
+156	SP-10	When d(k) is none (SP-2), see the change fallback below.	scp_send_change_in_deposit_epoch,scp_send_change_d_refused,scpp_send_change_everything_no_change,scpp_send_change_mark_stays
+156	SP-10	When d(k) is refused, a Build that needs change (the everything choice off)	scp_send_change_in_deposit_epoch,scp_send_change_d_refused,scpp_send_change_everything_no_change,scpp_send_change_mark_stays
+156	SP-10	The change mark stays the built "Change, back to this Refugium".	scp_send_change_in_deposit_epoch,scp_send_change_d_refused,scpp_send_change_everything_no_change,scpp_send_change_mark_stays
+157	SP-10	**Change fallback** (d(k) none: `api::first_receivable_epoch` at `min_lead` 180	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	The block below shows only while the everything choice is off, as that choice	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	The first Build that finds no d(k) stops before any hand-out and shows, between	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	Here e is open when the `min_lead` 0 call (o) returns no epoch, refuses, or	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	**Open**: the field label T-SD-13, the sentence T-AC-22 shown once, a text	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	**Inside the lead**: one tick box labelled T-AC-28, unticked on every open of	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	Build turns on when the block is satisfied.	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	The next Build reads the tip, d(k) and o again: with d(k) still absent and e of	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	Changing Pay to, Amount or Fee rate keeps the acknowledgement; Back and Esc	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	A refusal of the (k, e) hand-out stops Build as the Change rule says.	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+157	SP-10	When d(k) has a value and mr refuses epoch c for any reason (for example as	scp_send_change_fallback,scpp_fallback_next_build_cases,scp_send_change_refusal_is_not_fallback,scpp_fallback_texts_calendar
+158	SP-10	"Back" (built) and "Cancel" are one button, "Back", which returns to wallet (k,	scpp_send_fourth_crumb_back,scp_breadcrumb_and_esc,scpp_note_texts
+158	SP-10	After a save, the same button returns there and the wallet shows the saved-PSBT	scpp_send_fourth_crumb_back,scp_breadcrumb_and_esc,scpp_note_texts
+162	SP-11	**What each moves.** All of wallet (k, e)'s counted outputs with 1 or more	scp_action_psbt_call
+162	SP-11	Hidden variants' coins never move here.	scp_action_psbt_call
+162	SP-11	Unconfirmed outputs stay; when there are any, step 1 shows T-AC-09.	scp_action_psbt_call
+164	SP-11	**The target.** Refresh the wait: wallet (k, e) itself.	scp_move_forward_target
+164	SP-11	Move forward: wallet (k, d(k)) when e < d(k) (pass 1 Q6); wallet (k, e + 1)	scp_move_forward_target
+166	SP-11	**Step 1, "What changes"** (crumb part T-AC-01 or T-AC-02).	scpp_action_step1_layout
+166	SP-11	The stepper reads T-AC-10.	scpp_action_step1_layout
+166	SP-11	Top to bottom: the lead (T-AC-11 refresh, T-AC-12 move); T-AC-09 when it	scpp_action_step1_layout
+166	SP-11	Cancel and Esc return to wallet (k, e) and keep nothing.	scpp_action_step1_layout
+168	SP-11	**The acknowledgement block** (refresh only; Move forward never needs one,	scp_move_forward_target,scpp_action_step1_layout
+170	SP-11	**Open epoch** (e < o): amber block: heading T-AC-17, body T-AC-18 (T-AC-35 for	scp_refresh_open_needs_sentence,scpp_typed_match_rules,scpp_ack_texts_calendar
+170	SP-11	The field matches when its text, with leading and trailing white space removed	scp_refresh_open_needs_sentence,scpp_typed_match_rules,scpp_ack_texts_calendar
+170	SP-11	Paste is allowed.	scp_refresh_open_needs_sentence,scpp_typed_match_rules,scpp_ack_texts_calendar
+170	SP-11	Beside Continue while off: T-AC-25 (pass 1 Q5 RULED; pass 2 Q6, Q7).	scp_refresh_open_needs_sentence,scpp_typed_match_rules,scpp_ack_texts_calendar
+171	SP-11	**Inside the lead** (o <= e < d): amber block: heading T-AC-26, body T-AC-27,	scp_refresh_inside_lead_needs_tick,scpp_ack_texts_calendar,scpp_typed_match_rules
+171	SP-11	Beside Continue while off: T-AC-29 (pass 2 Q8).	scp_refresh_inside_lead_needs_tick,scpp_ack_texts_calendar,scpp_typed_match_rules
+172	SP-11	**Takes deposits or later**: no block.	scp_move_forward_target
+174	SP-11	**Continue** is on when the fee rate is accepted, the block (if any) is	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
+174	SP-11	Continue runs one Build job (the built job, UI §12.3 order) with these	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
+174	SP-11	The hand-out runs only at Continue, so a cancelled step 1 hands out nothing.	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
+174	SP-11	A refusal or error leaves step 1 with that state's text under the buttons, its	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1
+174	SP-11	Continue's Build job first reads the tip and calls d(k) and o(k) again with it	scpp_continue_off_reasons,scpp_continue_target_hand_out,scp_refresh_accept_deadline_only_when_acknowledged,scp_action_psbt_call,scp_continue_rereads_kind,scpp_continue_refusal_keeps_step1,scpp_continue_action_off_to_wallet
+174	SP-11	When the new values leave the action off (d(k) none or refused), Build stops	scpp_continue_action_off_to_wallet
+176	SP-11	**Step 2, "Save for signing".** The built Review lines (outputs, fee, inputs,	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
+176	SP-11	After a save: the built "Saved to <path>.", under it T-PN-07 when the note was	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
+176	SP-11	Before a save the button T-AC-32 returns to step 1 with its fields and	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
+176	SP-11	After a save, T-AC-31 and Esc open wallet (k, e), which shows the saved-PSBT	scpp_action_step2_review,scpp_action_save_lines,scpp_walk_refresh
+180	SP-12	A save (Send, Refresh the wait, Move forward) adds a note to the From wallet's	scpp_note_texts,scp_saved_note_lifecycle
+180	SP-12	When one or more notes show, T-PN-06 shows once under them (P3 (a), architect	scpp_note_texts,scp_saved_note_lifecycle
+181	SP-12	It goes when the holder presses Dismiss, or when a read with amounts lists none	scp_saved_note_lifecycle
+181	SP-12	Nothing else removes it; a later save of another PSBT adds a second note.	scp_saved_note_lifecycle
+182	SP-12	**Where it is kept** (STOP-1 (a), Brian 2026-11-18): in this Refugium's save	scp_saved_note_not_on_plates,scp_saved_note_record
+182	SP-12	Notes are not on the plates; T-PN-06 says so.	scp_saved_note_not_on_plates,scp_saved_note_record
+183	SP-12	**The record** (Q2, architect ruling 11-18): one record per note, of a new	scp_saved_note_record
+183	SP-12	Its bytes, in order: refuge k (u16), epoch e (u64), action (u8: 1 Send, 2	scp_saved_note_record
+183	SP-12	Auto-removal needs every input, so a digest of the inputs is not enough.	scp_saved_note_record
+183	SP-12	Its kind is 0x000B, the next free one: 0x0001 to 0x000A are taken, 0x0009 by	scp_saved_note_record
+184	SP-12	**The size bound** (P2 (a), architect ruling 11-18 under Brian's overnight	scp_saved_note_budget
+184	SP-12	A standard transaction weighs at most 400,000 WU and an input at least 165 WU,	scp_saved_note_budget
+184	SP-12	All note records of a file together stay within 131,072 bytes (128 KiB): any	scp_saved_note_budget
+184	SP-12	A save whose note would pass the budget still saves the PSBT file; the note is	scp_saved_note_budget
+184	SP-12	The budget counts every note record in the file: the open Refugium's notes as	scp_saved_note_budget
+184	SP-12	Nothing is dropped silently; Dismiss, or the coins moving, frees room.	scp_saved_note_budget
+184	SP-12	The budget stops notes from making the save-load spec's T21 refuse a Refugium	scp_saved_note_budget
+188	SP-13	**"Finding your way"** is a page reached from the entry "Finding your way" on	scpp_finding_your_way_page
+188	SP-13	It carries no crumb; Esc and its "Close" return to where it was opened from	scpp_finding_your_way_page
+189	SP-13	**The Recovery manual** is reached from a "Recovery manual" button in the	scp_unbuilt_target_page
+189	SP-13	**The glossary** is reached from a "Glossary" row in Settings and a "Glossary"	scp_unbuilt_target_page
+189	SP-13	Neither is built.	scp_unbuilt_target_page
+189	SP-13	Until they are, each entry point is built on its unbuilt host page and opens	scp_unbuilt_target_page
+190	SP-13	**Unbuilt targets** (STOP-2 (a), Brian 2026-11-18).	scp_unbuilt_target_page
+190	SP-13	Each of the rail's Plates, Signers and Settings, and the dashboard's "How	scp_unbuilt_target_page
+190	SP-13	Each "Recovery manual" and "Glossary" opens a page with T-NV-01 and T-NV-02	scp_unbuilt_target_page
+190	SP-13	Close and Esc return to the dashboard from a rail target and from "How Refugium	scp_unbuilt_target_page
+190	SP-13	Each is replaced by its own content when its spec is built.	scp_unbuilt_target_page
+194	SP-14	Placeholders are SP-2's. Every text is plain text in the build; "heading" marks	NOT:definition only
+196	SP-14	| id | where | text | source |	NOT:definition only
+198	SP-14	| T-SH-01 |	scpp_rail_captions_and_targets
+199	SP-14	| T-SH-02 |	scp_breadcrumb_and_esc
+200	SP-14	| T-SH-03 |	scp_breadcrumb_and_esc
+201	SP-14	| T-EN-01 |	scp_step6_opens_dashboard
+202	SP-14	| T-EN-02 |	scpp_dashboard_no_sums_panel
+203	SP-14	| T-DB-01 |	scpp_dashboard_header
+204	SP-14	| T-DB-02 |	scpp_dashboard_header
+205	SP-14	| T-DB-03 |	scpp_dashboard_no_sums_panel
+206	SP-14	| T-DB-04 |	NOT:grid plan - cell and key lines in SPEC_grid
+207	SP-14	| T-DB-05 |	NOT:grid plan - cell and key lines in SPEC_grid
+208	SP-14	| T-DB-06 |	NOT:grid plan - cell and key lines in SPEC_grid
+209	SP-14	| T-DB-07 |	NOT:grid plan - cell and key lines in SPEC_grid
+210	SP-14	| T-RB-01 |	scp_recheck_texts
+211	SP-14	| T-RB-02 |	scp_recheck_texts,scpp_dashboard_header
+212	SP-14	| T-RB-03 |	scp_recheck_texts,scpp_dashboard_no_sums_panel
+213	SP-14	| T-RB-04 |	scp_recheck_texts,scpp_dashboard_no_sums_panel
+214	SP-14	| T-RB-05 |	scp_recheck_texts,scp_r14_names_pressed_button
+215	SP-14	| T-RB-06 |	scpp_receive_section
+216	SP-14	| T-RC-01 |	scpp_picker_rows
+217	SP-14	| T-RC-02 |	scpp_picker_rows
+218	SP-14	| T-RC-03 |	scpp_picker_rows
+219	SP-14	| T-RC-04 |	scpp_picker_rows
+220	SP-14	| T-RC-05 |	scpp_picker_rows
+221	SP-14	| T-RC-06 |	scpp_picker_rows
+222	SP-14	| T-RC-07 |	scpp_picker_rows
+223	SP-14	| T-RC-08 |	scpp_picker_rows
+224	SP-14	| T-RC-09 |	scpp_picker_rows
+225	SP-14	| T-RC-10 |	scpp_picker_rows
+226	SP-14	| T-RC-11 |	scpp_picker_rows
+227	SP-14	| T-RC-12 |	scpp_picker_rows
+228	SP-14	| T-WS-01 |	scpp_wallet_header_subtitle,scpp_wallet_texts_on_screen
+229	SP-14	| T-WS-02 |	scpp_wallet_header_subtitle,scpp_wallet_texts_on_screen
+230	SP-14	| T-WS-03 |	scpp_wallet_header_subtitle,scpp_wallet_texts_on_screen
+231	SP-14	| T-WS-04 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+232	SP-14	| T-WS-05 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+233	SP-14	| T-WS-06 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+234	SP-14	| T-WS-07 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+235	SP-14	| T-WS-08 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+236	SP-14	| T-WS-09 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+237	SP-14	| T-WS-10 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+238	SP-14	| T-WS-11 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+239	SP-14	| T-WS-12 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+240	SP-14	| T-WS-13 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+241	SP-14	| T-WS-14 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+242	SP-14	| T-WS-15 |	scpp_actions_table,scpp_wallet_texts_on_screen
+243	SP-14	| T-WS-16 |	scp_receive_off_outside_deposit_epoch,scpp_wallet_texts_on_screen
+244	SP-14	| T-WS-17 |	scp_receive_off_outside_deposit_epoch,scpp_wallet_texts_on_screen
+245	SP-14	| T-WS-18 |	scp_receive_off_outside_deposit_epoch,scpp_wallet_texts_on_screen
+246	SP-14	| T-WS-19 |	scpp_actions_table,scpp_wallet_texts_on_screen
+247	SP-14	| T-WS-20 |	scpp_actions_table,scpp_wallet_texts_on_screen
+248	SP-14	| T-WS-21 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+249	SP-14	| T-WS-22 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+250	SP-14	| T-WS-23 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+251	SP-14	| T-WS-24 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+252	SP-14	| T-WS-25 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+253	SP-14	| T-WS-26 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+254	SP-14	| T-WS-27 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+255	SP-14	| T-WS-28 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+256	SP-14	| T-WS-29 |	scpp_wallet_notes_by_kind,scpp_wallet_texts_on_screen
+257	SP-14	| T-WS-30 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+258	SP-14	| T-WS-31 |	scpp_wallet_header_subtitle,scpp_wallet_texts_on_screen
+259	SP-14	| T-WS-32 |	scpp_wallet_cards,scpp_wallet_texts_on_screen
+260	SP-14	| T-WS-33 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+261	SP-14	| T-WS-34 |	scpp_wallet_deposits,scpp_wallet_texts_on_screen
+262	SP-14	| T-RH-01 |	scpp_receive_section
+263	SP-14	| T-RH-02 |	scpp_receive_section
+264	SP-14	| T-RH-03 |	scpp_receive_section
+265	SP-14	| T-RH-04 |	scpp_receive_state_texts
+266	SP-14	| T-RH-05 |	scpp_receive_state_texts
+267	SP-14	| T-RH-06 |	scpp_receive_state_texts
+268	SP-14	| T-SD-01 |	scpp_send_texts_on_screen
+269	SP-14	| T-SD-02 |	scpp_send_texts_on_screen
+270	SP-14	| T-SD-03 |	scpp_send_from_card
+271	SP-14	| T-SD-04 |	scpp_send_from_card
+272	SP-14	| T-SD-05 |	scpp_send_from_card
+273	SP-14	| T-SD-06 |	scp_texts_q18
+274	SP-14	| T-SD-07 |	scp_texts_q18
+275	SP-14	| T-SD-08 |	scp_texts_q18
+276	SP-14	| T-SD-09 |	scp_send_change_fallback
+277	SP-14	| T-SD-10 |	scp_send_change_fallback
+278	SP-14	| T-SD-11 |	scp_send_change_fallback
+279	SP-14	| T-SD-12 |	scp_send_change_fallback
+280	SP-14	| T-SD-13 |	scp_send_change_fallback
+281	SP-14	| T-SD-14 |	scp_send_change_fallback
+282	SP-14	| T-SD-15 |	scp_send_change_fallback
+283	SP-14	| T-SD-16 |	scpp_fallback_texts_calendar
+284	SP-14	| T-SD-17 |	scpp_fallback_texts_calendar
+285	SP-14	| T-SD-18 |	scpp_fallback_texts_calendar
+286	SP-14	| T-SD-19 |	scpp_fallback_texts_calendar
+287	SP-14	| T-SD-20 |	scpp_fallback_texts_calendar
+288	SP-14	| T-SD-21 |	scpp_fallback_texts_calendar
+289	SP-14	| T-AC-01 |	scpp_action_step1_layout
+290	SP-14	| T-AC-02 |	scpp_action_step1_layout
+291	SP-14	| T-AC-03 |	scpp_actions_table
+292	SP-14	| T-AC-04 |	scpp_actions_table
+293	SP-14	| T-AC-05 |	scpp_actions_table
+294	SP-14	| T-AC-06 |	scpp_actions_table
+295	SP-14	| T-AC-07 |	scpp_actions_table
+296	SP-14	| T-AC-08 |	scpp_actions_table
+297	SP-14	| T-AC-09 |	scpp_action_step1_layout
+298	SP-14	| T-AC-10 |	scpp_action_step1_layout
+299	SP-14	| T-AC-11 |	scpp_action_step1_layout
+300	SP-14	| T-AC-12 |	scpp_action_step1_layout
+301	SP-14	| T-AC-13 |	scpp_action_step1_layout
+302	SP-14	| T-AC-14 |	scpp_action_step1_layout
+303	SP-14	| T-AC-15 |	scpp_action_step1_layout
+304	SP-14	| T-AC-16 |	scpp_action_step1_layout
+305	SP-14	| T-AC-17 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+306	SP-14	| T-AC-18 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+307	SP-14	| T-AC-19 |	scpp_action_buttons_open_step1,scp_no_deposit_epoch_kinds
+308	SP-14	| T-AC-20 |	scpp_action_buttons_open_step1,scp_no_deposit_epoch_kinds
+309	SP-14	| T-AC-21 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+310	SP-14	| T-AC-22 |	scp_refresh_open_needs_sentence,scp_send_change_fallback
+311	SP-14	| T-AC-23 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+312	SP-14	| T-AC-24 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+313	SP-14	| T-AC-25 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+314	SP-14	| T-AC-26 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+315	SP-14	| T-AC-27 |	scp_refresh_open_needs_sentence,scp_refresh_inside_lead_needs_tick
+316	SP-14	| T-AC-28 |	scp_refresh_inside_lead_needs_tick,scp_send_change_fallback
+317	SP-14	| T-AC-29 |	scp_refresh_inside_lead_needs_tick,scp_send_change_fallback
+318	SP-14	| T-AC-30 |	scpp_action_step2_review
+319	SP-14	| T-AC-31 |	scpp_action_save_lines
+320	SP-14	| T-AC-32 |	scpp_action_save_lines
+321	SP-14	| T-AC-33 |	scp_continue_rereads_kind
+322	SP-14	| T-AC-34 |	scpp_actions_table
+323	SP-14	| T-AC-35 |	scpp_ack_texts_calendar
+324	SP-14	| T-AC-36 |	scpp_ack_texts_calendar
+325	SP-14	| T-AC-37 |	scpp_ack_texts_calendar
+326	SP-14	| T-AC-38 |	scpp_ack_texts_calendar
+327	SP-14	| T-AC-39 |	scpp_ack_texts_calendar
+328	SP-14	| T-AC-40 |	scpp_ack_texts_calendar
+329	SP-14	| T-AC-41 |	scpp_ack_texts_calendar
+330	SP-14	| T-AC-42 |	scpp_ack_texts_calendar
+331	SP-14	| T-PN-01 |	scpp_note_texts
+332	SP-14	| T-PN-02 |	scpp_note_texts
+333	SP-14	| T-PN-03 |	scpp_note_texts
+334	SP-14	| T-PN-04 |	scpp_note_texts
+335	SP-14	| T-PN-05 |	scpp_note_texts
+336	SP-14	| T-PN-06 |	scp_saved_note_not_on_plates
+337	SP-14	| T-PN-07 |	scp_saved_note_budget
+338	SP-14	| T-FW-01 |	scpp_finding_your_way_page
+339	SP-14	| T-FW-02 |	scpp_finding_your_way_page
+340	SP-14	| T-FW-03 |	scpp_finding_your_way_page
+341	SP-14	| T-FW-04 |	scpp_finding_your_way_page
+342	SP-14	| T-FW-05 |	scpp_finding_your_way_page
+343	SP-14	| T-FW-06 |	scpp_finding_your_way_page
+344	SP-14	| T-FW-07 |	scpp_finding_your_way_page
+345	SP-14	| T-FW-08 |	scpp_finding_your_way_page
+346	SP-14	| T-FW-09 |	scpp_finding_your_way_page
+347	SP-14	| T-FW-10 |	scpp_finding_your_way_page
+348	SP-14	| T-FW-11 |	scpp_finding_your_way_page
+349	SP-14	| T-FW-12 |	scpp_finding_your_way_page
+350	SP-14	| T-FW-13 |	scpp_finding_your_way_page
+351	SP-14	| T-FW-14 |	scpp_finding_your_way_page
+352	SP-14	| T-FW-15 |	scpp_finding_your_way_page
+353	SP-14	| T-NV-01 |	scp_unbuilt_target_page
+354	SP-14	| T-NV-02 |	scp_unbuilt_target_page
+420	SP-17	**E1 (§5.4, Q-29).** Add after the	scpp_wallet_frame,GATE:errata
+421	SP-17	**E2 (§6 "This round", Q-28).** Replace	scp_window_min_and_top_bar,GATE:errata
+422	SP-17	**E3 (§12.2, Balance).** Every "Balance	scp_step6_opens_dashboard,GATE:errata
+423	SP-17	**E4 (§12.2 "Receive", Q-30).** Replace	scp_receive_hands_out_deposit_epoch,GATE:errata
+424	SP-17	**E5 (§12.2 items 6 and 8, "Reads",	scp_recheck_texts,GATE:errata
+425	SP-17	**E6 (§4.2.1 row R14).** The job	scp_r14_names_pressed_button,GATE:errata
+426	SP-17	**E7 (§12.3, Q-32, Q-33).** Q-32	scp_texts_q18,scp_send_change_in_deposit_epoch,GATE:errata
+427	SP-17	**E8 (§7 "Move coins", Q-35; §13,	scpp_action_save_lines,GATE:errata
+428	SP-17	**E9 (§10.3).** Add: "A saved-PSBT note	scpp_note_texts,GATE:errata
+429	SP-17	**E10 (§5.4, Q-39).** Replace the first	scpp_wait_text_is_library_form,GATE:errata
+430	SP-17	**E11 (save-load spec,	scp_saved_note_record,scp_saved_note_budget,GATE:errata
+431	SP-17	**E12 (§12.2 "Plain words", the When	scpp_wait_text_seconds_keep_days,GATE:errata
+459	SP-19	| crates/refugium-view/tests/balance_support/mod.rs:29 |	scp_recheck_texts,GATE:changed-tests
+460	SP-19	| crates/refugium-view/tests/balance_support/mod.rs:33-35 |	scpp_receive_state_texts,GATE:changed-tests
+461	SP-19	| crates/refugium-view/tests/balance_support/mod.rs:46 |	scp_recheck_texts,GATE:changed-tests
+462	SP-19	| crates/refugium-view/tests/balance_support/mod.rs:51 |	scp_recheck_texts,GATE:changed-tests
+463	SP-19	| crates/refugium-view/tests/balance_support/mod.rs:64 |	scpp_receive_state_texts,GATE:changed-tests
+464	SP-19	| crates/refugium-view/tests/balance.rs:319, :973 | "…	scp_recheck_texts,GATE:changed-tests
+465	SP-19	| crates/mr-gui/tests/round_screens.rs:4686, :4702, :4716,	scp_recheck_texts,GATE:changed-tests
+466	SP-19	| crates/mr-gui/tests/round_screens.rs (17	scp_step6_opens_dashboard,scpp_receive_section,GATE:changed-tests
+467	SP-19	| crates/refugium-view/tests/shell_model.rs	scp_breadcrumb_and_esc,GATE:changed-tests
+468	SP-19	| crates/refugium-view/tests/send.rs:361-362 | Q-19 |	scp_texts_q18,GATE:changed-tests
+469	SP-19	| crates/refugium-view/tests/send_support/mod.rs:42 | Q-25	scp_texts_q18,GATE:changed-tests
+470	SP-19	| crates/refugium-view/tests/send_support/mod.rs:45 |	scp_texts_q18,GATE:changed-tests
+471	SP-19	| crates/mr-gui/tests/balance_behaviour.rs:239;	scp_step6_opens_dashboard,GATE:changed-tests
+472	SP-19	| crates/mr-gui/tests/restore_behaviour.rs:666;	scp_step6_opens_dashboard,GATE:changed-tests
+473	SP-19	| crates/refugium-view/tests/send.rs, regtest_send.rs	scp_send_change_in_deposit_epoch,GATE:changed-tests
+474	SP-19	| crates/refugium-view/tests/dashboard_format.rs:116	scpp_wait_text_is_library_form,GATE:changed-tests
+475	SP-19	| crates/refugium-view/tests/dashboard_format.rs:226	scpp_wait_text_is_library_form,GATE:changed-tests
+476	SP-19	| crates/refugium-node/tests/replies.rs:563-564	scpp_r14_balance_button,scpp_r14_receive_buttons,scp_r14_names_pressed_button,GATE:changed-tests
+477	SP-19	| crates/mr-gui/tests/round_screens.rs:6060, :6110, :6131	scp_recheck_texts,GATE:changed-tests
+478	SP-19	| crates/mr-gui/tests/dashboard_behaviour.rs:114	scpp_wait_text_is_library_form,GATE:changed-tests
+484	SP-20	| scp_deposit_epoch_at_lead_180 |	scp_deposit_epoch_at_lead_180
+485	SP-20	| scp_epoch_kinds_from_o_and_d |	scp_epoch_kinds_from_o_and_d
+486	SP-20	| scp_receive_hands_out_deposit_epoch |	scp_receive_hands_out_deposit_epoch
+487	SP-20	| scp_receive_off_outside_deposit_epoch |	scp_receive_off_outside_deposit_epoch
+488	SP-20	| scp_send_change_in_deposit_epoch |	scp_send_change_in_deposit_epoch
+489	SP-20	| scp_refresh_open_needs_sentence |	scp_refresh_open_needs_sentence
+490	SP-20	| scp_refresh_inside_lead_needs_tick |	scp_refresh_inside_lead_needs_tick
+491	SP-20	| scp_refresh_accept_deadline_only_when_acknowledged |	scp_refresh_accept_deadline_only_when_acknowledged
+492	SP-20	| scp_move_forward_target |	scp_move_forward_target
+493	SP-20	| scp_move_forward_off_one_epoch |	scp_move_forward_off_one_epoch
+494	SP-20	| scp_refresh_off_date_wallet |	scp_refresh_off_date_wallet
+495	SP-20	| scp_recheck_texts |	scp_recheck_texts
+496	SP-20	| scp_step6_opens_dashboard |	scp_step6_opens_dashboard
+497	SP-20	| scp_breadcrumb_and_esc |	scp_breadcrumb_and_esc
+498	SP-20	| scp_header_receive_picker |	scp_header_receive_picker
+499	SP-20	| scp_window_min_and_top_bar |	scp_window_min_and_top_bar
+500	SP-20	| scp_saved_note_lifecycle |	scp_saved_note_lifecycle
+501	SP-20	| scp_saved_note_record |	scp_saved_note_record
+502	SP-20	| scp_saved_note_not_on_plates |	scp_saved_note_not_on_plates
+503	SP-20	| scp_saved_note_budget |	scp_saved_note_budget
+504	SP-20	| scp_unbuilt_target_page |	scp_unbuilt_target_page
+505	SP-20	| scp_send_change_fallback |	scp_send_change_fallback
+506	SP-20	| scp_send_change_refusal_is_not_fallback |	scp_send_change_refusal_is_not_fallback
+507	SP-20	| scp_send_change_d_refused |	scp_send_change_d_refused
+508	SP-20	| scp_no_deposit_epoch_kinds |	scp_no_deposit_epoch_kinds
+509	SP-20	| scp_deposit_epoch_refused_kinds |	scp_deposit_epoch_refused_kinds
+510	SP-20	| scp_epoch_reads_in_read_job |	scp_epoch_reads_in_read_job
+511	SP-20	| scp_continue_rereads_kind |	scp_continue_rereads_kind
+512	SP-20	| scp_wait_is_shortest_part |	scp_wait_is_shortest_part
+513	SP-20	| scp_seconds_wait_has_no_open_height |	scp_seconds_wait_has_no_open_height
+514	SP-20	| scp_label_parts_split_date |	scp_label_parts_split_date
+515	SP-20	| scp_label_parts_floor |	scp_label_parts_floor
+516	SP-20	| scp_coin_opening_oldest |	scp_coin_opening_oldest
+517	SP-20	| scp_coin_opening_no_confirmed |	scp_coin_opening_no_confirmed
+518	SP-20	| scp_label_parts_both_dates |	scp_label_parts_both_dates
+519	SP-20	| scp_action_psbt_call |	scp_action_psbt_call
+520	SP-20	| scp_r14_names_pressed_button |	scp_r14_names_pressed_button
+521	SP-20	| scp_texts_q18 |	scp_texts_q18
+569	SP-23	**mr, a separate full-track change** (architect ruling 11-18, Q1): the printed	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	Its printed form: `<N> blocks (<A> to <B> <unit>)`, N with comma separators ("1	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	A is below B for every N of 1 or more.	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	Examples the architect ran: 1 gives "1 block (9 to 11 minutes)"; 7 gives "7	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	A lead typed in days (`--lead 180d`) is not a block wait and keeps its days	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	This spec does not specify mr's internals beyond that printed form.	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	**The same mr change** makes `api::first_receivable_epoch`'s no-epoch case an	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+569	SP-23	No mr command prints this call, so no CLI text or toolkit manual line changes	scpp_wait_text_is_library_form,scpp_epoch_api_typed_none,NOT:mr#201 - mr's own change and tests and manual
+570	SP-23	**Why a separate change:** 55 of mr's 5,030 tests change (including both corpus	NOT:mr#201 - why separate and the order mr then pin
+570	SP-23	Order: mr spec change, then mr build with the manual, then the rw pin bump	NOT:mr#201 - why separate and the order mr then pin
+570	SP-23	The list of the 55 tests is in the architect's report	NOT:mr#201 - why separate and the order mr then pin
+571	SP-23	**rw build dependency:** the screens-plan build cannot reach its RED rows for	scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,GATE:pin
+571	SP-23	The 20 rw tests that change with it are in SP-19.	scpp_wait_text_is_library_form,scpp_wait_text_seconds_keep_days,GATE:pin

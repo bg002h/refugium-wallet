@@ -98,7 +98,7 @@ fn mrs_preset_notes_and_alternative_are_verbatim() {
     assert!(fx::MR_HEIR1_DUTY.starts_with("heir 1's `older(65535)` does not move with the epoch"));
     assert_eq!(
         fx::mr_to_deadline_alternative(),
-        "if this is an heir's path: at slot 0, path @5 opens 409 days after each deposit, before your lead of 1y: use a to-deadline row (§10) or refresh each UTXO within 409 days"
+        "if this is an heir's path: at slot 0, path @5 opens 65,535 blocks (409 to 501 days) after each deposit, before your lead of 1y: use a to-deadline row (§10) or refresh each UTXO within 65,535 blocks (409 to 501 days)"
     );
 }
 
