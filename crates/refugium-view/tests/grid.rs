@@ -1997,6 +1997,54 @@ fn grid_o_refused_no_open_claim() {
         "{hover:?}"
     );
     assert_eq!(banners(&fx.read, &[]).main, None);
+
+    // a cell whose epoch is open by its date, one confirmed and one unconfirmed coin: arrives with o(k) normal,
+    // never with o(k) refused (GR-12.1, Brian 2026-11-20).
+    let mut fx = Fx::new();
+    fx.coin(0, 0, 0, TIP - 20_000, 10_000);
+    fx.unconfirmed(0, 0, 0, 7_000);
+    assert!(banners(&fx.read, &[]).main.is_some(), "control: arrives");
+    fx.set_o(0, Refused("mr: no".to_owned()));
+    assert_eq!(
+        banners(&fx.read, &[]).main,
+        None,
+        "o refused: no arrived coin"
+    );
+}
+
+#[test]
+fn grid_banner_unconfirmed_needs_height_reached() {
+    let mut fx = Fx::new();
+    fx.set_o(0, Epoch(5));
+    fx.unconfirmed(0, 4, 0, 7_000);
+    assert_eq!(
+        banners(&fx.read, &[]).main,
+        None,
+        "from height above blocks"
+    );
+}
+
+#[test]
+fn grid_floored_due_coin_hover_has_no_open_at_once() {
+    for floor in ["ordered_floor", "calendar_floor"] {
+        let mut fx = Fx::at(1_400_000);
+        fx.paths(2, 0, 0, &paths_of(floor));
+        fx.set_o(2, Epoch(1)).set_d(2, Epoch(2));
+        fx.coin(2, 0, 0, 1_300_000, 50_000);
+        let g = fx.grid();
+        assert_eq!(
+            g.cell(2, 0).and_then(|c| c.tag),
+            Some(Tag::OpenToHeir),
+            "{floor}: due"
+        );
+        let hover = g.cell_text(2, 0, fx.dating()).unwrap().hover;
+        assert!(
+            !hover
+                .iter()
+                .any(|l| l == "Coins sent here later are open to your heirs at once."),
+            "{floor}: {hover:?}"
+        );
+    }
 }
 
 #[test]

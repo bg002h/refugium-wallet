@@ -77,7 +77,7 @@ R = {
  "GR-8.4.s4": "grid_hover_card_texts",
  "GR-8.4.s5": "grid_cell_short_reading_lines, grid_wait_cell_floor, grid_wait_cell_calendar_line, grid_cell_both_dates, grid_hover_card_texts",
  "GR-8.4.s6": "grid_hover_card_texts",
- "GR-8.4.s7": "grid_hover_card_texts, grid_cell_tags_by_first_coins, grid_floored_wait_open_epoch_not_open_to_heir",
+ "GR-8.4.s7": "grid_hover_card_texts, grid_cell_tags_by_first_coins, grid_floored_wait_open_epoch_not_open_to_heir, grid_floored_due_coin_hover_has_no_open_at_once",
  "GR-8.4.s8": "grid_due_hover_by_target",
  "GR-8.4.s9": "grid_refused_row, grid_variant_coins_lead_the_cell",
  "GR-8.4.s9#1-": "grid_variant_coins_lead_the_cell, grid_hover_card_texts",
@@ -108,7 +108,7 @@ R = {
  "GR-11.b7": "grp_order_button_and_menu_look",
  "GR-11.b8": "grp_banner_on_screen",
  # GR-12
- "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries",
+ "GR-12.1": "grid_banner_arrived_coin, grid_calendar_cell_tags_by_kind, grid_banner_variant_only, grid_banner_both_stacked, grp_banner_on_screen, grid_banner_coin_own_opening, grid_o_refused_no_open_claim, grid_banner_arrival_boundaries, grid_banner_unconfirmed_needs_height_reached",
  "GR-12.2": "grp_banner_on_screen, grp_banner_texts_and_set, grid_banner_open_button, grid_banner_variant_only, grid_banner_variant_only_several, grid_banner_both_stacked, grid_banner_confirmed_over_own_coins",
  "GR-12.3": "grid_banner_dismiss_until_new_coin, grid_banner_dismiss_each, grp_banner_texts_and_set",
  "GR-12.4": "grid_no_d2_banner",
