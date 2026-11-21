@@ -123,3 +123,58 @@ pub const T37: &str =
 /// T37's Restore form.
 pub const T37_RESTORE: &str =
     "Close this work? Your work in Restore is not saved, and the Refugium is not saved anywhere.";
+
+// ---- one Refugium per file (the file-workflow FIX, section 2; spec SL-E38) --------------------
+
+/// T38: the Save as dialog's first line; `<file name>` is the open file.
+pub const T38: &str =
+    "Save your work as a new file, with its own password. <file name> closes and stays as it is.";
+/// T39: the save line when Create's work is a different Refugium from the one the file holds.
+pub const T39: &str = "Not saved: <file name> keeps the Refugium you minted, so this change makes a new Refugium. Save to put it in a new file.";
+/// T39R: T39 for Restore's work.
+pub const T39_RESTORE: &str = "Not saved: <file name> keeps its Refugium, so a changed Refugium plate or Refugium digest is a new Refugium. Save to put it in a new file.";
+/// T40: the save line when a change is due in a file that holds more than one Refugium.
+pub const T40: &str = "Not saved: <file name> holds more than one Refugium, so this version does not write it. Save to put your work in a new file.";
+/// T41: above the list of a file that holds more than one Refugium.
+pub const T41: &str = "<file name> was saved by an earlier version and holds more than one Refugium. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
+/// T42: the New question, everything saved.
+pub const T42: &str = "Close <file name> and start a new Refugium? All your work is saved in it: there is no unsaved work.";
+/// T43: the New question, Create's work not saved.
+pub const T43: &str = "Close your work and start a new Refugium? Your work in Create is not saved.";
+/// T43R: T43 for Restore's work.
+pub const T43_RESTORE: &str =
+    "Close your work and start a new Refugium? Your work in Restore is not saved.";
+/// T44: the New question, Create's work and the minted Refugium not saved.
+pub const T44: &str = "Close your work and start a new Refugium? Your work in Create is not saved, and the Refugium you minted is not saved anywhere: Close without saving loses both.";
+/// T44R: T44 for Restore's work.
+pub const T44_RESTORE: &str = "Close your work and start a new Refugium? Your work in Restore is not saved, and the Refugium you minted in Create is not saved anywhere: Close without saving loses both.";
+/// T45: the New question, only the minted Refugium not saved.
+pub const T45: &str = "Close your work and start a new Refugium? The Refugium you minted is not saved anywhere: Close without saving loses it.";
+/// T46: the save line of a file that holds more than one Refugium while nothing is due.
+pub const T46: &str = "<file name> holds more than one Refugium, so this version does not write it. Save to put this one in a file of its own.";
+/// T47a: the window title with a file open.
+pub const T47A: &str = "<file name> - Refugium Wallet";
+/// T47b: the window title while work is not saved.
+pub const T47B: &str = "Not saved - Refugium Wallet";
+/// T47c: the window title with no file open.
+pub const T47C: &str = "Refugium Wallet";
+/// T48a: the file line.
+pub const T48A: &str = "Open file: <file name>.";
+/// T48b: the file line of a file this version does not write.
+pub const T48B: &str = "Open file: <file name>, which this version does not write.";
+/// T48c: the file line, Create's work not saved.
+pub const T48C: &str = "Your work in Create is not saved.";
+/// T48d: the file line, Restore's work not saved.
+pub const T48D: &str = "Your work in Restore is not saved.";
+/// T48e: the file line, Create's work and the minted Refugium not saved.
+pub const T48E: &str = "Your work in Create and the Refugium you minted are not saved.";
+/// T48f: the file line, Restore's work and the minted Refugium not saved.
+pub const T48F: &str = "Your work in Restore and the Refugium you minted are not saved.";
+/// T48g: the file line, only the minted Refugium not saved.
+pub const T48G: &str = "The Refugium you minted is not saved anywhere.";
+/// The header button that saves the work as a new file.
+pub const LABEL_SAVE_AS: &str = "Save as\u{2026}";
+/// The New question's first button.
+pub const LABEL_CLOSE_AND_START: &str = "Close and start";
+/// The start screen's first button while the window holds work.
+pub const LABEL_RETURN_TO_WORK: &str = "Return to your work";

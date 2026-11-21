@@ -1777,7 +1777,8 @@ fn create_step2_letter_table_disclosure() {
             .all(|t| t.family.as_deref() == Some("IBM Plex Mono"))
     );
     press(&app, "Back to start");
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    // FIX file workflow D12: the work is reached by "Return to your work".
+    by_label(&app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(2));
     settle(&app);
     assert!(
