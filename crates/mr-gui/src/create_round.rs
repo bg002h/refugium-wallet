@@ -59,6 +59,13 @@ enum SaveTarget {
     Kit(usize),
 }
 
+impl Ctl {
+    /// The work was replaced or its screen left: a chooser still open answers nothing.
+    pub(crate) fn drop_chooser_answers(&mut self) {
+        self.sit.drop_chooser_answers();
+    }
+}
+
 pub(crate) struct Ctl {
     pub(crate) model: CreateModel,
     node: NodeHandle,
@@ -137,11 +144,21 @@ impl CreateHandle {
     }
 
     /// W2-V-07 for a Receive read of `card`: the warnings of the open file's saved minted
-    /// items that hold the same card (§W2-10 "Receive"). Display only.
+    /// items that hold the same card, then those of the card Create shows Minted in this
+    /// window when no saved item gave the same line (§W2-10 "Receive"). Display only.
     pub fn receive_warnings(&self, card: &[String]) -> Vec<String> {
-        self.ctl
-            .try_borrow()
-            .map_or_else(|_| Vec::new(), |c| c.save.receive_warnings(card))
+        self.ctl.try_borrow().map_or_else(
+            |_| Vec::new(),
+            |c| {
+                let mut out = c.save.receive_warnings(card);
+                for w in c.model.receive_warnings_for(card) {
+                    if !out.contains(&w) {
+                        out.push(w);
+                    }
+                }
+                out
+            },
+        )
     }
 
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
@@ -439,6 +456,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             return false;
         };
         let n = u8::try_from(n).unwrap_or(0);
+        c.borrow_mut().sit.drop_chooser_answers();
         let ok = c.borrow_mut().model.open_step(n);
         if ok && n == c.borrow().model.seat_step() {
             start_path_call(&app, &c);
