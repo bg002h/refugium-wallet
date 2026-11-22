@@ -534,8 +534,8 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_rail_locked_reason | C9-3 item 2 | step 7 locked with "Finish Engrave first." while any step 6 tick is unticked; opens when all are ticked |
 | c69_engrave_list | C9-4 | owner-heir example card: one group per kit in kit order, rows for every MR1 and MK1 tile, none for MS1; each tick's accessible name "<title>, Engraved"; T-CE-04 under the list |
 | c69_engrave_label_optional | C9-4 item 3 | Build my own with root 1's label plate added: its row is last in the Creator's group with T-CE-03; step 6 is done with it unticked |
-| c69_closing_checklist_rows | C9-5 item 3 | the rows equal mr's `  - ` lines after `closing checklist:` of the fixture Mint, prefix removed, in order, less each signer-screen line, for which T-CE-52 shows; step 7 not done until each is ticked |
-| c69_spotcheck_match | C9-5 item 4 | a seeded range pick; typing the range's characters in upper case with spaces gives T-CE-11 |
+| c69_closing_checklist_rows | C9-5 item 3 | the rows equal mr's `  - ` lines after `closing checklist:` of the fixture Mint, prefix removed, in order, less each signer-screen line, for which T-CE-52 shows; step 7 not done until each is ticked. Plan leg: a card with two seats gives two signer-screen lines in mr's list and both are left out, T-CE-52 shows once (not per line); step 7 is done with every other row ticked |
+| c69_spotcheck_match | C9-5 item 4 | a seeded range pick; typing the range's characters in upper case with spaces gives T-CE-11. Plan leg: the field label reads T-CE-10 with `<A>` and `<B>` the 1-based positions counted from the string's first character; the two ranges lie in the data part and do not overlap |
 | c69_spotcheck_mismatch_twice | C9-5 item 4 | two wrong entries in one range: T-CE-12, then T-CE-13 and the whole-plate field |
 | c69_spotcheck_one_char | C9-5 item 4 | a whole plate with one character changed: T-CE-15; the plate's step 6 tick is cleared; steps 6 and 7 show "needs attention" |
 | c69_spotcheck_many_chars | C9-5 item 4 | two characters changed: T-CE-16 with N = 2; the step 6 tick stays |

@@ -299,7 +299,6 @@ fn c69_closing_bmo_block() {
     let pressed = Rc::new(std::cell::Cell::new(0));
     let p = pressed.clone();
     b.on_closing_do(move || p.set(p.get() + 1));
-    i_slint_backend_testing::mock_elapsed_time(10);
     assert!(shows_line(&app, line), "the closing block is on step 8");
     by_role(&app, AccessibleRole::Button, "Read the closing result")
         .expect("the action is on step 8")

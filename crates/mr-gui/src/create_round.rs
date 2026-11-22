@@ -39,6 +39,7 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod late;
 mod phone;
 mod sitting;
 
@@ -499,6 +500,37 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             start_mint(&app, &c, Some(consent));
         }
     });
+    // Steps 6 and 7 (C9-4, C9-5): the ticks and the spot-check fields.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_engraved(move |kit, string, on| {
+        if let Ok(kit) = usize::try_from(kit) {
+            c.borrow_mut().model.set_engraved(kit, &string, on);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_closing(move |line, on| {
+        c.borrow_mut().model.set_closing_tick(&line, on);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_spot_range_edited(move |kit, string, i, text| {
+        if let (Ok(kit), Ok(i)) = (usize::try_from(kit), usize::try_from(i)) {
+            c.borrow_mut()
+                .model
+                .set_spot_range_text(kit, &string, i, &text);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_spot_whole_edited(move |kit, string, text| {
+        if let Ok(kit) = usize::try_from(kit) {
+            c.borrow_mut()
+                .model
+                .set_spot_whole_text(kit, &string, &text);
+        }
+        redraw(&w, &c);
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_first_word(move |l| {
         // A step 4 tick: no call, no change after Minted (D24-E25); not one
@@ -914,6 +946,7 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
+    late::set_texts(b);
     b.set_tip_note(create::TIP_NOTE.into());
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
     b.set_roles_label(create::menu::ROLES_LABEL.into());
@@ -1950,6 +1983,7 @@ fn draw(app: &AppWindow, c: &Shared) {
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
         phone::draw(&b, m);
+        late::draw(&b, m);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(

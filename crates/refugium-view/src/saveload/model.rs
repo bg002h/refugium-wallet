@@ -10,7 +10,7 @@ use super::file::{
 };
 use super::format::{
     KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_MINT_REPLAY,
-    KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, Password, Record,
+    KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, KIND_STEP_RECORD, Password, Record,
 };
 use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
@@ -1902,8 +1902,8 @@ pub enum Closing {
 
 /// Create's Minted card as a finished setup's work: the set id, the key that
 /// stands for it in the written state and the records without the name. The key
-/// is the bytes of the records other than the kit notes, the kept draft and the Mint replay
-/// (which move with a step or a later tip, SL-E31) and the count of Mints
+/// is the bytes of the records other than the kit notes, the kept draft, the Mint replay
+/// and the step record (which move with a step or a later tip, SL-E31) and the count of Mints
 /// that gave a new card, so a later Mint after a change that cleared the card is
 /// new work (SL-11: a second finished setup), and a Mint again that gives the
 /// same card is not, though its kit notes name a later tip (SL-E31: the setup
@@ -1913,7 +1913,15 @@ fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
     // The kit notes carry the tip of the Mint that printed them: not part of the key (SL-E31).
     let card: Vec<Record> = records
         .iter()
-        .filter(|r| ![KIND_KIT_NOTES, KIND_CREATE_DRAFT, KIND_MINT_REPLAY].contains(&r.kind))
+        .filter(|r| {
+            ![
+                KIND_KIT_NOTES,
+                KIND_CREATE_DRAFT,
+                KIND_MINT_REPLAY,
+                KIND_STEP_RECORD,
+            ]
+            .contains(&r.kind)
+        })
         .cloned()
         .collect();
     let mut key = records_bytes(&card, false);

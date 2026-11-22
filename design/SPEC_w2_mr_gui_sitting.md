@@ -532,7 +532,7 @@ path (the sitting reads it from there). **"Read the closing result"** reads
 the closing-out path (§W2-6; W1 §7.2 as W1T §T10.6 changes it) with the same text rules: unreadable
 W2-C-03; not this plan's W2-C-04; a `closing-in-sha256` that is not the SHA-256 of the closing file mr-gui wrote
 last for this card (an earlier card's check; none written, W2-C-08: no result is this card's) W2-C-09, W2-C-01 staying; `result pass` W2-C-05; `result fail` W2-C-06 (make no
-deposit). The result is kept in the draft; while none is read, W2-C-01 stays on steps 5 and 6.
+deposit). The result is kept in the draft; while none is read, W2-C-01 stays on steps 5, 6 and 8 (Build my own's step 8 shows it again: design/SPEC_create_6_9.md C9-5 part 1, E-C7).
 If the holder skipped the check in the session (ST-CL-02), W2-C-01 stays: mr-gui has nothing more
 to run (W1's fallback is the checklist command, printed by `create` in the kit notes).
 

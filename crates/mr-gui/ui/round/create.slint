@@ -268,6 +268,54 @@ export struct CrConsent {
     reason: string,
 }
 
+// One row of step 6's list (C9-4 item 2): the tile's mark, the title and the tick.
+export struct CrEngraveRow {
+    kit: int,
+    string: string,
+    title: string,
+    mark: string,
+    tick-name: string,
+    ticked: bool,
+    label: bool,
+}
+
+// One kit's group of step 6's list.
+export struct CrEngraveGroup {
+    title: string,
+    rows: [CrEngraveRow],
+}
+
+// One row of step 7's mr checklist (C9-5 item 3).
+export struct CrClosingRow {
+    line: string,
+    ticked: bool,
+    tick-name: string,
+}
+
+// One range field of a spot-check block (C9-5 item 4): its label, what it holds, its state
+// (0 open, 1 matched, 2 first mismatch, 3 second mismatch) and the text under it.
+export struct CrSpotRange {
+    label: string,
+    typed: string,
+    state: int,
+    message: string,
+}
+
+// One row's spot-check block.
+export struct CrSpotRow {
+    kit: int,
+    string: string,
+    title: string,
+    ranges: [CrSpotRange],
+    whole-shown: bool,
+    whole-label: string,
+    whole-typed: string,
+    whole-message: string,
+    matched: bool,
+    matched-text: string,
+    misengraved: string,
+}
+
 // One first-word check of step 4 (D24-E25).
 export struct CrFirstWord {
     letter: string,
@@ -567,6 +615,23 @@ export global CreateBridge {
     in property <bool> bar-save-secondary;
     in property <string> bar-save-label;
     in property <bool> bar-save-enabled;
+    // Step 6 (C9-4): the list, mr's refusal in its place, T-CE-04, T-CE-03.
+    in property <[CrEngraveGroup]> engrave-groups;
+    in property <string> engrave-refusal;
+    in property <string> engrave-seed-note;
+    in property <string> label-optional;
+    // Step 7 (C9-5): Part 2's heading, label and rows, T-CE-52, Part 3's heading, lead and blocks.
+    in property <string> closing-list-heading;
+    in property <string> closing-done-label;
+    in property <[CrClosingRow]> closing-rows;
+    in property <string> closing-signer-note;
+    in property <string> spot-heading;
+    in property <string> spot-lead;
+    in property <[CrSpotRow]> spot-rows;
+    callback toggle-engraved(int, string, bool);
+    callback toggle-closing(string, bool);
+    callback spot-range-edited(int, string, int, string);
+    callback spot-whole-edited(int, string, string);
     in property <bool> bar-show-primary;
     in property <bool> bar-primary-enabled;
     in property <bool> bar-mint-secondary;
@@ -3005,6 +3070,93 @@ component Step5 inherits VerticalLayout {
     }
 }
 
+// Step 6 (preset) or 7 (Build my own), Engrave (C9-4): every public plate of every kit, a tick
+// each; mr's refusal in place of the list.
+component EngraveStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        if CreateBridge.engrave-refusal != "": create-engrave-refusal := SelectableNotice { text: CreateBridge.engrave-refusal; }
+        for g in CreateBridge.engrave-groups: VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: g.title; }
+            for r in g.rows: HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                TickBox {
+                    label: "Engraved";
+                    spoken: r.tick-name;
+                    checked: r.ticked;
+                    toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
+                }
+                Body { text: r.mark + "  " + r.title; vertical-alignment: center; }
+                if r.label: Muted { text: CreateBridge.label-optional; vertical-alignment: center; }
+            }
+        }
+        Muted { text: CreateBridge.engrave-seed-note; }
+    }
+}
+
+// Step 7 (preset) or 8 (Build my own), Closing sitting (C9-5): the W2 closing check (Build my
+// own), mr's closing checklist with a tick each, then the plate spot-check.
+component ClosingStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        if CreateBridge.bmo && CreateBridge.closing-lines.length > 0: ClosingBlock { }
+        if CreateBridge.bmo: PlateBlock { }
+        SectionTitle { text: CreateBridge.closing-list-heading; }
+        for c in CreateBridge.closing-rows: VerticalLayout {
+            spacing: 6px;
+            SelectableNotice { text: c.line; }
+            TickBox {
+                label: CreateBridge.closing-done-label;
+                spoken: c.tick-name;
+                checked: c.ticked;
+                toggled => { CreateBridge.toggle-closing(c.line, !c.ticked); }
+            }
+        }
+        if CreateBridge.closing-signer-note != "": Muted { text: CreateBridge.closing-signer-note; }
+        SectionTitle { text: CreateBridge.spot-heading; }
+        Muted { text: CreateBridge.spot-lead; }
+        for s in CreateBridge.spot-rows: VerticalLayout {
+            spacing: 8px;
+            for r[i] in s.ranges: VerticalLayout {
+                spacing: 6px;
+                GuardedField {
+                    label: r.label;
+                    text: r.typed;
+                    edited(t) => { CreateBridge.spot-range-edited(s.kit, s.string, i, t); }
+                }
+                if r.message != "": SelectableNotice { text: r.message; }
+            }
+            if s.whole-shown: GuardedField {
+                label: s.whole-label;
+                text: s.whole-typed;
+                edited(t) => { CreateBridge.spot-whole-edited(s.kit, s.string, t); }
+            }
+            if s.whole-message != "": SelectableNotice { text: s.whole-message; }
+            if s.matched: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
+                Body { text: s.matched-text; }
+            }
+            if s.misengraved != "": SelectableNotice { text: s.misengraved; }
+        }
+    }
+}
+
 // The step rail: a tab per step, then why the later steps are locked.
 component CreateRail inherits VerticalLayout {
     padding: 20px;
@@ -3221,6 +3373,10 @@ export component CreateScreen inherits Rectangle {
                             if CreateBridge.step == 5 && !CreateBridge.bmo: Step5 { }
                             if CreateBridge.step == 5 && CreateBridge.bmo: Step4 { }
                             if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
+                            if CreateBridge.step == 6 && !CreateBridge.bmo: EngraveStep { }
+                            if CreateBridge.step == 7 && !CreateBridge.bmo: ClosingStep { }
+                            if CreateBridge.step == 7 && CreateBridge.bmo: EngraveStep { }
+                            if CreateBridge.step == 8 && CreateBridge.bmo: ClosingStep { }
                             // Where the step ends as laid out.
                             steps-end := Rectangle { height: 0px; }
                         }

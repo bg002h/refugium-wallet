@@ -3,7 +3,7 @@
 use super::file::Clock;
 use super::format::{
     Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES,
-    KIND_MINT_REPLAY, KIND_NAME, Record,
+    KIND_MINT_REPLAY, KIND_NAME, KIND_STEP_RECORD, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
 use crate::create::{CreateModel, MintReplay};
@@ -323,6 +323,11 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
                 kind: KIND_MINT_REPLAY,
                 tier: 2,
                 data: create.mint_replay()?.to_bytes(),
+            },
+            Record {
+                kind: KIND_STEP_RECORD,
+                tier: 2,
+                data: create.step_record()?.to_bytes(),
             },
         ],
     ))

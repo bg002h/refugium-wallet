@@ -2176,7 +2176,8 @@ fn sl5_gui_reopen_question() {
     assert!(!lock_held(&dir, &path), "the lock is released");
     drop(app);
 
-    // Continue: Create on step 5, step 6 disabled.
+    // Continue: Create on step 5; step 6 opens (C9-3 item 2: a Minted card opens Engrave; phase
+    // C moves Continue itself to Engrave).
     let app = fresh();
     press_id(&app, ids[0]);
     settle(&app);
@@ -2184,7 +2185,7 @@ fn sl5_gui_reopen_question() {
     let b = app.global::<CreateBridge>();
     assert_eq!(b.get_step(), 5);
     let step6 = slint::Model::row_data(&b.get_rail(), 5).unwrap();
-    assert!(!step6.open, "step 6's rail item is disabled");
+    assert!(step6.open, "step 6's rail item is open");
     drop(b);
     request_close(&app);
     assert!(
