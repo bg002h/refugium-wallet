@@ -19,8 +19,8 @@
 #  2. every spec C9-17 TRACE row has exactly one plan row (phase A to E, where model or gui) and at least one coverage
 #     line; every plan row is a spec row or a c69p_ row defined once; every T-CE and T-HD id occurs in a coverage line;
 #  3. every test in the plan's change tables exists as `fn <name>` in its file; every test C9-16 names is in the tables;
-#  4. every FILTER line: count equals its names, each name a plan row of that phase and where (model = refugium-view
-#     create_6_9, gui = mr-gui create_6_9_behaviour); every plan row is in exactly one FILTER line;
+#  4. every FILTER line: count equals its names, each name a plan row of that phase and where (model = refugium-view,
+#     gui = mr-gui; the test file is the line's own); every plan row is in exactly one FILTER line;
 #  5. placement: the rows that need `api::member_policy` are in phase C or later; the plan names C1 the first step of C;
 #  6. the mutant vectors: the reference matcher passes every VEC line, each of six wrong matchers fails at least one;
 #  7. no fenced code block; OWED lines are unique kebab ids with a phase, eleven in all.
@@ -99,8 +99,16 @@ for f, n, _ in chg:
     if not os.path.isfile(p):
         fails.append(f"3 no file {f}")
         continue
-    if not re.search(r"\bfn " + re.escape(n) + r"[(<]", open(p, encoding="utf-8").read()):
-        fails.append(f"3 no fn {n} in {f}")
+    src = open(p, encoding="utf-8").read()
+    if not re.search(r"\bfn " + re.escape(n) + r"[(<]", src):
+        # A test C9-16 renames (its row says "renamed `<new>`") exists under the new name.
+        ren = None
+        for ln in section(spec, "C9-16").split("\n"):
+            c = cells(ln) if ln.startswith("| crates") else []
+            if len(c) > 2 and n in [x.strip() for x in c[1].split(",")]:
+                ren = re.findall(r"renamed `(\w+)`", c[2])
+        if not (ren and any(re.search(r"\bfn " + re.escape(r) + r"[(<]", src) for r in ren)):
+            fails.append(f"3 no fn {n} in {f}")
 for f, n in c16:
     if (f, n) not in {(a, b) for a, b, _ in chg}:
         fails.append(f"3 C9-16 test missing from the plan tables: {n} in {f}")
@@ -156,8 +164,10 @@ for ln in plan.split("\n"):
             fails.append(f"4 FILTER names an unknown row: {nm}")
             continue
         rp, rw = rows[nm]
-        want = ("refugium-view", "create_6_9") if rw == "model" else ("mr-gui", "create_6_9_behaviour")
-        if rp != ph or (pkg, tgt) != want:
+        # where a row lives is the FILTER line's own (package, test file): a model row is in refugium-view, a gui row in
+        # mr-gui, in any test file the line names (built mode then checks that file's nextest list)
+        want = "refugium-view" if rw == "model" else "mr-gui"
+        if rp != ph or pkg != want:
             fails.append(f"4 FILTER {ph} {pkg} {tgt} holds {nm}, a row of phase {rp} where {rw}")
         seen[nm] = seen.get(nm, 0) + 1
 for r in rows:

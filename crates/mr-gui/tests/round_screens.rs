@@ -304,6 +304,7 @@ fn init() {
 fn app_with(sc: &ScriptedCore, clock: &TestClock) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     std::mem::forget(shell::install(
@@ -844,6 +845,7 @@ fn tokens_of(text: &str, prop: &str) -> BTreeSet<String> {
 fn round_screens_contrast() {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     let t = app.global::<Theme>();
     let colour = |name: &str| -> Option<Color> {
         Some(match name {
@@ -5062,6 +5064,7 @@ fn round_no_call_on_mock_time() {
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
     let mut slints = Vec::new();
     walk(&ui, &mut slints);
+    let mut help_timers = 0;
     for p in slints {
         let text = std::fs::read_to_string(&p).unwrap_or_default();
         for (i, l) in text.lines().enumerate() {
@@ -5070,9 +5073,22 @@ fn round_no_call_on_mock_time() {
                 && word(code, "Timer")
                 && code[at + "Timer".len()..].trim_start().starts_with('{')
             {
+                // C9-10 item 3 (help.slint): the definition card's 500 ms pointer rest and the
+                // 150 ms pause before it closes. Slint's own timers: `mock_elapsed_time` drives
+                // them, and they make no call.
+                if p.ends_with("help.slint") {
+                    help_timers += 1;
+                    continue;
+                }
                 failures.push(format!("{}:{}: a Slint Timer element", p.display(), i + 1));
             }
         }
+    }
+
+    if help_timers != 2 {
+        failures.push(format!(
+            "help.slint holds {help_timers} Timer elements, not 2"
+        ));
     }
 
     // 57: C2's SP-19 dropped the two legacy Receive-screen cases (59 before).
@@ -6970,6 +6986,7 @@ fn round_type_roles() {
         .find(|s| s.name == "dashboard-overview-signet")
         .expect("the shot");
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     let view = shell::install(
         &app,
         fixtures::profiles(),
@@ -7245,8 +7262,8 @@ fn create_action_bar_on_screen() {
     if let Err(e) = r {
         failures.push(format!("360 x 560: {e}"));
     }
-    // Step 4 Minted: Mint left of "Continue to Plate plan"; step 5: Back and
-    // Save (D24-E28, R-7).
+    // Step 4 Minted: Mint left of "Continue to Plate plan"; step 5: Back, Save, then
+    // "Continue to Engrave" (C9-16 row 11).
     let app = minted_example();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
     if labels != ["Back to Seeds and keys", "Minted", "Continue to Plate plan"] {
@@ -7255,7 +7272,13 @@ fn create_action_bar_on_screen() {
     assert!(app.global::<CreateBridge>().invoke_open_step(5));
     pump_once();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels != ["Back to Check and mint", "Save as text file…"] {
+    if labels
+        != [
+            "Back to Check and mint",
+            "Save as text file…",
+            "Continue to Engrave",
+        ]
+    {
         failures.push(format!("step 5: the bar's buttons {labels:?}"));
     }
     // No in-page Continue or Mint; no bar on Restore.
@@ -7449,11 +7472,12 @@ fn create_rail_on_screen() {
         check,
         C_ICE,
     );
-    // The rail's note under the steps' reason line.
+    // The rail's note under the steps' reason line (C9-16 row 4: T-CE-40; steps 1 and 2 are
+    // filled, so step 3 is the first not done).
     let items = common::text_items(app.window());
     let reason = items
         .iter()
-        .find(|t| t.text == refugium_view::create::STEPS_6_TO_9_REASON && !t.within("ActionBar"));
+        .find(|t| t.text == "Finish Seeds and keys first." && !t.within("ActionBar"));
     let note = items.iter().find(|t| t.text == RAIL_NOTE);
     match (reason, note) {
         (Some(r), Some(n)) => {
@@ -8261,26 +8285,20 @@ fn create_step5_kits_on_screen() {
             by_role(&app, AccessibleRole::Button, "Show mr's other plate lines")
                 .map(|e| e.absolute_position().y),
         ),
-        ("the end note", label(refugium_view::create::END_NOTE)),
     ];
     in_order("step 5", &tops, &mut failures);
     for (t, look) in [
         (refugium_view::create::MK_ENCODE_NOTE, (14.0, C_MUTED)),
         (refugium_view::create::CHECKLIST_SENTENCE, (15.0, C_TEXT)),
-        (refugium_view::create::END_NOTE, (14.0, C_MUTED)),
     ] {
         match items.iter().find(|i| i.text == t) {
             Some(i) if !i.input && look_is(i, SANS, 400, look.0, 0.0, Some(look.1)) => {}
             other => failures.push(format!("{t:?}: {other:?}")),
         }
     }
-    let end = label(refugium_view::create::END_NOTE).unwrap_or(0.0);
-    if items
-        .iter()
-        // Create's finish (SP-4 item 3) is the step's last block, below the end note.
-        .any(|t| t.within("Step5") && !t.within("FinishBlock") && t.rect.1 > end + 0.5)
-    {
-        failures.push("a text below the end note".to_owned());
+    // C9-16 row 5 (C9-3 item 5): the end note leaves step 5.
+    if items.iter().any(|t| t.text.starts_with("Create ends here")) {
+        failures.push("the end note is shown".to_owned());
     }
     for t in ["creator: Ann", "Kits", "Closing checklist"] {
         if items.iter().any(|i| i.text == t) {
@@ -8460,7 +8478,13 @@ fn create_step5_bar_save_on_screen() {
     assert!(c.invoke_open_step(5));
     pump_once();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels != ["Back to Check and mint", "Save as text file…"] {
+    if labels
+        != [
+            "Back to Check and mint",
+            "Save as text file…",
+            "Continue to Engrave",
+        ]
+    {
         failures.push(format!("the bar: {labels:?}"));
     }
     let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
@@ -8889,6 +8913,7 @@ impl refugium_view::create::CreateApi for ScriptedCreate {
 fn app_with_api(sc: &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(

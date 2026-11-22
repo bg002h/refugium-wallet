@@ -239,6 +239,7 @@ fn send_screen_builds_and_saves() {
     let (r, c, change, _label) = export();
     let sc = script(&r, &c, &change);
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     std::mem::forget(shell::install(
@@ -359,6 +360,7 @@ fn send_replace_writes_only_the_file_asked() {
     let (r, c, change, _label) = export();
     let sc = script(&r, &c, &change);
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     std::mem::forget(shell::install(
@@ -470,6 +472,7 @@ fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
     let (r, c, change, label) = export();
     let sc = script(&r, &c, &change);
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(size.0, size.1));
     std::mem::forget(shell::install(

@@ -9,6 +9,7 @@ import { WizButton } from "../wizard/parts.slint";
 import { MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { PageTitle } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
+import { HelpBridge } from "../help.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.slint";
 
@@ -223,7 +224,8 @@ export component BalanceScreen inherits RoundPage {
                     alignment: start;
                     IceButton {
                         label: "How Refugium works";
-                        clicked => { ShellBridge.navigate(Route.tour); }
+                        grab: HelpBridge.header-grab;
+                        clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-open = true; }
                     }
                 }
             }
