@@ -1017,3 +1017,67 @@ fn balance_node_not_reachable() {
         assert_eq!(node.state(), &NodeState::Synced);
     }
 }
+
+// ---- G-S3 (a): a member the grid places in no cell -------------------------------------
+
+/// The label a member's receive descriptor carries in [`check_unplaced`]: no `member (e, s)`, no `shape k`.
+const UNPLACED: &str = "entry 1 [card 688c769b]: a wallet of seed A, BIP 84 account 0";
+
+fn check_unplaced(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    let mut api = SetApi::restore();
+    api.descriptors[4].label = UNPLACED.to_owned();
+    check_other(m, node, sc, &api);
+}
+
+/// T-DB-08 (architect rw166 Q1 (a)): a member with funds whose label names no epoch or no shape has no grid cell,
+/// so its coins get a line of their own under the amounts, with its label; members in cells and members with
+/// nothing get none; the getbalances line still counts only what is in no member.
+#[test]
+fn balance_unplaced_member_line() {
+    let (m, mut node, sc) = watching_model(restore_set(), check_unplaced);
+    assert_eq!(m.kept(&node).unwrap().descriptors[4].label, UNPLACED);
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            utxo("0.00100000", 1, &[&d(4)]),
+            utxo("0.00200000", 1, &[&d(0)]),
+        ]),
+        &balances("0.00350000", "0.00000000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let s = view(&b, &m, &node).sums.expect("amounts");
+    assert_eq!(
+        s.confirmed, 300_000,
+        "the unplaced member counts in the total"
+    );
+    assert_eq!(
+        s.unplaced,
+        vec![format!(
+            "0.00100000 sBTC in a wallet outside the refuges above: {UNPLACED}"
+        )]
+    );
+    assert_eq!(s.core_line, Some(core_line("0.00050000")));
+    let grid = b.grid_read(&m, &node).expect("a grid read");
+    assert!(
+        grid.wallets.iter().all(|w| w.label != UNPLACED),
+        "the grid has no cell for it"
+    );
+}
+
+/// T-DB-08 is not shown when every member with funds has a cell.
+#[test]
+fn balance_no_unplaced_line_when_all_placed() {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[utxo("0.00100000", 1, &[&d(4)])]),
+        &balances("0.00100000", "0.00000000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let s = view(&b, &m, &node).sums.expect("amounts");
+    assert!(s.unplaced.is_empty());
+}

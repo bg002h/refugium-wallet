@@ -110,7 +110,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 - **With amounts**, the panel shows the grid (body not this spec's). A click, Enter or Space on any cell, empty or funded, opens wallet (k, e) (GRID WALK Q4).
 - **The Rainy-day date texts (pass 2 Q9)**, for a wait wallet that has an epoch date: its cell adds a line (in the grid cell the line reads the short form "opens about <Mon> <YYYY> at the latest" (design/SPEC_grid.md GR-18), and the full T-DB-04 stays in the cell's hover card); the key's line for wait wallets reads T-DB-05 when any wait wallet on the grid has an epoch date, else T-DB-06; the picker row is T-RC-04 (SP-9). A wait wallet with a calendar date (SP-2) takes the same lines with its date: its cell adds T-DB-07, it counts as a wait wallet with an epoch date for T-DB-05, and its picker row is T-RC-08 (SP-2 Unordered locks). A wait wallet with any `from` heir lock and an ordered opening has the picker row T-RC-12 (SP-2 A coin's opening).
 - **"How Refugium works"** opens the page of SP-13: until the tour is built it carries T-NV-01 for the tour and the entries "Finding your way", "Recovery manual" and "Glossary" (P5 (a) and the STOP-5 ruling, architect 11-18 under Brian's overnight grant).
-- The getbalances check line (Q-07) shows under the grid, as on Balance.
+- Under the grid key: the Confirmed and Unconfirmed amounts, then T-DB-08 for each member with funds that the grid places in no cell, then the getbalances check line T-DB-09 (was Q-07). No member list and no Send button (G-S3, Brian 2026-11-21).
 
 ## SP-7 Recheck balance
 
@@ -203,13 +203,15 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-EN-03 | Create's finish, disabled reason | Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go. | architect D1 |
 | T-EN-04 | Restore steps 2 to 4, inputs held by Create's finish | These are the card, the key plates and the seat checks this card was minted with. To check your engraved plates, close this Refugium and open Restore from Start. | architect D1b |
 | T-EN-05 | Create's finish, 'Checked, not every seat tied' | mr could not tie every seat's key to this card with the seat checks its Mint printed, so nothing is watched. Open Restore from Start with your plates and kit notes. | architect D1b |
-| T-DB-01 | dashboard title | Dashboard | author (the rail caption) |
+| T-DB-01 | dashboard title | Where your bitcoin rests | Brian 2026-11-21 (the canvas boards; was "Dashboard", the rail caption) |
 | T-DB-02 | dashboard total line | Total in this Refugium: <TOTAL>, of which <UNCONFIRMED> unconfirmed | pass 1 board D1, author |
 | T-DB-03 | dashboard total line, no read with amounts | Total in this Refugium: not read yet | pass 1 W-D2-3 |
 | T-DB-04 | wait wallet cell with an epoch date | opens <EPOCH WHEN> at the latest | pass 2 Q9 (a) |
 | T-DB-05 | key line, wait wallets, some with a date | Opens <WAIT> after each deposit, or on a date | pass 2 Q9 (a) |
 | T-DB-06 | key line, wait wallets, none with a date | Opens <WAIT> after each deposit | author, from T-DB-05 |
 | T-DB-07 | wait wallet cell with a calendar date | opens <DATE> at the latest | architect lock-kind sweep truth QT (a), from T-DB-04 |
+| T-DB-08 | dashboard, a member with funds the grid places in no cell | <AMOUNT> in a wallet outside the refuges above: <LABEL> | architect rw166 Q1 (a) (was UI §12.2's row of its own) |
+| T-DB-09 | getbalances check line | Bitcoin Core counts <DIFFERENCE> sBTC in this wallet outside the wallets shown above. | architect rw166 Q1 (b) (was Q-07) |
 | T-RB-01 | the read button | Recheck balance | pass 1 Q4 |
 | T-RB-02 | read line | Read from Bitcoin Core at <hh:mm>, block <blocks>. Press Recheck balance to read again. | pass 2 W-R3-2 |
 | T-RB-03 | §12.2 item 8 | Press Recheck balance to read this Refugium's amounts. | pass 2 W-R3-4 |
@@ -433,6 +435,7 @@ The run: card template `wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))` on te
 - **E10 (§5.4, Q-39).** Replace the first bullet with: "Every date, duration and block-to-time conversion comes from the library, with mr's rules. A wait of N blocks always shows the block count and a range at 9 and 11 minutes a block, mr's `hot::blocks_wait_text` verbatim: "52,560 blocks (328 to 402 days)" (low end rounded down, high end rounded up; hours, then minutes, when the low end is under a day, then under an hour). The height is shown beside every date. The UI never converts blocks to time." Why: I1 RULED. (A time-axis wait with no block count keeps its "N days" text, SP-2.)
 - **E11 (save-load spec, design/SPEC_gui_save_load_v0.md kinds table, SL-3 "Body").** Add the saved-PSBT note record of SP-12: kind 0x000B, which joins the kinds a save replaces, home tier 2, its bytes in SP-12's order; the 131,072-byte budget for all note records of the file, across its items; and that a save that would pass the budget keeps the PSBT file and drops the note (T-PN-07). Owner: the screens-plan build. Why: STOP-1 (a), P2.
 - **E12 (§12.2 "Plain words", the When list, design/SPEC_ui_refugium_wallet.md@9eb7c616:L6108).** The item for `each UTXO's confirmation + N blocks` reads: "`each UTXO's confirmation + N blocks`, "<W> after each deposit", <W> being `wait_text(N)` (E10's form, "52,560 blocks (328 to 402 days)"); the lock is read with N as SP-2 reads it ("1 block" for one; mr's range after the word, from the SP-23 pin, is not read)"; the seconds item keeps its text. Owner: the screens-plan build. Why: I1 RULED and SP-8 item 1 put block waits in the I1 form, and SP-23's mr pin prints the range in the label, which the frozen pattern would leave unread.
+- **E13 (§12.2 "What Balance shows", G-S3, Brian 2026-11-21; architect rw166 Q1).** Strike the bullet "One row per refuge and epoch (D24-E38) ... its label as its only line.": the dashboard shows the grid (SP-6), no member list, and Send opens only from a wallet (SP-10). In its place: "A member with funds whose label names no `member (e, s)` or no final `shape k` has no grid cell: under the amounts, one line T-DB-08 per such member, in the export's order." In the `getbalances` bullet "outside the epochs listed above" reads "outside the wallets shown above" (T-DB-09). Why: G-S3 removed the list; coins the grid cannot place must still show where.
 
 ## SP-18 Decided by the author (technical mapping, each with its reason)
 

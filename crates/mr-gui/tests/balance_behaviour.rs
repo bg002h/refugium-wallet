@@ -240,12 +240,6 @@ fn receive_copy_clipboard_rule() {
     pump_until(&app, "Balance's read", |a| {
         idle(a) && has_label(a, "Confirmed")
     });
-    // The script's read finds no funds: the one row (a refuge and epoch) is
-    // folded, with its title line.
-    press(&app, "Show epochs with no funds (1)");
-    pump_until(&app, "Balance title line", |a| {
-        idle(a) && has_label(a, "Owner and heir or emergency key, Origin epoch")
-    });
     press(&app, "Receive");
     let want = a0.clone();
     pump_until(&app, "Receive's read", move |a| {

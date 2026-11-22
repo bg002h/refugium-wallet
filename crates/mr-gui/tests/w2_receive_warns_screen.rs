@@ -317,10 +317,6 @@ fn to_receive(app: &AppWindow, a0: &str) {
     pump_until(app, "Balance's read", |a| {
         idle(a) && has_label(a, "Confirmed")
     });
-    press(app, "Show epochs with no funds (1)");
-    pump_until(app, "Balance title line", |a| {
-        idle(a) && has_label(a, "Owner and heir or emergency key, Origin epoch")
-    });
     press(app, "Receive");
     let want = a0.to_owned();
     pump_until(app, "Receive's read", move |a| {
