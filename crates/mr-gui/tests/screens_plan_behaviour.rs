@@ -3259,7 +3259,7 @@ fn canvas_s10_lower_row_after_receive() {
 /// S-10 (panel and off buttons): after the first Receive, at 1440, 1100, 1000, 800 and 360 px (wide, medium, narrow
 /// and the narrowest), mr's panel ends inside its card (a grid measured the card before the wrapped text settled),
 /// and an off Refresh / Move forward button keeps its natural height, 44 px (Theme.min-target), beside a reason of
-/// any length. Not every width in between holds: see the report (a rounding residual at a few wide widths).
+/// any length; every action button stands inside the actions card. Not every width in between holds: see the report (a rounding residual at a few wide widths).
 #[test]
 fn canvas_s10_panel_inside_card_buttons_natural() {
     let sc = script();
@@ -3302,6 +3302,20 @@ fn canvas_s10_panel_inside_card_buttons_natural() {
         for label in ["Refresh the wait", "Move forward"] {
             let h = button(&app, label).size().height;
             assert!(h <= 44.5, "{w} px: {label} is {h} tall, natural 44");
+            // Every action row stands inside the actions card, whatever its reason's wrapped height.
+            let b = button(&app, label);
+            let (bp, bs) = (b.absolute_position(), b.size());
+            let actions = bx
+                .iter()
+                .find(|c| c.types.iter().any(|t| t == "ActionsCard"))
+                .expect("the actions card")
+                .rect;
+            assert!(
+                bp.y + bs.height <= actions.1 + actions.3,
+                "{w} px: {label} ends at {}, the actions card at {}",
+                bp.y + bs.height,
+                actions.1 + actions.3
+            );
         }
     }
 }

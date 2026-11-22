@@ -382,10 +382,9 @@ component ActionsCard inherits Card {
             spacing: 6px;
             HorizontalLayout {
                 spacing: 16px;
-                // Top-aligned: the row is as tall as its reason, and the button keeps its own height (S-10).
-                VerticalLayout {
-                    alignment: start;
+                // Capped at its own height: the row is as tall as its reason, and the button keeps its natural 44 px (S-10).
                 WizButton {
+                    max-height: Theme.min-target;
                     fit-label: true;
                     label: c.label;
                     enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
@@ -407,7 +406,6 @@ component ActionsCard inherits Card {
                             ShellBridge.navigate(Route.round-move-forward);
                         }
                     }
-                }
                 }
                 Text {
                     text: i == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
@@ -791,12 +789,12 @@ export component WalletScreen inherits RoundPage {
         }
         // The lower row (D3, D4): the actions card, the Activity list with its Opens column, and
         // Receive here. Stacked below 960 px; Activity on its own row below 1200 px.
-        if root.narrow: VerticalLayout {
-            spacing: 16px;
-            ActionsCard { go-receive => { root.go-receive(); } }
-            ReceiveCard { receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
-            ActivityCard { narrow: root.narrow; medium: root.medium; }
-        }
+        // Narrow: the three cards stacked, as siblings of the page's column (a column of their own
+        // inside it measured the cards short, as for medium below). The page's 18 px gap lies between
+        // them, 2 px over the 16 px of the side-by-side rows.
+        if root.narrow: ActionsCard { go-receive => { root.go-receive(); } }
+        if root.narrow: ReceiveCard { receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
+        if root.narrow: ActivityCard { narrow: root.narrow; medium: root.medium; }
         // Medium: the actions and Receive cards side by side, then Activity on its own row. Two
         // siblings of the page's column, not a column of their own: a layout inside a layout measured
         // the Receive card short by the wrapped lines of its last blocks (canvas S-10).
