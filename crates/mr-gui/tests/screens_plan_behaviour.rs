@@ -2715,7 +2715,9 @@ fn scpp_action_buttons_open_step1() {
     });
     assert_eq!(a.get_title().as_str(), "Move forward");
     assert!(!a.get_has_block(), "Move forward never has a block");
-    // Cancel returns to the wallet; its Move forward opens step 1 too.
+    // Cancel returns to the wallet; its Move forward opens step 1 too. The page, with its
+    // Details table, is taller than the default window, so the window is made tall first.
+    tall(&app);
     press(&app, "Cancel");
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
     press(&app, "Move forward");
@@ -2997,6 +2999,8 @@ fn scpp_walk_move_forward() {
     let a = app.global::<mr_gui::ui::ActionBridge>();
     assert_eq!(a.get_title().as_str(), "Move forward");
     assert!(!a.get_has_block(), "Move forward never has a block");
+    // The page, with its Details table, is taller than the default window.
+    tall(&app);
     a.invoke_fee_edited("1.5".into());
     pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
     let d = set_descs();
