@@ -149,6 +149,7 @@ dependencies = [
  "cfg-if",
  "cipher",
  "cpufeatures",
+ "zeroize",
 ]
 
 [[package]]
@@ -163,6 +164,7 @@ dependencies = [
  "ctr",
  "ghash",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -1736,6 +1738,7 @@ checksum = "f0d8a4362ccb29cb0b265253fb0a2728f592895ee6854fd9bc13f2ffda266ff1"
 dependencies = [
  "opaque-debug",
  "polyval",
+ "zeroize",
 ]
 
 [[package]]
@@ -2978,17 +2981,20 @@ dependencies = [
 [[package]]
 name = "mr-codec"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=7fc61f6afa33afecb503817740a3eeb38b37571d#7fc61f6afa33afecb503817740a3eeb38b37571d"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=2c67cebfae9963ffcdd78b35005a5473ad5b3b18#2c67cebfae9963ffcdd78b35005a5473ad5b3b18"
 dependencies = [
+ "aes",
  "aes-gcm",
  "bip39",
  "bitcoin",
+ "ghash",
  "hmac",
  "md-codec",
  "miniscript",
  "mk-codec",
  "ms-codec",
  "pbkdf2",
+ "polyval",
  "serde",
  "serde_json",
  "sha2",
@@ -3858,6 +3864,7 @@ dependencies = [
  "cpufeatures",
  "opaque-debug",
  "universal-hash",
+ "zeroize",
 ]
 
 [[package]]
