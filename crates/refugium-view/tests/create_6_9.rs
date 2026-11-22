@@ -1770,3 +1770,41 @@ fn c69_misengraved_saved_reopen() {
         .unwrap();
     assert!(v.misengraved.is_some(), "T-CE-15 shows again");
 }
+
+#[test]
+fn c6e_old_record_resave() {
+    // E6-9 (amended): an item saved before the engrave build reads Part 1, md1 and the Part 4
+    // choice as empty; saving it again clears its done flags. Continue opens step 6 and
+    // Receive's wait names Engrave.
+    let (mut m, _node) = chain_step9_done();
+    let rec = m.step_record().unwrap();
+    assert!(rec.live && rec.done == [true; 4], "fixture: live, all done");
+    let mut v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    for k in ["seeds", "md1", "end"] {
+        v.as_object_mut().unwrap().remove(k);
+    }
+    let old = serde_json::to_vec(&v).unwrap();
+    assert!(
+        cr::late::StepRecord::from_bytes(&old).unwrap().step9_done(),
+        "the old file ends Receive's wait"
+    );
+    m.apply_step_record(Some(&old));
+    assert!(m.is_live(), "still live");
+    let card = m.finish_source().unwrap().card;
+    let cs = m.continue_step(Some(&old));
+    assert_eq!(cs, 6, "Continue opens Engrave");
+    assert!(m.open_step(cs), "step 6 opens");
+    let resaved = m.step_record().unwrap();
+    assert!(resaved.live);
+    assert_eq!(resaved.done, [false; 4], "saving again clears the flags");
+    assert!(!cr::late::StepRecord::from_bytes(&resaved.to_bytes())
+        .unwrap()
+        .step9_done());
+    assert_eq!(
+        m.receive_wait_for(&card).as_deref(),
+        Some("Finish Engrave first.")
+    );
+    let cs = m.continue_step(Some(&resaved.to_bytes()));
+    assert_eq!(cs, 6);
+    assert!(m.open_step(cs));
+}
