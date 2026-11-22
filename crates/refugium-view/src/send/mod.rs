@@ -22,7 +22,7 @@
 mod amounts;
 pub(crate) mod build;
 pub mod fallback;
-mod rate;
+pub(crate) mod rate;
 pub mod texts;
 
 use std::path::{Path, PathBuf};

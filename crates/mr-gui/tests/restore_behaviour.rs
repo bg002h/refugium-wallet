@@ -319,6 +319,9 @@ fn restore_rail_six_steps() {
         let n = i + 1;
         let want = if n == 2 {
             format!("Step {n}, {t}, current step")
+        } else if n == 1 {
+            // S-2: Synced is step 1's result standing: the rail marks it done.
+            format!("Step {n}, {t}, reached, done")
         } else {
             format!("Step {n}, {t}, reached")
         };

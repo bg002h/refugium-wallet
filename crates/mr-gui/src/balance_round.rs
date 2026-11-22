@@ -342,6 +342,7 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     a.set_stepper(action_model::STEPPER.into());
     a.set_cancel_label(action_model::CANCEL_LABEL.into());
     a.set_continue_label(action_model::CONTINUE_LABEL.into());
+    a.set_details_heading(action_model::picture::DETAILS_HEADING.into());
     // The wallet's Refresh the wait (0) and Move forward (1) open step 1 on the wallet shown.
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<BalanceBridge>().on_action_opened(move |i| {
@@ -610,6 +611,7 @@ fn refresh_action(
         }));
         *drawn = panel;
     }
+    set_picture(&a, v);
     a.set_title(v.title.into());
     a.set_lead(v.lead.as_str().into());
     a.set_unconfirmed(v.unconfirmed.clone().unwrap_or_default().into());
@@ -658,6 +660,53 @@ fn refresh_action(
     a.set_has_tick(tick.is_some());
     a.set_tick_label(tick.map_or("", |t| t.label.as_str()).into());
     a.set_ticked(tick.is_some_and(|t| t.ticked));
+}
+
+fn pic_tile(t: &action_model::picture::TileView) -> crate::ui::PicTile {
+    let frac = t.arc.map(|m| f64::from(m) / 1000.0);
+    crate::ui::PicTile {
+        ring: t.ring,
+        amber: t.amber,
+        arc_path: frac
+            .filter(|f| *f > 0.0 && *f < 0.9999)
+            .map(crate::grid_round::arc_path)
+            .unwrap_or_default()
+            .into(),
+        arc_full: frac.is_some_and(|f| f >= 0.9999),
+        big: t.big.as_str().into(),
+        small: t.small.as_str().into(),
+        shield: t.shield,
+    }
+}
+
+/// The confirm step's picture and Details table.
+fn set_picture(a: &ActionBridge<'_>, v: &ActionView) {
+    let p = v.picture.as_ref();
+    a.set_has_picture(p.is_some());
+    if let Some(p) = p {
+        a.set_pic_before_head(p.before_head.as_str().into());
+        a.set_pic_before(pic_tile(&p.before));
+        a.set_pic_before_caption(p.before_caption.as_str().into());
+        a.set_pic_into_head(p.into_head.into());
+        a.set_pic_into_refuge(p.into_refuge.as_str().into());
+        a.set_pic_into_epoch(p.into_epoch.as_str().into());
+        a.set_pic_into_amount(p.into_amount.as_str().into());
+        a.set_pic_after_head(p.after_head.as_str().into());
+        a.set_pic_after(pic_tile(&p.after));
+        a.set_pic_after_caption(p.after_caption.as_str().into());
+        let t = p.time_line.as_ref();
+        a.set_pic_now_ends(t.map_or("", |t| t.now_ends.as_str()).into());
+        a.set_pic_will_end(t.map_or("", |t| t.will_end.as_str()).into());
+    }
+    let rows: Vec<crate::ui::DetailRowView> = v
+        .details
+        .iter()
+        .map(|r| crate::ui::DetailRowView {
+            label: r.label.as_str().into(),
+            value: r.value.as_str().into(),
+        })
+        .collect();
+    a.set_details(ModelRc::new(VecModel::from(rows)));
 }
 
 /// Send's texts and actions (D23-7, §12.3).

@@ -919,8 +919,9 @@ fn round_screens_contrast() {
     // Lines that only separate (UI §5.1: not a control and not text).
     let separators = ["line", "line-soft"];
     // Decorations: step 1's 8 px heir dots ("decorative, the text carries
-    // the meaning", §8.3); no text is drawn on them.
-    let decorations = ["heir"];
+    // the meaning", §8.3); no text is drawn on them. The confirm picture's calendar page
+    // tab (`ice-deep`, as the grid's) is one too.
+    let decorations = ["heir", "ice-deep"];
     // The secondary button's pressed ground (walk M1a, set C): transient, and
     // the pressed button draws only its own label (`text`) on it, checked
     // below; the grounds' other pairs do not apply to it.
@@ -6669,10 +6670,13 @@ fn create_page_heads_on_screen() {
                 if text("PageTitle").as_deref() != Some(want) {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
-                if n == 4 {
-                    if text("PageIntro").as_deref()
-                        != Some(refugium_view::restore::SEAT_CHECK_INTRO)
-                    {
+                if n == 4 || n == 6 {
+                    let want_intro = if n == 4 {
+                        refugium_view::restore::SEAT_CHECK_INTRO
+                    } else {
+                        refugium_view::restore::STEP6_INTRO
+                    };
+                    if text("PageIntro").as_deref() != Some(want_intro) {
                         return Err(format!("the intro {:?}", text("PageIntro")));
                     }
                     let intro = one(app, "PageIntro")?;

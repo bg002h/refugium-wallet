@@ -7,7 +7,7 @@
 use std::str::FromStr;
 
 use miniscript::plan::Assets;
-use miniscript::{DefiniteDescriptorKey, Descriptor};
+use miniscript::{DefiniteDescriptorKey, Descriptor, DescriptorPublicKey};
 
 use super::texts::FeeRateShown;
 
@@ -25,7 +25,10 @@ fn varint(n: usize) -> u64 {
 /// and bytes. `None` when `desc` does not parse, has no witness script, or no path spends at
 /// any time with its keys.
 pub(crate) fn input_weight(desc: &str) -> Option<u64> {
-    let d = Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?;
+    input_weight_of(Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?)
+}
+
+fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>) -> Option<u64> {
     let ws = d.explicit_script().ok()?;
     let keys: Vec<_> = d
         .iter_pk()
@@ -71,4 +74,91 @@ pub(crate) fn shown(
     } else {
         FeeRateShown::One(rate)
     })
+}
+
+/// The estimated virtual size of a sweep of `inputs` outputs of the wallet `desc` (ranged or not,
+/// derived at index 0) into one output of the same script kind, each input sized at its
+/// largest satisfaction, as Core funds it (it must also have a path that spends at any time):
+/// version, locktime, the two counts, the output, the marker and flag, and per input 41
+/// non-witness bytes plus its witness. Step 1's fee estimate; `None` when `desc` does not parse
+/// or no path spends at any time.
+pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
+    let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
+    let d = if d.has_wildcard() {
+        d.derive_at_index(0).ok()?
+    } else {
+        d.into_definite().ok()?
+    };
+    let spk = u64::try_from(d.script_pubkey().len()).ok()?;
+    let n = u64::try_from(inputs).ok().filter(|n| *n > 0)?;
+    input_weight_of(d.clone())?;
+    let per = d
+        .max_weight_to_satisfy()
+        .ok()?
+        .to_wu()
+        .checked_add(41 * 4)?;
+    let fixed = (4 + 4 + varint(inputs) + 1 + 8 + varint(usize::try_from(spk).ok()?) + spk)
+        .checked_mul(4)?
+        .checked_add(2)?;
+    let weight = fixed.checked_add(per.checked_mul(n)?)?;
+    Some(weight.div_ceil(4))
+}
+
+/// The fee in satoshis of `vsize` at `rate_milli` (thousandths of a sat/vB), rounded up.
+pub(crate) fn estimate_fee(rate_milli: u64, vsize: u64) -> Option<u64> {
+    let f = (u128::from(rate_milli) * u128::from(vsize)).div_ceil(1000);
+    u64::try_from(f).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const G: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const G2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+
+    fn desc() -> String {
+        format!("wsh(or_d(pk({G}),and_v(v:pk({G2}),older(1))))")
+    }
+
+    /// The step 1 fee estimate: a one-input sweep of a P2WSH wallet is about 100 to 140 vB,
+    /// grows with the inputs, and a descriptor that does not parse has none.
+    #[test]
+    fn confirm_fee_estimate_vsize() {
+        let one = estimate_vsize(1, &desc()).unwrap();
+        let three = estimate_vsize(3, &desc()).unwrap();
+        assert!((100..=140).contains(&one), "{one}");
+        assert!(three > one);
+        assert_eq!(estimate_vsize(0, &desc()), None);
+        assert_eq!(estimate_vsize(1, "wsh(k0e0)#aaaaaaaa"), None);
+        // 1.5 sat/vB is 1500 thousandths; rounded up.
+        assert_eq!(estimate_fee(1500, 101), Some(152));
+        assert_eq!(estimate_fee(1000, 100), Some(100));
+    }
+
+    /// S2 plants a2, a3: the estimate is exact for a known descriptor, rounded UP to a whole vB,
+    /// and each extra input adds its own bytes.
+    #[test]
+    fn confirm_fee_estimate_vsize_exact() {
+        let v: Vec<u64> = (1..=4)
+            .map(|n| estimate_vsize(n, &desc()).unwrap())
+            .collect();
+        assert_eq!(v, [132, 211, 289, 368]);
+    }
+
+    /// Step 1's estimate is not below the size Core funds at (its largest satisfaction).
+    #[test]
+    fn confirm_fee_estimate_not_below_core_sizing() {
+        const G3: &str = "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
+        const G4: &str = "02e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13";
+        let c = format!("wsh(or_i(pk({G}),and_v(v:multi(2,{G2},{G3},{G4}),older(52560))))");
+        let d = Descriptor::<DefiniteDescriptorKey>::from_str(&c).unwrap();
+        let max = d.max_weight_to_satisfy().unwrap().to_wu();
+        for n in [1usize, 3] {
+            let fixed = (4 + 4 + varint(n) + 1 + 8 + 1 + 34) * 4 + 2;
+            let core = (fixed + (41 * 4 + max) * n as u64).div_ceil(4);
+            let est = estimate_vsize(n, &c).unwrap();
+            assert!(est >= core, "n={n}: {est} < {core}");
+        }
+    }
 }

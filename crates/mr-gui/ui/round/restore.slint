@@ -5,7 +5,7 @@
 // Node screen itself (§12.1's step table: "§4.2.1").
 import { Theme } from "../theme.slint";
 import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
-import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
+import { RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { CrRail, DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { BalanceBridge } from "balance.slint";
@@ -55,6 +55,7 @@ export global RestoreBridge {
     in property <string> plate-label;
     in property <string> seat-check-label;
     in property <string> seat-check-intro;
+    in property <string> step6-intro;
     in property <string> add-another;
     in property <string> check-label;
     in property <string> watch-label;
@@ -333,6 +334,7 @@ component Step6 inherits VerticalLayout {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Watch wallet";
+        intro: RestoreBridge.step6-intro;
     }
     VerticalLayout {
         spacing: 18px;
@@ -414,6 +416,8 @@ component RestoreRail inherits VerticalLayout {
                 : r.open ? WizStepState.open : WizStepState.locked,
             visitable: r.open && !r.current,
             refusal: r.reason,
+            status: r.status == 1 ? WizRailStatus.done
+                : r.status == 2 ? WizRailStatus.attention : WizRailStatus.none,
         };
         picked => { let ok = RestoreBridge.open-step(r.number); }
     }

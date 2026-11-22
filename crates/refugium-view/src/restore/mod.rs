@@ -349,6 +349,35 @@ impl RestoreModel {
             .collect()
     }
 
+    /// A step's rail status (walk-1118 Q3, canvas-cmp-1122 S-2): done once its result
+    /// stands. Step 1 Node: Synced. 2 Refugium plate: a card line read, none refused.
+    /// 3 Key plates: a key plate read, none refused. 4 Seat checks: a seat check read,
+    /// none refused. 5 Check: Checked (also "not every seat tied": Watch may follow).
+    /// 6 Watch wallet: Watching. Steps 5 and 6 follow Row E1's clearing.
+    pub fn rail_status(&self, node: &Node, n: u8) -> crate::create::RailStatus {
+        use crate::create::RailStatus;
+        let done = match n {
+            1 => self.current_step() >= 2 && node.state() == &NodeState::Synced,
+            2 => !self.card_values().is_empty() && self.card_refusals().is_empty(),
+            3 => {
+                !self.plate_values().is_empty()
+                    && (0..self.plates.len()).all(|i| self.plate_refusal(i).is_none())
+            }
+            4 => {
+                !self.seat_check_values().is_empty()
+                    && (0..self.seat_checks.len()).all(|i| self.seat_check_refusal(i).is_none())
+            }
+            5 => self.step5(node).state.watchable(),
+            6 => self.amounts(node) == Amounts::Watching,
+            _ => false,
+        };
+        if done {
+            RailStatus::Done
+        } else {
+            RailStatus::None
+        }
+    }
+
     /// Whether step `n`'s Continue is enabled: step 4's is disabled while a
     /// seat check is refused (§12.1 "What each field accepts"); the others
     /// always are.
