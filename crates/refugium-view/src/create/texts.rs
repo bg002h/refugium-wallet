@@ -55,6 +55,16 @@ pub const RESUME: &str =
     "Next: card <k> of <N>, <the row's title>. On the SeedHammer, start at card <k>.";
 /// T-KE-24: Part 3's complete-kit line.
 pub const KIT_COMPLETE: &str = "<kit title> is complete. Keep each kit apart from the others: never store an mk1 plate with its own seed's ms1 plate.";
+/// T-KE-10: Part 2's digest label.
+pub const PAYLOAD_DIGEST_LABEL: &str = "Payload Digest";
+/// T-KE-11: Part 2's button.
+pub const SAVE_PLAN: &str = "Save the kit payload plan…";
+/// T-KE-12: Part 2 after a save; `<path>` the saved file's path.
+pub const PLAN_SAVED: &str = "Saved to <path>. On this offline computer, have mr-sitting write this plan to the SeedHammer. When the SeedHammer shows its Payload Digest, compare all 8 groups with the ones above, and engrave nothing if any group differs.";
+/// T-KE-25: Part 2, under the payloads.
+pub const COMPARE_HINT: &str = "The SeedHammer's kit list shows each card as this list does: the same card number, kind, begins and ends. If any of them differs, stop and tick nothing more: this SeedHammer and Refugium Wallet disagree.";
+/// T-KE-31: Part 2, a plan refused; `<the card's row title>` the first offending card's title.
+pub const PLAN_REFUSED: &str = "Refugium Wallet wrote no plan: a string of <the card's row title> is not a public mr1, mk1 or md1 string.";
 /// T-KE-27: Part 4's first radio.
 pub const END_WIPED: &str = "wipe payload written; SeedHammer unplugged and in your custody";
 /// T-KE-30: Part 4's second radio.

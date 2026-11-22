@@ -877,10 +877,22 @@ pub struct PayloadView {
     pub saved: Option<String>,
 }
 
-/// A payload's Payload Digest (E6-6): `format_hash(public_data_hash(records, false))`.
+/// A payload's Payload Digest (E6-6): mnemonic-engrave's systemwide `public_data_hash` with the
+/// unsealed flag over `records` in order, in 8 groups of 4 lower-case hex digits.
 pub fn payload_digest(records: &[String]) -> String {
-    let _ = records;
-    String::new()
+    use mr_codec::sitting::sealed::{format_hash, public_data_hash};
+    let refs: Vec<&str> = records.iter().map(String::as_str).collect();
+    format_hash(&public_data_hash(&refs, false))
+}
+
+/// The characters a public string holds after its kind (bech32's, E6-5 item 3).
+const PUBLIC_CHARS: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+/// Whether `s` is a public string of `kind`: it starts with the kind, then holds only bech32
+/// lower-case characters (no space, no upper case).
+fn is_public(kind: &str, s: &str) -> bool {
+    s.strip_prefix(kind)
+        .is_some_and(|rest| rest.chars().all(|c| PUBLIC_CHARS.contains(c)))
 }
 
 /// The kit payload plan file's text for payload `x` of `y` of set `set_id` over `cards`, in
@@ -892,8 +904,28 @@ pub fn plan_text(
     y: usize,
     cards: &[&EngraveRow],
 ) -> Result<String, String> {
-    let _ = (set_id, x, y, cards);
-    Err(String::new())
+    for c in cards {
+        if !c.strings.iter().all(|s| is_public(c.kind_word, s)) {
+            return Err(fill(
+                texts::PLAN_REFUSED,
+                &[("<the card's row title>", &c.title)],
+            ));
+        }
+    }
+    let records: Vec<String> = cards.iter().flat_map(|c| c.strings.clone()).collect();
+    let mut lines = vec![
+        "refugium-kit-payload 1".to_owned(),
+        format!("set {}", set_id.to_ascii_lowercase()),
+        format!("payload {x} of {y}"),
+        format!("digest {}", payload_digest(&records)),
+        format!("records {}", records.len()),
+    ];
+    for (k, c) in cards.iter().enumerate() {
+        lines.push(format!("card {} {}", k + 1, c.kind_word));
+        lines.extend(c.strings.iter().map(|s| format!("record {s}")));
+    }
+    lines.push("end".to_owned());
+    Ok(lines.iter().map(|l| format!("{l}\n")).collect())
 }
 
 /// The Part 4 choice (E6-4 item 5).
@@ -962,6 +994,9 @@ pub struct Late {
     pub first_address: bool,
     /// The setup is live.
     pub live: bool,
+    /// Where each payload's plan was saved last and the digest it held (not saved): the line
+    /// T-KE-12 shows while that digest is still the payload's.
+    pub plan_saved: BTreeMap<usize, (std::path::PathBuf, String)>,
     /// The item was opened from a save, not minted in this session (C9-6 item 3b); not saved.
     pub opened: bool,
     /// The offline-copy tick (T-CE-47); not saved.
@@ -1051,61 +1086,120 @@ fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
 }
 
 impl CreateModel {
-    /// The payloads of the kit payload, as Part 2 shows them; empty with no list. One payload
-    /// holds every card until the cut of E6-3 item 6 is built.
-    pub fn payloads(&self) -> Vec<PayloadView> {
+    /// The cards of each payload, in engraving order (E6-3 item 6): one payload holds every
+    /// card until the cut is built.
+    fn payload_cards(&self) -> Vec<Vec<EngraveRow>> {
         let Some(Ok(groups)) = self.engrave_list() else {
             return Vec::new();
         };
-        let cards: Vec<&EngraveRow> = groups
-            .iter()
-            .flat_map(|g| &g.rows)
+        let cards: Vec<EngraveRow> = groups
+            .into_iter()
+            .flat_map(|g| g.rows)
             .filter(|r| !r.label)
             .collect();
         if cards.is_empty() {
-            return Vec::new();
+            Vec::new()
+        } else {
+            vec![cards]
         }
-        let records: usize = cards.iter().map(|r| r.strings.len()).sum();
-        vec![PayloadView {
-            x: 1,
-            y: 1,
-            cards: cards.len(),
-            records,
-            counts: fill(
-                texts::PAYLOAD_COUNTS,
-                &[
-                    ("<N>", &cards.len().to_string()),
-                    ("<R>", &records.to_string()),
-                ],
-            ),
-            digest: String::new(),
-            file_name: String::new(),
-            refusal: None,
-            saved: None,
-        }]
+    }
+
+    /// The payloads of the kit payload, as Part 2 shows them; empty with no list.
+    pub fn payloads(&self) -> Vec<PayloadView> {
+        let Some(m) = self.minted.as_ref() else {
+            return Vec::new();
+        };
+        let all = self.payload_cards();
+        let y = all.len();
+        let id8: String = m.view.set_id.chars().take(8).collect();
+        all.iter()
+            .enumerate()
+            .map(|(i, cards)| {
+                let x = i + 1;
+                let records: Vec<String> = cards.iter().flat_map(|c| c.strings.clone()).collect();
+                let refs: Vec<&EngraveRow> = cards.iter().collect();
+                let plan = plan_text(&m.view.set_id, x, y, &refs);
+                let digest = if plan.is_ok() {
+                    payload_digest(&records)
+                } else {
+                    String::new()
+                };
+                let saved = m
+                    .late
+                    .plan_saved
+                    .get(&x)
+                    .filter(|(_, d)| *d == digest)
+                    .map(|(p, _)| fill(texts::PLAN_SAVED, &[("<path>", &p.display().to_string())]));
+                PayloadView {
+                    x,
+                    y,
+                    cards: cards.len(),
+                    records: records.len(),
+                    counts: fill(
+                        texts::PAYLOAD_COUNTS,
+                        &[
+                            ("<N>", &cards.len().to_string()),
+                            ("<R>", &records.len().to_string()),
+                        ],
+                    ),
+                    digest,
+                    file_name: format!("refugium-kit-{id8}-{x}.txt"),
+                    refusal: plan.err(),
+                    saved,
+                }
+            })
+            .collect()
     }
 
     /// Payload `x`'s plan file text (E6-5); `None` with no payload `x`, `Err` T-KE-31.
     pub fn payload_plan(&self, x: usize) -> Option<Result<String, String>> {
-        let _ = x;
-        None
+        let m = self.minted.as_ref()?;
+        let all = self.payload_cards();
+        let cards = all.get(x.checked_sub(1)?)?;
+        let refs: Vec<&EngraveRow> = cards.iter().collect();
+        Some(plan_text(&m.view.set_id, x, all.len(), &refs))
     }
 
     /// The save dialog's starting path for payload `x`'s plan: its file name in `home`.
     pub fn plan_dialog_path(&self, home: &std::path::Path, x: usize) -> Option<std::path::PathBuf> {
-        let _ = (home, x);
-        None
+        let view = self.payloads().into_iter().find(|p| p.x == x)?;
+        Some(home.join(view.file_name))
     }
 
     /// "Save" (and, with `replace`, the replace question's "Replace") in payload `x`'s dialog.
+    /// A refused plan (T-KE-31) writes nothing.
     pub fn save_plan(
         &mut self,
         x: usize,
         path: &std::path::Path,
         replace: bool,
     ) -> super::SaveResult {
-        let _ = (x, path, replace);
-        super::SaveResult::NothingToSave
+        let text = match self.payload_plan(x) {
+            None => return super::SaveResult::NothingToSave,
+            Some(Err(refusal)) => return super::SaveResult::Failed(refusal),
+            Some(Ok(text)) => text,
+        };
+        if !replace && path.exists() {
+            return super::SaveResult::AskReplace;
+        }
+        match std::fs::write(path, text.as_bytes()) {
+            Ok(()) => {
+                let digest = self
+                    .payloads()
+                    .into_iter()
+                    .find(|p| p.x == x)
+                    .map(|p| p.digest)
+                    .unwrap_or_default();
+                if let Some(m) = self.minted.as_mut() {
+                    m.late.plan_saved.insert(x, (path.to_path_buf(), digest));
+                }
+                super::SaveResult::Saved
+            }
+            Err(e) => super::SaveResult::Failed(super::save_failed(
+                &path.display().to_string(),
+                &e.to_string(),
+            )),
+        }
     }
 
     /// T-KE-23: the resume line of Part 3, while at least one counted row is ticked and at

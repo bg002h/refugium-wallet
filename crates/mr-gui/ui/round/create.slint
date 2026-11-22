@@ -3224,7 +3224,25 @@ component EngraveStep inherits VerticalLayout {
         if CreateBridge.engrave-refusal == "": VerticalLayout {
             spacing: 6px;
             SectionTitle { text: CreateBridge.engrave-part2-heading; }
-            for p in CreateBridge.engrave-payloads: Body { text: p.counts; }
+            for p in CreateBridge.engrave-payloads: VerticalLayout {
+                spacing: 6px;
+                Body { text: p.counts; }
+                if p.refusal != "": SelectableNotice { text: p.refusal; }
+                if p.refusal == "": VerticalLayout {
+                    spacing: 6px;
+                    Muted { text: p.digest-label; }
+                    SelectableText { text: p.digest; }
+                    HorizontalLayout {
+                        alignment: start;
+                        WizButton {
+                            label: p.button-label;
+                            clicked => { CreateBridge.open-plan-save(p.x); }
+                        }
+                    }
+                    if p.saved-line != "": SelectableNotice { text: p.saved-line; }
+                }
+            }
+            if CreateBridge.engrave-compare-hint != "": Muted { text: CreateBridge.engrave-compare-hint; }
         }
         // Part 3, Public cards (E6-4 item 4).
         if CreateBridge.engrave-refusal == "": VerticalLayout {

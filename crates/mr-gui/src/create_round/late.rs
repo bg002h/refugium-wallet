@@ -90,14 +90,22 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
             .map(|p| CrPayload {
                 x: i32::try_from(p.x).unwrap_or(1),
                 counts: p.counts.into(),
-                digest_label: "".into(),
-                digest: "".into(),
-                refusal: "".into(),
-                button_label: "".into(),
-                saved_line: "".into(),
+                digest_label: create::PAYLOAD_DIGEST_LABEL.into(),
+                digest: p.digest.into(),
+                refusal: p.refusal.unwrap_or_default().into(),
+                button_label: create::SAVE_PLAN.into(),
+                saved_line: p.saved.unwrap_or_default().into(),
             })
             .collect(),
     ));
+    b.set_engrave_compare_hint(
+        if m.payloads().is_empty() {
+            ""
+        } else {
+            create::COMPARE_HINT
+        }
+        .into(),
+    );
     b.set_engrave_resume(m.resume_line().unwrap_or_default().into());
     b.set_engrave_end(match m.end_choice() {
         None => 0,

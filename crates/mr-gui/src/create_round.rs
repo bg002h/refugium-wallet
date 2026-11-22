@@ -59,6 +59,8 @@ enum SaveTarget {
     Whole,
     Kit(usize),
     Registration,
+    /// Payload `x`'s kit payload plan (E6-5).
+    Plan(usize),
 }
 
 impl Ctl {
@@ -639,6 +641,33 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         refresh(&app, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_plan_save(move |x| {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            let Ok(x) = usize::try_from(x) else { return };
+            // A refused plan has no button (T-KE-31 shows in its place).
+            if !ctl
+                .model
+                .payloads()
+                .iter()
+                .any(|p| p.x == x && p.refusal.is_none())
+            {
+                return;
+            }
+            let Some(path) = ctl.model.plan_dialog_path(&ctl.home, x) else {
+                return;
+            };
+            ctl.save_open = true;
+            ctl.save_target = SaveTarget::Plan(x);
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<CreateBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_closing(move |line, on| {
         c.borrow_mut().model.set_closing_tick(&line, on);
         redraw(&w, &c);
@@ -1113,6 +1142,7 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
                 SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
                 SaveTarget::Registration => ctl.model.save_registration(Path::new(&path), replace),
+                SaveTarget::Plan(x) => ctl.model.save_plan(x, Path::new(&path), replace),
             }
         };
         match result {
