@@ -4274,10 +4274,8 @@ fn rr_two_floors_only_the_earliest_date_is_reached() {
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
     assert_eq!(
         w.screen().card,
-        vec![format!(
-            "The oldest coins here open to your heirs at {}.",
-            w.when(999_991 + 52_560)
-        )]
+        Vec::<String>::new(),
+        "canvas S-9: an open epoch names no future heir block in its card"
     );
 }
 
@@ -4289,10 +4287,8 @@ fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
     let s = w.screen();
     assert_eq!(
         s.card,
-        vec![format!(
-            "The oldest coins here open to your heirs at {}.",
-            w.when(999_991 + 52_560)
-        )]
+        Vec::<String>::new(),
+        "canvas S-9: an open epoch names no future heir block in its card"
     );
     assert!(
         s.rows[0].ends_with(&w.when(999_991 + 52_560)),
@@ -4825,5 +4821,32 @@ fn confirm_picture_fee_estimate_counts_confirmed_deposits() {
     assert_eq!(
         v.details[2].value,
         "0.00150000 sBTC minus about 0.00000317 sBTC"
+    );
+}
+
+/// canvas-cmp-1122 S-9: a wait wallet whose epoch is open ("Your heirs can spend these coins now") names no future
+/// heir block in its wait card; a wallet not open keeps T-WS-07.
+#[test]
+fn canvas_s9_open_epoch_wait_card() {
+    let coins = [(150_000u64, 10u64)];
+    let open = Wal::new(WAIT_FROM_H)
+        .at(1_300_000)
+        .coins(&coins)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert!(open.note.is_some(), "the open note shows");
+    assert_eq!(open.card, Vec::<String>::new(), "no future heir block");
+    let later = Wal::new(WAIT_FROM_H)
+        .at(1_200_000)
+        .coins(&coins)
+        .kind(Some(Kind::Later), FirstEpoch::Epoch(2))
+        .screen();
+    assert!(
+        later
+            .card
+            .iter()
+            .any(|l| l.starts_with("The oldest coins here open to your heirs at")),
+        "a wallet not open keeps T-WS-07: {:?}",
+        later.card
     );
 }

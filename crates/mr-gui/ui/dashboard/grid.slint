@@ -127,6 +127,9 @@ export global GridBridge {
     in property <[GridFooterItem]> footer;
     in property <string> footer-label;
     in property <string> footer-total;
+    // The footer row's height: 56 px (GR-13.1: 54 px under its 2 px rule), taller by two lines of 12 px text when
+    // an epoch's open-to-heir line (T-GR-74) shows, which wraps in the 115 px a cell leaves it (S-6).
+    in property <length> footer-h: 56px;
     // The key's texts in order: T-GR-75 to T-GR-78 (0 to 3), T-GR-79, T-GR-80, the wait line, T-GR-81,
     // T-GR-82, T-GR-83, T-GR-84, T-GR-85, T-GR-86, T-GR-87, T-GR-94 (4 to 14), and the five tag words.
     in property <[string]> key;
@@ -560,10 +563,13 @@ component HoverCard inherits Rectangle {
         stroke: Theme.control-edge;
         accessible-role: none;
     }
+    // The lines fill the card between its 10 px paddings: with no height the layout took the card's whole height
+    // from its 10 px offset and the last line ended under the border (G5-13).
     card-lines := VerticalLayout {
         x: 12px;
         y: 10px;
         width: parent.width - 24px;
+        height: parent.height - 20px;
         spacing: 4px;
         for l[i] in root.lines: Text {
             text: l;
@@ -1412,92 +1418,99 @@ component GridRow inherits Rectangle {
         // 12 px taller than the row so the variant shelves under a tall cell are not clipped.
         height: root.height + 12px;
         clip: true;
-        // The track's own touch: a drag on it and the wheel pan it sideways (GR-14.2).
-        TouchArea {
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) {
-                    GridBridge.press(self.absolute-position.x + self.mouse-x);
-                } else if (e.kind == PointerEventKind.move) {
-                    GridBridge.drag-to(self.absolute-position.x + self.mouse-x);
-                } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
-                    GridBridge.release();
-                }
-            }
-            scroll-event(e) => {
-                if (e.delta-x != 0px) {
-                    GridBridge.pan(GridBridge.scroll-x - e.delta-x);
-                    return accept;
-                }
-                if (e.modifiers.shift && e.delta-y != 0px) {
-                    GridBridge.pan(GridBridge.scroll-x - e.delta-y);
-                    return accept;
-                }
-                reject
-            }
-        }
-        track := Rectangle {
-            x: 0px - GridBridge.scroll-x;
-            y: 0px;
-            width: max(GridBridge.scroll-width, root.track-w);
+        // The cells end where the right-edge marker begins (its 100 px and a 4 px gap), so the marker never
+        // paints over a cell's ring or glyph (G1-N5).
+        cells-clip := Rectangle {
+            width: root.track-w - (root.r.marker-kind > 0 ? 104px : 0px);
             height: parent.height;
-            // Leaders and rail marks are on the rail, under the cells.
-            for c in root.r.cells: Rectangle {
-                if c.leader: Path {
-                    x: 0px;
-                    y: 7px;
-                    width: root.track-w;
-                    height: 24px;
-                    viewbox-width: root.track-w / 1px;
-                    viewbox-height: 24;
-                    commands: c.leader-path;
-                    fill: transparent;
-                    stroke-width: 1px;
-                    stroke: Theme.line-soft;
-                    accessible-role: none;
+            clip: true;
+            // The track's own touch: a drag on it and the wheel pan it sideways (GR-14.2).
+            TouchArea {
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        GridBridge.press(self.absolute-position.x + self.mouse-x);
+                    } else if (e.kind == PointerEventKind.move) {
+                        GridBridge.drag-to(self.absolute-position.x + self.mouse-x);
+                    } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                        GridBridge.release();
+                    }
                 }
-                // The amber X, the ice dot, the dim dot and the dashed dot (GR-5.5).
-                if c.mark-kind == 1: Path {
-                    x: c.mark-x - 5px;
-                    y: 3px;
-                    width: 10px;
-                    height: 10px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M0 0 L10 10 M10 0 L0 10";
-                    fill: transparent;
-                    stroke-width: 2px;
-                    stroke: Theme.amber;
-                    accessible-role: none;
-                }
-                if c.mark-kind >= 2: Rectangle {
-                    x: c.mark-x - 5px;
-                    y: 3px;
-                    width: 10px;
-                    height: 10px;
-                    border-radius: 5px;
-                    background: c.mark-kind == 2 ? Theme.ice : c.mark-kind == 3 ? Theme.empty-bar : Theme.panel;
-                    border-width: c.mark-kind == 4 ? 1.5px : 0px;
-                    border-color: Theme.caption;
-                    accessible-role: none;
+                scroll-event(e) => {
+                    if (e.delta-x != 0px) {
+                        GridBridge.pan(GridBridge.scroll-x - e.delta-x);
+                        return accept;
+                    }
+                    if (e.modifiers.shift && e.delta-y != 0px) {
+                        GridBridge.pan(GridBridge.scroll-x - e.delta-y);
+                        return accept;
+                    }
+                    reject
                 }
             }
-            // The variant shelves (GR-17.3): under every cell, no placement space; the upper one over the lower.
-            for c in root.r.cells: Rectangle {
-                if c.variants > 0: VariantShelf {
-                    x: c.x + 14px;
-                    y: 27px + c.h - 2px;
-                    width: 96px;
+            track := Rectangle {
+                x: 0px - GridBridge.scroll-x;
+                y: 0px;
+                width: max(GridBridge.scroll-width, root.track-w);
+                height: parent.height;
+                // Leaders and rail marks are on the rail, under the cells.
+                for c in root.r.cells: Rectangle {
+                    if c.leader: Path {
+                        x: 0px;
+                        y: 7px;
+                        width: root.track-w;
+                        height: 24px;
+                        viewbox-width: root.track-w / 1px;
+                        viewbox-height: 24;
+                        commands: c.leader-path;
+                        fill: transparent;
+                        stroke-width: 1px;
+                        stroke: Theme.line-soft;
+                        accessible-role: none;
+                    }
+                    // The amber X, the ice dot, the dim dot and the dashed dot (GR-5.5).
+                    if c.mark-kind == 1: Path {
+                        x: c.mark-x - 5px;
+                        y: 3px;
+                        width: 10px;
+                        height: 10px;
+                        viewbox-width: 10;
+                        viewbox-height: 10;
+                        commands: "M0 0 L10 10 M10 0 L0 10";
+                        fill: transparent;
+                        stroke-width: 2px;
+                        stroke: Theme.amber;
+                        accessible-role: none;
+                    }
+                    if c.mark-kind >= 2: Rectangle {
+                        x: c.mark-x - 5px;
+                        y: 3px;
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: c.mark-kind == 2 ? Theme.ice : c.mark-kind == 3 ? Theme.empty-bar : Theme.panel;
+                        border-width: c.mark-kind == 4 ? 1.5px : 0px;
+                        border-color: Theme.caption;
+                        accessible-role: none;
+                    }
                 }
-                if c.variants > 0: VariantShelf {
-                    x: c.x + 7px;
-                    y: 27px + c.h - 7px;
-                    width: 110px;
+                // The variant shelves (GR-17.3): under every cell, no placement space; the upper one over the lower.
+                for c in root.r.cells: Rectangle {
+                    if c.variants > 0: VariantShelf {
+                        x: c.x + 14px;
+                        y: 27px + c.h - 2px;
+                        width: 96px;
+                    }
+                    if c.variants > 0: VariantShelf {
+                        x: c.x + 7px;
+                        y: 27px + c.h - 7px;
+                        width: 110px;
+                    }
                 }
-            }
-            for c in root.r.cells: GridCell {
-                x: c.x;
-                y: 27px;
-                c: c;
+                for c in root.r.cells: GridCell {
+                    x: c.x;
+                    y: 27px;
+                    c: c;
+                }
             }
         }
         // The right-edge marker (GR-3.7): a button at the panel's right edge on a row with a hidden cell.
@@ -1535,6 +1548,7 @@ component GridBanner inherits Rectangle {
         }
         VerticalLayout {
             spacing: 6px;
+            alignment: start;
             horizontal-stretch: 1;
             Text {
                 text: GridBridge.banner-heading;
@@ -1552,24 +1566,27 @@ component GridBanner inherits Rectangle {
                 wrap: word-wrap;
             }
         }
+        // The buttons stand side by side (the board's form), centred on the text block's height (G1-N9).
         VerticalLayout {
-            spacing: 8px;
             alignment: center;
-            if !root.variant: IceButton {
-                amber: true;
-                grab: GridBridge.grab-open;
-                label: GridBridge.main-open;
-                changed focused => { GridBridge.stop-focus(101, self.focused); }
-                clicked => {
-                    GridBridge.keep = true;
-                    ShellBridge.open-wallet(GridBridge.main-k, GridBridge.main-e, GridBridge.main-refuge);
+            HorizontalLayout {
+                spacing: 8px;
+                if !root.variant: IceButton {
+                    amber: true;
+                    grab: GridBridge.grab-open;
+                    label: GridBridge.main-open;
+                    changed focused => { GridBridge.stop-focus(101, self.focused); }
+                    clicked => {
+                        GridBridge.keep = true;
+                        ShellBridge.open-wallet(GridBridge.main-k, GridBridge.main-e, GridBridge.main-refuge);
+                    }
                 }
-            }
-            IceButton {
-                grab: root.variant ? GridBridge.grab-dv : GridBridge.grab-dm;
-                changed focused => { GridBridge.stop-focus(root.variant ? 103 : 102, self.focused); }
-                label: GridBridge.dismiss-text;
-                clicked => { GridBridge.dismiss-banner(root.variant); }
+                IceButton {
+                    grab: root.variant ? GridBridge.grab-dv : GridBridge.grab-dm;
+                    changed focused => { GridBridge.stop-focus(root.variant ? 103 : 102, self.focused); }
+                    label: GridBridge.dismiss-text;
+                    clicked => { GridBridge.dismiss-banner(root.variant); }
+                }
             }
         }
     }
@@ -1709,6 +1726,8 @@ export component GridPanel inherits Rectangle {
             GridBridge.opened();
         }
         GridBridge.keep = false;
+        // The rows were made before this width was known: each row's marker is judged again (S-4).
+        GridBridge.scrolled();
     }
     changed track-w => {
         GridBridge.track-w = root.track-w;
@@ -1854,6 +1873,14 @@ export component GridPanel inherits Rectangle {
                 background: Theme.panel-deep;
                 accessible-role: none;
             }
+            // Over the past zone, under the rows: a cell or its text is never struck through (G1-N3).
+            if GridBridge.tip-x >= 0px && GridBridge.tip-x - GridBridge.scroll-x >= 0px && GridBridge.tip-x - GridBridge.scroll-x < root.track-w: today-line := Rectangle {
+                x: 240px + GridBridge.tip-x - GridBridge.scroll-x;
+                width: 2px;
+                height: parent.height;
+                background: Theme.ice;
+                accessible-role: none;
+            }
             for r in GridBridge.rows: GridRow {
                 y: r.y;
                 width: parent.width;
@@ -1864,21 +1891,17 @@ export component GridPanel inherits Rectangle {
                 panel-w: root.width;
                 panel-h: root.height;
             }
-            if GridBridge.tip-x >= 0px && GridBridge.tip-x - GridBridge.scroll-x >= 0px && GridBridge.tip-x - GridBridge.scroll-x < root.track-w: today-line := Rectangle {
-                x: 240px + GridBridge.tip-x - GridBridge.scroll-x;
-                width: 2px;
-                height: parent.height;
-                background: Theme.ice;
-                accessible-role: none;
-            }
         }
-        // The footer row (GR-13.1): 54 px under a 2 px `line-soft` border; "All refuges" under the label column
-        // (sticky), then one 131 px cell per epoch index, scrolling with the track.
+        // The footer row (GR-13.1): 54 px under a 2 px `line-strong` border (`control-edge`), on the row's top edge;
+        // "All refuges" under the label column (sticky), then one 131 px cell per epoch index, scrolling with the
+        // track. A cell is its label and sum (one selectable block) and, when the epoch has an open cell, the
+        // T-GR-74 line in amber 12 px under it (its own block); `footer-h` is taller then so both fit.
         footer-row := Rectangle {
-            height: 56px;
+            height: GridBridge.footer-h;
             Rectangle {
+                y: 0px;
                 height: 2px;
-                background: Theme.line-soft;
+                background: Theme.control-edge;
                 accessible-role: none;
             }
             SelectableText {
@@ -1893,12 +1916,12 @@ export component GridPanel inherits Rectangle {
                 x: 240px;
                 y: 2px;
                 width: root.track-w;
-                height: 54px;
+                height: GridBridge.footer-h - 2px;
                 clip: true;
                 for f in GridBridge.footer: Rectangle {
                     x: f.x - GridBridge.scroll-x;
                     width: f.width;
-                    height: 54px;
+                    height: GridBridge.footer-h - 2px;
                     Rectangle {
                         x: f.width - 1px;
                         width: 1px;
@@ -1909,9 +1932,18 @@ export component GridPanel inherits Rectangle {
                         x: 8px;
                         y: 4px;
                         width: f.width - 16px;
-                        height: 48px;
-                        text: f.label + "\n" + f.sum + (f.open != "" ? "\n" + f.open : "");
+                        height: 34px;
+                        text: f.label + "\n" + f.sum;
                         font-size: Theme.tag-min;
+                    }
+                    if f.open != "": SelectableText {
+                        x: 8px;
+                        y: 38px;
+                        width: f.width - 16px;
+                        height: 34px;
+                        text: f.open;
+                        font-size: Theme.tag-min;
+                        color: Theme.amber;
                     }
                 }
             }

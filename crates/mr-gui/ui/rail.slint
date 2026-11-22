@@ -179,7 +179,6 @@ export component RailFrame inherits Rectangle {
             padding-top: 20px;
             padding-bottom: 18px;
             spacing: 4px;
-            alignment: start;
             RailItem { label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
             RailItem { label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
             RailItem { label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }

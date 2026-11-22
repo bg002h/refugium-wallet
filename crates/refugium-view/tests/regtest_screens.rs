@@ -581,7 +581,12 @@ fn unordered_b1() {
                 .contains(&format!("opened to your heirs on {}", ymd(t))),
             "T-WS-21: {note:?}"
         );
-        assert_eq!(w.card.len(), 1, "one answer, no T-WS-24: {:?}", w.card);
+        assert_eq!(
+            w.card.len(),
+            0,
+            "canvas S-9: the open epoch shows no future heir block, no T-WS-24: {:?}",
+            w.card
+        );
         fx.expect(
             "the date's heir",
             &date_heir,
@@ -747,8 +752,8 @@ fn unordered_s4() {
         let heir = fx.signer("heir", &[1]);
         let c1 = fx.pay(0);
         let w = fx.read();
-        // The date is reached, so the floor's text (T-WS-32, both locks) is gone and the ordinary
-        // card line (T-WS-07, SP-2) names h + N, the block Core accepts the heir's spend in.
+        // The date is reached, so the floor's text (T-WS-32, both locks) is gone and, the epoch
+        // being open, the card is empty (canvas S-9); h + N is the block Core accepts the heir's spend in.
         assert!(
             w.card.iter().all(|l| !l.contains("whichever")),
             "T-WS-32 is gone: {:?}",
@@ -762,9 +767,9 @@ fn unordered_s4() {
         let mined = json(&fx.r.cli(&["-rpcwallet=funder", "gettransaction", &c1.txid]));
         let x = mined["blockheight"].as_u64().unwrap() + 50;
         assert_eq!(
-            w.card.first().map(|l| block_of(l)),
-            Some(x),
-            "T-WS-07 names h + N once the floor date is reached: {:?}",
+            w.card,
+            Vec::<String>::new(),
+            "canvas S-9: the open epoch shows no future heir block, so no T-WS-07 line: {:?}",
             w.card
         );
         for at in [x - 2, x - 1] {
