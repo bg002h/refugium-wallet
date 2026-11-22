@@ -103,3 +103,11 @@ fn rail_done_input_change_clears_steps_5_and_6() {
     assert_eq!(s[4], NONE);
     assert_eq!(s[5], NONE);
 }
+
+#[test]
+fn restore_step6_intro_as_board_d7() {
+    assert_eq!(
+        refugium_view::restore::STEP6_INTRO,
+        "Bitcoin Core watches this Refugium's wallet. Its amounts and addresses show on the dashboard."
+    );
+}
