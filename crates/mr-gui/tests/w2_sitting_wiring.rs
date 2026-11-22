@@ -1924,13 +1924,28 @@ struct HeldPicker {
 /// What a held-chooser run saw.
 struct Held {
     ticks_at_release: usize,
+    /// The longest a press of the button held the event loop before returning, in ms.
+    longest_press_ms: usize,
     enabled_while_open: Option<bool>,
     calls: usize,
 }
 
-/// Press `button` from inside the event loop with a chooser that stays open about 400 ms,
-/// while a 20 ms timer counts the event-loop turns; the chooser's answer is `answer`. The
-/// button is pressed again on the third turn.
+impl Held {
+    /// A press only opens the chooser and returns. The turn count cannot show a press that
+    /// held the loop (the turns resume afterwards), so the press itself is timed; the bound is
+    /// 50 times what a press that opens a thread needs, so machine load does not reach it.
+    fn assert_press_returned(&self) {
+        assert!(
+            self.longest_press_ms < 1000,
+            "a press held the event loop for {} ms while the chooser opened",
+            self.longest_press_ms
+        );
+    }
+}
+
+/// Press `button` from inside the event loop with a chooser that stays open while a 20 ms
+/// timer counts the event-loop turns; the button is pressed again on the third turn, and
+/// only then does the chooser answer `answer`.
 fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     use std::sync::atomic::{AtomicUsize, Ordering};
     // The route and the step, as a holder opens them.
@@ -1947,27 +1962,26 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
         .set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
     let ticks = Arc::new(AtomicUsize::new(0));
     let at_release = Arc::new(AtomicUsize::new(usize::MAX));
-    {
-        let (ticks, at_release) = (ticks.clone(), at_release.clone());
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(400));
-            at_release.store(ticks.load(Ordering::SeqCst), Ordering::SeqCst);
-            let _ = tx.send(answer);
-        });
-    }
     let enabled = Rc::new(RefCell::new(None));
     let weak = r.app.as_weak();
-    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let (t2, en2, rel2) = (ticks.clone(), enabled.clone(), at_release.clone());
+    let worst = Arc::new(AtomicUsize::new(0));
+    let worst2 = worst.clone();
+    let mut answer = Some(answer);
     let started = Instant::now();
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
         let Some(app) = weak.upgrade() else { return };
         let n = t2.fetch_add(1, Ordering::SeqCst);
         let b = app.global::<CreateBridge>();
-        let press = |b: &CreateBridge| match button {
-            "folder" => b.invoke_choose_sitting_folder(),
-            "export" => b.invoke_export_plan(),
-            _ => b.invoke_read_handback_other(),
+        let press = |b: &CreateBridge| {
+            let t = Instant::now();
+            match button {
+                "folder" => b.invoke_choose_sitting_folder(),
+                "export" => b.invoke_export_plan(),
+                _ => b.invoke_read_handback_other(),
+            }
+            worst2.fetch_max(t.elapsed().as_millis() as usize, Ordering::SeqCst);
         };
         if n == 0 {
             press(&b);
@@ -1979,8 +1993,15 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
             };
             *en2.borrow_mut() = common::by_label(&app, label).accessible_enabled();
             press(&b);
+            // The chooser stays open until the second press has been refused, however
+            // slowly the turns come; counting turns, not milliseconds, keeps this
+            // independent of machine load.
+            rel2.store(n + 1, Ordering::SeqCst);
+            if let Some(a) = answer.take() {
+                let _ = tx.send(a);
+            }
         }
-        if started.elapsed() > Duration::from_millis(1200) {
+        if n >= 60 || started.elapsed() > Duration::from_secs(30) {
             slint::quit_event_loop().unwrap();
         }
     });
@@ -1990,6 +2011,7 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     let seen = *enabled.borrow();
     Held {
         ticks_at_release: at_release.load(Ordering::SeqCst),
+        longest_press_ms: worst.load(Ordering::SeqCst),
         enabled_while_open: seen,
         calls: calls.load(Ordering::SeqCst),
     }
@@ -2005,6 +2027,7 @@ fn h4_folder_button_keeps_event_loop_running() {
         "the event loop stopped while the chooser was open: {} turns",
         h.ticks_at_release
     );
+    h.assert_press_returned();
     assert_eq!(h.enabled_while_open, Some(false), "the button waits");
     assert_eq!(h.calls, 1, "a second chooser opened");
     r.create.with_model(&r.app, |m| {
@@ -2022,6 +2045,7 @@ fn h4_export_keeps_event_loop_running() {
         "the event loop stopped while the chooser was open: {} turns",
         h.ticks_at_release
     );
+    h.assert_press_returned();
     assert_eq!(h.enabled_while_open, Some(false), "the button waits");
     assert_eq!(h.calls, 1, "a second chooser opened");
     assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
@@ -2040,6 +2064,7 @@ fn h4_handback_file_keeps_event_loop_running() {
         "the event loop stopped while the chooser was open: {} turns",
         h.ticks_at_release
     );
+    h.assert_press_returned();
     assert_eq!(h.enabled_while_open, Some(false), "the button waits");
     assert_eq!(h.calls, 1, "a second chooser opened");
     let b = r.app.global::<CreateBridge>();
@@ -2054,6 +2079,7 @@ fn h4_cancelled_chooser_changes_nothing() {
     let r = rig_with_example(Platform::Other);
     let h = run_held(&r, "export", None);
     assert!(h.ticks_at_release >= 3, "{}", h.ticks_at_release);
+    h.assert_press_returned();
     assert!(!r.app.global::<CreateBridge>().get_sitting_exported());
     // The chooser is closed again: the button works.
     let d = TempDir::new();
@@ -2158,6 +2184,7 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
     let seen = *enabled.borrow();
     Held {
         ticks_at_release: at_release.load(Ordering::SeqCst),
+        longest_press_ms: 0,
         enabled_while_open: seen,
         calls: calls.load(Ordering::SeqCst),
     }
