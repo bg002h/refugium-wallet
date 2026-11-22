@@ -19,7 +19,7 @@ does not check: its header and C9-22).
 - **STOPs.** C9-18 lists STOP-1 to STOP-13. All are ruled in the architect's report C:agent-reports/architect-create-6-9.md
   (2026-11-21). STOP-1, 2, 5, 8, 10, 11, 12 and 13 stand as recommended. STOP-3, 4, 6, 7 and 9 stand with the folds F-1
   to F-6 of that report, which this spec carries. A `[STOP-n]` marker names the ruling in C9-18 that governs that text.
-- **Not in this spec** (C9-19): the SeedHammer job (W6), a signer transport over USB, the Signers and Plates
+- **Not in this spec** (C9-19): step 6's kit payload plan and its ticks (design/SPEC_create_6_engrave.md, E-K1), a signer transport over USB, the Signers and Plates
   contents, the Recovery manual and glossary pages, the glossary holder-sentence pass for words other than "refuge",
   the calendar export, the hot wallet.
 
@@ -61,7 +61,7 @@ Two holders walk this. Both have a Minted card and a synced node.
 | D-2 | closing sitting | no W2 block (no sitting, no phone wallet) | W2-12's closing check shown again (C9-5 part 1) | not our concern for the preset |
 | D-3 | finish reason T-EN-03 | never applies (no phone wallet) | applies while the exchange is incomplete (W2-13, as built) | default (built) |
 | D-4 | which wallet steps 8 and 9 serve | the card's one refuge | up to 8 refuges, chosen at step 8 `[STOP-4]` | question |
-| D-5 | ms1 seed plates | made by their holders outside Refugium Wallet | engraved in the sitting (W1) | default: neither appears in step 6's list. Only public plates are listed (UI §8 step 6, Q-1) |
+| D-5 | ms1 seed plates | made by their holders outside Refugium Wallet | engraved in the sitting (W1) | default: every seed plate is a letter-only row in step 6's Part 1 (design/SPEC_create_6_engrave.md E6-3 item 1, E-K2) |
 | D-6 | root 1's label plate (W2-11) | none | listed at step 6 when added, with its tick optional (C9-4) | default |
 | D-7 | a plate still `verified no` (W2-10) | none | W2-V-01 shown on steps 7 to 10 as at step 6. It is a warning, not a refusal | warning |
 | D-8 | Restore-opened Refugium | has no Create steps. The explainer's first open applies the same way | same | not our concern |
@@ -109,6 +109,8 @@ Two holders walk this. Both have a Minted card and a synced node.
 
 ## C9-4 Step 6 Engrave `[STOP-1]`
 
+**Amended 2026-11-22 (E-K3, design/SPEC_create_6_engrave.md E6-13).** Items 1, 2, 4 and 5 below are replaced by design/SPEC_create_6_engrave.md E6-3 and E6-4; item 3 (the label plate) stands; the string titles of item 2 stay as step 7's block titles (E6-8 item 2).
+
 1. **Head.** Title "Engrave" (B-6, the rail title). Intro T-CE-01.
 2. **The list.** One group per kit, in the built kit-card order of step 5 (preset) or step 6 (Build my own). The
    group heading is the kit card's built title. Under it, one row per public plate of that kit, in the kit card's
@@ -150,7 +152,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    `  - `, shown without that prefix, verbatim, except each signer-screen line: a line that starts `before the first deposit to ` and holds `'s policy on a signer and check its first `. Steps 8 and 9 do that (T-CE-27 is its tick), so it is no row, and when one was left out T-CE-52 shows under the rows (hint role). Each row has a tick box labelled T-CE-07. The tick's accessible name is
    "<the line>, <T-CE-07>". The row is a selectable block (§5.5). For Build my own, each W2-V-01 warning (a plate
    still `verified no`) shows above Part 2 with its three actions, as at step 6 (D-7).
-4. **Part 3, the plate spot-check** (UI §8 step 7 "Checks outside the Sitting image", Q-18). Heading T-CE-08, lead
+4. **Part 3, the plate spot-check** (UI §8 step 7 "Checks outside the Sitting image", Q-18; amended by E-K5: one block per string of each step 6 card, titles and the one-character clear as design/SPEC_create_6_engrave.md E6-8). Heading T-CE-08, lead
    T-CE-09. One block per row of step 6's list (label plate included when listed). For each row, Refugium Wallet
    picks two ranges of 4 characters from the row's string's data part (the characters after its last `1`), not
    overlapping, chosen at random when step 7 first opens for this card, and kept until the card changes. Positions
@@ -331,10 +333,10 @@ tests call it to open a dashboard with no explainer.
 
 | Id | Where | Text | Source |
 |---|---|---|---|
-| T-CE-01 | step 6 intro | Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed. | author |
+| T-CE-01 | step 6 intro | Replaced by T-KE-01 (design/SPEC_create_6_engrave.md, E-K4). | author |
 | T-CE-02 | step 6 tick | Engraved | author |
 | T-CE-03 | step 6, label plate | Optional: it can be engraved later. | author, from W2-11 |
-| T-CE-04 | step 6, under the list | Seed plates (MS1) are not listed: each is engraved where its seed is made. | author |
+| T-CE-04 | step 6, under the list | Removed (E-K4): T-KE-02 and T-KE-03 take its place. | author |
 | T-CE-05 | step 7 intro | Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate. | author |
 | T-CE-06 | step 7 part 2 heading | mr's closing checklist | author |
 | T-CE-07 | step 7 part 2 tick | Done | author |
@@ -535,7 +537,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_step5_bar | C9-3 item 3 | preset step 5 Minted: primary "Continue to Engrave" enabled, secondary "Save as text file…"; with no Minted card the primary is disabled with "Mint the Refugium first." |
 | c69_end_note_gone | C9-3 item 5 | no Q-5 text and no T-EN-01 on step 5 (preset) or step 6 (Build my own) |
 | c69_rail_locked_reason | C9-3 item 2 | step 7 locked with "Finish Engrave first." while any step 6 tick is unticked; opens when all are ticked |
-| c69_engrave_list | C9-4 | owner-heir example card: one group per kit in kit order, rows for every MR1 and MK1 tile, none for MS1; each tick's accessible name "<title>, Engraved"; T-CE-04 under the list |
+| c69_engrave_list | C9-4 | owner-heir example card: one group per kit in kit order, rows for every MR1 and MK1 tile, none for MS1; each tick's accessible name "<title>, Engraved"; T-KE-03 in place of T-CE-04 (E-K4) |
 | c69_engrave_label_optional | C9-4 item 3 | Build my own with root 1's label plate added: its row is last in the Creator's group with T-CE-03; step 6 is done with it unticked |
 | c69_closing_checklist_rows | C9-5 item 3 | the rows equal mr's `  - ` lines after `closing checklist:` of the fixture Mint, prefix removed, in order, less each signer-screen line, for which T-CE-52 shows; step 7 not done until each is ticked. Plan leg: a card with two seats gives two signer-screen lines in mr's list and both are left out, T-CE-52 shows once (not per line); step 7 is done with every other row ticked |
 | c69_spotcheck_match | C9-5 item 4 | a seeded range pick; typing the range's characters in upper case with spaces gives T-CE-11. Plan leg: the field label reads T-CE-10 with `<A>` and `<B>` the 1-based positions counted from the string's first character; the two ranges lie in the data part and do not overlap |
@@ -599,6 +601,8 @@ checks and a wipe.
 - Recommendation (a). It is buildable now, it is what the boards' rail names, and the plates are public.
 
 **Ruled: (a) stands, no fold.** A checklist of public plates is all v1 can do without W6 (Q-21); it keeps a missed plate visible.
+
+Reversed 2026-11-22 by Q17: step 6 drives the SeedHammer through a kit payload plan (design/SPEC_create_6_engrave.md) (E-K3).
 
 ### STOP-2 What step 7 "Closing sitting" checks in v1 (safety)
 There is no Sitting image to run UI §4.6.5's closing runs.
@@ -729,7 +733,7 @@ The board's kicker reads "Create a Refugium · step 9 of 9" and its bar's left b
 
 ## C9-19 Not in this spec
 
-The SeedHammer job (W6). A USB signer transport and USB show-address. The Signers screen's registrations of later
+Step 6's kit payload plan and its ticks: design/SPEC_create_6_engrave.md (E-K1). A USB signer transport and USB show-address. The Signers screen's registrations of later
 epochs. The Plates and Signers contents. The Recovery manual and glossary pages. The glossary pass for words other
 than "refuge". The calendar export (§11). The hot wallet. The explainer's panel drawings `[STOP-11]`.
 
@@ -746,7 +750,7 @@ than "refuge". The calendar export (§11). The hot wallet. The explainer's panel
    c69_register_typed_tip, c69_register_offline_copy_tick, c69_register_epoch_refused_at_mint_tip,
    c69_engrave_rows_per_string and c69_finish_runs_on_reopen (the code they need is not built at ae4f190).
 5. Phase E, the explainer, the definitions, Settings and `app-settings` (C9-9 to C9-11) `[STOP-10 to STOP-12]`.
-6. **The step record** `[STOP-7]`. A Create-made finished setup item (item kind 3) gains one record, kind 0x000D
+6. **The step record** `[STOP-7]` (amended by E-K5: it also keeps "seeds", "md1" and "end", design/SPEC_create_6_engrave.md E6-9). A Create-made finished setup item (item kind 3) gains one record, kind 0x000D
    (0x000B is the saved-PSBT note's, SP E11; 0x000C is held for the Restore roles record, rw FOLLOWUPS
    `screens-plan-r1-m8-kind-0x000b-collision`), home tier 2, added to `KNOWN_KINDS` so a save replaces it (E-C8).
    Every save of the item writes it. Its bytes are UTF-8 JSON: {"v":1, "engraved":[[<kit>,"<string>"],…],
