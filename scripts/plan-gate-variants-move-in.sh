@@ -154,16 +154,17 @@ if not m or (int(m.group(1)), int(m.group(2))) != (len(need_units), len(used)):
     fail(f"COVERAGE line {m.group(0) if m else None}, computed units={len(need_units)} rows={len(used)}")
 
 # ---- CHANGE / GONE
-grid = open("crates/refugium-view/tests/grid.rs", encoding="utf-8").read()
+def at_base(p): return subprocess.run(["git", "show", "df590a4a:" + p], capture_output=True, text=True, check=True).stdout
+grid = at_base("crates/refugium-view/tests/grid.rs")
 ch = re.findall(r"^CHANGE refugium-view grid (\S+)$", plan, re.M)
 if sorted(ch) != ["grid_banner_variant_only_several", "grp_banner_texts_and_set"]: fail(f"CHANGE lines: {ch}")
 for fn in ch:
     if not re.search(r"^(async )?fn %s\(" % fn, grid, re.M): fail(f"CHANGE test is no fn: {fn}")
 gone = "a future version of Refugium Wallet can move"
 if grid.count(gone) != 3: fail(f"grid.rs prints the GONE quote {grid.count(gone)} times at the base (plan: 3), or S3 is done")
-texts = open("crates/refugium-view/src/dashboard/grid/texts.rs", encoding="utf-8").read()
+texts = at_base("crates/refugium-view/src/dashboard/grid/texts.rs")
 if texts.count(gone) != 3: fail(f"texts.rs prints the GONE quote {texts.count(gone)} times (plan: 3)")
-sg = [l for l in open("design/SPEC_grid.md", encoding="utf-8") if re.match(r"\| T-GR-11[789] \|", l)]
+sg = [l for l in at_base("design/SPEC_grid.md").split("\n") if re.match(r"\| T-GR-11[789] \|", l)]
 if len(sg) != 3 or any(gone not in l for l in sg): fail("SPEC_grid.md T-GR-117..119 rows do not all hold the GONE quote at the base")
 
 print(f"static: spec rows {len(spec_rows)} (red {len(want_red)}, owed {len(OWED)}), plan vmp rows {len(plan_vmp)}, "
@@ -190,7 +191,10 @@ run_env() { if [ "$1" = mr-gui ]; then env -u DISPLAY -u WAYLAND_DISPLAY PATH="/
 run_rows() { # label red|green crate bin names...
   local label=$1 m=$2 c=$3 b=$4; shift 4
   local want=$# log="$out/run-$label-$m-$c-$b.txt" feat=()
-  [ "$b" = regtest_variants ] && feat=(--features refugium-view/test-regtest --run-ignored only)
+  if [ "$b" = regtest_variants ]; then
+    feat=(--features refugium-view/test-regtest --run-ignored only)
+    export RW_REQUIRE_BITCOIND=1 RW_CORE_VERSION=310100 RW_BITCOIN_BIN="${RW_BITCOIN_BIN:?regtest rows need RW_BITCOIN_BIN = a Core 31.1 bin dir}"
+  fi
   run_env "$c" cargo nextest run --locked -p "$c" --test "$b" "${feat[@]}" -E "$(expr_of "$@")" --no-fail-fast -j 8 > "$log" 2>&1
   local runs="$want tests"; [ "$want" = 1 ] && runs="1 test"
   if [ "$m" = red ]; then
@@ -201,7 +205,7 @@ run_rows() { # label red|green crate bin names...
 }
 group_rows() { while read -r c b names; do [ -n "$c" ] && echo "$c $b $names"; done < <(rows_of "$1"); }
 run_group() { local g=$1 m=$2 c b names; while read -r c b names; do [ -n "$c" ] && run_rows "$g" "$m" "$c" "$b" $names; done < <(rows_of "$g"); }
-change_names() { grep -E '^CHANGE ' "$PLAN" | awk '{print $4}'; }
+change_names() { grep -E '^CHANGE refugium-view grid [a-z0-9_]+$' "$PLAN" | awk '{print $4}'; }
 
 case $mode in
   static)
@@ -232,6 +236,9 @@ case $mode in
     prove "a CHANGE line deleted" "$w/p-change" "$SPEC" "CHANGE lines"
     prove "a plan row deleted (its COV line then names it unknown, group count off)" "$w/p-vmp" "$SPEC" "Groups table count"
     prove "GROUPS shortened" "$w/p-groups" "$SPEC" "GROUPS line"
+    # a prose line starting `CHANGE ` must not count as a CHANGE row (I-1)
+    n=$(PLAN="$PLAN" change_names | wc -l)
+    [ "$n" = 2 ] && good "self-test: change_names counts 2 (prose CHANGE line ignored)" || bad "self-test: change_names counts $n, expected 2"
     # a spec row deleted from a copy of the spec
     grep -v '^| vm_header_line ' "$SPEC" > "$w/s-delrow"
     prove "a spec row deleted" "$PLAN" "$w/s-delrow" "plan RED rows differ"
@@ -245,7 +252,7 @@ case $mode in
     grep -q 'error\[E0432\]' "$log" && grep -q 'refugium_view::variants' "$log" && good "model binary: E0432 naming refugium_view::variants" || bad "model binary: no E0432 ($log)"
     log="$out/red0-regtest.txt"
     cargo nextest run --locked -p refugium-view --features refugium-view/test-regtest --test regtest_variants --run-ignored only > "$log" 2>&1
-    grep -q 'error\[E0432\]' "$log" && good "regtest_variants: E0432" || bad "regtest_variants: no E0432 ($log)"
+    grep -q 'error\[E0432\]' "$log" && grep -q 'refugium_view::variants' "$log" && good "regtest_variants: E0432 naming refugium_view::variants" || bad "regtest_variants: no E0432 ($log)"
     log="$out/red0-gui.txt"
     run_env mr-gui cargo nextest run --locked -p mr-gui --test variants_move_in_behaviour --no-fail-fast -j 8 > "$log" 2>&1
     grep -q '2 tests run: 0 passed, 2 failed' "$log" && grep -q 'no Move them into this wallet button' "$log" && good "window rows: 2 fail with the spec's message" || bad "window rows ($log)"
@@ -257,7 +264,7 @@ case $mode in
       while read -r c b names; do
         [ -n "$c" ] || continue
         want=$(wc -w <<<"$names")
-        feat=(); [ "$b" = regtest_variants ] && feat=(--features refugium-view/test-regtest)
+        feat=(); [ "$b" = regtest_variants ] && feat=(--features refugium-view/test-regtest --run-ignored only)
         got=$(cargo nextest list --locked -T human -p "$c" --test "$b" "${feat[@]}" -E "$(expr_of $names)" 2>/dev/null | grep -cE "^    (${names// /|})\$")
         [ "$got" = "$want" ] && good "group $g $b lists $got/$want" || bad "group $g $b lists $got of $want"
         n=$((n + want))
@@ -307,10 +314,10 @@ PY
     ;;
   green)
     static_check || bad "static checks"
-    "$0" docs || bad "docs"
+    "$here/scripts/plan-gate-variants-move-in.sh" docs || bad "docs"
     for x in A B C D E F G H; do run_group "$x" green; done
     run_rows grid green refugium-view grid $(change_names)
-    if grep -rn 'todo!()' crates/*/src > "$out/todo.txt" 2>&1; then bad "todo!() left in crates/*/src ($out/todo.txt)"; else good "no todo!() in crates/*/src"; fi
+    if grep -rnE 'todo!\(|unimplemented!\(' crates/*/src > "$out/todo.txt" 2>&1; then bad "todo!() left in crates/*/src ($out/todo.txt)"; else good "no todo!() in crates/*/src"; fi
     grep -q 'test(/^vm_regtest_/)' scripts/regtest.sh && grep -q '^EXPECT_310100=25$' scripts/regtest.sh && good "scripts/regtest.sh: vm_regtest_ filter and EXPECT_310100=25" || bad "scripts/regtest.sh edit missing"
     ;;
   *) echo "usage: $0 static|self-test|red0|build|green-grid|red G|green-group G|docs|green"; exit 2 ;;

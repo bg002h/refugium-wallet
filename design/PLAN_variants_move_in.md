@@ -10,7 +10,7 @@ Build rules (from `C/briefs/xr-fix-rw-common.md` L20-40, binding): work in a git
 `git worktree add --no-track -b <branch> <path> origin/main` and push only `HEAD:refs/heads/<branch>`; cargo runs inside
 `nix develop 'git+file://<your-worktree>' -c ...` (never `.#`; do not put `~/.cargo/bin` first inside nix); `--locked`;
 nextest `-j 8`; never `--release`; the worktree's own `target/`; each suite captured once to a file under your own log
-folder and grepped; regtest rows only through `scripts/regtest.sh` (its own bitcoind; never `bitcoin.service` or
+folder and grepped; regtest rows only through `scripts/regtest.sh` or this plan's gate (each starts its own bitcoind; never `bitcoin.service` or
 `~/.bitcoin`); test seeds signet or regtest; mr-gui tests with `env -u DISPLAY -u WAYLAND_DISPLAY` and
 `/scratch/cache/fakebin` first in PATH; no `.github/` edit (none is needed); model name and id in every commit trailer and
 report; no email, nothing secret in a repo file; never `git commit -a`; do not merge, tag or take a PR out of draft.
@@ -44,12 +44,12 @@ GROUPS A B C D E F G H
 
 | grp | content (spec) | crate | files the group changes | RED rows |
 |---|---|---|---|---|
-| A | notice model and header line (VM-2 terms, VM-3, VM-4 body cases) | refugium-view | `src/variants.rs`, `src/wallet/` (screen model), texts | 10 |
+| A | notice model and header line (VM-2 terms, VM-3, VM-4 body cases) | refugium-view | `src/variants.rs`, `src/wallet/` (screen model), texts | 12 |
 | B | the button and its off reasons (VM-5) | refugium-view | `src/variants.rs`, wallet screen model | 7 |
 | C | step 1 model: lead, picture, details, box, fold, fee (VM-6 items 1-7, Continue) | refugium-view | `src/action/` (`ActionKind::MoveIn`, `picture.rs`, texts), `src/variants.rs` | 11 |
-| D | Build job (VM-7) incl. the acknowledgement kind used for `accept_deadline` (kind only, no block text) | refugium-view | `src/action/job.rs`, `src/variants.rs` | 7 |
+| D | Build job (VM-7) incl. the acknowledgement kind used for `accept_deadline` (kind only, no block text; the kind function only, step 1's block accessor stays `todo!()` until E) | refugium-view | `src/action/job.rs`, `src/variants.rs` | 7 |
 | E | acknowledgement blocks and Continue's reasons (VM-6 item 8) | refugium-view | `src/action/`, texts | 18 |
-| F | step 2, saved-PSBT note's absence, after (VM-8, VM-9) | refugium-view | `src/action/`, `src/variants.rs` | 5 |
+| F | step 2, saved-PSBT note's absence, after a save (VM-8, VM-9 first bullet) | refugium-view | `src/action/`, `src/variants.rs` | 3 |
 | G | the window: notice, button, step 1, step 2 (Slint) | mr-gui | `ui/*.slint`, window glue | 2 |
 | H | regtest row | refugium-view | `tests/regtest_variants.rs`, `scripts/regtest.sh` | 1 |
 
@@ -62,10 +62,10 @@ assert the button).
 | step | crate(s) | does | done when |
 |---|---|---|---|
 | S0 | none | worktree, read `CLAUDE.md` and `AGENTS.md`, `cargo --version` equals the pin, `scripts/plan-gate-variants-move-in.sh static` exits 0 | gate prints `PLAN GATE OK` |
-| S1 | refugium-view, mr-gui | RED commit: the 51 spec rows and 10 plan rows as tests (the two legs below included), the three grid rows rewritten to the new words (CHANGE lines); `vm_note_texts` is not written | gate `red0` passes: model and regtest binaries fail to build with E0432 naming `refugium_view::variants`; the 2 window rows fail with "no Move them into this wallet button"; the 2 grid CHANGE tests fail on the words |
+| S1 | refugium-view, mr-gui | RED commit: the 51 spec rows and 10 plan rows as tests (the four legs below included), the three grid rows rewritten to the new words (CHANGE lines); `crates/refugium-view/Cargo.toml` gains `[[test]]` / `name = "regtest_variants"` / `required-features = ["test-regtest"]` after the `regtest_grid` entry; `vm_note_texts` is not written | gate `red0` passes: model and regtest binaries fail to build with E0432 naming `refugium_view::variants`; the 2 window rows fail with "no Move them into this wallet button"; the 2 grid CHANGE tests fail on the words |
 | S2 | refugium-view (mr-gui only if an exhaustive `match` on `ActionKind` needs an arm) | skeleton commit: module `variants`, `VariantNotice`, `ActionKind::MoveIn { slot }`, every T-VM text constant of VM-11, every function body `todo!()`; no behaviour | gate `build` lists the 61 rows by name in their binaries (59 model and regtest rows plus 2 window rows) and every row of A to F and H fails by panic |
-| S3 | refugium-view | E-VM-5 in code and doc: `src/dashboard/grid/texts.rs` L125, L129, L133; `design/SPEC_grid.md` L322-324 | gate `green-grid` passes (the 2 CHANGE tests pass) and `docs` shows the T-GR rows new |
-| S4-S11 | per group A to H | one RED proof then one GREEN per group, in group order | gate `red <G>` all fail, then `green-group <G>` passes (the group's rows, every earlier group's rows, the CHANGE tests) |
+| S3 | refugium-view | E-VM-5 in code and doc: `src/dashboard/grid/texts.rs` L125, L129, L133; `design/SPEC_grid.md` L322-324 | gate `green-grid` passes (the 2 CHANGE tests pass) and `docs` prints no `T-GR row` FAIL line |
+| S4-S11 | per group A to H | one RED proof then one GREEN per group, in group order | gate `red <G>` all fail, then `green-group <G>` passes; group H has no RED proof of its own (its RED is the `red H` run inside S2's `build`, which needs `RW_BITCOIN_BIN`, see the Gate section): S11 runs `green-group H` only (the group's rows, every earlier group's rows, the CHANGE tests) |
 | S12 | none (docs) | E-VM-1 to E-VM-3 in `design/SPEC_screens_plan.md`; the PROPOSED-text list for WORDING_REVIEW and the FOLLOWUPS lines go into the build report (no FOLLOWUPS append in the PR) | gate `docs` passes |
 | S13 | all | `scripts/regtest.sh` filter (see Decisions), `todo!()` removal check, full CI of every job (below), mutation gate, PR | gate `green` passes; CI green on the head |
 | Z | all | mutation gate on the final head: `C/scripts/mutation-gate.sh <worktree> <base>` (C = the coordinator checkout), survivors fixed or reported | its output pasted |
@@ -92,102 +92,6 @@ the head. The unit-level commands each step prints are the gate's.
   proof; a mutant survives that no row can kill; an expected cell of the spec cannot be met.
 - Any `mr` or `md-cli` flag or printed text would change; `refugium-node` needs a new item; a change in another repo.
 - A holder-visible text, refusal or edge case the spec does not decide (a PROPOSED text is decided: its words are in VM-11).
-
-# Plan: the wallet screen's variant notice and "Move them into this wallet" (canvas S-8; funds path)
-
-Status: SLIM plan for `design/SPEC_variants_move_in.md` (branch `spec/variants-move-in`, head 28ac8d06, GREEN after r3).
-Author: Claude Sonnet 5.5 (claude-sonnet-5-5), 2026-11-22. Gate: `scripts/plan-gate-variants-move-in.sh` (patterns
-`scripts/plan-saveload-gate.sh` + `scripts/spec-gate-create-6-9.sh`). No code blocks: every command is printed inline and run
-by the gate or the step that names it. One repo (refugium-wallet), one implementer, one PR. The spec's own words bind
-(Rule cell of each TRACE row, texts of VM-11); this plan holds order, RED proofs and coverage only.
-
-Build rules (from `C/briefs/xr-fix-rw-common.md` L20-40, binding): work in a git worktree made with
-`git worktree add --no-track -b <branch> <path> origin/main` and push only `HEAD:refs/heads/<branch>`; cargo runs inside
-`nix develop 'git+file://<your-worktree>' -c ...` (never `.#`; do not put `~/.cargo/bin` first inside nix); `--locked`;
-nextest `-j 8`; never `--release`; the worktree's own `target/`; each suite captured once to a file under your own log
-folder and grepped; regtest rows only through `scripts/regtest.sh` (its own bitcoind; never `bitcoin.service` or
-`~/.bitcoin`); test seeds signet or regtest; mr-gui tests with `env -u DISPLAY -u WAYLAND_DISPLAY` and
-`/scratch/cache/fakebin` first in PATH; no `.github/` edit (none is needed); model name and id in every commit trailer and
-report; no email, nothing secret in a repo file; never `git commit -a`; do not merge, tag or take a PR out of draft.
-
-## Base and sources
-
-- Build branch from `origin/main` (at plan time `df590a4a`, the spec's base; the gate prints the sha it ran at). If
-  `origin/main` moved and a cite of the spec no longer holds, STOP (the cites are `@df590a4a`).
-- Crates touched: **refugium-view** (new module `variants`, `ActionKind::MoveIn { slot }`, texts, picture, Build job,
-  grid banner texts; tests `variants_move_in.rs`, `regtest_variants.rs`, `grid.rs`); **mr-gui** (Slint wallet-screen
-  notice, button, step 1 and step 2 screens, window test `variants_move_in_behaviour.rs`); **refugium-node: none**
-  (STOP if a new item is needed there); mr-codec and mnemonic-refugium: none (no `mr`/`md-cli` flag or printed text
-  changes, so no toolkit manual edit).
-- Spec status: no STOP remains (VM-0). Owed to this build by the spec: the PROPOSED texts to
-  `mnemonic-refugium/design/WORDING_REVIEW.md` (listed in the report, direct-pushed by the coordinator; the file is not in
-  this repository); the r3 I-1 After caption T-VM-56 (RED row `vm_cannot_tell_block` cases (1) to (4)).
-
-## Test-first protocol
-
-Every group runs: RED commit (rows added or rewritten, the group's rows seen to fail with the printed gate command), then
-GREEN commit (the same command passes). The RED commit message pastes the gate's failure summary. A row that passes at
-its RED proof stops the step (STOP). The skeleton of S2 gives every new function the body `todo!()`, so every row of a
-group fails by panic before its group and nothing passes vacuously (the absence rows `vm_no_notice_without_coins`,
-`vm_later_no_block`, `vm_deposits_no_block` included). A row of group X that reaches a `todo!()` of a later group is a
-phase-placement defect: STOP. The last group removes every `todo!()` (gate `green` greps for it). Each row's "catches"
-cell names the wrong implementation; step Z runs the mutation gate, whose survivors are fixed or reported.
-
-## Groups
-
-GROUPS A B C D E F G H
-
-| grp | content (spec) | crate | files the group changes | RED rows |
-|---|---|---|---|---|
-| A | notice model and header line (VM-2 terms, VM-3, VM-4 body cases) | refugium-view | `src/variants.rs`, `src/wallet/` (screen model), texts | 10 |
-| B | the button and its off reasons (VM-5) | refugium-view | `src/variants.rs`, wallet screen model | 7 |
-| C | step 1 model: lead, picture, details, box, fold, fee (VM-6 items 1-7, Continue) | refugium-view | `src/action/` (`ActionKind::MoveIn`, `picture.rs`, texts), `src/variants.rs` | 11 |
-| D | Build job (VM-7) incl. the acknowledgement kind used for `accept_deadline` (kind only, no block text) | refugium-view | `src/action/job.rs`, `src/variants.rs` | 7 |
-| E | acknowledgement blocks and Continue's reasons (VM-6 item 8) | refugium-view | `src/action/`, texts | 18 |
-| F | step 2, saved-PSBT note's absence, after (VM-8, VM-9) | refugium-view | `src/action/`, `src/variants.rs` | 5 |
-| G | the window: notice, button, step 1, step 2 (Slint) | mr-gui | `ui/*.slint`, window glue | 2 |
-| H | regtest row | refugium-view | `tests/regtest_variants.rs`, `scripts/regtest.sh` | 1 |
-
-Group order is dependency order: E needs D's kind code; D needs C's step 1; C needs A and B; G needs A to F; H needs D to F.
-`vm_build_kind_changed` sits in E (it asserts the block's text); `vm_notice_unconfirmed_only` and `_line` sit in B (they
-assert the button).
-
-## Steps
-
-| step | crate(s) | does | done when |
-|---|---|---|---|
-| S0 | none | worktree, read `CLAUDE.md` and `AGENTS.md`, `cargo --version` equals the pin, `scripts/plan-gate-variants-move-in.sh static` exits 0 | gate prints `PLAN GATE OK` |
-| S1 | refugium-view, mr-gui | RED commit: the 51 spec rows and 10 plan rows as tests (the two legs below included), the three grid rows rewritten to the new words (CHANGE lines); `vm_note_texts` is not written | gate `red0` passes: model and regtest binaries fail to build with E0432 naming `refugium_view::variants`; the 2 window rows fail with "no Move them into this wallet button"; the 2 grid CHANGE tests fail on the words |
-| S2 | refugium-view (mr-gui only if an exhaustive `match` on `ActionKind` needs an arm) | skeleton commit: module `variants`, `VariantNotice`, `ActionKind::MoveIn { slot }`, every T-VM text constant of VM-11, every function body `todo!()`; no behaviour | gate `build` lists the 61 rows by name in their binaries (59 model and regtest rows plus 2 window rows) and every row of A to F and H fails by panic |
-| S3 | refugium-view | E-VM-5 in code and doc: `src/dashboard/grid/texts.rs` L125, L129, L133; `design/SPEC_grid.md` L322-324 | gate `green-grid` passes (the 2 CHANGE tests pass) and `docs` shows the T-GR rows new |
-| S4-S11 | per group A to H | one RED proof then one GREEN per group, in group order | gate `red <G>` all fail, then `green-group <G>` passes (the group's rows, every earlier group's rows, the CHANGE tests) |
-| S12 | none (docs) | E-VM-1 to E-VM-3 in `design/SPEC_screens_plan.md`; the PROPOSED-text list for WORDING_REVIEW and the FOLLOWUPS lines go into the build report (no FOLLOWUPS append in the PR) | gate `docs` passes |
-| S13 | all | `scripts/regtest.sh` filter (see Decisions), `todo!()` removal check, full CI of every job (below), mutation gate, PR | gate `green` passes; CI green on the head |
-| Z | all | mutation gate on the final head: `C/scripts/mutation-gate.sh <worktree> <base>` (C = the coordinator checkout), survivors fixed or reported | its output pasted |
-
-Each group's RED commit also carries the group's plan legs. The full CI of S13 is every job of `.github/workflows/ci.yml`
-that applies (linux: nextest, clippy, clippy windows-gnu, fmt; windows: nextest; policy: deny, codec check, unwrap deny;
-xvfb; regtest on Core 31.1 and 26.0) plus `scripts/spec-gates.sh` and `ci/` checks it names; run locally or green CI on
-the head. The unit-level commands each step prints are the gate's.
-
-## Decisions made by the plan (not spec points; STOP if the code disagrees)
-
-1. **Regtest lane.** `scripts/regtest.sh` runs only names matching `^regtest_`, `^scpp_regtest_` or `^grp_regtest_`; the row
-   `vm_regtest_move_in` (name fixed by the spec) matches none. Step S13 adds `test(/^vm_regtest_/)` to the Core 31.1
-   FILTER and raises `EXPECT_310100` by 1 (24 to 25). The gate `green` mode checks both.
-2. **Window row RED message.** Both window rows begin by asserting the button inside the notice, so the spec's RED
-   message holds for each.
-3. **No test for `vm_note_texts`** (spec: owed to SP-12). Its FOLLOWUPS line is proposed in the report.
-4. **`vm_no_seed_prompt`'s "epoch calls"** are SP-7's `d(k)` and `o(k)` calls (VM-7 step 2).
-5. If `scripts/spec-gates.sh` fails after S3 or S12 (the edited specs), STOP: the spec does not say how to fix it.
-
-## STOP and report (do not choose) when
-
-- A spec text, cite, count or this plan disagrees with the code (a pub name, a line, a count); a row passes at its RED
-  proof; a mutant survives that no row can kill; an expected cell of the spec cannot be met.
-- Any `mr` or `md-cli` flag or printed text would change; `refugium-node` needs a new item; a change in another repo.
-- A holder-visible text, refusal or edge case the spec does not decide (a PROPOSED text is decided: its words are in VM-11).
-
 
 ## RED rows from the spec (VM-15)
 
@@ -240,11 +144,11 @@ One row per spec TRACE row; the test function carries the row name. The spec row
 | `vm_build_kind_changed` | E | refugium-view / variants_move_in | afde05a8 | skeleton `todo!()` panics | a changed block not detected; acknowledgement kept; T-AC-33 missing |
 | `vm_build_decoded_mismatch_stops` | D | refugium-view / variants_move_in | c83e4432 | skeleton `todo!()` panics | a PSBT with a second output kept |
 | `vm_core_refusal_shown` | D | refugium-view / variants_move_in | 989e0dcf | skeleton `todo!()` panics | Core's message replaced by a generic text; fee rate cleared |
-| `vm_after_partial_move` | F | refugium-view / variants_move_in | 83e53ad0 | skeleton `todo!()` panics | unconfirmed leftovers dropped from the notice |
-| `vm_after_move_read` | F | refugium-view / variants_move_in | a19413f7 | skeleton `todo!()` panics | notice or stack marks kept after the variant is spent |
+| `vm_after_partial_move` | A | refugium-view / variants_move_in | 83e53ad0 | skeleton `todo!()` panics | unconfirmed leftovers dropped from the notice |
+| `vm_after_move_read` | A | refugium-view / variants_move_in | a19413f7 | skeleton `todo!()` panics | notice or stack marks kept after the variant is spent |
 | `vm_no_seed_prompt` | F | refugium-view / variants_move_in | 835cf15e | skeleton `todo!()` panics | a seed, plate or key field on any step; an api call other than address and the epoch calls |
 | `vm_gui_button_opens_step1` | G | mr-gui / variants_move_in_behaviour | 47e769a4 | assertion "no Move them into this wallet button" | button absent; crumb missing the action's part; Esc/Cancel keeps state |
-| `vm_gui_notice_shown` | G | mr-gui / variants_move_in_behaviour | 14192d0b | assertion "no Move them into this wallet button" | notice drawn below SP-8 item 2's note or not at all |
+| `vm_gui_notice_shown` | G | mr-gui / variants_move_in_behaviour | 14192d0b | assertion "no Move them into this wallet button" | notice absent from the wallet screen |
 | `vm_regtest_move_in` | H | refugium-view / regtest_variants | 407a65cb | skeleton `todo!()` panics (builds from S2) | PSBT spends other inputs; output address not wallet (0, 1)'s receive chain; amount not inputs minus fee |
 
 Owed, not a RED row: `vm_note_texts` (spec: owed to SP-12; no test function is written in this build; FOLLOWUPS line proposed in the report). hash 162b2217.
@@ -256,19 +160,23 @@ These are the plan's own rows (VM-15 leaves the sentence without a row; template
 | row | grp | spec sentence | setup | expected | catches |
 |---|---|---|---|---|---|
 | `vmp_no_read_no_notice` | A | VM-4 When | (1) wallet screen with no read with amounts; (2) the same wallet once a read with amounts holds a variant coin | (1) no notice, no header line, no button, the panel's text stands; (2) one notice | a notice built from an empty read as zero coins, or no notice with a read |
-| `vmp_button_off_d_refused_no_target` | B | VM-5 orders 2 and 7 | (1) d(k) refused; (2) wallet (k, e)'s receive descriptor absent from the kept export; (3) both | (1) off with T-WS-19 and mr's panel; (2) off with T-RH-06; (3) the order-2 reason | order 2 or 7 missing; reasons in the wrong order |
+| `vmp_button_off_d_refused_no_target` | B | VM-5 orders 2 and 7 | (1) d(k) refused; (2) wallet (k, e)'s receive descriptor absent from the kept export (driven on the button model's input, not through `BalanceModel::wallet_screen`, which has no screen without that descriptor); (3) both | (1) off with T-WS-19 and mr's panel; (2) off with T-RH-06; (3) the order-2 reason | order 2 or 7 missing; reasons in the wrong order |
 | `vmp_button_main_conditions_ignored` | B | VM-5, the paragraph under its table | wallet (k, e) with no coins and no any-time part; the variant otherwise on | button on | Main wallet's coins or any-time part gating the button |
 | `vmp_step1_unconfirmed_line` | C | VM-6 item 2 | (1) variant with confirmed and unconfirmed outputs; (2) confirmed only | (1) T-VM-15 on step 1; (2) none | T-VM-15 missing or always shown |
 | `vmp_step1_picture_cases` | C | VM-6 item 3 | (1) no-wait variant; (2) variant with date locks only and no wait; (3) date wallet (k, e) | (1) Before tile is the amber calendar page of e with 'Open to your heirs now'; (2) the built Move's date Before on V's reading; (3) After is the built Move's date After; no time line in any | Before taken from the block-wait form for every variant; a time line shown |
 | `vmp_step1_details_conditions` | C | VM-6 item 5 | (1) date wallet with an epoch date; (2) the variant has an unconfirmed output; (3) f at or below the tip; (4) wallet (k, e) with a calendar date (K2); (5) fee not yet estimated | (1) row 'Opens to your heirs' in the built Move form and no T-VM-29; (2), (3), (4) no T-VM-30 row; (5) the fee row reads 'Shown at the next step' | T-VM-30 row shown outside its four conditions; fee row blank |
 | `vmp_build_not_synced` | D | VM-7 step 1 | getblockchaininfo reports a node that is not synced | Build stops with the built R14 text; no listunspent and no api::address call | later calls made on an unsynced node |
 | `vmp_continue_off_reasons` | E | VM-6, the Continue paragraph | (1) a job runs and a block is unsatisfied; (2) open block with the sentence unmatched, then inside-lead block with the box unticked; (3) block satisfied, fee estimate at or above the amount; (4) no block, a refused fee rate | (1) the running job's line; (2) T-AC-25, then T-AC-29; (3) T-VM-33; (4) the Fee rate refusal text; only the first applicable reason | reasons out of order or several at once |
-| `vmp_step2_lines` | F | VM-8 first paragraph | step 2 of a move-in, before and after a save | Review lines (outputs, fee, inputs, 'Not signed' with V's any-time paths); the one output marked T-AC-30 with <W> the name of wallet (k, e); mr's panel with every hand-out line; 'Save unsigned PSBT…'; after a save 'Saved to <path>.', no T-PN-07, button T-AC-31 'Back to <E>'; before a save T-AC-32 and Esc return to step 1 with the fee rate kept and the PSBT dropped; after a save T-AC-31 and Esc open wallet (k, e) | a Move-forward step 2 reused with its own texts; PSBT kept after Back |
+| `vmp_step2_lines` | F | VM-8 first paragraph | step 2 of a move-in, before and after a save; (b) e open; (c) e inside the lead | Review lines (outputs, fee, inputs, 'Not signed' with V's any-time paths); the one output marked T-AC-30 with <W> the name of wallet (k, e); mr's panel with every hand-out line; 'Save unsigned PSBT…'; after a save 'Saved to <path>.', no T-PN-07, button T-AC-31 'Back to <E>'; before a save T-AC-32 and Esc return to step 1 with the fee rate kept and the PSBT dropped; after a save T-AC-31 and Esc open wallet (k, e); (b) mr's panel holds M-03 and M-04; (c) M-06 | a Move-forward step 2 reused with its own texts; PSBT kept after Back |
 | `vmp_after_save_keeps_notice` | F | VM-9 first bullet | a save done, the move not sent | the notice, the header line and the button stay; no saved-PSBT note | notice cleared or button turned off by the save |
 
 Plan leg of `vm_gui_button_opens_step1` (spec VM-6 item 9, "Cancel and Esc return to wallet (k, e) and keep nothing"; the row's Rule cell is "VM-6 crumb, Cancel, Esc"): after the button opens step 1, typing a rate and pressing Cancel returns to wallet (k, e); opening step 1 again shows the fee rate empty. State at the RED: the same assertion as the row. Catches: Cancel that keeps the fee rate. TRACE rows: the Rule cell and its plan legs are binding; the RED commit that writes the row appends this leg to its Rule cell in the test file's doc comment.
 
 Leg of `vm_core_refusal_shown` (spec VM-7 closing paragraph, "Any other call's error is row R10's text. A refusal or error leaves step 1 with its fee rate kept"): a scripted transport error on `decodepsbt` shows the built R10 text under the buttons and step 1 keeps the fee rate typed. At the RED: skeleton panic. Catches: Core's refusal text used for every error; fee rate cleared.
+
+Leg of `vm_build_call_exact` (spec VM-7 steps 3 to 5, group D): a confirmed variant change-chain output D is in `inputs`; `api::address` got `min_lead` 180; `fee_rate` equals the typed rate.
+
+Leg of `vm_build_kind_changed` (spec VM-7 step 2, "Only the block is compared, not the height", group E): a block mined between step 1 and Continue with the same block kind does not stop Build.
 
 ## Tests that change (VM-14)
 
@@ -279,7 +187,7 @@ CHANGE refugium-view grid grp_banner_texts_and_set
 
 `grid.rs` L2198 is T-GR-119, L2577 T-GR-117 and L2585 T-GR-118 (all three print "a future version of Refugium Wallet can
 move ..."; the gate checks that `git grep` prints exactly those three lines in tests and three in `texts.rs`). Rule: no
-other test changes (VM-14). The build runs the full suite; a test that breaks is listed in the build report with its new
+other test changes (VM-14). A new field of a built struct goes into its existing literal constructions with the value that keeps their behaviour (`&[]`, `None`), listed in the build report; that is not a test change. The build runs the full suite; a test that breaks is listed in the build report with its new
 expected value. Goldens: none re-blessed.
 
 GONE quote (at the base, in `design/SPEC_grid.md` table rows T-GR-117 to T-GR-119 and in `texts.rs`, absent after S3):
@@ -304,7 +212,7 @@ COV VM-4/item2b :: vm_notice_unconfirmed_only
 COV VM-4/item2c :: vm_notice_board_text, vm_notice_main_opens_first, vm_notice_main_empty
 COV VM-4/item2d :: vm_notice_other_variant, vm_variant_calendar_hv_none
 COV VM-4/item3 :: vm_notice_unconfirmed_line
-COV VM-4/item4 :: vm_notice_unconfirmed_only, vm_button_order, vm_gui_button_opens_step1
+COV VM-4/item4 :: vm_notice_unconfirmed_only, vm_button_order, vm_gui_button_opens_step1 ; NOT 0.5 opacity (layout: the wallet-visual review)
 COV VM-5/order1 :: vm_button_order
 COV VM-5/order2 :: vmp_button_off_d_refused_no_target, vm_build_d_refused
 COV VM-5/order3 :: vm_button_off_o_refused, vm_build_d_refused
@@ -424,7 +332,7 @@ COV F13 :: vm_step1_picture, vm_notice_board_text, vm_notice_main_opens_first
 
 `scripts/plan-gate-variants-move-in.sh` modes: `static` (default; no build), `self-test` (plants one fault per static check,
 each must fail), `red0` (S1), `build` (S2), `green-grid` (S3), `red <G>` and `green-group <G>` (S4-S11), `docs` (S12),
-`green` (S13). Env: `PLAN`, `SPEC` (defaults: the files of this repository), `OUT` (log directory). Static checks:
+`green` (S13). Env: `PLAN`, `SPEC` (defaults: the files of this repository), `OUT` (log directory). `build`, `red H`, `green-group H` and `green` need `RW_BITCOIN_BIN=<dir>/bitcoin-31.1/bin`, where `<dir>` is a folder of your own into which you extracted `/scratch/cache/bitcoin-core-cache/bitcoin-31.1-x86_64-linux-gnu.tar.gz`; the gate sets `RW_REQUIRE_BITCOIND=1`, so a missing Core fails the row. Static checks:
 1. the plan's RED rows equal the spec's TRACE rows (51) with `vm_note_texts` the one owed row; each hash equals the
    spec cell's; crate and binary match VM-15's file statement; no row twice; every group is in GROUPS and in the Groups table
    with the row count it has;
