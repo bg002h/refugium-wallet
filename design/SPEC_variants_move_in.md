@@ -4,10 +4,9 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
 
 ## VM-0 Status, base, scope and sources
 
-- Status: DRAFT r1b (folds review r1, `C:agent-reports/review-spec-variants-move-in-r1.md`, and Brian's rulings of
-  2026-11-22). STOP-VM-1 is RULED (b) and STOP-VM-2 is RULED (a) (VM-1, VM-17). One STOP remains (VM-17, STOP-VM-3:
-  an unknown-opening block needs epoch e's date and the epoch has none); the one row it governs is not built until
-  Brian answers. Every other point is decided here; texts the boards do not give are marked PROPOSED in VM-11 and go
+- Status: DRAFT r1c (folds review r1, `C:agent-reports/review-spec-variants-move-in-r1.md`, and Brian's rulings of
+  2026-11-22). STOP-VM-1 is RULED (b), STOP-VM-2 is RULED (a) and STOP-VM-3 is RULED (a) (VM-1, VM-17). No STOP
+  remains. Every other point is decided here; texts the boards do not give are marked PROPOSED in VM-11 and go
   to `design/WORDING_REVIEW.md` with the build.
 - Base: refugium-wallet `df590a4a` (origin/main). Every rw cite is `path@df590a4a:Lnnn[-mmm]`. mr cites are
   `mr:path@<sha>:Lnnn`: the design spec at mnemonic-refugium `6e2072e72` (origin/master), the codec at the pinned
@@ -45,6 +44,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
 | STOP-VM-1 RULED (b), Brian 2026-11-22 (changed from (a)): the button stays on when epoch e is open, inside the lead, or d(k) is none; the holder confirms with Refresh's typed sentence (open) or one tick box (inside the lead), accepting the earlier opening; no redirect to the depositing epoch (`C:memory/variant-move-in-open-epoch-off-2026-11-22.md`) | VM-5, VM-6, VM-7 | VM-6 item 8 |
 | Brian 2026-11-22 follow-up (2), read as the option text "the same typed sentence + tick box" (coordinator 2026-11-22): ANY move that makes ANY coin open to the heirs sooner, also in an epoch that takes deposits, needs BOTH Refresh's typed sentence and a tick box, naming the new opening (same memory file) | VM-6 items 1 and 8, VM-7 step 2 | VM-6 item 8, F5 |
 | STOP-VM-2 RULED (a), Brian 2026-11-22: when `hv`, `hy` or `h` is unknown in an epoch that takes deposits or later, the button stays on and the move-in shows the confirm block (typed sentence and tick box) naming epoch e's date as the opening (same memory file) | VM-6 items 1 and 8, VM-7 step 2, VM-17 | T-VM-48, T-VM-49a, T-VM-49b, T-VM-50, vm_unknown_label_confirm, vm_unknown_date_confirm |
+| STOP-VM-3 RULED (a), Brian 2026-11-22: a wait wallet (k, e) with no epoch date and an unreadable variant label keeps the button on; the typed sentence and tick box name `h` (the end of the new wait) as the opening, in T-VM-43's form | VM-6 items 1 and 8, VM-17 | VM-6 |
 | Brian 2026-11-22 follow-up (3): the variant's policy for T-VM-21 comes from a "Show details" fold on step 1 holding V's receive descriptor (with checksum) and label from the kept export, and a row asserts it equals the export's for (k, e, s) (same memory file) | VM-6 item 7 | T-VM-46, T-VM-47, vm_policy_fold_equals_export |
 | Brian 2026-11-22 follow-up (1): the grid banners T-GR-117/118/119 take the reviewer's proposed words (same memory file) | VM-13 | E-VM-5 |
 | Lesson (11-19): say "this version does not show variants", never "hidden" | every T-VM text | VM-11 |
@@ -156,7 +156,7 @@ The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T
    wallet): T-VM-19c. (i) Epoch e inside the lead: that sentence, then T-VM-19g, no other ending. Epoch e takes deposits
    or later: that sentence, then the first ending that applies: V is a no-wait variant, or `h` is at or above `hy`:
    T-VM-19d; `hv`, `hy` or `h` unknown (STOP-VM-2 RULED (a)): the sentence ends after its date clause with a full stop
-   and the unknown-opening block of item 8 applies; `h` is at or below `hv`: T-VM-19e; `h` is above `hv` and below `hy`: T-VM-19h. (`hy` is at or above `hv`: the
+   and the unknown-opening block of item 8 applies (T-VM-19b, which has no date clause, ends after `<MWAIT>` with a full stop); `h` is at or below `hv`: T-VM-19e; `h` is above `hv` and below `hy`: T-VM-19h. (`hy` is at or above `hv`: the
    youngest coin opens last, so T-VM-19e and T-VM-19h are exactly the moves that open a coin sooner than it opens now.)
 2. **T-VM-15** when the variant has unconfirmed counted outputs.
 3. **The picture** (the built confirm picture, `crates/refugium-view/src/action/picture.rs@df590a4a:L261-338`), drawn
@@ -215,11 +215,14 @@ The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T
      field label T-VM-40, the sentence T-AC-22, a text field and T-AC-23/T-AC-24 as in the sooner block, and one tick
      box T-VM-50, unticked on every open of step 1. BOTH must be satisfied. These blocks name epoch e's date
      (`<EPOCH WHEN>`) as the opening. Epoch e has a date in every case but one: a wait wallet with no epoch date and
-     an unknown `hv` or `hy` is STOP-VM-3 (VM-17), and nothing is built for it until Brian answers.
+     an unknown `hv` or `hy` (STOP-VM-3 RULED (a), Brian 2026-11-22; `h` is known there, a wait wallet's end of the new
+     wait): the same block with heading T-VM-51, body T-VM-52, the field label T-VM-40, the sentence T-AC-22, a text
+     field and T-AC-23/T-AC-24 as in the sooner block, and one tick box T-VM-43 (the After height `h`), unticked on
+     every open of step 1. BOTH must be satisfied. The button stays on.
    - Otherwise (takes deposits or later, and T-VM-19d): no block.
    The tick box in the inside-lead and sooner blocks names the After height `h`, the moved coins' real new opening,
    never epoch e's date alone (T-AC-38 / T-AC-42 forms for a calendar / both-dates label); the tick box in the
-   unknown-opening block names epoch e's date (T-VM-50). No T-AC-19 and no T-AC-20: no redirect to
+   unknown-opening block names epoch e's date (T-VM-50), or `h` when epoch e has no date (T-VM-43, T-VM-51, T-VM-52). No T-AC-19 and no T-AC-20: no redirect to
    another epoch (Brian 2026-11-22). Do not call `action::block::block_text`: build the move-in block with these
    texts, reusing only `Ack`, `SENTENCE` and the built match function.
 9. "Cancel" and "Continue". Cancel and Esc return to wallet (k, e) and keep nothing.
@@ -312,7 +315,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | F2 | coins sent to another refuge's or another epoch's wallet | the target is found by `wallet_descriptor(descs, k, e)` (`label.rs@df590a4a:L138`) for the same k and e as the notice's variant; `api::address` gets that epoch, slot 0, shape k | vm_build_call_exact |
 | F3 | the Main wallet's or another variant's coins swept along | the move set is only the outputs whose `parent_descs` contain the variant's two descriptors; `add_inputs` false; the decoded PSBT's inputs are checked against the move set | vm_build_call_exact, vm_build_decoded_mismatch_stops |
 | F4 | a change output to a wrong or unwatched address | there is no change: one output, `subtractFeeFromOutputs` [0], no `changeAddress`; the decoded PSBT must have one output | vm_build_call_exact, vm_build_decoded_mismatch_stops |
-| F5 | coins moved into a wallet already open to the heirs, opening within the lead, or (takes-deposits epoch) opening a coin sooner than it opens now or at an opening that cannot be told, so heirs can spend them sooner than the holder agreed | the button is on; Continue stays off until the holder types T-AC-22 (open), ticks T-VM-43, which names the After height, the moved coins' real new opening (inside the lead), or does both: types T-AC-22 and ticks T-VM-43 (takes deposits or later with T-VM-19e / T-VM-19h) or T-VM-50, which names epoch e's date (an unknown `hv`, `hy` or `h`); `accept_deadline` true only for open and inside the lead, only then; Build re-reads the block and clears the acknowledgement when it changed | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_unknown_label_confirm, vm_unknown_date_confirm, vm_later_no_block, vm_build_kind_changed |
+| F5 | coins moved into a wallet already open to the heirs, opening within the lead, or (takes-deposits epoch) opening a coin sooner than it opens now or at an opening that cannot be told, so heirs can spend them sooner than the holder agreed | the button is on; Continue stays off until the holder types T-AC-22 (open), ticks T-VM-43, which names the After height, the moved coins' real new opening (inside the lead), or does both: types T-AC-22 and ticks T-VM-43 (takes deposits or later with T-VM-19e / T-VM-19h) or T-VM-50, which names epoch e's date (an unknown `hv`, `hy` or `h`), or T-VM-43 naming `h` when epoch e has no date (an unknown `hv` or `hy`); `accept_deadline` true only for open and inside the lead, only then; Build re-reads the block and clears the acknowledgement when it changed | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_unknown_label_confirm, vm_unknown_label_no_epoch_date_confirm, vm_unknown_date_confirm, vm_later_no_block, vm_build_kind_changed |
 | F6 | the chain moves between step 1 and Continue (an epoch opens, coins confirm or are spent) | Build reads the tip, d(k) and o(k) again and the move set again before any hand-out; a changed set or block stops with T-AC-33 | vm_build_kind_changed, vm_build_d_refused, vm_build_set_changed |
 | F7 | the fee eats the coins, or leaves dust | step 1's estimate turns Continue off with T-VM-32 when it is at or above the amount; Core refuses an output too small after the fee (R9, shown verbatim) | vm_fee_estimate_blocks_continue, vm_core_refusal_shown |
 | F8 | unconfirmed variant coins left behind unnoticed | T-VM-15 on the notice and on step 1; they stay counted in the variant and the notice stays | vm_notice_unconfirmed_line, vm_after_partial_move |
@@ -374,7 +377,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | T-VM-37 | saved-PSBT note body (built with SP-12) | Until it is signed and sent, and its transaction confirms, these coins stay in <VSHORT>. Once it confirms, they show in this wallet. A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | PROPOSED, from T-PN-05 |
 | T-VM-38 | open block heading | <E> has opened to your heirs: they can spend these coins as soon as this move confirms | PROPOSED (review r1 I-1 item 9) |
 | T-VM-39 | open block body | <E> opened to your heirs at <EPOCH WHEN>. Moved into this wallet, these coins are under that date: your heirs can spend them as soon as the move confirms<, while in <VSHORT> they open at <WHEN hv>>. | PROPOSED; the bracketed clause only when `hv` is a number above `blocks`; calendar and both-dates forms as T-AC-35/T-AC-39's first sentence; not T-AC-18's "before and after the refresh confirms" (before the move confirms the coins are still in the variant) |
-| T-VM-40 | field label, open, sooner and unknown-opening blocks | To move them anyway, type this sentence: | PROPOSED |
+| T-VM-40 | field label, open, sooner and unknown-opening blocks (T-VM-48 and T-VM-51) | To move them anyway, type this sentence: | PROPOSED |
 | T-VM-41 | inside-lead block heading | These coins open to your heirs at <H>, <DAYS> from now, once moved into <E> | PROPOSED |
 | T-VM-42 | inside-lead block body | <E> opens to your heirs at <EPOCH WHEN>, whatever the wait. Moved into this wallet, these coins open to your heirs from <H><, sooner than in <VSHORT>, at <WHEN hv>>. | PROPOSED; the bracketed clause only when `hv` is a number above `h` |
 | T-VM-43 | tick box, inside-lead and sooner blocks | I know my heir can spend this from <H>, <DAYS> from now. | the built T-AC-28 form with `<H>` the After height, not epoch e's date (T-AC-38 / T-AC-42 forms for a calendar / both-dates label) |
@@ -384,6 +387,8 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | T-VM-49a | unknown-opening block body, `hv` or `hy` unknown | Refugium cannot tell when the coins in <VSHORT> open to your heirs, so it cannot tell whether this move opens them sooner. <E> opens to your heirs at <EPOCH WHEN>. Moved into this wallet, your heirs can spend these coins from that date. | PROPOSED; "on" for a calendar date as T-AC-35 |
 | T-VM-49b | unknown-opening block body, only `h` unknown | Refugium cannot turn <E>'s date into a block height, so it cannot tell whether this move opens these coins sooner. In <VSHORT> <OPENS>. Moved into this wallet, your heirs can spend these coins from <EPOCH WHEN>. | PROPOSED; `<OPENS>` as T-VM-45; "<EPOCH WHEN>" in the calendar form |
 | T-VM-50 | tick box, unknown-opening block | I know my heir can spend this from <EPOCH WHEN>. | the built tick forms with epoch e's date: T-AC-28 "I know my heir can spend this from block N, D from now." for a height date, T-AC-38 "I know my heir can spend this from <date>." for a calendar date, T-AC-42 "I know my heir can spend this from block N or <date>, whichever comes first." for both |
+| T-VM-51 | unknown-opening block heading, epoch e has no date | Moved into <E>, these coins open to your heirs from <H>, <DAYS> from now, which may be sooner than they do now | PROPOSED (STOP-VM-3 RULED (a), Brian 2026-11-22); `<H>` and `<DAYS>` as T-VM-43 |
+| T-VM-52 | unknown-opening block body, epoch e has no date | Refugium cannot tell when the coins in <VSHORT> open to your heirs, so it cannot tell whether this move opens them sooner. <E> has no opening date. Moved into this wallet, your heirs can spend these coins from <H>, <DAYS> from now. | PROPOSED; `<H>` and `<DAYS>` as T-VM-43 |
 | T-VM-46 | Show details row 1 label | Receive descriptor of <VSHORT> | PROPOSED (Brian 2026-11-22 follow-up (3)) |
 | T-VM-47 | Show details row 2 label | Label of <VSHORT> | PROPOSED (Brian 2026-11-22 follow-up (3)) |
 
@@ -471,6 +476,7 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | vm_sooner_all_tick_names_after_height | VM-6 items 1 and 8, T-VM-19e, T-VM-44, T-VM-45, F5 | e = d(k), variant (0, 1, 1) wait 105,120 with a coin of 1 confirmation (`hv` = `hy` = tip+105,119), Main wait 52,560, E's date far ahead | lead ends T-VM-19e; block T-VM-44, T-VM-45 (the "these coins open ... at" form), tick "I know my heir can spend this from block <tip+1+52,560>, <DAYS> from now."; the block also shows T-VM-40 and T-AC-22 with an empty field; Continue off with T-AC-25; typing the sentence turns T-AC-25 into T-AC-24 and Continue stays off with T-AC-29; ticking with the field empty again leaves Continue off with T-AC-25; field matched and box ticked turns Continue on; `accept_deadline` false |
 | vm_sooner_some_tick_names_after_height | VM-6 items 1 and 8, T-VM-19h, T-VM-45, F5 | variant (0, 1, 1) wait 26,280, coin A with 20,000 confirmations (`hv` = tip+6,281) and coin B with 1 (`hy` = tip+26,279), wallet (0, 1) takes deposits, wait 52,560, epoch date at tip+26,000 (so `h` = tip+26,000, above `hv`, below `hy`) | lead ends T-VM-19h "at <WHEN h>"; block T-VM-44, T-VM-45 (the "oldest ... newest" form); the block shows T-VM-40, T-AC-22 and the field; the tick names block tip+26,000; Continue off until BOTH the field matches (T-AC-25 first) and the box is ticked (T-AC-29); on when both hold |
 | vm_unknown_label_confirm | VM-6 items 1 and 8 (unknown source: variant label not readable), T-VM-48, T-VM-49a, T-VM-50, F5 | e = d(k), wallet (0, 1) a wait wallet, wait 52,560, epoch date at tip+30,000; variant (0, 1, 1) whose label has a heir path with a seconds wait and a path ending ` any time`, one coin of 2 confirmations (`hv` and `hy` none) | button on (no VM-5 reason); lead T-VM-19a ending in a full stop (no T-VM-19d, e, g or h); block T-VM-48 naming epoch e's date (block tip+30,000), body T-VM-49a, T-VM-40, T-AC-22, the field, and the tick T-VM-50 "I know my heir can spend this from block <tip+30,000>, <DAYS> from now."; Continue off with T-AC-25; field matched and box unticked: off with T-AC-29; box ticked and field empty: off with T-AC-25; both: on; Build passes `accept_deadline` false |
+| vm_unknown_label_no_epoch_date_confirm | VM-6 items 1 and 8 (unknown source: variant label not readable, epoch e has no date), T-VM-19b, T-VM-51, T-VM-52, T-VM-43, F5 | e = d(k), wallet (0, 1) a wait wallet, wait 52,560, no epoch date and no calendar date; variant (0, 1, 1) whose label has a heir path with a seconds wait and a path ending ` any time`, one coin of 2 confirmations (`hv` and `hy` none, `h` = tip+52,560) | button on (no VM-5 reason); lead T-VM-19b ending in a full stop after the wait (no T-VM-19d, e, g or h); block T-VM-51, body T-VM-52, T-VM-40, T-AC-22, the field, and the tick T-VM-43 "I know my heir can spend this from block <tip+52,560>, <DAYS> from now."; Continue off with T-AC-25; field matched and box unticked: off with T-AC-29; box ticked and field empty: off with T-AC-25; both: on; Build passes `accept_deadline` false |
 | vm_unknown_date_confirm | VM-6 items 1 and 8 (unknown source: date wallet whose date is not a height), T-VM-48, T-VM-49b, T-VM-50, F5 | e = d(k), wallet (0, 1) a date wallet with a calendar date 2040-01-01 and no height; variant (0, 1, 1) wait 26,280, coin of 2 confirmations (`hv` = `hy` = tip+26,278, `h` none) | button on; lead T-VM-19c ending in a full stop; block T-VM-48 naming "2040-01-01", body T-VM-49b with `<OPENS>` "these coins open to your heirs at <WHEN hv>", T-VM-40, T-AC-22, the field, and the tick T-VM-50 "I know my heir can spend this from 2040-01-01."; Continue off with T-AC-25 until the field matches, then T-AC-29 until the box is ticked; both: on; `accept_deadline` false |
 | vm_later_no_block | VM-6 items 1 and 8, T-VM-19d | the same fixture as the row above with the epoch date at tip+40,000 (`h` = tip+40,000, at or above `hy`) | lead ends T-VM-19d; no block |
 | vm_build_d_refused | VM-7 step 2, VM-5 orders 2, 3 | at Continue d(k) is refused; then o(k) refused with e < d(k) | no `api::address` call; wallet (k, e) shows with the button off and T-WS-19 (then mr's panel) |
@@ -509,7 +515,7 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | VM-4 body cases (a) to (d) | vm_notice_no_wait, vm_notice_wait_ended, vm_notice_unconfirmed_only, vm_notice_board_text, vm_notice_main_empty, vm_notice_main_opens_first, vm_notice_other_variant |
 | VM-4 item 3 (T-VM-15) | vm_notice_unconfirmed_line |
 | VM-5 orders 1 to 7 | vm_button_order, vm_build_d_refused, vm_button_off_o_refused, vm_notice_unconfirmed_only, vm_button_off_taproot; orders 1, 2 and 7 also by the built rows of SP-8 (the same predicates) |
-| VM-6 item 8, the acknowledgement blocks | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_dk_none_kinds, vm_deposits_no_block, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_unknown_label_confirm, vm_unknown_date_confirm, vm_later_no_block |
+| VM-6 item 8, the acknowledgement blocks | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_dk_none_kinds, vm_deposits_no_block, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_unknown_label_confirm, vm_unknown_label_no_epoch_date_confirm, vm_unknown_date_confirm, vm_later_no_block |
 | VM-6 item 7, the policy fold | vm_policy_fold_shown, vm_policy_fold_equals_export |
 | VM-13 E-VM-5, VM-14 | the changed grid rows listed in VM-14 |
 | VM-6 lead | vm_step1_lead_cases |
@@ -542,14 +548,14 @@ confirm block naming epoch e's date as the opening: VM-6 item 1 (the lead's full
 unknown-opening block: T-VM-48, T-VM-49a or T-VM-49b, T-VM-40, T-AC-22 and the field, the tick T-VM-50), VM-7 step 2,
 rows `vm_unknown_label_confirm` and `vm_unknown_date_confirm`. Options (b) button off and (c) no block are superseded.
 
-### STOP-VM-3 (funds) The unknown-opening block when epoch e has no date
+### STOP-VM-3 (funds) RULED (a), Brian 2026-11-22: the unknown-opening block when epoch e has no date
 
 STOP-VM-2's block names epoch e's date. A wait wallet (k, e) with no epoch date and an unknown `hv` or `hy` (a variant
-label that cannot be read) has no date to name, and Brian's ruling does not say what to name. (A date wallet always has
-a date: a height or a calendar date.) Options: (a) the block names `h`, the end of the new wait, with the tick in
-T-VM-43's form (the moved coins' real new opening, as the sooner block does); (b) button off with a new reason text;
-(c) no block. Until answered the build shows no block for this case and builds no row for it; the coordinator routes the
-question to Brian.
+label that cannot be read) has no date to name. RULED (a): the button stays on and the block names `h`, the end of the
+new wait (the moved coins' real new opening), with the tick in T-VM-43's form: VM-6 item 1 (the lead's full stop after
+`<MWAIT>`), VM-6 item 8 (T-VM-51, T-VM-52, T-VM-40, T-AC-22 and the field, the tick T-VM-43), row
+`vm_unknown_label_no_epoch_date_confirm`. Options (b) button off and (c) no block are superseded
+(`C:memory/variant-move-in-open-epoch-off-2026-11-22.md`, last paragraph). No STOP remains.
 
 ### Q-1 (wording, not a STOP) T-VM-20's "Refugium adds it from your seed phrases and Refugium plate"
 
