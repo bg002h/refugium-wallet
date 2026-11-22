@@ -4301,6 +4301,79 @@ fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
     );
 }
 
+/// Confirm picture, rows 1 and 3 (Brian 2026-11-21: the fee is an ESTIMATE): step 1 of Refresh
+/// draws Before / Same wallet / After and the Details table; with no valid rate the fee rows say
+/// where the exact amount is shown.
+#[test]
+fn confirm_picture_refresh_step1() {
+    let paths = wait_dated();
+    let mut f = act(
+        &[(0, 1, &paths), (0, 2, &paths)],
+        (0, 1),
+        &[("0.00100000", 3), ("0.00050000", 5)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let v = f.view();
+    let p = v.picture.expect("the picture");
+    assert_eq!(p.before_head, "Before, oldest coins");
+    assert_eq!(p.into_head, "Same wallet");
+    assert_eq!(p.into_epoch, "Epoch I");
+    assert_eq!(p.into_amount, "0.00150000 sBTC");
+    assert_eq!(p.after_head, "After, every coin");
+    assert!(p.after.ring && p.after.arc == Some(1000));
+    assert_eq!(p.after.small, "of 12 months left");
+    let labels: Vec<&str> = v.details.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Coins refreshed, 2 deposits",
+            "Network fee, paid from these coins",
+            "Stays in this wallet",
+            "Opens to your heirs",
+            "Deposits"
+        ]
+    );
+    assert_eq!(v.details[0].value, "0.00150000 sBTC");
+    assert_eq!(v.details[1].value, "Shown at the next step");
+    assert_eq!(v.details[2].value, "0.00150000 sBTC minus the network fee");
+    assert_eq!(
+        v.details[4].value,
+        "Your 2 deposits become 1, with one wait"
+    );
+    // A typed rate does not change the picture; the fake descriptor gives no size, so the
+    // estimate stays unknown.
+    assert!(!f.a.edit_fee("1.5"));
+    assert_eq!(f.view().details[1].value, "Shown at the next step");
+}
+
+/// Confirm picture, row 2: Move forward draws Before / New wallet / After with the epoch tiles
+/// and the moved amount.
+#[test]
+fn confirm_picture_move_step1() {
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 1, &paths), (0, 2, &paths)],
+        (0, 1),
+        &[("0.00100000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    let v = f.view();
+    let p = v.picture.expect("the picture");
+    assert_eq!(p.before_head, "Before, in Epoch I");
+    assert_eq!(p.into_head, "New wallet");
+    assert_eq!(p.into_epoch, "Epoch II");
+    assert_eq!(p.into_amount, "0.00100000 sBTC");
+    assert_eq!(p.after_head, "After, in Epoch II");
+    let labels: Vec<&str> = v.details.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(labels[0], "Coins moved, from Epoch I");
+    assert_eq!(labels[2], "Arrives in Epoch II");
+    assert_eq!(*labels.last().unwrap(), "After this, the Epoch I cell");
+}
+
 // ---- wallet visuals: total, deposit lanes, Activity, who-can-spend (boards D3, D4) -------
 
 /// D3 "This wallet": the wallet's own coins, confirmed and unconfirmed, with the unit.
@@ -4683,4 +4756,74 @@ fn scp_move_forward_off_target_every_from_kind() {
             "{paths}"
         );
     }
+}
+
+/// S2 plant e, at the model: with an unconfirmed coin still on the wallet, Move forward's
+/// Details does not say the cell empties.
+#[test]
+fn confirm_picture_move_unconfirmed_keeps_cell_row_off() {
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 1, &paths), (0, 2, &paths)],
+        (0, 1),
+        &[("0.00100000", 3), ("0.00050000", 0)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    let v = f.view();
+    assert!(
+        v.details
+            .iter()
+            .all(|r| r.value != "Empty; the arrival banner clears"),
+        "{:?}",
+        v.details
+    );
+}
+
+/// S2 plants a (model wiring): with a real descriptor the typed rate gives a fee estimate that
+/// counts exactly the confirmed deposits (2 here, the unconfirmed coin not counted).
+#[test]
+fn confirm_picture_fee_estimate_counts_confirmed_deposits() {
+    const G: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const G2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+    let label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; shape 0 (id 01020300)";
+    let real = format!("wsh(or_d(pk({G}),and_v(v:pk({G2}),older(1))))");
+    let target = send_descs_paths(0, 2, &wait_dated());
+    let mut extra = vec![send_support::wd(label, &real, false)];
+    extra.extend(target);
+    let parent = real.as_str();
+    let outs: Vec<String> = [("0.00100000", 3), ("0.00050000", 5), ("0.00020000", 0)]
+        .iter()
+        .enumerate()
+        .map(|(n, (a, c))| send_support::out(n as u64 + 1, 0, a, *c, &[parent]))
+        .collect();
+    let answer: Answer = Arc::new(|_, lead| {
+        if lead == 180 {
+            FirstEpoch::Epoch(2)
+        } else {
+            FirstEpoch::Epoch(1)
+        }
+    });
+    let mut f = act_in(
+        restore_set(),
+        &[],
+        extra,
+        &outs,
+        (0, 1),
+        answer,
+        ActionKind::Refresh,
+    );
+    assert!(!f.a.edit_fee("1.5"));
+    let v = f.view();
+    // 211 vB for two inputs (confirm_fee_estimate_vsize_exact), x 1.5 sat/vB, rounded up: 317 sats.
+    assert_eq!(
+        v.details[1].value, "about 0.00000317 sBTC",
+        "{:?}",
+        v.details
+    );
+    assert_eq!(
+        v.details[2].value,
+        "0.00150000 sBTC minus about 0.00000317 sBTC"
+    );
 }

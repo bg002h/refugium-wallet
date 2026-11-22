@@ -724,6 +724,14 @@ fn dashboard_with(sc: &ScriptedCore, width: f32) -> AppWindow {
     app
 }
 
+/// Step 1 now draws the picture and the Details table, so its buttons lie below a 1080 px
+/// window's fold: the tests that look for them make the window tall first.
+fn tall(app: &AppWindow) {
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2200.0));
+    pump_until(app, "the resize", |_| true);
+}
+
 fn resize(app: &AppWindow, width: f32) {
     app.window()
         .set_size(slint::LogicalSize::new(width, 1500.0));
@@ -2707,7 +2715,9 @@ fn scpp_action_buttons_open_step1() {
     });
     assert_eq!(a.get_title().as_str(), "Move forward");
     assert!(!a.get_has_block(), "Move forward never has a block");
-    // Cancel returns to the wallet; its Move forward opens step 1 too.
+    // Cancel returns to the wallet; its Move forward opens step 1 too. The page, with its
+    // Details table, is taller than the default window, so the window is made tall first.
+    tall(&app);
     press(&app, "Cancel");
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
     press(&app, "Move forward");
@@ -2722,6 +2732,7 @@ fn scpp_action_step1_layout() {
     let app = wait_wallet(Epoch(2), Epoch(1));
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
     let y = |t: &str| rect_of(&app, t).1;
     let lead = "All 0.00200000 sBTC of confirmed coins in this wallet go to a new address of Origin, so each coin's wait starts again.";
     let heading = "Your heirs can spend these coins now, and this refresh does not change that";
@@ -2846,6 +2857,7 @@ fn scpp_walk_refresh() {
     let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
     let a = app.global::<mr_gui::ui::ActionBridge>();
     assert!(!enabled(&app, "Continue"), "off until the sentence");
     a.invoke_fee_edited("1.5".into());
@@ -2987,6 +2999,8 @@ fn scpp_walk_move_forward() {
     let a = app.global::<mr_gui::ui::ActionBridge>();
     assert_eq!(a.get_title().as_str(), "Move forward");
     assert!(!a.get_has_block(), "Move forward never has a block");
+    // The page, with its Details table, is taller than the default window.
+    tall(&app);
     a.invoke_fee_edited("1.5".into());
     pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
     let d = set_descs();

@@ -4,6 +4,7 @@
 
 pub mod block;
 mod job;
+pub mod picture;
 
 pub use job::{ActionCall, ActionDone, run_continue};
 
@@ -93,6 +94,11 @@ pub struct ActionView {
     pub lead: String,
     /// T-AC-09, with unconfirmed coins.
     pub unconfirmed: Option<String>,
+    /// The Before / Same wallet or New wallet / After picture; none when the wallet has no wait
+    /// to draw.
+    pub picture: Option<picture::PictureView>,
+    /// The Details table (the network fee is an estimate).
+    pub details: Vec<picture::DetailRow>,
     /// The acknowledgement block (refresh only).
     pub block: Option<BlockView>,
     /// Fee rate.
@@ -613,6 +619,8 @@ impl ActionModel {
             Gate::on()
         };
         let paths = crate::send::any_time_parts(&f.label).join(" or ");
+        let (picture, details) =
+            self.picture_and_details(balance, restore, node, &f, target, confirmed, unconfirmed);
         Some(ActionView {
             title: match self.kind {
                 ActionKind::Refresh => REFRESH_TITLE,
@@ -626,6 +634,8 @@ impl ActionModel {
                     sbtc(unconfirmed)
                 )
             }),
+            picture,
+            details,
             block: block_view,
             fee: FieldView {
                 text: self.fee.text().to_owned(),
@@ -645,6 +655,71 @@ impl ActionModel {
             shown: self.shown.clone(),
             step2: self.step2.as_ref().map(|s| self.step2_view(s)),
         })
+    }
+
+    /// The picture and the Details table of step 1; the fee is the estimate of the typed rate
+    /// over the estimated size of the sweep of the confirmed coins.
+    #[allow(clippy::too_many_arguments)]
+    fn picture_and_details(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        f: &Facts,
+        target: Option<u64>,
+        confirmed: u64,
+        unconfirmed: u64,
+    ) -> (Option<picture::PictureView>, Vec<picture::DetailRow>) {
+        let (k, e) = self.wallet;
+        let Some(t) = target else {
+            return (None, Vec::new());
+        };
+        let kept = restore.kept(node);
+        let desc = kept
+            .as_ref()
+            .and_then(|kp| wallet_descriptor(&kp.descriptors, k, e));
+        let tgt_label = kept
+            .as_ref()
+            .and_then(|kp| wallet_descriptor(&kp.descriptors, k, t))
+            .map(|d| d.label.clone());
+        let deposits = f.coins.iter().filter(|c| c.confirmations >= 1).count();
+        let fee = self.fee_value().and_then(|rate| {
+            let vsize = crate::send::rate::estimate_vsize(deposits, &desc?.descriptor)?;
+            crate::send::rate::estimate_fee(rate, vsize)
+        });
+        let refuge = balance
+            .latest_counted(restore, node)
+            .and_then(|c| c.refuges.get(k).cloned())
+            .unwrap_or_default();
+        let target_existing = if self.kind == ActionKind::Move {
+            facts(balance, restore, node, k, t)
+                .map_or(0, |tf| tf.coins.iter().map(|c| c.sats).sum())
+        } else {
+            0
+        };
+        let pf = picture::Facts {
+            kind: self.kind,
+            e,
+            t,
+            refuge: &refuge,
+            src_label: &f.label,
+            tgt_label: tgt_label.as_deref(),
+            src_kind: f.kind,
+            blocks: f.blocks,
+            mediantime: f.mediantime,
+            confirmed,
+            deposits,
+            unconfirmed,
+            oldest: f
+                .coins
+                .iter()
+                .filter(|c| c.confirmations >= 1)
+                .map(|c| c.confirmations)
+                .max(),
+            target_existing,
+            fee,
+        };
+        (picture::picture(&pf), picture::details(&pf))
     }
 
     fn block_view(&self, b: &BlockText) -> BlockView {
