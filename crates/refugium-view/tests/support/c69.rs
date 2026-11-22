@@ -167,3 +167,25 @@ pub fn bmo_minted() -> CreateModel {
     assert!(m.minted().is_some(), "the Build my own fixture mints");
     m
 }
+
+/// Build my own, Minted, with two refuges: Everyday (Alice's Multisig) above the Vault of
+/// `bmo_minted`.
+pub fn bmo_two_refuges_minted() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = m.add_person();
+    m.set_person_name(b, "Bob");
+    m.tick_role(b, Role::Heir, true);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    ready(&mut m);
+    mint_now(&mut m);
+    assert!(m.minted().is_some(), "the two-refuge fixture mints");
+    m
+}

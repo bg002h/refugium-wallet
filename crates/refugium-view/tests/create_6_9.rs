@@ -912,3 +912,415 @@ fn c69p_b_step_record_replaced() {
     assert_eq!(late::StepRecord::from_bytes(b"{\"v\":2}"), None);
     assert_eq!(late::StepRecord::from_bytes(b"not json"), None);
 }
+
+// ---- phase C rows: step 8 Register signers -------------------------------------------
+
+use refugium_view::balance::{AddressApi, FirstEpoch, RealAddressApi};
+use refugium_view::create as cr;
+use std::sync::Mutex;
+
+/// One recorded request of the epoch seam: shape, min_lead, tip height and time.
+type EpochCall = (Option<usize>, u32, u32, u32);
+
+/// An epoch seam that answers from a script (the last answer again once it is used up) and
+/// records each request.
+#[derive(Debug)]
+struct EpochFake {
+    answers: Mutex<Vec<FirstEpoch>>,
+    log: Mutex<Vec<EpochCall>>,
+}
+
+impl EpochFake {
+    fn new(answers: Vec<FirstEpoch>) -> Arc<EpochFake> {
+        Arc::new(EpochFake {
+            answers: Mutex::new(answers),
+            log: Mutex::new(Vec::new()),
+        })
+    }
+    fn calls(&self) -> Vec<EpochCall> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+impl AddressApi for EpochFake {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> FirstEpoch {
+        self.log
+            .lock()
+            .unwrap()
+            .push((req.shape, req.min_lead, req.tip.height, req.tip.time));
+        let mut a = self.answers.lock().unwrap();
+        if a.len() > 1 {
+            a.remove(0)
+        } else {
+            a[0].clone()
+        }
+    }
+}
+
+/// Steps 6 and 7 done on `m`, step 8 open.
+fn open_step8(m: &mut CreateModel, fake: &Arc<EpochFake>) {
+    m.set_epoch_api(fake.clone());
+    m.set_range_picker(Arc::new(StepPicker::default()));
+    tick_all(m);
+    assert!(m.open_step(m.first_late_step() + 1));
+    match_every_range(m);
+    tick_closing(m);
+    assert!(m.open_step(m.first_late_step() + 2), "step 8 opens");
+}
+
+fn preset_step8(answers: Vec<FirstEpoch>) -> (CreateModel, Arc<EpochFake>) {
+    let fake = EpochFake::new(answers);
+    let mut m = preset_minted();
+    open_step8(&mut m, &fake);
+    (m, fake)
+}
+
+fn name_of(m: &CreateModel, k: usize, e: u64) -> String {
+    let set_id = m.finish_source().unwrap().set_id;
+    format!("{}-r{k}e{e}s0", &set_id[..8])
+}
+
+#[test]
+fn c69p_c_heads() {
+    let (mut m, fake) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    assert_eq!(m.page_title(8), "Register signers");
+    assert_eq!(m.page_intro(8), cr::REGISTER_INTRO);
+    let v = m.register_view().expect("step 8's view");
+    let name = name_of(&m, 0, 1);
+    let wallet = refugium_view::dashboard::format::epoch_title(1);
+    assert_eq!(
+        v.wallet_line,
+        format!("Wallet: {wallet}. Its name on each signer: {name}.")
+    );
+    assert_eq!(v.name, name);
+    assert_eq!(v.file_name, format!("{name}.json"));
+    assert_eq!(v.file_label, "Save the registration file…");
+    assert!(v.file_enabled && v.file_reason.is_none());
+    assert_eq!(v.saved_line, None);
+    m.registration_saved("/x/y.json");
+    assert_eq!(
+        m.register_view().unwrap().saved_line.as_deref(),
+        Some(
+            "Saved to /x/y.json. From this computer, copy it to each signer's microSD card and import it on the signer."
+        )
+    );
+    // T-CE-51 shows under the rows once every seat is Registered, not before.
+    assert_eq!(v.twice_note, None);
+    for s in 0..v.seats.len() {
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    assert_eq!(
+        m.register_view().unwrap().twice_note.as_deref(),
+        Some(cr::SAVE_TWICE)
+    );
+    assert!(cr::SAVE_TWICE.starts_with("Save this work twice: one copy for the online computer"));
+    assert_eq!(fake.calls().len(), 1, "one request while step 8 is used");
+}
+
+#[test]
+fn c69_register_rows() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    let v = m.register_view().unwrap();
+    assert_eq!(v.seats.len(), m.seat_count());
+    let names = m.seat_names();
+    for (i, row) in v.seats.iter().enumerate() {
+        assert_eq!(row.name, names[i], "in seat order");
+        assert!(!row.held_by.is_empty(), "Held by");
+        assert!(!row.registered && !row.refused, "none chosen at first");
+        assert_eq!(row.registered_label, "Registered");
+        assert_eq!(row.refused_label, "Refused");
+    }
+}
+
+#[test]
+fn c69_register_refused() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    m.set_seat_registration(0, Some(cr::Registration::Refused));
+    let v = m.register_view().unwrap();
+    assert!(v.seats[0].refused);
+    for row in &v.seats {
+        let _ = row;
+    }
+    assert_eq!(
+        v.seats[0].refused_text.as_deref(),
+        Some(cr::REGISTER_REFUSED)
+    );
+    assert_eq!(v.seats[1].refused_text, None);
+    assert_eq!(m.rail()[7].status, RailStatus::Attention);
+    assert!(cr::REGISTER_REFUSED.ends_with("Make no deposit until every seat is registered."));
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    assert_ne!(m.rail()[7].status, RailStatus::Attention);
+}
+
+#[test]
+fn c69_register_every_seat_line() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    let n = m.seat_count();
+    assert!(n >= 2);
+    for s in 0..n {
+        assert_eq!(
+            m.register_view().unwrap().seats_line.as_deref(),
+            Some(cr::REGISTER_SEATS_LINE),
+            "seats 0..{s} registered: the line stays"
+        );
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    assert_eq!(m.register_view().unwrap().seats_line, None);
+    assert_eq!(m.rail()[7].status, RailStatus::Done);
+}
+
+#[test]
+fn c69_register_makes_live() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    let (node, _sc) = connected(324_700);
+    assert!(!m.is_live());
+    assert!(m.inputs_gate(&node).enabled);
+    assert_eq!(m.live_note(3), None);
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    assert!(m.is_live());
+    let g = m.inputs_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(cr::LIVE_NOTE));
+    let g = m.mint_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(cr::LIVE_NOTE));
+    for step in 1..=5u8 {
+        assert_eq!(m.live_note(step), Some(cr::LIVE_NOTE), "step {step}");
+    }
+    assert_eq!(m.live_note(6), None);
+    // Live, once set, stays: the radio set back to none does not end it.
+    m.set_seat_registration(0, None);
+    assert!(m.is_live());
+    assert!(!m.inputs_gate(&node).enabled);
+    assert!(!m.mint_gate(&node).enabled);
+    assert_eq!(
+        cr::LIVE_NOTE,
+        "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it."
+    );
+}
+
+#[test]
+fn c69_register_epoch_refused_at_mint_tip() {
+    let (m, fake) = preset_step8(vec![FirstEpoch::Refused("mr: the tip is stale".to_owned())]);
+    let v = m.register_view().unwrap();
+    assert_eq!(v.answer.as_deref(), Some("mr: the tip is stale"));
+    assert!(!v.file_enabled);
+    assert_eq!(v.file_reason.as_deref(), Some("mr: the tip is stale"));
+    let tip = m.mint_replay().unwrap().tip;
+    assert_eq!(
+        fake.calls(),
+        vec![(None, 180, tip.blocks as u32, tip.mediantime as u32)]
+    );
+    // No epoch receivable: mr's answer is T-SD-10's text, and the button is off with it.
+    let (m, _) = preset_step8(vec![FirstEpoch::None]);
+    let v = m.register_view().unwrap();
+    assert!(
+        v.answer
+            .as_deref()
+            .is_some_and(|a| a.contains("takes deposits"))
+    );
+    assert!(!v.file_enabled);
+}
+
+#[test]
+fn c69p_c_epoch_kept() {
+    let (mut m, fake) = preset_step8(vec![FirstEpoch::Epoch(2)]);
+    assert_eq!(fake.calls().len(), 1);
+    // Leaving and reopening step 8 asks nothing more; e is kept.
+    assert!(m.open_step(7));
+    assert!(m.open_step(8));
+    assert!(m.open_step(8));
+    assert_eq!(fake.calls().len(), 1);
+    assert_eq!(m.step_record().unwrap().e, Some(2));
+    let tip = m.mint_replay().unwrap().tip;
+    assert_eq!(
+        m.step_record().unwrap().tip,
+        Some((tip.blocks, tip.mediantime))
+    );
+}
+
+#[test]
+fn c69p_c_typed_tip_step8() {
+    let (mut m, fake) = preset_step8(vec![FirstEpoch::Epoch(1), FirstEpoch::Epoch(2)]);
+    let tip = m.mint_replay().unwrap().tip;
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    // The fields take digits only.
+    m.set_tip_text("32x4,800", "17a9");
+    let v = m.register_view().unwrap();
+    assert!(v.tip_fields);
+    assert_eq!(
+        (v.tip_height.as_str(), v.tip_time.as_str()),
+        ("324800", "179")
+    );
+    assert_eq!(
+        (v.tip_height_label, v.tip_time_label, v.tip_button),
+        (
+            "Height from First address",
+            "Median time from First address",
+            "Use this tip"
+        )
+    );
+    // A tip below the kept one: T-CE-49, e kept, no request.
+    m.set_tip_text(&(tip.blocks - 1).to_string(), &tip.mediantime.to_string());
+    m.use_typed_tip();
+    let v = m.register_view().unwrap();
+    assert_eq!(v.tip_refused.as_deref(), Some(cr::TIP_OLDER));
+    assert_eq!(fake.calls().len(), 1);
+    assert_eq!(m.step_record().unwrap().e, Some(1));
+    // A later tip at which the seam answers e + 1: new wallet, every radio cleared, live stays.
+    m.set_tip_text(
+        &(tip.blocks + 100).to_string(),
+        &(tip.mediantime + 5000).to_string(),
+    );
+    m.use_typed_tip();
+    let v = m.register_view().unwrap();
+    assert_eq!(v.tip_refused, None);
+    assert_eq!(v.name, name_of(&m, 0, 2));
+    assert!(v.seats.iter().all(|r| !r.registered && !r.refused));
+    assert!(m.is_live());
+    assert_ne!(m.rail()[7].status, RailStatus::Done);
+    let last = fake.calls().pop().unwrap();
+    assert_eq!(
+        last,
+        (
+            None,
+            180,
+            (tip.blocks + 100) as u32,
+            (tip.mediantime + 5000) as u32
+        )
+    );
+    assert_eq!(
+        m.step_record().unwrap().tip,
+        Some((tip.blocks + 100, tip.mediantime + 5000))
+    );
+    // The seam refusing a TYPED tip: e, the kept tip and the rows stay; mr's answer shows under
+    // the fields.
+    let fake2 = EpochFake::new(vec![
+        FirstEpoch::Epoch(1),
+        FirstEpoch::Refused("mr: no".to_owned()),
+    ]);
+    let mut m = preset_minted();
+    open_step8(&mut m, &fake2);
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    m.set_tip_text(
+        &(tip.blocks + 1).to_string(),
+        &(tip.mediantime + 1).to_string(),
+    );
+    m.use_typed_tip();
+    let v = m.register_view().unwrap();
+    assert_eq!(v.typed_answer.as_deref(), Some("mr: no"));
+    assert_eq!(m.step_record().unwrap().e, Some(1));
+    assert!(v.seats[0].registered);
+    assert_eq!(v.answer, None, "the step's own answer is untouched");
+}
+
+#[test]
+fn c69_register_refuge_choice_bmo() {
+    let fake = EpochFake::new(vec![FirstEpoch::Epoch(1)]);
+    let mut m = c69::bmo_two_refuges_minted();
+    open_step8(&mut m, &fake);
+    let v = m.register_view().unwrap();
+    assert_eq!(v.refuges.len(), 2);
+    assert!(v.refuges[0].chosen && !v.refuges[1].chosen);
+    assert!(v.refuges.iter().all(|r| r.enabled));
+    assert_eq!(v.name, name_of(&m, 0, 1));
+    assert_eq!(fake.calls()[0].0, None, "shape 0 is asked as None");
+    // Choosing refuge 1: its wallet line, rows cleared, its own epoch request at the kept tip.
+    assert!(m.choose_refuge(1));
+    let v = m.register_view().unwrap();
+    assert!(!v.refuges[0].chosen && v.refuges[1].chosen);
+    assert_eq!(v.name, name_of(&m, 1, 1));
+    assert!(v.seats.iter().all(|r| !r.registered && !r.refused));
+    assert_eq!(fake.calls()[1].0, Some(1));
+    assert_eq!(fake.calls()[1].1, 180);
+    // Once a seat is Registered the refuge radios are disabled.
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    let v = m.register_view().unwrap();
+    assert!(v.refuges.iter().all(|r| !r.enabled));
+    assert!(!m.choose_refuge(0));
+    // A one-refuge card and a preset show no refuge radios.
+    let (m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    assert!(m.register_view().unwrap().refuges.is_empty());
+}
+
+#[test]
+fn c69_register_offline_copy_tick() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    // Minted in this session: no tick, the file button enabled.
+    let v = m.register_view().unwrap();
+    assert_eq!(v.offline_tick, None);
+    assert!(v.file_enabled);
+    // The same card as an item opened from a save: unticked, T-CE-19 disabled with T-CE-50.
+    let rec = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&rec));
+    let v = m.register_view().unwrap();
+    assert_eq!(v.offline_tick.as_ref().map(|t| t.ticked), Some(false));
+    assert_eq!(
+        v.offline_tick.as_ref().map(|t| t.label),
+        Some("I opened the copy that never left this offline computer")
+    );
+    assert!(!v.file_enabled);
+    assert_eq!(v.file_reason.as_deref(), Some(cr::OFFLINE_COPY_REASON));
+    assert!(!v.tip_fields, "the tip fields wait for the tick too");
+    m.set_offline_copy(true);
+    let v = m.register_view().unwrap();
+    assert!(v.file_enabled && v.tip_fields);
+    // The tick is not saved: the record's bytes are the same either way.
+    assert_eq!(m.step_record().unwrap().to_bytes(), rec);
+    // The record applied again shows the tick unticked.
+    m.apply_step_record(Some(&rec));
+    assert_eq!(
+        m.register_view().unwrap().offline_tick.map(|t| t.ticked),
+        Some(false)
+    );
+    assert_eq!(
+        cr::OFFLINE_COPY_REASON,
+        "Tick that this is the copy that never left this computer."
+    );
+}
+
+#[test]
+fn c69_step_record_unparsable() {
+    let mut m = preset_minted();
+    m.set_epoch_api(EpochFake::new(vec![FirstEpoch::Epoch(1)]));
+    m.apply_step_record(Some(b"not json"));
+    assert!(m.is_live(), "a record that does not parse is read as live");
+    for n in 6..=9u8 {
+        assert_ne!(m.rail()[usize::from(n) - 1].status, RailStatus::Done);
+    }
+    // No record at all: nothing done and not live.
+    m.apply_step_record(None);
+    assert!(!m.is_live());
+}
+
+#[test]
+fn c69p_c_continue_first_undone() {
+    let mut m = preset_minted();
+    assert_eq!(m.continue_step(None), 6);
+    // A record with nothing of steps 6 to 9 done: the same.
+    let rec = m.step_record().unwrap().to_bytes();
+    assert_eq!(m.continue_step(Some(&rec)), 6);
+    // Steps 6 and 7 done: Register signers.
+    let fake = EpochFake::new(vec![FirstEpoch::Epoch(1)]);
+    open_step8(&mut m, &fake);
+    let rec = m.step_record().unwrap().to_bytes();
+    assert_eq!(m.continue_step(Some(&rec)), 8);
+    // Build my own numbers its steps one higher; its title list says "Step 7: Engrave".
+    let b = bmo_minted();
+    assert_eq!(b.continue_step(None), 7);
+    assert_eq!(b.rail()[6].title, "Engrave");
+}
