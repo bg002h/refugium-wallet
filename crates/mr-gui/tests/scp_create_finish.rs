@@ -1235,3 +1235,60 @@ fn c69_ready_only_at_watching() {
 fn c69_finish_order() {
     finish_scenario(2);
 }
+
+/// C9-8 item 2: an item saved with step 9 done, reopened with the node Synced: the run starts
+/// with no press; a failed run does not start again by itself.
+#[test]
+fn c69_finish_runs_on_reopen() {
+    let dir = root("finish_runs_on_reopen");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, Some(services(&dir, &knobs, true)), spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    // The tick is saved with the item; this window's own run ends at Watching.
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    request_close(&app);
+    settle(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(installed);
+    drop(app);
+
+    // Reopened with the node Synced and no reply scripted for the run's Check: the run starts
+    // by itself and fails.
+    let sc = script();
+    let (app, _i) = app_with_api(
+        &sc,
+        Some(services(&dir, &knobs, true)),
+        Arc::new(KeySpy::default()),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    let before = sc.calls().len();
+    open_saved_work(&app, &path);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Create's step 9", |a| {
+        idle(a) && route(a) == Route::CreateSetup
+    });
+    pump_until(&app, "the run started with no press", |a| {
+        idle(a) && sc.calls().len() > before
+    });
+    let after = sc.calls().len();
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    // A failed run does not start again by itself.
+    mock_elapsed_time(Duration::from_millis(5000));
+    settle(&app);
+    assert_eq!(sc.calls().len(), after, "no second run");
+}

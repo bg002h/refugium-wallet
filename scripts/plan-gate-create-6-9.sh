@@ -19,8 +19,8 @@
 #  2. every spec C9-17 TRACE row has exactly one plan row (phase A to E, where model or gui) and at least one coverage
 #     line; every plan row is a spec row or a c69p_ row defined once; every T-CE and T-HD id occurs in a coverage line;
 #  3. every test in the plan's change tables exists as `fn <name>` in its file; every test C9-16 names is in the tables;
-#  4. every FILTER line: count equals its names, each name a plan row of that phase and where (model = refugium-view
-#     create_6_9, gui = mr-gui create_6_9_behaviour); every plan row is in exactly one FILTER line;
+#  4. every FILTER line: count equals its names, each name a plan row of that phase and where (model = refugium-view,
+#     gui = mr-gui; the test file is the line's own); every plan row is in exactly one FILTER line;
 #  5. placement: the rows that need `api::member_policy` are in phase C or later; the plan names C1 the first step of C;
 #  6. the mutant vectors: the reference matcher passes every VEC line, each of six wrong matchers fails at least one;
 #  7. no fenced code block; OWED lines are unique kebab ids with a phase, eleven in all.
@@ -164,8 +164,10 @@ for ln in plan.split("\n"):
             fails.append(f"4 FILTER names an unknown row: {nm}")
             continue
         rp, rw = rows[nm]
-        want = ("refugium-view", "create_6_9") if rw == "model" else ("mr-gui", "create_6_9_behaviour")
-        if rp != ph or (pkg, tgt) != want:
+        # where a row lives is the FILTER line's own (package, test file): a model row is in refugium-view, a gui row in
+        # mr-gui, in any test file the line names (built mode then checks that file's nextest list)
+        want = "refugium-view" if rw == "model" else "mr-gui"
+        if rp != ph or pkg != want:
             fails.append(f"4 FILTER {ph} {pkg} {tgt} holds {nm}, a row of phase {rp} where {rw}")
         seen[nm] = seen.get(nm, 0) + 1
 for r in rows:
