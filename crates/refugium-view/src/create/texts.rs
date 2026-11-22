@@ -18,6 +18,27 @@ pub const MINT_FIRST: &str = "Mint the Refugium first.";
 
 /// T-CE-01: step 6's intro.
 pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed.";
+/// T-KE-04: a Part 1 row's title, a seed; `<L>` the seed's letter, `<kit title>` the kit card's title.
+pub const SEED_ROW_TITLE: &str = "Seed <L> plate, <kit title>";
+/// T-KE-05: a Part 1 row's title, a root; `<n>` the root's number.
+pub const ROOT_ROW_TITLE: &str = "Root <n> plate, <kit title>";
+/// T-KE-06: a Part 1 row's title, the phone wallet seed; `<C>` its own letter (W2-10).
+pub const PHONE_ROW_TITLE: &str = "Phone wallet seed plate (HOT SEED <C>)";
+/// T-KE-07: Part 1's `<holder>` for a kit with no person.
+pub const NO_HOLDER: &str = "its holder";
+/// Q-6 (UI §8 step 6): a Part 1 hint for a root, the phone wallet seed and a drawn or grown seed.
+pub const ENGRAVED_IN_SITTING: &str = "engraved in the seed sitting";
+/// Q-6: any other Part 1 hint; `<holder>` the kit's row title (T-KE-07 when none).
+pub const ENGRAVED_BY: &str = "engraved by <holder>";
+/// T-KE-16: a Part 3 row title, an extra plate; `<j>` the seat's number.
+pub const EXTRA_ROW_TITLE: &str = "Extra mk1 plate for seat @<j>";
+/// T-KE-18: Part 3's group heading for the extra plates.
+pub const EXTRA_GROUP: &str = "Extra mk1 plates";
+/// T-KE-27: Part 4's first radio.
+pub const END_WIPED: &str = "wipe payload written; SeedHammer unplugged and in your custody";
+/// T-KE-30: Part 4's second radio.
+pub const END_FAILED: &str = "overwrite failed; the SeedHammer is kept at least as carefully as an ms1 plate, never where one is kept";
+
 /// T-CE-02: step 6's tick.
 pub const ENGRAVED: &str = "Engraved";
 /// T-CE-03: beside the label plate.

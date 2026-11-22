@@ -429,6 +429,13 @@ pub struct StepRecord {
     pub done: [bool; 4],
     /// The rows a step 7 spot-check found misengraved and not ticked again, `[kit, string]`.
     pub misengraved: Vec<(usize, String)>,
+    /// The ticked rows of step 6's Part 1 (E6-9): `[kit, name]`, the phone wallet seed's
+    /// plate `[null, "hot <C>"]`.
+    pub seeds: Vec<(Option<usize>, String)>,
+    /// The md1 switch (E6-9).
+    pub md1: bool,
+    /// The Part 4 choice (E6-9).
+    pub end: Option<EndChoice>,
 }
 
 impl StepRecord {
@@ -578,8 +585,58 @@ impl StepRecord {
             live: v.get("live")?.as_bool()?,
             done,
             misengraved,
+            seeds: Vec::new(),
+            md1: false,
+            end: None,
         })
     }
+}
+
+/// One row of step 6's Part 1, the seed plates (E6-3 item 1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeedRow {
+    /// The row's kit, as the record keeps it: the kit that names the plate; `None` for the
+    /// phone wallet seed's plate.
+    pub kit: Option<usize>,
+    /// The kit the row belongs to for T-KE-24: the kit that names the plate, or for the phone
+    /// wallet seed's plate the kit whose `  ms1 plates: ` line carries the `hot child` entry.
+    pub owner: Option<usize>,
+    /// The plate's name as the record keeps it: `seed <L>`, `root <n>` or `hot <C>`.
+    pub name: String,
+    /// The plate's mark: the letter, `R<n>` for a root, the child's letter.
+    pub mark: String,
+    /// The row's title (T-KE-04, T-KE-05, T-KE-06).
+    pub title: String,
+    /// The hint line under the title (Q-6).
+    pub hint: String,
+    /// The tick's accessible name: "<title>, Engraved".
+    pub tick_name: String,
+    /// Ticked.
+    pub ticked: bool,
+}
+
+/// Part 1's rows from mr's Minted `lines`, the kit `cards` (each header's block of `lines` is
+/// one card, in order), the rows' `titles` (token, row title; the holder of a kit), whether a
+/// seed letter's make is drawn or grown (`sitting_made`) and the phone wallet seed's letter
+/// when its plate is wanted (E6-3 item 1, E6-4 item 2).
+pub fn seed_rows(
+    lines: &[String],
+    cards: &[KitCard],
+    titles: &[(String, String)],
+    sitting_made: &dyn Fn(&str) -> bool,
+    phone: Option<&str>,
+) -> Vec<SeedRow> {
+    let _ = (lines, cards, titles, sitting_made, phone);
+    Vec::new()
+}
+
+/// The Part 4 choice (E6-4 item 5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndChoice {
+    /// T-KE-27.
+    Wiped,
+    /// T-KE-30.
+    Failed,
 }
 
 /// The state step 6 and step 7 keep for one Minted card.
@@ -696,6 +753,37 @@ fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
 }
 
 impl CreateModel {
+    /// Part 1's rows, with their ticks (E6-3 item 1).
+    pub fn seed_rows(&self) -> Vec<SeedRow> {
+        Vec::new()
+    }
+
+    /// Tick or untick the Part 1 row `kit`, `name`.
+    pub fn set_seed_ticked(&mut self, kit: Option<usize>, name: &str, on: bool) {
+        let _ = (kit, name, on);
+    }
+
+    /// The Part 4 choice.
+    pub fn end_choice(&self) -> Option<EndChoice> {
+        None
+    }
+
+    /// Choose Part 4's ending.
+    pub fn set_end_choice(&mut self, c: EndChoice) {
+        let _ = c;
+    }
+
+    /// The md1 switch (E6-3 item 4).
+    pub fn md1_on(&self) -> bool {
+        false
+    }
+
+    /// Turn the md1 switch on or off; refused while a row of Part 3 but the label plate's is
+    /// ticked, or when mr printed no md1 card.
+    pub fn set_md1(&mut self, on: bool) {
+        let _ = on;
+    }
+
     /// Give step 6 another plate source (tests: a source that refuses).
     pub fn set_plate_source(&mut self, source: Arc<dyn PlateSource>) {
         self.plate_source = source;
@@ -1016,6 +1104,9 @@ impl CreateModel {
             live: l.live,
             done: [0u8, 1, 2, 3].map(|i| self.step_done(self.first_late() + i)),
             misengraved: l.misengraved.iter().cloned().collect(),
+            seeds: Vec::new(),
+            md1: false,
+            end: None,
         })
     }
 
