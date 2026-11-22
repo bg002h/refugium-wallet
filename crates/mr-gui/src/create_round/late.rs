@@ -8,7 +8,10 @@ use refugium_view::create::{self, CreateModel};
 use refugium_view::wizard::texts::fill;
 use slint::{ModelRc, VecModel};
 
-use crate::ui::{CrClosingRow, CrEngraveGroup, CrEngraveRow, CrSpotRange, CrSpotRow, CreateBridge};
+use crate::ui::{
+    CrClosingRow, CrEngraveGroup, CrEngraveRow, CrRegRefuge, CrRegSeat, CrSpotRange, CrSpotRow,
+    CreateBridge,
+};
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
@@ -112,4 +115,58 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
         })
         .collect();
     b.set_spot_rows(model(spots));
+}
+
+// ---- step 8 ------------------------------------------------------------------------------
+
+/// Draw step 8's page and the live note of the read-only steps (C9-6).
+pub(super) fn draw_register(b: &CreateBridge, m: &CreateModel) {
+    b.set_live_note(m.live_note(m.current_step()).unwrap_or_default().into());
+    let Some(v) = m.register_view() else {
+        b.set_register_wallet_line("".into());
+        return;
+    };
+    b.set_register_answer(v.answer.unwrap_or_default().into());
+    b.set_register_wallet_line(v.wallet_line.into());
+    b.set_register_file_label(v.file_label.into());
+    b.set_register_file_enabled(v.file_enabled);
+    b.set_register_file_reason(v.file_reason.unwrap_or_default().into());
+    b.set_register_saved_line(v.saved_line.unwrap_or_default().into());
+    b.set_register_refuges(model(
+        v.refuges
+            .into_iter()
+            .map(|r| CrRegRefuge {
+                name: r.name.into(),
+                chosen: r.chosen,
+                enabled: r.enabled,
+            })
+            .collect(),
+    ));
+    b.set_register_seats(model(
+        v.seats
+            .into_iter()
+            .map(|s| CrRegSeat {
+                registered_spoken: format!("{}, {}", s.name, s.registered_label).into(),
+                refused_spoken: format!("{}, {}", s.name, s.refused_label).into(),
+                name: s.name.into(),
+                held_by: s.held_by.into(),
+                registered: s.registered,
+                refused: s.refused,
+                refused_text: s.refused_text.unwrap_or_default().into(),
+            })
+            .collect(),
+    ));
+    b.set_register_seats_line(v.seats_line.unwrap_or_default().into());
+    b.set_register_twice_note(v.twice_note.unwrap_or_default().into());
+    b.set_register_offline_shown(v.offline_tick.is_some());
+    b.set_register_offline_label(create::OFFLINE_COPY_TICK.into());
+    b.set_register_offline_ticked(v.offline_tick.is_some_and(|t| t.ticked));
+    b.set_register_tip_fields(v.tip_fields);
+    b.set_register_tip_height_label(v.tip_height_label.into());
+    b.set_register_tip_time_label(v.tip_time_label.into());
+    b.set_register_tip_button(v.tip_button.into());
+    b.set_register_tip_height(v.tip_height.into());
+    b.set_register_tip_time(v.tip_time.into());
+    b.set_register_tip_refused(v.tip_refused.unwrap_or_default().into());
+    b.set_register_typed_answer(v.typed_answer.unwrap_or_default().into());
 }

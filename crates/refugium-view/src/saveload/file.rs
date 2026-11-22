@@ -760,8 +760,12 @@ fn edit_inputs(
 ) -> Option<()> {
     let target = body.items.iter_mut().find(|i| i.id == item)?;
     target.saved_at = svc.clock.now_secs();
+    // The plates and seat checks always go; so does a kind the new records hold again (a
+    // finished setup's step record, C9-20 item 6).
     target.records.retain(|r| {
-        r.kind != super::format::KIND_PLATE && r.kind != super::format::KIND_SEAT_CHECK
+        r.kind != super::format::KIND_PLATE
+            && r.kind != super::format::KIND_SEAT_CHECK
+            && !records.iter().any(|n| n.kind == r.kind)
     });
     target.records.extend(records.iter().cloned());
     Some(())

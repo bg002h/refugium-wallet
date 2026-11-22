@@ -991,3 +991,39 @@ pub fn w2_h_07(l: char) -> String {
     "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card."
         .replace("<L>", &l.to_string())
 }
+
+// ---- step 8 Register signers (the Create 6-9 spec C9-6; T-CE-17 to T-CE-25, T-CE-45 to T-CE-51) ----
+
+/// T-CE-17: step 8's intro.
+pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. Register it with the Coldcard's Skip Checks setting off.";
+/// T-CE-18: the wallet line.
+pub const REGISTER_WALLET: &str = "Wallet: <WALLET>. Its name on each signer: <NAME>.";
+/// T-CE-19: the file button.
+pub const REGISTER_SAVE_FILE: &str = "Save the registration file…";
+/// T-CE-20: after a save.
+pub const REGISTER_SAVED: &str = "Saved to <path>. From this computer, copy it to each signer's microSD card and import it on the signer.";
+/// T-CE-21: a seat's radio.
+pub const REGISTER_REGISTERED: &str = "Registered";
+/// T-CE-22: a seat's radio.
+pub const REGISTER_REFUSED_RADIO: &str = "Refused";
+/// T-CE-23: under a refused seat.
+pub const REGISTER_REFUSED: &str = "The signer refused it. If it says \"missing in descriptor\" or \"wrong pubkey\", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase, check the fingerprint on the Coldcard's main screen, then register again. If it says \"wrong chain\", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered.";
+/// T-CE-24: under the rows while a seat is not Registered.
+pub const REGISTER_SEATS_LINE: &str =
+    "No address is offered until every seat is registered: each signer checks its own key only.";
+/// T-CE-25: steps 1 to 5 once live.
+pub const LIVE_NOTE: &str = "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it.";
+/// T-CE-45: the tip's height field.
+pub const TIP_HEIGHT_FIELD: &str = "Height from First address";
+/// T-CE-46: the tip's median time field.
+pub const TIP_TIME_FIELD: &str = "Median time from First address";
+/// T-CE-47: the offline-copy tick.
+pub const OFFLINE_COPY_TICK: &str = "I opened the copy that never left this offline computer";
+/// T-CE-48: the tip button.
+pub const USE_THIS_TIP: &str = "Use this tip";
+/// T-CE-49: a typed tip older than the kept one.
+pub const TIP_OLDER: &str = "This tip is older than the one this wallet was worked out at. Type the height and time First address shows.";
+/// T-CE-50: the file button's reason before the offline tick.
+pub const OFFLINE_COPY_REASON: &str = "Tick that this is the copy that never left this computer.";
+/// T-CE-51: once every seat is Registered.
+pub const SAVE_TWICE: &str = "Save this work twice: one copy for the online computer, and one on a drive that never leaves this offline computer. If First address sends you back, open the second one here.";

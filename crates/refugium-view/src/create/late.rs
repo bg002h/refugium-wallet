@@ -541,6 +541,20 @@ pub struct Late {
     pub first_address: bool,
     /// The setup is live.
     pub live: bool,
+    /// The item was opened from a save, not minted in this session (C9-6 item 3b); not saved.
+    pub opened: bool,
+    /// The offline-copy tick (T-CE-47); not saved.
+    pub offline_ticked: bool,
+    /// The typed tip fields (T-CE-45, T-CE-46), digits only; not saved.
+    pub tip_text: (String, String),
+    /// A typed tip older than the kept one (T-CE-49); not saved.
+    pub tip_refused: bool,
+    /// What mr answered to e's request when it gave no epoch (not saved).
+    pub answer: Option<String>,
+    /// What mr answered to a typed tip when it gave no epoch (not saved).
+    pub typed_answer: Option<String>,
+    /// Where the registration file was saved last (not saved).
+    pub saved_to: Option<String>,
 }
 
 // ---- the model's side: steps 6 and 7 ------------------------------------------------------

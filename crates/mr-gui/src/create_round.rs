@@ -58,6 +58,7 @@ struct Shownd {
 enum SaveTarget {
     Whole,
     Kit(usize),
+    Registration,
 }
 
 impl Ctl {
@@ -117,6 +118,12 @@ impl CreateHandle {
     /// tests give a clock they move; the app keeps `SystemClock`.
     pub fn set_clock(&self, clock: Arc<dyn Clock>) {
         self.ctl.borrow_mut().clock = clock;
+    }
+
+    /// The epoch seam of Register signers (C9-6 item 8): tests give a scripted one; the app
+    /// keeps mr.
+    pub fn set_epoch_api(&self, api: Arc<dyn refugium_view::balance::AddressApi>) {
+        self.ctl.borrow_mut().model.set_epoch_api(api);
     }
 
     /// The file system, clock, random source and key-derivation parameters
@@ -509,6 +516,60 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_choose_refuge(move |i| {
+        if let Ok(i) = usize::try_from(i) {
+            c.borrow_mut().model.choose_refuge(i);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_seat_registration(move |seat, answer| {
+        if let Ok(seat) = usize::try_from(seat) {
+            let a = match answer {
+                1 => Some(create::Registration::Registered),
+                2 => Some(create::Registration::Refused),
+                _ => None,
+            };
+            c.borrow_mut().model.set_seat_registration(seat, a);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_offline_copy(move |on| {
+        c.borrow_mut().model.set_offline_copy(on);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_tip_edited(move |h, t| {
+        c.borrow_mut().model.set_tip_text(&h, &t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_use_tip(move || {
+        c.borrow_mut().model.use_typed_tip();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_registration_save(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            if !ctl.model.register_view().is_some_and(|v| v.file_enabled) {
+                return;
+            }
+            let Some(path) = ctl.model.registration_dialog_path(&ctl.home) else {
+                return;
+            };
+            ctl.save_open = true;
+            ctl.save_target = SaveTarget::Registration;
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<CreateBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_closing(move |line, on| {
         c.borrow_mut().model.set_closing_tick(&line, on);
         redraw(&w, &c);
@@ -883,6 +944,7 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
             match ctl.save_target {
                 SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
                 SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
+                SaveTarget::Registration => ctl.model.save_registration(Path::new(&path), replace),
             }
         };
         match result {
@@ -1984,6 +2046,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         sitting::draw(&b, m, node, sit);
         phone::draw(&b, m);
         late::draw(&b, m);
+        late::draw_register(&b, m);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(

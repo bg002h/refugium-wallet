@@ -2126,7 +2126,7 @@ fn sl5_gui_reopen_question() {
     drop(app);
     let items = items_in(&dir, &path);
     let name = text_of(&items[0], KIND_NAME);
-    let t30 = texts::fill(texts::T30, &[("name", &name), ("step", "Plate plan")]);
+    let t30 = texts::fill(texts::T30, &[("name", &name), ("step", "Engrave")]);
 
     let fresh = || {
         let app = start_window(&dir, &knobs);
@@ -2157,7 +2157,7 @@ fn sl5_gui_reopen_question() {
     assert_eq!(
         labels,
         [
-            Some("Continue at Plate plan".to_owned()),
+            Some("Continue at Engrave".to_owned()),
             Some("Open in Restore".to_owned()),
             Some("Go back".to_owned())
         ]
@@ -2183,7 +2183,7 @@ fn sl5_gui_reopen_question() {
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 5);
+    assert_eq!(b.get_step(), 6);
     let step6 = slint::Model::row_data(&b.get_rail(), 5).unwrap();
     assert!(step6.open, "step 6's rail item is open");
     drop(b);
@@ -2832,11 +2832,8 @@ fn g2_modal_keyboard_t30() {
             .get_reopen_question()
             .is_empty()
     );
-    assert_eq!(focus_label(&app).as_deref(), Some("Continue at Plate plan"));
-    assert_trapped(
-        &app,
-        &["Continue at Plate plan", "Open in Restore", "Go back"],
-    );
+    assert_eq!(focus_label(&app).as_deref(), Some("Continue at Engrave"));
+    assert_trapped(&app, &["Continue at Engrave", "Open in Restore", "Go back"]);
     common::press(app.window(), slint::platform::Key::Escape);
     assert_eq!(route(&app), Route::Start);
     assert!(

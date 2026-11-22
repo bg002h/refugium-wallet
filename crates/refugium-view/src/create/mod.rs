@@ -33,6 +33,7 @@ pub mod menu;
 pub mod minted;
 pub mod phone;
 pub mod refusal;
+pub mod register;
 pub mod replay;
 pub mod run;
 pub mod seats;
@@ -54,6 +55,9 @@ use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
 pub use menu::Entry;
+pub use register::{
+    RefugeChoice, RegisterView, Registration, RegistrationFile, SeatView, TickView,
+};
 pub use replay::{MintReplay, ReplayCall, ReplayDone, run_replay};
 pub use run::{
     CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
@@ -726,6 +730,8 @@ pub struct CreateModel {
     plate_source: std::sync::Arc<dyn late::PlateSource>,
     /// How step 7 picks its ranges (C9-5 item 4); the default is the OS random source.
     range_picker: std::sync::Arc<dyn late::RangePicker>,
+    /// The epoch seam of step 8 (C9-6 item 8); the default calls mr.
+    epoch_api: register::EpochApi,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
     /// step 4 needs attention meanwhile).
     mint_cleared: bool,
@@ -851,6 +857,7 @@ impl CreateModel {
             minted: None,
             plate_source: std::sync::Arc::new(late::MrPlates),
             range_picker: std::sync::Arc::new(late::OsPicker),
+            epoch_api: register::EpochApi(std::sync::Arc::new(crate::balance::RealAddressApi)),
             mint_cleared: false,
             shown: None,
             refused: None,
@@ -3549,6 +3556,7 @@ impl CreateModel {
         match n - self.first_late() {
             0 => self.engrave_done(),
             1 => self.closing_done(),
+            2 => self.register_done(),
             _ => false,
         }
     }
@@ -3570,6 +3578,10 @@ impl CreateModel {
             if n == self.first_late() + 1 {
                 // C9-5 item 4: the ranges are chosen when step 7 first opens for the card.
                 self.ensure_spot();
+            }
+            if n == self.first_late() + 2 {
+                // C9-6 item 8: e is computed when step 8 first opens for the card.
+                self.ensure_epoch();
             }
             if n == self.seat_step() {
                 // The cleared-keys notice shows until the seat step is next opened.
@@ -3617,7 +3629,7 @@ impl CreateModel {
             let l = n - self.first_late();
             return if self.late_done(n) {
                 RailStatus::Done
-            } else if l <= 1 && self.misengraved() {
+            } else if (l <= 1 && self.misengraved()) || (l == 2 && self.register_refused()) {
                 RailStatus::Attention
             } else {
                 RailStatus::None
@@ -3688,6 +3700,7 @@ impl CreateModel {
             return match n - self.first_late() {
                 0 => ENGRAVE_INTRO,
                 1 => CLOSING_INTRO,
+                2 => REGISTER_INTRO,
                 _ => "",
             };
         }
@@ -3967,6 +3980,9 @@ impl CreateModel {
     /// not while a Mint job runs, with its line; while any other job runs,
     /// or none, they may.
     pub fn inputs_gate(&self, node: &Node) -> Gate {
+        if self.is_live() {
+            return Gate::off(LIVE_NOTE);
+        }
         match node.running() {
             Some(refugium_node::job::JobKind::Mint) => {
                 Gate::off(refugium_node::job::JobKind::Mint.line())
@@ -4060,6 +4076,9 @@ impl CreateModel {
     /// first-word check unticked [D24-E25]; a seat without a key record or
     /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
+        if self.is_live() {
+            return Gate::off(LIVE_NOTE);
+        }
         // W2-9: a sitting seed with no hand-back read (or a stale one) waits, before
         // today's reasons.
         if self.entry == Entry::BuildMyOwn
