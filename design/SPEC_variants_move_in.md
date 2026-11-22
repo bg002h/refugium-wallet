@@ -4,9 +4,11 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
 
 ## VM-0 Status, base, scope and sources
 
-- Status: DRAFT r0, for Opus review. One STOP (VM-17, STOP-VM-1) is a funds question no ruling settles; the rows it
-  governs are marked "STOP-VM-1" and are not built until Brian answers. Every other point is decided here; texts the
-  boards do not give are marked PROPOSED in VM-11 and go to `design/WORDING_REVIEW.md` with the build.
+- Status: DRAFT r1 (folds review r1, `C:agent-reports/review-spec-variants-move-in-r1.md`, and Brian's rulings of
+  2026-11-22). STOP-VM-1 is RULED (b) (VM-1, VM-17). One STOP remains (VM-17, STOP-VM-2: a sooner-opening check that
+  cannot be made because a height is unknown); the rows it governs are not built until Brian answers. Every other point
+  is decided here; texts the boards do not give are marked PROPOSED in VM-11 and go to `design/WORDING_REVIEW.md` with
+  the build.
 - Base: refugium-wallet `df590a4a` (origin/main). Every rw cite is `path@df590a4a:Lnnn[-mmm]`. mr cites are
   `mr:path@<sha>:Lnnn`: the design spec at mnemonic-refugium `6e2072e72` (origin/master), the codec at the pinned
   rev `7fc61f6a` (rw `Cargo.lock@df590a4a:L2981`).
@@ -21,9 +23,10 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
   - VariantsRuledV3 (variant names, ruling 3): `/scratch/cache/rcv-logs/boardtext/VariantsRuledV3.txt:L158`.
 - In scope: the header's epoch line, the variant notice and its button on the wallet screen (SP-8), the move-in
   confirm (step 1 "What changes", step 2 "Save for signing", reusing SP-11 and the built confirm picture of rw#167),
-  its Build job, its saved-PSBT note (SP-12), every refusal, what the grid shows after, funds safety, the SP-22 erratum.
-- Not in scope: the variant stack, variant screens and variant lists (a future version, GR-26); the grid's variant
-  marks and banners (SPEC_grid, built); any change to mr.
+  its Build job, its saved-PSBT note (SP-12; built with SP-12's build, VM-8), every refusal, what the grid shows after,
+  funds safety, the SP-22 erratum, and the errata for SPEC_screens_plan.md and SPEC_grid.md (VM-13).
+- Not in scope: the variant stack, variant screens and variant lists (a future version, GR-26); any change to mr. The
+  grid's variant marks are built; its banners T-GR-117/118/119 change their last words (E-VM-5, VM-13).
 
 ## VM-1 Rulings applied
 
@@ -39,6 +42,10 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
 | Ruling 3 (VariantsRuledV3 L158): names "Variant 1, 26,280-block wait (164 to 201 days)", "Variant 15, no wait"; no mr slot number beyond the variant's own number | T-VM-01, T-VM-02 | VM-2 |
 | 11-21 confirm fee: step 1 shows a labelled estimate, exact at step 2 | VM-6 Details | VM-6 |
 | Q11 (Brian 2026-11-22): adopt "Nothing moves until the signed transaction is sent and confirms." | T-VM-22 | VM-6 |
+| STOP-VM-1 RULED (b), Brian 2026-11-22 (changed from (a)): the button stays on when epoch e is open, inside the lead, or d(k) is none; the holder confirms with Refresh's typed sentence (open) or one tick box (inside the lead), accepting the earlier opening; no redirect to the depositing epoch (`C:memory/variant-move-in-open-epoch-off-2026-11-22.md`) | VM-5, VM-6, VM-7 | VM-6 item 8 |
+| Brian 2026-11-22 follow-up (2): ANY move that makes ANY coin open to the heirs sooner, also in an epoch that takes deposits, needs the same typed sentence or tick box, naming the new opening (same memory file) | VM-6 items 1 and 8, VM-7 step 2 | VM-6 item 8, F5 |
+| Brian 2026-11-22 follow-up (3): the variant's policy for T-VM-21 comes from a "Show details" fold on step 1 holding V's receive descriptor (with checksum) and label from the kept export, and a row asserts it equals the export's for (k, e, s) (same memory file) | VM-6 item 7 | T-VM-46, T-VM-47, vm_policy_fold_equals_export |
+| Brian 2026-11-22 follow-up (1): the grid banners T-GR-117/118/119 take the reviewer's proposed words (same memory file) | VM-13 | E-VM-5 |
 | Lesson (11-19): say "this version does not show variants", never "hidden" | every T-VM text | VM-11 |
 
 ## VM-2 Terms
@@ -76,6 +83,14 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
   outputs, confirmed and not, of every member (e, s), s >= 0, of shape k (the grid cell's total).
 - `<WHEN h>`: `format::block(h)` followed by ", " and `about_when(h, tip)` when that answers, else `format::block(h)`
   alone (`format.rs@df590a4a:L53`, `:L150`).
+- **`hy`**: the opening of the move set's YOUNGEST confirmed coin, `wallet_open_height(V's reading, blocks, c_min)`, `c_min`
+  its confirmations; `hv` (above) is the oldest's. **`h`**: the After height of VM-6 item 3 (for a wait wallet
+  `coin_open_height(blocks + 1)`: the earlier of epoch e's date and the end of the new wait). `<H>` is
+  `format::block(h)`; `<DAYS>` is `days_to_date(h, blocks)`; `<EPOCH WHEN>` is the date form of epoch e that the
+  built block text puts after "opened to your heirs at/on" (T-AC-18's height form, T-AC-35's calendar form, T-AC-39's
+  both-dates form, `crates/refugium-view/src/action/block.rs@df590a4a:L97-105`).
+- **Kind of wallet (k, e)** at a tip: SP-2's kinds (open, inside the lead, takes deposits, later). With d(k) none, SP-2's
+  rule (`design/SPEC_screens_plan.md@df590a4a:L71`): open when o(k) is none or refused or e < o(k), else inside the lead.
 
 ## VM-3 The header's epoch line
 
@@ -111,18 +126,21 @@ full width of the content column. With two or more variants, the notices stack, 
 
 ## VM-5 The button "Move them into this wallet": on, off, and its reasons
 
-On when every condition holds; otherwise off with the reason of the **first** row that applies:
+On when every condition holds; otherwise off with the reason of the **first** row that applies. (A read with amounts
+is always there: VM-4 shows no notice, so no button, without one.)
 
 | order | condition that turns it off | reason beside it |
 |---|---|---|
-| 1 | no read with amounts | the panel's text (as Send, SP-8) |
-| 2 | a job runs (G3, walk-1118 Q5) | the running job's line |
-| 3 | d(k) refused | T-WS-19 and mr's panel (as SP-8) |
-| 4 | STOP-VM-1: d(k) none, or e < d(k) (epoch e is open or inside the lead) | STOP-VM-1 (VM-17); until answered, off with T-VM-16 (open) or T-VM-17 (inside the lead) or T-SD-10 (d(k) none) |
-| 5 | the variant has no confirmed counted output | T-VM-18 |
-| 6 | the variant's receive descriptor begins `tr(` | the built taproot text (`crates/refugium-view/src/send/texts.rs@df590a4a:L38`) |
-| 7 | the variant's receive descriptor does not begin `wsh(`, or V's label has no part ending ` any time` | the built no-any-time text (`send/texts.rs@df590a4a:L41`) |
-| 8 | wallet (k, e)'s receive descriptor is not in the kept export (no target) | T-RH-06 (as SP-8's Move forward) |
+| 1 | a job runs (G3, walk-1118 Q5) | the running job's line |
+| 2 | d(k) refused | T-WS-19 and mr's panel (as SP-8) |
+| 3 | o(k) refused while e < d(k) (the kind of epoch e cannot be told; the built `block_text` answers none for it, `crates/refugium-view/src/action/block.rs@df590a4a:L36-41`) | mr's panel (as SP-8) |
+| 4 | the variant has no confirmed counted output | T-VM-18 |
+| 5 | the variant's receive descriptor begins `tr(` | the built taproot text (`crates/refugium-view/src/send/texts.rs@df590a4a:L38`) |
+| 6 | the variant's receive descriptor does not begin `wsh(`, or V's label has no part ending ` any time` | the built no-any-time text (`send/texts.rs@df590a4a:L41`) |
+| 7 | wallet (k, e)'s receive descriptor is not in the kept export (no target) | T-RH-06 (as SP-8's Move forward) |
+
+The button is NOT turned off by epoch e's kind (STOP-VM-1 RULED (b), VM-1): an open epoch, an epoch inside the lead and
+d(k) none leave it on, and step 1 asks the holder to confirm (VM-6 item 8).
 
 Pressing it opens the move-in step 1 (VM-6) for that variant. The Main wallet's own conditions (its coins, its
 any-time part) do not enter it: the PSBT spends only the variant's outputs.
@@ -131,11 +149,14 @@ any-time part) do not enter it: the PSBT spends only the variant's outputs.
 
 The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T-AC-10. Top to bottom:
 
-1. **The lead**: T-VM-19, the first case that applies: (a) wallet (k, e) is a wait wallet (`Nm` a number) with an
-   epoch date or a calendar date: T-VM-19a; (b) a wait wallet with neither: T-VM-19b; (c) any other wallet (a date
-   wallet): T-VM-19c. When V is open now or the new opening (item 3's After height) is later than `hv`, the lead ends
-   with T-VM-19d; when the new opening is at or before `hv`, it ends with T-VM-19e; when either height is unknown it
-   ends after the first sentence's date clause with a full stop.
+1. **The lead**: T-VM-19, by wallet (k, e)'s kind at step 1's tip (VM-2). (o) Epoch e open: T-VM-19f, no ending.
+   Otherwise the first sentence is the first case that applies: (a) wallet (k, e) is a wait wallet (`Nm` a number) with
+   an epoch date or a calendar date: T-VM-19a; (b) a wait wallet with neither: T-VM-19b; (c) any other wallet (a date
+   wallet): T-VM-19c. (i) Epoch e inside the lead: that sentence, then T-VM-19g, no other ending. Epoch e takes deposits
+   or later: that sentence, then the first ending that applies: V is a no-wait variant, or `h` is at or above `hy`:
+   T-VM-19d; `hv`, `hy` or `h` unknown: the sentence ends after its date clause with a full stop, and STOP-VM-2 applies
+   (VM-17); `h` is at or below `hv`: T-VM-19e; `h` is above `hv` and below `hy`: T-VM-19h. (`hy` is at or above `hv`: the
+   youngest coin opens last, so T-VM-19e and T-VM-19h are exactly the moves that open a coin sooner than it opens now.)
 2. **T-VM-15** when the variant has unconfirmed counted outputs.
 3. **The picture** (the built confirm picture, `crates/refugium-view/src/action/picture.rs@df590a4a:L261-338`), drawn
    as a third action kind, move-in, with:
@@ -143,7 +164,11 @@ The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T
      confirmed output (`picture.rs@df590a4a:L169-195`: "Opens in <N blocks (A to B days)>", "Wait nearly over",
      "Open to your heirs now"); for a no-wait variant, the amber calendar page of e with "Open to your heirs now"
      (`OPEN_NOW`); for any other variant with no wait, the built Move's date Before (`picture.rs@df590a4a:L290-301`)
-     on V's reading.
+     on V's reading. For the move-in, `Facts.src_kind` is `None` and `Facts.oldest` is the move set's oldest confirmed
+     coin's confirmations: V's own reading alone decides the Before (open now only when `hv` is at or below `blocks`, or
+     V is a no-wait variant). (The built `before_wait` returns "Open to your heirs now" whenever `src_kind` is
+     `Some(Kind::Open)`, `picture.rs@df590a4a:L169-180`; epoch e's kind must not reach it, because a variant in an open
+     epoch can still be closed.)
    - Into head T-VM-24, refuge line T-VM-25, epoch line `<E>`, amount `amount_pair(<MAIN COUNTED>, <VCONF>)`
      (`picture.rs@df590a4a:L252-258`), `<MAIN COUNTED>` being wallet (k, e)'s counted outputs, confirmed and not.
    - After head T-VM-26. After tile and caption: the built `after_tile` on M's reading for epoch e, as Move forward
@@ -163,13 +188,33 @@ The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T
      smaller of `hm` (when a number) and the After height h, is above `blocks`. `<LEFT>` in T-VM-31 is
      `wait_text(f - blocks)`. Otherwise no row.
 6. **T-VM-32**, amber, under Details, when the fee estimate is known and is at or above `<VCONF>`.
-7. **The box** headed T-AC-13 "Signing and sending", lines in this order: T-VM-20 (board), T-VM-21 (board),
-   T-AC-15 with `<PATHS>` the any-time parts of **V's** label (the built `not_signed` paths), T-VM-22, T-AC-16.
-8. **STOP-VM-1 block**: none until STOP-VM-1 is answered (VM-17).
+7. **The box** headed T-AC-13 "Signing and sending", lines in this order: T-VM-20 (board), T-VM-21 (board), then
+   directly under T-VM-21 the built "Show details" fold (closed on every open of step 1) holding two rows: T-VM-46 |
+   V's receive descriptor, exactly the string of the kept export's receive `WatchDescriptor` for (k, e, s) (VM-2), with
+   its checksum; T-VM-47 | that descriptor's label, exactly the export's label. Then T-AC-15 with `<PATHS>` the any-time
+   parts of **V's** label (the built `not_signed` paths), T-VM-22, T-AC-16. The fold is what T-VM-21's "policy" is: the
+   holder registers that descriptor on the signer. Nothing in the fold is typed or edited.
+8. **The acknowledgement block**, by wallet (k, e)'s kind at step 1's tip (VM-2; with d(k) none, SP-2's rule). Exactly
+   one of:
+   - Epoch e **open**: amber block, solid: heading T-VM-38, body T-VM-39, the field label T-VM-40, the sentence T-AC-22
+     shown once (the built `send::fallback::SENTENCE`), a text field (empty on every open of step 1), under it T-AC-23
+     until it matches and T-AC-24 once it matches, matched by SP-11's rule (trim, runs of white space made one space,
+     Unicode lower case of both; paste allowed).
+   - Epoch e **inside the lead**: amber block, outlined: heading T-VM-41, body T-VM-42, one tick box T-VM-43, unticked
+     on every open of step 1.
+   - Epoch e **takes deposits or later** and the move opens a coin **sooner** (the lead's ending is T-VM-19e or
+     T-VM-19h; Brian 2026-11-22 follow-up (2)): amber block, outlined: heading T-VM-44, body T-VM-45, one tick box
+     T-VM-43, unticked on every open of step 1.
+   - Otherwise (takes deposits or later, and T-VM-19d): no block.
+   The tick box in both tick blocks names the After height `h`, the moved coins' real new opening, never epoch e's date
+   alone (T-AC-38 / T-AC-42 forms for a calendar / both-dates label). No T-AC-19 and no T-AC-20: no redirect to
+   another epoch (Brian 2026-11-22). Do not call `action::block::block_text`: build the move-in block with these
+   texts, reusing only `Ack`, `SENTENCE` and the built match function.
 9. "Cancel" and "Continue". Cancel and Esc return to wallet (k, e) and keep nothing.
 
-**Continue** is on when the fee rate is accepted, T-VM-32 does not show, and no job runs; otherwise off with the first
-that applies of: the running job's line, T-VM-32's short form T-VM-33, the Fee rate refusal text.
+**Continue** is on when the fee rate is accepted, the acknowledgement block (if any) is satisfied, T-VM-32 does not
+show, and no job runs; otherwise off with the first that applies of: the running job's line, T-AC-25 (open block) or
+T-AC-29 (either tick block), T-VM-33, the Fee rate refusal text.
 
 ## VM-7 Continue's Build job
 
@@ -177,9 +222,13 @@ One Build job (the built SP-11 Continue job, `crates/refugium-view/src/action/jo
 this order, stopping at the first refusal or error:
 
 1. `getblockchaininfo` (the tip; checks 5 to 7, row R14: a node that is not synced stops here with the built text).
-2. d(k) and o(k) again with that tip (SP-7's two calls). When the new values put e below d(k), or make d(k) none or
-   refused, Build stops before any hand-out, step 1 is left and wallet (k, e) shows, drawn for the new values, with the
-   button off and its VM-5 reason (as SP-11's rule R3).
+2. d(k) and o(k) again with that tip (SP-7's two calls). When d(k) is now refused, or o(k) is refused while e < d(k),
+   Build stops before any hand-out and wallet (k, e) shows with the button off and its VM-5 reason (T-WS-19 or mr's
+   panel). When the acknowledgement block that applies at this tip (VM-6 item 8: none, open, inside the lead, or
+   sooner) differs from step 1's, Build stops before any hand-out, step 1 is drawn again for the new block with its
+   acknowledgement cleared (field emptied, box unticked), and T-AC-33 shows under the buttons (SP-11's rule,
+   architect r1 I-3). (Only the block is compared, not the height: the After height only grows with the tip, so the
+   opening the holder accepted is never later than the real one.)
 3. `listunspent` with `minconf` 1 on wallet N. The **move set** is every entry with 1 or more confirmations whose
    `parent_descs` contain the variant's receive or change descriptor, and no other entry. When the move set is empty:
    Build stops before any hand-out and step 1 shows T-VM-34 under the buttons. When its outpoints differ from the
@@ -187,7 +236,9 @@ this order, stopping at the first refusal or error:
    shows under the buttons.
 4. The target address: Receive's steps 1 to 4 on wallet (k, e)'s receive descriptor (the built hand-out with the
    node-against-mr address cross-check), `api::address` given `epoch` e, `slot` 0, `shape` k, `change` false,
-   `guards.min_lead` 180, `guards.accept_deadline` false (STOP-VM-1 may change this for the cases it rules).
+   `guards.min_lead` 180, `guards.accept_deadline` true exactly when the kind confirmed at step 2 is open or inside the
+   lead (its block was satisfied), else false (the sooner block of a takes-deposits epoch is the holder's own
+   acknowledgement; mr's guard is about the epoch's deadline and stays false there).
 5. `walletcreatefundedpsbt` on wallet N: `inputs` exactly the move set, `outputs` `[{<target address>: <sum of the
    move set>}]`, options `add_inputs` false, `subtractFeeFromOutputs` [0], `fee_rate` the typed rate, no
    `changeAddress`, no `changePosition` (the built `fund` with `subtract_fee` true and no change,
@@ -206,12 +257,17 @@ kept. Any other call's error is row R10's text. A refusal or error leaves step 1
 As SP-11's step 2 (`design/SPEC_screens_plan.md@df590a4a:L176`): the built Review lines (outputs, fee, inputs, "Not
 signed" with V's any-time paths), the one output marked T-AC-30 with `<W>` wallet (k, e)'s name; mr's panel with every
 line the hand-out printed; "Save unsigned PSBT…" (the built dialog). After a save: "Saved to <path>.", T-PN-07 when the
-note was not kept (SP-12), then the button T-AC-31 ("Back to <E>"). Before a save T-AC-32 and Esc return to step 1 with
+note was not kept (SP-12; not shown until SP-12 is built, see below), then the button T-AC-31 ("Back to <E>"). Before a save T-AC-32 and Esc return to step 1 with
 the fee rate kept and the PSBT dropped. After a save, T-AC-31 and Esc open wallet (k, e).
 
-**The saved-PSBT note** (SP-12; built with SP-12): kept for the move-in like the other actions, shown on wallet
-(k, e)'s screen with heading T-VM-36 and body T-VM-37. Its amount is the PSBT output's amount before the fee is taken,
-the move set's sum. Its outpoints are the move set's. Dismiss and its clearing rule are SP-12's.
+**The saved-PSBT note.** SP-12's note store is not built at df590a4a and is not part of this build. The move-in's note
+(T-VM-36, T-VM-37) is built with SP-12's build, with its texts registered now; until then step 2 shows no T-PN-07 and
+the wallet screen shows no note, as for Refresh and Move forward today. When built it is kept for the move-in like the
+other actions and shown on wallet (k, e)'s screen with heading T-VM-36 and body T-VM-37. Its amount is the PSBT
+output's amount before the fee is taken, the move set's sum. Its outpoints are the move set's. Dismiss and its clearing
+rule are SP-12's.
+
+mr's panel on step 2 carries the hand-out's warnings (M-03/M-04 for an open epoch, M-06 inside the lead) as SP-11 step 2.
 
 Nothing is signed, sent or broadcast by Refugium Wallet; signing and sending are the holder's, with their own tools.
 No seed phrase, plate or key is asked for or read at any step of the move-in: the variant's descriptors are already in
@@ -242,15 +298,15 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | F2 | coins sent to another refuge's or another epoch's wallet | the target is found by `wallet_descriptor(descs, k, e)` (`label.rs@df590a4a:L138`) for the same k and e as the notice's variant; `api::address` gets that epoch, slot 0, shape k | vm_build_call_exact |
 | F3 | the Main wallet's or another variant's coins swept along | the move set is only the outputs whose `parent_descs` contain the variant's two descriptors; `add_inputs` false; the decoded PSBT's inputs are checked against the move set | vm_build_call_exact, vm_build_decoded_mismatch_stops |
 | F4 | a change output to a wrong or unwatched address | there is no change: one output, `subtractFeeFromOutputs` [0], no `changeAddress`; the decoded PSBT must have one output | vm_build_call_exact, vm_build_decoded_mismatch_stops |
-| F5 | coins moved into a wallet already open to the heirs, or opening within the lead, so heirs can spend them sooner | STOP-VM-1: until ruled, the button is off for e < d(k) and for d(k) none; `accept_deadline` false so mr refuses such a hand-out anyway | vm_button_off_open_epoch, vm_button_off_inside_lead |
-| F6 | the chain moves between step 1 and Continue (an epoch opens, coins confirm or are spent) | Build reads the tip, d(k) and o(k) again and the move set again before any hand-out; a changed set stops with T-AC-33 | vm_build_chain_moved, vm_build_set_changed |
+| F5 | coins moved into a wallet already open to the heirs, opening within the lead, or (takes-deposits epoch) opening a coin sooner than it opens now, so heirs can spend them sooner than the holder agreed | the button is on; Continue stays off until the holder types T-AC-22 (open) or ticks T-VM-43, which names the After height, the moved coins' real new opening (inside the lead; takes deposits or later with T-VM-19e / T-VM-19h); `accept_deadline` true only for open and inside the lead, only then; Build re-reads the block and clears the acknowledgement when it changed | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_later_no_block, vm_build_kind_changed |
+| F6 | the chain moves between step 1 and Continue (an epoch opens, coins confirm or are spent) | Build reads the tip, d(k) and o(k) again and the move set again before any hand-out; a changed set or block stops with T-AC-33 | vm_build_kind_changed, vm_build_d_refused, vm_build_set_changed |
 | F7 | the fee eats the coins, or leaves dust | step 1's estimate turns Continue off with T-VM-32 when it is at or above the amount; Core refuses an output too small after the fee (R9, shown verbatim) | vm_fee_estimate_blocks_continue, vm_core_refusal_shown |
 | F8 | unconfirmed variant coins left behind unnoticed | T-VM-15 on the notice and on step 1; they stay counted in the variant and the notice stays | vm_notice_unconfirmed_line, vm_after_partial_move |
-| F9 | a PSBT is built twice and both are signed | only one can confirm (same inputs); T-VM-37 says so; the saved-PSBT note shows the first | vm_note_texts |
-| F10 | a signer cannot sign (variant policy not registered) and the holder thinks the coins moved | T-VM-21 says the signer needs the variant's policy; T-VM-22 and T-AC-16 say nothing moves until it is sent and confirms; the notice stays until a read sees the spend | vm_box_lines |
+| F9 | a PSBT is built twice and both are signed | only one can confirm (same inputs); T-VM-37 says so once SP-12 lands | vm_note_texts (owed-to SP-12) |
+| F10 | a signer cannot sign (variant policy not registered) and the holder thinks the coins moved | T-VM-21 says the signer needs the variant's policy; T-VM-22 and T-AC-16 say nothing moves until it is sent and confirms; the notice stays until a read sees the spend; the fold shows the variant's descriptor to register | vm_box_lines, vm_policy_fold_shown, vm_policy_fold_equals_export |
 | F11 | the holder is led to type seed phrases into this computer | no move-in step asks for or reads a seed phrase, plate or key; the descriptors are already watched (VM-2, VM-8) | vm_no_seed_prompt |
 | F12 | a taproot or non-`wsh` variant built with a wrong fee | the button is off with the built taproot or no-any-time text | vm_button_off_taproot |
-| F13 | the notice names a wrong amount or wait | amounts come from the read's counted outputs by descriptor; waits from the variant's own label; the T-VM-11 clause "before any coins here" only when it is true (VM-4 case (c)) | vm_notice_board_text, vm_notice_main_opens_first |
+| F13 | the notice names a wrong amount or wait | amounts come from the read's counted outputs by descriptor; waits from the variant's own label; the T-VM-11 clause "before any coins here" only when it is true (VM-4 case (c)); the Before caption is never "Open to your heirs now" by epoch e's kind (VM-6 item 3) | vm_step1_picture, vm_notice_board_text, vm_notice_main_opens_first |
 
 ## VM-11 Texts (every new holder-visible text)
 
@@ -273,14 +329,17 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | T-VM-13 | notice body, Main coins open first | as T-VM-11 without ", before any coins here" | PROPOSED, from T-VM-11 |
 | T-VM-14 | notice body, other variants | A variant is a copy of this wallet with other locks, so its coins may open to your heirs at another time than the coins here. The dashboard counts them in <E>'s <EPOCH SUM>. A future version shows each variant as its own wallet. | PROPOSED |
 | T-VM-15 | notice and step 1, unconfirmed | <VUNCONF> in <VSHORT> is not confirmed yet and stays there. Once it confirms, move it too. | PROPOSED, from T-AC-09 |
-| T-VM-16 | button off, epoch open (STOP-VM-1) | <E> has opened to your heirs, so moving these coins into it would not close them again. A future version of Refugium Wallet can move them. | PROPOSED, STOP-VM-1 option (a); last sentence T-GR-117's |
-| T-VM-17 | button off, inside the lead (STOP-VM-1) | <E> opens to your heirs within 180 days, so these coins would open soon after the move. A future version of Refugium Wallet can move them. | PROPOSED, STOP-VM-1 option (a) |
+| T-VM-16 | withdrawn | (was the off-button reason for an open epoch; STOP-VM-1 ruled (b); id not reused) | withdrawn |
+| T-VM-17 | withdrawn | (was the off-button reason inside the lead; id not reused) | withdrawn |
 | T-VM-18 | button off, nothing confirmed | <VSHORT> holds no confirmed coins to move yet. | PROPOSED, from VariantsRuledV3 L589 "Variant 4 holds no coins to move." |
 | T-VM-19a | step 1 lead, wait wallet with a date | The <VCONF> in <VNAME> moves into this Main wallet. After it, those coins wait this wallet's <MWAIT>, or until <E>'s date if that comes first | board D5 L98 |
 | T-VM-19b | step 1 lead, wait wallet without a date | The <VCONF> in <VNAME> moves into this Main wallet. After it, those coins wait this wallet's <MWAIT> | PROPOSED, from D5 L98 |
 | T-VM-19c | step 1 lead, date wallet | The <VCONF> in <VNAME> moves into this Main wallet. After it, those coins open to your heirs with this wallet's coins | PROPOSED, from D5 L98 |
 | T-VM-19d | lead ending, later | : they open to your heirs later than they do now. | board D5 L98 |
-| T-VM-19e | lead ending, not later | : they open to your heirs no later than they do now. | PROPOSED |
+| T-VM-19e | lead ending, all sooner | : they open to your heirs sooner than they do now. | PROPOSED (replaces "no later than"; review r1 I-2) |
+| T-VM-19f | step 1 lead, open epoch | The <VCONF> in <VNAME> moves into this Main wallet. <E> has opened to your heirs, so they can spend these coins as soon as the move confirms. | PROPOSED (review r1 I-1 item 9) |
+| T-VM-19g | lead ending, inside the lead | : they open to your heirs at <H>, <DAYS> from now. | PROPOSED (review r1 I-1 item 9) |
+| T-VM-19h | lead ending, some sooner | : some of them open to your heirs sooner than they do now, at <WHEN h>. | PROPOSED (review r1 I-2) |
 | T-VM-20 | box line 1 | When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs <VSHORT>'s descriptor to spend these coins: Refugium adds it from your seed phrases and Refugium plate. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version. | board D5 L117 (VM-12 item 4) |
 | T-VM-21 | box line 2 | Your signer needs <VSHORT>'s policy registered before it signs this. | board D5 L118, Q8 (b) |
 | T-VM-22 | box line 4 | Nothing moves until the signed transaction is sent and confirms. | board D5 L120, Q11 adopted |
@@ -297,8 +356,18 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | T-VM-33 | beside Continue, fee too high | Continue turns on when the fee is below the amount. | PROPOSED, from T-AC-25 |
 | T-VM-34 | under the buttons, nothing to move at Continue | <VSHORT> holds no confirmed coins to move now. Press Recheck balance on the wallet screen to read again. | PROPOSED |
 | T-VM-35 | under the buttons, PSBT check failed | Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved. | PROPOSED |
-| T-VM-36 | saved-PSBT note heading | You saved a PSBT that moves <AMOUNT> from <VSHORT> into this wallet | PROPOSED, from T-PN-03 |
-| T-VM-37 | saved-PSBT note body | Until it is signed and sent, and its transaction confirms, these coins stay in <VSHORT>. Once it confirms, they show in this wallet. A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | PROPOSED, from T-PN-05 |
+| T-VM-36 | saved-PSBT note heading (built with SP-12) | You saved a PSBT that moves <AMOUNT> from <VSHORT> into this wallet | PROPOSED, from T-PN-03 |
+| T-VM-37 | saved-PSBT note body (built with SP-12) | Until it is signed and sent, and its transaction confirms, these coins stay in <VSHORT>. Once it confirms, they show in this wallet. A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | PROPOSED, from T-PN-05 |
+| T-VM-38 | open block heading | <E> has opened to your heirs: they can spend these coins as soon as this move confirms | PROPOSED (review r1 I-1 item 9) |
+| T-VM-39 | open block body | <E> opened to your heirs at <EPOCH WHEN>. Moved into this wallet, these coins are under that date: your heirs can spend them as soon as the move confirms<, while in <VSHORT> they open at <WHEN hv>>. | PROPOSED; the bracketed clause only when `hv` is a number above `blocks`; calendar and both-dates forms as T-AC-35/T-AC-39's first sentence; not T-AC-18's "before and after the refresh confirms" (before the move confirms the coins are still in the variant) |
+| T-VM-40 | open block, field label | To move them anyway, type this sentence: | PROPOSED |
+| T-VM-41 | inside-lead block heading | These coins open to your heirs at <H>, <DAYS> from now, once moved into <E> | PROPOSED |
+| T-VM-42 | inside-lead block body | <E> opens to your heirs at <EPOCH WHEN>, whatever the wait. Moved into this wallet, these coins open to your heirs from <H><, sooner than in <VSHORT>, at <WHEN hv>>. | PROPOSED; the bracketed clause only when `hv` is a number above `h` |
+| T-VM-43 | tick box, both tick blocks | I know my heir can spend this from <H>, <DAYS> from now. | the built T-AC-28 form with `<H>` the After height, not epoch e's date (T-AC-38 / T-AC-42 forms for a calendar / both-dates label) |
+| T-VM-44 | sooner block heading | These coins open to your heirs sooner once moved into <E>: from <H>, <DAYS> from now | PROPOSED (Brian 2026-11-22 follow-up (2)) |
+| T-VM-45 | sooner block body | In <VSHORT> <OPENS>. Moved into this wallet, they all open to your heirs at <WHEN h>, so some or all of them open sooner than they do now. | PROPOSED; `<OPENS>` is "these coins open to your heirs at <WHEN hv>" when `hv` equals `hy`, else "your oldest coin opens to your heirs at <WHEN hv> and your newest at <WHEN hy>" |
+| T-VM-46 | Show details row 1 label | Receive descriptor of <VSHORT> | PROPOSED (Brian 2026-11-22 follow-up (3)) |
+| T-VM-47 | Show details row 2 label | Label of <VSHORT> | PROPOSED (Brian 2026-11-22 follow-up (3)) |
 
 ## VM-12 Decided by the author (each with its reason)
 
@@ -319,7 +388,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 7. The decoded-PSBT check (VM-7 step 6) and the move-set check before the hand-out (VM-7 step 3) are new against
    SP-11's Refresh job: a funds path that spends coins the holder cannot see in any list gets both.
 
-## VM-13 Errata to SPEC_screens_plan.md (applied with the build)
+## VM-13 Errata to SPEC_screens_plan.md and SPEC_grid.md (applied with the build)
 
 - **E-VM-1** `design/SPEC_screens_plan.md@df590a4a:L572`, replace the bullet with: "- Variant stack and variant screens:
   a later version. The variant notice, 'Move them into this wallet' and its confirm (with pass 1 Q8's registration
@@ -333,11 +402,22 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 - **E-VM-4** `design/SPEC_screens_plan.md@df590a4a:L162`: no change; "Hidden variants' coins never move here" stays
   true (Refresh and Move forward never spend them; only the move-in does).
 
+- **E-VM-5** `design/SPEC_grid.md@df590a4a:L322-324` (Brian's 11-19 words; Brian 2026-11-22 follow-up (1) took these
+  replacements): T-GR-117 and T-GR-119 replace "; a future version of Refugium Wallet can move them." with "; on <W>'s
+  screen, Move them into this wallet moves them into its Main wallet, where your heirs can still spend them."
+  (T-GR-119: "on each wallet's screen"). T-GR-118 replaces "; a future version of Refugium Wallet can move it." with
+  "; once it confirms, Move them into this wallet on <W>'s screen can move it." Reason: the shipped control now moves
+  these coins (STOP-VM-1 ruled (b)), so "a future version can move them" is false.
+
 ## VM-14 Tests that change
 
-None: the built wallet-screen and action tests construct no variant-holding wallet screen with an expectation of no
-notice. The build checks this with `git grep -n "stays where it is" crates/*/tests` (T-SD-05 rows keep their values)
-and by running the full suite; any test that breaks is listed in the build report with its new expected value.
+- E-VM-5 changes these existing rows to the new words: `crates/refugium-view/tests/grid.rs@df590a4a:L2198`, `:L2577`,
+  the T-GR-118 rows (`grid.rs@df590a4a:L2585` and any other that prints it), and
+  `crates/refugium-view/src/dashboard/grid/texts.rs@df590a4a:L125`, `:L129` (T-GR-118's const), `:L133`.
+- No other test: the built wallet-screen and action tests construct no variant-holding wallet screen with an
+  expectation of no notice. No test pins T-SD-05 (`git grep -n "stays where it is" crates/*/tests` prints nothing at
+  df590a4a). The build runs the full suite; any test that breaks is listed in the build report with its new expected
+  value.
 
 ## VM-15 TRACE rows (new tests; the test function carries the row name)
 
@@ -366,23 +446,32 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | vm_notice_order | VM-4 When | variants s = 3 and s = 1 with coins, s = 2 empty | two notices, Variant 1 first, then Variant 3; header line T-VM-05 |
 | vm_header_line | VM-3, T-VM-04 | as row 1 | "0.37000000 sBTC in Epoch I with a variant"; with no variant with coins, no line |
 | vm_no_notice_without_coins | VM-4 When | variant member with no outputs | no notice, no header line |
-| vm_button_off_open_epoch | VM-5 order 4 (STOP-VM-1) | e = 0 open, d(k) = 2 | off with T-VM-16 |
-| vm_button_off_inside_lead | VM-5 order 4 (STOP-VM-1) | e = 1 inside the lead, d(k) = 2 | off with T-VM-17 |
-| vm_button_off_taproot | VM-5 orders 6, 7 | variant receive descriptor `tr(`; then `wsh(` with no any-time part | off with the built taproot text; then with the built no-any-time text |
-| vm_button_order | VM-5 | no read with amounts and a `tr(` variant | off with the panel's text (order 1 wins) |
-| vm_step1_picture | VM-6 item 3 | as row 1, fee not typed | Before head "Before, in Variant 1", caption "Opens in <wait_text(hv - blocks)>"; Into "Into" / "Main wallet" / "Epoch I" / "0.35000000 + 0.02000000 sBTC"; After head "After, in the Main wallet", caption the built after_line for wallet (0, 1) |
+| vm_open_epoch_typed_confirm | VM-6 item 8 (open), VM-7 step 4, F5 | e = 0 open, d(k) = 2 | button on; step 1 shows T-VM-19f, T-VM-38, T-VM-39, T-VM-40, T-AC-22; Continue off with T-AC-25; typing "  i KNOW my heir  can spend this immediately " turns it on with T-AC-24; Build passes `accept_deadline` true |
+| vm_inside_lead_tick_names_after_height | VM-6 item 8 (inside the lead), F5 | e = 1 inside the lead, d(k) = 2, Main wait 52,560, E's date 20,000 blocks ahead; a second case with a Main wait of 4,320 and E's date 20,000 ahead | the tick reads "I know my heir can spend this from block <tip+20,000>, <DAYS> from now."; second case names block <tip+1+4,320>; Continue off with T-AC-29 until ticked; `accept_deadline` true |
+| vm_dk_none_kinds | VM-6 item 8, VM-2 kinds | d(k) none, o(k) = 1 | e = 0 gets the open block, e = 1 the inside-lead block; the button is on |
+| vm_deposits_no_block | VM-6 item 8 | e = d(k), variant wait 26,280 with a coin of 2 confirmations, Main wait 52,560 (the move opens later: T-VM-19d) | no block; Continue on with the fee accepted; `accept_deadline` false |
+| vm_sooner_all_tick_names_after_height | VM-6 items 1 and 8, T-VM-19e, T-VM-44, T-VM-45, F5 | e = d(k), variant (0, 1, 1) wait 105,120 with a coin of 1 confirmation (`hv` = `hy` = tip+105,119), Main wait 52,560, E's date far ahead | lead ends T-VM-19e; block T-VM-44, T-VM-45 (the "these coins open ... at" form), tick "I know my heir can spend this from block <tip+1+52,560>, <DAYS> from now."; Continue off with T-AC-29 until ticked; `accept_deadline` false |
+| vm_sooner_some_tick_names_after_height | VM-6 items 1 and 8, T-VM-19h, T-VM-45, F5 | variant (0, 1, 1) wait 26,280, coin A with 20,000 confirmations (`hv` = tip+6,281) and coin B with 1 (`hy` = tip+26,279), wallet (0, 1) takes deposits, wait 52,560, epoch date at tip+26,000 (so `h` = tip+26,000, above `hv`, below `hy`) | lead ends T-VM-19h "at <WHEN h>"; block T-VM-44, T-VM-45 (the "oldest ... newest" form); the tick names block tip+26,000; Continue off with T-AC-29 until ticked |
+| vm_later_no_block | VM-6 items 1 and 8, T-VM-19d | the same fixture as the row above with the epoch date at tip+40,000 (`h` = tip+40,000, at or above `hy`) | lead ends T-VM-19d; no block |
+| vm_build_d_refused | VM-7 step 2, VM-5 orders 2, 3 | at Continue d(k) is refused; then o(k) refused with e < d(k) | no `api::address` call; wallet (k, e) shows with the button off and T-WS-19 (then mr's panel) |
+| vm_button_off_o_refused | VM-5 order 3 | e < d(k), o(k) refused | off with mr's panel's text; no block drawn |
+| vm_button_off_taproot | VM-5 orders 5, 6 | variant receive descriptor `tr(`; then `wsh(` with no any-time part | off with the built taproot text; then with the built no-any-time text |
+| vm_button_order | VM-5 | a job runs and a `tr(` variant | off with the running job's line (order 1 wins) |
+| vm_step1_picture | VM-6 item 3 | as row 1, fee not typed; plus a second case: epoch e open, variant label with the wait and no `from height` part, coin with 2 confirmations | Before head "Before, in Variant 1", caption "Opens in <wait_text(hv - blocks)>"; Into "Into" / "Main wallet" / "Epoch I" / "0.35000000 + 0.02000000 sBTC"; After head "After, in the Main wallet", caption the built after_line for wallet (0, 1); second case: caption "Opens in <wait_text(hv - blocks)>", not "Open to your heirs now" (`src_kind` None) |
 | vm_step1_details | VM-6 item 5 | as row 1, fee estimate 1,000 sat | rows in order: "Coins moved, from Variant 1, 26,280-block wait (164 to 201 days)" 0.02000000 sBTC; "Network fee, paid from these coins" "about 0.00001000 sBTC"; "Arrives in the Main wallet" "0.02000000 sBTC minus about 0.00001000 sBTC"; "Their new wait ends" "block <h> · about <date>"; "After this, the Epoch I cell" "follows the Main wallet: <LEFT> left, no stack marks" |
 | vm_step1_details_no_cell_row | VM-6 item 5 | a second variant with coins | no "After this, the Epoch I cell" row |
-| vm_step1_lead_cases | T-VM-19a to e | (1) wait wallet with an epoch date, variant wait 26,280; (2) wait wallet without a date, same variant; (3) a date wallet whose epoch date is a height, a no-wait variant; (4) wait wallet with an epoch date, a variant with a 105,120 wait and a coin of 1 confirmation | (1) T-VM-19a + T-VM-19d; (2) T-VM-19b + T-VM-19d; (3) T-VM-19c + T-VM-19d; (4) T-VM-19a + T-VM-19e |
-| vm_box_lines | VM-6 item 7, F10 | as row 1 | the box lines in order T-VM-20, T-VM-21, T-AC-15 with V's any-time paths, T-VM-22, T-AC-16, `<VSHORT>` "Variant 1" |
+| vm_step1_lead_cases | T-VM-19a to h | (1) wait wallet with an epoch date, variant wait 26,280, coin of 2 confirmations; (2) wait wallet without a date, same variant; (3) a date wallet whose epoch date is a height, a no-wait variant; (4) wait wallet with an epoch date, a variant with a 105,120 wait and a coin of 1 confirmation; (5) the A/B fixture of vm_sooner_some_tick_names_after_height; (6) epoch e open; (7) epoch e inside the lead | (1) T-VM-19a + T-VM-19d; (2) T-VM-19b + T-VM-19d; (3) T-VM-19c + T-VM-19d; (4) T-VM-19a + T-VM-19e; (5) T-VM-19a + T-VM-19h; (6) T-VM-19f alone; (7) T-VM-19a + T-VM-19g |
+| vm_box_lines | VM-6 item 7, F10 | as row 1 | the box lines in order T-VM-20, T-VM-21, (the fold, closed) T-AC-15 with V's any-time paths, T-VM-22, T-AC-16, `<VSHORT>` "Variant 1" |
+| vm_policy_fold_shown | VM-6 item 7 (Brian follow-up (3)) | as row 1, the fold pressed open | the fold sits directly under T-VM-21, closed on open of step 1; opened it shows T-VM-46 "Receive descriptor of Variant 1" with the descriptor and its `#` checksum, and T-VM-47 "Label of Variant 1" with the label |
+| vm_policy_fold_equals_export | VM-6 item 7 | the kept export of the fixture card, for (k, e, s) = (0, 1, 1) | the fold's descriptor string equals the export's `WatchDescriptor` descriptor whose label begins `member (1, 1) ` and ends `shape 0 (id ...)`, and the fold's label equals that entry's label, character for character |
 | vm_fee_estimate_blocks_continue | VM-6 items 6, 9, F7 | variant 2,000 sat, estimate 2,000 sat | T-VM-32 shows; Continue off with T-VM-33 |
 | vm_build_call_exact | VM-7, F1 to F4 | scripted Core: variant outputs A, B confirmed, C unconfirmed; Main wallet output M confirmed; a second variant's output V2 | `walletcreatefundedpsbt` inputs exactly {A, B}; outputs `[{<wallet (0, 1)'s next receive address>: A+B}]`; `add_inputs` false; `subtractFeeFromOutputs` [0]; no `changeAddress`; `api::address` got epoch 1, slot 0, shape 0, change false, accept_deadline false; no `getaddressinfo` call |
 | vm_build_set_changed | VM-7 step 3, F6 | step 1 drawn for {A, B}; at Continue `listunspent` gives {A} | no `api::address` call; step 1 redrawn for {A}; T-AC-33 under the buttons |
 | vm_build_empty_set | VM-7 step 3 | at Continue the variant has no confirmed output | no `api::address` call; T-VM-34 under the buttons |
-| vm_build_chain_moved | VM-7 step 2, F6 | at Continue d(k) moved past e | no `api::address` call; wallet (k, e) shows with the button off and T-VM-17 |
+| vm_build_kind_changed | VM-7 step 2, F6 | step 1 drawn with e taking deposits (no block); at Continue d(k) moved past e | no `api::address` call; step 1 redrawn with the inside-lead block, box unticked, T-AC-33 under the buttons |
 | vm_build_decoded_mismatch_stops | VM-7 step 6, F3, F4 | scripted `decodepsbt` with a second output | no PSBT kept; step 1 with T-VM-35 |
 | vm_core_refusal_shown | VM-7, F7 | `walletcreatefundedpsbt` replies -4 "The transaction amount is too small to pay the fee" | step 1 shows "Bitcoin Core refused: The transaction amount is too small to pay the fee" |
-| vm_note_texts | VM-8, F9 | a saved move-in PSBT of 2,000,000 sat | the wallet screen's note: T-VM-36 "You saved a PSBT that moves 0.02000000 sBTC from Variant 1 into this wallet", T-VM-37 |
+| vm_note_texts (owed-to SP-12: not in this build's RED set; goes GREEN with SP-12's note store) | VM-8, F9 | a saved move-in PSBT of 2,000,000 sat | the wallet screen's note: T-VM-36 "You saved a PSBT that moves 0.02000000 sBTC from Variant 1 into this wallet", T-VM-37 |
 | vm_after_partial_move | VM-9, F8 | read after the move tx: the variant keeps its unconfirmed C | the notice stays with T-VM-10; the header line stays |
 | vm_after_move_read | VM-9 | read after the move tx, the variant has no outputs | no notice, no header line; the cell has no stack marks |
 | vm_no_seed_prompt | F11 | walk notice, step 1, Continue, step 2, save | no screen holds a seed, plate or key entry field; no `api::` call other than `address` and the epoch calls |
@@ -399,39 +488,39 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | VM-4 when and order | vm_notice_order, vm_no_notice_without_coins, vm_gui_notice_shown |
 | VM-4 body cases (a) to (d) | vm_notice_no_wait, vm_notice_wait_ended, vm_notice_unconfirmed_only, vm_notice_board_text, vm_notice_main_empty, vm_notice_main_opens_first, vm_notice_other_variant |
 | VM-4 item 3 (T-VM-15) | vm_notice_unconfirmed_line |
-| VM-5 orders 1 to 8 | vm_button_order, vm_button_off_open_epoch, vm_button_off_inside_lead, vm_notice_unconfirmed_only, vm_button_off_taproot; order 2 and 8 by the built rows of SP-8 (the same predicates) |
+| VM-5 orders 1 to 7 | vm_button_order, vm_build_d_refused, vm_button_off_o_refused, vm_notice_unconfirmed_only, vm_button_off_taproot; orders 1, 2 and 7 also by the built rows of SP-8 (the same predicates) |
+| VM-6 item 8, the acknowledgement blocks | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_dk_none_kinds, vm_deposits_no_block, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_later_no_block |
+| VM-6 item 7, the policy fold | vm_policy_fold_shown, vm_policy_fold_equals_export |
+| VM-13 E-VM-5, VM-14 | the changed grid rows listed in VM-14 |
 | VM-6 lead | vm_step1_lead_cases |
-| VM-6 picture | vm_step1_picture |
+| VM-6 picture (src_kind None) | vm_step1_picture |
 | VM-6 Details | vm_step1_details, vm_step1_details_no_cell_row |
 | VM-6 fee and Continue | vm_fee_estimate_blocks_continue |
 | VM-6 box | vm_box_lines |
 | VM-6 crumb, Cancel, Esc | vm_gui_button_opens_step1 |
-| VM-7 steps 1 to 6 | vm_build_chain_moved, vm_build_set_changed, vm_build_empty_set, vm_build_call_exact, vm_build_decoded_mismatch_stops, vm_core_refusal_shown, vm_regtest_move_in |
-| VM-8 step 2 and the note | vm_note_texts; step 2 lines by SP-11's built rows |
+| VM-7 steps 1 to 6 | vm_build_kind_changed, vm_build_d_refused, vm_build_set_changed, vm_build_empty_set, vm_build_call_exact, vm_build_decoded_mismatch_stops, vm_core_refusal_shown, vm_regtest_move_in |
+| VM-8 step 2 and the note | vm_note_texts (owed-to SP-12); step 2 lines by SP-11's built rows |
 | VM-9 after | vm_after_partial_move, vm_after_move_read |
 | VM-10 F1 to F13 | as VM-10's rows column |
 
 ## VM-17 STOPs and questions
 
-### STOP-VM-1 (funds) Move-in when wallet (k, e)'s epoch is open, inside the lead, or d(k) is none
+### STOP-VM-1 (funds) RULED (b), Brian 2026-11-22 (changed from (a)): move-in when wallet (k, e)'s epoch is open, inside the lead, or d(k) is none
 
-A variant's coins may sit in an epoch e below d(k): one that has opened to the heirs (e < o(k)) or opens within 180
-days (o(k) <= e < d(k)). Moving them into wallet (k, e) puts them under that epoch's date, so they open to the heirs at
-once or soon, perhaps sooner than they would have in the variant. No ruling covers it: the boards draw only an epoch
-that takes deposits (D3: "Rainy-day refuge Epoch I (takes deposits ...)"); SP-11's acknowledgement blocks are ruled for
-Refresh (coins already in that epoch), not for coins arriving from a variant; and Brian's 11-19 grid banner texts
-T-GR-117 and T-GR-119 (`design/SPEC_grid.md@df590a4a:L322-324`) already tell the holder, for variant coins in an open
-wallet, "a future version of Refugium Wallet can move them".
+The button stays on in those epochs; the holder confirms with Refresh's typed sentence (open) or one tick box (inside
+the lead), accepting the earlier opening; no redirect to the depositing epoch (VM-1, VM-6 item 8, VM-7 step 4, F5,
+`C:memory/variant-move-in-open-epoch-off-2026-11-22.md`). Brian's follow-up (2) extends the same gate to any move that
+opens a coin sooner in an epoch that takes deposits (T-VM-19e, T-VM-19h). Options (a) off and (c) a redirect are
+superseded.
 
-- (a) **Recommended.** Off for e < d(k) and for d(k) none, with T-VM-16 (open), T-VM-17 (inside the lead) or T-SD-10
-  (d(k) none); `accept_deadline` always false. Agrees with T-GR-117/119; no coin is moved to a sooner opening; such
-  coins stay where they are until a future version can move them forward.
-- (b) On, with SP-11's Refresh blocks reused: the typed sentence T-AC-22 for an open epoch, the tick box for inside
-  the lead, `accept_deadline` true; new heading and body texts owed.
-- (c) On, but the target becomes the Main wallet of d(k) (as Move forward), with a different label than
-  "Move them into this wallet" (the label is ruled final, so this needs a new ruling).
+### STOP-VM-2 (funds) A sooner-opening check that cannot be made
 
-Until answered, VM-5 order 4 is built as (a)'s off state, which is the safe default; nothing in (b) or (c) is built.
+In an epoch that takes deposits or later, VM-6 item 8's sooner block needs `hv`, `hy` and `h` as numbers. When one is
+unknown (a variant label the reading rule cannot turn into an opening, or a date wallet whose date is not a height),
+the spec cannot tell whether the move opens a coin sooner, and Brian's follow-up (2) does not say what to do. Options:
+(a) button on, with the tick block T-VM-44 naming epoch e's date as the opening (new texts owed); (b) button off with a
+new reason text; (c) no block (as the lead's full stop reads today). Until answered the build shows no block for
+these cases and does not build rows for them; the coordinator routes the question to Brian.
 
 ### Q-1 (wording, not a STOP) T-VM-20's "Refugium adds it from your seed phrases and Refugium plate"
 
@@ -443,5 +532,5 @@ set up this wallet" (not proposed for the build).
 ## VM-18 Not in this spec
 
 - The variant stack, a variant's own screen, its Receive, Refresh and Move forward (VariantsRuledV3): a later version.
-- Moving a variant's coins to another epoch: a later version (STOP-VM-1 (c) would change this).
-- The grid's marks and banners: SPEC_grid, built; T-GR-117/119's words stay (they agree with STOP-VM-1 (a)).
+- Moving a variant's coins to another epoch: a later version.
+- The grid's marks and banners: SPEC_grid, built; only their last words change, by E-VM-5 (VM-13).
