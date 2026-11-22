@@ -64,6 +64,8 @@ pub struct KitCard {
     pub emergency_line: Option<String>,
     /// The accessible description (D24-E34 (4)); empty on a plain card.
     pub spoken: String,
+    /// The seat of each key tile, in tile order: the seats of the kit's `mk1 plates:` line.
+    pub key_seats: Vec<usize>,
 }
 
 /// One plate tile.
@@ -446,5 +448,6 @@ fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env
         multi,
         emergency_line: None,
         spoken: spoken.join("\n"),
+        key_seats: keys,
     }
 }

@@ -5,6 +5,7 @@
 //! G-5a); `ui` (the generated Slint module) is the one exception, and
 //! `scripts/check-unwrap-deny.sh` checks both facts.
 
+pub mod app_settings;
 pub mod args;
 pub mod balance_round;
 pub mod child;
@@ -14,6 +15,7 @@ pub mod create_round;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod grid_round;
+pub mod help;
 pub mod launcher;
 pub mod libcheck;
 pub mod message_child;

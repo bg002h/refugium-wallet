@@ -1062,6 +1062,7 @@ impl Real {
         let a0 = member00_address();
         let sc = script(&a0);
         let app = AppWindow::new().unwrap();
+        common::quiet_settings();
         app.window()
             .set_size(slint::LogicalSize::new(1440.0, 4000.0));
         let clock = TestClock::default();

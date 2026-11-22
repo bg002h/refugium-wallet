@@ -10,9 +10,49 @@ pub const TIP_NOTE: &str = "In Refugium Wallet the tip comes from your Bitcoin C
 /// §8.3 step 1 (MD23-18): why Manual is disabled.
 pub const MANUAL_REASON: &str = "Manual (your own template) is not part of this version.";
 
-/// §8.3: why steps 6 to 9 are disabled.
-pub const STEPS_6_TO_9_REASON: &str = "Engraving, the closing sitting, signer registration and the \
-first address are not part of this version.";
+/// T-CE-40 (C9-12): why a later step is locked, and the reason of a Continue that waits; `<step>` is
+/// a rail title.
+pub const LOCKED_STEP: &str = "Finish <step> first.";
+/// T-CE-41 (C9-12): "Continue to Engrave", disabled.
+pub const MINT_FIRST: &str = "Mint the Refugium first.";
+
+/// T-CE-01: step 6's intro.
+pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed.";
+/// T-CE-02: step 6's tick.
+pub const ENGRAVED: &str = "Engraved";
+/// T-CE-03: beside the label plate.
+pub const LABEL_OPTIONAL: &str = "Optional: it can be engraved later.";
+/// T-CE-04: under step 6's list.
+pub const ENGRAVE_SEED_NOTE: &str =
+    "Seed plates (MS1) are not listed: each is engraved where its seed is made.";
+/// T-CE-05: step 7's intro.
+pub const CLOSING_INTRO: &str = "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate.";
+/// T-CE-06: step 7 part 2's heading.
+pub const CLOSING_LIST_HEADING: &str = "mr's closing checklist";
+/// T-CE-07: step 7 part 2's tick.
+pub const CLOSING_DONE: &str = "Done";
+/// T-CE-08: step 7 part 3's heading.
+pub const SPOT_HEADING: &str = "Read back each plate";
+/// T-CE-09: step 7 part 3's lead.
+pub const SPOT_LEAD: &str = "Read these characters from the steel, not from this screen. Refugium Wallet made these plates, so this reveals nothing new.";
+/// T-CE-10: a range field's label.
+pub const SPOT_FIELD: &str = "<plate title>: characters <A> to <B>";
+/// T-CE-11: a match.
+pub const SPOT_MATCH: &str = "Matches the plate Refugium Wallet made.";
+/// T-CE-12: a range's first mismatch.
+pub const SPOT_DIFFERS: &str =
+    "These characters differ from the plate Refugium Wallet made. Read them again from the steel.";
+/// T-CE-13: a range's second mismatch.
+pub const SPOT_DIFFERS_TWICE: &str =
+    "They still differ. Type the whole plate as it is on the steel.";
+/// T-CE-14: the whole-plate field's label.
+pub const SPOT_WHOLE_FIELD: &str = "<plate title>, the whole plate";
+/// T-CE-15: one differing character.
+pub const SPOT_ONE_CHAR: &str = "One character differs: <plate title> is misengraved. Destroy it, engrave it again, tick it again at Engrave, then check it here again.";
+/// T-CE-16: two or more differing characters.
+pub const SPOT_MANY_CHARS: &str = "<N> characters differ from the plate Refugium Wallet made. Check that this is <plate title>, then type it again. Make no deposit until every plate matches.";
+/// T-CE-52: under step 7 part 2's rows.
+pub const SIGNER_LINE_NOTE: &str = "mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it.";
 
 // ---- walk-2 PR 2: step 2 (§8.3 "Step 2's page", "Step 2's gate", "Cleared
 // keys notice" [D24-E23]; PROVISIONAL P-8, P-8b, P-8c, P-9, P-10, P-18c).
@@ -500,7 +540,7 @@ pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined b
 <seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
 mr's text (Show details, below) and in step 5's closing checklist.";
 /// The last to-do.
-pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both.";
+pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
 /// A to-do, spoken before its text.
 pub const TODO_SPOKEN: &str = "To do: ";
 /// "Keep a copy": its title (P-16).
@@ -623,9 +663,6 @@ pub const HIDE_CHECKLIST: &str = "Hide the closing checklist";
 pub const SHOW_OTHER_LINES: &str = "Show mr's other plate lines";
 /// mr's other plate lines, open.
 pub const HIDE_OTHER_LINES: &str = "Hide mr's other plate lines";
-/// Item 6's note.
-pub const END_NOTE: &str = "Create ends here in this version: engraving, the closing sitting, \
-signer registration and the first address are not part of it.";
 /// The tiles' kinds: card, seed, key.
 pub const TILE_KINDS: [&str; 3] = ["MR1", "MS1", "MK1"];
 /// The card tile's mark (D24-E34 (2)): "◊", U+25CA.
@@ -665,7 +702,6 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 TODO_TITLE", TODO_TITLE),
     ("§8.3 TODO_SAVE", TODO_SAVE),
     ("§8.3 TODO_SEAT", TODO_SEAT),
-    ("§8.3 TODO_ENGRAVE", TODO_ENGRAVE),
     ("§8.3 TODO_SPOKEN", TODO_SPOKEN),
     ("§8.3 KEEP_COPY_TITLE", KEEP_COPY_TITLE),
     ("§8.3 KEEP_COPY_TEXT", KEEP_COPY_TEXT),
@@ -698,7 +734,6 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 HIDE_CHECKLIST", HIDE_CHECKLIST),
     ("§8.3 SHOW_OTHER_LINES", SHOW_OTHER_LINES),
     ("§8.3 HIDE_OTHER_LINES", HIDE_OTHER_LINES),
-    ("§8.3 END_NOTE", END_NOTE),
     ("§8.3 TILE_KINDS[0]", TILE_KINDS[0]),
     ("§8.3 TILE_KINDS[1]", TILE_KINDS[1]),
     ("§8.3 TILE_KINDS[2]", TILE_KINDS[2]),
@@ -956,3 +991,65 @@ pub fn w2_h_07(l: char) -> String {
     "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card."
         .replace("<L>", &l.to_string())
 }
+
+// ---- step 8 Register signers (the Create 6-9 spec C9-6; T-CE-17 to T-CE-25, T-CE-45 to T-CE-51) ----
+
+/// T-CE-17: step 8's intro.
+pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. Register it with the Coldcard's Skip Checks setting off.";
+/// T-CE-18: the wallet line.
+pub const REGISTER_WALLET: &str = "Wallet: <WALLET>. Its name on each signer: <NAME>.";
+/// T-CE-19: the file button.
+pub const REGISTER_SAVE_FILE: &str = "Save the registration file…";
+/// T-CE-20: after a save.
+pub const REGISTER_SAVED: &str = "Saved to <path>. From this computer, copy it to each signer's microSD card and import it on the signer.";
+/// T-CE-21: a seat's radio.
+pub const REGISTER_REGISTERED: &str = "Registered";
+/// T-CE-22: a seat's radio.
+pub const REGISTER_REFUSED_RADIO: &str = "Refused";
+/// T-CE-23: under a refused seat.
+pub const REGISTER_REFUSED: &str = "The signer refused it. If it says \"missing in descriptor\" or \"wrong pubkey\", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase, check the fingerprint on the Coldcard's main screen, then register again. If it says \"wrong chain\", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered.";
+/// T-CE-24: under the rows while a seat is not Registered.
+pub const REGISTER_SEATS_LINE: &str =
+    "No address is offered until every seat is registered: each signer checks its own key only.";
+/// T-CE-25: steps 1 to 5 once live.
+pub const LIVE_NOTE: &str = "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it.";
+/// T-CE-45: the tip's height field.
+pub const TIP_HEIGHT_FIELD: &str = "Height from First address";
+/// T-CE-46: the tip's median time field.
+pub const TIP_TIME_FIELD: &str = "Median time from First address";
+/// T-CE-47: the offline-copy tick.
+pub const OFFLINE_COPY_TICK: &str = "I opened the copy that never left this offline computer";
+/// T-CE-48: the tip button.
+pub const USE_THIS_TIP: &str = "Use this tip";
+/// T-CE-49: a typed tip older than the kept one.
+pub const TIP_OLDER: &str = "This tip is older than the one this wallet was worked out at. Type the height and time First address shows.";
+/// T-CE-50: the file button's reason before the offline tick.
+pub const OFFLINE_COPY_REASON: &str = "Tick that this is the copy that never left this computer.";
+/// T-CE-51: once every seat is Registered.
+pub const SAVE_TWICE: &str = "Save this work twice: one copy for the online computer, and one on a drive that never leaves this offline computer. If First address sends you back, open the second one here.";
+
+// ---- step 9 First address (C9-7; T-CE-26 to T-CE-28, T-CE-31, T-CE-32, T-CE-44) ----
+
+/// T-CE-26: step 9's button.
+pub const FIRST_ADDRESS_BUTTON: &str = "Show the first address";
+/// T-CE-27: step 9's tick.
+pub const FIRST_ADDRESS_TICK: &str = "My signer shows this same address";
+/// T-CE-28: Copy's reason while the tick is not ticked.
+pub const FIRST_ADDRESS_COPY_WAITS: &str = "Copy waits until your signer shows this same address.";
+/// T-CE-31: step 9's intro.
+pub const FIRST_ADDRESS_INTRO: &str = "The first deposit address of this Refugium, shown on a registered signer and checked against this screen.";
+/// T-CE-32: under the address.
+pub const FIRST_ADDRESS_UNDER: &str =
+    "On your signer: Address Explorer, then <NAME>. Its first address (index 0) must be this one.";
+/// T-CE-44: the epoch is too close.
+pub const FIRST_ADDRESS_TOO_CLOSE: &str = "This wallet's first deadline is now too close to hand out an address: the chain is at height <H>, median time <T>. On the offline computer, open the copy you kept there, type this height and time at Register signers, and register the new wallet on every signer.";
+
+// ---- the ready note and the finish (C9-8; T-CE-29, T-CE-30, T-EN-01) ----
+
+/// T-EN-01: the finish button.
+pub const OPEN_YOUR_REFUGIUM: &str = "Open your Refugium";
+/// T-CE-29: the ready note's title.
+pub const READY_TITLE: &str = "Your Refugium is ready";
+/// T-CE-30: the ready note's line.
+pub const READY_LINE: &str =
+    "Every step is done. The dashboard shows where your bitcoin rests and what needs you next.";

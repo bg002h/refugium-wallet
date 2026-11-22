@@ -69,6 +69,10 @@ pub const KIND_KIT_NOTES: u16 = 0x0009;
 /// Record kind: a Create-made setup's Mint replay, the tip, the clock and the consents of its
 /// Mint, 25 bytes (home tier 2), SL-11.
 pub const KIND_MINT_REPLAY: u16 = 0x000A;
+/// Record kind: a Create-made setup's step record, what steps 6 to 9 keep (home tier 2, UTF-8
+/// JSON), C9-20 item 6. 0x000B is the saved-PSBT note's and 0x000C is held for the Restore
+/// roles record.
+pub const KIND_STEP_RECORD: u16 = 0x000D;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.

@@ -1,0 +1,144 @@
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+//! The explainer, the definitions and Settings (Create 6-9 spec C9-9 to C9-11): the texts on
+//! `HelpBridge`, the switch kept in `app-settings`, the explainer's first show and its way back
+//! from the pages it opens. The rules are `app_settings`'s and the texts are refugium-view's;
+//! this module forwards.
+
+use std::cell::Cell;
+
+use refugium_view::route::Route;
+use refugium_view::texts;
+use slint::ComponentHandle;
+
+use crate::app_settings;
+use crate::ui::{self, AppWindow, HelpBridge, ShellBridge};
+
+thread_local! {
+    /// The explainer opened a page: its Close and Esc bring the explainer back (C9-9 item 5).
+    static RETURN: Cell<bool> = const { Cell::new(false) };
+}
+
+fn grid_text(id: &str) -> slint::SharedString {
+    refugium_view::dashboard::grid::texts::t(id).into()
+}
+
+/// Set the texts and the stored switch, and take the bridge's callbacks.
+pub fn install(app: &AppWindow) {
+    let b = app.global::<HelpBridge>();
+    b.set_definitions(app_settings::definitions());
+    b.set_explainer_title(texts::HOW_REFUGIUM_WORKS.into());
+    b.set_explainer_close(texts::EXPLAINER_CLOSE.into());
+    // STOP-11 (b): one T-NV-01 in the panel area in place of the three panels.
+    b.set_explainer_panel(texts::NV_UNBUILT.into());
+    b.set_entry_finding(texts::FINDING_YOUR_WAY.into());
+    b.set_entry_manual(texts::RECOVERY_MANUAL.into());
+    b.set_entry_glossary(texts::GLOSSARY.into());
+    b.set_explainer_line(texts::EXPLAINER_LINE.into());
+    b.set_hd_eyebrow(texts::HD_EYEBROW.into());
+    b.set_hd_word(texts::HD_WORD.into());
+    b.set_hd_text(grid_text("T-GR-60"));
+    b.set_hd_more_text(grid_text("T-GR-61"));
+    b.set_hd_more(grid_text("T-GR-62"));
+    b.set_hd_less(grid_text("T-GR-63"));
+    b.set_hd_source(grid_text("T-GR-64"));
+    b.set_hd_link(grid_text("T-GR-65"));
+    b.set_settings_kicker(texts::SETTINGS_KICKER.into());
+    b.set_settings_title(texts::SETTINGS_TITLE.into());
+    b.set_help_heading(texts::HELP_HEADING.into());
+    b.set_help_switch(texts::HELP_SWITCH.into());
+    b.set_help_switch_desc(texts::HELP_SWITCH_DESC.into());
+    b.set_help_kept(texts::HELP_KEPT.into());
+    b.set_state_on(texts::STATE_ON.into());
+    b.set_state_off(texts::STATE_OFF.into());
+    b.set_row_manual(texts::ROW_MANUAL.into());
+    b.set_row_glossary(texts::ROW_GLOSSARY.into());
+    b.set_off_title(texts::OFF_TITLE.into());
+    b.set_off_body(texts::OFF_BODY.into());
+    b.set_off_how(texts::OFF_HOW.into());
+    b.set_off_step_1(texts::OFF_STEP_1.into());
+    b.set_off_step_2(texts::OFF_STEP_2.into());
+    b.set_off_turn_back_on(texts::OFF_TURN_BACK_ON.into());
+    b.set_off_keep_off(texts::OFF_KEEP_OFF.into());
+
+    // The switch: each time it goes from On to Off the off modal opens at once; turning On
+    // shows nothing (C9-10 item 6).
+    let w = app.as_weak();
+    b.on_set_definitions(move |on| {
+        let Some(app) = w.upgrade() else { return };
+        let was = app_settings::definitions();
+        app_settings::set_definitions(on);
+        let b = app.global::<HelpBridge>();
+        b.set_definitions(on);
+        if was && !on {
+            b.invoke_close_card();
+            b.set_off_open(true);
+        }
+    });
+    let w = app.as_weak();
+    b.on_turn_back_on(move || {
+        let Some(app) = w.upgrade() else { return };
+        app_settings::set_definitions(true);
+        app.global::<HelpBridge>().set_definitions(true);
+    });
+    // The card's link T-GR-65: Settings, with the keyboard focus on the switch.
+    let w = app.as_weak();
+    b.on_open_settings(move || {
+        let Some(app) = w.upgrade() else { return };
+        app.global::<HelpBridge>().set_focus_switch(true);
+        app.global::<ShellBridge>()
+            .invoke_navigate(ui::Route::RailSettings);
+    });
+    // The explainer's three buttons open their pages and the explainer comes back after them.
+    let w = app.as_weak();
+    b.on_explainer_entry(move |name| {
+        let Some(app) = w.upgrade() else { return };
+        let to = if name == texts::FINDING_YOUR_WAY {
+            ui::Route::FindingYourWay
+        } else if name == texts::RECOVERY_MANUAL {
+            ui::Route::ManualPage
+        } else {
+            ui::Route::GlossaryPage
+        };
+        RETURN.with(|r| r.set(true));
+        app.global::<ShellBridge>().invoke_navigate(to);
+    });
+}
+
+/// The dashboard opened for the Refugium with this set id (Restore step 6, Create's finish or
+/// Open saved work): the first time on this computer the explainer shows by itself, and is
+/// recorded as shown when it opens (C9-9 item 2).
+pub fn dashboard_opened(app: &AppWindow, set_id: Option<&str>) {
+    let Some(set_id) = set_id else { return };
+    if app_settings::is_explained(set_id) {
+        return;
+    }
+    app_settings::mark_explained(set_id);
+    let b = app.global::<HelpBridge>();
+    b.set_explainer_header(false);
+    b.set_explainer_open(true);
+}
+
+/// A navigation to `to`: the way back to the explainer holds only for its own three pages.
+pub fn navigated(to: Route) {
+    if !matches!(
+        to,
+        Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage
+    ) {
+        RETURN.with(|r| r.set(false));
+    }
+}
+
+/// Close or Esc moved from `from` to `to`: from a page the explainer opened, the dashboard
+/// shows with the explainer open again.
+pub fn page_closed(app: &AppWindow, from: Route, to: Route) {
+    let came = RETURN.with(|r| r.replace(false));
+    if came
+        && to == Route::Dashboard
+        && matches!(
+            from,
+            Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage
+        )
+    {
+        app.global::<HelpBridge>().set_explainer_open(true);
+    }
+}

@@ -1418,18 +1418,22 @@ fn s6_kit_page_on_screen() {
     );
     assert!(b.invoke_open_step(6));
     settle(&app);
-    // (a) the closing line: under the end note, above "Saved to <path>.".
+    // (a) the closing line (T-CE-42, C9-16 row 6): no end note above it, and above "Saved to <path>.".
     let saved_whole = format!("Saved to {}.", whole.display());
     assert_eq!(b.get_saved_to().as_str(), saved_whole);
-    let (t_end, t_close, t_saved) = (
-        top(&app, refugium_view::create::END_NOTE),
-        top(&app, menu::KITS_CLOSING_LINE),
-        top(&app, &saved_whole),
-    );
     assert!(
-        t_end < t_close && t_close < t_saved,
-        "{t_end} {t_close} {t_saved}"
+        !common::shows_line(
+            &app,
+            "Create ends here in this version: engraving, the closing sitting, signer registration and the first address are not part of it."
+        ),
+        "the end note is shown"
     );
+    assert_eq!(
+        menu::KITS_CLOSING_LINE,
+        "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail."
+    );
+    let (t_close, t_saved) = (top(&app, menu::KITS_CLOSING_LINE), top(&app, &saved_whole));
+    assert!(t_close < t_saved, "{t_close} {t_saved}");
     // Bob's Heir kit: the button opens the dialog at that kit's name.
     let set = b.get_set_id();
     let heir_btn = save_kit().into_iter().nth(2).unwrap();

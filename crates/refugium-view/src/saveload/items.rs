@@ -3,7 +3,7 @@
 use super::file::Clock;
 use super::format::{
     Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES,
-    KIND_MINT_REPLAY, KIND_NAME, Record,
+    KIND_MINT_REPLAY, KIND_NAME, KIND_STEP_RECORD, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
 use crate::create::{CreateModel, MintReplay};
@@ -199,6 +199,9 @@ pub(super) struct Continuation {
     pub(super) digest: String,
     /// The kit notes record's text.
     pub(super) kit_notes: String,
+    /// The step record's bytes, when the item holds one (several are read as bytes that do not
+    /// parse).
+    pub(super) step_record: Option<Vec<u8>>,
     /// The step Continue opens.
     pub(super) step: u8,
     /// That step's title.
@@ -231,7 +234,15 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
     let card_text = String::from_utf8(only_record(item, KIND_CARD_TEXT)?.data.clone()).ok()?;
     let digest = String::from_utf8(only_record(item, KIND_CARD_DIGEST)?.data.clone()).ok()?;
     let kit_notes = String::from_utf8(only_record(item, KIND_KIT_NOTES)?.data.clone()).ok()?;
-    let step = model.after_mint_step();
+    let mut records = item.records.iter().filter(|r| r.kind == KIND_STEP_RECORD);
+    let step_record = records.next().map(|r| {
+        if records.next().is_some() {
+            Vec::new()
+        } else {
+            r.data.clone()
+        }
+    });
+    let step = model.continue_step(step_record.as_deref());
     let title = model.rail().get(usize::from(step) - 1)?.title;
     Some(Continuation {
         draft,
@@ -239,6 +250,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
         card_text,
         digest,
         kit_notes,
+        step_record,
         step,
         title,
     })
@@ -323,6 +335,11 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
                 kind: KIND_MINT_REPLAY,
                 tier: 2,
                 data: create.mint_replay()?.to_bytes(),
+            },
+            Record {
+                kind: KIND_STEP_RECORD,
+                tier: 2,
+                data: create.step_record()?.to_bytes(),
             },
         ],
     ))

@@ -141,7 +141,7 @@ pub const FW_ITEMS: [&str; 13] = [
     "Plates. Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page.",
     "Signers. Which signer has each wallet's policy registered, as this app recorded it.",
     "Node. Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it.",
-    "Settings. This computer's settings, with rows for the Recovery manual and the glossary.",
+    "Settings. This computer's settings: Help while you learn, and rows for the Recovery manual and the glossary.",
     "Any cell opens its wallet. Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too.",
     "Recheck balance. Reads this Refugium from your node again. The time of the last read is beside it.",
     "Receive. Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address.",
@@ -169,6 +169,78 @@ pub const RECOVERY_MANUAL: &str = "Recovery manual";
 pub const GLOSSARY: &str = "Glossary";
 /// The "Finding your way" entry (SP-13).
 pub const FINDING_YOUR_WAY: &str = "Finding your way";
+
+/// T-HD-01: the definition card's eyebrow (C9-10 item 3).
+pub const HD_EYEBROW: &str = "DEFINITION";
+/// The one defined word of v1, as the card names it (C9-10 item 1).
+pub const HD_WORD: &str = "refuge";
+/// The first whole-word "refuge" or "refuges" (any case) in `text`: its byte range (C9-10
+/// item 1: the one defined word of v1, whose first occurrence on a screen is underlined).
+pub fn first_defined_word(text: &str) -> Option<std::ops::Range<usize>> {
+    let lower = text.to_lowercase();
+    if lower.len() != text.len() {
+        return None;
+    }
+    let bytes = lower.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric();
+    let mut from = 0;
+    while let Some(i) = lower[from..].find("refuge") {
+        let start = from + i;
+        let mut end = start + "refuge".len();
+        if bytes.get(end) == Some(&b's') {
+            end += 1;
+        }
+        let before = start == 0 || !word(bytes[start - 1]);
+        let after = bytes.get(end).is_none_or(|c| !word(*c));
+        if before && after {
+            return Some(start..end);
+        }
+        from = start + "refuge".len();
+    }
+    None
+}
+
+/// B-14: the explainer's last line (C9-9 item 1), shown with definitions On and Off.
+pub const EXPLAINER_LINE: &str = "Turned off the definitions of Refugium words? Turn them back on in Settings, under Help while you learn.";
+/// The explainer's close button, by its accessible name (T-NV-02).
+pub const EXPLAINER_CLOSE: &str = NV_CLOSE;
+/// The Settings page's kicker and title (C9-10 item 5).
+pub const SETTINGS_KICKER: &str = "SETTINGS";
+/// The Settings page's title.
+pub const SETTINGS_TITLE: &str = "Settings";
+/// B-24: the card's heading.
+pub const HELP_HEADING: &str = "Help while you learn";
+/// B-25: the switch's label.
+pub const HELP_SWITCH: &str = "Show definitions of Refugium words";
+/// B-26: the switch's description.
+pub const HELP_SWITCH_DESC: &str = "Words such as refuge carry a dotted underline. Point at one, or tab to it, to see what it means.";
+/// B-27: the hint line.
+pub const HELP_KEPT: &str =
+    "Kept on this computer, for every Refugium you open here. Never on a plate or a backup.";
+/// The switch's two states.
+pub const STATE_ON: &str = "On";
+/// The switch's two states.
+pub const STATE_OFF: &str = "Off";
+/// The Settings rows that open the Recovery manual and the glossary pages.
+pub const ROW_MANUAL: &str = "Recovery manual \u{203a}";
+/// The Settings row that opens the glossary page.
+pub const ROW_GLOSSARY: &str = "Glossary \u{203a}";
+/// B-29: the off modal's title.
+pub const OFF_TITLE: &str = "Definitions are off";
+/// B-30: its body.
+pub const OFF_BODY: &str =
+    "Words such as refuge no longer show what they mean when you point at them or tab to them.";
+/// Its bold line.
+pub const OFF_HOW: &str = "To turn them back on";
+/// B-31: its first step.
+pub const OFF_STEP_1: &str = "Choose Settings in the menu.";
+/// B-32: its second step.
+pub const OFF_STEP_2: &str =
+    "Under Help while you learn, turn on Show definitions of Refugium words.";
+/// Its secondary button.
+pub const OFF_TURN_BACK_ON: &str = "Turn them back on";
+/// Its primary button.
+pub const OFF_KEEP_OFF: &str = "Keep them off";
 
 /// T-SH-02: the crumb's first part (SP-5).
 pub const ALL_REFUGES: &str = "All refuges";

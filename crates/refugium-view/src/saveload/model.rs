@@ -10,7 +10,7 @@ use super::file::{
 };
 use super::format::{
     KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_MINT_REPLAY,
-    KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, Password, Record,
+    KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, KIND_STEP_RECORD, Password, Record,
 };
 use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
@@ -909,6 +909,14 @@ impl SaveSession {
         })
     }
 
+    /// C9-8 item 6: the reason every hand-out on `card` waits, from the open file's finished
+    /// setups (none while no file is open).
+    pub fn receive_wait(&self, card: &[String]) -> Option<String> {
+        self.file
+            .as_ref()
+            .and_then(|f| crate::balance::receive_wait(f.body(), card))
+    }
+
     /// Whether a file is open (true while a save runs).
     pub fn is_open(&self) -> bool {
         self.file.is_some() || self.running
@@ -1035,8 +1043,21 @@ impl SaveSession {
                 let draft = create.to_draft();
                 differs(&draft).then_some((Action::Save(id), draft, Vec::new()))
             }
-            (Some(_), Shape::SetupCreate) => {
+            (Some(id), Shape::SetupCreate) => {
                 if let Some((set_id, bytes, records)) = setup {
+                    // The same card with another step record: only that record is written.
+                    let held = self.last_written.as_deref();
+                    if held.is_some_and(|h| stamp_card(h) == stamp_card(&bytes)) {
+                        let record: Vec<Record> = records
+                            .into_iter()
+                            .filter(|r| r.kind == KIND_STEP_RECORD)
+                            .collect();
+                        return differs(&bytes).then_some((
+                            Action::SaveStepRecord(id),
+                            bytes,
+                            record,
+                        ));
+                    }
                     return differs(&bytes).then_some((Action::AddSetup(set_id), bytes, records));
                 }
                 // The card was cleared: the work after it is a new Create draft.
@@ -1249,8 +1270,11 @@ impl SaveSession {
             && self.last_error.is_none()
             && self.item.is_some()
             && self.shape == Shape::SetupCreate
-            && setup_work(create)
-                .is_some_and(|(_, key, _)| self.last_written.as_deref() == Some(&key[..]))
+            && setup_work(create).is_some_and(|(_, key, _)| {
+                self.last_written
+                    .as_deref()
+                    .is_some_and(|h| stamp_card(h) == stamp_card(&key))
+            })
     }
 
     /// Hand the open file to a job doing `action`.
@@ -1670,7 +1694,11 @@ impl SaveSession {
                 &q.cont.digest,
                 &q.cont.kit_notes,
             )
-            .and_then(|m| {
+            .and_then(|mut m| {
+                // C9-20 item 6: the item's step record is applied, and the first of steps 6 to 9
+                // not done opens (C9-8 item 6).
+                m.apply_step_record(q.cont.step_record.as_deref());
+                let _ = m.open_step(m.continue_step(q.cont.step_record.as_deref()));
                 let key = setup_work(&m)?.1;
                 Some((m, key))
             });
@@ -1902,8 +1930,8 @@ pub enum Closing {
 
 /// Create's Minted card as a finished setup's work: the set id, the key that
 /// stands for it in the written state and the records without the name. The key
-/// is the bytes of the records other than the kit notes, the kept draft and the Mint replay
-/// (which move with a step or a later tip, SL-E31) and the count of Mints
+/// is the bytes of the records other than the kit notes, the kept draft, the Mint replay
+/// and the step record (which move with a step or a later tip, SL-E31) and the count of Mints
 /// that gave a new card, so a later Mint after a change that cleared the card is
 /// new work (SL-11: a second finished setup), and a Mint again that gives the
 /// same card is not, though its kit notes name a later tip (SL-E31: the setup
@@ -1913,12 +1941,42 @@ fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
     // The kit notes carry the tip of the Mint that printed them: not part of the key (SL-E31).
     let card: Vec<Record> = records
         .iter()
-        .filter(|r| ![KIND_KIT_NOTES, KIND_CREATE_DRAFT, KIND_MINT_REPLAY].contains(&r.kind))
+        .filter(|r| {
+            ![
+                KIND_KIT_NOTES,
+                KIND_CREATE_DRAFT,
+                KIND_MINT_REPLAY,
+                KIND_STEP_RECORD,
+            ]
+            .contains(&r.kind)
+        })
         .cloned()
         .collect();
     let mut key = records_bytes(&card, false);
     key.extend_from_slice(&create.cards_minted().to_le_bytes());
-    Some((set_id, key, records))
+    // The stamp: the card's key, its length first, then the step record (C9-20 item 6). A tick
+    // changes the stamp, so it is work due; it does not change the card.
+    let record = records
+        .iter()
+        .find(|r| r.kind == KIND_STEP_RECORD)
+        .map(|r| r.data.clone())
+        .unwrap_or_default();
+    let mut stamp = u32::try_from(key.len())
+        .unwrap_or(u32::MAX)
+        .to_le_bytes()
+        .to_vec();
+    stamp.extend_from_slice(&key);
+    stamp.extend_from_slice(&record);
+    Some((set_id, stamp, records))
+}
+
+/// The card's key inside a setup stamp ([`setup_work`]); all the bytes when they hold no stamp.
+fn stamp_card(stamp: &[u8]) -> &[u8] {
+    let Some((len, rest)) = stamp.split_first_chunk::<4>() else {
+        return stamp;
+    };
+    let n = usize::try_from(u32::from_le_bytes(*len)).unwrap_or(usize::MAX);
+    rest.get(..n).unwrap_or(stamp)
 }
 
 /// `item`'s Create draft in `file`'s body.
@@ -2068,6 +2126,8 @@ enum Action {
     AddSetup(String),
     /// Replace a finished setup's plates and seat checks, nothing else (D7).
     SaveInputs([u8; 16]),
+    /// Replace a finished setup's step record, nothing else (C9-20 item 6).
+    SaveStepRecord([u8; 16]),
 }
 
 impl Action {
@@ -2078,7 +2138,9 @@ impl Action {
             Action::Save(_) | Action::Add => Shape::Create,
             Action::SaveRestore(_) | Action::AddRestore => Shape::Restore,
             Action::Finish(..) | Action::SaveInputs(_) => Shape::SetupRestore,
-            Action::FinishCreate(..) | Action::AddSetup(_) => Shape::SetupCreate,
+            Action::FinishCreate(..) | Action::AddSetup(_) | Action::SaveStepRecord(_) => {
+                Shape::SetupCreate
+            }
             Action::Delete(_) => current,
         }
     }
@@ -2127,7 +2189,7 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
             let name = items::setup_name(set_id).into_bytes();
             Write::Add(ITEM_KIND_SETUP, with_name(records, name))
         }
-        Action::SaveInputs(item) => Write::Inputs(*item, records),
+        Action::SaveInputs(item) | Action::SaveStepRecord(item) => Write::Inputs(*item, records),
     }
 }
 
