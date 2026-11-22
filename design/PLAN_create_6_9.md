@@ -210,7 +210,9 @@ C) fails if that file (the gate's FACTS) is absent.
 | c69_ready_only_at_watching | D | gui | TRACE (the I-2 fold: with the tick unticked T-EN-01 is disabled with "Finish First address first.") | T-EN-01 has no reason | T-EN-01 enabled on a run failure; ready note at a failure |
 
 FILTER D refugium-view create_6_9 5 c69_end_note_gone c69_register_typed_tip c69p_d_new_mint_clears_ticks c69p_d_statuses_only_two c69p_d_head
-FILTER D mr-gui create_6_9_behaviour 9 c69_first_address_handout c69_first_address_tick_unlocks_copy c69_first_address_epoch_refused c69_receive_waits_for_step9 c69_receive_waits_legacy c69_finish_runs_on_reopen c69_finish_order c69_finish_runs_when_done c69_ready_only_at_watching
+FILTER D mr-gui create_6_9_behaviour 3 c69_first_address_handout c69_first_address_tick_unlocks_copy c69_first_address_epoch_refused
+FILTER D mr-gui scp_create_finish 3 c69_finish_order c69_finish_runs_when_done c69_ready_only_at_watching
+FILTER D mr-gui w2_receive_warns_screen 2 c69_receive_waits_for_step9 c69_receive_waits_legacy
 
 The first-address job is `create::first_address` in refugium-view (C9-20 item 8): it calls `restore::check::Inputs::export_request`,
 `wallet::wallet_descriptor`, `balance::receive::request` and the `AddressApi` seam with its `first_receivable_epoch` and its `address`. No mr change.
