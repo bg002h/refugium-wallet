@@ -129,4 +129,28 @@ mod tests {
         assert_eq!(estimate_fee(1500, 101), Some(152));
         assert_eq!(estimate_fee(1000, 100), Some(100));
     }
+
+    /// S2 plants a2, a3: the estimate is exact for a known descriptor, rounded UP to a whole vB,
+    /// and each extra input adds its own bytes.
+    #[test]
+    fn confirm_fee_estimate_vsize_exact() {
+        let v: Vec<u64> = (1..=4).map(|n| estimate_vsize(n, &desc()).unwrap()).collect();
+        assert_eq!(v, [132, 211, 289, 368]);
+    }
+
+    /// Step 1's estimate is not below the size Core funds at (its largest satisfaction).
+    #[test]
+    fn confirm_fee_estimate_not_below_core_sizing() {
+        const G3: &str = "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
+        const G4: &str = "02e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13";
+        let c = format!("wsh(or_i(pk({G}),and_v(v:multi(2,{G2},{G3},{G4}),older(52560))))");
+        let d = Descriptor::<DefiniteDescriptorKey>::from_str(&c).unwrap();
+        let max = d.max_weight_to_satisfy().unwrap().to_wu();
+        for n in [1usize, 3] {
+            let fixed = (4 + 4 + varint(n) + 1 + 8 + 1 + 34) * 4 + 2;
+            let core = (fixed + (41 * 4 + max) * n as u64).div_ceil(4);
+            let est = estimate_vsize(n, &c).unwrap();
+            assert!(est >= core, "n={n}: {est} < {core}");
+        }
+    }
 }

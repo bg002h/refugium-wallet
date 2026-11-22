@@ -459,4 +459,141 @@ mod tests {
         assert_eq!(d[1].value, "about 0.00001234 sBTC");
         assert_eq!(d[2].value, "0.15000000 sBTC minus about 0.00001234 sBTC");
     }
+
+    const DATED: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+
+    /// S2 plant c: the After caption and the Details row name the opening block (tip + 1 + wait,
+    /// not one less) and add the epoch-date clause only when the label has a date part.
+    #[test]
+    fn confirm_picture_after_caption_block_and_date_clause() {
+        let mut f = facts(Some(22_001), None);
+        f.src_label = DATED;
+        let p = picture(&f).unwrap();
+        // tip 1,000,000: a coin confirmed at 1,000,001 opens 52,560 later.
+        assert!(
+            p.after_caption.contains("at block 1,052,561"),
+            "{}",
+            p.after_caption
+        );
+        assert!(
+            p.after_caption
+                .ends_with(", or on Epoch I's date if that comes first"),
+            "{}",
+            p.after_caption
+        );
+        let d = details(&f);
+        let o = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
+        assert!(o.value.contains("block 1,052,561"), "{}", o.value);
+        assert!(
+            o.value.ends_with("or on Epoch I's date if that comes first"),
+            "{}",
+            o.value
+        );
+        // No date part in the label: no clause.
+        let f = facts(Some(22_001), None);
+        let p = picture(&f).unwrap();
+        assert!(p.after_caption.contains("at block 1,052,561"));
+        assert!(!p.after_caption.contains("date"), "{}", p.after_caption);
+        let d = details(&f);
+        let o = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
+        assert!(!o.value.contains("date"), "{}", o.value);
+        assert!(!o.value.ends_with(','), "{}", o.value);
+    }
+
+    /// S2 plant b: the amber boundary is the 180-day lead, and the ring's months round up.
+    #[test]
+    fn confirm_picture_amber_boundary_and_ring_months() {
+        let lead = u64::try_from(lead_blocks()).unwrap();
+        // the coins open at tip - c + 1 + 52,560, so blocks left = 52,561 - c.
+        let at = |left: u64| picture(&facts(Some(52_561 - left), None)).unwrap();
+        let p = at(lead - 1);
+        assert!(p.before.amber && p.before_caption == NEARLY_OVER);
+        let p = at(lead);
+        assert!(!p.before.amber && p.before_caption.starts_with("Opens in"));
+        // One block over 6 months left is 7 months; exactly 6 months is 6.
+        assert_eq!(at(6 * MONTH_BLOCKS).before.big, "6");
+        assert_eq!(at(6 * MONTH_BLOCKS + 1).before.big, "7");
+        // The ring's own length rounds to the nearest month (4,380 blocks = 1 month).
+        assert_eq!(months(52_560), 12);
+        assert_eq!(months(MONTH_BLOCKS / 2 - 1), 1);
+        assert_eq!(months(MONTH_BLOCKS * 3 + MONTH_BLOCKS / 2), 4);
+        assert_eq!(months(MONTH_BLOCKS * 3 + MONTH_BLOCKS / 2 - 1), 3);
+    }
+
+    /// S2 plant d: the Deposits row appears for two or more deposits, never for one.
+    #[test]
+    fn confirm_picture_deposits_row_only_for_two_or_more() {
+        let has = |n: usize| {
+            let mut f = facts(Some(22_001), None);
+            f.deposits = n;
+            details(&f).iter().any(|r| r.label == "Deposits")
+        };
+        assert!(!has(1));
+        assert!(has(2));
+    }
+
+    /// S2 plant e: Move forward says the cell empties only when no unconfirmed coins remain.
+    #[test]
+    fn confirm_picture_move_empty_row_needs_no_unconfirmed() {
+        let has = |unconfirmed: u64| {
+            let mut f = facts(Some(22_001), None);
+            f.kind = ActionKind::Move;
+            f.t = 2;
+            f.unconfirmed = unconfirmed;
+            details(&f)
+                .iter()
+                .any(|r| r.value == "Empty; the arrival banner clears")
+        };
+        assert!(has(0));
+        assert!(!has(5_000));
+    }
+
+    const PAST_H: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 300,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+    const PAST_D: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2025-05-18; shape 0 (id 00000000)";
+    const AHEAD_H: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+    const TGT_D: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-03-01; shape 0 (id 00000000)";
+
+    /// Refresh's After ring is drawn from the coins' open height, not always full: an open
+    /// wallet stays open (amber, 0), and an epoch height 10,000 blocks ahead is 3 months, amber.
+    #[test]
+    fn confirm_picture_after_ring_from_open_height() {
+        for past in [PAST_H, PAST_D] {
+            let mut f = facts(Some(100), None);
+            f.src_label = past;
+            f.src_kind = Some(Kind::Open);
+            f.mediantime = 1_763_000_000;
+            let p = picture(&f).unwrap();
+            assert!(
+                p.after.amber && p.after.big == "0",
+                "open: {:?} {}",
+                p.after,
+                p.after_caption
+            );
+            assert_eq!(p.after_caption, OPEN_NOW);
+        }
+        let mut f = facts(Some(100), None);
+        f.src_label = AHEAD_H;
+        f.src_kind = Some(Kind::InsideLead);
+        f.blocks = 1_250_000;
+        let p = picture(&f).unwrap();
+        assert!(
+            p.after.amber && p.after.big == "3",
+            "inside lead: {:?} {}",
+            p.after,
+            p.after_caption
+        );
+    }
+
+    /// Move's Details "Opens to your heirs" row carries the date clause the caption has.
+    #[test]
+    fn confirm_move_details_open_row_has_date_clause() {
+        let mut f = facts(Some(100), None);
+        f.kind = ActionKind::Move;
+        f.e = 0;
+        f.t = 1;
+        f.tgt_label = Some(TGT_D);
+        let d = details(&f);
+        let row = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
+        assert!(row.value.contains("if that comes first"), "{}", row.value);
+    }
 }
