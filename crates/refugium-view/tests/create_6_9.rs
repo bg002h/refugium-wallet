@@ -362,7 +362,7 @@ fn c69_engrave_label_optional() {
     let src = m.finish_source().expect("a card");
     let cards = m.step5().unwrap().cards;
     let plates = refugium_view::create::late::MrPlates;
-    let groups = engrave_groups(&src, &cards, &plates, &[1]).unwrap();
+    let groups = engrave_groups(&src, &cards, &plates, &[1], false).unwrap();
     let creator = cards.iter().position(|c| c.role == "creator").unwrap();
     let rows = &groups[creator].rows;
     let last = rows.last().unwrap();

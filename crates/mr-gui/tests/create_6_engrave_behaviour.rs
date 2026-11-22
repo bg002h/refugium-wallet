@@ -458,3 +458,153 @@ fn c6ep_compare_hint() {
         hint
     );
 }
+
+/// A plate source that gives the plates it holds.
+#[derive(Debug)]
+struct Plates(Vec<String>);
+
+impl refugium_view::create::late::PlateSource for Plates {
+    fn plates(&self, _card: &[String], _keys: &[String]) -> Result<Vec<String>, String> {
+        Ok(self.0.clone())
+    }
+}
+
+/// `n` distinct public strings of 96 characters for each seat.
+fn many_plates(n: usize) -> Plates {
+    const CHARSET: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let string = |j: usize, i: usize| {
+        let k = j * 1000 + i;
+        let tail: String = (0..4)
+            .map(|d| char::from(CHARSET[(k / 32usize.pow(d)) % 32]))
+            .collect();
+        format!("mk1{tail}{}", "q".repeat(89))
+    };
+    let seat = |j: usize| {
+        let all: Vec<String> = (0..n).map(|i| string(j, i)).collect();
+        format!("@{j}={}", all.join(" "))
+    };
+    Plates(vec![seat(0), seat(1)])
+}
+
+#[test]
+fn c6ep_md1_switch_hint() {
+    let sc = script();
+    let (app, _installed) = step6(&sc);
+    assert!(has_label(
+        &app,
+        "Optional. Off: the kit payload leaves it out. On: it is the last card, and Engrave can be done without it."
+    ));
+    assert_eq!(
+        app.global::<CreateBridge>().get_engrave_md1_hint(),
+        "Optional. Off: the kit payload leaves it out. On: it is the last card, and Engrave can be done without it."
+    );
+}
+
+#[test]
+fn c6ep_payload_blocks_screen() {
+    let sc = script();
+    let (app, installed) = step6(&sc);
+    installed.create.with_model(&app, |m| {
+        m.set_plate_source(std::sync::Arc::new(many_plates(150)));
+    });
+    app.global::<CreateBridge>().invoke_open_step(6);
+    settle(&app);
+    let b = app.global::<CreateBridge>();
+    let blocks: Vec<_> = b.get_engrave_payloads().iter().collect();
+    let counts: Vec<String> = blocks.iter().map(|p| p.counts.to_string()).collect();
+    assert_eq!(
+        counts,
+        [
+            "Kit payload 1 of 2: 2 cards, 151 records.",
+            "Kit payload 2 of 2: 2 cards, 151 records."
+        ]
+    );
+    for c in &counts {
+        assert!(shows_line(&app, c), "{c}");
+    }
+    // Each block has its own Payload Digest and button.
+    assert!(blocks.iter().all(|p| !p.digest.is_empty()));
+    assert_ne!(blocks[0].digest, blocks[1].digest);
+    for p in &blocks {
+        assert!(shows_line(&app, &p.digest));
+        assert_eq!(p.button_label, "Save the kit payload plan…");
+    }
+    // The first block's button writes `…-1.txt`, the second's `…-2.txt`.
+    let id8: String = installed
+        .create
+        .with_model(&app, |m| m.finish_source().unwrap().set_id)
+        .chars()
+        .take(8)
+        .collect();
+    let dir = temp_dir("blocks");
+    for x in 1..=2 {
+        b.invoke_open_plan_save(x);
+        assert!(
+            b.get_save_path()
+                .as_str()
+                .ends_with(&format!("refugium-kit-{id8}-{x}.txt")),
+            "{}",
+            b.get_save_path()
+        );
+        let path = dir.join(format!("refugium-kit-{id8}-{x}.txt"));
+        b.set_save_path(path.display().to_string().into());
+        b.invoke_save();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(&format!("\npayload {x} of 2\n")), "{text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    // Ben's card row shows a T-KE-35 line.
+    let ben = b.get_engrave_groups().iter().nth(1).unwrap();
+    let first = ben.rows.row_data(0).unwrap().handshake;
+    assert!(
+        first.starts_with("Kit payload 2, card 1 of 2: mr1"),
+        "{first}"
+    );
+    assert!(shows_line(&app, &first));
+}
+
+#[test]
+fn c6ep_md1_switch_screen() {
+    let sc = script();
+    let (app, _installed) = step6(&sc);
+    let b = app.global::<CreateBridge>();
+    let label = "Also engrave the (0, 0) md1 card";
+    let reason = "Untick every public card first: the card numbers on the steel would change.";
+    let group = "The (0, 0) md1 card";
+    let titles = |b: &CreateBridge| -> Vec<String> {
+        b.get_engrave_groups()
+            .iter()
+            .map(|g| g.title.to_string())
+            .collect()
+    };
+    // Off and enabled, with no T-KE-21 group.
+    let switch = by_role(&app, AccessibleRole::Checkbox, label).expect("the switch");
+    assert_eq!(switch.accessible_checked(), Some(false));
+    assert_eq!(switch.accessible_enabled(), Some(true));
+    assert!(!titles(&b).contains(&group.to_owned()));
+    // Pressing it shows the T-KE-21 group last, with one MD1 row.
+    press(&app, label);
+    let t = titles(&b);
+    assert_eq!(t.last().map(String::as_str), Some(group));
+    let groups: Vec<_> = b.get_engrave_groups().iter().collect();
+    let rows: Vec<_> = groups.last().unwrap().rows.iter().collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].kind, "MD1");
+    // Pressing it again removes the group.
+    press(&app, label);
+    assert!(!titles(&b).contains(&group.to_owned()));
+    // After pressing card 1's tick the switch is disabled, T-KE-26 shows and pressing it
+    // leaves it off.
+    press(&app, "Ann's kit, the card, Engraved");
+    let switch = by_role(&app, AccessibleRole::Checkbox, label).unwrap();
+    assert_eq!(switch.accessible_enabled(), Some(false));
+    assert!(shows_line(&app, reason));
+    press(&app, label);
+    assert_eq!(
+        by_role(&app, AccessibleRole::Checkbox, label)
+            .unwrap()
+            .accessible_checked(),
+        Some(false)
+    );
+    assert!(!titles(&b).contains(&group.to_owned()));
+}

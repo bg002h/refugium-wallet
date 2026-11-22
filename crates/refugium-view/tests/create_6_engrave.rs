@@ -13,8 +13,8 @@ mod support;
 
 use c69::{bmo_minted, extras_minted, preset_minted};
 use refugium_view::create::late::{
-    EndChoice, EngraveRow, PlateSource, SeedRow, engrave_groups, kit_complete_line, payload_digest,
-    plan_text, seed_rows,
+    CutCard, EndChoice, EngraveRow, PlateSource, SeedRow, cut_payloads, engrave_groups,
+    kit_complete_line, payload_digest, plan_text, seed_rows,
 };
 use refugium_view::create::{CreateModel, RailStatus};
 
@@ -465,7 +465,7 @@ fn c6e_hot_kit_tiles() {
         let cards = read(&lines, &ctx).cards;
         // The kit keeps its tiles: the card and the key (and its seed).
         assert!(cards.iter().all(|c| !c.plain), "{creator_ms1}: read plain");
-        let groups = engrave_groups(&src, &cards, &plates, &[]).unwrap();
+        let groups = engrave_groups(&src, &cards, &plates, &[], false).unwrap();
         let titles: Vec<&str> = groups[0].rows.iter().map(|r| r.title.as_str()).collect();
         assert_eq!(titles, ["Alice's kit, the card", "Alice's kit, key B"]);
         // The kit's card and key rows are in the plan.
@@ -513,7 +513,7 @@ fn c6e_hot_kit_tiles() {
     let lines = hot_lines("seed B", "none");
     let cards = read(&lines, &no_title).cards;
     assert!(cards[1].plain);
-    assert!(engrave_groups(&src, &cards, &plates, &[]).is_err());
+    assert!(engrave_groups(&src, &cards, &plates, &[], false).is_err());
 }
 
 #[test]
@@ -615,4 +615,241 @@ fn c6e_plan_refuses_non_public() {
     assert!(path.exists());
     assert_eq!(m.save_plan(1, &path, false), SaveResult::AskReplace);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The k-th distinct public string of 96 characters: `mk1` and bech32 characters only.
+fn s96(prefix: &str, k: usize) -> String {
+    const CHARSET: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let mut tail = String::new();
+    let mut n = k;
+    for _ in 0..4 {
+        tail.push(char::from(CHARSET[n % 32]));
+        n /= 32;
+    }
+    format!("{prefix}{tail}{}", "q".repeat(96 - prefix.len() - 4))
+}
+
+fn cut_card(kit: usize, kind: &'static str, n: usize, len: usize, tail: bool) -> CutCard {
+    CutCard {
+        kit,
+        kind,
+        strings: (0..n)
+            .map(|i| format!("{kind}{}", "q".repeat(len - 3 - 4)) + &format!("{i:04}"))
+            .collect(),
+        tail,
+    }
+}
+
+/// The records of the cards `idx` of `cards` and the section's bytes (the records joined by LF).
+fn size(cards: &[CutCard], idx: &[usize]) -> (usize, usize) {
+    let strings: Vec<&String> = idx.iter().flat_map(|i| &cards[*i].strings).collect();
+    let bytes = strings.iter().map(|s| s.len()).sum::<usize>() + strings.len().saturating_sub(1);
+    (strings.len(), bytes)
+}
+
+#[test]
+fn c6e_payload_split() {
+    // Six kits, each an mr1 card of 1 string and an mk1 card of 49 strings of 96 characters:
+    // payload 1 holds kits 1 to 5 (cards 1 to 10, 250 records), payload 2 kit 6.
+    let mut cards = Vec::new();
+    for kit in 0..6 {
+        cards.push(cut_card(kit, "mr1", 1, 96, false));
+        cards.push(cut_card(kit, "mk1", 49, 96, false));
+    }
+    let cut = cut_payloads(&cards).unwrap();
+    assert_eq!(cut, [(0..10).collect::<Vec<_>>(), vec![10, 11]]);
+    assert_eq!(size(&cards, &cut[0]).0, 250);
+    // Seventeen kits, each one mr1 card of 10 strings of 200 characters: payload 1 holds kits 1
+    // to 16 (32,159 bytes), payload 2 kit 17.
+    let cards: Vec<CutCard> = (0..17)
+        .map(|k| cut_card(k, "mr1", 10, 200, false))
+        .collect();
+    let cut = cut_payloads(&cards).unwrap();
+    assert_eq!(cut, [(0..16).collect::<Vec<_>>(), vec![16]]);
+    assert_eq!(size(&cards, &cut[0]), (160, 32_159));
+    // Two kits, each an mr1 card of 1 string and an mk1 card of 99 strings, and an extra mk1
+    // card of 100 strings: payload 1 holds kit 1 (100 records), payload 2 kit 2 and the extra
+    // card (200 records).
+    let cards = vec![
+        cut_card(0, "mr1", 1, 96, false),
+        cut_card(0, "mk1", 99, 96, false),
+        cut_card(1, "mr1", 1, 96, false),
+        cut_card(1, "mk1", 99, 96, false),
+        cut_card(2, "mk1", 100, 96, true),
+    ];
+    let cut = cut_payloads(&cards).unwrap();
+    assert_eq!(cut, [vec![0, 1], vec![2, 3, 4]]);
+    assert_eq!(
+        (size(&cards, &cut[0]).0, size(&cards, &cut[1]).0),
+        (100, 200)
+    );
+    // No card is split and every payload starts with an mr1 card.
+    for p in &cut {
+        assert_eq!(cards[p[0]].kind, "mr1");
+    }
+    // One kit alone breaks the limit: 256 records.
+    let cards = vec![
+        cut_card(0, "mr1", 1, 96, false),
+        cut_card(0, "mk1", 255, 96, false),
+    ];
+    assert_eq!(cut_payloads(&cards), Err(0));
+    // The bytes limit alone: 32,734 is the most, 255 records or fewer.
+    let cards = vec![cut_card(0, "mr1", 163, 200, false)];
+    assert_eq!(size(&cards, &[0]), (163, 163 * 200 + 162));
+    assert_eq!(cut_payloads(&cards), Err(0), "32,762 bytes");
+    // Owner-heir with a plate source of 150 mk1 strings of 96 characters for each seat: payload
+    // 1 holds Ann's kit (151 records), payload 2 Ben's kit as its cards 1 and 2 of 2.
+    let mut m = preset_minted();
+    m.set_plate_source(std::sync::Arc::new(many_plates(150, 150)));
+    let p = m.payloads();
+    assert_eq!(p.len(), 2);
+    assert_eq!(p[0].counts, "Kit payload 1 of 2: 2 cards, 151 records.");
+    assert_eq!(p[1].counts, "Kit payload 2 of 2: 2 cards, 151 records.");
+    assert!(p[0].file_name.ends_with("-1.txt") && p[1].file_name.ends_with("-2.txt"));
+    assert_ne!(p[0].digest, p[1].digest);
+    let rows = card_rows(&m);
+    assert!(
+        rows[2]
+            .handshake
+            .starts_with("Kit payload 2, card 1 of 2: mr1"),
+        "{}",
+        rows[2].handshake
+    );
+    assert!(
+        rows[3]
+            .handshake
+            .starts_with("Kit payload 2, card 2 of 2: mk1"),
+        "{}",
+        rows[3].handshake
+    );
+    assert!(
+        rows[0]
+            .handshake
+            .starts_with("Kit payload 1, card 1 of 2: mr1"),
+        "{}",
+        rows[0].handshake
+    );
+    let plan2 = m.payload_plan(2).unwrap().unwrap();
+    assert!(
+        plan2.contains("\npayload 2 of 2\n") && plan2.contains("\nrecords 151\n"),
+        "{plan2}"
+    );
+    assert!(plan2.contains("\ncard 1 mr1\n") && plan2.contains("\ncard 2 mk1\n"));
+    assert!(!plan2.contains("card 3"));
+    // One kit of an mr1 card of 1 string and an mk1 card of 255 strings: no plan, T-KE-37, no
+    // digest and no handshake line; step 6 is done once every counted row is ticked and
+    // T-KE-27 is chosen.
+    let mut m = preset_minted();
+    m.set_plate_source(std::sync::Arc::new(many_plates(2, 255)));
+    assert!(m.payloads().is_empty());
+    assert_eq!(
+        m.payload_refusal().as_deref(),
+        Some(
+            "Refugium Wallet writes no kit payload plan: the cards of Ann's kit are more than one kit payload holds (255 records or 32,734 bytes). Engrave them by other means and tick each card here."
+        )
+    );
+    assert_eq!(m.payload_plan(1), None);
+    assert!(card_rows(&m).iter().all(|r| r.handshake.is_empty()));
+    let rows = card_rows(&m);
+    m.set_card_engraved(rows[0].kit, &rows[0].string, true);
+    assert_eq!(m.resume_line(), None, "no resume line");
+    tick_counted(&mut m);
+    assert_ne!(m.rail()[5].status, RailStatus::Done, "no Part 4 choice yet");
+    m.set_end_choice(EndChoice::Wiped);
+    assert_eq!(m.rail()[5].status, RailStatus::Done);
+}
+
+/// A plate source with `n` distinct mk1 strings of 96 characters for each seat.
+fn many_plates(n: usize, seat1: usize) -> Plates {
+    let seat = |j: usize, n: usize| {
+        let strings: Vec<String> = (0..n).map(|i| s96("mk1", j * 1000 + i)).collect();
+        format!("@{j}={}", strings.join(" "))
+    };
+    Plates(vec![seat(0, n), seat(1, seat1)])
+}
+
+#[test]
+fn c6ep_resume_line_y_gt1() {
+    use std::sync::Arc;
+    let mut m = preset_minted();
+    m.set_plate_source(Arc::new(many_plates(150, 150)));
+    let rows = card_rows(&m);
+    for r in &rows[..2] {
+        m.set_card_engraved(r.kit, &r.string, true);
+    }
+    assert_eq!(
+        m.resume_line().as_deref(),
+        Some(
+            "Next: kit payload 2, card 1 of 2, Ben's kit, the card. On the SeedHammer, with kit payload 2 loaded, start at card 1."
+        )
+    );
+}
+
+#[test]
+fn c6e_md1_switch() {
+    let mut m = preset_minted();
+    let sw = m.md1_switch().expect("mr printed an md1 card");
+    assert!(!sw.on && sw.enabled && sw.reason.is_none());
+    let plan = m.payload_plan(1).unwrap().unwrap();
+    assert!(
+        plan.contains("\ncard 4 mk1\n") && !plan.contains("card 5"),
+        "{plan}"
+    );
+    assert_eq!(card_rows(&m).len(), 4);
+    // mr's md1 strings: the lines that follow `(0, 0) md1 card:` and start with two spaces.
+    let out = m.finish_source().unwrap().stdout;
+    let at = out.iter().position(|l| l == "(0, 0) md1 card:").unwrap();
+    let md1: Vec<String> = out[at + 1..]
+        .iter()
+        .map_while(|l| l.strip_prefix("  ").map(str::to_owned))
+        .collect();
+    assert!(!md1.is_empty());
+    m.set_md1(true);
+    assert!(m.md1_on() && m.md1_switch().unwrap().on);
+    let groups = m.engrave_list().unwrap().unwrap();
+    let last = groups.last().unwrap();
+    assert_eq!(last.title, "The (0, 0) md1 card");
+    assert_eq!(last.rows.len(), 1);
+    assert_eq!(last.rows[0].title, "The (0, 0) md1 card");
+    assert_eq!(last.rows[0].strings, md1);
+    let plan = m.payload_plan(1).unwrap().unwrap();
+    let want_tail = format!(
+        "card 5 md1\n{}end\n",
+        md1.iter()
+            .map(|s| format!("record {s}\n"))
+            .collect::<String>()
+    );
+    assert!(plan.ends_with(&want_tail), "{plan}");
+    assert!(
+        card_rows(&m)[4]
+            .handshake
+            .starts_with("Card 5 of 5: md1, begins md1")
+    );
+    // Done does not wait for its tick.
+    tick_counted(&mut m);
+    m.set_end_choice(EndChoice::Wiped);
+    assert_eq!(m.rail()[5].status, RailStatus::Done);
+    // Ticking the md1 row changes nothing else (it is not counted).
+    let md1_row = card_rows(&m).pop().unwrap();
+    m.set_card_engraved(md1_row.kit, &md1_row.string, true);
+    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
+    assert_eq!(m.rail()[5].status, RailStatus::Done);
+    // With a Part 3 row ticked the switch is disabled with T-KE-26, and pressing it changes nothing.
+    let sw = m.md1_switch().unwrap();
+    assert!(!sw.enabled);
+    assert_eq!(
+        sw.reason.as_deref(),
+        Some("Untick every public card first: the card numbers on the steel would change.")
+    );
+    m.set_md1(false);
+    assert!(
+        m.md1_on(),
+        "pressing the disabled switch leaves it as it was"
+    );
+    let mut m = preset_minted();
+    let rows = card_rows(&m);
+    m.set_card_engraved(rows[0].kit, &rows[0].string, true);
+    assert!(!m.md1_switch().unwrap().enabled);
+    m.set_md1(true);
+    assert!(!m.md1_on(), "pressing the disabled switch leaves it off");
 }

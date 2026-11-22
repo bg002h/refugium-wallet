@@ -77,6 +77,12 @@ pub struct EngraveRow {
     pub label: bool,
     /// Every string of the row's card, in order (E6-3 item 5); one entry for a string row.
     pub strings: Vec<String>,
+    /// The (0, 0) md1 card's row (not counted for Done, E6-4 item 6).
+    pub md1: bool,
+    /// The row's payload x, 1-based (E6-3 item 6); 0 for a row with no number.
+    pub payload: usize,
+    /// The number of payloads y; 0 for a row with no number.
+    pub payload_count: usize,
     /// The card's kind word: `mr1`, `mk1` or `md1`; empty for the label plate.
     pub kind_word: &'static str,
     /// The card's handshake line (T-KE-20, T-KE-35); empty for the label plate.
@@ -118,7 +124,9 @@ pub fn engrave_groups(
     cards: &[KitCard],
     plates: &dyn PlateSource,
     label_roots: &[u32],
+    md1: bool,
 ) -> Result<Vec<EngraveGroup>, String> {
+    let _ = md1;
     let held = plates.plates(&src.card, &src.keys)?;
     // E6-3 item 2: a kit card that still reads plain gives mr's panel (its own lines), and
     // step 6 is not done.
@@ -154,6 +162,9 @@ pub fn engrave_groups(
                         kind: TileKind::Card,
                         mark: tile.mark.clone(),
                         label: false,
+                        md1: false,
+                        payload: 0,
+                        payload_count: 0,
                         kind_word: "mr1",
                         handshake: String::new(),
                         strings: src.card.clone(),
@@ -175,6 +186,9 @@ pub fn engrave_groups(
                         kind: TileKind::Key,
                         mark: tile.mark.clone(),
                         label: false,
+                        md1: false,
+                        payload: 0,
+                        payload_count: 0,
                         kind_word: "mk1",
                         handshake: String::new(),
                         string_titles: (1..=m)
@@ -199,6 +213,9 @@ pub fn engrave_groups(
                     kind: TileKind::Key,
                     mark: String::new(),
                     label: true,
+                    md1: false,
+                    payload: 0,
+                    payload_count: 0,
                     kind_word: "",
                     handshake: String::new(),
                     strings: vec![LABEL_STRING.to_owned()],
@@ -226,6 +243,9 @@ pub fn engrave_groups(
                 kind: TileKind::Key,
                 mark: String::new(),
                 label: false,
+                md1: false,
+                payload: 0,
+                payload_count: 0,
                 kind_word: "mk1",
                 handshake: String::new(),
                 string_titles: (1..=m)
@@ -877,6 +897,36 @@ pub struct PayloadView {
     pub saved: Option<String>,
 }
 
+/// One card as the cut of E6-3 item 6 sees it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CutCard {
+    /// The kit the card belongs to (its place in the list).
+    pub kit: usize,
+    /// The card's kind word.
+    pub kind: &'static str,
+    /// The card's strings, in order.
+    pub strings: Vec<String>,
+    /// An extra mk1 card or the md1 card: goes with the last kit that has a card.
+    pub tail: bool,
+}
+
+/// The cut of the cards into payloads (E6-3 item 6): the indices of `cards` of each payload, in
+/// order. `Err(kit)` is the first kit whose cards alone break a limit.
+pub fn cut_payloads(cards: &[CutCard]) -> Result<Vec<Vec<usize>>, usize> {
+    Ok(vec![(0..cards.len()).collect()])
+}
+
+/// The md1 switch as Part 3 shows it (E6-4 item 4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Md1Switch {
+    /// On.
+    pub on: bool,
+    /// May be pressed.
+    pub enabled: bool,
+    /// T-KE-26 while it may not.
+    pub reason: Option<String>,
+}
+
 /// A payload's Payload Digest (E6-6): mnemonic-engrave's systemwide `public_data_hash` with the
 /// unsealed flag over `records` in order, in 8 groups of 4 lower-case hex digits.
 pub fn payload_digest(records: &[String]) -> String {
@@ -1102,6 +1152,16 @@ impl CreateModel {
         } else {
             vec![cards]
         }
+    }
+
+    /// The md1 switch; `None` when mr printed no md1 card.
+    pub fn md1_switch(&self) -> Option<Md1Switch> {
+        None
+    }
+
+    /// T-KE-37 when one kit's cards alone are more than one payload holds.
+    pub fn payload_refusal(&self) -> Option<String> {
+        None
     }
 
     /// The payloads of the kit payload, as Part 2 shows them; empty with no list.
@@ -1353,7 +1413,7 @@ impl CreateModel {
             } else {
                 Vec::new()
             };
-            engrave_groups(&src, &s.cards, &*self.plate_source, &roots)
+            engrave_groups(&src, &s.cards, &*self.plate_source, &roots, m.late.md1)
         });
         m.rows.replace(Some(built.clone()));
         Some(built)

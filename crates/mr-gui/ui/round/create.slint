@@ -681,6 +681,15 @@ export global CreateBridge {
     in property <string> engrave-compare-hint;
     in property <int> engrave-end;
     callback open-plan-save(int);
+    // The md1 switch (T-KE-19, T-KE-22, T-KE-26) and T-KE-37 in place of Part 2's blocks.
+    in property <bool> engrave-md1-shown;
+    in property <bool> engrave-md1-on;
+    in property <bool> engrave-md1-enabled;
+    in property <string> engrave-md1-label;
+    in property <string> engrave-md1-hint;
+    in property <string> engrave-md1-reason;
+    in property <string> engrave-payloads-refusal;
+    callback toggle-md1(bool);
     callback toggle-seed(int, string, bool);
     callback choose-end(int);
     // Step 7 (C9-5): Part 2's heading, label and rows, T-CE-52, Part 3's heading, lead and blocks.
