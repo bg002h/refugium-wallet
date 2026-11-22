@@ -690,7 +690,7 @@ impl BalanceModel {
         let d = v.d.get(k)?;
         // Move forward has a target: d(k) is an epoch and the kept export lists wallet (k, t).
         let move_target = move_target_listed(&kept.descriptors, k, e, d);
-        Some(crate::wallet::wallet_screen(&crate::wallet::WalletInput {
+        let mut screen = crate::wallet::wallet_screen(&crate::wallet::WalletInput {
             refuge,
             e,
             label: &desc.label,
@@ -701,7 +701,63 @@ impl BalanceModel {
             kind: v.kind(k, e),
             d,
             move_target,
-        }))
+        });
+        // The picture's state is the grid's own cell for the wallet (ring, tag, blocks left).
+        let cell = self
+            .grid_read(restore, node)
+            .and_then(|g| crate::dashboard::grid::Grid::build(&g).cell(k, e).cloned());
+        // The picture follows the cell's first coins, a hidden variant's included (GR-17.2).
+        let own_first = cell
+            .as_ref()
+            .is_some_and(|c| c.first.is_some_and(|f| f.slot == 0));
+        screen.visual = cell.map(|c| {
+            use crate::dashboard::grid::{Tag, lead_blocks};
+            use crate::epoch::Kind;
+            let ring = c.ring();
+            // A date inside the lead can open the coins (a calendar date not reached, or a
+            // calendar floor): the wait picture says Move soon, with no arc and no blocks left,
+            // as the screen's own T-WS-22 note asks (architect rw169 Q1).
+            let date_soon = ring.is_some()
+                && c.kind == Some(Kind::InsideLead)
+                && matches!(c.tag, Some(Tag::Funded | Tag::RefreshSoon))
+                && c.reading.as_ref().is_some_and(|r| {
+                    r.calendar_date.is_some()
+                        || matches!(r.floor, crate::wallet::Floor::Calendar(_))
+                });
+            let tag = if date_soon {
+                Some(Tag::MoveSoon)
+            } else {
+                c.tag
+            };
+            // No arc when a date opens the coins inside the lead, or once the heirs can spend
+            // them (GR-6 "no arc once due"; architect rw169 Q1, s2 M-2).
+            let drawn = !date_soon && tag != Some(Tag::OpenToHeir);
+            let arc = ring.and_then(|r| r.arc).filter(|_| drawn);
+            crate::wallet::Visual {
+                is_wait: ring.is_some(),
+                arc,
+                amber: ring.is_some_and(|r| r.amber) && drawn,
+                tag,
+                plenty: tag == Some(Tag::Funded)
+                    && match c.first {
+                        Some(f) => f.l >= lead_blocks(),
+                        None => c.kind != Some(Kind::Open),
+                    },
+                left: c
+                    .first
+                    .filter(|f| f.l > 0 && arc.is_some())
+                    .map(|f| crate::dashboard::format::int(f.l))
+                    .unwrap_or_default(),
+            }
+        });
+        // A lane is captioned the ring's only when the ring draws an arc for this wallet's own
+        // first coins (architect rw169 Q2).
+        if !(own_first && screen.visual.as_ref().is_some_and(|v| v.arc.is_some())) {
+            for l in &mut screen.lanes {
+                l.oldest = false;
+            }
+        }
+        Some(screen)
     }
 
     /// The actions card of wallet (k, e) of refuge `refuge` (SP-8 item 6): all four off with the

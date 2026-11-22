@@ -4301,6 +4301,251 @@ fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
     );
 }
 
+// ---- wallet visuals: total, deposit lanes, Activity, who-can-spend (boards D3, D4) -------
+
+/// D3 "This wallet": the wallet's own coins, confirmed and unconfirmed, with the unit.
+#[test]
+fn wv_total_is_the_wallets_coins() {
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(20_000_000, 10), (15_000_000, 5), (1_000, 0)])
+        .screen();
+    assert_eq!(s.total, sbtc(35_001_000));
+}
+
+/// D3 "Each deposit's wait": one lane per coin, the oldest first and marked, the bar from its
+/// arrival to its opening on an axis a year of blocks wide either side of today (0.5).
+#[test]
+fn wv_lanes_one_per_coin_oldest_first() {
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(15_000_000, 5), (20_000_000, 10), (1_000, 0)])
+        .screen();
+    assert_eq!(s.lanes.len(), 3);
+    assert_eq!(s.lanes[0].amount, sbtc(20_000_000));
+    assert!(s.lanes[0].oldest && !s.lanes[1].oldest && !s.lanes[2].oldest);
+    assert_eq!(s.lanes[2].amount, sbtc(1_000), "unconfirmed last");
+    assert!(s.lanes[0].bar && s.lanes[1].bar && !s.lanes[2].bar);
+    assert!(
+        s.lanes[0].x0 < 0.5 && s.lanes[0].x0 > 0.49,
+        "{}",
+        s.lanes[0].x0
+    );
+    assert!(
+        s.lanes[0].x1 > 0.99 && s.lanes[0].x1 <= 1.0,
+        "{}",
+        s.lanes[0].x1
+    );
+    assert!(s.lanes[0].x0 < s.lanes[1].x0, "older arrived earlier");
+    assert_eq!(
+        s.lanes[0].note, s.rows[2],
+        "a lane's note is the coin's own row text"
+    );
+}
+
+/// A date wallet draws no deposit lanes.
+#[test]
+fn wv_date_wallet_has_no_lanes() {
+    let s = Wal::new(DATE_H).coins(&[(5_000_000, 3)]).screen();
+    assert!(s.lanes.is_empty());
+}
+
+/// D3/D4 Activity: newest first; WHEN, WHAT (block), AMOUNT and OPENS.
+#[test]
+fn wv_activity_rows_with_opens() {
+    let w = Wal::new(WAIT_ONLY);
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(20_000_000, 10), (15_000_000, 5), (1_000, 0)])
+        .screen();
+    assert_eq!(s.activity.len(), 3);
+    assert_eq!(s.activity[0].amount, sbtc(1_000), "unconfirmed first");
+    assert_eq!(s.activity[0].block, "");
+    assert_eq!(s.activity[0].opens, "");
+    assert_eq!(s.activity[1].amount, sbtc(15_000_000));
+    assert_eq!(s.activity[1].block, "block 999,996");
+    assert_eq!(s.activity[1].opens, w.when(999_996 + 52_560));
+    assert_eq!(s.activity[2].block, "block 999,991");
+    assert_eq!(s.activity[2].when, "10 confirmations");
+    assert_eq!(s.activity[1].when, "5 confirmations");
+}
+
+/// D4 Activity on a date wallet: Opens is the epoch date, or "open" when the epoch is open.
+#[test]
+fn wv_activity_opens_on_a_date_wallet() {
+    let w = Wal::new(DATE_H);
+    let s = Wal::new(DATE_H).coins(&[(5_000_000, 3)]).screen();
+    assert_eq!(s.activity[0].opens, w.when(1_260_000));
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .coins(&[(5_000_000, 3)])
+        .screen();
+    assert_eq!(s.activity[0].opens, "open");
+}
+
+/// D4 "Who can spend, and from when": the plain line's pairs, on a date wallet only.
+#[test]
+fn wv_who_can_spend_table() {
+    let s = Wal::new(DATE_H).screen();
+    assert_eq!(s.who.len(), 2, "{:?}", s.who);
+    assert_eq!(s.who[0].1, "any time");
+    assert!(Wal::new(WAIT_ONLY).screen().who.is_empty());
+}
+
+/// A wait wallet whose coins a date inside the lead can open (a calendar date not reached, or a
+/// calendar floor) says Move soon, with no arc and no blocks left; a plain wait in the same
+/// epoch still says Plenty of time (architect rw169 Q1).
+#[test]
+fn wv_state_word_move_soon_when_a_date_inside_the_lead_opens_the_coins() {
+    use refugium_view::dashboard::grid::Tag;
+    let at = |paths: &str, conf: u64| {
+        let f = act(
+            &e2_wallets(paths),
+            (0, 0),
+            &[("0.00150000", conf)],
+            FirstEpoch::Epoch(1),
+            FirstEpoch::Epoch(0),
+            ActionKind::Refresh,
+        );
+        let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+        let v = s.visual.expect("a picture");
+        (v.state(), v.tag, v.left, v.arc)
+    };
+    // The oldest coin's wait has ended; the floor 2026-10-05 is two days after the tip.
+    let floor = "@0 any time; @1 from 2026-10-05 and each UTXO's confirmation + 52,560 blocks";
+    assert_eq!(
+        at(floor, 60_000),
+        ("Move soon", Some(Tag::MoveSoon), String::new(), None),
+        "floor two days away"
+    );
+    // The wallet's calendar date 2026-10-05 comes before the coin's wait ends (inside the lead).
+    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-10-05";
+    assert_eq!(
+        at(cal, 3),
+        ("Move soon", Some(Tag::MoveSoon), String::new(), None),
+        "calendar date two days away"
+    );
+    // A plain wait in the same epoch: nothing opens the coins inside the lead.
+    let (state, tag, left, _) = at(
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks",
+        3,
+    );
+    assert_eq!(
+        (state, tag, left.as_str()),
+        ("Plenty of time", Some(Tag::Funded), "52,558")
+    );
+}
+
+/// Activity's Opens names a calendar date that may open the coin first (SP-2 Unordered locks:
+/// until one is reached the texts name both; the card's T-WS-24 / T-WS-30), not only the height.
+#[test]
+fn wv_activity_opens_names_a_calendar_date_that_comes_first() {
+    let both = "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2027-01-01";
+    let s = Wal::new(both).coins(&[(5_000_000, 3)]).screen();
+    assert!(s.card[0].contains("2027-01-01"), "{:?}", s.card);
+    let o = &s.activity[0].opens;
+    assert!(
+        o.starts_with("block 1,260,000, estimated between ")
+            && o.ends_with(" or on 2027-01-01, whichever comes first"),
+        "date wallet: {o:?}"
+    );
+    let s =
+        Wal::new("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-10-05")
+            .coins(&[(5_000_000, 3)])
+            .screen();
+    assert!(
+        s.card.iter().any(|c| c.contains("2026-10-05")),
+        "{:?}",
+        s.card
+    );
+    let o = &s.activity[0].opens;
+    assert!(
+        o.starts_with("block ") && o.ends_with(" or on 2026-10-05, if that comes first"),
+        "wait wallet: {o:?}"
+    );
+}
+
+/// The picture follows the cell's first coins, a hidden variant's included (GR-17.2); then no
+/// lane of this wallet is captioned as the ring's (architect rw169 Q2).
+#[test]
+fn wv_ring_and_lanes_agree_when_a_variant_holds_the_first_coins() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+    let vlabel = format!(
+        "member (0, 1) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+    );
+    let extra = vec![
+        send_support::wd(&vlabel, "wsh(k0e0v1)#aaaaaaaa", false),
+        send_support::wd("", "wsh(k0e0v1c)#aaaaaaab", true),
+    ];
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+        send_support::out(2, 0, "0.00070000", 40_000, &["wsh(k0e0v1)#aaaaaaaa"]),
+    ];
+    let f = act_outs(
+        &e2_wallets(paths),
+        extra,
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    assert_eq!(s.total, sbtc(150_000), "the wallet's own coins");
+    let v = s.visual.expect("a picture");
+    assert_eq!(
+        (v.state(), v.left.as_str()),
+        ("Refresh soon", "12,561"),
+        "the variant's first coins"
+    );
+    assert!(
+        s.lanes.iter().all(|l| !l.oldest),
+        "no lane is the ring's: {:?}",
+        s.lanes
+    );
+}
+
+/// The picture's state word: a wait wallet's Funded is "Plenty of time" only when nothing opens
+/// its coins inside the lead (`plenty`), else "Funded"; a date wallet's is the grid's own word;
+/// Refresh soon, Move soon, Open to heir pass through; Empty shows nothing.
+#[test]
+fn wv_state_words() {
+    use refugium_view::dashboard::grid::Tag;
+    use refugium_view::wallet::Visual;
+    let v = |is_wait, tag, plenty| Visual {
+        is_wait,
+        arc: None,
+        amber: false,
+        tag,
+        left: String::new(),
+        plenty,
+    };
+    assert_eq!(v(true, Some(Tag::Funded), true).state(), "Plenty of time");
+    assert_eq!(v(true, Some(Tag::Funded), false).state(), "Funded");
+    assert_eq!(v(false, Some(Tag::Funded), false).state(), "Funded");
+    assert_eq!(
+        v(true, Some(Tag::RefreshSoon), false).state(),
+        "Refresh soon"
+    );
+    assert_eq!(v(true, Some(Tag::MoveSoon), false).state(), "Move soon");
+    assert_eq!(v(false, Some(Tag::MoveSoon), false).state(), "Move soon");
+    assert_eq!(
+        v(true, Some(Tag::OpenToHeir), false).state(),
+        "Open to heir"
+    );
+    assert_eq!(
+        v(false, Some(Tag::OpenToHeir), false).state(),
+        "Open to heir"
+    );
+    assert_eq!(v(true, Some(Tag::Empty), false).state(), "");
+    assert_eq!(v(true, None, false).state(), "");
+}
+
+/// D4 Activity Opens on a calendar-dated date wallet is its date.
+#[test]
+fn wv_activity_opens_on_a_calendar_wallet() {
+    let s = Wal::new(DATE_CAL).coins(&[(5_000_000, 3)]).screen();
+    assert_eq!(s.activity[0].opens, "2033-05-18");
+}
+
 /// W-A1 (architect ruling): an epoch-axis card whose kept export holds epoch 0 only (d = o = 0):
 /// Move forward off with T-AC-43, not T-AC-08; Refresh's T-AC-05 without its last sentence (W-A2).
 #[test]

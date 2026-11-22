@@ -1375,6 +1375,7 @@ fn wallet_body(
     sb.set_wallet_subtitle_full(s.subtitle.as_str().into());
     sb.set_wallet_plain(s.plain.clone().unwrap_or_default().into());
     sb.set_wallet_label(s.label.as_str().into());
+    wallet_visuals(&sb, &s);
     sb.set_wallet_has_note(s.note.is_some());
     let note = s.note.unwrap_or_default();
     sb.set_wallet_note_heading(note.heading.unwrap_or_default().into());
@@ -1384,6 +1385,68 @@ fn wallet_body(
     sb.set_wallet_deposits(strings(&s.deposits));
     sb.set_wallet_rows(strings(&s.rows));
     wallet_actions(&sb, model, r, n);
+}
+
+/// The wallet visuals (boards D3, D4): total, ring or tile with its state, lanes, Activity, table.
+fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::WalletScreen) {
+    use slint::{ModelRc, VecModel};
+    sb.set_wallet_total(s.total.as_str().into());
+    let v = s.visual.as_ref();
+    sb.set_wallet_visual(v.is_some());
+    sb.set_wallet_is_wait(v.is_some_and(|v| v.is_wait));
+    sb.set_wallet_arc_path(
+        v.and_then(|v| v.arc)
+            .map(crate::grid_round::arc_path)
+            .unwrap_or_default()
+            .into(),
+    );
+    sb.set_wallet_arc_full(v.and_then(|v| v.arc).is_some_and(|f| f >= 0.9999));
+    sb.set_wallet_ring_amber(v.is_some_and(|v| v.amber));
+    sb.set_wallet_tag(
+        v.and_then(|v| v.tag)
+            .map(refugium_view::dashboard::grid::texts::tag_word)
+            .unwrap_or_default()
+            .into(),
+    );
+    sb.set_wallet_tag_kind(crate::grid_round::tag_kind(v.and_then(|v| v.tag)));
+    sb.set_wallet_state(v.map_or("", |v| v.state()).into());
+    sb.set_wallet_left(v.map(|v| v.left.as_str()).unwrap_or_default().into());
+    let e = u64::try_from(sb.get_wallet_e()).unwrap_or(0);
+    sb.set_wallet_numeral(refugium_view::dashboard::format::epoch_numeral(e).into());
+    sb.set_wallet_origin(e == 0);
+    let lanes: Vec<crate::ui::WalletLane> = s
+        .lanes
+        .iter()
+        .map(|l| crate::ui::WalletLane {
+            amount: l.amount.as_str().into(),
+            note: l.note.as_str().into(),
+            oldest: l.oldest,
+            bar: l.bar,
+            x0: l.x0 as f32,
+            x1: l.x1 as f32,
+        })
+        .collect();
+    sb.set_wallet_lanes(ModelRc::new(VecModel::from(lanes)));
+    let activity: Vec<crate::ui::WalletActivity> = s
+        .activity
+        .iter()
+        .map(|a| crate::ui::WalletActivity {
+            when: a.when.as_str().into(),
+            block: a.block.as_str().into(),
+            amount: a.amount.as_str().into(),
+            opens: a.opens.as_str().into(),
+        })
+        .collect();
+    sb.set_wallet_activity(ModelRc::new(VecModel::from(activity)));
+    let who: Vec<crate::ui::WalletWho> = s
+        .who
+        .iter()
+        .map(|(w, t)| crate::ui::WalletWho {
+            who: w.as_str().into(),
+            when: t.as_str().into(),
+        })
+        .collect();
+    sb.set_wallet_who(ModelRc::new(VecModel::from(who)));
 }
 
 /// The actions card (SP-8 item 6) of the wallet shown; cleared on any other route.
