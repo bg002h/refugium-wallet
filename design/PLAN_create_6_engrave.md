@@ -4,7 +4,7 @@ Status: plan draft 1, 2026-11-22. Author: Claude Sonnet 5.5 (claude-sonnet-5-5).
 `spec/create-6-engrave` (head 238e575e, closed after three review rounds). Spec: `design/SPEC_create_6_engrave.md`
 (E6-0 to E6-20). Gate: `scripts/plan-gate-create-6-engrave.sh` (what it checks and does not: "Gates" below and its header).
 Slim plan: no code blocks; every expected output is the spec's E6-16 Rule cell (the "expected" column says `E6-16`),
-except the 11 `c6ep_` rows, whose expected output is the E6-11 text verbatim.
+except the 14 `c6ep_` rows, whose expected output is the E6-11 text verbatim.
 
 Settled, not reopened: rw#170 (Create 6-9) has landed on main (merge 41438e08); this build comes after it, in the
 spec's phases A to C with `c6e_` rows (E6-19 item 1). The spec's rulings and errata (E6-1, E6-13) stand; no ruling
@@ -52,9 +52,9 @@ this plan schedules for a later step is a STOP (report the test and the step); n
 | A1 | A | E6-3 items 2 and 5, E6-4 item 4 | Part 3 rows are cards, one per kit tile and copy, and their numbering card k of N (y = 1) | c6e_rows_per_card, c6e_card_copies |
 | A2 | A | E6-3 items 1 and 3, E6-4 items 2, 5, 6, 7, E6-7 items 3 and 4, E6-9 | Part 1 seed rows, extra mk1 cards, Part 4 choice, counted rows, the step record keys | c6e_seed_rows_bmo, c6e_seed_rows_count, c6e_extra_plates_listed, c6e_untick_clears_end, c6e_step_record_keys, c6ep_hint_no_holder |
 | A3 | A | E6-3 items 1, 2 and 6 (y = 1), E6-4 item 4, E6-7 items 1 and 2 | handshake and resume lines, kit complete line, the `hot child` entry | c6e_handshake_line, c6e_resume_line, c6e_kit_complete, c6e_hot_kit_tiles, c6ep_payload_counts |
-| A4 | A | E6-4 items 1 and 2, item 3's heading T-KE-08 and counts T-KE-09 only (the digest, T-KE-10 to T-KE-12 and T-KE-25 are B1), item 4 without the md1 switch, its hint and its group (B2), item 5 | mr-gui screen for Parts 1 to 4 (those parts of them) and the fixture helpers | c6e_seed_rows_preset, c6ep_part1_heading, c6ep_part2_heading, c6ep_part3_heading, c6ep_part4_heading, c6ep_part4_lead; the changed tests of "Tests that change" |
+| A4 | A | E6-4 items 1 and 2, item 3's heading T-KE-08 and counts T-KE-09 only (the digest, T-KE-10 to T-KE-12 and T-KE-25 are B1), item 4 without the md1 switch, its hint and its group (B2), item 5 | mr-gui screen for Parts 1 to 4 (those parts of them) and the fixture helpers | c6e_seed_rows_preset, c6ep_part1_heading, c6ep_part2_heading, c6ep_part3_heading, c6ep_part4_heading, c6ep_part4_lead, c6ep_part3_lines_screen; the changed tests of "Tests that change" |
 | B1 | B | E6-4 item 3 (the digest, the save button, T-KE-10 to T-KE-12 and T-KE-25), E6-5, E6-6 | the plan text and its digest, the save button, the refusal | c6e_payload_digest, c6e_plan_file, c6e_plan_refuses_non_public, c6ep_compare_hint |
-| B2 | B | E6-3 items 4 and 6, E6-4 items 3 and 4 (the md1 switch, its hint and its group) | the payload cut at its limits, the md1 card and its switch on screen | c6e_payload_split, c6e_md1_switch, c6ep_md1_switch_hint, c6ep_resume_line_y_gt1 |
+| B2 | B | E6-3 items 4 and 6, E6-4 items 3 and 4 (the md1 switch, its hint and its group) | the payload cut at its limits, the md1 card and its switch on screen | c6e_payload_split, c6e_md1_switch, c6ep_md1_switch_hint, c6ep_resume_line_y_gt1, c6ep_payload_blocks_screen, c6ep_md1_switch_screen |
 | C1 | C | E6-8 | step 7 titles, one-character mismatch clears the card | c6e_spot_blocks_per_string, c6ep_md1_string_title |
 | E1 | docs | E6-13 | errata E-K1 to E-K13 applied to the two spec files named there | none (docs) |
 | J1 | joint | E6-10 | the joint check, owed to D-S1, D-S1b, D-S3 | none (not run in this build) |
@@ -100,7 +100,8 @@ strings, E6-14 item 7), so an extra or md1 string's block has an interim title u
 
 Columns: row | phase | where | step | expected | RED fails because. `E6-16` means the row's Rule cell in the spec, verbatim, and
 nothing else. A `c6ep_` row (Q1 ruling, below) has `T-KE-<id>: "<the text>"` as its expected cell: the E6-11 text
-verbatim, nothing else; the gate compares it with the spec.
+verbatim, then its place in parentheses; a `_screen` row (review r3 I-2) also says there what its test asserts on screen,
+the screen half of a model row. The gate compares the text with the spec.
 
 | row | phase | where | step | expected | RED fails because |
 |---|---|---|---|---|---|
@@ -118,8 +119,8 @@ verbatim, nothing else; the gate compares it with the spec.
 | c6e_payload_digest | B | model | B1 | E6-16 | no digest is computed |
 | c6e_plan_file | B | gui | B1 | E6-16 | there is no "Save the kit payload plan…" button |
 | c6e_plan_refuses_non_public | B | model | B1 | E6-16 | a non-public string would be written to the plan |
-| c6e_payload_split | B | model | B2 | E6-16 | there is one payload whatever the size |
-| c6e_md1_switch | B | model | B2 | E6-16 | no md1 card exists in the list or the plan, and no switch is on screen |
+| c6e_payload_split | B | model | B2 | E6-16 | there is one payload whatever the size (a model test: its step 6 clauses read the model's Part 2 and Part 3; the screen half is c6ep_payload_blocks_screen) |
+| c6e_md1_switch | B | model | B2 | E6-16 | no md1 card exists in the list or the plan (a model test; the switch on screen is c6ep_md1_switch_screen) |
 | c6e_seed_rows_preset | A | gui | A4 | E6-16 | the preset step 6 screen shows no Part 1 rows (its plan clause is added in B1's RED commit and fails there: no plan file exists) |
 | c6e_spot_blocks_per_string | C | model | C1 | E6-16 | an extra card's block has no T-KE-32 title |
 | c6ep_part1_heading | A | gui | A4 | T-KE-02: "Seed plates (MS1)" (Part 1 heading) | the step 6 screen has no such Part 1 heading (the text is in no source file at main) |
@@ -133,19 +134,22 @@ verbatim, nothing else; the gate compares it with the spec.
 | c6ep_part4_lead | A | gui | A4 | T-KE-29: "After the last plate, have mr-sitting write the wipe payload over the kit payload. Until then keep the SeedHammer unplugged and in your custody, and wipe it first if it will leave your custody." (Part 4 lead) | the step 6 screen has no Part 4 lead (the text is in no source file at main) |
 | c6ep_md1_string_title | C | model | C1 | T-KE-33: "The (0, 0) md1 card, string <i> of <n>" (step 7 block title, an md1 string) | the md1 card's string block has the interim title of A2, not this title |
 | c6ep_resume_line_y_gt1 | B | model | B2 | T-KE-36: "Next: kit payload <x>, card <k> of <N>, <the row's title>. On the SeedHammer, with kit payload <x> loaded, start at card <k>." (Part 3, the resume line, y > 1) | no payload-numbered resume line exists (y > 1 is first reachable with the cut limits of B2) |
+| c6ep_part3_lines_screen | A | gui | A4 | T-KE-20: "Card <k> of <N>: <kind>, begins <first 8>, ends <last 4>" (Part 3 handshake line; on screen, owner-heir fixture: each of the four Part 3 rows shows its c6e_handshake_line line under its title; after pressing the ticks of cards 1 and 2, c6e_resume_line's T-KE-23 line shows above the groups; with Ann's Part 1 row and her two Part 3 rows ticked on screen, T-KE-24 for Ann's kit shows under Ann's group and under no other) | the step 6 screen draws no handshake, resume or kit complete line (A3 builds them in the model only) |
+| c6ep_payload_blocks_screen | B | gui | B2 | T-KE-34: "Kit payload <x> of <y>: <N> cards, <R> records." (Part 2 counts, y > 1; on screen, owner-heir fixture with c6e_payload_split's plate source of 150 mk1 strings per seat: two Part 2 blocks, `Kit payload 1 of 2: 2 cards, 151 records.` and `Kit payload 2 of 2: 2 cards, 151 records.`, each with its own Payload Digest and T-KE-11 button; through c6e_plan_file's save hook the first block's button writes `…-1.txt` and the second's `…-2.txt`; Ben's card row shows a T-KE-35 line starting `Kit payload 2, card 1 of 2: mr1`) | the step 6 screen shows one Part 2 block whatever the size |
+| c6ep_md1_switch_screen | B | gui | B2 | T-KE-26: "Untick every public card first: the card numbers on the steel would change." (Part 3 switch, disabled reason; on screen, owner-heir fixture: the T-KE-19 switch shows off and enabled, with no T-KE-21 group; pressing it shows the T-KE-21 group last, with one MD1 row; pressing it again removes the group; after pressing card 1's tick the switch is disabled, T-KE-26 shows, and pressing the switch leaves it off) | no md1 switch is on the step 6 screen (A2 built its state in the model only) |
 | OWED rw170-step6-omits-extra-mk1-plates | A | model | A2 | the Creator-only fixture's step 6 lists "Extra mk1 plate for seat @0" and "Extra mk1 plate for seat @1", each a counted row (the same run as c6e_extra_plates_listed), and step 7 has their blocks (the same run as c6e_spot_blocks_per_string); owed grade I, `C:agent-reports/spec-kit-S4.md#i-1` | rw#170 step 6 lists kit tiles but omits the extra mk1 plates |
 
 The OWED row is closed by the GREEN commits of A2 (step 6) and C1 (step 7); it has no test function of its own, so no
 function carries its id.
 
 FILTER A refugium-view create_6_engrave 13 c6e_rows_per_card c6e_card_copies c6e_seed_rows_bmo c6e_seed_rows_count c6e_extra_plates_listed c6e_untick_clears_end c6e_step_record_keys c6e_handshake_line c6e_resume_line c6e_kit_complete c6e_hot_kit_tiles c6ep_hint_no_holder c6ep_payload_counts
-FILTER A mr-gui create_6_engrave_behaviour 6 c6e_seed_rows_preset c6ep_part1_heading c6ep_part2_heading c6ep_part3_heading c6ep_part4_heading c6ep_part4_lead
+FILTER A mr-gui create_6_engrave_behaviour 7 c6e_seed_rows_preset c6ep_part1_heading c6ep_part2_heading c6ep_part3_heading c6ep_part4_heading c6ep_part4_lead c6ep_part3_lines_screen
 FILTER B refugium-view create_6_engrave 5 c6e_payload_digest c6e_plan_refuses_non_public c6e_payload_split c6e_md1_switch c6ep_resume_line_y_gt1
-FILTER B mr-gui create_6_engrave_behaviour 3 c6e_plan_file c6ep_compare_hint c6ep_md1_switch_hint
+FILTER B mr-gui create_6_engrave_behaviour 5 c6e_plan_file c6ep_compare_hint c6ep_md1_switch_hint c6ep_payload_blocks_screen c6ep_md1_switch_screen
 FILTER C refugium-view create_6_engrave 2 c6e_spot_blocks_per_string c6ep_md1_string_title
 
 The run of a FILTER is `nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6 -p <crate> --test <file> <names>`;
-the count printed must equal the FILTER's number, and each is seen RED (that count failing) before GREEN.
+at a step's RED run only that step's rows exist: name just those, the count printed equals their number and each is seen failing; the FILTER's full number is checked at the phase's last GREEN.
 
 ## Tests that change (files at main; each with its phase; new expected values are E6-15's)
 
@@ -179,14 +183,14 @@ Tags: a spec TRACE row, `CHG:<a test of the table above>`, `OWED:<id>`, `DEP:<D-
 | E6-3.1 | c6e_seed_rows_bmo, c6e_seed_rows_preset, c6e_hot_kit_tiles |
 | E6-3.2 | c6e_rows_per_card, c6e_card_copies, c6e_hot_kit_tiles |
 | E6-3.3 | c6e_extra_plates_listed, OWED:rw170-step6-omits-extra-mk1-plates |
-| E6-3.4 | c6e_md1_switch |
+| E6-3.4 | c6e_md1_switch, c6ep_md1_switch_screen |
 | E6-3.5 | c6e_rows_per_card |
-| E6-3.6 | c6e_payload_split |
+| E6-3.6 | c6e_payload_split, c6ep_payload_blocks_screen |
 | E6-3.7 | CHG:c69_engrave_label_optional |
 | E6-4.1 | CHG:c69p_b_heads |
 | E6-4.2 | c6e_seed_rows_preset, c6e_seed_rows_bmo, c6ep_part1_heading, c6ep_hint_no_holder |
-| E6-4.3 | c6e_plan_file, c6e_payload_digest, c6e_payload_split, c6ep_part2_heading, c6ep_payload_counts, c6ep_compare_hint |
-| E6-4.4 | c6e_handshake_line, c6e_resume_line, c6e_kit_complete, c6e_md1_switch, c6e_extra_plates_listed, c6ep_part3_heading, c6ep_md1_switch_hint, c6ep_resume_line_y_gt1 |
+| E6-4.3 | c6e_plan_file, c6e_payload_digest, c6e_payload_split, c6ep_part2_heading, c6ep_payload_counts, c6ep_compare_hint, c6ep_payload_blocks_screen |
+| E6-4.4 | c6e_handshake_line, c6e_resume_line, c6e_kit_complete, c6e_md1_switch, c6e_extra_plates_listed, c6ep_part3_heading, c6ep_md1_switch_hint, c6ep_resume_line_y_gt1, c6ep_part3_lines_screen, c6ep_md1_switch_screen |
 | E6-4.5 | c6e_untick_clears_end, CHG:c69_engrave_list, c6ep_part4_heading, c6ep_part4_lead |
 | E6-4.6 | c6e_seed_rows_count |
 | E6-4.7 | c6e_seed_rows_count, CHG:c69p_b_engrave_done |
@@ -227,6 +231,7 @@ Tags: a spec TRACE row, `CHG:<a test of the table above>`, `OWED:<id>`, `DEP:<D-
 
 A text id is covered by the TRACE row that quotes its text or its place, by a changed test of E6-15, or (the 11 texts no spec row
 and no changed test asserts) by a `c6ep_` row of this plan, added by the coordinator's Q1 ruling of 2026-11-22 (no spec change).
+Three `_screen` rows (review r3 I-2) add the screen half of texts a model row asserts; they are keyed T-KE-20, T-KE-26, T-KE-34.
 Every text has at least one row; the gate fails otherwise.
 
 | text | rows |
@@ -249,14 +254,14 @@ Every text has at least one row; the gate fails otherwise.
 | T-KE-16 | c6e_extra_plates_listed |
 | T-KE-17 | c6e_md1_switch |
 | T-KE-18 | c6e_extra_plates_listed |
-| T-KE-19 | c6e_md1_switch |
-| T-KE-20 | c6e_handshake_line |
-| T-KE-21 | c6e_md1_switch |
+| T-KE-19 | c6e_md1_switch, c6ep_md1_switch_screen |
+| T-KE-20 | c6e_handshake_line, c6ep_part3_lines_screen |
+| T-KE-21 | c6e_md1_switch, c6ep_md1_switch_screen |
 | T-KE-22 | c6ep_md1_switch_hint |
-| T-KE-23 | c6e_resume_line |
-| T-KE-24 | c6e_kit_complete |
+| T-KE-23 | c6e_resume_line, c6ep_part3_lines_screen |
+| T-KE-24 | c6e_kit_complete, c6ep_part3_lines_screen |
 | T-KE-25 | c6ep_compare_hint |
-| T-KE-26 | c6e_md1_switch |
+| T-KE-26 | c6e_md1_switch, c6ep_md1_switch_screen |
 | T-KE-27 | c6e_seed_rows_count |
 | T-KE-28 | c6ep_part4_heading |
 | T-KE-29 | c6ep_part4_lead |
@@ -264,17 +269,18 @@ Every text has at least one row; the gate fails otherwise.
 | T-KE-31 | c6e_plan_refuses_non_public |
 | T-KE-32 | c6e_spot_blocks_per_string |
 | T-KE-33 | c6ep_md1_string_title |
-| T-KE-34 | c6e_payload_split |
-| T-KE-35 | c6e_payload_split |
+| T-KE-34 | c6e_payload_split, c6ep_payload_blocks_screen |
+| T-KE-35 | c6e_payload_split, c6ep_payload_blocks_screen |
 | T-KE-36 | c6ep_resume_line_y_gt1 |
 | T-KE-37 | c6e_payload_split |
 
-COUNTS rows=18 prows=11 owed=1 texts=37 changes=17 items=46
+COUNTS rows=18 prows=14 owed=1 texts=37 changes=17 items=46
 
 ## Open points
 
 None. Q1 (11 texts with no asserting row) was ruled by the coordinator on 2026-11-22: no spec change; the plan adds the 11
-`c6ep_` rows. The author's ordering decisions (1) to (4) were confirmed as written.
+`c6ep_` rows. The author's ordering decisions (1) to (4) were confirmed as written. Review r3 I-2 (architect ruling,
+2026-11-22) added the three `_screen` rows, so a step's screen work cannot be absent with every row green.
 
 ## Steps (commit order)
 
@@ -288,7 +294,10 @@ the one gate run's grep counts.
   per-string `set_engraved(kit, string, on)`, E6-14 item 7; the callback keeps its (kit, string) arguments, the row's
   `string` being its card's first string). Step 6 list as cards, the tile of kind MS1 makes no row, each kit's MR1 card is
   its own row, numbering card k of N (y = 1). `engrave_rows()` keeps one entry per string (step 7 and the record read it);
-  the card list is a new accessor. Changes: c69_engrave_label_optional, deletion of c69_engrave_rows_per_string,
+  the card list is `engrave_list()` and `engrave_groups` themselves (one row per card, `string` its first string, a new field
+  `strings` all of them), and `engrave_rows()` is rebuilt from a private per-string builder; a card row is ticked, and counts
+  for Done, only when every one of its `strings` is in `engraved` (c69p_b_engrave_done unticks one string of a key card
+  through the unchanged `set_engraved` and must still see step 6 not done at A1). Changes: c69_engrave_label_optional, deletion of c69_engrave_rows_per_string,
   c69_rail_locked_reason (four card rows), c69_engrave_list (its row titles and tick names only: "Ann's kit, the card",
   "Ann's kit, key P", ...; the rest of E6-15 row 1 in A4).
 - A2 RED, GREEN: refugium-view (Part 1 rows, read through a new accessor: `engrave_list()` and the bridge's `engrave-groups` hold Part 3 cards only until A4, so c69_engrave_list stays green at A2 and A3; the rows come from `  ms1 plates: ` and `  root plates: ` lines and the phone wallet seed
@@ -298,13 +307,17 @@ the one gate run's grep counts.
   sl5_step_record_saved_on_tick, c69_reach_step9, open_step8, c69_closing_bmo_block.
 - A3 RED, GREEN: refugium-view (numbering, T-KE-20, T-KE-23, T-KE-24, kits.rs accepting the `hot child` entry and dropping it).
   Change: c69p_b_heads.
-- A4 GREEN only after its changed tests, c6e_seed_rows_preset and its five c6ep heading and lead rows are RED: the mr-gui
+- A4 GREEN only after its changed tests, c6e_seed_rows_preset, its five c6ep heading and lead rows and c6ep_part3_lines_screen
+  are RED: the mr-gui
   screen for E6-4 items 1 and 2, item 3's heading T-KE-08 and counts T-KE-09 only (the digest, T-KE-10 to T-KE-12 and
-  T-KE-25 are B1), item 4 without the md1 switch, its hint and its group (B2), item 5, and `tests/common/mod.rs`.
+  T-KE-25 are B1), item 4 without the md1 switch, its hint and its group (B2), item 5, and `tests/common/mod.rs`. The T-KE-18 group has
+  no screen row: the screen draws `engrave_list()`'s groups as the model gives them (`late.rs` `draw`), and the model row
+  c6e_extra_plates_listed asserts that group.
   Changes: c69_engrave_list (the rest of E6-15 row 1), c69_ticks_saved_reopen.
 - B1 RED, GREEN: refugium-view (plan text, digest vector test) and mr-gui (the digest, T-KE-10 to T-KE-12, T-KE-25, button,
   dialog, T-KE-31). B1's RED commit also adds the plan clauses to c6e_seed_rows_preset and c6e_hot_kit_tiles; both fail there.
-- B2 RED, GREEN: refugium-view (cut at its limits, md1 card) and mr-gui (the two blocks, the md1 switch, its hint and its group).
+- B2 RED, GREEN: refugium-view (cut at its limits, md1 card) and mr-gui (the two blocks, the md1 switch, its hint and its group;
+  its gui rows c6ep_md1_switch_hint, c6ep_payload_blocks_screen, c6ep_md1_switch_screen).
 - C1 RED, GREEN: refugium-view (T-KE-32, T-KE-33 titles, the one-character clear of a card). Changes: c69_spotcheck_one_char,
   c69_untick_engraved_resets_spot, c69_misengraved_saved_reopen.
 - E1: errata E-K1 to E-K13 in `design/SPEC_create_6_9.md` and `design/SPEC_ui_refugium_wallet.md` (the ids are in the commit message).
@@ -317,6 +330,8 @@ the one gate run's grep counts.
 OWED rw170-step6-omits-extra-mk1-plates A
 OWED c6e-build-all-rows-red A
 OWED c6e-build-joint-check J
+
+c6e-build-all-rows-red is closed by the last GREEN of phase A when each phase A row has been seen failing in its own step's RED commit message; c6e-build-joint-check by J1.
 
 ## Gates
 
