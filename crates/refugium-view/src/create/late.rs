@@ -126,7 +126,6 @@ pub fn engrave_groups(
     label_roots: &[u32],
     md1: bool,
 ) -> Result<Vec<EngraveGroup>, String> {
-    let _ = md1;
     let held = plates.plates(&src.card, &src.keys)?;
     // E6-3 item 2: a kit card that still reads plain gives mr's panel (its own lines), and
     // step 6 is not done.
@@ -264,27 +263,81 @@ pub fn engrave_groups(
             rows: extras,
         });
     }
-    number_cards(&mut out);
+    // E6-3 item 4: the (0, 0) md1 card, last, when the switch is on.
+    let md1_strings = md1_strings(&src.stdout);
+    if md1 && !md1_strings.is_empty() {
+        let n = md1_strings.len();
+        out.push(EngraveGroup {
+            title: texts::MD1_ROW_TITLE.to_owned(),
+            kit: None,
+            rows: vec![EngraveRow {
+                kit: cards.len() + 1,
+                string: md1_strings[0].clone(),
+                title: texts::MD1_ROW_TITLE.to_owned(),
+                kind: TileKind::Key,
+                mark: String::new(),
+                label: false,
+                md1: true,
+                payload: 0,
+                payload_count: 0,
+                kind_word: "md1",
+                handshake: String::new(),
+                string_titles: (1..=n)
+                    .map(|i| format!("md1 card, string {i} of {n}"))
+                    .collect(),
+                strings: md1_strings,
+                card_no: 0,
+                of: 0,
+            }],
+        });
+    }
+    number_cards(&mut out, cards.len());
     Ok(out)
 }
 
-/// Number the cards of `groups` (every row but the label plate's), `card k of N` in list order,
-/// and give each its handshake line (T-KE-20).
-fn number_cards(groups: &mut [EngraveGroup]) {
-    let total = groups
+/// The cut of the cards of `groups` (every row but the label plate's) into payloads: the
+/// positions in that order of each payload's cards. `n_kits` is the number of kits: a row of a
+/// later kit index is an extra mk1 card or the md1 card.
+fn cut_of(groups: &[EngraveGroup], n_kits: usize) -> Result<Vec<Vec<usize>>, usize> {
+    let cards: Vec<CutCard> = groups
         .iter()
         .flat_map(|g| &g.rows)
         .filter(|r| !r.label)
-        .count();
-    let mut k = 0;
-    for r in groups
+        .map(|r| CutCard {
+            kit: r.kit,
+            kind: r.kind_word,
+            strings: r.strings.clone(),
+            tail: r.kit >= n_kits,
+        })
+        .collect();
+    cut_payloads(&cards)
+}
+
+/// Number the cards of `groups` (every row but the label plate's) within their payload, `card k
+/// of N`, and give each its handshake line (T-KE-20, T-KE-35 when there is more than one
+/// payload). When one kit's cards alone break a limit nothing is numbered (E6-3 item 6).
+fn number_cards(groups: &mut [EngraveGroup], n_kits: usize) {
+    let Ok(cut) = cut_of(groups, n_kits) else {
+        return;
+    };
+    let y = cut.len();
+    let mut place: Vec<(usize, usize, usize)> = Vec::new(); // (x, k, N) by card position
+    place.resize(cut.iter().map(Vec::len).sum(), (0, 0, 0));
+    for (i, payload) in cut.iter().enumerate() {
+        for (k, pos) in payload.iter().enumerate() {
+            place[*pos] = (i + 1, k + 1, payload.len());
+        }
+    }
+    for (r, (x, k, n)) in groups
         .iter_mut()
         .flat_map(|g| &mut g.rows)
         .filter(|r| !r.label)
+        .zip(place)
     {
-        k += 1;
+        r.payload = x;
+        r.payload_count = y;
         r.card_no = k;
-        r.of = total;
+        r.of = n;
         let first: String = r
             .strings
             .first()
@@ -293,17 +346,82 @@ fn number_cards(groups: &mut [EngraveGroup]) {
             let n = s.chars().count();
             s.chars().skip(n.saturating_sub(4)).collect()
         });
+        let text = if y > 1 {
+            texts::HANDSHAKE_Y
+        } else {
+            texts::HANDSHAKE
+        };
         r.handshake = fill(
-            texts::HANDSHAKE,
+            text,
             &[
+                ("<x>", &x.to_string()),
                 ("<k>", &k.to_string()),
-                ("<N>", &total.to_string()),
+                ("<N>", &n.to_string()),
                 ("<kind>", r.kind_word),
                 ("<first 8>", &first),
                 ("<last 4>", &last),
             ],
         );
     }
+}
+
+/// The records a payload may hold (Q-20).
+const MAX_RECORDS: usize = 255;
+/// The bytes of a payload's section: the records joined by one LF (Q-21).
+const MAX_BYTES: usize = 32_734;
+
+/// The cut of the cards into payloads (E6-3 item 6): the indices of `cards` of each payload, in
+/// order. A payload takes a kit's cards whole while its records number at most 255 and its
+/// section (the records joined by one LF) is at most 32,734 bytes; the next kit that would
+/// break either starts the next payload. The cards of items 3 and 4 (`tail`) go with the last
+/// kit that has a card. `Err(kit)` is the first kit whose cards alone break a limit.
+pub fn cut_payloads(cards: &[CutCard]) -> Result<Vec<Vec<usize>>, usize> {
+    // The cards of each kit, in order of the kit's first card; tail cards join the last kit.
+    let mut kits: Vec<(usize, Vec<usize>)> = Vec::new();
+    for (i, c) in cards.iter().enumerate().filter(|(_, c)| !c.tail) {
+        match kits.last_mut() {
+            Some((k, v)) if *k == c.kit => v.push(i),
+            _ => kits.push((c.kit, vec![i])),
+        }
+    }
+    let tail: Vec<usize> = cards
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.tail)
+        .map(|(i, _)| i)
+        .collect();
+    match kits.last_mut() {
+        Some((_, v)) => v.extend(tail),
+        None if !tail.is_empty() => kits.push((0, tail)),
+        None => {}
+    }
+    // (records, the strings' bytes) of a list of cards.
+    let size = |idx: &[usize]| -> (usize, usize) {
+        idx.iter()
+            .flat_map(|i| &cards[*i].strings)
+            .fold((0, 0), |(n, b), s| (n + 1, b + s.len()))
+    };
+    // The section's bytes: the strings and one LF between records.
+    let section = |(n, b): (usize, usize)| b + n.saturating_sub(1);
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    let mut cur: Vec<usize> = Vec::new();
+    for (kit, idx) in kits {
+        let (n, b) = size(&idx);
+        if n > MAX_RECORDS || section((n, b)) > MAX_BYTES {
+            return Err(kit);
+        }
+        let mut joined = cur.clone();
+        joined.extend(&idx);
+        let (jn, jb) = size(&joined);
+        if !cur.is_empty() && (jn > MAX_RECORDS || section((jn, jb)) > MAX_BYTES) {
+            out.push(std::mem::take(&mut cur));
+        }
+        cur.extend(idx);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    Ok(out)
 }
 
 /// T-KE-24 for the kit `kit` when it is complete: every row of its group but the label plate's
@@ -333,7 +451,7 @@ pub fn rows_done(groups: &[EngraveGroup], ticked: &BTreeSet<(usize, String)>) ->
     groups
         .iter()
         .flat_map(|g| &g.rows)
-        .filter(|r| !r.label)
+        .filter(|r| !r.label && !r.md1)
         .all(|r| {
             r.strings
                 .iter()
@@ -910,12 +1028,6 @@ pub struct CutCard {
     pub tail: bool,
 }
 
-/// The cut of the cards into payloads (E6-3 item 6): the indices of `cards` of each payload, in
-/// order. `Err(kit)` is the first kit whose cards alone break a limit.
-pub fn cut_payloads(cards: &[CutCard]) -> Result<Vec<Vec<usize>>, usize> {
-    Ok(vec![(0..cards.len()).collect()])
-}
-
 /// The md1 switch as Part 3 shows it (E6-4 item 4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Md1Switch {
@@ -1136,8 +1248,8 @@ fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
 }
 
 impl CreateModel {
-    /// The cards of each payload, in engraving order (E6-3 item 6): one payload holds every
-    /// card until the cut is built.
+    /// The cards of each payload, in engraving order (E6-3 item 6); empty when one kit's cards
+    /// alone break a limit (no payload exists).
     fn payload_cards(&self) -> Vec<Vec<EngraveRow>> {
         let Some(Ok(groups)) = self.engrave_list() else {
             return Vec::new();
@@ -1147,21 +1259,42 @@ impl CreateModel {
             .flat_map(|g| g.rows)
             .filter(|r| !r.label)
             .collect();
-        if cards.is_empty() {
-            Vec::new()
-        } else {
-            vec![cards]
+        let y = cards.iter().map(|r| r.payload).max().unwrap_or(0);
+        if cards.iter().any(|r| r.payload == 0) {
+            return Vec::new();
         }
+        (1..=y)
+            .map(|x| cards.iter().filter(|r| r.payload == x).cloned().collect())
+            .collect()
     }
 
-    /// The md1 switch; `None` when mr printed no md1 card.
+    /// The md1 switch; `None` when mr printed no md1 card. It is disabled with T-KE-26 while a
+    /// row of Part 3 but the label plate's is ticked (E6-4 item 4).
     pub fn md1_switch(&self) -> Option<Md1Switch> {
-        None
+        let m = self.minted.as_ref()?;
+        if md1_strings(&m.stdout).is_empty() {
+            return None;
+        }
+        let locked = m.late.engraved.iter().any(|(_, s)| s != LABEL_STRING);
+        Some(Md1Switch {
+            on: m.late.md1,
+            enabled: !locked,
+            reason: locked.then(|| texts::MD1_LOCKED.to_owned()),
+        })
     }
 
     /// T-KE-37 when one kit's cards alone are more than one payload holds.
     pub fn payload_refusal(&self) -> Option<String> {
-        None
+        let Some(Ok(groups)) = self.engrave_list() else {
+            return None;
+        };
+        let n_kits = groups.iter().filter_map(|g| g.kit).count();
+        let kit = cut_of(&groups, n_kits).err()?;
+        let title = groups
+            .iter()
+            .find(|g| g.kit == Some(kit))
+            .map_or_else(String::new, |g| g.title.clone());
+        Some(fill(texts::NO_PAYLOAD, &[("<kit title>", &title)]))
     }
 
     /// The payloads of the kit payload, as Part 2 shows them; empty with no list.
@@ -1196,8 +1329,14 @@ impl CreateModel {
                     cards: cards.len(),
                     records: records.len(),
                     counts: fill(
-                        texts::PAYLOAD_COUNTS,
+                        if y > 1 {
+                            texts::PAYLOAD_COUNTS_Y
+                        } else {
+                            texts::PAYLOAD_COUNTS
+                        },
                         &[
+                            ("<x>", &x.to_string()),
+                            ("<y>", &y.to_string()),
                             ("<N>", &cards.len().to_string()),
                             ("<R>", &records.len().to_string()),
                         ],
@@ -1271,16 +1410,25 @@ impl CreateModel {
         let counted: Vec<&EngraveRow> = groups
             .iter()
             .flat_map(|g| &g.rows)
-            .filter(|r| !r.label)
+            .filter(|r| !r.label && !r.md1)
             .collect();
         let ticked: Vec<bool> = counted.iter().map(|r| self.row_ticked(r)).collect();
         if !ticked.iter().any(|t| *t) {
             return None;
         }
         let next = counted.iter().zip(&ticked).find(|(_, t)| !**t)?.0;
+        // No payload (T-KE-37): no resume line.
+        if next.payload == 0 {
+            return None;
+        }
         Some(fill(
-            texts::RESUME,
+            if next.payload_count > 1 {
+                texts::RESUME_Y
+            } else {
+                texts::RESUME
+            },
             &[
+                ("<x>", &next.payload.to_string()),
                 ("<k>", &next.card_no.to_string()),
                 ("<N>", &next.of.to_string()),
                 ("<the row's title>", &next.title),
@@ -1423,6 +1571,18 @@ impl CreateModel {
     /// empty while the list is refused or there is no card. Step 7 and the step record read
     /// strings, not cards (E6-14 item 7).
     pub fn engrave_rows(&self) -> Vec<EngraveRow> {
+        let Some(m) = self.minted.as_ref() else {
+            return Vec::new();
+        };
+        // E6-8 item 1: the md1 card has blocks only when it is ticked.
+        self.all_string_rows()
+            .into_iter()
+            .filter(|r| !r.md1 || m.late.engraved.contains(&(r.kit, r.string.clone())))
+            .collect()
+    }
+
+    /// Every string of step 6's list, the md1 card's too (what a tick may name).
+    fn all_string_rows(&self) -> Vec<EngraveRow> {
         match self.engrave_list() {
             Some(Ok(groups)) => groups
                 .into_iter()
@@ -1447,7 +1607,7 @@ impl CreateModel {
             return;
         };
         let changed = row.strings.iter().any(|s| self.engraved(kit, s) != on);
-        let counted = !row.label;
+        let counted = !row.label && !row.md1;
         for s in &row.strings {
             self.set_engraved(kit, s, on);
         }
@@ -1475,7 +1635,7 @@ impl CreateModel {
     /// ignored. Ticking a row again ends its "misengraved" mark.
     pub fn set_engraved(&mut self, kit: usize, string: &str, on: bool) {
         if !self
-            .engrave_rows()
+            .all_string_rows()
             .iter()
             .any(|r| r.kit == kit && r.string == string)
         {

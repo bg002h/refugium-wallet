@@ -544,6 +544,11 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_md1(move |on| {
+        c.borrow_mut().model.set_md1(on);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_end(move |which| {
         let choice = match which {
             1 => create::late::EndChoice::Wiped,

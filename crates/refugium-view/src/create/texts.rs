@@ -65,6 +65,24 @@ pub const PLAN_SAVED: &str = "Saved to <path>. On this offline computer, have mr
 pub const COMPARE_HINT: &str = "The SeedHammer's kit list shows each card as this list does: the same card number, kind, begins and ends. If any of them differs, stop and tick nothing more: this SeedHammer and Refugium Wallet disagree.";
 /// T-KE-31: Part 2, a plan refused; `<the card's row title>` the first offending card's title.
 pub const PLAN_REFUSED: &str = "Refugium Wallet wrote no plan: a string of <the card's row title> is not a public mr1, mk1 or md1 string.";
+/// T-KE-17: a Part 3 row title, the md1 card (and T-KE-21, the group's heading).
+pub const MD1_ROW_TITLE: &str = "The (0, 0) md1 card";
+/// T-KE-19: the md1 switch.
+pub const MD1_SWITCH: &str = "Also engrave the (0, 0) md1 card";
+/// T-KE-22: the md1 switch's hint.
+pub const MD1_HINT: &str = "Optional. Off: the kit payload leaves it out. On: it is the last card, and Engrave can be done without it.";
+/// T-KE-26: why the md1 switch is disabled.
+pub const MD1_LOCKED: &str =
+    "Untick every public card first: the card numbers on the steel would change.";
+/// T-KE-34: Part 2's counts when there is more than one payload.
+pub const PAYLOAD_COUNTS_Y: &str = "Kit payload <x> of <y>: <N> cards, <R> records.";
+/// T-KE-35: Part 3's handshake line when there is more than one payload.
+pub const HANDSHAKE_Y: &str =
+    "Kit payload <x>, card <k> of <N>: <kind>, begins <first 8>, ends <last 4>";
+/// T-KE-36: Part 3's resume line when there is more than one payload.
+pub const RESUME_Y: &str = "Next: kit payload <x>, card <k> of <N>, <the row's title>. On the SeedHammer, with kit payload <x> loaded, start at card <k>.";
+/// T-KE-37: Part 2 when one kit's cards alone are more than one payload holds.
+pub const NO_PAYLOAD: &str = "Refugium Wallet writes no kit payload plan: the cards of <kit title> are more than one kit payload holds (255 records or 32,734 bytes). Engrave them by other means and tick each card here.";
 /// T-KE-27: Part 4's first radio.
 pub const END_WIPED: &str = "wipe payload written; SeedHammer unplugged and in your custody";
 /// T-KE-30: Part 4's second radio.

@@ -205,7 +205,6 @@ fn c69p_a_bar_steps_6_to_8() {
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use refugium_view::create::kits::TileKind;
 use refugium_view::create::late::{
     self, EngraveRow, PlateSource, RangePicker, RangeState, WholeState,
 };

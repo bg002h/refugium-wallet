@@ -3233,6 +3233,7 @@ component EngraveStep inherits VerticalLayout {
         if CreateBridge.engrave-refusal == "": VerticalLayout {
             spacing: 6px;
             SectionTitle { text: CreateBridge.engrave-part2-heading; }
+            if CreateBridge.engrave-payloads-refusal != "": SelectableNotice { text: CreateBridge.engrave-payloads-refusal; }
             for p in CreateBridge.engrave-payloads: VerticalLayout {
                 spacing: 6px;
                 Body { text: p.counts; }
@@ -3282,6 +3283,18 @@ component EngraveStep inherits VerticalLayout {
                     }
                 }
                 if g.complete != "": Muted { text: g.complete; }
+            }
+            if CreateBridge.engrave-md1-shown: VerticalLayout {
+                spacing: 6px;
+                TickBox {
+                    label: CreateBridge.engrave-md1-label;
+                    checked: CreateBridge.engrave-md1-on;
+                    enabled: CreateBridge.engrave-md1-enabled;
+                    reason: CreateBridge.engrave-md1-reason;
+                    toggled => { CreateBridge.toggle-md1(!CreateBridge.engrave-md1-on); }
+                }
+                Muted { text: CreateBridge.engrave-md1-hint; }
+                if CreateBridge.engrave-md1-reason != "": Muted { text: CreateBridge.engrave-md1-reason; }
             }
         }
         // Part 4, After the last plate (E6-4 item 5): a radio pair, none chosen at first.

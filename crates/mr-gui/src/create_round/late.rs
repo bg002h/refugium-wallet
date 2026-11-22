@@ -19,6 +19,8 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 
 /// The texts set once.
 pub(super) fn set_texts(b: &CreateBridge) {
+    b.set_engrave_md1_label(create::MD1_SWITCH.into());
+    b.set_engrave_md1_hint(create::MD1_HINT.into());
     b.set_engrave_part1_heading(create::PART1_HEADING.into());
     b.set_engrave_part1_lead(create::PART1_LEAD.into());
     b.set_engrave_part2_heading(create::PART2_HEADING.into());
@@ -106,6 +108,12 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
         }
         .into(),
     );
+    b.set_engrave_payloads_refusal(m.payload_refusal().unwrap_or_default().into());
+    let switch = m.md1_switch();
+    b.set_engrave_md1_shown(switch.is_some());
+    b.set_engrave_md1_on(switch.as_ref().is_some_and(|s| s.on));
+    b.set_engrave_md1_enabled(switch.as_ref().is_some_and(|s| s.enabled));
+    b.set_engrave_md1_reason(switch.and_then(|s| s.reason).unwrap_or_default().into());
     b.set_engrave_resume(m.resume_line().unwrap_or_default().into());
     b.set_engrave_end(match m.end_choice() {
         None => 0,
