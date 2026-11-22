@@ -112,6 +112,11 @@ impl SaveState {
         self.restore.clone()
     }
 
+    /// C9-8 item 6 for `card`, from the open file's saved finished setups.
+    pub(crate) fn receive_wait(&self, card: &[String]) -> Option<String> {
+        self.session.receive_wait(card)
+    }
+
     /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
     pub(crate) fn receive_warnings(&self, card: &[String]) -> Vec<String> {
         self.session.receive_warnings(card)

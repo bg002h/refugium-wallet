@@ -1730,7 +1730,10 @@ fn w2_finish_waits_for_exchange_wired() {
     let t_en_03 = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
     // Before the exchange is complete the later steps stay shut: First address cannot open.
     let last = r.create.with_model(&r.app, |m| m.first_late_step() + 3);
-    assert!(!b.invoke_open_step(i32::from(last)), "the last step is shut");
+    assert!(
+        !b.invoke_open_step(i32::from(last)),
+        "the last step is shut"
+    );
     let before = r.sc.calls().len();
     b.invoke_open_refugium();
     settle(&r.app);

@@ -173,6 +173,16 @@ impl CreateHandle {
         )
     }
 
+    /// C9-8 item 6: why every hand-out on `card` waits (T-CE-40, "First address"), from the Create
+    /// item open in this window or the open file's finished setups; none when step 9 is done.
+    pub fn receive_wait(&self, card: &[String]) -> Option<String> {
+        self.ctl.try_borrow().ok().and_then(|c| {
+            c.model
+                .receive_wait_for(card)
+                .or_else(|| c.save.receive_wait(card))
+        })
+    }
+
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
     /// section, which set the draft up the way a holder would through steps 1 to 4.
     pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {

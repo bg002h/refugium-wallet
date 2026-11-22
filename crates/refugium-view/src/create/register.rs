@@ -128,7 +128,7 @@ pub struct RegistrationFile {
 
 impl StepRecord {
     /// The index (0 to 3) of the first of steps 6 to 9 this record does not show done.
-    pub fn first_undone(&self) -> usize {
+    fn done_flags(&self) -> [bool; 4] {
         let step6 = !self.spot.is_empty();
         let step7 =
             step6 && !self.closing.is_empty() && self.spot.iter().all(|(_, _, b)| b.matched);
@@ -140,9 +140,16 @@ impl StepRecord {
                 .iter()
                 .all(|s| s.as_deref() == Some("registered"));
         [step6, step7, step8, step8 && self.first_address]
-            .iter()
-            .position(|d| !d)
-            .unwrap_or(3)
+    }
+
+    /// The first of steps 6 to 9 not done, as an index 0 to 3 (3 also when all are done).
+    pub fn first_undone(&self) -> usize {
+        self.done_flags().iter().position(|d| !d).unwrap_or(3)
+    }
+
+    /// Step 9 is done (every step 6 to 9 is): C9-8 item 6 ends Receive's wait.
+    pub fn step9_done(&self) -> bool {
+        self.done_flags()[3]
     }
 }
 

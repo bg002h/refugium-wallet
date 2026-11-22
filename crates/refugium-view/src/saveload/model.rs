@@ -909,6 +909,14 @@ impl SaveSession {
         })
     }
 
+    /// C9-8 item 6: the reason every hand-out on `card` waits, from the open file's finished
+    /// setups (none while no file is open).
+    pub fn receive_wait(&self, card: &[String]) -> Option<String> {
+        self.file
+            .as_ref()
+            .and_then(|f| crate::balance::receive_wait(f.body(), card))
+    }
+
     /// Whether a file is open (true while a save runs).
     pub fn is_open(&self) -> bool {
         self.file.is_some() || self.running

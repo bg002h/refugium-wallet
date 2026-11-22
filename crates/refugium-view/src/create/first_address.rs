@@ -462,3 +462,26 @@ impl CreateModel {
         std::sync::Arc::clone(&self.export_api.0)
     }
 }
+
+/// T-CE-40's reason for a Receive hand-out that waits for step 9 (C9-8 item 6).
+pub fn receive_wait_reason() -> String {
+    fill(LOCKED_STEP, &[("<step>", "First address")])
+}
+
+impl CreateModel {
+    /// C9-8 item 6: the reason every hand-out on `card` waits, while the Create item open in
+    /// this window holds that card with step 9 not done.
+    pub fn receive_wait_for(&self, card: &[String]) -> Option<String> {
+        let lines = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .map(|l| l.trim().to_owned())
+                .filter(|l| !l.is_empty())
+                .collect()
+        };
+        let m = self.minted.as_ref()?;
+        (lines(&m.view.strings) == lines(card)
+            && !lines(card).is_empty()
+            && !self.first_address_done())
+        .then(receive_wait_reason)
+    }
+}
