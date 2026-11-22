@@ -656,7 +656,6 @@ export global CreateBridge {
     // Step 6 (C9-4): the list, mr's refusal in its place, T-CE-04, T-CE-03.
     in property <[CrEngraveGroup]> engrave-groups;
     in property <string> engrave-refusal;
-    in property <string> engrave-seed-note;
     in property <string> label-optional;
     // Step 6's Parts 1 to 4 (S4, E6-4): headings, the seed rows, the payloads, the resume line
     // T-KE-23, the Part 4 choice (0 none, 1 T-KE-27, 2 T-KE-30).
@@ -3173,8 +3172,9 @@ component Step5 inherits VerticalLayout {
     }
 }
 
-// Step 6 (preset) or 7 (Build my own), Engrave (C9-4): every public plate of every kit, a tick
-// each; mr's refusal in place of the list.
+// Step 6 (preset) or 7 (Build my own), Engrave (S4, E6-4): Part 1 the seed plates, Part 2 the kit
+// payload, Part 3 the public cards by kit, Part 4 the ending; mr's refusal in place of Parts 2
+// and 3.
 component EngraveStep inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -3184,24 +3184,85 @@ component EngraveStep inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 14px;
-        if CreateBridge.engrave-refusal != "": create-engrave-refusal := SelectableNotice { text: CreateBridge.engrave-refusal; }
-        for g in CreateBridge.engrave-groups: VerticalLayout {
+        // Part 1, Seed plates (E6-4 item 2).
+        VerticalLayout {
             spacing: 6px;
-            SectionTitle { text: g.title; }
-            for r in g.rows: HorizontalLayout {
+            SectionTitle { text: CreateBridge.engrave-part1-heading; }
+            Muted { text: CreateBridge.engrave-part1-lead; }
+            for r in CreateBridge.engrave-seed-rows: HorizontalLayout {
                 spacing: 12px;
                 alignment: start;
                 TickBox {
                     label: "Engraved";
                     spoken: r.tick-name;
                     checked: r.ticked;
-                    toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
+                    toggled => { CreateBridge.toggle-seed(r.kit, r.name, !r.ticked); }
                 }
-                Body { text: r.mark + "  " + r.title; vertical-alignment: center; }
-                if r.label: Muted { text: CreateBridge.label-optional; vertical-alignment: center; }
+                VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Body { text: r.mark; vertical-alignment: center; }
+                        Body { text: r.title; vertical-alignment: center; }
+                    }
+                    Muted { text: r.hint; }
+                }
             }
         }
-        Muted { text: CreateBridge.engrave-seed-note; }
+        if CreateBridge.engrave-refusal != "": create-engrave-refusal := SelectableNotice { text: CreateBridge.engrave-refusal; }
+        // Part 2, the kit payload (E6-4 item 3).
+        if CreateBridge.engrave-refusal == "": VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: CreateBridge.engrave-part2-heading; }
+            for p in CreateBridge.engrave-payloads: Body { text: p.counts; }
+        }
+        // Part 3, Public cards (E6-4 item 4).
+        if CreateBridge.engrave-refusal == "": VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: CreateBridge.engrave-part3-heading; }
+            if CreateBridge.engrave-resume != "": Muted { text: CreateBridge.engrave-resume; }
+            for g in CreateBridge.engrave-groups: VerticalLayout {
+                spacing: 6px;
+                SectionTitle { text: g.title; }
+                for r in g.rows: HorizontalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    TickBox {
+                        label: "Engraved";
+                        spoken: r.tick-name;
+                        checked: r.ticked;
+                        toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
+                    }
+                    VerticalLayout {
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Body { text: r.kind + " " + r.mark; vertical-alignment: center; }
+                            Body { text: r.title; vertical-alignment: center; }
+                            if r.label: Muted { text: CreateBridge.label-optional; vertical-alignment: center; }
+                        }
+                        if r.handshake != "": Muted { text: r.handshake; }
+                    }
+                }
+                if g.complete != "": Muted { text: g.complete; }
+            }
+        }
+        // Part 4, After the last plate (E6-4 item 5): a radio pair, none chosen at first.
+        VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: CreateBridge.engrave-part4-heading; }
+            Muted { text: CreateBridge.engrave-part4-lead; }
+            TickBox {
+                label: CreateBridge.engrave-end-wiped;
+                checked: CreateBridge.engrave-end == 1;
+                toggled => { CreateBridge.choose-end(1); }
+            }
+            TickBox {
+                label: CreateBridge.engrave-end-failed;
+                checked: CreateBridge.engrave-end == 2;
+                toggled => { CreateBridge.choose-end(2); }
+            }
+        }
     }
 }
 

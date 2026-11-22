@@ -533,6 +533,24 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
         redraw(&w, &c);
     });
+    // Step 6's Part 1 ticks and Part 4 choice (E6-4 items 2 and 5).
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_seed(move |kit, name, on| {
+        c.borrow_mut()
+            .model
+            .set_seed_ticked(usize::try_from(kit).ok(), &name, on);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_choose_end(move |which| {
+        let choice = match which {
+            1 => create::late::EndChoice::Wiped,
+            2 => create::late::EndChoice::Failed,
+            _ => return,
+        };
+        c.borrow_mut().model.set_end_choice(choice);
+        redraw(&w, &c);
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_show_first_address(move || {
         if let Some(app) = w.upgrade() {

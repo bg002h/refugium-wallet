@@ -18,6 +18,18 @@ pub const MINT_FIRST: &str = "Mint the Refugium first.";
 
 /// T-KE-01: step 6's intro (replaces T-CE-01).
 pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut.";
+/// T-KE-02: Part 1's heading.
+pub const PART1_HEADING: &str = "Seed plates (MS1)";
+/// T-KE-03: Part 1's lead.
+pub const PART1_LEAD: &str = "Refugium Wallet never holds a seed: each row shows only the plate's letter. Tick a seed plate once it is engraved and read back.";
+/// T-KE-08: Part 2's heading.
+pub const PART2_HEADING: &str = "The kit payload";
+/// T-KE-13: Part 3's heading.
+pub const PART3_HEADING: &str = "Public cards";
+/// T-KE-28: Part 4's heading.
+pub const PART4_HEADING: &str = "After the last plate";
+/// T-KE-29: Part 4's lead.
+pub const PART4_LEAD: &str = "After the last plate, have mr-sitting write the wipe payload over the kit payload. Until then keep the SeedHammer unplugged and in your custody, and wipe it first if it will leave your custody.";
 /// T-KE-04: a Part 1 row's title, a seed; `<L>` the seed's letter, `<kit title>` the kit card's title.
 pub const SEED_ROW_TITLE: &str = "Seed <L> plate, <kit title>";
 /// T-KE-05: a Part 1 row's title, a root; `<n>` the root's number.
@@ -52,9 +64,6 @@ pub const END_FAILED: &str = "overwrite failed; the SeedHammer is kept at least 
 pub const ENGRAVED: &str = "Engraved";
 /// T-CE-03: beside the label plate.
 pub const LABEL_OPTIONAL: &str = "Optional: it can be engraved later.";
-/// T-CE-04: under step 6's list.
-pub const ENGRAVE_SEED_NOTE: &str =
-    "Seed plates (MS1) are not listed: each is engraved where its seed is made.";
 /// T-CE-05: step 7's intro.
 pub const CLOSING_INTRO: &str = "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate.";
 /// T-CE-06: step 7 part 2's heading.

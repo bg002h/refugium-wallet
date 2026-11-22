@@ -9,8 +9,8 @@ use refugium_view::wizard::texts::fill;
 use slint::{ModelRc, VecModel};
 
 use crate::ui::{
-    CrClosingRow, CrEngraveGroup, CrEngraveRow, CrRegRefuge, CrRegSeat, CrSpotRange, CrSpotRow,
-    CreateBridge,
+    CrClosingRow, CrEngraveGroup, CrEngraveRow, CrPayload, CrRegRefuge, CrRegSeat, CrSeedRow,
+    CrSpotRange, CrSpotRow, CreateBridge,
 };
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -19,7 +19,14 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 
 /// The texts set once.
 pub(super) fn set_texts(b: &CreateBridge) {
-    b.set_engrave_seed_note(create::ENGRAVE_SEED_NOTE.into());
+    b.set_engrave_part1_heading(create::PART1_HEADING.into());
+    b.set_engrave_part1_lead(create::PART1_LEAD.into());
+    b.set_engrave_part2_heading(create::PART2_HEADING.into());
+    b.set_engrave_part3_heading(create::PART3_HEADING.into());
+    b.set_engrave_part4_heading(create::PART4_HEADING.into());
+    b.set_engrave_part4_lead(create::PART4_LEAD.into());
+    b.set_engrave_end_wiped(create::END_WIPED.into());
+    b.set_engrave_end_failed(create::END_FAILED.into());
     b.set_label_optional(create::LABEL_OPTIONAL.into());
     b.set_closing_list_heading(create::CLOSING_LIST_HEADING.into());
     b.set_closing_done_label(create::CLOSING_DONE.into());
@@ -38,6 +45,11 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
     let groups: Vec<CrEngraveGroup> = groups
         .into_iter()
         .map(|g| CrEngraveGroup {
+            complete: g
+                .kit
+                .and_then(|kit| m.kit_complete(kit))
+                .unwrap_or_default()
+                .into(),
             title: g.title.into(),
             rows: model(
                 g.rows
@@ -50,15 +62,42 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
                         title: r.title.into(),
                         mark: r.mark.into(),
                         label: r.label,
-                        kind: "".into(),
-                        handshake: "".into(),
+                        kind: r.kind_word.to_uppercase().into(),
+                        handshake: r.handshake.into(),
                     })
                     .collect(),
             ),
-            complete: "".into(),
         })
         .collect();
     b.set_engrave_groups(model(groups));
+    b.set_engrave_seed_rows(model(
+        m.seed_rows()
+            .into_iter()
+            .map(|r| CrSeedRow {
+                kit: r.kit.and_then(|k| i32::try_from(k).ok()).unwrap_or(-1),
+                name: r.name.into(),
+                mark: r.mark.into(),
+                title: r.title.into(),
+                hint: r.hint.into(),
+                tick_name: r.tick_name.into(),
+                ticked: r.ticked,
+            })
+            .collect(),
+    ));
+    b.set_engrave_payloads(model(
+        m.payloads()
+            .into_iter()
+            .map(|p| CrPayload {
+                counts: p.counts.into(),
+            })
+            .collect(),
+    ));
+    b.set_engrave_resume(m.resume_line().unwrap_or_default().into());
+    b.set_engrave_end(match m.end_choice() {
+        None => 0,
+        Some(create::late::EndChoice::Wiped) => 1,
+        Some(create::late::EndChoice::Failed) => 2,
+    });
     let (rows, note) = m.closing_checklist();
     b.set_closing_rows(model(
         rows.into_iter()
