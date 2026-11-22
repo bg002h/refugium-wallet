@@ -58,13 +58,19 @@ fn rail_done_step1_not_done_unsynced_later_step() {
 #[test]
 fn rail_done_step2_plate_read() {
     let m = model(CARD, &[], &[]);
-    assert_eq!(statuses(&m, &fresh_node()), [NONE, DONE, NONE, NONE, NONE, NONE]);
+    assert_eq!(
+        statuses(&m, &fresh_node()),
+        [NONE, DONE, NONE, NONE, NONE, NONE]
+    );
 }
 
 #[test]
 fn rail_done_step3_key_plates_read() {
     let m = model(CARD, &[&format!("@0={PLATE0}")], &[]);
-    assert_eq!(statuses(&m, &fresh_node()), [NONE, DONE, DONE, NONE, NONE, NONE]);
+    assert_eq!(
+        statuses(&m, &fresh_node()),
+        [NONE, DONE, DONE, NONE, NONE, NONE]
+    );
 }
 
 #[test]
@@ -76,7 +82,10 @@ fn rail_done_step3_refused_plate_not_done() {
 #[test]
 fn rail_done_step4_seats_checked() {
     let m = model(CARD, &[&format!("@0={PLATE0}")], &[SC0]);
-    assert_eq!(statuses(&m, &fresh_node()), [NONE, DONE, DONE, DONE, NONE, NONE]);
+    assert_eq!(
+        statuses(&m, &fresh_node()),
+        [NONE, DONE, DONE, DONE, NONE, NONE]
+    );
 }
 
 #[test]

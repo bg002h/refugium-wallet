@@ -16,8 +16,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
-use refugium_view::create::{Gate, RailStatus};
 use refugium_view::create::warnings::warning_lines;
+use refugium_view::create::{Gate, RailStatus};
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::restore::{
     self, CheckCall, CheckDone, HeldInputs, Progress, RealApi, RestoreApi, RestoreModel, RunCall,
