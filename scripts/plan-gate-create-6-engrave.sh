@@ -3,7 +3,7 @@
 #
 # usage: scripts/plan-gate-create-6-engrave.sh PLAN              exit 0 = every check passed
 #        scripts/plan-gate-create-6-engrave.sh --self-test PLAN  plants one fault per check; each must fail
-# env:   SPEC (default design/SPEC_create_6_engrave.md), REF (default origin/main: the ref where existing tests are
+# env:   SPEC (required, so this script names no docs file: ci/code-docs-check.sh), REF (default origin/main: the ref where existing tests are
 #        looked up with `git grep`), both relative to the repository root.
 #
 # Checks:
@@ -31,7 +31,7 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/.." && pwd)
 export ROOT=$root
-export SPEC=${SPEC:-design/SPEC_create_6_engrave.md}
+export SPEC=${SPEC:?set SPEC to the spec path}
 export REF=${REF:-origin/main}
 
 check() {  # plan

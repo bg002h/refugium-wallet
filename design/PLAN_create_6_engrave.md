@@ -13,8 +13,9 @@ contradicts spec text, so this plan adds no erratum.
 ## Build base and where each step works
 
 The build branch is `build/create-6-engrave`, created with `git switch --no-track -c build/create-6-engrave origin/main`
-in its own worktree outside `/tmp`, then `git merge --no-ff origin/spec/create-6-engrave` (that merge brings only
-`design/` files; a conflict or any other file is a STOP). The plan branch itself is not built on.
+in its own worktree outside `/tmp`, then `git merge --no-ff origin/plan/create-6-engrave` (it carries the spec branch; it
+brings exactly `design/PLAN_create_6_engrave.md`, `design/SPEC_create_6_engrave.md`, `scripts/plan-gate-create-6-engrave.sh`
+and `scripts/spec-gate-create-6-engrave.sh`; a conflict or any other file is a STOP).
 
 | Crate | What changes |
 |---|---|
@@ -43,16 +44,17 @@ do not wait for any of them.
 ## Phases and order (E6-19 item 1)
 
 Each step is a RED commit (tests only; the failing line is pasted into the commit message) and a GREEN commit; each
-GREEN passes the full gate (see "Gates"). Rows are shown failing before they pass.
+GREEN passes the full gate (see "Gates"). Rows are shown failing before they pass. A GREEN that breaks an existing test
+this plan schedules for a later step is a STOP (report the test and the step); no GREEN commits a red suite or an `#[ignore]`.
 
 | Step | Phase | Spec | What | Rows |
 |---|---|---|---|---|
-| A1 | A | E6-3 items 2 and 5, E6-4 item 4 | Part 3 rows are cards, one per kit tile and copy | c6e_rows_per_card, c6e_card_copies |
+| A1 | A | E6-3 items 2 and 5, E6-4 item 4 | Part 3 rows are cards, one per kit tile and copy, and their numbering card k of N (y = 1) | c6e_rows_per_card, c6e_card_copies |
 | A2 | A | E6-3 items 1 and 3, E6-4 items 2, 5, 6, 7, E6-7 items 3 and 4, E6-9 | Part 1 seed rows, extra mk1 cards, Part 4 choice, counted rows, the step record keys | c6e_seed_rows_bmo, c6e_seed_rows_count, c6e_extra_plates_listed, c6e_untick_clears_end, c6e_step_record_keys, c6ep_hint_no_holder |
-| A3 | A | E6-3 items 1, 2 and 6 (y = 1), E6-4 item 4, E6-7 items 1 and 2 | card numbering k of N, handshake and resume lines, kit complete line, the `hot child` entry | c6e_handshake_line, c6e_resume_line, c6e_kit_complete, c6e_hot_kit_tiles, c6ep_payload_counts |
-| A4 | A | E6-4 items 1 to 5 (screen) | mr-gui screen for Parts 1 to 4 and the fixture helpers | c6ep_part1_heading, c6ep_part2_heading, c6ep_part3_heading, c6ep_part4_heading, c6ep_part4_lead; the changed tests of "Tests that change" |
-| B1 | B | E6-5, E6-6 | the plan text and its digest, the save button, the refusal | c6e_payload_digest, c6e_plan_file, c6e_plan_refuses_non_public, c6ep_compare_hint |
-| B2 | B | E6-3 items 4 and 6, E6-4 item 3 | the payload cut at its limits, the md1 card and its switch, preset seed rows against the plan | c6e_payload_split, c6e_md1_switch, c6e_seed_rows_preset, c6ep_md1_switch_hint, c6ep_resume_line_y_gt1 |
+| A3 | A | E6-3 items 1, 2 and 6 (y = 1), E6-4 item 4, E6-7 items 1 and 2 | handshake and resume lines, kit complete line, the `hot child` entry | c6e_handshake_line, c6e_resume_line, c6e_kit_complete, c6e_hot_kit_tiles, c6ep_payload_counts |
+| A4 | A | E6-4 items 1 and 2, item 3's heading T-KE-08 and counts T-KE-09 only (the digest, T-KE-10 to T-KE-12 and T-KE-25 are B1), item 4 without the md1 switch, its hint and its group (B2), item 5 | mr-gui screen for Parts 1 to 4 (those parts of them) and the fixture helpers | c6e_seed_rows_preset, c6ep_part1_heading, c6ep_part2_heading, c6ep_part3_heading, c6ep_part4_heading, c6ep_part4_lead; the changed tests of "Tests that change" |
+| B1 | B | E6-4 item 3 (the digest, the save button, T-KE-10 to T-KE-12 and T-KE-25), E6-5, E6-6 | the plan text and its digest, the save button, the refusal | c6e_payload_digest, c6e_plan_file, c6e_plan_refuses_non_public, c6ep_compare_hint |
+| B2 | B | E6-3 items 4 and 6, E6-4 items 3 and 4 (the md1 switch, its hint and its group) | the payload cut at its limits, the md1 card and its switch on screen | c6e_payload_split, c6e_md1_switch, c6ep_md1_switch_hint, c6ep_resume_line_y_gt1 |
 | C1 | C | E6-8 | step 7 titles, one-character mismatch clears the card | c6e_spot_blocks_per_string, c6ep_md1_string_title |
 | E1 | docs | E6-13 | errata E-K1 to E-K13 applied to the two spec files named there | none (docs) |
 | J1 | joint | E6-10 | the joint check, owed to D-S1, D-S1b, D-S3 | none (not run in this build) |
@@ -62,16 +64,24 @@ GREEN passes the full gate (see "Gates"). Rows are shown failing before they pas
 helper `tick_all` (E6-15) ticks Part 1 and chooses T-KE-27, and the save-and-reopen tests that call it would fail
 after reopening in A without them. (2) E6-19 puts "the payload cut" in phase A. The cut for y = 1 (numbering 1 to N)
 is built in A3; the limits (255 records, 32,734 bytes, a kit at a time) are first RED in B2 with c6e_payload_split,
-which also asserts on the plan files of B1. (3) c6e_seed_rows_preset says "no plan file holds anything of them", so it
-sits in B2, where the plan file exists; its Part 1 rendering is first checked in A4 through the changed
-c69_engrave_list. (4) Between A2 and C1 step 7 keeps its per-ticked-string blocks (a card tick stores each of its
+which also asserts on the plan files of B1. (3) c6e_seed_rows_preset sits in A4, where the screen's Part 1 rows are built (RED there: the screen shows no Part 1
+rows); its clause "no plan file holds anything of them" is added to the same function in B1's RED commit and fails there,
+because no plan file exists yet (B1's RED run also runs this row). Placed in B2 it would be born green (review r1 I-6). (4) Between A2 and C1 step 7 keeps its per-ticked-string blocks (a card tick stores each of its
 strings, E6-14 item 7), so an extra or md1 string's block has an interim title until C1.
 
 ## Test seams
 
 - **The plate source.** Step 6's list is built from a plate source with `api::record_plates` as the default, as the
   existing step 6 does (rw#170 plan, "The plate source of step 6"); c6e_plan_refuses_non_public and c6e_payload_split pass a
-  source that returns chosen strings. No new production seam is added beyond that argument.
+  source that returns chosen strings. Two pure functions are added beside `engrave_groups` (late.rs) and tested
+  directly: the Part 1 rows from (mr's Minted stdout lines, the kit cards, each seed's make, the draft's `hot` block), and
+  the payload cut over a list of (kit, kind, strings). c6e_seed_rows_bmo, c6e_hot_kit_tiles (both kit-line variants) and
+  c6ep_hint_no_holder (a plain "Kit" card) call the first on the literal lines their cells quote (c6e_seed_rows_bmo's are
+  mr's own Minted lines for a drawn seed B, a record seed D and root 1, copied from mr's output at the pinned mr-codec,
+  not typed from memory), with the kit cards of `bmo_minted()` (a plain card made with `plain: true`); c6e_payload_split's
+  six-kit, seventeen-kit and two-kit cases call the cut directly; its owner-heir cases go through `preset_minted()` with a
+  plate source (150 strings per seat; and 255 strings for seat @1, the seat of Ann's key P (`support/c69.rs:106`
+  `choose_seat_seed(1, 'P')`), which makes Ann's kit the 256-record kit). The model wires both functions; no other seam.
 - **The save dialog.** c6e_plan_file uses the same test hook the built "Save as text file…" tests use (the replace
   question Q-31 and the failure text Q-32 are the built ones); the file goes to a fresh temp folder per test.
 - **Fixtures.** The owner-heir fixture of c69_engrave_list (Ann with seed B, Ben with seed P); the Creator-only set of
@@ -100,17 +110,17 @@ verbatim, nothing else; the gate compares it with the spec.
 | c6e_seed_rows_count | A | model | A2 | E6-16 | Done counts only Part 3 and has no Part 4 choice |
 | c6e_extra_plates_listed | A | model | A2 | E6-16 | rw#170 step 6 lists kit tiles only and omits the extra mk1 plates |
 | c6e_untick_clears_end | A | model | A2 | E6-16 | no Part 4 choice exists to clear |
-| c6e_step_record_keys | A | model | A2 | E6-16 | the record has no "seeds", "md1" or "end" keys |
+| c6e_step_record_keys | A | model | A2 | E6-16 | the record has no "seeds", "md1" or "end" keys (A2 builds the switch's state and setter in the model, no card and no screen; B2 builds the md1 card and the switch on screen) |
 | c6e_handshake_line | A | model | A3 | E6-16 | no T-KE-20 line exists |
 | c6e_resume_line | A | model | A3 | E6-16 | no T-KE-23 line exists |
 | c6e_kit_complete | A | model | A3 | E6-16 | no T-KE-24 line exists |
-| c6e_hot_kit_tiles | A | model | A3 | E6-16 | the kit line with a `hot child` entry reads plain: zero tiles |
+| c6e_hot_kit_tiles | A | model | A3 | E6-16 | the kit line with a `hot child` entry reads plain: zero tiles (its clause "and they are in the plan" is added to the same function in B1's RED commit, failing there because no plan exists) |
 | c6e_payload_digest | B | model | B1 | E6-16 | no digest is computed |
 | c6e_plan_file | B | gui | B1 | E6-16 | there is no "Save the kit payload plan…" button |
 | c6e_plan_refuses_non_public | B | model | B1 | E6-16 | a non-public string would be written to the plan |
 | c6e_payload_split | B | model | B2 | E6-16 | there is one payload whatever the size |
-| c6e_md1_switch | B | model | B2 | E6-16 | no md1 switch exists |
-| c6e_seed_rows_preset | B | gui | B2 | E6-16 | the preset step 6 shows no Part 1 rows |
+| c6e_md1_switch | B | model | B2 | E6-16 | no md1 card exists in the list or the plan, and no switch is on screen |
+| c6e_seed_rows_preset | A | gui | A4 | E6-16 | the preset step 6 screen shows no Part 1 rows (its plan clause is added in B1's RED commit and fails there: no plan file exists) |
 | c6e_spot_blocks_per_string | C | model | C1 | E6-16 | an extra card's block has no T-KE-32 title |
 | c6ep_part1_heading | A | gui | A4 | T-KE-02: "Seed plates (MS1)" (Part 1 heading) | the step 6 screen has no such Part 1 heading (the text is in no source file at main) |
 | c6ep_hint_no_holder | A | model | A2 | T-KE-07: "its holder" (Part 1 `<holder>`, a kit with no person) | a kit with no row title gets no Part 1 hint line with this holder |
@@ -129,9 +139,9 @@ The OWED row is closed by the GREEN commits of A2 (step 6) and C1 (step 7); it h
 function carries its id.
 
 FILTER A refugium-view create_6_engrave 13 c6e_rows_per_card c6e_card_copies c6e_seed_rows_bmo c6e_seed_rows_count c6e_extra_plates_listed c6e_untick_clears_end c6e_step_record_keys c6e_handshake_line c6e_resume_line c6e_kit_complete c6e_hot_kit_tiles c6ep_hint_no_holder c6ep_payload_counts
-FILTER A mr-gui create_6_engrave_behaviour 5 c6ep_part1_heading c6ep_part2_heading c6ep_part3_heading c6ep_part4_heading c6ep_part4_lead
+FILTER A mr-gui create_6_engrave_behaviour 6 c6e_seed_rows_preset c6ep_part1_heading c6ep_part2_heading c6ep_part3_heading c6ep_part4_heading c6ep_part4_lead
 FILTER B refugium-view create_6_engrave 5 c6e_payload_digest c6e_plan_refuses_non_public c6e_payload_split c6e_md1_switch c6ep_resume_line_y_gt1
-FILTER B mr-gui create_6_engrave_behaviour 4 c6e_plan_file c6e_seed_rows_preset c6ep_compare_hint c6ep_md1_switch_hint
+FILTER B mr-gui create_6_engrave_behaviour 3 c6e_plan_file c6ep_compare_hint c6ep_md1_switch_hint
 FILTER C refugium-view create_6_engrave 2 c6e_spot_blocks_per_string c6ep_md1_string_title
 
 The run of a FILTER is `nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6 -p <crate> --test <file> <names>`;
@@ -141,10 +151,10 @@ the count printed must equal the FILTER's number, and each is seen RED (that cou
 
 | file | test | phase | new expected |
 |---|---|---|---|
-| crates/mr-gui/tests/create_6_9_behaviour.rs | c69_engrave_list | A | E6-15 row 1 |
-| crates/refugium-view/tests/create_6_9.rs | c69_engrave_label_optional | A | E6-15 row 2 |
+| crates/mr-gui/tests/create_6_9_behaviour.rs | c69_engrave_list | A | E6-15 row 1 (A1: its row titles and tick names only, "Ann's kit, the card", "Ann's kit, key P", ...; A4: the rest) |
+| crates/refugium-view/tests/create_6_9.rs | c69_engrave_label_optional | A | E6-15 row 2 (A1: the label row last in the Creator's group as a card row; A2: done with it unticked once T-KE-27 is chosen) |
 | crates/refugium-view/tests/create_6_9.rs | c69_engrave_rows_per_string | A | deleted; replaced by c6e_rows_per_card |
-| crates/refugium-view/tests/create_6_9.rs | c69p_b_engrave_done, c69_rail_locked_reason | A | done needs every counted row and a Part 4 choice |
+| crates/refugium-view/tests/create_6_9.rs | c69p_b_engrave_done, c69_rail_locked_reason | A | done needs every counted row and a Part 4 choice (c69_rail_locked_reason: A1 four card rows, A2 Part 1 rows and the Part 4 choice) |
 | crates/refugium-view/tests/create_6_9.rs | c69p_b_heads | A | the intro is T-KE-01 |
 | crates/refugium-view/tests/create_6_9.rs | c69_spotcheck_one_char | C | the card tick is cleared, and the Part 4 choice with it |
 | crates/refugium-view/tests/create_6_9.rs | c69_untick_engraved_resets_spot | C | unticking a card gives every block of its strings new ranges and empty fields |
@@ -153,6 +163,7 @@ the count printed must equal the FILTER's number, and each is seen RED (that cou
 | crates/mr-gui/tests/create_6_9_behaviour.rs | c69_ticks_saved_reopen | A | as tick_all before the save; Part 1 ticks and the Part 4 choice as saved after reopen |
 | crates/refugium-view/tests/create_6_9.rs | tick_all | A | ticks every counted row of Parts 1 and 3 and chooses T-KE-27 (helper) |
 | crates/mr-gui/tests/common/mod.rs | c69_reach_step9 | A | as tick_all, then as today |
+| crates/mr-gui/tests/create_6_9_behaviour.rs | open_step8, c69_closing_bmo_block | A | as tick_all before opening the next step (open_step8 is a helper; c69_closing_bmo_block ticks every counted row of Parts 1 and 3 and chooses T-KE-27 through the model, no bridge callback for Part 1 or Part 4 existing before A4) |
 | crates/refugium-view/tests/save_file.rs | sl5_step_record_saved_on_tick | A | as tick_all; the record holds "seeds", "md1" false and "end" "wiped" |
 
 Fixtures that exist and are used unchanged: `s6_creator_only_kit_save_holds_extra_plates` (`crates/refugium-view/tests/create_menu.rs`).
@@ -258,7 +269,7 @@ Every text has at least one row; the gate fails otherwise.
 | T-KE-36 | c6ep_resume_line_y_gt1 |
 | T-KE-37 | c6e_payload_split |
 
-COUNTS rows=18 prows=11 owed=1 texts=37 changes=15 items=46
+COUNTS rows=18 prows=11 owed=1 texts=37 changes=17 items=46
 
 ## Open points
 
@@ -270,19 +281,30 @@ None. Q1 (11 texts with no asserting row) was ruled by the coordinator on 2026-1
 Worktree and branch: see "Build base". Each RED commit message pastes the failing line; each GREEN commit message pastes
 the one gate run's grep counts.
 
-- S0: branch, merge of the spec branch, the gate script run once to a file as the baseline (`cargo nextest run --locked`
+- S0: branch, merge of the plan branch, the gate script run once to a file as the baseline (`cargo nextest run --locked`
   count recorded; the plan's gate green).
-- A1 RED, GREEN: refugium-view only (step 6 list as cards; the tile of kind MS1 makes no row; each kit's MR1 card is its own
-  row). Changes: c69_engrave_label_optional, deletion of c69_engrave_rows_per_string.
-- A2 RED, GREEN: refugium-view (Part 1 rows from `  ms1 plates: ` and `  root plates: ` lines and the phone wallet seed plate; the extra mk1 cards from mr's
-  `extra plate for seat @<j>: ` lines; Part 4 choice; counted rows; record keys). Changes: tick_all, c69p_b_engrave_done,
-  c69_rail_locked_reason, c69_done_chain_untick_engrave, c69p_b_step_record_replaced, sl5_step_record_saved_on_tick.
+- A1 RED, GREEN: refugium-view and mr-gui's row binding (`crates/mr-gui/src/create_round/late.rs` and the
+  `toggle-engraved` callback: a row is one card, its tick sets or clears every string of the card through the unchanged
+  per-string `set_engraved(kit, string, on)`, E6-14 item 7; the callback keeps its (kit, string) arguments, the row's
+  `string` being its card's first string). Step 6 list as cards, the tile of kind MS1 makes no row, each kit's MR1 card is
+  its own row, numbering card k of N (y = 1). `engrave_rows()` keeps one entry per string (step 7 and the record read it);
+  the card list is a new accessor. Changes: c69_engrave_label_optional, deletion of c69_engrave_rows_per_string,
+  c69_rail_locked_reason (four card rows), c69_engrave_list (its row titles and tick names only: "Ann's kit, the card",
+  "Ann's kit, key P", ...; the rest of E6-15 row 1 in A4).
+- A2 RED, GREEN: refugium-view (Part 1 rows from `  ms1 plates: ` and `  root plates: ` lines and the phone wallet seed
+  plate; the extra mk1 cards from mr's `extra plate for seat @<j>: ` lines; Part 4 choice; the md1 switch's state and
+  setter, no card and no screen; counted rows; record keys). Changes: tick_all, c69_engrave_label_optional,
+  c69p_b_engrave_done, c69_rail_locked_reason, c69_done_chain_untick_engrave, c69p_b_step_record_replaced,
+  sl5_step_record_saved_on_tick, c69_reach_step9, open_step8, c69_closing_bmo_block.
 - A3 RED, GREEN: refugium-view (numbering, T-KE-20, T-KE-23, T-KE-24, kits.rs accepting the `hot child` entry and dropping it).
   Change: c69p_b_heads.
-- A4 GREEN only after its changed tests and its five c6ep heading and lead rows are RED: mr-gui screen and `tests/common/mod.rs`. Changes: c69_engrave_list,
-  c69_ticks_saved_reopen, c69_reach_step9.
-- B1 RED, GREEN: refugium-view (plan text, digest vector test) and mr-gui (button, dialog, T-KE-12, T-KE-31).
-- B2 RED, GREEN: refugium-view (cut at its limits, md1 switch and card) and mr-gui (the two blocks, the switch).
+- A4 GREEN only after its changed tests, c6e_seed_rows_preset and its five c6ep heading and lead rows are RED: the mr-gui
+  screen for E6-4 items 1 and 2, item 3's heading T-KE-08 and counts T-KE-09 only (the digest, T-KE-10 to T-KE-12 and
+  T-KE-25 are B1), item 4 without the md1 switch, its hint and its group (B2), item 5, and `tests/common/mod.rs`.
+  Changes: c69_engrave_list (the rest of E6-15 row 1), c69_ticks_saved_reopen.
+- B1 RED, GREEN: refugium-view (plan text, digest vector test) and mr-gui (the digest, T-KE-10 to T-KE-12, T-KE-25, button,
+  dialog, T-KE-31). B1's RED commit also adds the plan clauses to c6e_seed_rows_preset and c6e_hot_kit_tiles; both fail there.
+- B2 RED, GREEN: refugium-view (cut at its limits, md1 card) and mr-gui (the two blocks, the md1 switch, its hint and its group).
 - C1 RED, GREEN: refugium-view (T-KE-32, T-KE-33 titles, the one-character clear of a card). Changes: c69_spotcheck_one_char,
   c69_untick_engraved_resets_spot, c69_misengraved_saved_reopen.
 - E1: errata E-K1 to E-K13 in `design/SPEC_create_6_9.md` and `design/SPEC_ui_refugium_wallet.md` (the ids are in the commit message).
@@ -298,9 +320,10 @@ OWED c6e-build-joint-check J
 
 ## Gates
 
-- The plan gate: `scripts/plan-gate-create-6-engrave.sh design/PLAN_create_6_engrave.md` (env `SPEC` defaults to
-  `design/SPEC_create_6_engrave.md`; env `REF` defaults to `origin/main`, the ref where existing tests are looked up).
-  Static, no build. `--self-test PLAN` plants one fault per check; each must fail.
+- The plan gate: `SPEC=design/SPEC_create_6_engrave.md scripts/plan-gate-create-6-engrave.sh design/PLAN_create_6_engrave.md`
+  (env `SPEC` is required; env `REF` defaults to `origin/main`, the ref where existing tests are looked up). Static, no
+  build. `SPEC=design/SPEC_create_6_engrave.md scripts/plan-gate-create-6-engrave.sh --self-test design/PLAN_create_6_engrave.md`
+  plants one fault per check; each must fail.
 - The spec gate: `scripts/spec-gate-create-6-engrave.sh design/SPEC_create_6_engrave.md` stays green.
 - Each build step's GREEN: `cargo nextest run --locked` once to a file and grep it (never `--release`); `ci/code-docs-check.sh`;
   the repo's other CI jobs on the head; the FILTER counts of that phase in `cargo nextest list`.
