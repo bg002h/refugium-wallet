@@ -16,8 +16,8 @@ pub const LOCKED_STEP: &str = "Finish <step> first.";
 /// T-CE-41 (C9-12): "Continue to Engrave", disabled.
 pub const MINT_FIRST: &str = "Mint the Refugium first.";
 
-/// T-CE-01: step 6's intro.
-pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed.";
+/// T-KE-01: step 6's intro (replaces T-CE-01).
+pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut.";
 /// T-KE-04: a Part 1 row's title, a seed; `<L>` the seed's letter, `<kit title>` the kit card's title.
 pub const SEED_ROW_TITLE: &str = "Seed <L> plate, <kit title>";
 /// T-KE-05: a Part 1 row's title, a root; `<n>` the root's number.
@@ -34,6 +34,15 @@ pub const ENGRAVED_BY: &str = "engraved by <holder>";
 pub const EXTRA_ROW_TITLE: &str = "Extra mk1 plate for seat @<j>";
 /// T-KE-18: Part 3's group heading for the extra plates.
 pub const EXTRA_GROUP: &str = "Extra mk1 plates";
+/// T-KE-09: Part 2's counts.
+pub const PAYLOAD_COUNTS: &str = "<N> cards, <R> records.";
+/// T-KE-20: Part 3's handshake line.
+pub const HANDSHAKE: &str = "Card <k> of <N>: <kind>, begins <first 8>, ends <last 4>";
+/// T-KE-23: Part 3's resume line.
+pub const RESUME: &str =
+    "Next: card <k> of <N>, <the row's title>. On the SeedHammer, start at card <k>.";
+/// T-KE-24: Part 3's complete-kit line.
+pub const KIT_COMPLETE: &str = "<kit title> is complete. Keep each kit apart from the others: never store an mk1 plate with its own seed's ms1 plate.";
 /// T-KE-27: Part 4's first radio.
 pub const END_WIPED: &str = "wipe payload written; SeedHammer unplugged and in your custody";
 /// T-KE-30: Part 4's second radio.

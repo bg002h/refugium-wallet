@@ -120,6 +120,11 @@ pub fn engrave_groups(
     label_roots: &[u32],
 ) -> Result<Vec<EngraveGroup>, String> {
     let held = plates.plates(&src.card, &src.keys)?;
+    // E6-3 item 2: a kit card that still reads plain gives mr's panel (its own lines), and
+    // step 6 is not done.
+    if let Some(plain) = cards.iter().find(|c| c.plain) {
+        return Err(plain.notes.join("\n"));
+    }
     let seat_plate = |s: usize| -> Vec<String> {
         let head = format!("@{s}=");
         held.iter()
@@ -243,7 +248,8 @@ pub fn engrave_groups(
     Ok(out)
 }
 
-/// Number the cards of `groups` (every row but the label plate's), `card k of N` in list order.
+/// Number the cards of `groups` (every row but the label plate's), `card k of N` in list order,
+/// and give each its handshake line (T-KE-20).
 fn number_cards(groups: &mut [EngraveGroup]) {
     let total = groups
         .iter()
@@ -259,6 +265,24 @@ fn number_cards(groups: &mut [EngraveGroup]) {
         k += 1;
         r.card_no = k;
         r.of = total;
+        let first: String = r
+            .strings
+            .first()
+            .map_or_else(String::new, |s| s.chars().take(8).collect());
+        let last: String = r.strings.last().map_or_else(String::new, |s| {
+            let n = s.chars().count();
+            s.chars().skip(n.saturating_sub(4)).collect()
+        });
+        r.handshake = fill(
+            texts::HANDSHAKE,
+            &[
+                ("<k>", &k.to_string()),
+                ("<N>", &total.to_string()),
+                ("<kind>", r.kind_word),
+                ("<first 8>", &first),
+                ("<last 4>", &last),
+            ],
+        );
     }
 }
 
@@ -271,8 +295,17 @@ pub fn kit_complete_line(
     seeds: &[SeedRow],
     engraved: &BTreeSet<(usize, String)>,
 ) -> Option<String> {
-    let _ = (kit, groups, seeds, engraved);
-    None
+    let group = groups.iter().find(|g| g.kit == Some(kit))?;
+    let rows: Vec<&EngraveRow> = group.rows.iter().filter(|r| !r.label).collect();
+    let owned: Vec<&SeedRow> = seeds.iter().filter(|r| r.owner == Some(kit)).collect();
+    let done = !(rows.is_empty() && owned.is_empty())
+        && rows.iter().all(|r| {
+            r.strings
+                .iter()
+                .all(|s| engraved.contains(&(r.kit, s.clone())))
+        })
+        && owned.iter().all(|r| r.ticked);
+    done.then(|| fill(texts::KIT_COMPLETE, &[("<kit title>", &group.title)]))
 }
 
 /// Whether every row of `groups` but the label plate's is ticked (step 6 is done, C9-4 item 4).
@@ -990,20 +1023,69 @@ fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
 }
 
 impl CreateModel {
-    /// The payloads of the kit payload, as Part 2 shows them; empty with no list.
+    /// The payloads of the kit payload, as Part 2 shows them; empty with no list. One payload
+    /// holds every card until the cut of E6-3 item 6 is built.
     pub fn payloads(&self) -> Vec<PayloadView> {
-        Vec::new()
+        let Some(Ok(groups)) = self.engrave_list() else {
+            return Vec::new();
+        };
+        let cards: Vec<&EngraveRow> = groups
+            .iter()
+            .flat_map(|g| &g.rows)
+            .filter(|r| !r.label)
+            .collect();
+        if cards.is_empty() {
+            return Vec::new();
+        }
+        let records: usize = cards.iter().map(|r| r.strings.len()).sum();
+        vec![PayloadView {
+            x: 1,
+            y: 1,
+            cards: cards.len(),
+            records,
+            counts: fill(
+                texts::PAYLOAD_COUNTS,
+                &[
+                    ("<N>", &cards.len().to_string()),
+                    ("<R>", &records.to_string()),
+                ],
+            ),
+        }]
     }
 
-    /// T-KE-23 (T-KE-36 when y > 1): the resume line of Part 3.
+    /// T-KE-23: the resume line of Part 3, while at least one counted row is ticked and at
+    /// least one is not, naming the first counted row not ticked in engraving order.
     pub fn resume_line(&self) -> Option<String> {
-        None
+        let Some(Ok(groups)) = self.engrave_list() else {
+            return None;
+        };
+        let counted: Vec<&EngraveRow> = groups
+            .iter()
+            .flat_map(|g| &g.rows)
+            .filter(|r| !r.label)
+            .collect();
+        let ticked: Vec<bool> = counted.iter().map(|r| self.row_ticked(r)).collect();
+        if !ticked.iter().any(|t| *t) {
+            return None;
+        }
+        let next = counted.iter().zip(&ticked).find(|(_, t)| !**t)?.0;
+        Some(fill(
+            texts::RESUME,
+            &[
+                ("<k>", &next.card_no.to_string()),
+                ("<N>", &next.of.to_string()),
+                ("<the row's title>", &next.title),
+            ],
+        ))
     }
 
-    /// T-KE-24 for the kit `kit` when it is complete.
+    /// T-KE-24 for the kit `kit` when it is complete (E6-4 item 4).
     pub fn kit_complete(&self, kit: usize) -> Option<String> {
-        let _ = kit;
-        None
+        let m = self.minted.as_ref()?;
+        let Some(Ok(groups)) = self.engrave_list() else {
+            return None;
+        };
+        kit_complete_line(kit, &groups, &self.seed_rows(), &m.late.engraved)
     }
 
     /// Part 1's rows, with their ticks (E6-3 item 1); empty with no card.
