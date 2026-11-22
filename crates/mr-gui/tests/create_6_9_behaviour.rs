@@ -784,3 +784,83 @@ impl refugium_view::balance::AddressApi for EpochOne {
         refugium_view::balance::FirstEpoch::Epoch(1)
     }
 }
+
+// ---- phase E: local settings (C9-11) -------------------------------------------------------
+
+/// A fresh settings folder, given to the settings seam (`grid_round::set_settings_dir`).
+fn settings_folder(name: &str) -> std::path::PathBuf {
+    let d = temp_dir(name);
+    mr_gui::grid_round::set_settings_dir(Some(d.clone()));
+    d
+}
+
+const SET_ID: &str = "2137a84b584e5429a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718";
+
+#[test]
+fn c69_app_settings_file() {
+    use mr_gui::app_settings as s;
+    let dir = settings_folder("c69_app_settings_file");
+    assert!(s::definitions(), "the default is On");
+    assert!(!s::is_explained(SET_ID));
+    s::set_definitions(false);
+    s::mark_explained(SET_ID);
+    assert!(s::is_explained(SET_ID));
+    let text = std::fs::read_to_string(dir.join("app-settings")).expect("the file is written");
+    let v: serde_json::Value = serde_json::from_str(&text).expect("UTF-8 JSON");
+    let key = {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(b"refugium-explained\n");
+        h.update(SET_ID.as_bytes());
+        h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
+    };
+    assert_eq!(
+        v,
+        json!({"v": 1, "definitions": false, "explained": [key]}),
+        "the file's content"
+    );
+    assert_eq!(key.len(), 64);
+    assert!(!text.contains(SET_ID), "the set id does not occur in the file");
+    assert!(!text.contains(&SET_ID[..8]), "nor a part of it");
+    // An unparsable file reads as the defaults.
+    std::fs::write(dir.join("app-settings"), "{ not json").unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(dir));
+    assert!(s::definitions(), "defaults: On");
+    assert!(!s::is_explained(SET_ID), "defaults: nothing explained");
+}
+
+#[test]
+fn c69p_e_settings_file_io() {
+    use mr_gui::app_settings as s;
+    // Written .tmp, flush, rename: the file is whole and no .tmp is left.
+    let dir = settings_folder("c69p_e_settings_file_io");
+    s::set_definitions(false);
+    assert!(dir.join("app-settings").is_file());
+    assert!(!dir.join("app-settings.tmp").exists(), "the .tmp was renamed");
+    // The file is read at start: Off survives a restart.
+    mr_gui::grid_round::set_settings_dir(Some(dir.clone()));
+    assert!(!s::definitions(), "Off survives a restart");
+    // A file that does not parse reads as the defaults and is replaced at the next write.
+    std::fs::write(dir.join("app-settings"), [0xff, 0xfe, 0x00]).unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(dir.clone()));
+    assert!(s::definitions(), "defaults");
+    s::set_definitions(false);
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("app-settings")).unwrap()).unwrap();
+    assert_eq!(v["v"], 1, "replaced at the next write");
+    assert_eq!(v["definitions"], false);
+    // With no folder nothing is written and the state lives in memory.
+    mr_gui::grid_round::set_settings_dir(None);
+    s::set_definitions(false);
+    s::mark_explained(SET_ID);
+    assert!(!s::definitions());
+    assert!(s::is_explained(SET_ID));
+    assert!(!dir.join("app-settings.none").exists());
+    // An unwritable folder shows no error (a file stands where the folder should be).
+    let blocker = temp_dir("c69p_e_settings_file_io_blocker").join("a-file");
+    std::fs::write(&blocker, "x").unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(blocker.join("inside")));
+    s::set_definitions(false);
+    assert!(!s::definitions(), "the choice applies for the session");
+    assert!(!blocker.join("inside").exists());
+}
