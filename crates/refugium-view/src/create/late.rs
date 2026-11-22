@@ -1626,10 +1626,11 @@ impl CreateModel {
             self.set_engraved(kit, s, on);
         }
         // E6-7 item 3: ticking or unticking a counted row of Part 3 clears the Part 4 choice.
-        if changed && counted {
-            if let Some(m) = self.minted.as_mut() {
-                m.late.end = None;
-            }
+        if changed
+            && counted
+            && let Some(m) = self.minted.as_mut()
+        {
+            m.late.end = None;
         }
     }
 
