@@ -105,6 +105,27 @@ fn header(line: &str) -> Option<(&str, &str)> {
         .then_some((token, role))
 }
 
+/// mr's kit blocks in `lines`, in order: each kit's header line `kit <token> (<role>):` and the
+/// lines after it that start with two spaces. The k-th block is the k-th card of [`read`].
+pub fn kit_blocks(lines: &[String]) -> Vec<Vec<String>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if header(&lines[i]).is_some() {
+            let mut block = vec![lines[i].clone()];
+            i += 1;
+            while i < lines.len() && lines[i].starts_with("  ") {
+                block.push(lines[i].clone());
+                i += 1;
+            }
+            out.push(block);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 /// The role line's role: mr's `helper` is Executor.
 fn role_label(role: &str) -> &'static str {
     match role {

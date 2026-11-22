@@ -7,6 +7,7 @@ use std::fmt::Debug;
 
 use super::finish::FinishSource;
 use super::kits::{KitCard, TileKind};
+use super::texts;
 
 /// The label plate's row string (C9-20 item 6: `label` for the label plate).
 pub const LABEL_STRING: &str = "label";
@@ -198,6 +199,34 @@ pub fn engrave_groups(
             rows,
         });
     }
+    let extras: Vec<EngraveRow> = extra_seats(&src.stdout)
+        .into_iter()
+        .filter_map(|j| {
+            let strings = seat_plate(j);
+            let m = strings.len();
+            Some(EngraveRow {
+                kit: cards.len(),
+                string: strings.first()?.clone(),
+                title: fill(texts::EXTRA_ROW_TITLE, &[("<j>", &j.to_string())]),
+                kind: TileKind::Key,
+                mark: String::new(),
+                label: false,
+                string_titles: (1..=m)
+                    .map(|i| format!("Extra mk1 plate, string {i} of {m}"))
+                    .collect(),
+                strings,
+                card_no: 0,
+                of: 0,
+            })
+        })
+        .collect();
+    if !extras.is_empty() {
+        out.push(EngraveGroup {
+            title: texts::EXTRA_GROUP.to_owned(),
+            kit: None,
+            rows: extras,
+        });
+    }
     number_cards(&mut out);
     Ok(out)
 }
@@ -238,6 +267,30 @@ pub fn rows_done(groups: &[EngraveGroup], ticked: &BTreeSet<(usize, String)>) ->
 /// complete (Build my own; true for a preset).
 pub fn closing_is_done(ticks: bool, spots: bool, exchange: bool) -> bool {
     ticks && spots && exchange
+}
+
+/// The strings of mr's `(0, 0) md1 card:` block: the lines after that line that start with two
+/// spaces, each without them (E6-3 item 4).
+pub fn md1_strings(stdout: &[String]) -> Vec<String> {
+    let Some(at) = stdout.iter().position(|l| l == "(0, 0) md1 card:") else {
+        return Vec::new();
+    };
+    stdout[at + 1..]
+        .iter()
+        .map_while(|l| l.strip_prefix("  "))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The seat numbers of mr's `extra plate for seat @<j>: ` lines, in mr's order (E6-3 item 3).
+pub fn extra_seats(stdout: &[String]) -> Vec<usize> {
+    stdout
+        .iter()
+        .filter_map(|l| {
+            let rest = l.strip_prefix("extra plate for seat @")?;
+            rest.split_once(": ")?.0.parse().ok()
+        })
+        .collect()
 }
 
 /// The root numbers of mr's `kit <x>: label root <n>'s plate "…"` lines.
@@ -467,6 +520,9 @@ impl StepRecord {
             "live": self.live,
             "done": self.done,
             "misengraved": self.misengraved.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
+            "seeds": self.seeds.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
+            "md1": self.md1,
+            "end": self.end.map(EndChoice::word),
         });
         serde_json::to_vec(&v).unwrap_or_default()
     }
@@ -558,6 +614,30 @@ impl StepRecord {
                 Some((t.first()?.as_u64()?, t.get(1)?.as_u64()?))
             }
         };
+        // E6-9: a record written before this spec's build has none of these three keys.
+        let seeds = match v.get("seeds") {
+            None => Vec::new(),
+            Some(x) => x
+                .as_array()?
+                .iter()
+                .map(|p| {
+                    let p = p.as_array()?;
+                    let kit = match p.first()? {
+                        serde_json::Value::Null => None,
+                        k => Some(usize::try_from(k.as_u64()?).ok()?),
+                    };
+                    Some((kit, p.get(1)?.as_str()?.to_owned()))
+                })
+                .collect::<Option<Vec<_>>>()?,
+        };
+        let md1 = match v.get("md1") {
+            None => false,
+            Some(x) => x.as_bool()?,
+        };
+        let end = match v.get("end") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(x) => Some(EndChoice::from_word(x.as_str()?)?),
+        };
         let seats = v
             .get("seats")?
             .as_array()?
@@ -585,9 +665,9 @@ impl StepRecord {
             live: v.get("live")?.as_bool()?,
             done,
             misengraved,
-            seeds: Vec::new(),
-            md1: false,
-            end: None,
+            seeds,
+            md1,
+            end,
         })
     }
 }
@@ -626,8 +706,93 @@ pub fn seed_rows(
     sitting_made: &dyn Fn(&str) -> bool,
     phone: Option<&str>,
 ) -> Vec<SeedRow> {
-    let _ = (lines, cards, titles, sitting_made, phone);
-    Vec::new()
+    let mut seeds: Vec<(String, usize)> = Vec::new();
+    let mut roots: Vec<(u32, usize)> = Vec::new();
+    let mut hot_owner: Option<usize> = None;
+    for (kit, block) in super::kits::kit_blocks(lines).iter().enumerate() {
+        for l in block {
+            if let Some(rest) = l.strip_prefix("  ms1 plates: ") {
+                for entry in rest.split(", ") {
+                    if let Some(letter) = entry.strip_prefix("seed ") {
+                        seeds.push((letter.to_owned(), kit));
+                    } else if entry.starts_with("hot child ") {
+                        hot_owner = hot_owner.or(Some(kit));
+                    }
+                }
+            } else if let Some(rest) = l.strip_prefix("  root plates: ") {
+                let list = rest.split_once(" (").map_or(rest, |(a, _)| a);
+                for entry in list.split(", ") {
+                    if let Some(n) = entry.strip_prefix("root ").and_then(|n| n.parse().ok()) {
+                        roots.push((n, kit));
+                    }
+                }
+            }
+        }
+    }
+    seeds.sort_by(|a, b| a.0.cmp(&b.0));
+    roots.sort_by_key(|r| r.0);
+    let kit_title = |kit: usize| cards.get(kit).map(|c| c.title.clone()).unwrap_or_default();
+    let holder = |kit: usize| {
+        cards
+            .get(kit)
+            .and_then(|c| titles.iter().find(|(t, _)| *t == c.token))
+            .map_or_else(|| texts::NO_HOLDER.to_owned(), |(_, title)| title.clone())
+    };
+    let row = |kit, owner, name: String, mark: String, title: String, hint: String| SeedRow {
+        kit,
+        owner,
+        name,
+        mark,
+        tick_name: format!("{title}, {}", texts::ENGRAVED),
+        title,
+        hint,
+        ticked: false,
+    };
+    let mut out = Vec::new();
+    for (letter, kit) in seeds {
+        let hint = if sitting_made(&letter) {
+            texts::ENGRAVED_IN_SITTING.to_owned()
+        } else {
+            fill(texts::ENGRAVED_BY, &[("<holder>", &holder(kit))])
+        };
+        let title = fill(
+            texts::SEED_ROW_TITLE,
+            &[("<L>", &letter), ("<kit title>", &kit_title(kit))],
+        );
+        out.push(row(
+            Some(kit),
+            Some(kit),
+            format!("seed {letter}"),
+            letter,
+            title,
+            hint,
+        ));
+    }
+    for (n, kit) in roots {
+        let title = fill(
+            texts::ROOT_ROW_TITLE,
+            &[("<n>", &n.to_string()), ("<kit title>", &kit_title(kit))],
+        );
+        out.push(row(
+            Some(kit),
+            Some(kit),
+            format!("root {n}"),
+            format!("R{n}"),
+            title,
+            texts::ENGRAVED_IN_SITTING.to_owned(),
+        ));
+    }
+    if let Some(c) = phone {
+        out.push(row(
+            None,
+            hot_owner,
+            format!("hot {c}"),
+            c.to_owned(),
+            fill(texts::PHONE_ROW_TITLE, &[("<C>", c)]),
+            texts::ENGRAVED_IN_SITTING.to_owned(),
+        ));
+    }
+    out
 }
 
 /// The Part 4 choice (E6-4 item 5).
@@ -637,6 +802,33 @@ pub enum EndChoice {
     Wiped,
     /// T-KE-30.
     Failed,
+}
+
+impl EndChoice {
+    /// The record's word for the choice (E6-9).
+    pub fn word(self) -> &'static str {
+        match self {
+            EndChoice::Wiped => "wiped",
+            EndChoice::Failed => "failed",
+        }
+    }
+
+    /// The choice the record's `word` names.
+    pub fn from_word(word: &str) -> Option<EndChoice> {
+        match word {
+            "wiped" => Some(EndChoice::Wiped),
+            "failed" => Some(EndChoice::Failed),
+            _ => None,
+        }
+    }
+
+    /// The radio's text (T-KE-27, T-KE-30).
+    pub fn text(self) -> &'static str {
+        match self {
+            EndChoice::Wiped => texts::END_WIPED,
+            EndChoice::Failed => texts::END_FAILED,
+        }
+    }
 }
 
 /// The state step 6 and step 7 keep for one Minted card.
@@ -651,6 +843,12 @@ pub struct Late {
     /// Rows whose whole-plate check found one differing character (T-CE-15) until they are
     /// ticked again at step 6.
     pub misengraved: BTreeSet<(usize, String)>,
+    /// The ticked rows of step 6's Part 1 (E6-9): (kit, name).
+    pub seeds: BTreeSet<(Option<usize>, String)>,
+    /// The md1 switch (E6-3 item 4).
+    pub md1: bool,
+    /// The Part 4 choice (E6-4 item 5).
+    pub end: Option<EndChoice>,
     /// The refuge steps 8 and 9 serve.
     pub k: u32,
     /// The epoch e, once step 8 has computed it.
@@ -684,7 +882,6 @@ pub struct Late {
 // ---- the model's side: steps 6 and 7 ------------------------------------------------------
 
 use super::CreateModel;
-use super::texts;
 use crate::wizard::texts::fill;
 use std::sync::Arc;
 
@@ -753,35 +950,94 @@ fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
 }
 
 impl CreateModel {
-    /// Part 1's rows, with their ticks (E6-3 item 1).
+    /// Part 1's rows, with their ticks (E6-3 item 1); empty with no card.
     pub fn seed_rows(&self) -> Vec<SeedRow> {
-        Vec::new()
+        let Some(m) = self.minted.as_ref() else {
+            return Vec::new();
+        };
+        let Some(step5) = self.step5() else {
+            return Vec::new();
+        };
+        let sitting_made = |letter: &str| {
+            self.entry == super::Entry::BuildMyOwn
+                && self.build_seeds().into_iter().any(|s| {
+                    self.seed_letter(s).is_some_and(|l| l.to_string() == letter)
+                        && matches!(
+                            self.makes.get(s),
+                            Some(super::menu::seeds::Make::Draws | super::menu::seeds::Make::Grown)
+                        )
+                })
+        };
+        let phone = if self.entry == super::Entry::BuildMyOwn {
+            self.phone_plate_letter()
+        } else {
+            None
+        };
+        let mut rows = seed_rows(
+            &m.stdout,
+            &step5.cards,
+            &self.kit_titles(),
+            &sitting_made,
+            phone.as_deref(),
+        );
+        for r in &mut rows {
+            r.ticked = m.late.seeds.contains(&(r.kit, r.name.clone()));
+        }
+        rows
     }
 
-    /// Tick or untick the Part 1 row `kit`, `name`.
+    /// Tick or untick the Part 1 row `kit`, `name`; a row this list does not hold is ignored.
+    /// Part 1's ticks change nothing else (E6-7 item 4).
     pub fn set_seed_ticked(&mut self, kit: Option<usize>, name: &str, on: bool) {
-        let _ = (kit, name, on);
+        if !self
+            .seed_rows()
+            .iter()
+            .any(|r| r.kit == kit && r.name == name)
+        {
+            return;
+        }
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        let key = (kit, name.to_owned());
+        if on {
+            m.late.seeds.insert(key);
+        } else {
+            m.late.seeds.remove(&key);
+        }
     }
 
     /// The Part 4 choice.
     pub fn end_choice(&self) -> Option<EndChoice> {
-        None
+        self.minted.as_ref().and_then(|m| m.late.end)
     }
 
     /// Choose Part 4's ending.
     pub fn set_end_choice(&mut self, c: EndChoice) {
-        let _ = c;
+        if let Some(m) = self.minted.as_mut() {
+            m.late.end = Some(c);
+        }
     }
 
     /// The md1 switch (E6-3 item 4).
     pub fn md1_on(&self) -> bool {
-        false
+        self.minted.as_ref().is_some_and(|m| m.late.md1)
     }
 
-    /// Turn the md1 switch on or off; refused while a row of Part 3 but the label plate's is
-    /// ticked, or when mr printed no md1 card.
+    /// Turn the md1 switch on or off. Ignored when mr printed no md1 card, and refused while
+    /// a row of Part 3 but the label plate's is ticked (E6-4 item 4).
     pub fn set_md1(&mut self, on: bool) {
-        let _ = on;
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        if m.late.md1 == on
+            || md1_strings(&m.stdout).is_empty()
+            || m.late.engraved.iter().any(|(_, s)| s != LABEL_STRING)
+        {
+            return;
+        }
+        m.late.md1 = on;
+        m.rows.replace(None);
     }
 
     /// Give step 6 another plate source (tests: a source that refuses).
@@ -843,8 +1099,16 @@ impl CreateModel {
         else {
             return;
         };
+        let changed = row.strings.iter().any(|s| self.engraved(kit, s) != on);
+        let counted = !row.label;
         for s in &row.strings {
             self.set_engraved(kit, s, on);
+        }
+        // E6-7 item 3: ticking or unticking a counted row of Part 3 clears the Part 4 choice.
+        if changed && counted {
+            if let Some(m) = self.minted.as_mut() {
+                m.late.end = None;
+            }
         }
     }
 
@@ -889,13 +1153,18 @@ impl CreateModel {
         }
     }
 
-    /// Step 6 is done: its list is built and every row but the label plate's is ticked.
+    /// Step 6 is done: its list is built, every counted row of Parts 1 and 3 is ticked and
+    /// Part 4 has a choice (E6-4 item 7).
     pub(super) fn engrave_done(&self) -> bool {
         let Some(m) = self.minted.as_ref() else {
             return false;
         };
         match self.engrave_list() {
-            Some(Ok(groups)) => rows_done(&groups, &m.late.engraved),
+            Some(Ok(groups)) => {
+                rows_done(&groups, &m.late.engraved)
+                    && self.seed_rows().iter().all(|r| r.ticked)
+                    && m.late.end.is_some()
+            }
             _ => false,
         }
     }
@@ -1104,9 +1373,9 @@ impl CreateModel {
             live: l.live,
             done: [0u8, 1, 2, 3].map(|i| self.step_done(self.first_late() + i)),
             misengraved: l.misengraved.iter().cloned().collect(),
-            seeds: Vec::new(),
-            md1: false,
-            end: None,
+            seeds: l.seeds.iter().cloned().collect(),
+            md1: l.md1,
+            end: l.end,
         })
     }
 

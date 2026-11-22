@@ -268,11 +268,15 @@ impl RangePicker for StepPicker {
     }
 }
 
-/// Tick every row of step 6 but the label plate's.
+/// Tick every counted row of Parts 1 and 3 of step 6 (and the label plate's) and choose T-KE-27.
 fn tick_all(m: &mut CreateModel) {
     for r in m.engrave_rows() {
         m.set_engraved(r.kit, &r.string, true);
     }
+    for r in m.seed_rows() {
+        m.set_seed_ticked(r.kit, &r.name, true);
+    }
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
 }
 
 /// Type every spot-check range of step 7 right.
@@ -837,7 +841,8 @@ fn c69p_b_step_record_replaced() {
         serde_json::json!({
             "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
             "tip": null, "seats": [], "first_address": false, "live": false,
-            "done": [false, false, false, false], "misengraved": []
+            "done": [false, false, false, false], "misengraved": [],
+            "seeds": [], "md1": false, "end": null
         })
     );
     // Ticks and a spot block show in it, and it reads back to the same record.
@@ -848,6 +853,13 @@ fn c69p_b_step_record_replaced() {
     let rec: serde_json::Value = serde_json::from_slice(&want.to_bytes()).unwrap();
     assert_eq!(rec["engraved"].as_array().unwrap().len(), rows.len());
     assert_eq!(rec["engraved"][0][0], 0);
+    assert_eq!(
+        rec["seeds"].as_array().unwrap().len(),
+        2,
+        "Part 1's two ticks"
+    );
+    assert_eq!(rec["md1"], false);
+    assert_eq!(rec["end"], "wiped");
     assert_eq!(rec["spot"].as_array().unwrap().len(), rows.len());
     let first = &rec["spot"][0];
     assert!(first["kit"].is_u64() && first["string"].is_string());
@@ -1558,10 +1570,17 @@ fn c69_done_chain_untick_engrave() {
     let (mut m, node) = chain_step9_done();
     let r = m.engrave_rows().into_iter().find(|r| !r.label).unwrap();
     assert!(m.open_step(6));
-    m.set_engraved(r.kit, &r.string, false);
+    m.set_card_engraved(r.kit, &r.string, false);
     assert_step9_not_done(&m, &node, 6);
     // Ticked again: its spot-check block starts again (R-3), so step 7 is not done until it matches.
-    m.set_engraved(r.kit, &r.string, true);
+    m.set_card_engraved(r.kit, &r.string, true);
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "ticking a counted row clears the Part 4 choice"
+    );
+    assert_step9_not_done(&m, &node, 6);
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
     assert_step9_not_done(&m, &node, 7);
     assert!(m.open_step(7));
     match_every_range(&mut m);

@@ -279,6 +279,13 @@ fn c69_closing_bmo_block() {
     for r in rows {
         b.invoke_toggle_engraved(r.kit, r.string.clone(), true);
     }
+    // Parts 1 and 4 through the model (no bridge callback for them before A4).
+    installed.create.with_model(&app, |m| {
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
+    });
     assert!(b.invoke_open_step(8), "step 8 opens once Engrave is done");
     settle(&app);
     assert_eq!(b.get_kicker(), "STEP 8 OF 10");
@@ -312,6 +319,10 @@ fn open_step8(app: &AppWindow, installed: &Installed) {
         for r in m.engrave_rows() {
             m.set_engraved(r.kit, &r.string, true);
         }
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
         assert!(m.open_step(7));
         for row in m.spot_rows() {
             for (i, rg) in row.ranges.iter().enumerate() {

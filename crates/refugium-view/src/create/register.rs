@@ -238,6 +238,9 @@ impl CreateModel {
                     late.first_address = r.first_address;
                     late.live = r.live;
                     late.misengraved = r.misengraved.into_iter().collect();
+                    late.seeds = r.seeds.into_iter().collect();
+                    late.md1 = r.md1;
+                    late.end = r.end;
                 }
             }
         }

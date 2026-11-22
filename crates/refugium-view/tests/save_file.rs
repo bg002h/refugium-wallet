@@ -7247,6 +7247,10 @@ fn sl5_step_record_saved_on_tick() {
     for r in m.engrave_rows() {
         m.set_engraved(r.kit, &r.string, true);
     }
+    for r in m.seed_rows() {
+        m.set_seed_ticked(r.kit, &r.name, true);
+    }
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
     assert!(m.open_step(7), "step 7 opens");
     let job = session
         .begin_save_with(&m, &restore)
