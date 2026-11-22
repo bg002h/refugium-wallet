@@ -24,7 +24,7 @@ checks and does not check: its header and E6-20).
   writes the SeedHammer from it and wipes it afterwards. The SeedHammer engraves the kit payload through the kit door in
   Engrave Bundle (spec S1 in mnemonic-engrave, Q6).
 - **Not in this spec** (E6-18): the SeedHammer's screens and refusals (S1, S1b, S2), `mr-sitting`'s commands and the
-  writer (S3), the Sealed Payload of the seed plates (S1b, S3), the packer's vector generator (S2).
+  writer (S3), the Sealed Payload of the seed plates (S1b, S3), the packing of a card onto plates, which is the SeedHammer's alone (S1 §14e).
 
 ## E6-1 Rulings applied, and the spec text each one affects
 
@@ -52,11 +52,10 @@ checks and does not check: its header and E6-20).
 1. Step 5's "Continue to Engrave" opens step 6 (C9-3 item 3, unchanged).
 2. Step 6 shows, top to bottom: the head; Part 1, the seed plates (Seed B plate in Ann's kit, Seed P plate in Ben's
    kit), each "engraved by <holder>", with a tick; Part 2, the kit payload: its Payload Digest, its counts and
-   "Save the kit payload plan…"; Part 3, the public plates by kit (Ann's kit: the card, plate 1 of 1, and key P, plate
-   1 of 1; Ben's kit: the card and key B), with the md1 switch below them, off; Part 4, the ending choice.
+   "Save the kit payload plan…"; Part 3, the public cards by kit (Ann's kit: the card and key P; Ben's kit: the card and key B), with the md1 switch below them, off; Part 4, the ending choice.
 3. Ann and Ben each engrave their own seed plate on a SeedHammer by typing its words (Q15), and the creator ticks it.
 4. The creator saves the plan, has `mr-sitting` write it, compares the SeedHammer's Payload Digest with Part 2's,
-   engraves cards 1 to 4 through the kit door and ticks each plate; after the last plate `mr-sitting` writes the wipe
+   engraves cards 1 to 4 through the kit door and ticks each card once every plate of it is cut; after the last plate `mr-sitting` writes the wipe
    payload and the creator chooses T-KE-27. Step 6 is done; step 7 opens.
 
 **A Build my own holder**: as above, except that Part 1's drawn and grown seeds, roots and the phone wallet seed's
@@ -81,10 +80,11 @@ them here. W2-10's `verified no` warnings stay on this step as built (D-7).
 4. **The (0, 0) md1 card** (Q8). When the md1 switch (T-KE-19) is on, one last card holding the lines that follow mr's
    `(0, 0) md1 card:` line (Q-18) and start with two spaces, each without those two spaces, in order. Off by default.
    With no such line, the switch is not shown.
-5. **Plates of a card.** A card's strings are packed onto plates by `plate_pack::plates` (E6-19 item 2): consecutive
-   strings, in order, as many on a plate as fit, never two cards on one plate, text only (Q10). This is the fork's
-   `bundleCardPlates` (Q-19), and the SeedHammer's count is the authority (E6-10 item 2). Each plate is one row of Part 3:
-   plate <p> of <q> of its card.
+5. **A card is one row.** Each card of items 2 to 4 is one row of Part 3, ticked once every plate of it is cut. The
+   SeedHammer packs a card's strings onto plates, text only (Q10), with the fork's `bundleCardPlates` (Q-19, S1 §14e),
+   and only the SeedHammer shows a card's plate count and plate numbers (E6-10 item 2): mr-gui computes neither. A card
+   is the unit because the SeedHammer starts a stopped card again at its plate 1 and marks a card cut only when every
+   plate of it is cut (S1 §14e).
 6. **Payloads.** The cards are cut into payloads in engraving order: a payload takes cards while its records number at
    most 255 and its section (the records joined by one LF) is at most 32,734 bytes (Q-20, Q-21); the next card that
    would break either starts the next payload. A card is never split. Payload x of y; its cards are numbered card 1 of
@@ -105,11 +105,11 @@ them here. W2-10's `verified no` warnings stay on this step as built (D-7).
    the payload's Payload Digest (E6-6) on one line in a monospace selectable block, the button T-KE-11, and after a
    save T-KE-12. Under the last block: T-KE-25 (hint role). When `api::record_plates` refuses, mr's panel shows in
    place of Parts 2 and 3, as C9-4 item 2 says, and step 6 is not done.
-4. **Part 3, Public plates.** Heading T-KE-13. Above the groups, while at least one counted row of Part 3 is ticked
+4. **Part 3, Public cards.** Heading T-KE-13. Above the groups, while at least one counted row of Part 3 is ticked
    and at least one is not: T-KE-23 (T-KE-36 when y > 1), naming the first counted row not ticked in engraving
    order. One group per kit (heading:
    the kit card's built title), then the group T-KE-18 when E6-3 item 3 gives a card, then the group T-KE-21 when the
-   md1 switch is on. A row is one plate: the tile's kind mark (MR1, MK1, or MD1 for the md1 card), its title (T-KE-14,
+   md1 switch is on. A row is one card (E6-3 item 5): the tile's kind mark (MR1, MK1, or MD1 for the md1 card), its title (T-KE-14,
    T-KE-15, T-KE-16 or T-KE-17), the handshake line T-KE-20 (T-KE-35 when y > 1) under it, and a tick box labelled T-CE-02 whose accessible
    name is "<the row's title>, <T-CE-02>". Root 1's label plate is listed as E6-3 item 7 says. A kit's group whose rows
    of Parts 1 and 3 are all ticked shows T-KE-24 under its last row (Part 1's rows belong to the kit that names them;
@@ -160,26 +160,26 @@ or the count shows as a different digest at LOAD.
    (C9-20 item 6). The device keeps no progress (Q14): T-KE-23 is the resume point.
 2. A new Mint, or a change that clears the Minted card, clears every tick, the switch and the choice (C9-3 item 6).
 3. Unticking a row of Part 3 (by the holder, or by step 7's one-character mismatch, E6-8) clears the Part 4 choice:
-   that plate will be engraved again from a new payload write, which needs its own wipe.
+   that card will be engraved again, from its plate 1, from a new payload write, which needs its own wipe.
 4. Ticking or unticking a Part 1 row, or the label plate's, changes nothing else.
 
 ## E6-8 Step 7 changes (C9-5 item 4)
 
-1. Part 3 of step 7 has one block per string of each Part 3 plate of step 6, except the md1 card's plates that are
-   not ticked, plus root 1's label plate when listed (as today). Its order is step 6's engraving order.
+1. Part 3 of step 7 has one block per string of each Part 3 card of step 6, except the md1 card when it is not
+   ticked, plus root 1's label plate when listed (as today). Its order is step 6's engraving order.
 2. A block's `<plate title>` (T-CE-10, T-CE-14 to T-CE-16) is the string's title: C9-4 item 2's "<kit title>, card
    string <i> of <n>" and "<kit title>, key <L>, string <j> of <m>"; T-KE-32 for an extra plate's string; T-KE-33 for
    an md1 string.
-3. Exactly one differing character (T-CE-15) clears the step 6 tick of the plate that holds the string, and every
-   block of that plate's strings gets new ranges and empty fields. The rest of C9-5 item 4 is unchanged.
+3. Exactly one differing character (T-CE-15) clears the step 6 tick of the card that holds the string, and every
+   block of that card's strings gets new ranges and empty fields. The rest of C9-5 item 4 is unchanged.
 
 ## E6-9 The step record (C9-20 item 6)
 
 The record keeps its kind (0x000D), its "v":1 and its keys, with these changes and additions:
 
-- "engraved" keeps its form [[<kit>,"<string>"],…]: a plate is ticked when each of its strings is in it with the
-  plate's `<kit>`; ticking a plate adds each, unticking removes each. `<kit>` is the kit's 0-based place, the number of
-  kits for an extra plate, and that number plus 1 for an md1 plate.
+- "engraved" keeps its form [[<kit>,"<string>"],…]: a card is ticked when each of its strings is in it with the
+  card's `<kit>`; ticking a card adds each, unticking removes each. `<kit>` is the kit's 0-based place, the number of
+  kits for an extra mk1 card, and that number plus 1 for the md1 card.
 - "seeds": [[<kit>,"<name>"],…], each ticked Part 1 row, `<name>` being `seed <L>` or `root <n>`; the phone wallet
   seed's plate is [null,"hot <C>"].
 - "md1": true|false, the switch.
@@ -192,10 +192,12 @@ The record keeps its kind (0x000D), its "v":1 and its keys, with these changes a
 1. **S1 and S2 (the kit door).** The SeedHammer groups a loaded kit payload into cards in record order; a card ends when
    its set is complete, so a card whose set is the same as the card before it (a second copy, in the next kit) is a
    card of its own. It numbers cards 1 to N in that order and offers "start at card k" (Q14's resume).
-2. **The packer.** The SeedHammer's plate count for a card is `bundleCardPlates`' (Q-19); E6-19 item 2 pins mr-gui's to
-   it. If they disagree on a holder's SeedHammer, T-KE-25 tells the holder to stop.
-3. **Marks (Q16).** Each plate of a kit payload carries the numbers k, N, p and q of T-KE-20 and no name; the wording on
-   the steel is S1's.
+2. **The packer.** Only the SeedHammer packs a card onto plates (`bundleCardPlates`, Q-19), counts and numbers them,
+   and starts a stopped card again at its plate 1 (S1 §14e). mr-gui needs from it only S1 §14d's card list: N, and each
+   card's kind, begins and ends, which T-KE-20 shows. If they differ on a holder's SeedHammer, T-KE-25 tells the
+   holder to stop.
+3. **Marks (Q16).** Each plate of a kit payload carries its card's numbers k and N of T-KE-20, its own plate numbers p
+   and q (S1 §14e), and no name; the wording on the steel is S1's.
 4. **Digest.** The SeedHammer shows the loaded payload's Payload Digest as E6-6 computes it, all 8 groups.
 5. **S1b and S3 (seed plates).** A Build my own sitting cuts its seed plates from its Sealed Payload before the sitting
    ends (round 2 (1)); mr-gui only shows and ticks those rows.
@@ -208,7 +210,7 @@ The record keeps its kind (0x000D), its "v":1 and its keys, with these changes a
 
 | Id | Where | Text | Source |
 |---|---|---|---|
-| T-KE-01 | step 6 intro, replacing T-CE-01 | Engrave every plate of every kit on your SeedHammer and tick each one here: first the seed plates, by letter, then each kit's public plates from the kit payload. | author, PROPOSED (Q17, Q9) |
+| T-KE-01 | step 6 intro, replacing T-CE-01 | Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut. | author, PROPOSED (Q17, Q9) |
 | T-KE-02 | Part 1 heading | Seed plates (MS1) | author, PROPOSED |
 | T-KE-03 | Part 1 lead | Refugium Wallet never holds a seed: each row shows only the plate's letter. Tick a seed plate once it is engraved and read back. | author, PROPOSED (Q11, Q12) |
 | T-KE-04 | Part 1 row title, a seed | Seed <L> plate, <kit title> | author, PROPOSED |
@@ -216,24 +218,24 @@ The record keeps its kind (0x000D), its "v":1 and its keys, with these changes a
 | T-KE-06 | Part 1 row title, the phone wallet seed | Phone wallet seed plate (HOT SEED <C>) | author, PROPOSED, from W2-10's title |
 | T-KE-07 | Part 1 hint, a kit with no person | engraved by its holder | author, PROPOSED |
 | T-KE-08 | Part 2 heading | The kit payload | author, PROPOSED |
-| T-KE-09 | Part 2 counts | <N> cards on <M> plates, <R> records. | author, PROPOSED |
+| T-KE-09 | Part 2 counts | <N> cards, <R> records. | author, PROPOSED |
 | T-KE-10 | Part 2 digest label | Payload Digest | author, PROPOSED (the name the fork and W1T use) |
 | T-KE-11 | Part 2 button | Save the kit payload plan… | author, PROPOSED |
 | T-KE-12 | Part 2 after a save | Saved to <path>. On this offline computer, have mr-sitting write this plan to the SeedHammer. When the SeedHammer shows its Payload Digest, compare all 8 groups with the ones above, and engrave nothing if any group differs. | author, PROPOSED |
-| T-KE-13 | Part 3 heading | Public plates | author, PROPOSED |
-| T-KE-14 | Part 3 row title, a card copy | <kit title>, the card, plate <p> of <q> | author, PROPOSED |
-| T-KE-15 | Part 3 row title, a kit's mk1 plate | <kit title>, key <L>, plate <p> of <q> | author, PROPOSED |
-| T-KE-16 | Part 3 row title, an extra plate | Extra mk1 plate for seat @<j>, plate <p> of <q> | author, PROPOSED, from mr's line (Q-17) |
-| T-KE-17 | Part 3 row title, the md1 card | The (0, 0) md1 card, plate <p> of <q> | author, PROPOSED, from mr's line (Q-18) |
+| T-KE-13 | Part 3 heading | Public cards | author, PROPOSED |
+| T-KE-14 | Part 3 row title, a card copy | <kit title>, the card | author, PROPOSED |
+| T-KE-15 | Part 3 row title, a kit's mk1 plate | <kit title>, key <L> | author, PROPOSED |
+| T-KE-16 | Part 3 row title, an extra plate | Extra mk1 plate for seat @<j> | author, PROPOSED, from mr's line (Q-17) |
+| T-KE-17 | Part 3 row title, the md1 card | The (0, 0) md1 card | author, PROPOSED, from mr's line (Q-18) |
 | T-KE-18 | Part 3 group heading, extra plates | Extra mk1 plates | author, PROPOSED |
 | T-KE-19 | Part 3 switch | Also engrave the (0, 0) md1 card | author, PROPOSED (Q8) |
-| T-KE-20 | Part 3 handshake line | Card <k> of <N>, plate <p> of <q>: begins <first 8>, ends <last 4> | author, PROPOSED (Q16) |
+| T-KE-20 | Part 3 handshake line | Card <k> of <N>: <kind>, begins <first 8>, ends <last 4> | author, PROPOSED (Q16) |
 | T-KE-21 | Part 3 group heading, md1 | The (0, 0) md1 card | author, PROPOSED |
 | T-KE-22 | Part 3 switch hint | Optional. Off: the kit payload leaves it out. On: it is the last card, and Engrave can be done without it. | author, PROPOSED (Q8) |
-| T-KE-23 | Part 3, the resume line | Next: card <k> of <N>, plate <p> of <q>, <the row's title>. On the SeedHammer, start at card <k>. | author, PROPOSED (Q14) |
+| T-KE-23 | Part 3, the resume line | Next: card <k> of <N>, <the row's title>. On the SeedHammer, start at card <k>. | author, PROPOSED (Q14) |
 | T-KE-24 | Part 3, a complete kit | <kit title> is complete. Keep each kit apart from the others: never store an mk1 plate with its own seed's ms1 plate. | author, PROPOSED, from mr's kit rule |
-| T-KE-25 | Part 2, under the payloads | The SeedHammer numbers each card and plate as this list does. If it shows another number for a plate, stop and tick nothing more: this SeedHammer and Refugium Wallet disagree. | author, PROPOSED |
-| T-KE-26 | Part 3 switch, disabled reason | Untick every public plate first: the card numbers on the steel would change. | author, PROPOSED |
+| T-KE-25 | Part 2, under the payloads | The SeedHammer's kit list shows each card as this list does: the same card number, kind, begins and ends. If any of them differs, stop and tick nothing more: this SeedHammer and Refugium Wallet disagree. | author, PROPOSED |
+| T-KE-26 | Part 3 switch, disabled reason | Untick every public card first: the card numbers on the steel would change. | author, PROPOSED |
 | T-KE-27 | Part 4 radio | wipe payload written; SeedHammer unplugged and in your custody | UI §8 step 6 (Q-14) |
 | T-KE-28 | Part 4 heading | After the last plate | author, PROPOSED |
 | T-KE-29 | Part 4 lead | After the last plate, have mr-sitting write the wipe payload over the kit payload. Until then keep the SeedHammer unplugged and in your custody, and wipe it first if it will leave your custody. | author, PROPOSED, from UI §4.4 (Q-24) |
@@ -241,14 +243,15 @@ The record keeps its kind (0x000D), its "v":1 and its keys, with these changes a
 | T-KE-31 | Part 2, a plan refused | Refugium Wallet wrote no plan: a string of <the card's row title> is not a public mr1, mk1 or md1 string. | author, PROPOSED |
 | T-KE-32 | step 7 block title, an extra plate's string | Extra mk1 plate for seat @<j>, string <i> of <m> | author, PROPOSED |
 | T-KE-33 | step 7 block title, an md1 string | The (0, 0) md1 card, string <i> of <n> | author, PROPOSED |
-| T-KE-34 | Part 2 counts, y > 1 | Kit payload <x> of <y>: <N> cards on <M> plates, <R> records. | author, PROPOSED |
-| T-KE-35 | Part 3 handshake line, y > 1 | Kit payload <x>, card <k> of <N>, plate <p> of <q>: begins <first 8>, ends <last 4> | author, PROPOSED |
-| T-KE-36 | Part 3, the resume line, y > 1 | Next: kit payload <x>, card <k> of <N>, plate <p> of <q>, <the row's title>. On the SeedHammer, with kit payload <x> loaded, start at card <k>. | author, PROPOSED |
+| T-KE-34 | Part 2 counts, y > 1 | Kit payload <x> of <y>: <N> cards, <R> records. | author, PROPOSED |
+| T-KE-35 | Part 3 handshake line, y > 1 | Kit payload <x>, card <k> of <N>: <kind>, begins <first 8>, ends <last 4> | author, PROPOSED |
+| T-KE-36 | Part 3, the resume line, y > 1 | Next: kit payload <x>, card <k> of <N>, <the row's title>. On the SeedHammer, with kit payload <x> loaded, start at card <k>. | author, PROPOSED |
 
 Placeholders: `<kit title>` is the kit card's built title; `<L>` a seat's or seed's letter; `<n>` a root's number;
-`<C>` the phone wallet seed's own letter (W2-10); `<j>` a seat number; `<k>`, `<N>`, `<p>`, `<q>`, `<x>`, `<y>` as
-E6-3 numbers them; `<M>` the payload's plates; `<R>` its records; `<first 8>` the first 8 characters of the plate's
-first string; `<last 4>` the last 4 of its last string; `<path>` the saved file's path; `<holder>` as E6-4 item 2.
+`<C>` the phone wallet seed's own letter (W2-10); `<j>` a seat number; `<k>`, `<N>`, `<x>`, `<y>` as
+E6-3 numbers them; `<kind>` the card's kind, `mr1`, `mk1` or `md1`; `<R>` the payload's records; `<first 8>` the first
+8 characters of the card's index-0 string; `<last 4>` the last 4 of its highest-index string (S1 §14d's begins and
+ends); `<path>` the saved file's path; `<holder>` as E6-4 item 2.
 
 ## E6-12 Quote rows
 
@@ -299,7 +302,7 @@ first string; `<last 4>` the last 4 of its last string; `<path>` the saved file'
   (design/SPEC_create_6_engrave.md)." Why: Q17, Q11.
 - **E-K4 (C9-12, Q-3, Q-4).** T-CE-01 is replaced by T-KE-01, and T-CE-04 is removed (T-KE-02 and T-KE-03 take its
   place). Why: Q17, Q11.
-- **E-K5 (C9-5 item 4, Q-5; C9-20 item 6).** As E6-8 and E6-9. Why: rows are plates (E6-3 item 5).
+- **E-K5 (C9-5 item 4, Q-5; C9-20 item 6).** As E6-8 and E6-9. Why: rows are cards (E6-3 item 5).
 - **E-K6 (UI D14, Q-8).** Add after the decision's last sentence: "Amended 2026-11-22 (Q2): the seed sitting runs in
   `mr-sitting` on the offline computer; the SeedHammer engraves its ms1 plates from the Sealed Payload the sitting
   writes, and typing the words on its touchscreen stays as the fallback and as a preset holder's way (Q15)." Why: Q2,
@@ -338,22 +341,26 @@ first string; `<last 4>` the last 4 of its last string; `<path>` the saved file'
    the same tick, whether it was cut at the sitting or typed by its holder.
 5. Extra mk1 plates are listed and counted (I-1): mr mints them for the set's recovery, and C9-4 left them out.
 6. The md1 switch locks once a public plate is ticked, because N (the card count on the steel) changes with it.
-7. A plate's tick is stored as its strings' ticks, so the record keeps its form and an item saved by rw#170's build
+7. A card's tick is stored as its strings' ticks, so the record keeps its form and an item saved by rw#170's build
    keeps its public ticks.
 8. No time estimate is shown: the plate time on the kit door is unmeasured (the architect's M-1).
+9. Rows are cards, not plates (the architect's ruling on review r1 I-3, 2026-11-22): the SeedHammer's kit list is per
+   card (S1 §14d, §14e) and it starts a stopped card again at its plate 1, so a per-plate tick names a point the
+   SeedHammer cannot start from. Rejected: per-plate rows from a Rust port of `bundleCardPlates` (a font and geometry
+   port that has no vectors, and a resume line T-KE-25 would make the holder stop at).
 
 ## E6-15 Tests that change (each with its new expected value; files at 77c2f2c9)
 
 | File | Test | New expected value |
 |---|---|---|
-| crates/mr-gui/tests/create_6_9_behaviour.rs | c69_engrave_list | Ann's kit rows "Ann's kit, the card, plate 1 of 1" and "Ann's kit, key P, plate 1 of 1"; Ben's kit the same with key B; Part 1 rows "Seed B plate, Ann's kit" and "Seed P plate, Ben's kit"; T-KE-03 in place of T-CE-04; step 7 opens only after every counted tick and a Part 4 choice |
+| crates/mr-gui/tests/create_6_9_behaviour.rs | c69_engrave_list | Ann's kit rows "Ann's kit, the card" and "Ann's kit, key P"; Ben's kit the same with key B; Part 1 rows "Seed B plate, Ann's kit" and "Seed P plate, Ben's kit"; T-KE-03 in place of T-CE-04; step 7 opens only after every counted tick and a Part 4 choice |
 | crates/refugium-view/tests/create_6_9.rs | c69_engrave_label_optional | the label row is last in the Creator's group with T-CE-03, and step 6 is done with it unticked once every counted row is ticked and T-KE-27 is chosen |
-| crates/refugium-view/tests/create_6_9.rs | c69_engrave_rows_per_string | deleted; replaced by c6e_rows_per_plate |
+| crates/refugium-view/tests/create_6_9.rs | c69_engrave_rows_per_string | deleted; replaced by c6e_rows_per_card |
 | crates/refugium-view/tests/create_6_9.rs | c69p_b_engrave_done, c69_rail_locked_reason | done needs every counted row (Part 1 included) and a Part 4 choice |
 | crates/refugium-view/tests/create_6_9.rs | c69p_b_heads | the intro is T-KE-01 |
-| crates/refugium-view/tests/create_6_9.rs | c69_spotcheck_one_char | the step 6 tick of the plate holding the string is cleared, and the Part 4 choice with it |
-| crates/refugium-view/tests/create_6_9.rs | c69_untick_engraved_resets_spot | unticking a plate gives every block of its strings new ranges and empty fields |
-| crates/refugium-view/tests/create_6_9.rs | c69_done_chain_untick_engrave, c69_misengraved_saved_reopen, c69p_b_step_record_replaced | the same, ticking and unticking plates (and Part 1 rows and the Part 4 choice where step 6 must be done); the record also holds "seeds", "md1" and "end" |
+| crates/refugium-view/tests/create_6_9.rs | c69_spotcheck_one_char | the step 6 tick of the card holding the string is cleared, and the Part 4 choice with it |
+| crates/refugium-view/tests/create_6_9.rs | c69_untick_engraved_resets_spot | unticking a card gives every block of its strings new ranges and empty fields |
+| crates/refugium-view/tests/create_6_9.rs | c69_done_chain_untick_engrave, c69_misengraved_saved_reopen, c69p_b_step_record_replaced | the same, ticking and unticking cards (and Part 1 rows and the Part 4 choice where step 6 must be done); the record also holds "seeds", "md1" and "end" |
 | crates/mr-gui/tests/create_6_9_behaviour.rs | c69_ticks_saved_reopen | the same as tick_all before the save; after the reopen Part 1's ticks and the Part 4 choice are as saved |
 | crates/refugium-view/tests/create_6_9.rs | tick_all | ticks every counted row of Parts 1 and 3 and chooses T-KE-27 (helper; every caller unchanged otherwise) |
 | crates/mr-gui/tests/common/mod.rs | c69_reach_step9 | the same as tick_all, then as today |
@@ -366,20 +373,20 @@ first string; `<last 4>` the last 4 of its last string; `<path>` the saved file'
 | c6e_seed_rows_preset | E6-3 item 1, E6-4 item 2 | owner-heir fixture: Part 1 rows "Seed B plate, Ann's kit" then "Seed P plate, Ben's kit", each with the hint "engraved by Ann" or "engraved by Ben" and the tick "<title>, Engraved"; Part 1 rows have no handshake line and no plan file holds anything of them |
 | c6e_seed_rows_bmo | E6-4 item 2 | Build my own with a drawn seed B, a record seed D and root 1: rows "Seed B plate, …" with "engraved in the seed sitting", "Seed D plate, …" with "engraved by <D's holder>", and "Root 1 plate, …" with "engraved in the seed sitting", in that order |
 | c6e_seed_rows_count | E6-4 items 6 and 7 | every Part 3 row ticked and T-KE-27 chosen, one Part 1 row unticked: step 6 not done and step 7 locked; ticking it makes step 6 done |
-| c6e_rows_per_plate | E6-3 item 5 | `plate_pack::plates` gives [2] for strings of 108 and 111 characters, and for 64 strings of 96 characters 13 plates, twelve of 5 and the last of 4 (the fork's measured counts); step 6 with a plate source whose seat plate is those two mk1-length strings shows one row "<kit title>, key <L>, plate 1 of 1" |
+| c6e_rows_per_card | E6-3 item 5 | owner-heir fixture: Part 3's row titles are exactly "Ann's kit, the card", "Ann's kit, key P", "Ben's kit, the card", "Ben's kit, key B", one tick each; key P's two strings (111 and 108 characters) are one row and ticking it adds both to "engraved"; no Part 3 title, handshake or resume line holds the word "plate" (RED at 77c2f2c9: six rows, one per string, as c69_engrave_rows_per_string pins) |
 | c6e_card_copies | E6-3 item 2 | owner-heir fixture: card 1 of 4 is Ann's card, card 2 Ann's key P, card 3 Ben's card, card 4 Ben's key B; the two card copies are cards 1 and 3, each with its own row and tick |
-| c6e_extra_plates_listed | E6-3 item 3 | the Creator-only set of s6_creator_only_kit_save_holds_extra_plates: group "Extra mk1 plates" with "Extra mk1 plate for seat @0, plate 1 of 1" and "@1", counted for Done (RED at 77c2f2c9: no such rows) |
+| c6e_extra_plates_listed | E6-3 item 3 | the Creator-only set of s6_creator_only_kit_save_holds_extra_plates: group "Extra mk1 plates" with "Extra mk1 plate for seat @0" and "Extra mk1 plate for seat @1", counted for Done (RED at 77c2f2c9: no such rows) |
 | c6e_md1_switch | E6-3 item 4, E6-4 item 4 | the switch shows off and the plan has 4 cards; on: group "The (0, 0) md1 card" last with its rows, the plan ends with `card 5 md1` and mr's md1 strings, Done does not wait for its ticks; with a Part 3 row ticked the switch is disabled with T-KE-26 |
 | c6e_payload_digest | E6-6 | the owner-heir fixture's Part 2 shows the digest equal to `format_hash(public_data_hash(records, false))` of the plan's records, and a vector test gives "4071 0d02 20ed 3195 a4ad 0ba2 7c07 e1c4" for S-A's record and "2132 5069 9096 0fc4 897c 09c9 65d1 791a" for S-J's |
 | c6e_plan_file | E6-5 | "Save the kit payload plan…" writes `refugium-kit-<id8>-1.txt` whose lines are exactly: `refugium-kit-payload 1`, `set <id>`, `payload 1 of 1`, `digest <8 groups>`, `records 6`, then `card 1 mr1`, its `record` line, `card 2 mk1`, its two `record` lines, the same for cards 3 and 4, `end`; T-KE-12 names the path |
 | c6e_plan_refuses_non_public | E6-5 item 3 | a plate source whose seat plate string starts `ms1`: no file is written and T-KE-31 shows; the same for an upper-case mk1 string |
 | c6e_payload_split | E6-3 item 6 | the cut on six cards of 50 strings of 96 characters: payload 1 holds cards 1 to 5 (250 records), payload 2 card 6, numbered card 1 of 1; on seventeen cards of 10 strings of 200 characters: payload 1 holds cards 1 to 16 (32,159 bytes), payload 2 card 17; no card is split; owner-heir with a plate source whose two seat plates hold 150 mk1 strings of 96 characters each: payload 1 holds cards 1 to 3 (152 records), payload 2 card 4 as its card 1 of 1, step 6 shows two Part 2 blocks with T-KE-34 ("Kit payload 1 of 2: ", "Kit payload 2 of 2: "), their files are `…-1.txt` and `…-2.txt`, and Ben's key B row's handshake is T-KE-35 starting "Kit payload 2, card 1 of 1" |
-| c6e_handshake_line | E6-4 item 4 | each Part 3 row's T-KE-20 shows its card and plate numbers and its first 8 and last 4 characters |
-| c6e_resume_line | E6-4 item 4, E6-7 | after ticking cards 1 and 2: T-KE-23 names card 3 of 4, plate 1 of 1, Ben's kit, the card; saved and reopened: the same line |
+| c6e_handshake_line | E6-4 item 4 | owner-heir fixture: the four rows' T-KE-20 lines are "Card 1 of 4: mr1, begins mr1q2qyy, ends 3q0s", "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq", "Card 3 of 4: mr1, begins mr1q2qyy, ends 3q0s", "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq" (begins from the index-0 string, ends from the highest-index string) |
+| c6e_resume_line | E6-4 item 4, E6-7 | after ticking cards 1 and 2: T-KE-23 reads "Next: card 3 of 4, Ben's kit, the card. On the SeedHammer, start at card 3."; saved and reopened: the same line |
 | c6e_kit_complete | E6-4 item 4 | Ann's Part 1 and Part 3 rows ticked: T-KE-24 under Ann's kit only |
 | c6e_untick_clears_end | E6-7 item 3 | T-KE-27 chosen, then a Part 3 row unticked: no Part 4 choice, step 6 not done; a Part 1 row unticked keeps the choice |
 | c6e_step_record_keys | E6-9 | a save after ticking both seeds, md1 on and T-KE-30: the record holds "seeds" with both names, "md1" true, "end" "failed"; a record without those keys reopens with Part 1 unticked, md1 off, no choice, and step 6 not done |
-| c6e_spot_blocks_per_string | E6-8 | step 7 has one block per string of each Part 3 plate in engraving order, an extra plate's titled "Extra mk1 plate for seat @0, string 1 of <m>" (`<m>` its plate's string count); an unticked md1 plate has none |
+| c6e_spot_blocks_per_string | E6-8 | step 7 has one block per string of each Part 3 card in engraving order, an extra mk1 card's titled "Extra mk1 plate for seat @0, string 1 of <m>" (`<m>` its card's string count); the md1 card unticked has none |
 
 ## E6-17 STOPs (safety; written to the recommendation, for Brian)
 
@@ -398,20 +405,16 @@ step 6's digest is the Sitting image's own screen.
 
 The SeedHammer's kit door, marks, refusals and screens (S1, S2). The Sealed Payload of seed plates and its
 password (S1b, S3). `mr-sitting`'s kit command, writer and wipe (S3), so T-KE-12 and T-KE-29 name no command. The
-packer's Go vector generator (S2). On-device read-back (post-v1, Q12). A Plates page entry (C9-19).
+packing of a card onto plates, its plate count and plate numbers (the SeedHammer's, S1 §14e). On-device read-back (post-v1, Q12). A Plates page entry (C9-19).
 
 ## E6-19 Build impact
 
 1. Phase order: after rw#170 merges; phase A the list, numbering and payload cut (E6-3, E6-4 items 2, 4 and 5), with the
    tests of E6-15; phase B the plan file and the digest (E6-5, E6-6); phase C the record and step 7 (E6-8, E6-9).
    Every E6-16 row is shown failing before it passes.
-2. **The packer (S5's contract, rw side).** refugium-view gains `plate_pack::plates(strings: &[&str]) -> Vec<usize>`
-   (each plate's string count, in order) and `crates/refugium-view/testdata/plate_pack_vectors.json`, an array of
-   {"strings":[…],"plates":[…]} whose first entry records the seedhammer commit that made it. A test asserts the
-   function equals every entry. The fork side generates the file from `bundleCardPlates` (S2 owes the generator and a
-   CI job that regenerates and diffs it); its entries hold at least each length 40 to 127 with 1 to 8 equal strings,
-   and the 64 × 96 card. Until the file exists, phase A's rows c6e_rows_per_plate pins the counts measured in the S4
-   report (len 50 → 8 a plate; 65 and 67 → 7; 72 to 96 → 5; 108 to 127 → 4).
+2. **No packer in rw.** mr-gui packs nothing and numbers no plate (E6-3 item 5, E6-10 item 2): refugium-view has no
+   plate-packing function and no plate-pack vector file, and phase A pins no plate count. S5's plate-packing vector
+   contract has no rw side (the architect's ruling on review r1 I-3), so S2 owes rw no generator.
 3. No mr change: `public_data_hash` and `format_hash` exist at 2c67cebf (Q-22, Q-23).
 4. Texts: T-KE-01 to T-KE-36 go to the wording review as PROPOSED, and the build logs any change.
 5. The toolkit manual does not change (no `mr` or `md-cli` text changes).
