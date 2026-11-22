@@ -1928,9 +1928,9 @@ struct Held {
     calls: usize,
 }
 
-/// Press `button` from inside the event loop with a chooser that stays open about 400 ms,
-/// while a 20 ms timer counts the event-loop turns; the chooser's answer is `answer`. The
-/// button is pressed again on the third turn.
+/// Press `button` from inside the event loop with a chooser that stays open while a 20 ms
+/// timer counts the event-loop turns; the button is pressed again on the third turn, and
+/// only then does the chooser answer `answer`.
 fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     use std::sync::atomic::{AtomicUsize, Ordering};
     // The route and the step, as a holder opens them.
@@ -1947,17 +1947,10 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
         .set_picker(Rc::new(HeldPicker::new(rx, calls.clone())));
     let ticks = Arc::new(AtomicUsize::new(0));
     let at_release = Arc::new(AtomicUsize::new(usize::MAX));
-    {
-        let (ticks, at_release) = (ticks.clone(), at_release.clone());
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(400));
-            at_release.store(ticks.load(Ordering::SeqCst), Ordering::SeqCst);
-            let _ = tx.send(answer);
-        });
-    }
     let enabled = Rc::new(RefCell::new(None));
     let weak = r.app.as_weak();
-    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let (t2, en2, rel2) = (ticks.clone(), enabled.clone(), at_release.clone());
+    let mut answer = Some(answer);
     let started = Instant::now();
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
@@ -1979,8 +1972,15 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
             };
             *en2.borrow_mut() = common::by_label(&app, label).accessible_enabled();
             press(&b);
+            // The chooser stays open until the second press has been refused, however
+            // slowly the turns come; counting turns, not milliseconds, keeps this
+            // independent of machine load.
+            rel2.store(n + 1, Ordering::SeqCst);
+            if let Some(a) = answer.take() {
+                let _ = tx.send(a);
+            }
         }
-        if started.elapsed() > Duration::from_millis(1200) {
+        if n >= 60 || started.elapsed() > Duration::from_secs(30) {
             slint::quit_event_loop().unwrap();
         }
     });
