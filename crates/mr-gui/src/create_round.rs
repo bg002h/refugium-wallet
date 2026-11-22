@@ -529,7 +529,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_engraved(move |kit, string, on| {
         if let Ok(kit) = usize::try_from(kit) {
-            c.borrow_mut().model.set_engraved(kit, &string, on);
+            c.borrow_mut().model.set_card_engraved(kit, &string, on);
         }
         redraw(&w, &c);
     });

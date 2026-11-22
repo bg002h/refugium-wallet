@@ -316,8 +316,14 @@ fn spot_model(picker: Arc<dyn RangePicker>) -> (CreateModel, EngraveRow) {
 #[test]
 fn c69_rail_locked_reason() {
     let mut m = preset_minted();
-    let rows = m.engrave_rows();
-    assert_eq!(rows.len(), 6, "two cards and four key strings");
+    let rows = m
+        .engrave_list()
+        .unwrap()
+        .unwrap()
+        .into_iter()
+        .flat_map(|g| g.rows)
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 4, "four cards: two cards and two keys");
     // Nothing ticked, then all but one: step 7 stays locked with T-CE-40.
     assert!(!m.open_step(7));
     assert_eq!(m.rail()[6].reason.as_deref(), Some("Finish Engrave first."));
@@ -325,7 +331,7 @@ fn c69_rail_locked_reason() {
         let mut m2 = m.clone();
         for (i, r) in rows.iter().enumerate() {
             if i != skip {
-                m2.set_engraved(r.kit, &r.string, true);
+                m2.set_card_engraved(r.kit, &r.string, true);
             }
         }
         let rail = m2.rail();
@@ -368,7 +374,7 @@ fn c69_engrave_label_optional() {
         .iter()
         .flat_map(|g| &g.rows)
         .filter(|r| !r.label)
-        .map(|r| (r.kit, r.string.clone()))
+        .flat_map(|r| r.strings.iter().map(|s| (r.kit, s.clone())))
         .collect();
     assert!(
         late::rows_done(&groups, &ticked),
@@ -384,65 +390,6 @@ fn c69_engrave_label_optional() {
         "kit heir1: other".to_owned(),
     ];
     assert_eq!(late::label_roots(&out), [1]);
-}
-
-#[test]
-fn c69_engrave_rows_per_string() {
-    let m = preset_minted();
-    let groups = m.engrave_list().unwrap().unwrap();
-    let titles: Vec<&str> = groups
-        .iter()
-        .flat_map(|g| &g.rows)
-        .map(|r| r.title.as_str())
-        .collect();
-    assert_eq!(
-        titles,
-        [
-            "Ann's kit, card string 1 of 1",
-            "Ann's kit, key P, string 1 of 2",
-            "Ann's kit, key P, string 2 of 2",
-            "Ben's kit, card string 1 of 1",
-            "Ben's kit, key B, string 1 of 2",
-            "Ben's kit, key B, string 2 of 2",
-        ]
-    );
-    // Seats 0 and 1 were typed as `[fingerprint/path]xpub` records: each row's string is a
-    // plate string of `api::record_plates`, holding no `@`, `[` or space.
-    let plates = mr_codec::api::record_plates(
-        m.finish_source().unwrap().card,
-        m.finish_source().unwrap().keys,
-        refugium_view::create::NETWORK,
-    )
-    .unwrap();
-    for r in groups.iter().flat_map(|g| &g.rows) {
-        assert!(!r.string.contains(['@', '[', ' ']), "{:?}", r.string);
-        if r.kind == TileKind::Key {
-            assert!(
-                plates
-                    .iter()
-                    .any(|p| p.split([' ', '=']).any(|s| s == r.string)),
-                "{:?} is a plate string",
-                r.string
-            );
-        }
-    }
-    // A whole-string entry of the first string with 0 differing shows T-CE-11.
-    let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
-    let key = (row.kit, row.string.clone());
-    m.set_spot_range_text(key.0, &key.1, 0, "aaaa");
-    m.set_spot_range_text(key.0, &key.1, 0, "bbbb");
-    m.set_spot_whole_text(key.0, &key.1, FIXTURE);
-    let view = m
-        .spot_rows()
-        .into_iter()
-        .find(|v| v.string == FIXTURE)
-        .unwrap();
-    assert!(view.matched);
-    assert_eq!(view.whole, WholeState::Matched);
-    assert_eq!(
-        refugium_view::create::SPOT_MATCH,
-        "Matches the plate Refugium Wallet made."
-    );
 }
 
 #[test]

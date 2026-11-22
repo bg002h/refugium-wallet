@@ -45,7 +45,7 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
                     .map(|r| CrEngraveRow {
                         kit: i32::try_from(r.kit).unwrap_or(0),
                         tick_name: r.tick_name().into(),
-                        ticked: m.engraved(r.kit, &r.string),
+                        ticked: m.row_ticked(&r),
                         string: r.string.into(),
                         title: r.title.into(),
                         mark: r.mark.into(),

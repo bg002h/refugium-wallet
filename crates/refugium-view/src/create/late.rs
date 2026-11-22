@@ -76,6 +76,9 @@ pub struct EngraveRow {
     pub label: bool,
     /// Every string of the row's card, in order (E6-3 item 5); one entry for a string row.
     pub strings: Vec<String>,
+    /// The title of each string of the card (step 7's block titles, E6-8 item 2); the same
+    /// length as `strings`.
+    pub string_titles: Vec<String>,
     /// The card's place in its payload, 1-based (E6-3 item 6); 0 for a row with no number.
     pub card_no: usize,
     /// The number of cards N of the row's payload; 0 for a row with no number.
@@ -94,13 +97,17 @@ impl EngraveRow {
 pub struct EngraveGroup {
     /// The kit card's built title.
     pub title: String,
+    /// The kit's place in the list; `None` for a group that is no kit's.
+    pub kit: Option<usize>,
     /// Its public plates, in tile order; the label plate last.
     pub rows: Vec<EngraveRow>,
 }
 
-/// Step 6's list for `cards` (C9-4 item 2), one group per kit: each MR1 tile's card strings
-/// and each MK1 tile's plate strings (the seat's `@<s>=` dropped, the rest split at spaces).
-/// `label_roots` holds the numbers of root label plates to list last in the Creator's group.
+/// Step 6's list for `cards` (E6-3 items 2 and 5, C9-4 item 2), one group per kit: each MR1 tile
+/// is one card row holding the Minted card's strings and each MK1 tile one card row holding its
+/// seat's plate strings (the seat's `@<s>=` dropped, the rest split at spaces); the cards are
+/// numbered `card k of N`. `label_roots` holds the numbers of root label plates to list last in
+/// the Creator's group (not numbered).
 pub fn engrave_groups(
     src: &FinishSource,
     cards: &[KitCard],
@@ -130,56 +137,56 @@ pub fn engrave_groups(
                 TileKind::Seed => {}
                 TileKind::Card => {
                     let n = src.card.len();
-                    for (i, s) in src.card.iter().enumerate() {
-                        rows.push(EngraveRow {
-                            kit,
-                            string: s.clone(),
-                            title: format!("{}, card string {} of {}", card.title, i + 1, n),
-                            kind: TileKind::Card,
-                            mark: tile.mark.clone(),
-                            label: false,
-                            strings: vec![s.clone()],
-                            card_no: 0,
-                            of: 0,
-                        });
-                    }
+                    rows.push(EngraveRow {
+                        kit,
+                        string: src.card.first().cloned().unwrap_or_default(),
+                        title: format!("{}, the card", card.title),
+                        kind: TileKind::Card,
+                        mark: tile.mark.clone(),
+                        label: false,
+                        strings: src.card.clone(),
+                        string_titles: (1..=n)
+                            .map(|i| format!("{}, card string {i} of {n}", card.title))
+                            .collect(),
+                        card_no: 0,
+                        of: 0,
+                    });
                 }
                 TileKind::Key => {
                     let Some(seat) = keys.next() else { continue };
                     let strings = seat_plate(*seat);
                     let m = strings.len();
-                    for (j, s) in strings.into_iter().enumerate() {
-                        rows.push(EngraveRow {
-                            kit,
-                            string: s.clone(),
-                            title: format!(
-                                "{}, key {}, string {} of {}",
-                                card.title,
-                                tile.mark,
-                                j + 1,
-                                m
-                            ),
-                            kind: TileKind::Key,
-                            mark: tile.mark.clone(),
-                            label: false,
-                            strings: vec![s.clone()],
-                            card_no: 0,
-                            of: 0,
-                        });
-                    }
+                    rows.push(EngraveRow {
+                        kit,
+                        string: strings.first().cloned().unwrap_or_default(),
+                        title: format!("{}, key {}", card.title, tile.mark),
+                        kind: TileKind::Key,
+                        mark: tile.mark.clone(),
+                        label: false,
+                        string_titles: (1..=m)
+                            .map(|j| {
+                                format!("{}, key {}, string {j} of {m}", card.title, tile.mark)
+                            })
+                            .collect(),
+                        strings,
+                        card_no: 0,
+                        of: 0,
+                    });
                 }
             }
         }
         if creator == Some(kit) {
             for n in label_roots {
+                let title = format!("{}, root {n}'s label plate", card.title);
                 rows.push(EngraveRow {
                     kit,
                     string: LABEL_STRING.to_owned(),
-                    title: format!("{}, root {n}'s label plate", card.title),
+                    title: title.clone(),
                     kind: TileKind::Key,
                     mark: String::new(),
                     label: true,
                     strings: vec![LABEL_STRING.to_owned()],
+                    string_titles: vec![title],
                     card_no: 0,
                     of: 0,
                 });
@@ -187,10 +194,31 @@ pub fn engrave_groups(
         }
         out.push(EngraveGroup {
             title: card.title.clone(),
+            kit: Some(kit),
             rows,
         });
     }
+    number_cards(&mut out);
     Ok(out)
+}
+
+/// Number the cards of `groups` (every row but the label plate's), `card k of N` in list order.
+fn number_cards(groups: &mut [EngraveGroup]) {
+    let total = groups
+        .iter()
+        .flat_map(|g| &g.rows)
+        .filter(|r| !r.label)
+        .count();
+    let mut k = 0;
+    for r in groups
+        .iter_mut()
+        .flat_map(|g| &mut g.rows)
+        .filter(|r| !r.label)
+    {
+        k += 1;
+        r.card_no = k;
+        r.of = total;
+    }
 }
 
 /// Whether every row of `groups` but the label plate's is ticked (step 6 is done, C9-4 item 4).
@@ -199,7 +227,11 @@ pub fn rows_done(groups: &[EngraveGroup], ticked: &BTreeSet<(usize, String)>) ->
         .iter()
         .flat_map(|g| &g.rows)
         .filter(|r| !r.label)
-        .all(|r| ticked.contains(&(r.kit, r.string.clone())))
+        .all(|r| {
+            r.strings
+                .iter()
+                .all(|s| ticked.contains(&(r.kit, s.clone())))
+        })
 }
 
 /// Step 7 is done (C9-5 item 5): every Part 2 tick ticked, Part 3 done and the exchange
@@ -648,6 +680,21 @@ pub struct SpotRowView {
     pub misengraved: Option<String>,
 }
 
+/// The string rows of one card row: one row per string, titled as step 7's block is.
+fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
+    card.strings
+        .iter()
+        .zip(&card.string_titles)
+        .map(|(s, t)| EngraveRow {
+            string: s.clone(),
+            strings: vec![s.clone()],
+            title: t.clone(),
+            string_titles: vec![t.clone()],
+            ..card.clone()
+        })
+        .collect()
+}
+
 impl CreateModel {
     /// Give step 6 another plate source (tests: a source that refuses).
     pub fn set_plate_source(&mut self, source: Arc<dyn PlateSource>) {
@@ -681,10 +728,16 @@ impl CreateModel {
         Some(built)
     }
 
-    /// Every row of step 6's list, in order; empty while the list is refused or there is no card.
+    /// Every string of step 6's list, one row each in list order (the label plate's row too);
+    /// empty while the list is refused or there is no card. Step 7 and the step record read
+    /// strings, not cards (E6-14 item 7).
     pub fn engrave_rows(&self) -> Vec<EngraveRow> {
         match self.engrave_list() {
-            Some(Ok(groups)) => groups.into_iter().flat_map(|g| g.rows).collect(),
+            Some(Ok(groups)) => groups
+                .into_iter()
+                .flat_map(|g| g.rows)
+                .flat_map(string_rows)
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -692,12 +745,24 @@ impl CreateModel {
     /// Tick or untick every string of the card row (`kit`, `string` its first string) of
     /// step 6's list (E6-3 item 5, E6-14 item 7).
     pub fn set_card_engraved(&mut self, kit: usize, string: &str, on: bool) {
-        let _ = (kit, string, on);
+        let Some(Ok(groups)) = self.engrave_list() else {
+            return;
+        };
+        let Some(row) = groups
+            .iter()
+            .flat_map(|g| &g.rows)
+            .find(|r| r.kit == kit && r.string == string)
+        else {
+            return;
+        };
+        for s in &row.strings {
+            self.set_engraved(kit, s, on);
+        }
     }
 
     /// Whether every string of the card `row` is ticked.
     pub fn row_ticked(&self, row: &EngraveRow) -> bool {
-        self.engraved(row.kit, &row.string)
+        row.strings.iter().all(|s| self.engraved(row.kit, s))
     }
 
     /// Whether the row (`kit`, `string`) is ticked "Engraved".
