@@ -170,6 +170,7 @@ fn services(dir: &Path, knobs: &Arc<Knobs>, locks: bool) -> SaveServices {
 fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
@@ -1061,19 +1062,15 @@ fn scp_unbuilt_target_page() {
     assert_eq!(route(&app), Route::RailPlates, "Esc returns to Plates");
     esc(&app);
     assert_eq!(route(&app), Route::Dashboard, "Esc from a rail page");
-    // Settings: the rows Recovery manual and Glossary.
+    // Settings (C9-10 item 5): its own page, with the rows Recovery manual and Glossary; its
+    // rows open the pages, whose Close returns to Settings; Esc returns to the dashboard.
     rail_to(&app, "Settings", Route::RailSettings);
-    assert_eq!(
-        page_buttons(&app),
-        names(&["Recovery manual", "Glossary", "Close"]),
-        "Settings"
+    assert!(
+        has_label(&app, "Recovery manual \u{203a}") && has_label(&app, "Glossary \u{203a}"),
+        "Settings rows"
     );
-    assert_eq!(
-        page_texts(&app),
-        names(&[NV, "Recovery manual", "Glossary", "Close"]),
-        "Settings texts"
-    );
-    press(&app, "Glossary");
+    assert!(!has_label(&app, NV), "no T-NV-01 on Settings");
+    press(&app, "Glossary \u{203a}");
     assert_eq!(route(&app), Route::GlossaryPage);
     assert_eq!(
         page_texts(&app),
@@ -1082,36 +1079,34 @@ fn scp_unbuilt_target_page() {
     );
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
-    press(&app, "Close");
+    esc(&app);
     assert_eq!(route(&app), Route::Dashboard);
-    // How Refugium works: the three entries in order.
+    // How Refugium works (C9-9): the explainer modal over the dashboard, no page.
     press(&app, "How Refugium works");
-    assert_eq!(route(&app), Route::Tour);
-    assert_eq!(
-        page_buttons(&app),
-        names(&["Finding your way", "Recovery manual", "Glossary", "Close"]),
-        "the tour"
-    );
-    assert_eq!(
-        page_texts(&app),
-        names(&[
-            NV,
-            "Finding your way",
-            "Recovery manual",
-            "Glossary",
-            "Close"
-        ]),
-        "the tour texts"
-    );
+    assert_eq!(route(&app), Route::Dashboard, "a modal, not a page");
+    for b in ["Close", "Finding your way", "Recovery manual", "Glossary"] {
+        assert!(
+            by_role(&app, AccessibleRole::Button, b).is_some(),
+            "the modal's {b}"
+        );
+    }
     press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
     press(&app, "Close");
-    assert_eq!(route(&app), Route::Tour, "Close returns to the tour");
-    press(&app, "Close");
-    assert_eq!(route(&app), Route::Dashboard, "Close from the tour");
-    press(&app, "How Refugium works");
+    assert_eq!(
+        route(&app),
+        Route::Dashboard,
+        "Close returns to the dashboard"
+    );
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Finding your way").is_some(),
+        "with the modal open again"
+    );
     esc(&app);
-    assert_eq!(route(&app), Route::Dashboard, "Esc from the tour");
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Finding your way").is_none(),
+        "Esc closes the modal"
+    );
 }
 
 /// SP-13: "Finding your way": T-FW-01, T-FW-02, thirteen items each a bold name
@@ -1153,7 +1148,7 @@ fn scpp_finding_your_way_page() {
         ),
         (
             "Settings.",
-            "This computer's settings, with rows for the Recovery manual and the glossary.",
+            "This computer's settings: Help while you learn, and rows for the Recovery manual and the glossary.",
         ),
         (
             "Any cell opens its wallet.",
@@ -1204,11 +1199,14 @@ fn scpp_finding_your_way_page() {
             assert!(t.weight.unwrap_or(400) >= 600, "{:?} is bold", t.text);
         }
     }
+    // C9-9 item 5: Close and Esc return to the dashboard with the explainer open again.
     press(&app, "Close");
-    assert_eq!(route(&app), Route::Tour, "Close");
+    assert_eq!(route(&app), Route::Dashboard, "Close");
+    assert!(by_role(&app, AccessibleRole::Button, "Finding your way").is_some());
     press(&app, "Finding your way");
     esc(&app);
-    assert_eq!(route(&app), Route::Tour, "Esc");
+    assert_eq!(route(&app), Route::Dashboard, "Esc");
+    assert!(by_role(&app, AccessibleRole::Button, "Finding your way").is_some());
 }
 
 // ---- A4: the wallet frame, crumb, Esc, the stub grid, Send re-homed -------------------

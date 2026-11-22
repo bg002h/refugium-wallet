@@ -326,8 +326,21 @@ impl Sandbox {
     }
 
     fn assert_nothing_written(&self) {
+        self.assert_only_written(&[]);
+    }
+
+    /// Nothing is written but these files (paths under the watched folder). Each one named
+    /// must exist, so an exemption cannot linger after the write it covers is gone.
+    fn assert_only_written(&self, allowed: &[&str]) {
         let mut files = Vec::new();
         walk(&self.watched, &mut files);
+        for a in allowed {
+            assert!(
+                files.contains(&self.watched.join(a)),
+                "{a} was not written: {files:?}"
+            );
+        }
+        files.retain(|f| !allowed.iter().any(|a| *f == self.watched.join(a)));
         assert!(
             files.is_empty(),
             "files written by the launcher or its children: {files:?}"
@@ -645,7 +658,9 @@ fn xvfb_round_restore_window() {
     }
     assert!(status.success(), "{status:?} {stderr}");
     assert!(s.helpers_run().is_empty(), "a helper ran: {stderr}");
-    s.assert_nothing_written();
+    // Restore's step 6 opens the dashboard; the first time on this computer the explainer shows
+    // and `app-settings` records it (Create 6-9 spec C9-9 item 2, C9-11). That is the one file.
+    s.assert_only_written(&["config/refugium/app-settings"]);
 }
 
 // ---- Display numbers: stale lock files (a runner's SIGKILLed earlier runs) ----

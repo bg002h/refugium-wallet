@@ -209,6 +209,8 @@ export component IceButton inherits Rectangle {
     in property <bool> enabled: true;
     // Whether the keyboard focus is on this button (the start screen's arrow keys, X1c).
     out property <bool> focused: focus.has-focus;
+    // Whether the pointer is on this button (the definition card keeps itself open over it).
+    out property <bool> pointer-over: touch.has-hover;
     // A counter: each change moves the keyboard focus here (the grid's banner and panel rules, GR-10.5).
     in property <int> grab: 0;
     changed grab => { focus.focus(); }

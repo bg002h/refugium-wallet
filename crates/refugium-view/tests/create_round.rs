@@ -2885,8 +2885,13 @@ fn create_action_bar() {
     assert!(m.open_step(5));
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
-    // Walk-2 PR 3 (D24-E28, R-7): step 5's primary is step 4's Save.
-    assert_eq!(bar.primary, Some(btn("Save as text file…", None, true)));
+    // C9-16 row 9 (C9-3 item 3): step 5's primary is "Continue to Engrave", and step 4's Save is
+    // the secondary.
+    assert_eq!(bar.primary, Some(btn("Continue to Engrave", Some(6), true)));
+    assert_eq!(
+        bar.save_secondary,
+        Some(btn("Save as text file…", None, true))
+    );
     assert_eq!(bar.reason, None);
     assert_eq!(bar.mint_secondary, None);
 }
@@ -3773,7 +3778,8 @@ const TODO_ANN: &str = "Ann: check Owner (seed B) with your own seed, on your ow
 computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
 const TODO_BEN: &str = "Ben: check Heir (seed P) with your own seed, on your own offline \
 computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
-const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both.";
+// T-CE-43 (C9-16 row 8), in place of Q-14.
+const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
 
 #[test]
 fn minted_set_line_and_tip() {
@@ -4618,20 +4624,28 @@ fn step5_bar_save_gate() {
     tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
     assert!(m.minted().is_some(), "minted under --same-seed");
     assert!(m.open_step(5));
-    let primary = |m: &CreateModel, node: &Node| {
+    // C9-16 row 9: the Save button is the secondary, its gate and reason unchanged; the
+    // primary is "Continue to Engrave".
+    let save = |m: &CreateModel, node: &Node| {
         let bar = m.action_bar(node);
         (
-            bar.primary.map(|b| (b.label, b.opens, b.enabled)),
+            bar.save_secondary.map(|b| (b.label, b.opens, b.enabled)),
             bar.reason,
         )
     };
     assert_eq!(
-        primary(&m, &node),
+        m.action_bar(&node)
+            .primary
+            .map(|b| (b.label, b.opens, b.enabled)),
+        Some(("Continue to Engrave".to_owned(), Some(6), true))
+    );
+    assert_eq!(
+        save(&m, &node),
         (Some(("Save as text file…".to_owned(), None, true)), None)
     );
     m.untick_consent(Consent::SameSeed);
     assert_eq!(
-        primary(&m, &node),
+        save(&m, &node),
         (
             Some(("Save as text file…".to_owned(), None, false)),
             Some("Tick the consent again to save this Refugium.".to_owned())
@@ -4640,7 +4654,7 @@ fn step5_bar_save_gate() {
     m.set_level(Level::Guided);
     assert_eq!(m.current_step(), 5);
     assert_eq!(
-        primary(&m, &node).1.as_deref(),
+        save(&m, &node).1.as_deref(),
         Some("Switch to Advanced and tick the consent again to save this Refugium.")
     );
 }
@@ -4765,11 +4779,8 @@ fn step5_kit_cards_example() {
     assert_eq!(s.checklist[0], "closing checklist:");
     assert!(s.checklist.len() > 1);
     assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
-    assert_eq!(
-        s.end_note,
-        "Create ends here in this version: engraving, the closing sitting, signer registration \
-         and the first address are not part of it."
-    );
+    // C9-16 row 8: no end note (C9-3 item 5).
+    assert!(!format!("{s:?}").contains("Create ends here"));
 }
 
 #[test]
@@ -4998,7 +5009,6 @@ fn create_pr3_texts_are_the_specs() {
         "TODO_TITLE",
         "TODO_SAVE",
         "TODO_SEAT",
-        "TODO_ENGRAVE",
         "TODO_SPOKEN",
         "KEEP_COPY_TITLE",
         "KEEP_COPY_TEXT",
@@ -5018,7 +5028,6 @@ fn create_pr3_texts_are_the_specs() {
         "HIDE_CHECKLIST",
         "SHOW_OTHER_LINES",
         "HIDE_OTHER_LINES",
-        "END_NOTE",
         "TILE_KINDS",
         "CARD_MARK",
         "SAVE_DEFAULT_NAME",
@@ -5066,24 +5075,22 @@ fn create_gating_order() {
 }
 
 #[test]
-fn create_steps_6_to_9_disabled() {
-    let (m, _) = minted_example();
+fn create_steps_6_to_9_gated() {
+    // C9-16 row 1: with a Minted card and nothing ticked, step 6 opens and steps 7 to 9 are
+    // locked with T-CE-40.
+    let (mut m, _) = minted_example();
     let rail = m.rail();
     assert_eq!(rail.len(), 9);
-    for item in &rail[5..] {
+    assert!(rail[5].open, "step 6");
+    assert_eq!(rail[5].reason, None);
+    for item in &rail[6..] {
         assert!(!item.open, "step {}", item.number);
-        assert_eq!(
-            item.reason,
-            Some(
-                "Engraving, the closing sitting, signer registration and the first address are \
-                 not part of this version."
-            )
-        );
+        assert_eq!(item.reason.as_deref(), Some("Finish Engrave first."));
     }
-    let mut m = m;
-    for n in 6..=9 {
+    for n in 7..=9 {
         assert!(!m.open_step(n));
     }
+    assert!(m.open_step(6));
 }
 
 #[test]
@@ -6499,7 +6506,7 @@ fn xf_card_text_at_save_tmp_survives_autosave() {
 }
 
 /// The closing checklist's verify line glosses `SEEDS_YOU_HOLD` (mr-codec
-/// from 3815bb4e; the pin 32dab049 does not), and the Create screen, the
+/// from 3815bb4e; the pin 32dab049 does not; the wording after SEEDS_YOU_HOLD is the pin 2c67cebf's), and the Create screen, the
 /// Minted panel and "Save as text file" show that one line alike.
 #[test]
 fn step5_verify_line_glosses_seeds_you_hold() {
@@ -6511,7 +6518,7 @@ fn step5_verify_line_glosses_seeds_you_hold() {
             "  - this set is unrecoverable until this card is engraved and `mr verify "
         ) && line.contains(
             ", SEEDS_YOU_HOLD every seed your role lists that has no passphrase of its own, \
-                 comma-separated inside the one pair of quotes, or one pair of quotes each"
+                 one seed per line (a seed with its own passphrase is given by its seat's record or plate in `--keys`)"
         ),
         "the checklist's first line: {line}"
     );

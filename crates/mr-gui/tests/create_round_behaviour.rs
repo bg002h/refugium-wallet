@@ -261,10 +261,14 @@ fn create_screens_render_model() {
         &app,
         "Manual (your own template) is not part of this version."
     ));
-    // Steps 6 to 9 on the rail, disabled with their reason.
-    let reason = "Engraving, the closing sitting, signer registration and the first address \
-                  are not part of this version.";
-    assert!(common::shows_line(&app, reason));
+    // Steps 6 to 9 on the rail, locked (C9-16 row 3): Q-6's line is not shown; T-CE-40 shows in
+    // the rail's reason line, naming the first step not done (nothing is chosen: Start).
+    assert!(!common::shows_line(
+        &app,
+        "Engraving, the closing sitting, signer registration and the first address \
+         are not part of this version."
+    ));
+    assert!(common::shows_line(&app, "Finish Start first."));
     // Step 2: the letter table, verbatim, and its hint.
     fill_steps_1_and_2(&app);
     press(&app, "Show the letter table");

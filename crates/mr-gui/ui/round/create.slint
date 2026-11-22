@@ -268,6 +268,72 @@ export struct CrConsent {
     reason: string,
 }
 
+// One row of step 6's list (C9-4 item 2): the tile's mark, the title and the tick.
+export struct CrEngraveRow {
+    kit: int,
+    string: string,
+    title: string,
+    mark: string,
+    tick-name: string,
+    ticked: bool,
+    label: bool,
+}
+
+// One kit's group of step 6's list.
+export struct CrEngraveGroup {
+    title: string,
+    rows: [CrEngraveRow],
+}
+
+// One row of step 7's mr checklist (C9-5 item 3).
+export struct CrClosingRow {
+    line: string,
+    ticked: bool,
+    tick-name: string,
+}
+
+// One range field of a spot-check block (C9-5 item 4): its label, what it holds, its state
+// (0 open, 1 matched, 2 first mismatch, 3 second mismatch) and the text under it.
+export struct CrSpotRange {
+    label: string,
+    typed: string,
+    state: int,
+    message: string,
+}
+
+// One row's spot-check block.
+export struct CrSpotRow {
+    kit: int,
+    string: string,
+    title: string,
+    ranges: [CrSpotRange],
+    whole-shown: bool,
+    whole-label: string,
+    whole-typed: string,
+    whole-message: string,
+    matched: bool,
+    matched-text: string,
+    misengraved: string,
+}
+
+// One seat's row of step 8 (C9-6 item 4).
+export struct CrRegSeat {
+    name: string,
+    held-by: string,
+    registered: bool,
+    refused: bool,
+    refused-text: string,
+    registered-spoken: string,
+    refused-spoken: string,
+}
+
+// One refuge choice of step 8.
+export struct CrRegRefuge {
+    name: string,
+    chosen: bool,
+    enabled: bool,
+}
+
 // One first-word check of step 4 (D24-E25).
 export struct CrFirstWord {
     letter: string,
@@ -557,13 +623,80 @@ export global CreateBridge {
     in property <string> rail-note;
     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
     // empty for none) and the step it opens; the primary button, the step it
-    // opens (0: Mint; -1: the Save step's Save, R-7), whether it shows and is
+    // opens (0: Mint), the Save secondary (C9-3 item 3), whether it shows and is
     // enabled; Mint beside it once
     // Minted; the disabled button's reason.
     in property <string> bar-back-label;
     in property <int> bar-back-to;
     in property <string> bar-primary-label;
     in property <int> bar-primary-to;
+    in property <bool> bar-save-secondary;
+    in property <string> bar-save-label;
+    in property <bool> bar-save-enabled;
+    // Step 6 (C9-4): the list, mr's refusal in its place, T-CE-04, T-CE-03.
+    in property <[CrEngraveGroup]> engrave-groups;
+    in property <string> engrave-refusal;
+    in property <string> engrave-seed-note;
+    in property <string> label-optional;
+    // Step 7 (C9-5): Part 2's heading, label and rows, T-CE-52, Part 3's heading, lead and blocks.
+    in property <string> closing-list-heading;
+    in property <string> closing-done-label;
+    in property <[CrClosingRow]> closing-rows;
+    in property <string> closing-signer-note;
+    in property <string> spot-heading;
+    in property <string> spot-lead;
+    in property <[CrSpotRow]> spot-rows;
+    callback toggle-engraved(int, string, bool);
+    callback toggle-closing(string, bool);
+    callback spot-range-edited(int, string, int, string);
+    callback spot-whole-edited(int, string, string);
+    // Step 8, Register signers (C9-6): the wallet, its file, each seat's answer, the tip.
+    in property <string> live-note;
+    in property <string> register-wallet-line;
+    in property <string> register-answer;
+    in property <string> register-file-label;
+    in property <bool> register-file-enabled;
+    in property <string> register-file-reason;
+    in property <string> register-saved-line;
+    in property <[CrRegRefuge]> register-refuges;
+    in property <[CrRegSeat]> register-seats;
+    in property <string> register-seats-line;
+    in property <string> register-twice-note;
+    in property <bool> register-offline-shown;
+    in property <string> register-offline-label;
+    in property <bool> register-offline-ticked;
+    in property <bool> register-tip-fields;
+    in property <string> register-tip-height-label;
+    in property <string> register-tip-time-label;
+    in property <string> register-tip-button;
+    in property <string> register-tip-height;
+    in property <string> register-tip-time;
+    in property <string> register-tip-refused;
+    in property <string> register-typed-answer;
+    callback choose-refuge(int);
+    callback seat-registration(int, int);
+    callback offline-copy(bool);
+    callback tip-edited(string, string);
+    callback use-tip();
+    callback open-registration-save();
+    // Step 9, First address (C9-7).
+    in property <string> first-button-label;
+    in property <bool> first-button-enabled;
+    in property <string> first-button-reason;
+    in property <string> first-address;
+    in property <string> first-under;
+    in property <bool> first-tick-shown;
+    in property <string> first-tick-label;
+    in property <bool> first-ticked;
+    in property <bool> first-copy-enabled;
+    in property <string> first-copy-reason;
+    in property <string> first-too-close;
+    in property <[string]> first-lines;
+    in property <[string]> first-panel;
+    callback show-first-address();
+    callback first-address-tick(bool);
+    callback copy-first-address();
+    callback first-ended();
     in property <bool> bar-show-primary;
     in property <bool> bar-primary-enabled;
     in property <bool> bar-mint-secondary;
@@ -619,6 +752,9 @@ export global CreateBridge {
     // enables.
     in property <bool> finish-enabled;
     in property <string> finish-reason;
+    in property <bool> ready-shown;
+    in property <string> ready-title;
+    in property <string> ready-line;
     in property <string> job-text;
     in property <[CrConsent]> consents;
     in property <string> guided-consent;
@@ -693,7 +829,6 @@ export global CreateBridge {
     in property <string> other-lines-text;
     in property <bool> has-other-lines;
     in property <bool> other-lines-open;
-    in property <string> end-note;
     // S6-7: Build my own's closing line; "" on Preset.
     in property <string> closing-line;
     // The save dialog (PMD-4) and the close question.
@@ -2829,17 +2964,17 @@ component KitCardView inherits Rectangle {
 // then step 6's item texts, item 3's screen and its actions, as Restore step 6 does.
 component FinishBlock inherits VerticalLayout {
     spacing: 14px;
-    HorizontalLayout {
-        alignment: start;
-        WizButton {
-            label: "Open your Refugium";
-            primary: true;
-            enabled: CreateBridge.finish-enabled;
-            reason: CreateBridge.finish-reason;
-            clicked => { CreateBridge.open-refugium(); }
+    // The ready note (C9-8 item 3, B-8): the check icon in ice, title T-CE-29 and line T-CE-30.
+    if CreateBridge.ready-shown: create-ready-note := VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Icon { d: WizIcons.check; stroke: Theme.ice; width: 18px; height: 18px; }
+            SectionTitle { text: CreateBridge.ready-title; }
         }
+        Body { text: CreateBridge.ready-line; }
     }
-    if CreateBridge.finish-reason != "": Muted { text: CreateBridge.finish-reason; }
     if RestoreBridge.finish-shown: VerticalLayout {
         spacing: 14px;
         if RestoreBridge.finish-note != "": create-finish-note := SelectableNotice {
@@ -2985,7 +3120,6 @@ component Step5 inherits VerticalLayout {
             toggled => { CreateBridge.toggle-details("other"); }
         }
         if CreateBridge.has-other-lines && CreateBridge.other-lines-open: ArriveIn { length: Motion.reveal; create-other-lines := SelectableText { text: CreateBridge.other-lines-text; } }
-        Muted { text: CreateBridge.end-note; }
         if CreateBridge.closing-line != "": Text {
             text: CreateBridge.closing-line;
             font-family: Theme.body;
@@ -3000,7 +3134,224 @@ component Step5 inherits VerticalLayout {
             color: Theme.text;
             font-size: Theme.body-size;
         }
+    }
+}
+
+// Step 6 (preset) or 7 (Build my own), Engrave (C9-4): every public plate of every kit, a tick
+// each; mr's refusal in place of the list.
+component EngraveStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        if CreateBridge.engrave-refusal != "": create-engrave-refusal := SelectableNotice { text: CreateBridge.engrave-refusal; }
+        for g in CreateBridge.engrave-groups: VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: g.title; }
+            for r in g.rows: HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                TickBox {
+                    label: "Engraved";
+                    spoken: r.tick-name;
+                    checked: r.ticked;
+                    toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
+                }
+                Body { text: r.mark + "  " + r.title; vertical-alignment: center; }
+                if r.label: Muted { text: CreateBridge.label-optional; vertical-alignment: center; }
+            }
+        }
+        Muted { text: CreateBridge.engrave-seed-note; }
+    }
+}
+
+// Step 9 (preset) or 10 (Build my own), First address (C9-7).
+component FirstAddressStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: CreateBridge.first-button-label;
+                enabled: CreateBridge.first-button-enabled;
+                reason: CreateBridge.first-button-reason;
+                clicked => { CreateBridge.show-first-address(); }
+            }
+        }
+        if CreateBridge.first-button-reason != "": Muted { text: CreateBridge.first-button-reason; }
+        if CreateBridge.first-too-close != "": create-first-too-close := SelectableNotice { text: CreateBridge.first-too-close; }
+        for l in CreateBridge.first-lines: create-first-line := SelectableNotice { text: l; }
+        if CreateBridge.first-address != "": create-first-address := SelectableText {
+            text: CreateBridge.first-address;
+            font-family: Theme.mono;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        if CreateBridge.first-under != "": Body { text: CreateBridge.first-under; }
+        if CreateBridge.first-tick-shown: TickBox {
+            label: CreateBridge.first-tick-label;
+            checked: CreateBridge.first-ticked;
+            toggled => { CreateBridge.first-address-tick(!CreateBridge.first-ticked); }
+        }
+        if CreateBridge.first-address != "": HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Copy";
+                enabled: CreateBridge.first-copy-enabled;
+                clicked => { CreateBridge.copy-first-address(); }
+            }
+        }
+        if CreateBridge.first-copy-reason != "": Muted { text: CreateBridge.first-copy-reason; }
+        for l in CreateBridge.first-panel: Muted { text: l; }
         FinishBlock { }
+    }
+}
+
+// Step 8 (preset) or 9 (Build my own), Register signers (C9-6).
+component RegisterStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        if CreateBridge.register-answer != "": create-register-answer := SelectableNotice { text: CreateBridge.register-answer; }
+        if CreateBridge.register-wallet-line != "": create-register-wallet := SelectableNotice { text: CreateBridge.register-wallet-line; }
+        for r[i] in CreateBridge.register-refuges: TickBox {
+            label: r.name;
+            spoken: r.name;
+            checked: r.chosen;
+            enabled: r.enabled;
+            toggled => { CreateBridge.choose-refuge(i); }
+        }
+        if CreateBridge.register-offline-shown: TickBox {
+            label: CreateBridge.register-offline-label;
+            checked: CreateBridge.register-offline-ticked;
+            toggled => { CreateBridge.offline-copy(!CreateBridge.register-offline-ticked); }
+        }
+        HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: CreateBridge.register-file-label;
+                enabled: CreateBridge.register-file-enabled;
+                reason: CreateBridge.register-file-reason;
+                clicked => { CreateBridge.open-registration-save(); }
+            }
+        }
+        if CreateBridge.register-saved-line != "": SelectableNotice { text: CreateBridge.register-saved-line; }
+        for s[i] in CreateBridge.register-seats: VerticalLayout {
+            spacing: 6px;
+            SectionTitle { text: s.name; }
+            Muted { text: "Held by " + s.held-by; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                TickBox {
+                    label: "Registered";
+                    spoken: s.registered-spoken;
+                    checked: s.registered;
+                    toggled => { CreateBridge.seat-registration(i, s.registered ? 0 : 1); }
+                }
+                TickBox {
+                    label: "Refused";
+                    spoken: s.refused-spoken;
+                    checked: s.refused;
+                    toggled => { CreateBridge.seat-registration(i, s.refused ? 0 : 2); }
+                }
+            }
+            if s.refused-text != "": SelectableNotice { text: s.refused-text; }
+        }
+        if CreateBridge.register-seats-line != "": Muted { text: CreateBridge.register-seats-line; }
+        if CreateBridge.register-twice-note != "": Muted { text: CreateBridge.register-twice-note; }
+        if CreateBridge.register-tip-fields: VerticalLayout {
+            spacing: 8px;
+            GuardedField {
+                label: CreateBridge.register-tip-height-label;
+                text: CreateBridge.register-tip-height;
+                edited(t) => { CreateBridge.tip-edited(t, CreateBridge.register-tip-time); }
+            }
+            GuardedField {
+                label: CreateBridge.register-tip-time-label;
+                text: CreateBridge.register-tip-time;
+                edited(t) => { CreateBridge.tip-edited(CreateBridge.register-tip-height, t); }
+            }
+            HorizontalLayout {
+                alignment: start;
+                WizButton {
+                    label: CreateBridge.register-tip-button;
+                    clicked => { CreateBridge.use-tip(); }
+                }
+            }
+            if CreateBridge.register-tip-refused != "": Muted { text: CreateBridge.register-tip-refused; }
+            if CreateBridge.register-typed-answer != "": SelectableNotice { text: CreateBridge.register-typed-answer; }
+        }
+    }
+}
+
+// Step 7 (preset) or 8 (Build my own), Closing sitting (C9-5): the W2 closing check (Build my
+// own), mr's closing checklist with a tick each, then the plate spot-check.
+component ClosingStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        if CreateBridge.bmo && CreateBridge.closing-lines.length > 0: ClosingBlock { }
+        if CreateBridge.bmo: PlateBlock { }
+        SectionTitle { text: CreateBridge.closing-list-heading; }
+        for c in CreateBridge.closing-rows: VerticalLayout {
+            spacing: 6px;
+            SelectableNotice { text: c.line; }
+            TickBox {
+                label: CreateBridge.closing-done-label;
+                spoken: c.tick-name;
+                checked: c.ticked;
+                toggled => { CreateBridge.toggle-closing(c.line, !c.ticked); }
+            }
+        }
+        if CreateBridge.closing-signer-note != "": Muted { text: CreateBridge.closing-signer-note; }
+        SectionTitle { text: CreateBridge.spot-heading; }
+        Muted { text: CreateBridge.spot-lead; }
+        for s in CreateBridge.spot-rows: VerticalLayout {
+            spacing: 8px;
+            for r[i] in s.ranges: VerticalLayout {
+                spacing: 6px;
+                GuardedField {
+                    label: r.label;
+                    text: r.typed;
+                    edited(t) => { CreateBridge.spot-range-edited(s.kit, s.string, i, t); }
+                }
+                if r.message != "": SelectableNotice { text: r.message; }
+            }
+            if s.whole-shown: GuardedField {
+                label: s.whole-label;
+                text: s.whole-typed;
+                edited(t) => { CreateBridge.spot-whole-edited(s.kit, s.string, t); }
+            }
+            if s.whole-message != "": SelectableNotice { text: s.whole-message; }
+            if s.matched: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
+                Body { text: s.matched-text; }
+            }
+            if s.misengraved != "": SelectableNotice { text: s.misengraved; }
+        }
     }
 }
 
@@ -3107,16 +3458,22 @@ component ActionBar inherits Rectangle {
                     reason: CreateBridge.bar-reason;
                     clicked => { CreateBridge.mint(); }
                 }
+                if CreateBridge.bar-save-secondary: WizButton {
+                    label: CreateBridge.bar-save-label;
+                    enabled: CreateBridge.bar-save-enabled;
+                    reason: CreateBridge.bar-reason;
+                    clicked => { CreateBridge.open-save(); }
+                }
                 if CreateBridge.bar-show-primary: WizButton {
                     label: CreateBridge.bar-primary-label;
                     primary: true;
                     enabled: CreateBridge.bar-primary-enabled;
                     reason: CreateBridge.bar-reason;
                     clicked => {
-                        if (CreateBridge.bar-primary-to == -1) {
-                            CreateBridge.open-save();
-                        } else if (CreateBridge.bar-primary-to == 0) {
+                        if (CreateBridge.bar-primary-to == 0) {
                             CreateBridge.mint();
+                        } else if (CreateBridge.bar-primary-to == -1) {
+                            CreateBridge.open-refugium();
                         } else {
                             let ok = CreateBridge.open-step(CreateBridge.bar-primary-to);
                         }
@@ -3206,6 +3563,7 @@ export component CreateScreen inherits Rectangle {
                             key: root.step;
                             padding: root.narrow ? 20px : 32px;
                             alignment: start;
+                            if CreateBridge.live-note != "": create-live-note := SelectableNotice { text: CreateBridge.live-note; }
                             if CreateBridge.step == 1: Step1 { }
                             if CreateBridge.step == 2 && !CreateBridge.bmo: Step2 { }
                             if CreateBridge.step == 2 && CreateBridge.bmo: MenuPeople { }
@@ -3216,6 +3574,14 @@ export component CreateScreen inherits Rectangle {
                             if CreateBridge.step == 5 && !CreateBridge.bmo: Step5 { }
                             if CreateBridge.step == 5 && CreateBridge.bmo: Step4 { }
                             if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
+                            if CreateBridge.step == 6 && !CreateBridge.bmo: EngraveStep { }
+                            if CreateBridge.step == 7 && !CreateBridge.bmo: ClosingStep { }
+                            if CreateBridge.step == 7 && CreateBridge.bmo: EngraveStep { }
+                            if CreateBridge.step == 8 && CreateBridge.bmo: ClosingStep { }
+                            if CreateBridge.step == 8 && !CreateBridge.bmo: RegisterStep { }
+                            if CreateBridge.step == 9 && CreateBridge.bmo: RegisterStep { }
+                            if CreateBridge.step == 9 && !CreateBridge.bmo: FirstAddressStep { }
+                            if CreateBridge.step == 10 && CreateBridge.bmo: FirstAddressStep { }
                             // Where the step ends as laid out.
                             steps-end := Rectangle { height: 0px; }
                         }

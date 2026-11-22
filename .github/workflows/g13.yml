@@ -6,7 +6,7 @@ name: G-13
 # its slowest leg; a cancelled run proves nothing. Cadence (Brian 2026-11-17,
 # superseding 2026-10-21's "only before a merge"; 200 runs showed 0
 # reproducibility mismatches): G-13 runs (1) weekly on main, by `schedule`,
-# Sundays 10:00 UTC; (2) before a merge only when the PR changes a build-config
+# Sundays 10:17 UTC; (2) before a merge only when the PR changes a build-config
 # trigger listed in the coordinator's land.conf `premerge_triggers`, where the
 # coordinator's merge script dispatches it on the PR branch's final head
 # alongside the CI workflow (not after it), merges only if both succeed and
@@ -22,7 +22,7 @@ on:
   # `inputs`, so `inputs.runners` is empty and every runner expression below
   # falls to its self-hosted side.
   schedule:
-    - cron: '0 10 * * 0'
+    - cron: '17 10 * * 0'
   workflow_dispatch:
     inputs:
       runners:

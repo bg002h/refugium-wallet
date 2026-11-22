@@ -1,0 +1,875 @@
+//! Create steps 6 to 9 (the Create 6-9 spec and plan): the screen rows, on Slint's testing
+//! backend over a scripted Core and the real `api::create`. Each test function carries its
+//! TRACE row name.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+#[path = "../../refugium-view/tests/support/menu_records.rs"]
+mod menu_records;
+
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use common::{by_label, has_label, shows_line};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use mr_gui::clock::InstantClock;
+use mr_gui::shell::{self, Installed};
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, ShellBridge};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, SystemClock};
+use refugium_view::create::menu::path::PathKind;
+use refugium_view::create::menu::seeds::Make;
+use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::{CreateModel, Role, RowId};
+use refugium_view::fixtures;
+use serde_json::json;
+use slint::{ComponentHandle, Model, Timer, TimerMode};
+
+/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
+const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
+const TIP_TIME: u64 = 1_790_985_704;
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+/// A Connect that gives Synced, then one Mint tip read that passes.
+fn script() -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    sc
+}
+
+fn init() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
+}
+
+/// The window and its handles.
+fn app_with(sc: &ScriptedCore) -> (AppWindow, Installed) {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    app.show().unwrap();
+    (app, installed)
+}
+
+fn route(app: &AppWindow) -> Route {
+    app.global::<ShellBridge>().get_route()
+}
+
+/// Run the event loop until no job and no mr call runs.
+fn settle(app: &AppWindow) {
+    let busy = |a: &AppWindow| {
+        a.global::<NodeBridge>().get_job_running() || a.global::<RoundBridge>().get_mr_running() > 0
+    };
+    let weak = app.as_weak();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let t = Timer::default();
+    let mut quit = false;
+    t.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        if quit {
+            return;
+        }
+        let still = weak.upgrade().is_some_and(|a| busy(&a));
+        if !still || Instant::now() > deadline {
+            quit = true;
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    t.stop();
+    assert!(!busy(app), "a job or an mr call did not end");
+}
+
+/// Start up (a Connect that gives Synced), then open the round's Create.
+fn open_create(sc: &ScriptedCore) -> (AppWindow, Installed) {
+    let (app, installed) = app_with(sc);
+    shell::start_up_connect(&app);
+    settle(&app);
+    assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    (app, installed)
+}
+
+fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+/// UI §8.3's example, minted through the screens' callbacks.
+fn minted_preset(sc: &ScriptedCore) -> (AppWindow, Installed) {
+    let (app, installed) = open_create(sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let a = Model::row_data(&b.get_rows(), 0).unwrap().id;
+    b.invoke_tick_row_role(a, common::role_index("creator"), true);
+    b.invoke_set_name(a, "Ann".into());
+    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
+    let h = Model::row_data(&b.get_rows(), 1).unwrap().id;
+    b.invoke_tick_row_role(h, common::role_index("heir"), true);
+    b.invoke_set_name(h, "Ben".into());
+    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    by_role(&app, AccessibleRole::Button, "Mint")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    (app, installed)
+}
+
+fn person(m: &mut CreateModel, name: &str, roles: &[Role]) -> RowId {
+    let id = m.add_person();
+    m.set_person_name(id, name);
+    for r in roles {
+        m.tick_role(id, *r, true);
+    }
+    id
+}
+
+fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) {
+    m.open_picker(r);
+    for t in ticked {
+        m.picker_tick(*t, true);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("the path is added");
+}
+
+/// Build my own, ready to Mint: Alice (Creator) and Bob (Heir), one Vault refuge with Alice's
+/// Multisig and Bob as Primary heir, every key a record.
+fn bmo_ready(m: &mut CreateModel) {
+    const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
+    assert!(m.choose_build_my_own());
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = person(m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(m, v, &[a], PathKind::Multisig);
+    add_path(m, v, &[b], PathKind::PrimaryHeir);
+    for s in m.build_seeds() {
+        m.set_seed_make(s, Make::Record);
+    }
+    for s in 0..m.seat_count() {
+        assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+}
+
+// ---- phase B rows ----------------------------------------------------------------
+
+#[test]
+fn c69_engrave_list() {
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
+    settle(&app);
+    assert_eq!(b.get_kicker(), "STEP 6 OF 9");
+    assert_eq!(b.get_page_title(), "Engrave");
+    assert!(shows_line(&app, b.get_page_intro().as_str()));
+    // One group per kit, in kit order; a row per MR1 and MK1 string; none for MS1.
+    let groups: Vec<_> = b.get_engrave_groups().iter().collect();
+    let titles: Vec<String> = groups.iter().map(|g| g.title.to_string()).collect();
+    assert_eq!(titles, ["Ann's kit", "Ben's kit"]);
+    for g in &groups {
+        let rows: Vec<String> = g.rows.iter().map(|r| r.title.to_string()).collect();
+        assert_eq!(
+            rows,
+            [
+                format!("{}, card string 1 of 1", g.title),
+                format!(
+                    "{}, key {}, string 1 of 2",
+                    g.title,
+                    if g.title.starts_with("Ann") { "P" } else { "B" }
+                ),
+                format!(
+                    "{}, key {}, string 2 of 2",
+                    g.title,
+                    if g.title.starts_with("Ann") { "P" } else { "B" }
+                ),
+            ]
+        );
+        assert!(g.rows.iter().all(|r| !r.string.contains(' ')));
+    }
+    // Each tick's accessible name is "<title>, Engraved"; T-CE-04 stands under the list.
+    for g in &groups {
+        for r in g.rows.iter() {
+            let name = format!("{}, Engraved", r.title);
+            let tick = by_role(&app, AccessibleRole::Checkbox, &name)
+                .unwrap_or_else(|| panic!("no tick {name:?}"));
+            assert_eq!(tick.accessible_checked(), Some(false));
+        }
+    }
+    assert!(has_label(
+        &app,
+        "Seed plates (MS1) are not listed: each is engraved where its seed is made."
+    ));
+    // Pressing a tick ticks the model's row; step 6's last tick opens step 7.
+    let first = by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        "Ann's kit, card string 1 of 1, Engraved",
+    )
+    .unwrap();
+    first.invoke_accessible_default_action();
+    settle(&app);
+    let again = by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        "Ann's kit, card string 1 of 1, Engraved",
+    )
+    .unwrap();
+    assert_eq!(again.accessible_checked(), Some(true));
+    assert!(!b.invoke_open_step(7), "step 7 waits for the other ticks");
+}
+
+#[test]
+fn c69_closing_bmo_block() {
+    let sc = script();
+    let (app, installed) = open_create(&sc);
+    installed.create.with_model(&app, bmo_ready);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    by_role(&app, AccessibleRole::Button, "Mint")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // Step 7 (Build my own's Engrave) done: its ticks ticked through the screen.
+    assert!(b.invoke_open_step(6));
+    assert!(b.invoke_open_step(7));
+    settle(&app);
+    assert_eq!(b.get_kicker(), "STEP 7 OF 10");
+    let rows: Vec<_> = b
+        .get_engrave_groups()
+        .iter()
+        .flat_map(|g| g.rows.iter().collect::<Vec<_>>())
+        .collect();
+    assert!(!rows.is_empty());
+    for r in rows {
+        b.invoke_toggle_engraved(r.kit, r.string.clone(), true);
+    }
+    assert!(b.invoke_open_step(8), "step 8 opens once Engrave is done");
+    settle(&app);
+    assert_eq!(b.get_kicker(), "STEP 8 OF 10");
+    assert_eq!(b.get_page_title(), "Closing sitting");
+    // The W2 closing block of step 6 is drawn on step 8 as well, from the same bridge data (a
+    // records-only card has no sitting, so the data is set here, after the last redraw), and its
+    // action goes to the one `closing-do` callback.
+    let line = "W2-C-01 stands in for the closing check's first line.";
+    b.set_closing_lines(slint::ModelRc::new(slint::VecModel::from(vec![
+        slint::SharedString::from(line),
+    ])));
+    b.set_closing_action("Read the closing result".into());
+    let pressed = Rc::new(std::cell::Cell::new(0));
+    let p = pressed.clone();
+    b.on_closing_do(move || p.set(p.get() + 1));
+    assert!(shows_line(&app, line), "the closing block is on step 8");
+    by_role(&app, AccessibleRole::Button, "Read the closing result")
+        .expect("the action is on step 8")
+        .invoke_accessible_default_action();
+    assert_eq!(pressed.get(), 1);
+}
+
+// ---- phase C rows: step 8 Register signers -----------------------------------------------
+
+use mr_codec::api::{GuardRequest, KeyRequest, MemberRequest, SeatCheckRequest, TipRequest};
+use refugium_view::create::late;
+
+/// Steps 6 and 7 done on the Minted card and step 8 open, through the model.
+fn open_step8(app: &AppWindow, installed: &Installed) {
+    installed.create.with_model(app, |m| {
+        for r in m.engrave_rows() {
+            m.set_engraved(r.kit, &r.string, true);
+        }
+        assert!(m.open_step(7));
+        for row in m.spot_rows() {
+            for (i, rg) in row.ranges.iter().enumerate() {
+                let want = late::range_chars(&row.string, rg.first);
+                m.set_spot_range_text(row.kit, &row.string, i, &want);
+            }
+        }
+        for r in m.closing_checklist().0 {
+            m.set_closing_tick(&r.line, true);
+        }
+        assert!(m.open_step(8), "step 8 opens");
+    });
+}
+
+/// `api::member_policy` on the card's held inputs, as the spec's row computes its expected value.
+fn expected_policy(app: &AppWindow, installed: &Installed) -> (String, Vec<String>, String) {
+    let (src, e, tip) = installed.create.with_model(app, |m| {
+        let r = m.step_record().unwrap();
+        (m.finish_source().unwrap(), r.e.unwrap(), r.tip.unwrap())
+    });
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    let out = std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = MemberRequest {
+                card: held.card.clone(),
+                epoch: e,
+                slot: 0,
+                keys: KeyRequest {
+                    keys: held.plates.clone(),
+                    ..KeyRequest::default()
+                },
+                tip: TipRequest {
+                    height: tip.0 as u32,
+                    time: tip.1 as u32,
+                    accept_tip: false,
+                },
+                guards: GuardRequest {
+                    min_lead: 180,
+                    ..GuardRequest::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: held
+                        .seat_checks
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                ..MemberRequest::default()
+            };
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            let o = mr_codec::api::member_policy(req, mr_codec::api::Network::Signet, &mut io);
+            let p = o.result.unwrap().1.unwrap();
+            (p.desc_template, p.keys_info)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    (out.0, out.1, format!("{}-r0e{e}s0", &src.set_id[..8]))
+}
+
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("c69-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn c69_register_file() {
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_page_title(), "Register signers");
+    assert!(
+        b.get_register_file_enabled(),
+        "{}",
+        b.get_register_file_reason()
+    );
+    let (template, keys_info, name) = expected_policy(&app, &installed);
+    let dir = temp_dir("file");
+    let path = dir.join(format!("{name}.json"));
+    let calls = sc.calls().len();
+    b.invoke_open_registration_save();
+    assert!(b.get_save_open(), "the save dialog opens");
+    assert!(
+        b.get_save_path()
+            .as_str()
+            .ends_with(&format!("{name}.json")),
+        "{}",
+        b.get_save_path()
+    );
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(!b.get_save_open(), "{}", b.get_save_message());
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(file["name"], name);
+    assert_eq!(file["desc_template"], template);
+    assert_eq!(file["keys_info"], serde_json::json!(keys_info));
+    assert_eq!(
+        b.get_register_saved_line(),
+        format!(
+            "Saved to {}. From this computer, copy it to each signer's microSD card and import it on the signer.",
+            path.display()
+        )
+    );
+    assert_eq!(sc.calls().len(), calls, "no node call is made");
+    // A second save asks to replace.
+    b.invoke_open_registration_save();
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace());
+    let _ = std::fs::remove_dir_all(&dir);
+    register_file_refused_by_mr();
+}
+
+#[test]
+fn c69_register_file_no_node() {
+    // The records Create's plates are made from the card and its records with no node: the
+    // file is written while the node is not asked (no Core call) and its keys are the Minted
+    // card's.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    open_step8(&app, &installed);
+    let (_, keys_info, name) = expected_policy(&app, &installed);
+    let dir = temp_dir("no-node");
+    let path = dir.join(format!("{name}.json"));
+    let before = sc.calls();
+    let b = app.global::<CreateBridge>();
+    b.invoke_open_registration_save();
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(file["keys_info"], serde_json::json!(keys_info));
+    assert!(file["keys_info"].as_array().is_some_and(|k| k.len() == 2));
+    assert_eq!(sc.calls(), before, "the node is not asked");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An epoch seam that answers epoch 0 whatever the tip.
+struct EpochZero;
+
+impl refugium_view::balance::AddressApi for EpochZero {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        refugium_view::balance::FirstEpoch::Epoch(0)
+    }
+}
+
+/// The plan leg of c69_register_file: mr refuses the policy.
+fn register_file_refused_by_mr() {
+    // The epoch seam keeps answering e = 0 while the kept tip moves on: at some tip the first
+    // deadline of epoch 0 is under 180 days away, mr refuses the policy, no file is written and
+    // mr's lines show under the button.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    installed
+        .create
+        .set_epoch_api(std::sync::Arc::new(EpochZero));
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    let mut refused = None;
+    for step in 1..=120u64 {
+        let (h, t) = (324_700 + step * 10_000, 1_790_985_704 + step * 10_000 * 600);
+        installed.create.with_model(&app, |m| {
+            m.set_tip_text(&h.to_string(), &t.to_string());
+            m.use_typed_tip();
+        });
+        let r = installed.create.with_model(&app, |m| m.registration_file());
+        if let Err(text) = r {
+            refused = Some(text);
+            break;
+        }
+    }
+    let text = refused.expect("mr refuses at some later tip");
+    assert!(!text.is_empty());
+    let dir = temp_dir("refused");
+    let path = dir.join("x.json");
+    b.invoke_open_registration_save();
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(!path.exists(), "no file is written");
+    assert_eq!(b.get_save_message().to_string(), text);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn c69_ticks_saved_reopen() {
+    // One of the example's two seats Registered and one Refused at step 8 (step 8 is not done); the item's step record as a save keeps
+    // it; the card shown again with that record applied (what Continue does after its replay)
+    // is on the same step, with the same radios, e kept, and steps 1 to 5 read-only. That
+    // the autosave writes the record on each tick is `sl5_step_record_saved_on_tick`.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    b.invoke_seat_registration(0, 1);
+    b.invoke_seat_registration(1, 2);
+    let (bytes, e) = installed.create.with_model(&app, |m| {
+        let r = m.step_record().unwrap();
+        (r.to_bytes(), r.e)
+    });
+    assert_eq!(e, Some(0));
+    let name = b.get_register_wallet_line().to_string();
+    assert!(name.starts_with("Wallet: "), "{name}");
+    // The reopened card: nothing ticked, then the record applied and its step opened.
+    installed.create.with_model(&app, |m| {
+        m.apply_step_record(None);
+        assert!(!m.is_live());
+    });
+    installed.create.with_model(&app, |m| {
+        m.apply_step_record(Some(&bytes));
+        assert!(m.open_step(m.continue_step(Some(&bytes))));
+    });
+    assert_eq!(b.get_step(), 8);
+    assert_eq!(b.get_kicker(), "STEP 8 OF 9");
+    let seats: Vec<(bool, bool)> = b
+        .get_register_seats()
+        .iter()
+        .map(|s| (s.registered, s.refused))
+        .collect();
+    assert_eq!(seats, [(true, false), (false, true)]);
+    assert_eq!(b.get_register_wallet_line().to_string(), name, "e is kept");
+    // Steps 1 to 5 are read-only and show T-CE-25 at their top.
+    assert!(b.invoke_open_step(5));
+    assert!(!b.get_inputs_enabled());
+    assert_eq!(
+        b.get_live_note(),
+        "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it."
+    );
+}
+
+// ---- phase D rows: step 9 First address ------------------------------------------------
+
+use std::cell::RefCell;
+
+/// A clipboard that records what is put on it.
+#[derive(Clone, Default)]
+struct Recording(Rc<RefCell<Vec<String>>>);
+
+impl mr_gui::clipboard::Clipboard for Recording {
+    fn text(&self) -> Option<String> {
+        self.0.borrow().last().cloned()
+    }
+    fn set_text(&self, text: &str) {
+        self.0.borrow_mut().push(text.to_owned());
+    }
+    fn set_text_excluded(&self, text: &str) {
+        self.0.borrow_mut().push(text.to_owned());
+    }
+    fn clear(&self) {}
+}
+
+/// mr's address 0 of wallet (0, e) at the kept tip, from the same inputs the job uses.
+fn mr_address(app: &AppWindow, installed: &Installed) -> String {
+    let (src, e, tip) = installed.create.with_model(app, |m| {
+        let r = m.step_record().unwrap();
+        (m.finish_source().unwrap(), r.e.unwrap(), r.tip.unwrap())
+    });
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = mr_codec::api::AddressRequest {
+                card: held.card.clone(),
+                epoch: e,
+                slot: 0,
+                index: 0,
+                keys: KeyRequest {
+                    keys: held.plates.clone(),
+                    ..KeyRequest::default()
+                },
+                tip: TipRequest {
+                    height: tip.0 as u32,
+                    time: tip.1 as u32,
+                    accept_tip: false,
+                },
+                guards: GuardRequest {
+                    min_lead: 180,
+                    ..GuardRequest::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: held
+                        .seat_checks
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                ..mr_codec::api::AddressRequest::default()
+            };
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            mr_codec::api::address(req, mr_codec::api::Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1
+                .unwrap()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// Steps 6 to 8 done (every seat Registered) and step 9 open; a second tip read is scripted.
+fn open_step9(sc: &ScriptedCore) -> (AppWindow, Installed, Recording) {
+    let (app, installed) = minted_preset(sc);
+    let clip = Recording::default();
+    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    for i in 0..b.get_register_seats().row_count() {
+        b.invoke_seat_registration(i as i32, 1);
+    }
+    installed
+        .create
+        .with_model(&app, |m| assert!(m.open_step(9)));
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    (app, installed, clip)
+}
+
+fn press_first(app: &AppWindow) {
+    by_role(app, AccessibleRole::Button, "Show the first address")
+        .expect("the button is on step 9")
+        .invoke_accessible_default_action();
+    settle(app);
+}
+
+#[test]
+fn c69_first_address_handout() {
+    let sc = script();
+    let (app, installed, _clip) = open_step9(&sc);
+    let b = app.global::<CreateBridge>();
+    let address = mr_address(&app, &installed);
+    sc.reply(Method::DeriveAddresses, json!([address.clone()]));
+    let before = sc.calls().len();
+    press_first(&app);
+    let calls: Vec<Method> = sc.calls()[before..].to_vec();
+    assert_eq!(
+        calls,
+        [Method::GetBlockchainInfo, Method::DeriveAddresses],
+        "the job's Core calls, none naming a node wallet"
+    );
+    assert_eq!(b.get_first_address(), address);
+    let id = installed
+        .create
+        .with_model(&app, |m| m.finish_source().unwrap().set_id);
+    assert_eq!(
+        b.get_first_under(),
+        format!(
+            "On your signer: Address Explorer, then {}-r0e0s0. Its first address (index 0) must be this one.",
+            &id[..8]
+        )
+    );
+    assert!(!b.get_first_copy_enabled());
+    assert_eq!(
+        b.get_first_copy_reason(),
+        "Copy waits until your signer shows this same address."
+    );
+    // A Core that derives another address: T-RH-05, no address, no tick.
+    let sc2 = script();
+    let (app2, installed2, _) = open_step9(&sc2);
+    sc2.reply(Method::DeriveAddresses, json!(["tb1qnotthesameaddress"]));
+    press_first(&app2);
+    let b2 = app2.global::<CreateBridge>();
+    assert_eq!(b2.get_first_address(), "");
+    assert!(!b2.get_first_tick_shown());
+    assert!(
+        b2.get_first_lines()
+            .iter()
+            .any(|l| l.contains("derived different addresses"))
+    );
+    let _ = installed2;
+}
+
+#[test]
+fn c69_first_address_tick_unlocks_copy() {
+    let sc = script();
+    let (app, installed, clip) = open_step9(&sc);
+    let b = app.global::<CreateBridge>();
+    let address = mr_address(&app, &installed);
+    sc.reply(Method::DeriveAddresses, json!([address.clone()]));
+    press_first(&app);
+    assert!(b.get_first_tick_shown());
+    b.invoke_copy_first_address();
+    assert!(clip.0.borrow().is_empty(), "Copy waits for the tick");
+    b.invoke_first_address_tick(true);
+    assert!(b.get_first_copy_enabled());
+    assert_eq!(b.get_first_copy_reason(), "");
+    b.invoke_copy_first_address();
+    assert_eq!(clip.0.borrow().as_slice(), [address]);
+}
+
+#[test]
+fn c69_first_address_epoch_refused() {
+    // The epoch seam answers e + 1 at the scripted tip: T-CE-44 with that tip's digits, no
+    // address, no api::address call, step 9 not done, the step record unchanged.
+    let sc = script();
+    let (app, installed, _clip) = open_step9(&sc);
+    let b = app.global::<CreateBridge>();
+    let record = installed
+        .create
+        .with_model(&app, |m| m.step_record().unwrap().to_bytes());
+    installed
+        .create
+        .set_epoch_api(std::sync::Arc::new(EpochOne));
+    sc.reply(Method::DeriveAddresses, json!(["unused"]));
+    let before = sc.calls().len();
+    press_first(&app);
+    assert_eq!(
+        sc.calls()[before..],
+        [Method::GetBlockchainInfo],
+        "the job stops after the tip read"
+    );
+    assert_eq!(
+        b.get_first_too_close(),
+        format!(
+            "This wallet's first deadline is now too close to hand out an address: the chain is at height 324700, median time {TIP_TIME}. On the offline computer, open the copy you kept there, type this height and time at Register signers, and register the new wallet on every signer."
+        )
+    );
+    assert_eq!(b.get_first_address(), "");
+    installed.create.with_model(&app, |m| {
+        assert!(!m.first_address_ticked());
+        assert_eq!(m.step_record().unwrap().to_bytes(), record);
+    });
+}
+
+/// An epoch seam that answers epoch 1 whatever the tip.
+struct EpochOne;
+
+impl refugium_view::balance::AddressApi for EpochOne {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        refugium_view::balance::FirstEpoch::Epoch(1)
+    }
+}
+
+// ---- phase E: local settings (C9-11) -------------------------------------------------------
+
+/// A fresh settings folder, given to the settings seam (`grid_round::set_settings_dir`).
+fn settings_folder(name: &str) -> std::path::PathBuf {
+    let d = temp_dir(name);
+    mr_gui::grid_round::set_settings_dir(Some(d.clone()));
+    d
+}
+
+const SET_ID: &str = "2137a84b584e5429a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718";
+
+#[test]
+fn c69_app_settings_file() {
+    use mr_gui::app_settings as s;
+    let dir = settings_folder("c69_app_settings_file");
+    assert!(s::definitions(), "the default is On");
+    assert!(!s::is_explained(SET_ID));
+    s::set_definitions(false);
+    s::mark_explained(SET_ID);
+    assert!(s::is_explained(SET_ID));
+    let text = std::fs::read_to_string(dir.join("app-settings")).expect("the file is written");
+    let v: serde_json::Value = serde_json::from_str(&text).expect("UTF-8 JSON");
+    let key = {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(b"refugium-explained\n");
+        h.update(SET_ID.as_bytes());
+        h.finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    assert_eq!(
+        v,
+        json!({"v": 1, "definitions": false, "explained": [key]}),
+        "the file's content"
+    );
+    assert_eq!(key.len(), 64);
+    assert!(
+        !text.contains(SET_ID),
+        "the set id does not occur in the file"
+    );
+    assert!(!text.contains(&SET_ID[..8]), "nor a part of it");
+    // An unparsable file reads as the defaults.
+    std::fs::write(dir.join("app-settings"), "{ not json").unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(dir));
+    assert!(s::definitions(), "defaults: On");
+    assert!(!s::is_explained(SET_ID), "defaults: nothing explained");
+}
+
+#[test]
+fn c69p_e_settings_file_io() {
+    use mr_gui::app_settings as s;
+    // Written .tmp, flush, rename: the file is whole and no .tmp is left.
+    let dir = settings_folder("c69p_e_settings_file_io");
+    s::set_definitions(false);
+    assert!(dir.join("app-settings").is_file());
+    assert!(
+        !dir.join("app-settings.tmp").exists(),
+        "the .tmp was renamed"
+    );
+    // The file is read at start: Off survives a restart.
+    mr_gui::grid_round::set_settings_dir(Some(dir.clone()));
+    assert!(!s::definitions(), "Off survives a restart");
+    // A file that does not parse reads as the defaults and is replaced at the next write.
+    std::fs::write(dir.join("app-settings"), [0xff, 0xfe, 0x00]).unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(dir.clone()));
+    assert!(s::definitions(), "defaults");
+    s::set_definitions(false);
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("app-settings")).unwrap()).unwrap();
+    assert_eq!(v["v"], 1, "replaced at the next write");
+    assert_eq!(v["definitions"], false);
+    // With no folder nothing is written and the state lives in memory.
+    mr_gui::grid_round::set_settings_dir(None);
+    s::set_definitions(false);
+    s::mark_explained(SET_ID);
+    assert!(!s::definitions());
+    assert!(s::is_explained(SET_ID));
+    assert!(!dir.join("app-settings.none").exists());
+    // An unwritable folder shows no error (a file stands where the folder should be).
+    let blocker = temp_dir("c69p_e_settings_file_io_blocker").join("a-file");
+    std::fs::write(&blocker, "x").unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(blocker.join("inside")));
+    s::set_definitions(false);
+    assert!(!s::definitions(), "the choice applies for the session");
+    assert!(!blocker.join("inside").exists());
+}

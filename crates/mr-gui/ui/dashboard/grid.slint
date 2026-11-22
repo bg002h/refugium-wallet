@@ -6,6 +6,7 @@ import { Motion, Theme } from "../theme.slint";
 import { ShellBridge } from "../bridge.slint";
 import { FocusRing, IceButton, Icon, Shield } from "../widgets.slint";
 import { SelectableText } from "../round/parts.slint";
+import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
 // A cell (GR-5): tag-kind 0 none, 1 Empty, 2 Open to heir, 3 Move soon, 4 Refresh soon, 5 Funded.
 export struct GridCellItem {
@@ -87,6 +88,10 @@ export global GridBridge {
     // Whether a read with amounts exists (GR-3.1): nothing is drawn without one.
     in property <bool> shown;
     in property <string> heading;
+    // The defined word in the heading (empty: none) with the text before and after it.
+    in property <string> heading-before;
+    in property <string> heading-word;
+    in property <string> heading-after;
     in property <string> subtitle;
     in property <string> corner;
     in property <string> total-chip;
@@ -1750,15 +1755,12 @@ export component GridPanel inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             height: 40px;
-            Text {
+            // T-GR-01 carries the defined word "refuge" (C9-10 item 1, GR-8.3).
+            DefHeading {
                 text: GridBridge.heading;
-                font-family: Theme.display;
-                font-weight: 600;
-                font-size: 19px;
-                letter-spacing: 0.76px;
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+                before: GridBridge.heading-before;
+                word: GridBridge.heading-word;
+                after: GridBridge.heading-after;
             }
             Text {
                 text: GridBridge.subtitle;
@@ -2026,5 +2028,14 @@ export component GridPanel inherits Rectangle {
         above: GridCard.c.last;
         lines: GridCard.c.hover;
         spoken: GridCard.c.desc;
+    }
+    // The defined word's card (C9-10 item 3), over everything.
+    DefCard {
+        word-x: HelpBridge.word-x - root.absolute-position.x;
+        word-y: HelpBridge.word-y - root.absolute-position.y;
+        word-w: HelpBridge.word-w;
+        word-h: HelpBridge.word-h;
+        bound-w: root.width;
+        bound-h: root.height;
     }
 }

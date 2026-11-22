@@ -74,9 +74,10 @@ thread_local! {
 pub fn set_settings_dir(dir: Option<std::path::PathBuf>) {
     DIR.with(|d| *d.borrow_mut() = Some(dir));
     STORE.with(|s| *s.borrow_mut() = None);
+    crate::app_settings::reset();
 }
 
-fn settings_dir() -> Option<std::path::PathBuf> {
+pub(crate) fn settings_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = DIR.with(|d| d.borrow().clone()) {
         return d;
     }
@@ -813,7 +814,21 @@ fn render(app: &AppWindow) {
                 .any(|c| c.variant_count > 0),
         );
     }
-    b.set_heading(refugium_view::dashboard::grid::texts::t("T-GR-01").into());
+    let heading = refugium_view::dashboard::grid::texts::t("T-GR-01");
+    b.set_heading(heading.into());
+    // C9-10 item 1: T-GR-01 carries the one defined word.
+    match refugium_view::texts::first_defined_word(heading) {
+        Some(r) => {
+            b.set_heading_before(heading[..r.start].into());
+            b.set_heading_word(heading[r.clone()].into());
+            b.set_heading_after(heading[r.end..].into());
+        }
+        None => {
+            b.set_heading_before("".into());
+            b.set_heading_word("".into());
+            b.set_heading_after("".into());
+        }
+    }
     b.set_subtitle(layout.subtitle.as_str().into());
     b.set_corner(refugium_view::dashboard::grid::texts::t("T-GR-06").into());
     b.set_more_text(refugium_view::dashboard::grid::texts::t("T-GR-89").into());

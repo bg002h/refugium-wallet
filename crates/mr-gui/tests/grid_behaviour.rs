@@ -50,6 +50,7 @@ fn init() {
 fn app_with(sc: &ScriptedCore) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
@@ -253,7 +254,7 @@ fn settings_dir() -> std::path::PathBuf {
 }
 
 fn dashboard_at(width: f32) -> AppWindow {
-    mr_gui::grid_round::set_settings_dir(Some(settings_dir()));
+    common::quiet_settings_at(settings_dir());
     let sc = script();
     let app = watching(&sc);
     script_read(&sc, "0.00200000", "0.00000000");
@@ -418,8 +419,12 @@ fn grp_panel_replaces_stub() {
     use refugium_view::balance::{CHECK_AGAIN_TEXT, TOTAL_NOT_READ_TEXT};
     let app = dashboard_at(1440.0);
     let t = texts(&app);
+    // C9-10 item 1: with definitions On the defined word is its own control, so T-GR-01 is drawn
+    // as the text before it, the word and the text after it.
     assert!(
-        t.contains(&"Your refuges on one time line".to_owned()),
+        ["Your ", "refuges", " on one time line"]
+            .iter()
+            .all(|p| t.contains(&(*p).to_owned())),
         "T-GR-01"
     );
     assert!(

@@ -1659,6 +1659,8 @@ impl CreateModel {
         }
         if let Some(m) = self.minted.as_mut() {
             m.stdout = called.stdout;
+            // Step 6's list reads the kits again (the label plate joins it).
+            m.rows.replace(None);
         }
         self.sitting.label = true;
         LabelOutcome::Added

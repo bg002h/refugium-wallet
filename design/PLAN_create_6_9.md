@@ -210,7 +210,9 @@ C) fails if that file (the gate's FACTS) is absent.
 | c69_ready_only_at_watching | D | gui | TRACE (the I-2 fold: with the tick unticked T-EN-01 is disabled with "Finish First address first.") | T-EN-01 has no reason | T-EN-01 enabled on a run failure; ready note at a failure |
 
 FILTER D refugium-view create_6_9 5 c69_end_note_gone c69_register_typed_tip c69p_d_new_mint_clears_ticks c69p_d_statuses_only_two c69p_d_head
-FILTER D mr-gui create_6_9_behaviour 9 c69_first_address_handout c69_first_address_tick_unlocks_copy c69_first_address_epoch_refused c69_receive_waits_for_step9 c69_receive_waits_legacy c69_finish_runs_on_reopen c69_finish_order c69_finish_runs_when_done c69_ready_only_at_watching
+FILTER D mr-gui create_6_9_behaviour 3 c69_first_address_handout c69_first_address_tick_unlocks_copy c69_first_address_epoch_refused
+FILTER D mr-gui scp_create_finish 4 c69_finish_order c69_finish_runs_when_done c69_finish_runs_on_reopen c69_ready_only_at_watching
+FILTER D mr-gui w2_receive_warns_screen 2 c69_receive_waits_for_step9 c69_receive_waits_legacy
 
 The first-address job is `create::first_address` in refugium-view (C9-20 item 8): it calls `restore::check::Inputs::export_request`,
 `wallet::wallet_descriptor`, `balance::receive::request` and the `AddressApi` seam with its `first_receivable_epoch` and its `address`. No mr change.
@@ -242,7 +244,10 @@ The first-address job is `create::first_address` in refugium-view (C9-20 item 8)
 | c69p_e_settings_rows_and_keys | E | gui | Settings holds the heading "Help while you learn", the row "Show definitions of Refugium words" with B-26 and the switch whose state reads "On" or "Off", the line B-27 in hint role, the rows "Recovery manual ›" and "Glossary ›" each opening its T-NV-01 page; the page's Close leaves Settings; Esc returns to the dashboard; the default is On; the card link T-GR-65 opens it (C9-10 items 4, 5) | no Settings page | defaults Off |
 | c69p_e_settings_file_io | E | gui | `app-settings` is written `.tmp`, flush, rename; with `set_settings_dir(None)` nothing is written; an unwritable folder shows no error; a file that does not parse reads as the defaults and is replaced at the next write; the file is read at start (definitions Off survives a restart); the file holds no set id in clear (C9-11) | no store | writing in place; showing an error |
 
-FILTER E mr-gui create_6_9_behaviour 22 c69_explainer_first_open c69_explainer_header c69_explainer_line_always c69_explainer_finding_your_way c69_def_first_occurrence c69_def_card_more c69_def_card_closes c69_def_link_focuses_switch c69_settings_page c69_off_modal c69_off_turn_back_on c69_off_no_underline c69_app_settings_file c69_fw_settings_item c69_journey_preset c69_journey_bmo c69p_e_explainer_form c69p_e_explainer_focus c69p_e_card_pointer_rest c69p_e_def_every_route c69p_e_settings_rows_and_keys c69p_e_settings_file_io
+FILTER E mr-gui create_6_9_behaviour 2 c69_app_settings_file c69p_e_settings_file_io
+FILTER E mr-gui create_6_9_help 18 c69_explainer_first_open c69_explainer_header c69_explainer_line_always c69_explainer_finding_your_way c69_def_first_occurrence c69_def_card_more c69_def_card_closes c69_def_link_focuses_switch c69_settings_page c69_off_modal c69_off_turn_back_on c69_off_no_underline c69_fw_settings_item c69p_e_explainer_form c69p_e_explainer_focus c69p_e_card_pointer_rest c69p_e_def_every_route c69p_e_settings_rows_and_keys
+FILTER E mr-gui scp_create_finish 1 c69_journey_preset
+FILTER E mr-gui w2_sitting_wiring 1 c69_journey_bmo
 
 ## Tests that change, by phase
 
@@ -337,6 +342,7 @@ exists). Likely: `grid_tab_order`, `grp_walk_through_the_grid`, `grid_hover_card
 | E | crates/mr-gui/tests/grid_behaviour.rs | grid_hover_card_opens_on_focus_and_esc_closes | C9-16 preamble |
 | E | crates/mr-gui/tests/grid_behaviour.rs | grp_walk_through_the_grid | C9-16 preamble |
 | E | crates/mr-gui/tests/round_screens.rs | continue_after_synced_connect | C9-16 preamble |
+| E | crates/mr-gui/tests/grid_behaviour.rs | grp_panel_replaces_stub | C9-10 Tab stop: T-GR-01 is drawn as three texts (the word is its own control) |
 
 Not changed: the older "wizard" tests (`crates/mr-gui/tests/wizard_behaviour.rs` and its siblings, route Overview, a different
 model with its own nine steps) and `crates/refugium-view/tests/shell_model.rs`.

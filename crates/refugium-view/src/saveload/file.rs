@@ -760,8 +760,12 @@ fn edit_inputs(
 ) -> Option<()> {
     let target = body.items.iter_mut().find(|i| i.id == item)?;
     target.saved_at = svc.clock.now_secs();
+    // The plates and seat checks always go; so does a kind the new records hold again (a
+    // finished setup's step record, C9-20 item 6).
     target.records.retain(|r| {
-        r.kind != super::format::KIND_PLATE && r.kind != super::format::KIND_SEAT_CHECK
+        r.kind != super::format::KIND_PLATE
+            && r.kind != super::format::KIND_SEAT_CHECK
+            && !records.iter().any(|n| n.kind == r.kind)
     });
     target.records.extend(records.iter().cloned());
     Some(())
@@ -769,7 +773,7 @@ fn edit_inputs(
 
 /// The record kinds this build owns (the Create draft, the name, Restore's
 /// card, digest, plates, seat checks and step, and a finished setup's kit
-/// notes and Mint replay): a save replaces these within the
+/// notes, Mint replay and step record): a save replaces these within the
 /// open item and keeps every other kind.
 pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_CREATE_DRAFT,
@@ -781,6 +785,7 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_STEP,
     super::format::KIND_KIT_NOTES,
     super::format::KIND_MINT_REPLAY,
+    super::format::KIND_STEP_RECORD,
 ];
 
 #[cfg(test)]
