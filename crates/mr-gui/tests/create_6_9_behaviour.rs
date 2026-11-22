@@ -305,3 +305,261 @@ fn c69_closing_bmo_block() {
         .invoke_accessible_default_action();
     assert_eq!(pressed.get(), 1);
 }
+
+// ---- phase C rows: step 8 Register signers -----------------------------------------------
+
+use mr_codec::api::{GuardRequest, KeyRequest, MemberRequest, SeatCheckRequest, TipRequest};
+use refugium_view::balance::AddressApi as _;
+use refugium_view::create::late;
+
+/// Steps 6 and 7 done on the Minted card and step 8 open, through the model.
+fn open_step8(app: &AppWindow, installed: &Installed) {
+    installed.create.with_model(app, |m| {
+        for r in m.engrave_rows() {
+            m.set_engraved(r.kit, &r.string, true);
+        }
+        assert!(m.open_step(7));
+        for row in m.spot_rows() {
+            for (i, rg) in row.ranges.iter().enumerate() {
+                let want = late::range_chars(&row.string, rg.first);
+                m.set_spot_range_text(row.kit, &row.string, i, &want);
+            }
+        }
+        for r in m.closing_checklist().0 {
+            m.set_closing_tick(&r.line, true);
+        }
+        assert!(m.open_step(8), "step 8 opens");
+    });
+}
+
+/// `api::member_policy` on the card's held inputs, as the spec's row computes its expected value.
+fn expected_policy(app: &AppWindow, installed: &Installed) -> (String, Vec<String>, String) {
+    let (src, e, tip) = installed.create.with_model(app, |m| {
+        let r = m.step_record().unwrap();
+        (m.finish_source().unwrap(), r.e.unwrap(), r.tip.unwrap())
+    });
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    let out = std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = MemberRequest {
+                card: held.card.clone(),
+                epoch: e,
+                slot: 0,
+                keys: KeyRequest {
+                    keys: held.plates.clone(),
+                    ..KeyRequest::default()
+                },
+                tip: TipRequest {
+                    height: tip.0 as u32,
+                    time: tip.1 as u32,
+                    accept_tip: false,
+                },
+                guards: GuardRequest {
+                    min_lead: 180,
+                    ..GuardRequest::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: held
+                        .seat_checks
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                ..MemberRequest::default()
+            };
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            let o = mr_codec::api::member_policy(req, mr_codec::api::Network::Signet, &mut io);
+            let p = o.result.unwrap().1.unwrap();
+            (p.desc_template, p.keys_info)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    (out.0, out.1, format!("{}-r0e{e}s0", &src.set_id[..8]))
+}
+
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("c69-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn c69_register_file() {
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_page_title(), "Register signers");
+    assert!(
+        b.get_register_file_enabled(),
+        "{}",
+        b.get_register_file_reason()
+    );
+    let (template, keys_info, name) = expected_policy(&app, &installed);
+    let dir = temp_dir("file");
+    let path = dir.join(format!("{name}.json"));
+    let calls = sc.calls().len();
+    b.invoke_open_registration_save();
+    assert!(b.get_save_open(), "the save dialog opens");
+    assert!(
+        b.get_save_path()
+            .as_str()
+            .ends_with(&format!("{name}.json")),
+        "{}",
+        b.get_save_path()
+    );
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(!b.get_save_open(), "{}", b.get_save_message());
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(file["name"], name);
+    assert_eq!(file["desc_template"], template);
+    assert_eq!(file["keys_info"], serde_json::json!(keys_info));
+    assert_eq!(
+        b.get_register_saved_line(),
+        format!(
+            "Saved to {}. From this computer, copy it to each signer's microSD card and import it on the signer.",
+            path.display()
+        )
+    );
+    assert_eq!(sc.calls().len(), calls, "no node call is made");
+    // A second save asks to replace.
+    b.invoke_open_registration_save();
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace());
+    let _ = std::fs::remove_dir_all(&dir);
+    register_file_refused_by_mr();
+}
+
+#[test]
+fn c69_register_file_no_node() {
+    // The records Create's plates are made from the card and its records with no node: the
+    // file is written while the node is not asked (no Core call) and its keys are the Minted
+    // card's.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    open_step8(&app, &installed);
+    let (_, keys_info, name) = expected_policy(&app, &installed);
+    let dir = temp_dir("no-node");
+    let path = dir.join(format!("{name}.json"));
+    let before = sc.calls();
+    let b = app.global::<CreateBridge>();
+    b.invoke_open_registration_save();
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(file["keys_info"], serde_json::json!(keys_info));
+    assert!(file["keys_info"].as_array().is_some_and(|k| k.len() == 2));
+    assert_eq!(sc.calls(), before, "the node is not asked");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An epoch seam that answers epoch 0 whatever the tip.
+struct EpochZero;
+
+impl refugium_view::balance::AddressApi for EpochZero {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        refugium_view::balance::FirstEpoch::Epoch(0)
+    }
+}
+
+/// The plan leg of c69_register_file: mr refuses the policy.
+fn register_file_refused_by_mr() {
+    // The epoch seam keeps answering e = 0 while the kept tip moves on: at some tip the first
+    // deadline of epoch 0 is under 180 days away, mr refuses the policy, no file is written and
+    // mr's lines show under the button.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    installed
+        .create
+        .set_epoch_api(std::sync::Arc::new(EpochZero));
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    let mut refused = None;
+    for step in 1..=120u64 {
+        let (h, t) = (324_700 + step * 10_000, 1_790_985_704 + step * 10_000 * 600);
+        installed.create.with_model(&app, |m| {
+            m.set_tip_text(&h.to_string(), &t.to_string());
+            m.use_typed_tip();
+        });
+        let r = installed.create.with_model(&app, |m| m.registration_file());
+        if let Err(text) = r {
+            refused = Some(text);
+            break;
+        }
+    }
+    let text = refused.expect("mr refuses at some later tip");
+    assert!(!text.is_empty());
+    let dir = temp_dir("refused");
+    let path = dir.join("x.json");
+    b.invoke_open_registration_save();
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(!path.exists(), "no file is written");
+    assert_eq!(b.get_save_message().to_string(), text);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn c69_ticks_saved_reopen() {
+    // One of the example's two seats Registered and one Refused at step 8 (step 8 is not done); the item's step record as a save keeps
+    // it; the card shown again with that record applied (what Continue does after its replay)
+    // is on the same step, with the same radios, e kept, and steps 1 to 5 read-only. That
+    // the autosave writes the record on each tick is `sl5_step_record_saved_on_tick`.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    b.invoke_seat_registration(0, 1);
+    b.invoke_seat_registration(1, 2);
+    let (bytes, e) = installed.create.with_model(&app, |m| {
+        let r = m.step_record().unwrap();
+        (r.to_bytes(), r.e)
+    });
+    assert_eq!(e, Some(0));
+    let name = b.get_register_wallet_line().to_string();
+    assert!(name.starts_with("Wallet: "), "{name}");
+    // The reopened card: nothing ticked, then the record applied and its step opened.
+    installed.create.with_model(&app, |m| {
+        m.apply_step_record(None);
+        assert!(!m.is_live());
+    });
+    installed.create.with_model(&app, |m| {
+        m.apply_step_record(Some(&bytes));
+        assert!(m.open_step(m.continue_step(Some(&bytes))));
+    });
+    assert_eq!(b.get_step(), 8);
+    assert_eq!(b.get_kicker(), "STEP 8 OF 9");
+    let seats: Vec<(bool, bool)> = b
+        .get_register_seats()
+        .iter()
+        .map(|s| (s.registered, s.refused))
+        .collect();
+    assert_eq!(seats, [(true, false), (false, true)]);
+    assert_eq!(b.get_register_wallet_line().to_string(), name, "e is kept");
+    // Steps 1 to 5 are read-only and show T-CE-25 at their top.
+    assert!(b.invoke_open_step(5));
+    assert!(!b.get_inputs_enabled());
+    assert_eq!(
+        b.get_live_note(),
+        "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it."
+    );
+}
