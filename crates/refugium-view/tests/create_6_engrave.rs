@@ -920,3 +920,27 @@ fn c6ep_md1_string_title() {
         );
     }
 }
+
+#[test]
+fn c6e_plan_saved_line_stale() {
+    // T-KE-12 shows only while the saved plan's digest still equals the payload's.
+    let dir = std::env::temp_dir().join(format!("c6e-stale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("plan.txt");
+    let mut m = preset_minted();
+    assert_eq!(
+        m.save_plan(1, &path, false),
+        refugium_view::create::SaveResult::Saved
+    );
+    assert!(m.payloads()[0].saved.is_some(), "T-KE-12 after the save");
+    m.set_md1(true);
+    assert!(m.md1_on());
+    assert!(
+        m.payloads()[0].saved.is_none(),
+        "the md1 card changed the records: the saved plan is stale"
+    );
+    m.set_md1(false);
+    assert!(m.payloads()[0].saved.is_some(), "same digest again");
+    let _ = std::fs::remove_dir_all(&dir);
+}
