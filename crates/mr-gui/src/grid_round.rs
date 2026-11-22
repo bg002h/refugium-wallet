@@ -74,9 +74,10 @@ thread_local! {
 pub fn set_settings_dir(dir: Option<std::path::PathBuf>) {
     DIR.with(|d| *d.borrow_mut() = Some(dir));
     STORE.with(|s| *s.borrow_mut() = None);
+    crate::app_settings::reset();
 }
 
-fn settings_dir() -> Option<std::path::PathBuf> {
+pub(crate) fn settings_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = DIR.with(|d| d.borrow().clone()) {
         return d;
     }
