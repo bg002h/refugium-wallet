@@ -164,6 +164,9 @@ component WaitRing inherits Rectangle {
 
 // The calendar page (D4, DarkWait): its numeral, or Origin's shield.
 component DateTile inherits Rectangle {
+    // Amber is the act-now colour: the tile is amber only when the state is (Open to heir, Move soon, an amber
+    // ring), as the state word under it is; a Funded wallet's tile is slate (S-7).
+    property <bool> act: ShellBridge.wallet-ring-amber || ShellBridge.wallet-tag-kind == 2 || ShellBridge.wallet-tag-kind == 3;
     width: 86px;
     height: 96px;
     Rectangle {
@@ -173,11 +176,11 @@ component DateTile inherits Rectangle {
         border-radius: 8px;
         background: Theme.panel-deep;
         border-width: 2px;
-        border-color: Theme.amber-line;
+        border-color: root.act ? Theme.amber-line : Theme.control-edge;
         Rectangle {
             height: 22px;
             y: 0px;
-            background: Theme.amber-line;
+            background: root.act ? Theme.amber-line : Theme.line-soft;
             border-top-left-radius: 6px;
             border-top-right-radius: 6px;
         }
@@ -542,6 +545,7 @@ export component WalletScreen inherits RoundPage {
             HorizontalLayout {
                 spacing: 16px;
                 WizButton {
+                    fit-label: true;
                     label: c.label;
                     enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
                     reason: i == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
@@ -717,6 +721,7 @@ export component WalletScreen inherits RoundPage {
                     // One button per focus request: it is made again, and takes the focus when it
                     // shows (a change handler does not run between the test's events).
                     for t in [root.focus-tick]: WizButton {
+                        fit-label: true;
                         label: BalanceBridge.show-next-label;
                         enabled: BalanceBridge.recv-refresh-enabled;
                         reason: BalanceBridge.recv-refresh-reason;

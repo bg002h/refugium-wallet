@@ -759,6 +759,12 @@ fn render(app: &AppWindow) {
                     .into(),
             })
             .collect();
+        // S-6: two more lines of 12 px text under the label and sum when any epoch has an open line.
+        b.set_footer_h(px(if footer.iter().any(|f| !f.open.is_empty()) {
+            78.0
+        } else {
+            56.0
+        }));
         b.set_footer(ModelRc::new(VecModel::from(footer)));
         // The key (GR-13.3).
         let wait_line = grid

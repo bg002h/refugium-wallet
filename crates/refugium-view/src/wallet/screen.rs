@@ -283,6 +283,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         let h = oldest.map_or(blocks + 1, |c| blocks.saturating_sub(c) + 1);
         if let (Floor::Calendar(d), true, Some(n)) = (&r.floor, floor_ahead, r.wait_blocks) {
             s.card.push(texts::card_calendar_floor(&when(h + n), d));
+        } else if input.kind == Some(Kind::Open) {
+            // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
         } else if let Some(open) = wallet_open {
             s.card.push(texts::card_wait(&when(open)));
             if let (Some(d), false) = (&r.calendar_date, calendar_reached) {

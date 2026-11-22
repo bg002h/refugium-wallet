@@ -2650,7 +2650,11 @@ fn grp_footer_on_screen() {
     let footer = ElementHandle::find_by_element_id(&app, "GridPanel::footer-row")
         .next()
         .expect("the footer row");
-    assert_eq!(footer.size().height, 56.0, "54 px and its 2 px border");
+    assert_eq!(
+        footer.size().height,
+        78.0,
+        "54 px and its 2 px border, and two lines more for the open-to-heir line (S-6)"
+    );
     assert!(
         GRID_SRC.contains("SelectableText"),
         "each cell one selectable block"
@@ -3139,9 +3143,12 @@ fn canvas_n5_marker_clears_cells() {
     let clip = ElementHandle::find_by_element_id(&app, "GridRow::cells-clip")
         .next()
         .expect("the cells' clip");
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel")
+        .next()
+        .expect("the panel");
     assert_eq!(
         clip.size().width,
-        g.get_track_w() - 104.0,
+        panel.size().width - 44.0 - 240.0 - 104.0,
         "the cells end where the marker begins"
     );
 }
