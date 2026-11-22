@@ -259,6 +259,7 @@ case $mode in
     run_rows grid red refugium-view grid $(change_names)
     ;;
   build)
+    : "${RW_BITCOIN_BIN:?build needs RW_BITCOIN_BIN}"
     n=0
     for g in A B C D E F G H; do
       while read -r c b names; do

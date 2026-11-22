@@ -51,7 +51,7 @@ GROUPS A B C D E F G H
 | E | acknowledgement blocks and Continue's reasons (VM-6 item 8) | refugium-view | `src/action/`, texts | 18 |
 | F | step 2, saved-PSBT note's absence, after a save (VM-8, VM-9 first bullet) | refugium-view | `src/action/`, `src/variants.rs` | 3 |
 | G | the window: notice, button, step 1, step 2 (Slint) | mr-gui | `ui/*.slint`, window glue | 2 |
-| H | regtest row | refugium-view | `tests/regtest_variants.rs`, `scripts/regtest.sh` | 1 |
+| H | regtest row (written at S1; no code of its own: `scripts/regtest.sh` is edited at S13) | refugium-view | `tests/regtest_variants.rs` | 1 |
 
 Group order is dependency order: E needs D's kind code; D needs C's step 1; C needs A and B; G needs A to F; H needs D to F.
 `vm_build_kind_changed` sits in E (it asserts the block's text); `vm_notice_unconfirmed_only` and `_line` sit in B (they
@@ -65,7 +65,7 @@ assert the button).
 | S1 | refugium-view, mr-gui | RED commit: the 51 spec rows and 10 plan rows as tests (the four legs below included), the three grid rows rewritten to the new words (CHANGE lines); `crates/refugium-view/Cargo.toml` gains `[[test]]` / `name = "regtest_variants"` / `required-features = ["test-regtest"]` after the `regtest_grid` entry; `vm_note_texts` is not written | gate `red0` passes: model and regtest binaries fail to build with E0432 naming `refugium_view::variants`; the 2 window rows fail with "no Move them into this wallet button"; the 2 grid CHANGE tests fail on the words |
 | S2 | refugium-view (mr-gui only if an exhaustive `match` on `ActionKind` needs an arm) | skeleton commit: module `variants`, `VariantNotice`, `ActionKind::MoveIn { slot }`, every T-VM text constant of VM-11, every function body `todo!()`; no behaviour | gate `build` lists the 61 rows by name in their binaries (59 model and regtest rows plus 2 window rows) and every row of A to F and H fails by panic |
 | S3 | refugium-view | E-VM-5 in code and doc: `src/dashboard/grid/texts.rs` L125, L129, L133; `design/SPEC_grid.md` L322-324 | gate `green-grid` passes (the 2 CHANGE tests pass) and `docs` prints no `T-GR row` FAIL line |
-| S4-S11 | per group A to H | one RED proof then one GREEN per group, in group order | gate `red <G>` all fail, then `green-group <G>` passes; group H has no RED proof of its own (its RED is the `red H` run inside S2's `build`, which needs `RW_BITCOIN_BIN`, see the Gate section): S11 runs `green-group H` only (the group's rows, every earlier group's rows, the CHANGE tests) |
+| S4-S11 | per group A to H | one RED proof then one GREEN per group, in group order | gate `red <G>` all fail, then `green-group <G>` passes; group H has no RED proof of its own (its RED is the `red H` run inside S2's `build`, which needs `RW_BITCOIN_BIN`, see the Gate section): S11 has no code change: it only runs `green-group H` and records its output in the S12 commit message (the group's rows, every earlier group's rows, the CHANGE tests) |
 | S12 | none (docs) | E-VM-1 to E-VM-3 in `design/SPEC_screens_plan.md`; the PROPOSED-text list for WORDING_REVIEW and the FOLLOWUPS lines go into the build report (no FOLLOWUPS append in the PR) | gate `docs` passes |
 | S13 | all | `scripts/regtest.sh` filter (see Decisions), `todo!()` removal check, full CI of every job (below), mutation gate, PR | gate `green` passes; CI green on the head |
 | Z | all | mutation gate on the final head: `C/scripts/mutation-gate.sh <worktree> <base>` (C = the coordinator checkout), survivors fixed or reported | its output pasted |
@@ -174,9 +174,9 @@ Plan leg of `vm_gui_button_opens_step1` (spec VM-6 item 9, "Cancel and Esc retur
 
 Leg of `vm_core_refusal_shown` (spec VM-7 closing paragraph, "Any other call's error is row R10's text. A refusal or error leaves step 1 with its fee rate kept"): a scripted transport error on `decodepsbt` shows the built R10 text under the buttons and step 1 keeps the fee rate typed. At the RED: skeleton panic. Catches: Core's refusal text used for every error; fee rate cleared.
 
-Leg of `vm_build_call_exact` (spec VM-7 steps 3 to 5, group D): a confirmed variant change-chain output D is in `inputs`; `api::address` got `min_lead` 180; `fee_rate` equals the typed rate.
+Leg of `vm_build_call_exact` (spec VM-7 steps 3 to 5, group D): a confirmed variant change-chain output C1 is in `inputs`; `api::address` got `min_lead` 180; `fee_rate` equals the typed rate. At the RED: skeleton panic. Catches: change-chain coin left in the variant; min_lead or fee_rate wrong.
 
-Leg of `vm_build_kind_changed` (spec VM-7 step 2, "Only the block is compared, not the height", group E): a block mined between step 1 and Continue with the same block kind does not stop Build.
+Leg of `vm_build_kind_changed` (spec VM-7 step 2, "Only the block is compared, not the height", group E): a block mined between step 1 and Continue with the same block kind does not stop Build. At the RED: skeleton panic. Catches: height compared as well as kind.
 
 ## Tests that change (VM-14)
 
