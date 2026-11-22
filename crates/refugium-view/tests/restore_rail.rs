@@ -29,9 +29,30 @@ fn rail_done_fresh_nothing_marked() {
 
 #[test]
 fn rail_done_step1_node_synced() {
+    // Q22 (architect canvas Q12-27): done once step 2 or later is current with the node
+    // checks passed (open() skips to step 2 while Synced).
+    let (node, _sc) = connected();
+    let mut m = RestoreModel::new();
+    m.open(&node);
+    assert_eq!(m.current_step(), 2);
+    assert_eq!(statuses(&m, &node), [DONE, NONE, NONE, NONE, NONE, NONE]);
+    assert!(m.open_step(5));
+    assert_eq!(m.rail_status(&node, 1), DONE);
+}
+
+#[test]
+fn rail_done_step1_not_done_while_current() {
     let (node, _sc) = connected();
     let m = RestoreModel::new();
-    assert_eq!(statuses(&m, &node), [DONE, NONE, NONE, NONE, NONE, NONE]);
+    assert_eq!(m.current_step(), 1);
+    assert_eq!(m.rail_status(&node, 1), NONE);
+}
+
+#[test]
+fn rail_done_step1_not_done_unsynced_later_step() {
+    let mut m = RestoreModel::new();
+    assert!(m.open_step(3));
+    assert_eq!(m.rail_status(&fresh_node(), 1), NONE);
 }
 
 #[test]
@@ -48,7 +69,7 @@ fn rail_done_step3_key_plates_read() {
 
 #[test]
 fn rail_done_step3_refused_plate_not_done() {
-    let m = model(CARD, &[&format!("@0={PLATE0}"), "mk1notaplate"], &[]);
+    let m = model(CARD, &[&format!("@0={PLATE0}"), "notaplate"], &[]);
     assert_eq!(m.rail_status(&fresh_node(), 3), NONE);
 }
 
@@ -63,12 +84,14 @@ fn rail_done_step5_checked() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
+    m.open(&node);
     assert_eq!(statuses(&m, &node), [DONE, DONE, DONE, DONE, DONE, NONE]);
 }
 
 #[test]
 fn rail_done_step6_watching() {
-    let (m, node, _sc) = watching_fast();
+    let (mut m, node, _sc) = watching_fast();
+    m.open(&node);
     assert_eq!(statuses(&m, &node), [DONE; 6]);
 }
 
