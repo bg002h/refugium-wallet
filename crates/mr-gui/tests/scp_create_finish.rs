@@ -1329,3 +1329,64 @@ fn c69_journey_preset() {
         "the explainer shows at the end of the journey"
     );
 }
+
+/// C9-8 item 2, "once per opening of the item in this window".
+/// The same window closes the file and opens it again: the run must start again.
+#[test]
+fn c69_finish_runs_on_reopen_same_window() {
+    let dir = root("c69_reopen_same_window");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, Some(services(&dir, &knobs, true)), spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    // Same window: Back to start, Open saved work, Close and open, the same file, Continue.
+    press(&app, "Back to start");
+    settle(&app);
+    press(&app, "Open saved work");
+    settle(&app);
+    let saved_q = ElementHandle::find_by_element_id(&app, "SlOpenQuestionSaved::oq-close").count();
+    let unsaved_q =
+        ElementHandle::find_by_element_id(&app, "SlOpenQuestionUnsaved::oq-close").count();
+    let save_q = ElementHandle::find_by_element_id(&app, "SlOpenQuestionUnsaved::oq-save").count();
+    eprintln!("S1PROBE question: saved={saved_q} unsaved={unsaved_q} unsaved_save={save_q} open_from={}", has_field(&app, "Open from"));
+    if save_q > 0 {
+        press_id(&app, "SlOpenQuestionUnsaved::oq-save");
+    } else if saved_q > 0 {
+        press_id(&app, "SlOpenQuestionSaved::oq-close");
+    }
+    settle(&app);
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    let before = sc.calls().len();
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Create's step 9", |a| {
+        idle(a) && route(a) == Route::CreateSetup
+    });
+    mock_elapsed_time(Duration::from_millis(3000));
+    settle(&app);
+    let after = sc.calls().len();
+    let held = installed.restore.with_model(|m| m.held());
+    eprintln!(
+        "S1PROBE reopen-same-window: step={} core calls before={before} after={after} restore_held={held} ready_note={} open_enabled={}",
+        app.global::<CreateBridge>().get_step(),
+        has_label(&app, "Your Refugium is ready"),
+        enabled(&app, "Open your Refugium")
+    );
+    assert!(after > before, "the run starts again on this opening");
+}
