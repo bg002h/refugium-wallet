@@ -441,7 +441,7 @@ fn grp_panel_replaces_stub() {
 }
 
 /// GR-4.3, GR-4.4: the card 224 x 203 px, name, rule line, row total, accessible name T-GR-14, role groupbox;
-/// rows 222 px or the tallest cell plus 32 px.
+/// rows the tallest cell plus 32 px.
 #[test]
 fn grp_label_card() {
     let app = dashboard_at(1440.0);
@@ -477,8 +477,8 @@ fn grp_label_card() {
         );
         let tallest = r.cells.iter().map(|c| c.h).fold(0.0_f32, f32::max);
         assert!(
-            (r.h - (222.0_f32).max(tallest + 32.0)).abs() < 0.01,
-            "222 px or the tallest cell plus 32 px"
+            (r.h - (tallest + 32.0)).abs() < 0.01,
+            "the tallest cell plus 32 px"
         );
     }
 }
@@ -493,7 +493,7 @@ fn grp_cell_faces() {
     for (name, c) in &cs {
         let s = c.size();
         assert_eq!(s.width, 124.0, "{name}");
-        assert!(s.height >= 190.0, "{name}: at least 190 px tall");
+        assert!(s.height >= 236.0, "{name}: at least 236 px tall");
         assert_eq!(c.accessible_role(), Some(AccessibleRole::Button), "{name}");
     }
     let t = texts(&app);
@@ -2865,4 +2865,133 @@ fn grp_walk_through_the_grid() {
     buttons_named(&app, "Dismiss")[0].invoke_accessible_default_action();
     pump_until(&app, "dismissed", |_| true);
     assert!(!g.get_main_shown(), "the banner is gone");
+}
+
+/// G-S1: a status tag sits inside its cell, never below the cell's foot where the next row covers it (the amount's
+/// eight decimals pushed the unit and the tag past the cell's height). At the default width and at 960 px.
+#[test]
+fn grid_tag_inside_cell() {
+    for width in [1440.0_f32, 960.0] {
+        let app = dashboard_at(width);
+        let pills: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(&app, "TagPill").collect();
+        let mut seen = 0;
+        for (name, c) in cells(&app) {
+            let (cp, cs) = (c.absolute_position(), c.size());
+            for p in &pills {
+                let (pp, ps) = (p.absolute_position(), p.size());
+                let inside_x = pp.x >= cp.x && pp.x < cp.x + cs.width;
+                let starts_in = pp.y >= cp.y && pp.y < cp.y + cs.height + 40.0;
+                if inside_x && starts_in {
+                    seen += 1;
+                    assert!(
+                        pp.y + ps.height <= cp.y + cs.height + 0.01,
+                        "{width}: {name}: the tag ends at {} but the cell at {}",
+                        pp.y + ps.height,
+                        cp.y + cs.height
+                    );
+                }
+            }
+        }
+        assert!(seen > 0, "{width}: some cell shows a tag");
+    }
+}
+
+/// G-S2: the Origin wait cell draws its ring and the shield glyph sits inside the ring's hole, not over its stroke.
+#[test]
+fn grid_origin_ring_visible() {
+    let app = dashboard_at(1440.0);
+    let g = app.global::<GridBridge>();
+    let rows = g.get_rows();
+    let mut row = rows.row_data(0).expect("a row");
+    let cells_model = row.cells.clone();
+    let mut c0 = cells_model.row_data(0).expect("a cell");
+    c0.origin = true;
+    c0.wait = true;
+    c0.ring = true;
+    c0.arc_full = true;
+    cells_model.set_row_data(0, c0);
+    row.cells = cells_model;
+    rows.set_row_data(0, row);
+    pump_until(&app, "the cell", |_| true);
+    let first = cells(&app).into_iter().next().expect("a cell").1;
+    let (cp, cs) = (first.absolute_position(), first.size());
+    let shields: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "Shield")
+        .filter(|s| {
+            let p = s.absolute_position();
+            p.x >= cp.x && p.x < cp.x + cs.width && p.y >= cp.y && p.y < cp.y + cs.height
+        })
+        .collect();
+    assert_eq!(shields.len(), 1, "the Origin glyph is in the cell");
+    let s = shields[0].size();
+    // The ring's hole is 28.56 less two 4 px strokes: 20.56 px across.
+    assert!(
+        s.width <= 20.56 && s.height <= 20.56,
+        "the glyph is {} x {} px; the ring's hole is 20.56",
+        s.width,
+        s.height
+    );
+}
+
+/// G-S3: no older member list with Show details and a Send button under the grid key; Send is the wallet's.
+#[test]
+fn grid_no_member_list_under_key() {
+    let app = dashboard_at(1440.0);
+    // has_label does not see the page's button (a planted page Send passed it); the drawn text does.
+    let drawn = texts(&app);
+    assert!(
+        drawn
+            .iter()
+            .any(|t| t.starts_with("Total in this Refugium: ")),
+        "the drawn texts are read (the total line is among them)"
+    );
+    for gone in ["Show details", "Send"] {
+        assert!(
+            !drawn.iter().any(|t| t == gone),
+            "no {gone:?} under the key"
+        );
+    }
+    assert!(
+        !drawn
+            .iter()
+            .any(|t| t.starts_with("Show epochs with no funds")),
+        "no fold button for the member list"
+    );
+    assert!(
+        !drawn.iter().any(|t| t.starts_with("Confirmed: ")),
+        "no per-member amounts line"
+    );
+}
+
+/// G-S1 on a wait cell: a three-line wait reading (T-GR-17) and its tag still end inside the cell.
+#[test]
+fn grid_tag_inside_wait_cell() {
+    for width in [1440.0_f32, 960.0] {
+        let app = dashboard_at(width);
+        let mut r = variant_read(30_000, 0, 0);
+        r.wallets[0].label = "member (0, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; shape 0 (id 01020300)".to_owned();
+        mr_gui::grid_round::show(&app, Some(&r));
+        pump_until(&app, "the wait cell", |_| true);
+        let pills: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(&app, "TagPill").collect();
+        let mut seen = 0;
+        for (name, c) in cells(&app) {
+            let (cp, cs) = (c.absolute_position(), c.size());
+            for p in &pills {
+                let (pp, ps) = (p.absolute_position(), p.size());
+                let inside_x = pp.x >= cp.x && pp.x < cp.x + cs.width;
+                let starts_in = pp.y >= cp.y && pp.y < cp.y + cs.height + 40.0;
+                if inside_x && starts_in {
+                    seen += 1;
+                    assert!(
+                        pp.y + ps.height <= cp.y + cs.height + 0.01,
+                        "{width}: {name}: the tag ends at {} but the cell at {}",
+                        pp.y + ps.height,
+                        cp.y + cs.height
+                    );
+                }
+            }
+        }
+        assert!(seen > 0, "{width}: the wait cell shows a tag");
+    }
 }

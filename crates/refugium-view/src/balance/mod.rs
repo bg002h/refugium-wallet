@@ -68,6 +68,8 @@ pub struct Sums {
     pub empty_rows: Vec<TitleRow>,
     /// "Show epochs with no funds (<n>)", when there are any.
     pub fold: Option<String>,
+    /// T-DB-08, one line per member with funds that the grid places in no cell, in the export's order.
+    pub unplaced: Vec<String>,
     /// The `getbalances` check line, when the difference is not 0.
     pub core_line: Option<String>,
     /// "Read from Bitcoin Core at <hh:mm>, block <blocks>. …".
@@ -331,6 +333,13 @@ pub(crate) fn wallet_name(refuge: &str, e: u64) -> String {
     }
 }
 
+/// The grid's wallet (k, e, s) of a member's receive label: `None` when the label names no `member (e, s)` or no
+/// final `shape k`, so the grid has no cell for it (its funds show as T-DB-08).
+fn grid_place(label: &str) -> Option<(usize, u64, usize)> {
+    let (e, s) = title::member_of(label)?;
+    Some((title::shape_of(label)?, e, s))
+}
+
 fn sums_of(c: &read::Counted, at: ClockTime) -> Sums {
     let confirmed = c.members.iter().map(|m| m.confirmed).sum();
     let unconfirmed = c.members.iter().map(|m| m.unconfirmed).sum();
@@ -348,6 +357,13 @@ fn sums_of(c: &read::Counted, at: ClockTime) -> Sums {
         empty,
         rows,
         empty_rows,
+        unplaced: c
+            .members
+            .iter()
+            .filter(|m| m.confirmed > 0 || m.unconfirmed > 0)
+            .filter(|m| grid_place(&m.label).is_none())
+            .map(|m| unplaced_line(&sbtc(m.confirmed.saturating_add(m.unconfirmed)), &m.label))
+            .collect(),
         core_line: (c.difference != 0).then(|| core_line(&amount::signed(c.difference))),
         read_line: read_line(at, c.blocks),
     }
@@ -587,7 +603,7 @@ impl BalanceModel {
             if labels[..i].contains(label) {
                 continue;
             }
-            let (Some((e, s)), Some(k)) = (title::member_of(label), title::shape_of(label)) else {
+            let Some((k, e, s)) = grid_place(label) else {
                 continue;
             };
             let coins = c.coins.get(i).map(Vec::as_slice).unwrap_or_default();

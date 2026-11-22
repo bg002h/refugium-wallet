@@ -34,7 +34,13 @@ pub fn read_line(at: ClockTime, blocks: u64) -> String {
 
 /// The `getbalances` check line, `difference` with 8 decimals.
 pub fn core_line(difference: &str) -> String {
-    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the epochs listed above.")
+    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the wallets shown above.")
+}
+
+/// T-DB-08: a member with funds that the grid places in no cell (its label names no `member (e, s)` or no final
+/// `shape k`), `amount` in the [`super::amount::sbtc`] form, `label` mr's verbatim.
+pub fn unplaced_line(amount: &str, label: &str) -> String {
+    format!("{amount} in a wallet outside the refuges above: {label}")
 }
 
 /// The fold of the rows with nothing.
@@ -96,7 +102,7 @@ pub fn no_member_for(w: &str) -> String {
 /// T-RB-01: the read button.
 pub const RECHECK_LABEL: &str = "Recheck balance";
 /// T-DB-01: the dashboard title.
-pub const DASHBOARD_TITLE: &str = "Dashboard";
+pub const DASHBOARD_TITLE: &str = "Where your bitcoin rests";
 /// T-DB-03: the total line with no read with amounts.
 pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
 /// T-EN-01: Restore step 6's last button.
