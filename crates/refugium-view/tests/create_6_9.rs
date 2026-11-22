@@ -1579,7 +1579,6 @@ fn assert_step9_not_done(m: &CreateModel, node: &Node, first: u8) {
         None,
         "C9-8 item 3: the ready note needs every step 1 to 9 done"
     );
-    // T-EN-01 is on step 9's bar, which is locked here; its `enabled` is the ready note (mod.rs:3826).
     let bar = m.action_bar(node).primary.unwrap();
     assert!(
         bar.label != "Open your Refugium" || !bar.enabled,
@@ -1670,6 +1669,22 @@ fn c69_done_chain_seat_refused() {
     assert!(m.first_address_ticked());
     assert_eq!(m.rail()[8].status, RailStatus::Done);
     assert_eq!(m.finish_due(&node), m.finish_gate(&node).enabled);
+}
+
+#[test]
+fn c69_done_chain_step9_bar_locked() {
+    let (mut m, node) = chain_step9_done();
+    let line = m.closing_checklist().0[0].line.clone();
+    assert!(m.open_step(9));
+    m.set_closing_tick(&line, false);
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!(p.label, "Open your Refugium");
+    assert!(!p.enabled, "T-EN-01 off while step 7 is not done");
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some(locked("First address").as_str())
+    );
 }
 
 #[test]
