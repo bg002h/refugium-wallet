@@ -77,6 +77,10 @@ pub struct EngraveRow {
     pub label: bool,
     /// Every string of the row's card, in order (E6-3 item 5); one entry for a string row.
     pub strings: Vec<String>,
+    /// The card's kind word: `mr1`, `mk1` or `md1`; empty for the label plate.
+    pub kind_word: &'static str,
+    /// The card's handshake line (T-KE-20, T-KE-35); empty for the label plate.
+    pub handshake: String,
     /// The title of each string of the card (step 7's block titles, E6-8 item 2); the same
     /// length as `strings`.
     pub string_titles: Vec<String>,
@@ -145,6 +149,8 @@ pub fn engrave_groups(
                         kind: TileKind::Card,
                         mark: tile.mark.clone(),
                         label: false,
+                        kind_word: "mr1",
+                        handshake: String::new(),
                         strings: src.card.clone(),
                         string_titles: (1..=n)
                             .map(|i| format!("{}, card string {i} of {n}", card.title))
@@ -164,6 +170,8 @@ pub fn engrave_groups(
                         kind: TileKind::Key,
                         mark: tile.mark.clone(),
                         label: false,
+                        kind_word: "mk1",
+                        handshake: String::new(),
                         string_titles: (1..=m)
                             .map(|j| {
                                 format!("{}, key {}, string {j} of {m}", card.title, tile.mark)
@@ -186,6 +194,8 @@ pub fn engrave_groups(
                     kind: TileKind::Key,
                     mark: String::new(),
                     label: true,
+                    kind_word: "",
+                    handshake: String::new(),
                     strings: vec![LABEL_STRING.to_owned()],
                     string_titles: vec![title],
                     card_no: 0,
@@ -211,6 +221,8 @@ pub fn engrave_groups(
                 kind: TileKind::Key,
                 mark: String::new(),
                 label: false,
+                kind_word: "mk1",
+                handshake: String::new(),
                 string_titles: (1..=m)
                     .map(|i| format!("Extra mk1 plate, string {i} of {m}"))
                     .collect(),
@@ -248,6 +260,19 @@ fn number_cards(groups: &mut [EngraveGroup]) {
         r.card_no = k;
         r.of = total;
     }
+}
+
+/// T-KE-24 for the kit `kit` when it is complete: every row of its group but the label plate's
+/// is ticked in `engraved`, so is every Part 1 row whose `owner` it is, and there is at least one
+/// such row (E6-4 item 4).
+pub fn kit_complete_line(
+    kit: usize,
+    groups: &[EngraveGroup],
+    seeds: &[SeedRow],
+    engraved: &BTreeSet<(usize, String)>,
+) -> Option<String> {
+    let _ = (kit, groups, seeds, engraved);
+    None
 }
 
 /// Whether every row of `groups` but the label plate's is ticked (step 6 is done, C9-4 item 4).
@@ -795,6 +820,21 @@ pub fn seed_rows(
     out
 }
 
+/// One payload of the kit payload as Part 2 shows it (E6-3 item 6, E6-4 item 3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PayloadView {
+    /// The payload's place x, 1-based.
+    pub x: usize,
+    /// The number of payloads y.
+    pub y: usize,
+    /// The number of cards N.
+    pub cards: usize,
+    /// The number of records R.
+    pub records: usize,
+    /// The counts line (T-KE-09, T-KE-34 when y > 1).
+    pub counts: String,
+}
+
 /// The Part 4 choice (E6-4 item 5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EndChoice {
@@ -950,6 +990,22 @@ fn string_rows(card: EngraveRow) -> Vec<EngraveRow> {
 }
 
 impl CreateModel {
+    /// The payloads of the kit payload, as Part 2 shows them; empty with no list.
+    pub fn payloads(&self) -> Vec<PayloadView> {
+        Vec::new()
+    }
+
+    /// T-KE-23 (T-KE-36 when y > 1): the resume line of Part 3.
+    pub fn resume_line(&self) -> Option<String> {
+        None
+    }
+
+    /// T-KE-24 for the kit `kit` when it is complete.
+    pub fn kit_complete(&self, kit: usize) -> Option<String> {
+        let _ = kit;
+        None
+    }
+
     /// Part 1's rows, with their ticks (E6-3 item 1); empty with no card.
     pub fn seed_rows(&self) -> Vec<SeedRow> {
         let Some(m) = self.minted.as_ref() else {

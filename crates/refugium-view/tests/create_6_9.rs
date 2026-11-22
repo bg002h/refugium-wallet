@@ -440,13 +440,9 @@ fn c69p_b_heads() {
     }
     assert_eq!(
         c::ENGRAVE_INTRO,
-        "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed."
+        "Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut."
     );
     assert_eq!(c::ENGRAVED, "Engraved");
-    assert_eq!(
-        c::ENGRAVE_SEED_NOTE,
-        "Seed plates (MS1) are not listed: each is engraved where its seed is made."
-    );
     assert_eq!(
         c::CLOSING_INTRO,
         "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate."

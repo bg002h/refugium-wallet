@@ -12,7 +12,9 @@ mod menu_records;
 mod support;
 
 use c69::{bmo_minted, extras_minted, preset_minted};
-use refugium_view::create::late::{EndChoice, EngraveRow, SeedRow, seed_rows};
+use refugium_view::create::late::{
+    EndChoice, EngraveRow, PlateSource, SeedRow, engrave_groups, kit_complete_line, seed_rows,
+};
 use refugium_view::create::{CreateModel, RailStatus};
 
 /// The card rows of step 6's list, in order.
@@ -357,4 +359,159 @@ fn c6e_step_record_keys() {
     assert!(m3.seed_rows().iter().all(|r| r.ticked));
     assert!(m3.md1_on());
     assert_eq!(m3.end_choice(), Some(EndChoice::Failed));
+}
+
+#[test]
+fn c6e_handshake_line() {
+    let m = preset_minted();
+    let got: Vec<String> = card_rows(&m).into_iter().map(|r| r.handshake).collect();
+    assert_eq!(
+        got,
+        [
+            "Card 1 of 4: mr1, begins mr1q2qyy, ends 3q0s",
+            "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq",
+            "Card 3 of 4: mr1, begins mr1q2qyy, ends 3q0s",
+            "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq",
+        ]
+    );
+}
+
+#[test]
+fn c6e_resume_line() {
+    let mut m = preset_minted();
+    assert_eq!(m.resume_line(), None, "nothing ticked: no resume line");
+    let rows = card_rows(&m);
+    for r in &rows[..2] {
+        m.set_card_engraved(r.kit, &r.string, true);
+    }
+    let want = "Next: card 3 of 4, Ben's kit, the card. On the SeedHammer, start at card 3.";
+    assert_eq!(m.resume_line().as_deref(), Some(want));
+    // Saved and reopened: the same line.
+    let bytes = m.step_record().unwrap().to_bytes();
+    let mut again = preset_minted();
+    again.apply_step_record(Some(&bytes));
+    assert_eq!(again.resume_line().as_deref(), Some(want));
+    // Every counted row ticked: no resume line.
+    for r in &rows[2..] {
+        m.set_card_engraved(r.kit, &r.string, true);
+    }
+    assert_eq!(m.resume_line(), None);
+}
+
+#[test]
+fn c6e_kit_complete() {
+    let mut m = preset_minted();
+    let rows = card_rows(&m);
+    let want = "Ann's kit is complete. Keep each kit apart from the others: never store an mk1 plate with its own seed's ms1 plate.";
+    for r in rows.iter().filter(|r| r.kit == 0) {
+        m.set_card_engraved(r.kit, &r.string, true);
+    }
+    assert_eq!(m.kit_complete(0), None, "Ann's seed plate is not ticked");
+    let seed = m
+        .seed_rows()
+        .into_iter()
+        .find(|r| r.owner == Some(0))
+        .unwrap();
+    m.set_seed_ticked(seed.kit, &seed.name, true);
+    assert_eq!(m.kit_complete(0).as_deref(), Some(want));
+    assert_eq!(m.kit_complete(1), None, "under Ann's kit only");
+}
+
+/// A plate source that gives the plates it holds.
+#[derive(Debug)]
+struct Plates(Vec<String>);
+
+impl PlateSource for Plates {
+    fn plates(&self, _card: &[String], _keys: &[String]) -> Result<Vec<String>, String> {
+        Ok(self.0.clone())
+    }
+}
+
+fn hot_lines(creator_ms1: &str, heir_ms1: &str) -> Vec<String> {
+    [
+        "kit creator (creator):".to_owned(),
+        format!("  ms1 plates: {creator_ms1}"),
+        "  mk1 plates: seat @0".to_owned(),
+        "kit heir1 (heir):".to_owned(),
+        format!("  ms1 plates: {heir_ms1}"),
+        "  mk1 plates: seat @1".to_owned(),
+    ]
+    .to_vec()
+}
+
+#[test]
+fn c6e_hot_kit_tiles() {
+    use refugium_view::create::kits::{KitContext, read};
+    use std::collections::BTreeSet;
+    let ctx = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Alice".to_owned()),
+            ("heir1".to_owned(), "Bob".to_owned()),
+        ],
+        seat_names: vec!["Alice".to_owned(), "Bob".to_owned()],
+        seat_letters: vec![Some('B'), Some('D')],
+    };
+    let src = bmo_minted().finish_source().unwrap();
+    let plates = Plates(vec![
+        "@0=mk1aaaaaaaaaa mk1bbbbbbbbbb".to_owned(),
+        "@1=mk1cccccccccc".to_owned(),
+    ]);
+    for (creator_ms1, heir_ms1, hot_kit, other_kit) in [
+        ("seed B, hot child 24/5 of seed B", "none", 0, 1),
+        ("seed B", "seed D, hot child 24/5 of seed D", 1, 0),
+    ] {
+        let lines = hot_lines(creator_ms1, heir_ms1);
+        let cards = read(&lines, &ctx).cards;
+        // The kit keeps its tiles: the card and the key (and its seed).
+        assert!(cards.iter().all(|c| !c.plain), "{creator_ms1}: read plain");
+        let groups = engrave_groups(&src, &cards, &plates, &[]).unwrap();
+        let titles: Vec<&str> = groups[0].rows.iter().map(|r| r.title.as_str()).collect();
+        assert_eq!(titles, ["Alice's kit, the card", "Alice's kit, key B"]);
+        // Part 1 has the seed plates and the phone wallet seed's plate, once each.
+        let seeds = seed_rows(&lines, &cards, &ctx.titles, &|_: &str| false, Some("D"));
+        let phone: Vec<&SeedRow> = seeds.iter().filter(|r| r.name == "hot D").collect();
+        assert_eq!(phone.len(), 1);
+        assert_eq!(phone[0].title, "Phone wallet seed plate (HOT SEED D)");
+        assert_eq!(phone[0].kit, None);
+        assert_eq!(phone[0].owner, Some(hot_kit));
+        assert_eq!(seeds.iter().filter(|r| r.name == "seed B").count(), 1);
+        // Every other row of the kit ticked: T-KE-24 waits for the phone wallet seed's plate.
+        let ticked_rows = |kit: usize, with_phone: bool| {
+            let mut engraved: BTreeSet<(usize, String)> = BTreeSet::new();
+            for r in groups.iter().flat_map(|g| &g.rows) {
+                for s in &r.strings {
+                    engraved.insert((r.kit, s.clone()));
+                }
+            }
+            let mut seeds = seeds.clone();
+            for r in &mut seeds {
+                r.ticked = r.name != "hot D" || with_phone;
+            }
+            kit_complete_line(kit, &groups, &seeds, &engraved)
+        };
+        assert_eq!(ticked_rows(hot_kit, false), None, "waits for the phone row");
+        assert!(ticked_rows(hot_kit, true).is_some());
+        assert!(
+            ticked_rows(other_kit, false).is_some(),
+            "the other kit does not wait for the phone row"
+        );
+    }
+    // A kit with no row title for its token reads plain: mr's panel, and step 6 is not done.
+    let no_title = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        ..ctx.clone()
+    };
+    let lines = hot_lines("seed B", "none");
+    let cards = read(&lines, &no_title).cards;
+    assert!(cards[1].plain);
+    assert!(engrave_groups(&src, &cards, &plates, &[]).is_err());
+}
+
+#[test]
+fn c6ep_payload_counts() {
+    let m = preset_minted();
+    let p = m.payloads();
+    assert_eq!(p.len(), 1);
+    assert_eq!((p[0].x, p[0].y, p[0].cards, p[0].records), (1, 1, 4, 6));
+    assert_eq!(p[0].counts, "4 cards, 6 records.");
 }
