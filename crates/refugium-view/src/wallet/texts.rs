@@ -65,6 +65,28 @@ pub fn lead_both(e: &str, when: &str, date: &str, last: bool) -> String {
 fn with_last(base: String, last: &str, keep: bool) -> String {
     if keep { format!("{base} {last}") } else { base }
 }
+/// The wait picture's state word for a funded wallet far from opening (board DarkWait).
+pub const STATE_PLENTY: &str = "Plenty of time";
+/// The Activity list's Opens, date wallet with both dates (T-WS-30's form): `<WHEN> or on <DATE>,
+/// whichever comes first`.
+pub fn opens_both(when: &str, date: &str) -> String {
+    format!("{when} or on {date}, whichever comes first")
+}
+/// The Activity list's Opens, wait wallet with a calendar date not reached (T-WS-24's form):
+/// `<OPEN WHEN> or on <DATE>, if that comes first`.
+pub fn opens_wait_calendar(when: &str, date: &str) -> String {
+    format!("{when} or on {date}, if that comes first")
+}
+/// The Activity list's WHEN column: a coin's confirmations.
+pub fn confirmations(n: u64) -> String {
+    if n == 1 {
+        "1 confirmation".to_owned()
+    } else {
+        format!("{n} confirmations")
+    }
+}
+/// The Activity list's Opens column once the coin is open (board D4).
+pub const ACTIVITY_OPEN: &str = "open";
 /// T-WS-26.
 pub const DUE_MOVE: &str = "Your heirs can spend the oldest coins here now: their wait has ended. Move them forward to put them back under a later date.";
 /// T-WS-27.

@@ -9697,7 +9697,9 @@ fn w3a_r9_end_reaches_the_last_control_receive() {
     });
     // Opening with Receive scrolls to the section (SP-9): back to the top first.
     key_press(&app, slint::platform::Key::Home);
-    end_reaches_the_last_control(&app, "Receive", 500.0);
+    // The wallet's Receive here is a column beside the actions card (boards D3, D4): its panel needs
+    // a taller short window than one line of text did.
+    end_reaches_the_last_control(&app, "Receive", 900.0);
 }
 
 #[test]
