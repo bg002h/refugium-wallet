@@ -57,7 +57,7 @@ pub fn read_line(hhmm: &str, blocks: u64) -> String {
 }
 
 pub fn core_line(difference: &str) -> String {
-    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the epochs listed above.")
+    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the wallets shown above.")
 }
 
 pub fn fold(n: usize) -> String {

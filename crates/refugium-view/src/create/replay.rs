@@ -185,7 +185,11 @@ impl CreateModel {
         }
         // W2-11: whether the item had its label plate added (the Mint's result resets it).
         let label = m.sitting.label;
+        let hot = m.sitting.hot.clone();
         m.take_result(called, done.consents, done.creator_letters, replay.now);
+        m.sitting.hot.closing = hot.closing;
+        m.sitting.hot.watch = hot.watch;
+        m.sitting.hot.account = hot.account;
         if label {
             // W2-11: the label plate was added; its run again, or the offer again.
             if let Some(l) = done.label {

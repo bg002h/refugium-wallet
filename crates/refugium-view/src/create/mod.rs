@@ -4555,9 +4555,10 @@ impl CreateModel {
     }
 
     /// Create's finish button (SP-4 item 3): enabled when a card is Minted, the node is Synced
-    /// and no job runs; otherwise disabled with the job's line, or Restore's Check gate's line
-    /// for a node that is not Synced. (SPEC_w2 W2-13's phone-wallet wait is phase B's: no Create
-    /// state for it exists at this base.)
+    /// and no job runs, and the card has no phone wallet or its exchange is complete (SPEC_w2
+    /// W2-13, last paragraph); otherwise disabled with the first applicable reason: the job's
+    /// line, Restore's Check gate's line for a node that is not Synced, then T-EN-03. A preset
+    /// card has no phone wallet.
     pub fn finish_gate(&self, node: &Node) -> Gate {
         if self.minted.is_none() {
             return Gate {
@@ -4570,6 +4571,9 @@ impl CreateModel {
         }
         if node.state() != &NodeState::Synced {
             return Gate::off(crate::restore::check_waits(node.state().name()));
+        }
+        if self.entry == Entry::BuildMyOwn && !self.exchange_complete() {
+            return Gate::off(T_EN_03.to_owned());
         }
         Gate::on()
     }
