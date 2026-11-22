@@ -1669,12 +1669,12 @@ fn scpp_actions_card_layout() {
         (
             "Refresh the wait",
             format!(
-                "{FIXTURE_R} opens by date, so there is no wait to start again. Move forward moves these coins to a later date."
+                "{FIXTURE_R} opens by date, so there is no wait to start again."
             ),
         ),
         (
             "Move forward",
-            format!("{FIXTURE_R} has one epoch only, so there is no later date to move to."),
+            "Epoch I (epoch 1 in mr) lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.".to_owned(),
         ),
     ];
     for (label, reason) in reasons {
@@ -2967,6 +2967,113 @@ fn scpp_walk_refresh() {
     press(&app, "Back to Origin");
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
     assert!(enabled(&app, "Refresh the wait"), "wallet (0, 0)");
+}
+
+/// SP-4 item 4, from the wallet screen (build-journey-closure row 1): the header's "Back to
+/// start" shows Start; the dashboard and the wallet are gone from the window.
+#[test]
+fn journey_back_to_start_from_wallet() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    assert_eq!(route(&app), Route::Wallet);
+    press(&app, "Back to start");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(has_label(&app, "Create a Refugium"), "Start's entries");
+    assert!(!has_label(&app, "Refresh the wait"), "the wallet is gone");
+    assert!(!has_label(&app, "Confirmed"), "the dashboard is gone");
+}
+
+/// SP-11, Move forward past step 1 (build-journey-closure row 3): the wallet, Move forward, its
+/// step 1 (no block, no sentence), Fee rate, Continue, step 2 ("Save for signing") with the
+/// target output marked T-AC-30, Save, then T-AC-31 returns to the wallet.
+#[test]
+fn scpp_walk_move_forward() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let target = addr_of(0, 0);
+    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    assert_eq!(a.get_title().as_str(), "Move forward");
+    assert!(!a.get_has_block(), "Move forward never has a block");
+    a.invoke_fee_edited("1.5".into());
+    pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
+    let d = set_descs();
+    let utxo = |n: u64, amount: &str, parent: &str| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([target]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    sc.reply_text(
+        Method::ListUnspent,
+        &format!(
+            "[{}, {}]",
+            utxo(1, "0.00150000", &d[0]),
+            utxo(2, "0.00050000", &d[1])
+        ),
+    );
+    sc.reply_text(
+        Method::WalletCreateFundedPsbt,
+        &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+    );
+    sc.reply_text(
+        Method::DecodePsbt,
+        &format!(
+            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+             {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
+             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+        ),
+    );
+    press(&app, "Continue");
+    pump_until(&app, "step 2", |a| {
+        idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
+    });
+    assert!(
+        a.get_step2_text()
+            .as_str()
+            .starts_with(&format!("{target}: 0.00199859 sBTC (")),
+        "the output with T-AC-30: {}",
+        a.get_step2_text()
+    );
+    assert_eq!(
+        a.get_back_label().as_str(),
+        "Back to What changes",
+        "T-AC-32"
+    );
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the dialog", |a| {
+        a.global::<mr_gui::ui::ActionBridge>().get_save_open()
+    });
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("walk-move-{}.psbt", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    a.set_save_path(path.display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| {
+        !a.global::<mr_gui::ui::ActionBridge>().get_save_open()
+            && !a
+                .global::<mr_gui::ui::ActionBridge>()
+                .get_saved_text()
+                .is_empty()
+    });
+    assert!(path.exists(), "the file is written");
+    assert!(
+        a.get_saved_text()
+            .as_str()
+            .starts_with(&format!("Saved to {}.", path.display())),
+        "Saved to <path>."
+    );
+    assert_eq!(a.get_back_label().as_str(), "Back to Origin", "T-AC-31");
+    press(&app, "Back to Origin");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
 }
 
 /// The whole walk (plan G1): Restore, Open your Refugium, the dashboard, a stub cell, the

@@ -5,7 +5,7 @@ use argon2::{Algorithm, Argon2, AssociatedData, ParamsBuilder, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use unicode_normalization::UnicodeNormalization;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use super::file::Random;
 
@@ -318,6 +318,14 @@ pub struct Record {
     pub data: Vec<u8>,
 }
 
+impl Drop for Record {
+    fn drop(&mut self) {
+        self.data.zeroize();
+    }
+}
+
+impl ZeroizeOnDrop for Record {}
+
 /// One item: its item record's fields and the records after it, up to the
 /// next item record, in file order.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -332,12 +340,18 @@ pub struct Item {
     pub records: Vec<Record>,
 }
 
+// Its records zeroize themselves on drop.
+impl ZeroizeOnDrop for Item {}
+
 /// The records of slot 0's body, as items.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Body {
     /// The items in file order.
     pub items: Vec<Item>,
 }
+
+// Its items' records zeroize themselves on drop.
+impl ZeroizeOnDrop for Body {}
 
 /// Why a body does not parse or encode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
