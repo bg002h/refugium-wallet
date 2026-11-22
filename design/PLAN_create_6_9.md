@@ -373,10 +373,16 @@ ERRATA A design/SPEC_ui_refugium_wallet.md Steps 6 to 9 are design/SPEC_create_6
 ERRATA B design/SPEC_w2_mr_gui_sitting.md on steps 5, 6 and 8
 ERRATA B design/SPEC_gui_save_load_v0.md 0x000D
 ERRATA D design/SPEC_screens_plan.md design/SPEC_create_6_9.md C9-8
+ERRATA D design/SPEC_screens_plan.md Create's finish is on its last step (preset step 9, Build my own step 10).
 ERRATA E design/SPEC_grid.md Built by design/SPEC_create_6_9.md C9-10.
 ERRATA E design/SPEC_grid.md design/SPEC_create_6_9.md C9-9 and C9-10
+ERRATA E design/SPEC_screens_plan.md Settings and "How Refugium works" are built by design/SPEC_create_6_9.md C9-9 and C9-10; they are no longer T-NV-01 pages.
 
-(E-C1 and E-C6's step 8 and 9 meaning are applied in A and D with the text of the spec's errata; the lines above are
+(E-C6's step 8 and 9 meaning is applied in A and D with the text of the spec's errata. E-C1 is applied in D, in
+SPEC_screens_plan.md line `- Create steps 6-9; Create's finish moves to step 9 with them (SP-4 item 3).`, with the replacement text of the
+spec's E-C1 on one line. E-C4 is applied in E3, in SPEC_screens_plan.md "Unbuilt targets": the first sentence's list reads "the rail's Plates and
+Signers", the clauses `Settings, the rows "Recovery manual" and "Glossary"; ` and `"How Refugium works", the entries ... in that order.` are
+deleted, and the sentence of the last ERRATA E line is appended after "Each is replaced by its own content when its spec is built.". The lines above are
 the ones with a stable string to find.)
 
 ## Owed to the build
