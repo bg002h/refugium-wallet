@@ -378,6 +378,8 @@ pub struct ActionBar {
     pub primary: Option<BarButton>,
     /// Mint, left of "Continue to Plate plan" once Minted.
     pub mint_secondary: Option<BarButton>,
+    /// "Save as text file…", left of "Continue to Engrave" on the last step before Engrave (C9-3 item 3).
+    pub save_secondary: Option<BarButton>,
     /// The reason shown while the primary button or Mint is disabled.
     pub reason: Option<String>,
 }
@@ -3701,6 +3703,7 @@ impl CreateModel {
             back,
             primary,
             mint_secondary,
+            save_secondary: None,
             reason,
         }
     }

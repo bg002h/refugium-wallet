@@ -1,0 +1,169 @@
+//! Shared fixtures of the Create 6-9 model rows (design/PLAN_create_6_9.md "Test seams"):
+//! a Minted preset card (UI §8.3's example) and a Minted Build my own card, each minted
+//! through mr's real `api::create` over a scripted Core, on signet test keys only.
+#![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, Network, Node, NodeState};
+use refugium_view::create::menu::Band;
+use refugium_view::create::menu::path::PathKind;
+use refugium_view::create::{CreateModel, RealApi, Role, RowId};
+use serde_json::{Value, json};
+
+use crate::menu_records;
+use crate::support::{self, REC0, REC1, TIP_TIME};
+
+/// This computer's clock in these tests (as `tests/create_round.rs`'s `NOW`).
+pub const NOW: u64 = 1_790_986_000;
+
+pub struct FixedClock(pub u64);
+
+impl Clock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+pub const CLOCK: FixedClock = FixedClock(NOW);
+
+/// A tip read that passes checks 5 to 7.
+pub fn tip_reply(blocks: u64, mediantime: u64) -> Value {
+    json!({
+        "chain": "signet",
+        "blocks": blocks,
+        "headers": blocks,
+        "time": NOW,
+        "mediantime": mediantime,
+        "initialblockdownload": false,
+        "pruned": false,
+        "signet_challenge": "512103ad",
+    })
+}
+
+pub fn resolve() -> std::path::PathBuf {
+    std::path::PathBuf::from("/nonexistent/signet/.cookie")
+}
+
+/// A node a Connect gave Synced, its tip at `blocks`.
+pub fn connected(blocks: u64) -> (Node, ScriptedCore) {
+    let sc = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(blocks, TIP_TIME as u64),
+    );
+    let mut node = Node::new(Network::signet(), resolve());
+    let f = sc.factory();
+    node.connect_with(&f, &CLOCK, &resolve).unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// Runs `f` on a thread with `STACK_BYTES` of stack (UI §4.1.1).
+pub fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// Press Mint on `m` at the API spec's tip, through mr's real `api::create`.
+pub fn mint_now(m: &mut CreateModel) {
+    let (mut node, sc) = connected(324_700);
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(324_700, u64::from(TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &CLOCK, &RealApi)).unwrap();
+}
+
+/// Toggle a letter in the row's first seat-holding set.
+fn one_toggle(m: &mut CreateModel, id: RowId, letter: char) {
+    if let Some(r) = m.roles(id).into_iter().find(|r| *r != Role::Helper) {
+        m.toggle_kit_letter(id, r, letter);
+    }
+}
+
+/// UI §8.3's example, steps 1 and 2: `owner-heir`, Guided, a creator (B) and an
+/// heir (P), seat map `B,P`, the sibling tick, with its two key records.
+pub fn preset_example() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let a = m.participants()[0];
+    assert_eq!(m.roles(a), [Role::Creator]);
+    m.set_name(a, "Ann");
+    one_toggle(&mut m, a, 'B');
+    let b = m.participants()[1];
+    assert_eq!(m.roles(b), [Role::Heir]);
+    m.set_name(b, "Ben");
+    one_toggle(&mut m, b, 'P');
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true)
+    }
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    m
+}
+
+/// The preset example, Minted.
+pub fn preset_minted() -> CreateModel {
+    let mut m = preset_example();
+    mint_now(&mut m);
+    assert!(m.minted().is_some(), "the preset example mints");
+    m
+}
+
+/// Fill every key, tick the other-cards answer and every first-word check.
+fn ready(m: &mut CreateModel) {
+    const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
+    support::records_everywhere(m);
+    for s in 0..m.seat_count() {
+        assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+}
+
+fn add_path(
+    m: &mut CreateModel,
+    r: refugium_view::create::menu::RefugeId,
+    ticked: &[RowId],
+    kind: PathKind,
+) {
+    m.open_picker(r);
+    for t in ticked {
+        m.picker_tick(*t, true);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("the path is added");
+}
+
+/// Build my own, Minted: Alice (Creator) and Bob (Heir), one Vault refuge with
+/// Alice's Multisig and Bob as Primary heir (a one-refuge card).
+pub fn bmo_minted() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = m.add_person();
+    m.set_person_name(b, "Bob");
+    m.tick_role(b, Role::Heir, true);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    ready(&mut m);
+    mint_now(&mut m);
+    assert!(m.minted().is_some(), "the Build my own fixture mints");
+    m
+}

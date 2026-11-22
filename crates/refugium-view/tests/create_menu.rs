@@ -200,15 +200,17 @@ fn s4_rail_ten_steps() {
     assert_eq!(m.kicker(3), "STEP 3 OF 10");
     assert_eq!(m.kicker(10), "STEP 10 OF 10");
     assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
-    // Steps 7 to 10: disabled, with today's reason.
-    for r in &rail[6..] {
+    // Steps 7 to 10 (C9-16 row 2): locked with T-CE-40 naming the first step before them that
+    // is not done, no Q-6 text. Step 7 opens once a card is Minted.
+    for (i, r) in rail.iter().enumerate().skip(6) {
         assert!(!r.open, "{}", r.title);
+        let first = rail[..i]
+            .iter()
+            .find(|e| e.status != RailStatus::Done)
+            .expect("a step before is not done");
         assert_eq!(
-            r.reason,
-            Some(
-                "Engraving, the closing sitting, signer registration and the first address are \
-                 not part of this version."
-            ),
+            r.reason.as_deref(),
+            Some(format!("Finish {} first.", first.title).as_str()),
             "{}",
             r.title
         );
@@ -248,7 +250,7 @@ fn s4_action_bar_texts() {
             Some("Continue to Seeds and keys".to_owned()),
             Some("Continue to Check and mint".to_owned()),
             None,
-            None,
+            Some("Continue to Engrave".to_owned()),
         ]
     );
     // The bar itself, at the steps that can be reached.
@@ -276,6 +278,7 @@ fn s4_action_bar_texts() {
         p.bar_labels(2).1.as_deref(),
         Some("Continue to Seeds and keys")
     );
+    assert_eq!(p.bar_labels(5).1.as_deref(), Some("Continue to Engrave"));
 }
 
 // ---- G2: people and roles (S4-3) ---------------------------------------------
@@ -4729,7 +4732,8 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     );
     assert!(p.enabled);
     assert_eq!(bar.mint_secondary.unwrap().label, "Minted");
-    // Step 6: Save is the primary; Back goes to step 5.
+    // Step 6 (C9-16 row 10): "Continue to Engrave" is the primary and Save the secondary;
+    // Back goes to step 5.
     assert!(m.open_step(6));
     assert_eq!(m.current_step(), 6);
     let bar = m.action_bar(&node);
@@ -4738,7 +4742,16 @@ fn s2_bmo_rail_gates_pages_and_bar() {
         (b.label.as_str(), b.opens, b.enabled),
         ("Back to Check and mint", Some(5), true)
     );
-    assert_eq!(bar.primary.unwrap().label, "Save as text file…");
+    let p = bar.primary.unwrap();
+    assert_eq!(
+        (p.label.as_str(), p.opens, p.enabled),
+        ("Continue to Engrave", Some(7), true)
+    );
+    let sv = bar.save_secondary.unwrap();
+    assert_eq!(
+        (sv.label.as_str(), sv.opens, sv.enabled),
+        ("Save as text file…", None, true)
+    );
     assert!(bar.mint_secondary.is_none());
     // A change clears the card: step 5 needs attention until the next Mint, 6 closes.
     assert!(m.open_step(5));
@@ -6750,17 +6763,18 @@ fn minted_with<F: Fn(&mut Vec<String>) + Send + Sync>(
     (m, cards)
 }
 
-const S6_T8: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
+/// T-CE-42 (C9-16 row 7), in place of Q-7.
+const S6_T8: &str = "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
 
 #[test]
 fn s6_closing_line() {
-    // Build my own's step 6 (Minted) shows S6-T8, once, after the end note.
+    // Build my own's step 6 (Minted) shows T-CE-42 (S6_T8), once; there is no end note.
     let (m, ..) = m15d();
     assert!(m.step5().is_none(), "no step 6 data before Mint");
     let (m, _) = minted_cards(m);
     let s = m.step5().expect("Minted");
     assert_eq!(s.closing_line, Some(S6_T8));
-    assert!(s.end_note.starts_with("Create ends here in this version"));
+    assert!(!format!("{s:?}").contains("Create ends here"));
     assert!(!s.other_lines.iter().any(|l| l.contains("offline computer")));
     // Plan leg: the Preset entry's step 5 data has no closing line.
     let mut p = CreateModel::new();
