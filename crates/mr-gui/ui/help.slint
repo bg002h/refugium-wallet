@@ -1,0 +1,674 @@
+// Create 6-9 spec C9-9 to C9-11 (in design/): the first-open explainer "How
+// Refugium works", the hover definition of the word "refuge", the Settings page with its one
+// switch "Show definitions of Refugium words", and the modal that opens when it goes Off. Every
+// text is refugium-view's (`texts.rs`); Rust sets it on `HelpBridge` once and keeps the
+// settings (`app_settings.rs`).
+import { Motion, Theme } from "theme.slint";
+import { FocusRing, Heading, IceButton, Icon, Kicker } from "widgets.slint";
+import { Route, ShellBridge } from "bridge.slint";
+import { Modal } from "round/modal.slint";
+import { RoundPage } from "round/parts.slint";
+
+export global HelpBridge {
+    // Whether definitions of Refugium words show (default On); Rust keeps it in `app-settings`.
+    in-out property <bool> definitions: true;
+    // The texts, set once by Rust.
+    in property <string> explainer-title;
+    in property <string> explainer-close;
+    in property <string> explainer-panel;
+    in property <string> entry-finding;
+    in property <string> entry-manual;
+    in property <string> entry-glossary;
+    in property <string> explainer-line;
+    in property <string> hd-eyebrow;
+    in property <string> hd-word;
+    in property <string> hd-text;
+    in property <string> hd-more-text;
+    in property <string> hd-more;
+    in property <string> hd-less;
+    in property <string> hd-source;
+    in property <string> hd-link;
+    in property <string> settings-kicker;
+    in property <string> settings-title;
+    in property <string> help-heading;
+    in property <string> help-switch;
+    in property <string> help-switch-desc;
+    in property <string> help-kept;
+    in property <string> state-on;
+    in property <string> state-off;
+    in property <string> row-manual;
+    in property <string> row-glossary;
+    in property <string> off-title;
+    in property <string> off-body;
+    in property <string> off-how;
+    in property <string> off-step-1;
+    in property <string> off-step-2;
+    in property <string> off-turn-back-on;
+    in property <string> off-keep-off;
+    // The explainer (C9-9): open or not, and whether the header's button opened it (focus
+    // returns there on close).
+    in-out property <bool> explainer-open: false;
+    in-out property <bool> explainer-header: false;
+    // Each change gives the header's "How Refugium works" button the keyboard focus.
+    in-out property <int> header-grab: 0;
+    // One of "Finding your way", "Recovery manual", "Glossary": Rust opens its page and brings
+    // the explainer back when the page closes.
+    callback explainer-entry(string);
+    // The off modal (C9-10 item 6) and a request for the switch's focus.
+    in-out property <bool> off-open: false;
+    in-out property <int> switch-grab: 0;
+    // Set by Rust when the card's link opens Settings: the switch takes the focus as it opens
+    // (C9-10 item 4); any other opening focuses no stop.
+    in-out property <bool> focus-switch: false;
+    // The switch asks for On or Off; Rust keeps it and opens the off modal on On to Off.
+    callback set-definitions(bool);
+    // "Turn them back on": Rust sets On.
+    callback turn-back-on();
+    // The card's link T-GR-65: Rust opens Settings.
+    callback open-settings();
+    // The word's card (C9-10 item 3). Pointer and focus facts the word and the card report; the
+    // card shows while `card-open`.
+    in-out property <bool> card-open: false;
+    in-out property <bool> card-more: false;
+    in-out property <bool> card-by-pointer: false;
+    in-out property <bool> ptr-word: false;
+    in-out property <bool> ptr-card: false;
+    in-out property <bool> focus-word: false;
+    in-out property <bool> focus-card: false;
+    in-out property <bool> dismissed: false;
+    // Each change gives the word the keyboard focus (Esc in the card).
+    in-out property <int> word-grab: 0;
+    // The word's rectangle in window coordinates.
+    in-out property <length> word-x: 0px;
+    in-out property <length> word-y: 0px;
+    in-out property <length> word-w: 0px;
+    in-out property <length> word-h: 0px;
+    // The window's height: the room a card below the word needs.
+    in-out property <length> window-h: 100000px;
+    public function close-card() {
+        root.card-open = false;
+        root.card-more = false;
+    }
+}
+
+// The sliders icon (a decorative path; its control carries the name).
+export global HelpIcons {
+    out property <string> sliders: "M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1 M15 4v4 M9 10v4 M17 16v4";
+}
+
+// One defined word (C9-10 items 1 and 2): a dotted underline at rest, a solid `ice` one with the
+// hover shade under the pointer, a 44 px hit area, a Tab stop with the focus ring, role button,
+// the word as its name and T-GR-60 as its description. The card opens on 500 ms of pointer rest
+// or at once on focus. The word is its own text, so the control overlaps no other text.
+component DefWord inherits Rectangle {
+    in property <string> word;
+    in property <length> font-size: 19px;
+    in property <string> family: Theme.display;
+    in property <int> weight: 600;
+    in property <length> spacing: 0px;
+    out property <bool> focused: focus.has-focus;
+    out property <length> text-width: label.preferred-width;
+    property <bool> hover: touch.has-hover;
+    border-radius: 4px;
+    background: root.hover ? Theme.nav-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.word;
+    accessible-description: HelpBridge.hd-text;
+    accessible-action-default => { root.show(false); }
+    forward-focus: focus;
+    property <int> grab: HelpBridge.word-grab;
+    changed grab => { focus.focus(); }
+    function show(by-pointer: bool) {
+        HelpBridge.word-x = root.absolute-position.x;
+        HelpBridge.word-y = root.absolute-position.y;
+        HelpBridge.word-w = root.width;
+        HelpBridge.word-h = root.height;
+        HelpBridge.card-by-pointer = by-pointer;
+        HelpBridge.card-open = true;
+    }
+    changed hover => {
+        HelpBridge.ptr-word = root.hover;
+        if (!root.hover) { HelpBridge.dismissed = false; }
+    }
+    // 500 ms of pointer rest opens the card.
+    Timer {
+        interval: 500ms;
+        running: root.hover && !HelpBridge.card-open && !HelpBridge.dismissed;
+        triggered => { root.show(true); }
+    }
+    // The pointer left both the word and the card (and nothing holds the focus there): the card
+    // goes after a short pause, so the pointer can cross from the word to the card.
+    Timer {
+        interval: 150ms;
+        running: HelpBridge.card-open && HelpBridge.card-by-pointer && !HelpBridge.ptr-word && !HelpBridge.ptr-card
+            && !HelpBridge.focus-card && !HelpBridge.focus-word;
+        triggered => { HelpBridge.close-card(); }
+    }
+    focus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape && HelpBridge.card-open) {
+                HelpBridge.close-card();
+                HelpBridge.dismissed = true;
+                return accept;
+            }
+            if (e.text == " " || e.text == Key.Return) {
+                if (!HelpBridge.card-open) { root.show(false); }
+                else { HelpBridge.card-more = !HelpBridge.card-more; }
+                return accept;
+            }
+            reject
+        }
+        changed has-focus => {
+            HelpBridge.focus-word = self.has-focus;
+            if (self.has-focus) {
+                HelpBridge.dismissed = false;
+                root.show(false);
+            } else if (!HelpBridge.focus-card && !HelpBridge.ptr-card) {
+                HelpBridge.close-card();
+            }
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; }
+    label := Text {
+        x: 0px;
+        width: parent.width;
+        height: parent.height;
+        text: root.word;
+        font-family: root.family;
+        font-weight: root.weight;
+        font-size: root.font-size;
+        letter-spacing: root.spacing;
+        color: Theme.text;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    // The underline: dotted at rest, solid `ice` under the pointer.
+    if !root.hover: Rectangle {
+        x: 0px;
+        y: parent.height / 2 + 12px;
+        width: parent.width;
+        height: 1px;
+        accessible-role: none;
+        for i in Math.floor(parent.width / 4px): Rectangle {
+            x: i * 4px;
+            width: 2px;
+            height: 1px;
+            background: Theme.text;
+            accessible-role: none;
+        }
+    }
+    if root.hover: Rectangle {
+        x: 0px;
+        y: parent.height / 2 + 12px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.ice;
+        accessible-role: none;
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 6px;
+    }
+}
+
+// A heading that holds one defined word: the text before it, the word as a control, the text
+// after it (one text when definitions are Off or the heading holds no defined word). The
+// heading as a whole is the row's accessible name.
+export component DefHeading inherits Rectangle {
+    in property <string> text;
+    in property <string> before;
+    in property <string> word;
+    in property <string> after;
+    horizontal-stretch: 1;
+    if !HelpBridge.definitions || root.word == "": Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.display;
+        font-weight: 600;
+        font-size: 19px;
+        letter-spacing: 0.76px;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    if HelpBridge.definitions && root.word != "": HorizontalLayout {
+        alignment: start;
+        Text {
+            text: root.before;
+            font-family: Theme.display;
+            font-weight: 600;
+            font-size: 19px;
+            letter-spacing: 0.76px;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: dw.text-width;
+            dw := DefWord {
+                y: (parent.height - 44px) / 2;
+                width: parent.width;
+                height: 44px;
+                word: root.word;
+                spacing: 0.76px;
+            }
+        }
+        Text {
+            text: root.after;
+            horizontal-stretch: 1;
+            overflow: elide;
+            font-family: Theme.display;
+            font-weight: 600;
+            font-size: 19px;
+            letter-spacing: 0.76px;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// The word's card (C9-10 item 3), 320 px wide like the grid's: the eyebrow, the word, T-GR-60,
+// More (then Less and T-GR-61), the source line, a separator and the link. Below the word with
+// its point aimed at it, above when there is no room; no animation. Always present, shown by
+// `visible`, so the pointer reaching it is seen. The pointer on the card (or its point) keeps it.
+export component DefCard inherits Rectangle {
+    // The word's rectangle in this card's parent coordinates, and the room below.
+    in property <length> word-x;
+    in property <length> word-y;
+    in property <length> word-w;
+    in property <length> word-h;
+    in property <length> bound-w;
+    in property <length> bound-h;
+    property <bool> above: HelpBridge.word-y + HelpBridge.word-h + 12px + root.height > HelpBridge.window-h;
+    property <length> centre: root.word-x + root.word-w / 2;
+    width: 320px;
+    height: lines.preferred-height + 24px;
+    x: max(0px, min(root.centre - 160px, root.bound-w - 320px));
+    y: root.above ? root.word-y - 12px - root.height : root.word-y + root.word-h + 12px;
+    visible: HelpBridge.card-open && HelpBridge.definitions;
+    background: Theme.card;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    drop-shadow-blur: 32px;
+    drop-shadow-color: Theme.ground.transparentize(0.45);
+    drop-shadow-offset-x: 0px;
+    drop-shadow-offset-y: 12px;
+    property <bool> inside: more-btn.focused || link-btn.focused;
+    changed inside => {
+        HelpBridge.focus-card = root.inside;
+        if (!root.inside && !HelpBridge.focus-word && !HelpBridge.ptr-card && !HelpBridge.card-by-pointer) {
+            HelpBridge.close-card();
+        }
+    }
+    // The pointer on the card, its point or one of its buttons keeps it open.
+    property <bool> over: card-touch.has-hover || more-btn.pointer-over || link-btn.pointer-over;
+    changed over => { HelpBridge.ptr-card = root.over; }
+    card-touch := TouchArea {
+        y: root.above ? 0px : -12px;
+        height: parent.height + 12px;
+    }
+    Path {
+        x: root.centre - root.x - 6px;
+        y: root.above ? root.height - 1px : -11px;
+        width: 12px;
+        height: 12px;
+        viewbox-width: 12;
+        viewbox-height: 12;
+        commands: root.above ? "M0 0 L6 11 L12 0" : "M0 11 L6 0 L12 11";
+        fill: Theme.card;
+        stroke-width: 1px;
+        stroke: Theme.control-edge;
+        accessible-role: none;
+    }
+    // Esc inside the card closes it, the focus back on the word.
+    FocusScope {
+      focus-on-click: false;
+      focus-on-tab-navigation: false;
+      key-pressed(e) => {
+        if (e.text == Key.Escape && HelpBridge.card-open) {
+            HelpBridge.close-card();
+            HelpBridge.dismissed = true;
+            HelpBridge.word-grab += 1;
+            return accept;
+        }
+        reject
+      }
+      lines := VerticalLayout {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        spacing: 8px;
+        Text {
+            text: HelpBridge.hd-eyebrow;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            letter-spacing: 2.16px;
+            color: Theme.caption;
+        }
+        Text {
+            text: HelpBridge.hd-word;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 700;
+            color: Theme.text;
+        }
+        Text {
+            text: HelpBridge.hd-text;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            alignment: start;
+            more-btn := IceButton {
+                label: HelpBridge.card-more ? HelpBridge.hd-less : HelpBridge.hd-more;
+                icon: HelpBridge.card-more ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6";
+                expandable: true;
+                expanded: HelpBridge.card-more;
+                clicked => { HelpBridge.card-more = !HelpBridge.card-more; }
+            }
+        }
+        if HelpBridge.card-more: Text {
+            text: HelpBridge.hd-more-text;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        Text {
+            text: HelpBridge.hd-source;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: Theme.caption;
+        }
+        Rectangle { height: 1px; background: Theme.line-soft; accessible-role: none; }
+        HorizontalLayout {
+            alignment: start;
+            link-btn := IceButton {
+                label: HelpBridge.hd-link;
+                icon: HelpIcons.sliders;
+                clicked => { HelpBridge.close-card(); HelpBridge.open-settings(); }
+            }
+        }
+      }
+    }
+}
+
+// The first-open explainer (C9-9): the title and a close button, the panel area (T-NV-01 once:
+// the three panels wait for a drawn board, STOP-11), three buttons, a separator, and B-14.
+export component ExplainerModal inherits Modal {
+    function close() {
+        HelpBridge.explainer-open = false;
+        if (HelpBridge.explainer-header) { HelpBridge.header-grab += 1; }
+    }
+    init => { x-close.focus(); }
+    focus-first => { x-close.focus(); }
+    focus-last => { glossary.focus(); }
+    cancel => { root.close(); }
+    VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 12px;
+            Heading {
+                text: HelpBridge.explainer-title;
+                font-size: 26px;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+            x-close := IceButton {
+                icon-only: true;
+                label: HelpBridge.explainer-close;
+                icon: "M6 6l12 12 M18 6L6 18";
+                clicked => { root.close(); }
+            }
+        }
+        Text {
+            text: HelpBridge.explainer-panel;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            finding := IceButton {
+                label: HelpBridge.entry-finding;
+                clicked => { HelpBridge.explainer-open = false; HelpBridge.explainer-entry(HelpBridge.entry-finding); }
+            }
+            manual := IceButton {
+                label: HelpBridge.entry-manual;
+                clicked => { HelpBridge.explainer-open = false; HelpBridge.explainer-entry(HelpBridge.entry-manual); }
+            }
+            glossary := IceButton {
+                label: HelpBridge.entry-glossary;
+                clicked => { HelpBridge.explainer-open = false; HelpBridge.explainer-entry(HelpBridge.entry-glossary); }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; accessible-role: none; }
+        HorizontalLayout {
+            spacing: 10px;
+            Icon { d: HelpIcons.sliders; y: 2px; }
+            Text {
+                text: HelpBridge.explainer-line;
+                wrap: word-wrap;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text-muted;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+// The modal after the switch goes from On to Off (C9-10 item 6): "Keep them off" is the default
+// (Enter and Esc); "Turn them back on" sets On.
+export component OffModal inherits Modal {
+    function keep() {
+        HelpBridge.off-open = false;
+        HelpBridge.switch-grab += 1;
+    }
+    init => { keep-btn.focus(); }
+    focus-first => { back-btn.focus(); }
+    focus-last => { keep-btn.focus(); }
+    cancel => { root.keep(); }
+    VerticalLayout {
+        spacing: 14px;
+        Heading {
+            text: HelpBridge.off-title;
+            font-size: 26px;
+            wrap: word-wrap;
+        }
+        Text {
+            text: HelpBridge.off-body;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        Text {
+            text: HelpBridge.off-how;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 700;
+            color: Theme.text;
+        }
+        Text {
+            text: "1. " + HelpBridge.off-step-1;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        Text {
+            text: "2. " + HelpBridge.off-step-2;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            back-btn := IceButton {
+                label: HelpBridge.off-turn-back-on;
+                clicked => { HelpBridge.off-open = false; HelpBridge.turn-back-on(); HelpBridge.switch-grab += 1; }
+            }
+            keep-btn := IceButton {
+                label: HelpBridge.off-keep-off;
+                primary: true;
+                clicked => { root.keep(); }
+            }
+        }
+    }
+}
+
+// The switch of Settings: role switch, the label as its name, "On" or "Off" as its value.
+component HelpSwitch inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    callback toggled();
+    out property <bool> focused: focus.has-focus;
+    width: 52px;
+    height: 28px;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    background: root.on ? Theme.ice-deep : Theme.empty-bar;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.on;
+    accessible-value: root.on ? HelpBridge.state-on : HelpBridge.state-off;
+    accessible-action-default => { root.toggled(); }
+    forward-focus: focus;
+    public function grab() { focus.focus(); }
+    focus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.toggled(); return accept; }
+            reject
+        }
+    }
+    TouchArea {
+        clicked => { focus.focus(); root.toggled(); }
+        mouse-cursor: pointer;
+    }
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.text;
+        accessible-role: none;
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 14px;
+    }
+}
+
+// Settings (C9-10 item 5): the kicker, the title, and one card: "Help while you learn", the
+// switch row, the hint line and the rows that open the Recovery manual and the glossary pages.
+export component SettingsPage inherits RoundPage {
+    content-height: body.preferred-height;
+    public function opened() {
+        if (HelpBridge.focus-switch) {
+            HelpBridge.focus-switch = false;
+            sw.grab();
+        }
+    }
+    property <int> tok: HelpBridge.switch-grab;
+    changed tok => { sw.grab(); }
+    body := VerticalLayout {
+        padding: 32px;
+        spacing: 18px;
+        alignment: start;
+        Kicker { text: HelpBridge.settings-kicker; }
+        Heading {
+            text: HelpBridge.settings-title;
+            font-size: 34px;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            background: Theme.panel;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.control-edge;
+            preferred-height: card.preferred-height + 40px;
+            card := VerticalLayout {
+                x: 20px;
+                y: 20px;
+                width: parent.width - 40px;
+                spacing: 14px;
+                Text {
+                    text: HelpBridge.help-heading;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    font-weight: 700;
+                    color: Theme.text;
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text {
+                            text: HelpBridge.help-switch;
+                            wrap: word-wrap;
+                            font-family: Theme.body;
+                            font-size: Theme.body-size;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: HelpBridge.help-switch-desc;
+                            wrap: word-wrap;
+                            font-family: Theme.body;
+                            font-size: Theme.body-size;
+                            color: Theme.text-muted;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 4px;
+                        sw := HelpSwitch {
+                            on: HelpBridge.definitions;
+                            label: HelpBridge.help-switch;
+                            toggled => { HelpBridge.set-definitions(!HelpBridge.definitions); }
+                        }
+                        Text {
+                            text: HelpBridge.definitions ? HelpBridge.state-on : HelpBridge.state-off;
+                            horizontal-alignment: center;
+                            font-family: Theme.body;
+                            font-size: Theme.body-size;
+                            color: Theme.text;
+                        }
+                    }
+                }
+                Text {
+                    text: HelpBridge.help-kept;
+                    wrap: word-wrap;
+                    font-family: Theme.body;
+                    font-size: Theme.tag-min;
+                    color: Theme.caption;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: HelpBridge.row-manual;
+                        clicked => { ShellBridge.navigate(Route.manual-page); }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: HelpBridge.row-glossary;
+                        clicked => { ShellBridge.navigate(Route.glossary-page); }
+                    }
+                }
+            }
+        }
+    }
+}

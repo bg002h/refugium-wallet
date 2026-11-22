@@ -18,6 +18,7 @@ import { ActionBridge, ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
 import { FindingPage, NvPage } from "pages.slint";
+import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
 
@@ -358,6 +359,9 @@ export component AppWindow inherits Window {
     background: Theme.ground;
     default-font-family: Theme.body;
     default-font-size: Theme.body-size;
+    // The room a definition card below its word needs (C9-10 item 3).
+    init => { HelpBridge.window-h = root.height; }
+    changed height => { HelpBridge.window-h = root.height; }
 
     // The window's minimum width (SP-3), read by tests.
     out property <length> window-min-width: root.min-width;
@@ -592,8 +596,33 @@ export component AppWindow inherits Window {
         }
         // The rail's pages and the unbuilt pages behind them (A3, SP-13): each
         // inside the icon rail, Esc doing what Close does.
+        // Settings (C9-10 item 5): its own page; Esc returns to the dashboard.
+        if ShellBridge.route == Route.rail-settings: settings-keys := PageKeys {
+            // No `paging` tie to the off modal: PageKeys would take the focus back when the
+            // modal closes, and the focus belongs on the switch then (C9-10 item 6).
+            esc: true;
+            escaped => { ShellBridge.close-page(); }
+            paged(k) => { settings-page.page(k); }
+            init => { self.focus(); settings-page.opened(); }
+            RailFrame {
+                shown: true;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    settings-page := SettingsPage { vertical-stretch: 1; }
+                    Footer {
+                        round: true;
+                        node-label: NodeBridge.state-name;
+                        band: NodeBridge.band;
+                        tagline: root.tagline;
+                        narrow: root.narrow;
+                    }
+                }
+            }
+        }
         if ShellBridge.route == Route.rail-plates || ShellBridge.route == Route.rail-signers
-            || ShellBridge.route == Route.rail-settings || ShellBridge.route == Route.tour
+            || ShellBridge.route == Route.tour
             || ShellBridge.route == Route.manual-page || ShellBridge.route == Route.glossary-page: nv-keys := PageKeys {
             esc: true;
             escaped => { ShellBridge.close-page(); }
@@ -608,8 +637,7 @@ export component AppWindow inherits Window {
                     nv-page := NvPage {
                         vertical-stretch: 1;
                         top-button: ShellBridge.route == Route.rail-plates ? "Recovery manual" : "";
-                        entries: ShellBridge.route == Route.rail-settings ? ["Recovery manual", "Glossary"]
-                            : ShellBridge.route == Route.tour ? ["Finding your way", "Recovery manual", "Glossary"] : [];
+                        entries: ShellBridge.route == Route.tour ? ["Finding your way", "Recovery manual", "Glossary"] : [];
                         entry(e) => {
                             if (e == "Finding your way") { ShellBridge.navigate(Route.finding-your-way); }
                             else if (e == "Recovery manual") { ShellBridge.navigate(Route.manual-page); }
@@ -721,6 +749,10 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.reopen-question != "": SlReopenQuestion { }
     if SaveLoadBridge.open-question != "" && SaveLoadBridge.open-question-saved: SlOpenQuestionSaved { }
     if SaveLoadBridge.open-question != "" && !SaveLoadBridge.open-question-saved: SlOpenQuestionUnsaved { }
+    // The first-open explainer (C9-9) over the dashboard, and the modal of the switch going Off
+    // (C9-10 item 6) over Settings.
+    if HelpBridge.explainer-open && ShellBridge.route == Route.dashboard: ExplainerModal { }
+    if HelpBridge.off-open: OffModal { }
     // The Receive picker (SP-9), over the dashboard.
     if BalanceBridge.picker-open && ShellBridge.route == Route.dashboard: ReceivePicker { }
 }

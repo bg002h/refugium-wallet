@@ -7229,6 +7229,108 @@ fn sl5_mint_keeps_inputs() {
 }
 
 #[test]
+fn sl5_step_record_saved_on_tick() {
+    // C9-20 item 6, STOP-7 (a): a tick of steps 6 to 9 is work due. It replaces the open
+    // item's step record (no new item), and Continue on a reopen applies the record and opens
+    // the first of steps 6 to 9 not done.
+    let dir = scratch("c69-tick-saved");
+    let svc = std_p1b(&dir);
+    let path = dir.join("s.dat");
+    let mut m = example();
+    m.set_now(NOW);
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let restore = RestoreModel::new();
+    assert!(
+        session.begin_save_with(&m, &restore).is_none(),
+        "nothing due yet"
+    );
+    for r in m.engrave_rows() {
+        m.set_engraved(r.kit, &r.string, true);
+    }
+    assert!(m.open_step(7), "step 7 opens");
+    let job = session
+        .begin_save_with(&m, &restore)
+        .expect("a tick is work due");
+    session.finish_save(job.run());
+    assert!(
+        session.begin_save_with(&m, &restore).is_none(),
+        "the record is written: nothing more is due"
+    );
+    session.close();
+    let want = m.step_record().unwrap().to_bytes();
+    let items = peek(&svc, &path);
+    assert_eq!(items.len(), 1, "no second item");
+    let r = recs_of(&items[0], 0x000D);
+    assert_eq!(r.len(), 1);
+    assert_eq!((r[0].tier, &r[0].data), (2, &want));
+    // Reopen and Continue.
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert_eq!(create.step_record().unwrap().to_bytes(), want);
+    assert_eq!(
+        create.current_step(),
+        7,
+        "Closing sitting: step 6's ticks are kept"
+    );
+    assert!(
+        session.begin_save_with(&create, &restore).is_none(),
+        "the reopened item has nothing due"
+    );
+}
+
+#[test]
+fn sl5_step_record_written_once() {
+    // C9-20 item 6: a Create-made finished setup holds one 0x000D record (home tier 2) at its
+    // Mint, with nothing of steps 6 to 9 done; a later save replaces it.
+    let dir = scratch("c69-step-record");
+    let svc = std_p1b(&dir);
+    let path = dir.join("s.dat");
+    let mut m = example();
+    m.set_now(NOW);
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let want = m.step_record().expect("a card").to_bytes();
+    session.close();
+    let items = peek(&svc, &path);
+    let r = recs_of(&items[0], 0x000D);
+    assert_eq!(r.len(), 1, "one step record");
+    assert_eq!((r[0].tier, &r[0].data), (2, &want));
+    // A second write of the item (records of known kinds replace in place) leaves one.
+    let mut f = create_file(
+        &svc,
+        &dir.join("t.dat"),
+        "pw",
+        vec![
+            draft(1, 10),
+            Record {
+                kind: 0x000D,
+                tier: 2,
+                data: b"first".to_vec(),
+            },
+        ],
+    );
+    let id = item_id(&f);
+    f.save(
+        id,
+        &[
+            draft(2, 10),
+            Record {
+                kind: 0x000D,
+                tier: 2,
+                data: b"later".to_vec(),
+            },
+        ],
+    )
+    .unwrap();
+    let after: Vec<&Record> = f.body().items[0]
+        .records
+        .iter()
+        .filter(|r| r.kind == 0x000D)
+        .collect();
+    assert_eq!(after.len(), 1, "the later record replaced the first");
+    assert_eq!((after[0].tier, &after[0].data[..]), (2, &b"later"[..]));
+}
+
+#[test]
 fn sl5_t24_save_keeps_inputs() {
     let dir = scratch("fix-reopen-t24");
     let svc = std_p1b(&dir);
@@ -7299,9 +7401,9 @@ fn sl5_reopen_list_row() {
         add_draft_item(&svc, &path, &m);
         let rows = list_of(&svc, &path);
         let step = if bmo {
-            "Step 6: Backup kits"
+            "Step 7: Engrave"
         } else {
-            "Step 5: Plate plan"
+            "Step 6: Engrave"
         };
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
@@ -7322,7 +7424,7 @@ fn sl5_reopen_list_row() {
         assert!(!session.item_open(), "{label}");
         assert!(session.reopen_question().is_some(), "{label}");
         // T30 and the button name the step Continue opens: the rail's own title for the entry.
-        let at = if bmo { "Backup kits" } else { "Plate plan" };
+        let at = "Engrave";
         assert_eq!(
             session.reopen_question(),
             Some(format!(
@@ -7437,10 +7539,10 @@ fn sl5_damaged_setup_opens_plates() {
 #[test]
 fn sl5_continue_opens_plate_plan() {
     let mut cases: Vec<(&str, CreateModel, u8, u64)> = vec![
-        ("owner-heir", example(), 5, NOW),
-        ("bmo", bmo_mintable(), 6, NOW),
+        ("owner-heir", example(), 6, NOW),
+        ("bmo", bmo_mintable(), 7, NOW),
         // Not before is the day after NOW; the session's clock reads two days later.
-        ("bmo-dated", bmo_dated("2026-10-04"), 6, NOW + 2 * 86_400),
+        ("bmo-dated", bmo_dated("2026-10-04"), 7, NOW + 2 * 86_400),
     ];
     for (label, m, step, live_clock) in &mut cases {
         m.set_now(NOW);
@@ -7543,7 +7645,7 @@ fn sl5_continue_consented() {
 
     let (mut session, mut create, _restore) = open_asked(&svc, &path);
     press_and_run(&mut session, &mut create, &CardApi);
-    assert_eq!(create.current_step(), 5);
+    assert_eq!(create.current_step(), 6);
     let card = create.minted().expect("Minted");
     assert_eq!(card.strings.join("\n"), one_text(&items[0], 4));
     assert_eq!(card.digest, one_text(&items[0], 5));

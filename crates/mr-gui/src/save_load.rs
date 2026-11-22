@@ -112,6 +112,11 @@ impl SaveState {
         self.restore.clone()
     }
 
+    /// C9-8 item 6 for `card`, from the open file's saved finished setups.
+    pub(crate) fn receive_wait(&self, card: &[String]) -> Option<String> {
+        self.session.receive_wait(card)
+    }
+
     /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
     pub(crate) fn receive_warnings(&self, card: &[String]) -> Vec<String> {
         self.session.receive_warnings(card)
@@ -1232,6 +1237,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                 ctl.save.session.finish_continue(done, &mut ctl.model);
                 // The finished setup is the open item, in Create (SL-11).
                 opened = ctl.save.session.item_open();
+                if opened {
+                    // C9-8 item 2: the finish run starts once per opening of the item in this window.
+                    ctl.finish_started = None;
+                }
             }
             JobDone::Close(done) => {
                 let restore = ctl.save.restore.clone();

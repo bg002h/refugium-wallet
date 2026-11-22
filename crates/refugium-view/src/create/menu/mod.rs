@@ -91,8 +91,8 @@ pub const SAVED_AGAIN_WHOLE: &str = "Saved. Save again…";
 pub const SAVE_KIT_NOTES: &str = "Save this kit's notes";
 /// A kit card's save button once its notes are saved (S6-T7).
 pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
-/// Step 6's closing line (S6-T8, walk K6), under the end note.
-pub const KITS_CLOSING_LINE: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
+/// Build my own step 6's closing line (T-CE-42, in place of S6-T8).
+pub const KITS_CLOSING_LINE: &str = "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
 /// Step 6's intro (S6-T2, walk K1).
 pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium Wallet does not engrave in this version.";
 
