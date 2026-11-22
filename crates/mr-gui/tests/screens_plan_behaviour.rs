@@ -592,7 +592,7 @@ fn scpp_dashboard_header() {
         refugium_view::balance::sbtc(200_000)
     );
     assert!(has_label(&app, &total), "T-DB-02 without of-which: {total}");
-    let t = rect_of(&app, "Dashboard");
+    let t = rect_of(&app, "Where your bitcoin rests");
     let tl = rect_of(&app, &total);
     let read = common::text_items(app.window())
         .into_iter()
@@ -2017,7 +2017,7 @@ fn scpp_dashboard_header_buttons() {
         (at[0].x - at[1].x).abs() < 1.0 && (at[1].x - at[2].x).abs() < 1.0,
         "one column: {at:?}"
     );
-    let total = rect_of(&app, "Dashboard");
+    let total = rect_of(&app, "Where your bitcoin rests");
     assert!(at[1].x > total.0, "the right column");
     assert!(enabled(&app, "Receive"), "Receive is on with a read");
     // No read with amounts: Receive is disabled; its reason is the panel's text.
