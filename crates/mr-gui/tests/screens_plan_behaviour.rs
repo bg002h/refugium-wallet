@@ -734,7 +734,7 @@ fn tall(app: &AppWindow) {
 
 fn resize(app: &AppWindow, width: f32) {
     app.window()
-        .set_size(slint::LogicalSize::new(width, 1080.0));
+        .set_size(slint::LogicalSize::new(width, 1500.0));
     pump_until(app, "the resize", |_| true);
 }
 
@@ -2277,16 +2277,12 @@ fn scpp_receive_scroll_focus_press() {
     let sc = script();
     let app = dashboard_with(&sc, 1440.0);
     open_first_wallet(&app);
-    // A window that shows the actions card but not the section below it.
-    let card = button(&app, "Move forward").absolute_position().y + 60.0;
-    assert!(
-        rect_of(&app, T_RH_01).1 > card,
-        "the section is below the card"
-    );
+    // A window that ends just under the Receive here heading (boards D3, D4: the column stands
+    // beside the actions card, so both start at the same height): the section's body is cut off.
+    let card = rect_of(&app, T_RH_01).1 + 90.0;
     app.window().set_size(slint::LogicalSize::new(1440.0, card));
     pump_until(&app, "the resize", |_| true);
-    let h = rect_of(&app, T_RH_01);
-    assert!(h.1 > card, "the section starts below the window: {h:?}");
+    let before = rect_of(&app, T_RH_01);
     add_receive_read(&sc);
     app.window()
         .dispatch_event(WindowEvent::WindowActiveChanged(true));
@@ -2297,6 +2293,10 @@ fn scpp_receive_scroll_focus_press() {
         idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
     });
     let h = rect_of(&app, T_RH_01);
+    assert!(
+        h.1 < before.1 - 100.0,
+        "the page scrolled the section up: {before:?} -> {h:?}"
+    );
     assert!(h.1 >= 0.0 && h.1 + h.3 <= card, "scrolled into view: {h:?}");
     assert_eq!(
         focused(&app).as_deref(),
@@ -3127,4 +3127,46 @@ fn scpp_walk_start_to_finish() {
     assert!(common::shows_line(&app, "Refresh the wait"), "its title");
     app.global::<ShellBridge>().invoke_close_page();
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
+// ---- wallet visuals (boards D3, DarkWait): total, stopwatch, lanes, Activity ---------------
+
+/// A wait wallet opens with its total, the stopwatch ring and its state, one deposit lane and one
+/// Activity row (with its Opens column) per coin, and the actions card still works.
+#[test]
+fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use slint::Model as _;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    assert!(
+        sb.get_wallet_total().ends_with("sBTC"),
+        "{}",
+        sb.get_wallet_total()
+    );
+    assert!(
+        sb.get_wallet_visual() && sb.get_wallet_is_wait(),
+        "a stopwatch, not a tile"
+    );
+    assert_eq!(sb.get_wallet_state(), "Open to heir", "the state word");
+    assert_eq!(
+        sb.get_wallet_tag(),
+        "Open to heir",
+        "the tag beside the title"
+    );
+    // Open to heir: no arc and no blocks left (architect rw169 Q1, s2 M-2).
+    assert_eq!(sb.get_wallet_left(), "", "no blocks left once open");
+    assert_eq!(sb.get_wallet_arc_path(), "", "no arc once open");
+    assert!(sb.get_wallet_lanes().row_count() >= 1);
+    assert_eq!(
+        sb.get_wallet_lanes().row_count(),
+        sb.get_wallet_activity().row_count()
+    );
+    let a = sb.get_wallet_activity().row_data(0).expect("a row");
+    assert!(a.block.starts_with("block "), "{}", a.block);
+    assert!(!a.opens.is_empty(), "the Opens column");
+    assert!(
+        enabled(&app, "Move forward"),
+        "the actions card still works"
+    );
 }

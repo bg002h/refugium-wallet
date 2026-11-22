@@ -33,7 +33,7 @@ fn px(v: f64) -> f32 {
     v as f32
 }
 
-fn tag_kind(tag: Option<Tag>) -> i32 {
+pub(crate) fn tag_kind(tag: Option<Tag>) -> i32 {
     match tag {
         None => 0,
         Some(Tag::Empty) => 1,

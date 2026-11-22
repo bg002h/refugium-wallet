@@ -73,6 +73,30 @@ export struct WalletControl {
     note: string,
 }
 
+// The wallet picture's deposit lane (D3): the bar runs x0 to x1 (0 to 1) on the time axis.
+export struct WalletLane {
+    amount: string,
+    note: string,
+    oldest: bool,
+    bar: bool,
+    x0: float,
+    x1: float,
+}
+
+// One Activity row (D3, D4).
+export struct WalletActivity {
+    when: string,
+    block: string,
+    amount: string,
+    opens: string,
+}
+
+// One row of "Who can spend, and from when" (D4).
+export struct WalletWho {
+    who: string,
+    when: string,
+}
+
 export global ShellBridge {
     // Set by Rust only.
     in property <Route> route: Route.start;
@@ -111,6 +135,23 @@ export global ShellBridge {
     in property <[string]> wallet-card;
     in property <[string]> wallet-deposits;
     in property <[string]> wallet-rows;
+    // The wallet visuals (boards D3, D4): the total, the stopwatch ring or calendar tile with its
+    // state, the deposit lanes, the Activity list and the who-can-spend table.
+    in property <string> wallet-total;
+    in property <bool> wallet-visual;
+    in property <bool> wallet-is-wait;
+    in property <string> wallet-arc-path;
+    in property <bool> wallet-arc-full;
+    in property <bool> wallet-ring-amber;
+    in property <string> wallet-tag;
+    in property <int> wallet-tag-kind;
+    in property <string> wallet-state;
+    in property <string> wallet-left;
+    in property <string> wallet-numeral;
+    in property <bool> wallet-origin;
+    in property <[WalletLane]> wallet-lanes;
+    in property <[WalletActivity]> wallet-activity;
+    in property <[WalletWho]> wallet-who;
     // The actions card (SP-8 item 6): the four buttons in order, mr's panel text (empty when none
     // shows) and T-WS-15.
     in property <[WalletControl]> wallet-controls;
