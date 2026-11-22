@@ -349,6 +349,11 @@ impl RestoreModel {
             .collect()
     }
 
+    /// A step's rail status.
+    pub fn rail_status(&self, _node: &Node, _n: u8) -> crate::create::RailStatus {
+        crate::create::RailStatus::None
+    }
+
     /// Whether step `n`'s Continue is enabled: step 4's is disabled while a
     /// seat check is refused (§12.1 "What each field accepts"); the others
     /// always are.
