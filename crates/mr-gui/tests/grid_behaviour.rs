@@ -2995,3 +2995,20 @@ fn grid_tag_inside_wait_cell() {
         assert!(seen > 0, "{width}: the wait cell shows a tag");
     }
 }
+
+/// A test process that reuses the pid of an earlier one (Windows does, fast) must not read the earlier one's saved
+/// order: the folder of the pid holds a stale "Your order" record, and the grid still starts in creation order.
+#[test]
+fn grid_stale_settings_do_not_leak() {
+    let stale = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
+    std::fs::create_dir_all(&stale).unwrap();
+    std::fs::write(
+        stale.join("grid-settings"),
+        "{\"refugia\":{\"a9385c498f3fdba652055541b73c79e88210951e1ad782507f0a013a61112b29\":\
+         {\"dismissed\":[],\"order\":\"yours\",\"yours\":[1,0,2]}},\"v\":1}",
+    )
+    .unwrap();
+    let app = dashboard_at(1440.0);
+    three(&app);
+    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
+}
