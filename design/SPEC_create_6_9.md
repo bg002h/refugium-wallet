@@ -87,7 +87,9 @@ Two holders walk this. Both have a Minted card and a synced node.
 2. **Rail.** The rail's steps 6 to 9 (preset) or 7 to 10 (Build my own) lose the reason Q-6 and become reachable
    steps. A step opens when the step before it is done `[STOP-6]`. A locked step shows the built locked disc and,
    in the rail's reason line, T-CE-40 with `<step>` = the rail title of the first step before it that is not done.
-   Statuses: a step is **done** when its own "done" rule below holds. It **needs attention** while a step 7
+   Statuses: each of steps 6 to 9 is **done** while its own "done" rule below holds and the step before it is done (the step
+   before step 6 is done while a card is Minted), so step 9 done means every step 1 to 9 is done. A step whose own rule holds
+   but whose step before is not done is locked and shows no status but "needs attention"; its ticks and fields are kept. It **needs attention** while a step 7
    spot-check has found a misengraving (C9-5 part 3) or a step 8 registration is ticked "Refused" (C9-6). Steps 6 to 9
    carry no other status. The rail note (Q-9) is unchanged `[STOP-7]`.
 3. **Action bar.** The built bar (UI §8.3 "The action bar"). Left: "Back to <the previous step's rail title>". Right
@@ -126,7 +128,8 @@ Two holders walk this. Both have a Minted card and a synced node.
    <T-CE-02>".
 3. **Root 1's label plate** (Build my own, W2-11). When it has been added, it is listed last in the Creator's group,
    with its tick and T-CE-03 beside it. Its tick does not count towards "done" (W2-11: "engraved last and can wait").
-4. **Done** when every listed tick except the label plate's is ticked.
+4. **Done** when every listed tick except the label plate's is ticked. Unticking a row whose step 7 spot-check block exists gives that row a new block
+   with new ranges and empty fields (C9-5 item 4), as a misengraving does; ticking it again keeps the new block.
 5. **Below the list:** T-CE-04 (hint role).
 
 ## C9-5 Step 7 Closing sitting `[STOP-2]`
@@ -236,7 +239,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    "the on-screen text and Copy unlock only then"; here only Copy waits) `[STOP-4]`. The clipboard rule is the built
    one (excluded from history, cleared after 60 seconds).
 4. **The limits.** mr's panel shows them. No new composed sentence `[STOP-5: calendar]`.
-5. **Done** when the tick is ticked.
+5. **Done** when the tick is ticked and step 8 is done (C9-3 item 2). A seat set "Refused" after this makes step 9 not done and keeps the tick; only a new e clears it (C9-6 item 8).
 
 ## C9-8 The ready note and the finish `[STOP-8]`
 
@@ -246,7 +249,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    and failure paths) starts by itself, once per opening of the item in this window, at the first moment when step 9
    is done and SP-4 item 3's enabling conditions hold: when the tick is ticked, when the item opens with step 9 done,
    or when the conditions come to hold. After it has started, only its own actions (Try again, Retry, Check again)
-   start it again. While step 9 is not done, T-EN-01 is disabled with T-CE-40 (`<step>` = 'First address'). When step 9 is done and the conditions do not hold, T-EN-01's first applicable reason shows on the bar. The run's output is the Watching block: Restore
+   start it again. A step becoming not done does not stop the run or start it again; the ready note and T-EN-01 follow step 9 done (items 3 and 4). While step 9 is not done, T-EN-01 is disabled with T-CE-40 (`<step>` = 'First address'). When step 9 is done and the conditions do not hold, T-EN-01's first applicable reason shows on the bar. The run's output is the Watching block: Restore
    step 6's built lines for its state (B-9). Its failure states show their actions (Try again, Retry, Check again) in
    the block, as built.
 3. **The ready note** (B-8): a notice with the built check icon in `ice`, title T-CE-29 and line T-CE-30. It shows
@@ -262,7 +265,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    (Receive here, the sidebar Receive, Move forward's target) is disabled. Its reason is T-CE-40 with `<step>` =
    'First address'. An item with no step record (C9-20 item 6; every file saved before this build) counts as step 9
    not done, and its Continue opens the first of steps 6 to 9 that is not done (Engrave, for such an item). The rule
-   ends when step 9 is done.
+   holds while step 9 is not done (C9-3 item 2), also when an earlier step becomes not done after step 9 was done; for a saved item it reads the step record's "done" flags (C9-20 item 6).
 
 ## C9-9 The first-open explainer "How Refugium works"
 
@@ -553,6 +556,12 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_register_refuge_choice_bmo | C9-7 item 2 | Build my own with two refuges, on step 9 (Register signers): one radio per refuge in shape order, refuge 0 chosen at first; choosing refuge 1 sets the wallet line to refuge 1's and clears step 8's rows; refuge 1's file is named `…-r1e<e>s0` and equals `api::member_policy` for shape 1 on C9-6 item 3's inputs; once a seat is Registered the refuge radios are disabled |
 | c69_receive_waits_for_step9 | C9-8 item 6 | a save file holding a finished setup with its Create draft and a step record with step 8 done and step 9 not done, opened (SP-4 item 2), then Restore to Watching: Receive here is disabled with "Finish First address first."; with step 9 done in the record it is enabled |
 | c69_ticks_saved_reopen | C9-20 item 6 | save at step 8 with two seats Registered, reopen: the same step, the same radios, e kept, steps 1 to 5 read-only |
+| c69_done_chain_untick_engrave | C9-3 item 2 | all of steps 6 to 9 done, then a step 6 tick unticked: step 6 reads not done and steps 7, 8 and 9 read "needs attention" (not done) with their ticks and fields kept; ticking it again makes them done |
+| c69_done_chain_untick_closing | C9-3 item 2 | all done, then a step 7 closing line unticked: step 7 and every step after it read not done; step 6 stays done |
+| c69_done_chain_seat_refused | C9-7 item 5 | all done, then a seat set "Refused": step 8 and step 9 read not done, the step 9 tick stays ticked; only a new e clears the tick |
+| c69_untick_engraved_resets_spot | C9-4 item 4 | a step 6 row with a step 7 spot-check block unticked: that row gets a new block with new ranges and empty fields; ticking it again keeps the new block |
+| c69_misengraved_saved_reopen | C9-20 item 6 | a save taken with a misengraved row and the step record's "done" flags and "misengraved" rows, reopened: Continue opens Engrave, the step not done, and the row shows as needing attention with T-CE-15 |
+| c69_finish_runs_on_reopen_same_window | C9-8 item 2 | the same item with step 9 done opened a second time in one window: the finish run starts again on that opening |
 | c69_receive_waits_legacy | C9-8 item 6 | a finished setup with its Create draft and no step record, opened then Restore to Watching: Receive here is disabled with "Finish First address first."; its Continue opens Engrave |
 | c69_step_record_unparsable | C9-20 item 6 | an item whose 0x000D record does not parse: steps 1 to 5 read-only (live), steps 6 to 9 not done |
 | c69_register_typed_tip | C9-6 item 8 | e computed at the Mint's tip; typing a later tip at which the epoch seam answers e + 1 and pressing T-CE-48: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio is cleared, step 8 is not done, live stays; a tip below the kept one shows T-CE-49 and keeps e; with step 9 done before the tip is typed, a change of e clears T-CE-27, step 9 is not done, step 9 shows no address and a save writes "first_address":false; on an item opened from a save, the tip fields and T-CE-48 show only once T-CE-47 is ticked |
@@ -743,10 +752,15 @@ than "refuge". The calendar export (§11). The hot wallet. The explainer's panel
    Every save of the item writes it. Its bytes are UTF-8 JSON: {"v":1, "engraved":[[<kit>,"<string>"],…],
    "closing":["<line>",…], "spot":[{"kit":<kit>,"string":"<string>","ranges":[[<a>,<b>],[<c>,<d>]],
    "misses":[<m>,<m>],"matched":true|false},…], "k":<k>, "e":<e>|null, "tip":[<height>,<median time>]|null,
-   "seats":["registered"|"refused"|null,…], "first_address":true|false, "live":true|false}. `<kit>` is the kit's
+   "seats":["registered"|"refused"|null,…], "first_address":true|false, "live":true|false, "done":[true|false,true|false,true|false,true|false],
+   "misengraved":[[<kit>,"<string>"],…]}. `<kit>` is the kit's
    0-based place in step 6's list; `<string>` is the row's string (C9-4 item 2), `label` for the label plate;
    "closing" holds the ticked lines of step 7 Part 2; `<m>` is a range's mismatch count, 0 to 2; "tip" is the tip e
-   was computed at (C9-6 item 8); "seats" is in seat order. An item with no such record has nothing of steps 6 to 9
+   was computed at (C9-6 item 8); "seats" is in seat order. "done" holds steps 6 to 9 done (C9-3 item 2)
+   in step order as the save found them; a reader without the card (C9-8 item 6, Continue's step) takes step n as done only while
+   its flag and every earlier flag are true, and step 8 also needs "e" and every seat "registered", step 9 also "first_address".
+   "misengraved" holds the rows a spot-check found misengraved and not yet ticked again (C9-5 item 4); the opened item shows
+   them as needing attention with T-CE-15. Both keys are required. An item with no such record has nothing of steps 6 to 9
    done and is not live. A record that does not parse is read as live with nothing of steps 6 to 9 done.
 7. **One mr change, before phase C** (UI §4.1: a library grows what the GUI needs first,
    design/SPEC_ui_refugium_wallet.md@ae4f190:L1336-1341). mr-codec gains `api::member_policy`: `mr member --as policy`
