@@ -3255,6 +3255,53 @@ fn canvas_s10_lower_row_after_receive() {
         own.rect.2
     );
 }
+/// S-10 (panel and off buttons): after the first Receive, at every width, mr's panel ends inside its card (a grid
+/// measured the card before the wrapped text settled), and an off Refresh / Move forward button keeps its natural
+/// height, 44 px (Theme.min-target), beside a reason of any length.
+#[test]
+fn canvas_s10_panel_inside_card_buttons_natural() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    add_receive_read(&sc);
+    press(&app, T_RH_02);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    for w in [1440.0, 1100.0, 800.0, 360.0] {
+        resize(&app, w);
+        for _ in 0..3 {
+            pump_until(&app, "settled", |_| true);
+        }
+        let bx = common::boxes(app.window());
+        let pan = bx
+            .iter()
+            .find(|b| b.types.iter().any(|t| t == "Panel"))
+            .expect("mr's panel")
+            .rect;
+        let card = bx
+            .iter()
+            .filter(|b| {
+                b.types.iter().any(|t| t == "Card")
+                    && b.rect.0 <= pan.0
+                    && b.rect.1 <= pan.1
+                    && b.rect.0 + b.rect.2 >= pan.0 + pan.2
+            })
+            .next_back()
+            .expect("the card holding the panel")
+            .rect;
+        assert!(
+            pan.1 + pan.3 <= card.1 + card.3 + 0.5,
+            "{w} px: the panel ends at {}, its card at {}",
+            pan.1 + pan.3,
+            card.1 + card.3
+        );
+        for label in ["Refresh the wait", "Move forward"] {
+            let h = button(&app, label).size().height;
+            assert!(h <= 44.5, "{w} px: {label} is {h} tall, natural 44");
+        }
+    }
+}
 /// G3-N15: the After caption of "What changes" takes the After tile's colour: amber when the tile is amber.
 #[test]
 fn canvas_n15_after_caption_colour() {
