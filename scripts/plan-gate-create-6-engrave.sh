@@ -8,9 +8,11 @@
 #
 # Checks:
 #  1. every E6-16 TRACE name of the spec is exactly one RED row of the plan; every plan RED row is a spec TRACE name or
-#     the OWED id rw170-step6-omits-extra-mk1-plates (the owed row has a phase and a step);
+#     the OWED id rw170-step6-omits-extra-mk1-plates (the owed row has a phase and a step) or a `c6ep_` row (Q1 ruling):
+#     its expected cell starts `T-KE-<id>: "<the E6-11 text verbatim>"`, its id is a spec text and is unique;
 #  2. every T-KE id defined in the spec's E6-11 table is in the plan's text coverage table once, with tags that are a
-#     plan RED row, CHG:<a test of the changes table> or OPEN-Q1;
+#     plan RED row or CHG:<a test of the changes table> (no OPEN-Q1), at least one tag is such a row, and the text's c6ep
+#     row, if any, is among its tags;
 #  3. every numbered item of E6-3, E6-4, E6-5, E6-7, E6-8 and E6-10, E6-6, E6-9 and every E-K id of the spec is a
 #     coverage-map key once, its tags a plan RED row, OWED:<id>, CHG:<test>, DEP:<D-id>, ERR or NOTE;
 #  4. every test the spec's E6-15 names is in the plan's changes table, and every test of that table (and the fixture
@@ -86,10 +88,24 @@ for t in trace:
     if n != 1:
         fails.append("1: spec row %s is %d plan rows (want 1)" % (t, n))
 for r in rowname:
-    if r not in trace and r != OWEDROW:
+    if r not in trace and r != OWEDROW and not r.startswith("c6ep_"):
         fails.append("1: plan row %s is not a spec row or the owed id" % r)
 if rowname.count(OWEDROW) != 1:
     fails.append("1: the owed row %s is not exactly once" % OWEDROW)
+sptext = {}
+for m in re.finditer(r"^\| (T-KE-\d+) \| [^|]*\| (.*?) \| [^|]*\|$", spec, re.M):
+    sptext[m.group(1)] = m.group(2)
+pid = {}
+for c in rows:
+    if len(c) == 6 and c[0].startswith("c6ep_"):
+        m = re.match(r'^(T-KE-\d+): "(.*)" \(', c[4])
+        if not m or m.group(1) not in tke:
+            fails.append("1: c6ep row %s expected cell is not T-KE-<id>: \"text\" (where)" % c[0]); continue
+        if sptext.get(m.group(1)) != m.group(2):
+            fails.append("1: c6ep row %s text is not the spec's %s text verbatim" % (c[0], m.group(1)))
+        if m.group(1) in pid:
+            fails.append("1: two c6ep rows for %s" % m.group(1))
+        pid[m.group(1)] = c[0]
 for r in rowname:
     if r in rowinfo and not (rowinfo[r][0] in "ABC" and rowinfo[r][1] in ("model", "gui")):
         fails.append("1: row %s has phase/where %s" % (r, rowinfo[r][:2]))
@@ -112,7 +128,7 @@ for t, f in chg + [("s6_creator_only_kit_save_holds_extra_plates", "crates/refug
 
 def tags_ok(tags, where):
     for t in [x.strip() for x in tags.split(",")]:
-        if t in rowname or t == "OPEN-Q1" or t == "ERR" or t == "NOTE":
+        if t in rowname or t == "ERR" or t == "NOTE":
             continue
         if t.startswith("CHG:") and t[4:] in chg_names:
             continue
@@ -130,10 +146,13 @@ for t in tke:
 for t in tids:
     if t not in tke:
         fails.append("2: coverage names %s, not a spec text" % t)
-open_n = 0
 for c in tcov:
     tags_ok(c[1], "2:" + c[0])
-    open_n += c[1].count("OPEN-Q1")
+    tl = [x.strip() for x in c[1].split(",")]
+    if not any(x in rowname or x.startswith("CHG:") for x in tl):
+        fails.append("2: text %s maps to no row" % c[0])
+    if c[0] in pid and pid[c[0]] not in tl:
+        fails.append("2: text %s does not list its row %s" % (c[0], pid[c[0]]))
 
 cmap = table(section(plan, "Coverage map, by spec section and item"))
 kids = [c[0] for c in cmap]
@@ -157,7 +176,7 @@ for m in re.finditer(r"^FILTER (\S+) (\S+) (\S+) (\d+) (.*)$", plan, re.M):
         seen.append(nm)
         if nm not in rowinfo or rowinfo[nm][:2] != (ph, where):
             fails.append("5: FILTER %s %s name %s is not a plan row of that phase and where" % (ph, crate, nm))
-for t in trace:
+for t in trace + sorted(pid.values()):
     if seen.count(t) != 1:
         fails.append("5: TRACE row %s is in %d FILTER lines (want 1)" % (t, seen.count(t)))
 
@@ -168,8 +187,8 @@ if len(set(ids)) != len(ids) or any(not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", 
 if OWEDROW not in ids:
     fails.append("6: OWED line %s is missing" % OWEDROW)
 
-measured = "rows=%d owed=%d texts=%d open=%d changes=%d items=%d" % (
-    len([r for r in rowname if r != OWEDROW]), rowname.count(OWEDROW), len(tke), open_n,
+measured = "rows=%d prows=%d owed=%d texts=%d changes=%d items=%d" % (
+    len([r for r in rowname if r != OWEDROW and not r.startswith("c6ep_")]), len(pid), rowname.count(OWEDROW), len(tke),
     len(set(chg_names)), len(keys))
 m = re.search(r"^COUNTS (.*)$", plan, re.M)
 if not m or m.group(1).strip() != measured:
@@ -195,11 +214,16 @@ selftest() {  # plan
   plant "a text row deleted" '/^\| T-KE-17 \|/d'
   plant "a coverage key deleted" '/^\| E6-5\.3 \|/d'
   plant "a changed test dropped" 's/, c69_rail_locked_reason//'
-  plant "a FILTER count wrong" 's/^FILTER A refugium-view create_6_engrave 11/FILTER A refugium-view create_6_engrave 10/'
+  plant "a FILTER count wrong" 's/^FILTER A refugium-view create_6_engrave 13/FILTER A refugium-view create_6_engrave 12/'
   plant "a row of the wrong phase" 's/^\| c6e_md1_switch \| B \|/| c6e_md1_switch | A |/'
   plant "a code fence added" '$a\
 ```'
   plant "an unknown row name" 's/^\| c6e_resume_line \|/| c6e_resume_lines |/'
+  plant "a c6ep row deleted" '/^\| c6ep_part4_lead \|/d'
+  plant "a c6ep text altered" 's/(T-KE-29: "After the last plate, have)/\1 you/'
+  plant "a text maps to no row" 's/^\| T-KE-28 \| [^|]*\|/| T-KE-28 | NOTE |/'
+  plant "OPEN-Q1 reintroduced" 's/^\| T-KE-13 \| [^|]*\|/| T-KE-13 | OPEN-Q1 |/'
+  plant "a c6ep row missing from FILTER" 's/ c6ep_part3_heading//'
   plant "the COUNTS line off" 's/ rows=18 / rows=19 /'
   rm -f "$tmp/p.md" "$tmp/out"; rmdir "$tmp"
   return $rc
