@@ -104,6 +104,17 @@ struct DiskLock {
 
 impl LockGuard for DiskLock {}
 
+/// On Unix a file this opens is created with mode 0600 (the mask can only narrow it); Windows keeps
+/// its default.
+fn private(options: &mut OpenOptions) -> &mut OpenOptions {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+}
+
 impl FileOps for StdOps {
     fn len(&self, path: &Path) -> io::Result<u64> {
         fs::metadata(path).map(|m| m.len())
@@ -113,7 +124,7 @@ impl FileOps for StdOps {
     }
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
         Ok(Box::new(DiskFile(
-            OpenOptions::new().write(true).create_new(true).open(path)?,
+            private(OpenOptions::new().write(true).create_new(true)).open(path)?,
         )))
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -135,10 +146,7 @@ impl FileOps for StdOps {
         fs::remove_file(path)
     }
     fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
-        let file = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(false)
+        let file = private(OpenOptions::new().create(true).write(true).truncate(false))
             .open(path)
             .map_err(LockError::Failed)?;
         match file.try_lock() {
@@ -705,6 +713,8 @@ impl OpenFile {
     pub fn close(&mut self) {
         self.k1 = None;
         self.lock = None;
+        // The decrypted body goes now, not when this value drops (its records zeroize on drop).
+        self.body = Body::default();
     }
 
     /// The secret buffers this file holds, for a test seam: not for use.

@@ -758,8 +758,9 @@ export component GridCell inherits Rectangle {
                     background: Theme.ice-deep;
                 }
             }
+            // On a wait cell the glyph is small and sits inside the ring's hole (G-S2).
             if root.c.origin: Shield {
-                scale: 0.5;
+                scale: root.c.wait ? 0.25 : 0.5;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2 + (root.c.wait ? 0px : 4px);
             }
