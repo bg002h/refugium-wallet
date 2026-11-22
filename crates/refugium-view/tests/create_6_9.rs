@@ -875,3 +875,40 @@ fn c69p_b_spot_ranges() {
     assert!(b.open_step(8));
     assert_eq!(b.plate_warnings(), warnings);
 }
+
+#[test]
+fn c69p_b_step_record_replaced() {
+    use refugium_view::saveload::file::KNOWN_KINDS;
+    // The kind is one a save replaces (C9-20 item 6, E-C8: a Create-made setup holds one).
+    assert!(KNOWN_KINDS.contains(&0x000D), "0x000D is a known kind");
+    // The record carries every field; C and D's are at their defaults before steps 8 and 9.
+    let mut m = preset_minted();
+    let rows = m.engrave_rows();
+    let rec: serde_json::Value =
+        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
+    assert_eq!(
+        rec,
+        serde_json::json!({
+            "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
+            "tip": null, "seats": [], "first_address": false, "live": false
+        })
+    );
+    // Ticks and a spot block show in it, and it reads back to the same record.
+    m.set_range_picker(Arc::new(StepPicker::default()));
+    tick_all(&mut m);
+    assert!(m.open_step(7));
+    let want = m.step_record().unwrap();
+    let rec: serde_json::Value = serde_json::from_slice(&want.to_bytes()).unwrap();
+    assert_eq!(rec["engraved"].as_array().unwrap().len(), rows.len());
+    assert_eq!(rec["engraved"][0][0], 0);
+    assert_eq!(rec["spot"].as_array().unwrap().len(), rows.len());
+    let first = &rec["spot"][0];
+    assert!(first["kit"].is_u64() && first["string"].is_string());
+    assert_eq!(first["ranges"].as_array().unwrap().len(), 2);
+    assert_eq!(first["misses"], serde_json::json!([0, 0]));
+    assert_eq!(first["matched"], false);
+    assert_eq!(late::StepRecord::from_bytes(&want.to_bytes()), Some(want));
+    // Bytes that do not parse are not a record.
+    assert_eq!(late::StepRecord::from_bytes(b"{\"v\":2}"), None);
+    assert_eq!(late::StepRecord::from_bytes(b"not json"), None);
+}

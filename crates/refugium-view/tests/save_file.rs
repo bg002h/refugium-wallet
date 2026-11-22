@@ -7229,6 +7229,58 @@ fn sl5_mint_keeps_inputs() {
 }
 
 #[test]
+fn sl5_step_record_written_once() {
+    // C9-20 item 6: a Create-made finished setup holds one 0x000D record (home tier 2) at its
+    // Mint, with nothing of steps 6 to 9 done; a later save replaces it.
+    let dir = scratch("c69-step-record");
+    let svc = std_p1b(&dir);
+    let path = dir.join("s.dat");
+    let mut m = example();
+    m.set_now(NOW);
+    let mut session = minted_in_file(&svc, &path, &mut m);
+    let want = m.step_record().expect("a card").to_bytes();
+    session.close();
+    let items = peek(&svc, &path);
+    let r = recs_of(&items[0], 0x000D);
+    assert_eq!(r.len(), 1, "one step record");
+    assert_eq!((r[0].tier, &r[0].data), (2, &want));
+    // A second write of the item (records of known kinds replace in place) leaves one.
+    let mut f = create_file(
+        &svc,
+        &dir.join("t.dat"),
+        "pw",
+        vec![
+            draft(1, 10),
+            Record {
+                kind: 0x000D,
+                tier: 2,
+                data: b"first".to_vec(),
+            },
+        ],
+    );
+    let id = item_id(&f);
+    f.save(
+        id,
+        &[
+            draft(2, 10),
+            Record {
+                kind: 0x000D,
+                tier: 2,
+                data: b"later".to_vec(),
+            },
+        ],
+    )
+    .unwrap();
+    let after: Vec<&Record> = f.body().items[0]
+        .records
+        .iter()
+        .filter(|r| r.kind == 0x000D)
+        .collect();
+    assert_eq!(after.len(), 1, "the later record replaced the first");
+    assert_eq!((after[0].tier, &after[0].data[..]), (2, &b"later"[..]));
+}
+
+#[test]
 fn sl5_t24_save_keeps_inputs() {
     let dir = scratch("fix-reopen-t24");
     let svc = std_p1b(&dir);
