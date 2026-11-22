@@ -49,17 +49,16 @@ fn c69_step5_bar() {
         ("Save as text file…", None, true)
     );
     assert_eq!(bar.reason, None);
-    // A change that clears the card: the primary waits for a Mint, with T-CE-41.
-    m.edit_key(0, support::REC1.replace("@1=", "@0=").as_str());
+    // A change that clears the card closes step 5 (the model moves to step 4, where the primary
+    // is Mint), so T-CE-41 cannot show on a bar of step 5: its text is pinned in `texts()`.
+    let creator = m.participants()[0];
+    m.set_name(creator, "Anne");
     assert!(m.minted().is_none(), "the edit cleared the Minted card");
-    assert_eq!(m.current_step(), 5);
-    let bar = m.action_bar(&node);
-    let p = bar.primary.expect("a primary");
-    assert_eq!(
-        (p.label.as_str(), p.opens, p.enabled),
-        ("Continue to Engrave", Some(6), false)
-    );
-    assert_eq!(bar.reason.as_deref(), Some("Mint the Refugium first."));
+    assert_eq!(m.current_step(), 4);
+    assert!(!m.step_open(5) && !m.step_open(6));
+    assert!(m.texts().iter().any(|t| t == "Mint the Refugium first."));
+    let p = m.action_bar(&node).primary.expect("a primary");
+    assert_eq!(p.label, "Mint");
 }
 
 #[test]
