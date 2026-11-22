@@ -236,9 +236,24 @@ fn watching(sc: &ScriptedCore) -> AppWindow {
     app
 }
 
+/// The settings folder of this test process: named by the pid, so a process that reuses the pid of an earlier one
+/// (Windows does, fast) would read the earlier one's saved order; it is a new, empty folder each process.
+fn settings_dir() -> std::path::PathBuf {
+    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir =
+            std::env::temp_dir().join(format!("grid-gui-settings-{}-{nanos}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    })
+    .clone()
+}
+
 fn dashboard_at(width: f32) -> AppWindow {
-    let dir = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
-    mr_gui::grid_round::set_settings_dir(Some(dir));
+    mr_gui::grid_round::set_settings_dir(Some(settings_dir()));
     let sc = script();
     let app = watching(&sc);
     script_read(&sc, "0.00200000", "0.00000000");
@@ -2482,7 +2497,7 @@ fn grp_banner_on_screen() {
     pump_until(&app, "dismissed", |_| true);
     assert!(g.get_main_shown() && !g.get_var_shown(), "that banner only");
     assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
-    let dir = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
+    let dir = settings_dir();
     let text = std::fs::read_to_string(dir.join("grid-settings")).expect("persisted");
     assert!(
         text.contains("dismissed") && !text.contains("2137a84b584e5429"),
@@ -3011,4 +3026,5 @@ fn grid_stale_settings_do_not_leak() {
     let app = dashboard_at(1440.0);
     three(&app);
     assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
+    let _ = std::fs::remove_dir_all(&stale);
 }
