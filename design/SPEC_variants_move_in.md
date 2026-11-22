@@ -4,7 +4,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Coordinator brief `briefs
 
 ## VM-0 Status, base, scope and sources
 
-- Status: DRAFT r2 (folds reviews r1 and r2, `C:agent-reports/review-spec-variants-move-in-r1.md` and `-r2.md`, the architect's `C:agent-reports/architect-vm-r2-i2-i3.md`, and Brian's rulings of
+- Status: GREEN after r3 FINAL (folds reviews r1, r2 and r3 I-1, `C:agent-reports/review-spec-variants-move-in-r1.md`, `-r2.md` and `-r3.md`, the architect's `C:agent-reports/architect-vm-r2-i2-i3.md`, and Brian's rulings of
   2026-11-22). STOP-VM-1 is RULED (b), STOP-VM-2 is RULED (a), STOP-VM-3 is RULED (a) and STOP-VM-4 is RULED by the architect (VM-1, VM-17). No STOP
   remains. Every other point is decided here; texts the boards do not give are marked PROPOSED in VM-11 and go
   to `design/WORDING_REVIEW.md` with the build.
@@ -170,13 +170,13 @@ The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T
    - After head T-VM-26. After tile and caption: the built `after_tile` on M's reading for epoch e, as Move forward
      draws its target (`picture.rs@df590a4a:L302-308`, `:L204-250`: "Opens to your heirs at block H, about D: in
      <WAIT>, or on <E>'s date if that comes first"); a date wallet (k, e): the built Move's date After
-     (`picture.rs@df590a4a:L309-321`). No time line.
+     (`picture.rs@df590a4a:L309-321`). No time line. With the moved coins' opening K4 (VM-2) the After tile is the built `calendar(e, false)` page and its caption is T-VM-56; the built after-caption, `Full wait again` and the Move's date caption are not used.
 4. **The Fee rate field**: the built field, its refusal and rules (UI §12.3, as SP-11).
 5. **Details** (heading "Details"), rows in this order:
    - T-VM-27 | `<VCONF>`.
    - "Network fee, paid from these coins" | the built fee value ("about <FEE>", or "Shown at the next step").
    - T-VM-28 | "<VCONF> minus about <FEE>" (the built form, `picture.rs@df590a4a:L340-358`).
-   - For a wait wallet (k, e) with an After height h: T-VM-29 | `format::block(h)` then " · " and `about_when(h)`
+   - For a wait wallet (k, e) whose moved coins' opening is not K4, with an After height h: T-VM-29 | `format::block(h)` then " · " and `about_when(h)`
      when it answers (the built Move form). For a date wallet (k, e) with an epoch date: "Opens to your heirs" | the
      built Move form. Otherwise no row.
    - T-VM-30 | T-VM-31, only when all hold: no other variant (k, e, s'), s' != s, has coins; the variant has no
@@ -379,6 +379,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | T-VM-53 | cannot-tell block heading | Refugium cannot tell when these coins open to your heirs once moved into <E>: your heirs may be able to spend them as soon as the move confirms | PROPOSED (STOP-VM-4) |
 | T-VM-54 | cannot-tell block body | This wallet's locks do not give Refugium a block height or a date for when its coins open to your heirs, so it cannot tell whether this move opens these coins sooner. Take it that your heirs may be able to spend them as soon as the move confirms. | PROPOSED (STOP-VM-4) |
 | T-VM-55 | tick box, cannot-tell block | I know my heir may be able to spend this as soon as the move confirms. | PROPOSED (STOP-VM-4), from T-AC-22 |
+| T-VM-56 | After caption, K4 | Refugium cannot tell when these coins open to your heirs. | PROPOSED (r3 I-1) |
 | T-VM-46 | Show details row 1 label | Receive descriptor of <VSHORT> | PROPOSED (Brian 2026-11-22 follow-up (3)) |
 | T-VM-47 | Show details row 2 label | Label of <VSHORT> | PROPOSED (Brian 2026-11-22 follow-up (3)) |
 
@@ -474,7 +475,7 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | vm_variant_calendar_hv_none | VM-2 `hv`, VM-4 (d), VM-6 items 1 and 8 | e = d(k); wallet (0, 1) wait 52,560, no date; variant (0, 1, 1) `@0 any time; @1 each UTXO's confirmation + 26,280 blocks; @1 from 2030-03-01`, coin of 2 confirmations (the built `wallet_open_height` answers tip+26,279) | notice body T-VM-14, not T-VM-11; lead T-VM-19b ending in a full stop; block T-VM-48 naming "at block <tip+1+52,560>, <DAYS> from now", body T-VM-49a, tick T-VM-43 (K1) |
 | vm_open_no_date_text | VM-6 item 8 (open), T-VM-39n | e = 0 open, d(k) = 2; wallet (0, 0) `@0 any time; @1 each UTXO's confirmation + 52,560 blocks`; variant wait 26,280, coin of 2 confirmations; a second case where wallet (0, 0)'s label is not read | T-VM-38; body "Moved into this wallet, your heirs can spend these coins as soon as the move confirms, while in Variant 1 they open at <WHEN tip+26,279>."; no T-VM-39; T-VM-40, T-AC-22, the field; second case the same |
 | vm_inside_lead_no_date_text | VM-6 item 8 (inside the lead), T-VM-42n | e = 1 inside the lead, d(k) none, o(k) = 1; wallet (0, 1) `@0 any time; @1 each UTXO's confirmation + 52,560 blocks`; variant wait 26,280, coin of 2 confirmations | T-VM-41 "These coins open to your heirs at block <tip+1+52,560>, <DAYS> from now, once moved into Epoch I"; body "Moved into this wallet, these coins open to your heirs at block <tip+1+52,560>, <DAYS> from now." (no bracket: `hv` below `h`); tick T-VM-43 (K1) |
-| vm_cannot_tell_block | VM-2 K4, VM-5, VM-6 items 1 and 8, T-VM-53, T-VM-54, T-VM-55, F5 (STOP-VM-4) | e = d(k); variant wait 26,280, coin of 2 confirmations; wallet (0, 1) label (1) `@0 any time; @1 each UTXO's confirmation + 172,800 seconds`; (2) `@0 any time; @1 each UTXO's confirmation + 172,800 seconds; @1 from height <tip+30,000>`; (3) `@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks`; (4) a label `read_label` does not read; (5) case (1) with e = 1 inside the lead, d(k) = 2; (6) case (1) with a no-wait variant | (1)-(4): button on (no VM-5 reason); lead T-VM-19c ((3): T-VM-19b) ending in a full stop; block T-VM-53, T-VM-54, T-VM-40, T-AC-22, the field, tick "I know my heir may be able to spend this as soon as the move confirms."; no text of the block names a block or a date; Continue off with T-AC-25, then T-AC-29; both: on; `accept_deadline` false; (5) T-VM-53, T-VM-54, the tick T-VM-55 and no field; Continue off with T-AC-29 until ticked; `accept_deadline` true; (6) lead T-VM-19c then T-VM-19d; no block |
+| vm_cannot_tell_block | VM-2 K4, VM-5, VM-6 items 1 and 8, T-VM-53, T-VM-54, T-VM-55, F5 (STOP-VM-4) | e = d(k); variant wait 26,280, coin of 2 confirmations; wallet (0, 1) label (1) `@0 any time; @1 each UTXO's confirmation + 172,800 seconds`; (2) `@0 any time; @1 each UTXO's confirmation + 172,800 seconds; @1 from height <tip+30,000>`; (3) `@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks`; (4) a label `read_label` does not read; (5) case (1) with e = 1 inside the lead, d(k) = 2; (6) case (1) with a no-wait variant | (1)-(4): button on (no VM-5 reason); lead T-VM-19c ((3): T-VM-19b) ending in a full stop; block T-VM-53, T-VM-54, T-VM-40, T-AC-22, the field, tick "I know my heir may be able to spend this as soon as the move confirms."; no text of the block names a block or a date; Continue off with T-AC-25, then T-AC-29; both: on; `accept_deadline` false; the After caption is T-VM-56, never `Full wait again` or a block; no T-VM-29 row; (5) T-VM-53, T-VM-54, the tick T-VM-55 and no field; Continue off with T-AC-29 until ticked; `accept_deadline` true; (6) lead T-VM-19c then T-VM-19d; no block |
 | vm_build_d_refused | VM-7 step 2, VM-5 orders 2, 3 | at Continue d(k) is refused; then o(k) refused with e < d(k) | no `api::address` call; wallet (k, e) shows with the button off and T-WS-19 (then mr's panel) |
 | vm_button_off_o_refused | VM-5 order 3 | e < d(k), o(k) refused | off with mr's panel's text; no block drawn |
 | vm_button_off_taproot | VM-5 orders 5, 6 | variant receive descriptor `tr(`; then `wsh(` with no any-time part | off with the built taproot text; then with the built no-any-time text |
