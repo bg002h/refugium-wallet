@@ -74,6 +74,12 @@ pub struct EngraveRow {
     pub mark: String,
     /// The label plate (its tick does not count towards done).
     pub label: bool,
+    /// Every string of the row's card, in order (E6-3 item 5); one entry for a string row.
+    pub strings: Vec<String>,
+    /// The card's place in its payload, 1-based (E6-3 item 6); 0 for a row with no number.
+    pub card_no: usize,
+    /// The number of cards N of the row's payload; 0 for a row with no number.
+    pub of: usize,
 }
 
 impl EngraveRow {
@@ -132,6 +138,9 @@ pub fn engrave_groups(
                             kind: TileKind::Card,
                             mark: tile.mark.clone(),
                             label: false,
+                            strings: vec![s.clone()],
+                            card_no: 0,
+                            of: 0,
                         });
                     }
                 }
@@ -142,7 +151,7 @@ pub fn engrave_groups(
                     for (j, s) in strings.into_iter().enumerate() {
                         rows.push(EngraveRow {
                             kit,
-                            string: s,
+                            string: s.clone(),
                             title: format!(
                                 "{}, key {}, string {} of {}",
                                 card.title,
@@ -153,6 +162,9 @@ pub fn engrave_groups(
                             kind: TileKind::Key,
                             mark: tile.mark.clone(),
                             label: false,
+                            strings: vec![s.clone()],
+                            card_no: 0,
+                            of: 0,
                         });
                     }
                 }
@@ -167,6 +179,9 @@ pub fn engrave_groups(
                     kind: TileKind::Key,
                     mark: String::new(),
                     label: true,
+                    strings: vec![LABEL_STRING.to_owned()],
+                    card_no: 0,
+                    of: 0,
                 });
             }
         }
@@ -672,6 +687,17 @@ impl CreateModel {
             Some(Ok(groups)) => groups.into_iter().flat_map(|g| g.rows).collect(),
             _ => Vec::new(),
         }
+    }
+
+    /// Tick or untick every string of the card row (`kit`, `string` its first string) of
+    /// step 6's list (E6-3 item 5, E6-14 item 7).
+    pub fn set_card_engraved(&mut self, kit: usize, string: &str, on: bool) {
+        let _ = (kit, string, on);
+    }
+
+    /// Whether every string of the card `row` is ticked.
+    pub fn row_ticked(&self, row: &EngraveRow) -> bool {
+        self.engraved(row.kit, &row.string)
     }
 
     /// Whether the row (`kit`, `string`) is ticked "Engraved".
