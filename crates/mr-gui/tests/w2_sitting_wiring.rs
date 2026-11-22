@@ -155,6 +155,7 @@ fn rig() -> Rig {
     init();
     let sc = ScriptedCore::new().synced(now());
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let Installed {
@@ -1244,7 +1245,27 @@ fn button(app: &AppWindow, label: &str) -> Option<i_slint_backend_testing::Eleme
 /// Mint request's keys.
 #[test]
 fn scp_create_finish_bmo_step10() {
+    let _ = bmo_to_dashboard();
+}
+
+/// C9-1 on Build my own: the finish is on its last step, and at the end of the journey the
+/// dashboard shows the explainer by itself.
+#[test]
+fn c69_journey_bmo() {
+    let (r, _d) = bmo_to_dashboard();
+    assert!(
+        r.app
+            .global::<mr_gui::ui::HelpBridge>()
+            .get_explainer_open(),
+        "the explainer shows at the end of the journey"
+    );
+}
+
+fn bmo_to_dashboard() -> (Rig, TempDir) {
     use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
+    mr_gui::grid_round::set_settings_dir(Some(
+        std::env::temp_dir().join(format!("c69-bmo-settings-{}", std::process::id())),
+    ));
     use refugium_node::core::Method;
     let spy = Arc::new(Spy::default());
     let (r, _d) = minted(spy.clone());
@@ -1298,6 +1319,9 @@ fn scp_create_finish_bmo_step10() {
     let rb = r.app.global::<RestoreBridge>();
     assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
     assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
+    drop(rb);
+    drop(b);
+    (r, _d)
 }
 
 /// SP-4 item 3 on Build my own: Export again to another folder, after the Mint, writes a new plan

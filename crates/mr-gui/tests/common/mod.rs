@@ -727,3 +727,34 @@ pub fn c69_tick_first_address(app: &mr_gui::ui::AppWindow) {
     app.global::<mr_gui::ui::CreateBridge>()
         .invoke_first_address_tick(true);
 }
+
+/// The set id the restore fixtures' card prints (`watch-2137a84b`).
+pub const FIXTURE_SET_ID: &str = "2137a84b584e5429";
+
+thread_local! {
+    static SETTINGS_GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// C9-16 preamble: this test's own settings folder (fresh), with the restore fixture's Refugium
+/// recorded as explained, so its dashboard opens with no explainer over it. A test that already
+/// gave the folder (`quiet_settings_at`) keeps it.
+pub fn quiet_settings() {
+    if SETTINGS_GIVEN.with(std::cell::Cell::get) {
+        return;
+    }
+    let d = std::env::temp_dir().join(format!(
+        "c69-settings-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&d);
+    let _ = std::fs::create_dir_all(&d);
+    quiet_settings_at(d);
+}
+
+/// [`quiet_settings`] in the folder `dir`.
+pub fn quiet_settings_at(dir: std::path::PathBuf) {
+    SETTINGS_GIVEN.with(|g| g.set(true));
+    mr_gui::grid_round::set_settings_dir(Some(dir));
+    mr_gui::app_settings::mark_explained(FIXTURE_SET_ID);
+}

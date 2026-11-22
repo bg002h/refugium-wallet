@@ -304,6 +304,7 @@ fn init() {
 fn app_with(sc: &ScriptedCore, clock: &TestClock) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     std::mem::forget(shell::install(
@@ -844,6 +845,7 @@ fn tokens_of(text: &str, prop: &str) -> BTreeSet<String> {
 fn round_screens_contrast() {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     let t = app.global::<Theme>();
     let colour = |name: &str| -> Option<Color> {
         Some(match name {
@@ -5061,6 +5063,7 @@ fn round_no_call_on_mock_time() {
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
     let mut slints = Vec::new();
     walk(&ui, &mut slints);
+    let mut help_timers = 0;
     for p in slints {
         let text = std::fs::read_to_string(&p).unwrap_or_default();
         for (i, l) in text.lines().enumerate() {
@@ -5069,9 +5072,22 @@ fn round_no_call_on_mock_time() {
                 && word(code, "Timer")
                 && code[at + "Timer".len()..].trim_start().starts_with('{')
             {
+                // C9-10 item 3 (help.slint): the definition card's 500 ms pointer rest and the
+                // 150 ms pause before it closes. Slint's own timers: `mock_elapsed_time` drives
+                // them, and they make no call.
+                if p.ends_with("help.slint") {
+                    help_timers += 1;
+                    continue;
+                }
                 failures.push(format!("{}:{}: a Slint Timer element", p.display(), i + 1));
             }
         }
+    }
+
+    if help_timers != 2 {
+        failures.push(format!(
+            "help.slint holds {help_timers} Timer elements, not 2"
+        ));
     }
 
     // 57: C2's SP-19 dropped the two legacy Receive-screen cases (59 before).
@@ -6966,6 +6982,7 @@ fn round_type_roles() {
         .find(|s| s.name == "dashboard-overview-signet")
         .expect("the shot");
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     let view = shell::install(
         &app,
         fixtures::profiles(),
@@ -8892,6 +8909,7 @@ impl refugium_view::create::CreateApi for ScriptedCreate {
 fn app_with_api(sc: &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> AppWindow {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(

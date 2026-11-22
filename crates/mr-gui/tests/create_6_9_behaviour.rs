@@ -812,7 +812,10 @@ fn c69_app_settings_file() {
         let mut h = Sha256::new();
         h.update(b"refugium-explained\n");
         h.update(SET_ID.as_bytes());
-        h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
+        h.finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
     };
     assert_eq!(
         v,
@@ -820,7 +823,10 @@ fn c69_app_settings_file() {
         "the file's content"
     );
     assert_eq!(key.len(), 64);
-    assert!(!text.contains(SET_ID), "the set id does not occur in the file");
+    assert!(
+        !text.contains(SET_ID),
+        "the set id does not occur in the file"
+    );
     assert!(!text.contains(&SET_ID[..8]), "nor a part of it");
     // An unparsable file reads as the defaults.
     std::fs::write(dir.join("app-settings"), "{ not json").unwrap();
@@ -836,7 +842,10 @@ fn c69p_e_settings_file_io() {
     let dir = settings_folder("c69p_e_settings_file_io");
     s::set_definitions(false);
     assert!(dir.join("app-settings").is_file());
-    assert!(!dir.join("app-settings.tmp").exists(), "the .tmp was renamed");
+    assert!(
+        !dir.join("app-settings.tmp").exists(),
+        "the .tmp was renamed"
+    );
     // The file is read at start: Off survives a restart.
     mr_gui::grid_round::set_settings_dir(Some(dir.clone()));
     assert!(!s::definitions(), "Off survives a restart");

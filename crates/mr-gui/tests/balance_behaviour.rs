@@ -208,6 +208,7 @@ fn receive_copy_clipboard_rule() {
     let a0 = member00_address();
     let sc = script(&a0);
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     std::mem::forget(shell::install(

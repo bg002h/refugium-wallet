@@ -193,6 +193,14 @@ pub fn install(
     let read = |c: Shared, w: slint::Weak<AppWindow>| {
         move || {
             if let Some(app) = w.upgrade() {
+                // C9-9 item 2: the first opening of a Refugium's dashboard shows the explainer;
+                // the read runs behind it.
+                let set_id = {
+                    let ctl = c.borrow();
+                    ctl.restore
+                        .with_model(|r| ctl.node.with_ref(|n| r.step5(n).set_id))
+                };
+                crate::help::dashboard_opened(&app, set_id.as_deref());
                 start_read(&app, &c);
             }
         }

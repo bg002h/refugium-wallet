@@ -310,6 +310,7 @@ fn app_with_api(
 ) -> (AppWindow, shell::Installed) {
     init();
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
@@ -1291,4 +1292,40 @@ fn c69_finish_runs_on_reopen() {
     mock_elapsed_time(Duration::from_millis(5000));
     settle(&app);
     assert_eq!(sc.calls().len(), after, "no second run");
+}
+
+/// The preset's whole journey (C9-1): Mint, step 5 Continue to Engrave, steps 6 to 9 done, the
+/// finish run, "Open your Refugium", and at the end the dashboard with the explainer shown by
+/// itself (a Refugium this computer has not explained).
+#[test]
+fn c69_journey_preset() {
+    mr_gui::grid_round::set_settings_dir(Some(root("journey_preset").join("cfg")));
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 5, "Minted, step 5");
+    press(&app, "Continue to Engrave");
+    assert_eq!(b.get_step(), 6, "Engrave follows step 5");
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    assert_eq!(b.get_step(), 9, "First address is the last step");
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(
+        app.global::<mr_gui::ui::HelpBridge>().get_explainer_open(),
+        "the explainer shows at the end of the journey"
+    );
 }

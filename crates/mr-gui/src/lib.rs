@@ -15,6 +15,7 @@ pub mod create_round;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod grid_round;
+pub mod help;
 pub mod launcher;
 pub mod libcheck;
 pub mod message_child;

@@ -62,6 +62,7 @@ fn app_installed(sc: &ScriptedCore) -> (AppWindow, shell::Installed) {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
@@ -474,6 +475,7 @@ fn elapsed_display_redraw_no_call() {
 
         let clock = TestClock::default();
         let app = AppWindow::new().unwrap();
+        common::quiet_settings();
         app.window()
             .set_size(slint::LogicalSize::new(1440.0, 40000.0));
         std::mem::forget(shell::install(

@@ -82,6 +82,7 @@ pub fn install_round(
         refresh_weak(&w, &v);
     });
 
+    crate::help::install(app);
     dashboard::install(app, &view);
     wizard::install(app, &view);
     round_fields::install(app, Rc::new(SystemClipboard::default()));
@@ -106,6 +107,7 @@ pub fn install_round(
         let result = v.borrow_mut().navigate(from_ui(r));
         match result {
             Ok(()) => {
+                crate::help::navigated(from_ui(r));
                 refresh_weak(&w, &v);
                 if let Some(app) = w.upgrade() {
                     c.route_changed(&app);
@@ -144,6 +146,8 @@ pub fn install_round(
         };
         let moved = v.borrow_mut().close_page();
         if moved {
+            let to = v.borrow().route();
+            crate::help::page_closed(&app, from, to);
             // GR-10.6: back from a wallet, focus is on its cell, in view.
             if from == Route::Wallet
                 && let Some(wallet) = wallet

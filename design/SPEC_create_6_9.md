@@ -563,16 +563,16 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_finish_order | C9-8 item 1 | step 9 at Watching: the body, then T-CE-29 with T-CE-30, then the Watching block, then the bar, in screen order top to bottom |
 | c69_finish_runs_when_done | C9-8 item 2 | ticking T-CE-27 with the node Synced starts record_plates and Restore's Check (scripted Core sees the calls); no press needed |
 | c69_ready_only_at_watching | C9-8 items 3 and 4 | at a run failure (Try again shown) there is no ready note and T-EN-01 is disabled; at Watching both show and T-EN-01 is enabled; with the tick unticked T-EN-01 is disabled with "Finish First address first." |
-| c69_explainer_first_open | C9-9 item 2 | the first dashboard open of a set id shows the modal; `app-settings` gains its explained key; a second open shows no modal |
+| c69_explainer_first_open | C9-9 item 2 | the first dashboard open of a set id shows the modal; `app-settings` gains its explained key; a second open shows no modal; the modal shows by itself whichever of the three entries opened the dashboard (Restore step 6, Create's finish, Open saved work); a Recheck balance read started by the same opening runs behind it |
 | c69_explainer_header | C9-9 item 3 | the header button opens the modal over Route::Dashboard; Esc closes it with focus on the header button |
 | c69_explainer_line_always | C9-9 item 1 | B-14 shows in the modal with definitions On and with definitions Off |
-| c69_explainer_finding_your_way | C9-9 item 5 | "Finding your way" opens its page; Close returns to the dashboard with the modal open |
-| c69_def_first_occurrence | C9-10 item 1 | definitions On: "refuges" in T-GR-01 is a Tab stop with role button and description T-GR-60; no other text on the dashboard is |
+| c69_explainer_finding_your_way | C9-9 item 5 | "Finding your way" opens its page; Close returns to the dashboard with the modal open; "Recovery manual" and "Glossary" return to the modal the same way |
+| c69_def_first_occurrence | C9-10 item 1 | definitions On: "refuges" in T-GR-01 is a Tab stop with role button and description T-GR-60; no other text on the dashboard is; the accessible name is the word |
 | c69_def_card_more | C9-10 item 3 | focus on the word opens the card with T-HD-01, "refuge", T-GR-60, "More", T-GR-64, T-GR-65; "More" adds T-GR-61 and reads "Less" |
 | c69_def_card_closes | C9-10 item 3 | Esc closes the card with focus on the word; Tab away closes it |
 | c69_def_link_focuses_switch | C9-10 item 4 | T-GR-65 opens Route::RailSettings with focus on the switch |
 | c69_settings_page | C9-10 item 5 | Settings shows "SETTINGS", "Settings", B-24, B-25, B-26, "On", B-27, "Recovery manual", "Glossary"; no T-NV-01 |
-| c69_off_modal | C9-10 item 6 | switch to Off: modal B-29, B-30, "To turn them back on", B-31, B-32; "Keep them off" focused; Enter closes it with focus on the switch and the setting Off |
+| c69_off_modal | C9-10 item 6 | switch to Off: modal B-29, B-30, "To turn them back on", B-31, B-32; "Keep them off" focused; Enter closes it with focus on the switch and the setting Off; Esc closes it like Enter, "Keep them off" |
 | c69_off_turn_back_on | C9-10 item 6 | "Turn them back on": the switch On, modal closed; switching On shows no modal |
 | c69_off_no_underline | C9-10 item 7 | definitions Off: "refuges" in T-GR-01 is not a Tab stop and no card opens |
 | c69_app_settings_file | C9-11 | after Off and one explained Refugium: the file parses to {"v":1,"definitions":false,"explained":[<64 hex>]}; the set id does not occur in it; an unparsable file reads as defaults |

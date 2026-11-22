@@ -308,6 +308,7 @@ fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindo
     let a0 = member00_address();
     let sc = script(&a0);
     let app = AppWindow::new().unwrap();
+    common::quiet_settings();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(

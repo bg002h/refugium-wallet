@@ -54,7 +54,7 @@ fn app_with(sc: &ScriptedCore) -> (AppWindow, Installed) {
     init();
     let app = AppWindow::new().unwrap();
     app.window()
-        .set_size(slint::LogicalSize::new(1440.0, 1300.0));
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
@@ -83,6 +83,8 @@ fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
 }
 
 fn pump(app: &AppWindow) {
+    // Two turns: a `changed` handler runs after the turn that set the property.
+    pump_until(app, "a turn", |_| true);
     pump_until(app, "a turn", |_| true);
 }
 
@@ -379,7 +381,11 @@ fn c69_explainer_header() {
     assert!(!modal_open(&app));
     press(&app, "How Refugium works");
     assert!(modal_open(&app));
-    assert_eq!(route(&app), Route::Dashboard, "no page: the route is the dashboard");
+    assert_eq!(
+        route(&app),
+        Route::Dashboard,
+        "no page: the route is the dashboard"
+    );
     key(&app, slint::platform::Key::Escape);
     assert!(!modal_open(&app));
     assert_eq!(
@@ -416,8 +422,19 @@ fn c69_explainer_finding_your_way() {
         if page == Route::FindingYourWay {
             assert!(has_label(&app, "Finding your way in Refugium Wallet"));
         }
-        press(&app, if page == Route::FindingYourWay { "Close" } else { "Close" });
-        assert_eq!(route(&app), Route::Dashboard, "Close returns to the dashboard");
+        press(
+            &app,
+            if page == Route::FindingYourWay {
+                "Close"
+            } else {
+                "Close"
+            },
+        );
+        assert_eq!(
+            route(&app),
+            Route::Dashboard,
+            "Close returns to the dashboard"
+        );
         assert!(modal_open(&app), "with the modal open again ({entry})");
         key(&app, slint::platform::Key::Escape);
     }
@@ -461,10 +478,16 @@ fn c69p_e_explainer_form() {
     let fyw = y("Finding your way", AccessibleRole::Button);
     let man = y("Recovery manual", AccessibleRole::Button);
     let glo = y("Glossary", AccessibleRole::Button);
-    assert!(close.y < panel.1 + 1.0 && title.1 < panel.1, "title, close, then the panel");
+    assert!(
+        close.y < panel.1 + 1.0 && title.1 < panel.1,
+        "title, close, then the panel"
+    );
     assert!(close.x > title.0, "the close button is at the top right");
     assert!(panel.1 < fyw.y, "the panel area is above the buttons");
-    assert!(fyw.x < man.x && man.x < glo.x, "three buttons in a row, in order");
+    assert!(
+        fyw.x < man.x && man.x < glo.x,
+        "three buttons in a row, in order"
+    );
     assert!((fyw.y - man.y).abs() < 1.0 && (man.y - glo.y).abs() < 1.0);
     assert!(fyw.y < line.1, "B-14 comes last, below the buttons");
     // A button, not a text link, and the x icon carries the name "Close" (T-NV-02).
@@ -475,7 +498,11 @@ fn c69p_e_explainer_form() {
 fn c69p_e_explainer_focus() {
     let (app, _i, _id, _sc) = dashboard("focus", true);
     press(&app, "How Refugium works");
-    assert_eq!(focused(&app).as_deref(), Some("Close"), "close button on open");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Close"),
+        "close button on open"
+    );
     let mut seen = vec![];
     for _ in 0..4 {
         common::tab(app.window());
@@ -489,7 +516,11 @@ fn c69p_e_explainer_focus() {
     );
     key(&app, slint::platform::Key::Escape);
     assert!(!modal_open(&app));
-    assert_eq!(focused(&app).as_deref(), Some("How Refugium works"), "back on the header button");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("How Refugium works"),
+        "back on the header button"
+    );
     // The Close button closes it too.
     press(&app, "How Refugium works");
     press(&app, "Close");
@@ -522,7 +553,10 @@ fn c69_fw_settings_item() {
         "T-HD-02: {t:?}"
     );
     assert!(
-        !t.contains(&"This computer's settings, with rows for the Recovery manual and the glossary.".to_owned()),
+        !t.contains(
+            &"This computer's settings, with rows for the Recovery manual and the glossary."
+                .to_owned()
+        ),
         "no T-FW-05"
     );
 }
@@ -533,7 +567,11 @@ fn c69_fw_settings_item() {
 fn c69_def_first_occurrence() {
     let (app, _i, _id, _sc) = dashboard("def_first", true);
     let w = word(&app);
-    assert_eq!(w.accessible_label().as_deref(), Some("refuges"), "the accessible name is the word");
+    assert_eq!(
+        w.accessible_label().as_deref(),
+        Some("refuges"),
+        "the accessible name is the word"
+    );
     assert_eq!(w.accessible_description().as_deref(), Some(T_GR_60));
     let described = ElementHandle::find_by_accessible_label(&app, "refuges").count();
     assert_eq!(described, 1, "one underlined word on the dashboard");
@@ -559,7 +597,10 @@ fn c69_def_card_more() {
     press(&app, "More");
     let t = texts(&app);
     assert!(t.contains(&T_GR_61.to_owned()), "More adds T-GR-61");
-    assert!(by_role(&app, AccessibleRole::Button, "Less").is_some(), "and reads Less");
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Less").is_some(),
+        "and reads Less"
+    );
     assert!(card_shown(&app), "still one card");
 }
 
@@ -570,7 +611,11 @@ fn c69_def_card_closes() {
     assert!(card_shown(&app));
     key(&app, slint::platform::Key::Escape);
     assert!(!card_shown(&app), "Esc closes the card");
-    assert_eq!(focused(&app).as_deref(), Some("refuges"), "focus stays on the word");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("refuges"),
+        "focus stays on the word"
+    );
     // Tab away closes it.
     key(&app, slint::platform::Key::Return);
     assert!(card_shown(&app), "Enter on the word opens it again");
@@ -635,8 +680,12 @@ fn open_settings(app: &AppWindow) {
 fn c69_off_modal() {
     let (app, _i, _id, _sc) = dashboard("off_modal", true);
     open_settings(&app);
-    let sw = by_role(&app, AccessibleRole::Switch, "Show definitions of Refugium words")
-        .expect("the switch");
+    let sw = by_role(
+        &app,
+        AccessibleRole::Switch,
+        "Show definitions of Refugium words",
+    )
+    .expect("the switch");
     sw.invoke_accessible_default_action();
     pump(&app);
     assert!(!app_settings::definitions(), "the setting is Off");
@@ -650,20 +699,30 @@ fn c69_off_modal() {
     ] {
         assert!(t.contains(&want.to_owned()), "{want:?} in {t:?}");
     }
-    assert_eq!(focused(&app).as_deref(), Some("Keep them off"), "the primary is focused");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some("Keep them off"),
+        "the primary is focused"
+    );
     key(&app, slint::platform::Key::Return);
-    assert!(!app.global::<HelpBridge>().get_off_open(), "Enter closes it");
+    assert!(
+        !app.global::<HelpBridge>().get_off_open(),
+        "Enter closes it"
+    );
     assert!(!app_settings::definitions(), "Enter means Keep them off");
     assert_eq!(
         focused(&app).as_deref(),
         Some("Show definitions of Refugium words"),
         "focus returns to the switch"
     );
-    // Esc means the same.
-    let sw = by_role(&app, AccessibleRole::Switch, "Show definitions of Refugium words").unwrap();
-    sw.invoke_accessible_default_action();
-    pump(&app);
-    assert!(!app_settings::definitions());
+    // Turning it On shows nothing; turning it Off again opens the modal, and Esc means the same
+    // as Enter.
+    let sw = by_role(
+        &app,
+        AccessibleRole::Switch,
+        "Show definitions of Refugium words",
+    )
+    .unwrap();
     sw.invoke_accessible_default_action();
     pump(&app);
     assert!(app_settings::definitions(), "turning on shows nothing");
@@ -672,7 +731,10 @@ fn c69_off_modal() {
     pump(&app);
     assert!(app.global::<HelpBridge>().get_off_open());
     key(&app, slint::platform::Key::Escape);
-    assert!(!app.global::<HelpBridge>().get_off_open(), "Esc closes it like Enter");
+    assert!(
+        !app.global::<HelpBridge>().get_off_open(),
+        "Esc closes it like Enter"
+    );
     assert!(!app_settings::definitions(), "Keep them off");
 }
 
@@ -680,22 +742,34 @@ fn c69_off_modal() {
 fn c69_off_turn_back_on() {
     let (app, _i, _id, _sc) = dashboard("off_back_on", true);
     open_settings(&app);
-    let sw = by_role(&app, AccessibleRole::Switch, "Show definitions of Refugium words").unwrap();
+    let sw = by_role(
+        &app,
+        AccessibleRole::Switch,
+        "Show definitions of Refugium words",
+    )
+    .unwrap();
     sw.invoke_accessible_default_action();
     pump(&app);
     assert!(app.global::<HelpBridge>().get_off_open());
     press(&app, "Turn them back on");
-    assert!(!app.global::<HelpBridge>().get_off_open(), "the modal closes");
+    assert!(
+        !app.global::<HelpBridge>().get_off_open(),
+        "the modal closes"
+    );
     assert!(app_settings::definitions(), "the switch is On");
     assert!(app.global::<HelpBridge>().get_definitions());
-    // Switching On again shows no modal.
+    // Switching On again shows no modal (the modal of the Off before it is closed first).
     sw.invoke_accessible_default_action();
     pump(&app);
     assert!(!app_settings::definitions());
+    press(&app, "Keep them off");
     sw.invoke_accessible_default_action();
     pump(&app);
     assert!(app_settings::definitions());
-    assert!(!app.global::<HelpBridge>().get_off_open(), "no modal on turning On");
+    assert!(
+        !app.global::<HelpBridge>().get_off_open(),
+        "no modal on turning On"
+    );
 }
 
 #[test]
@@ -737,7 +811,10 @@ fn c69p_e_card_pointer_rest() {
     let wp = w.absolute_position();
     assert!(cp.y > wp.y + w.size().height - 1.0, "below the word");
     // The pointer on the card keeps it open.
-    pointer_to(&app, LogicalPosition::new(cp.x + cs.width / 2.0, cp.y + 4.0));
+    pointer_to(
+        &app,
+        LogicalPosition::new(cp.x + cs.width / 2.0, cp.y + 4.0),
+    );
     mock_elapsed_time(Duration::from_millis(400));
     pump(&app);
     assert!(card_shown(&app), "stays while the pointer is on the card");
@@ -759,7 +836,8 @@ fn c69p_e_card_pointer_rest() {
     );
     // Above the word when there is no room below.
     key(&app, slint::platform::Key::Escape);
-    app.window().set_size(slint::LogicalSize::new(1440.0, 560.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 560.0));
     pump(&app);
     key(&app, slint::platform::Key::Return);
     let card = ElementHandle::find_by_element_type_name(&app, "DefCard")
@@ -795,8 +873,13 @@ fn c69p_e_def_every_route() {
         let first = text_items(app.window())
             .into_iter()
             .filter(|t| {
-                !t.types.iter().any(|ty| ty.contains("Button") || ty.contains("DefCard"))
-                    && !t.ancestors.iter().any(|a| a.contains("IceButton") || a.contains("DefCard"))
+                !t.types
+                    .iter()
+                    .any(|ty| ty.contains("Button") || ty.contains("DefCard"))
+                    && !t
+                        .ancestors
+                        .iter()
+                        .any(|a| a.contains("IceButton") || a.contains("DefCard"))
             })
             .find(|t| refugium_view::texts::first_defined_word(&t.text).is_some());
         let words: Vec<_> = ElementHandle::find_by_element_type_name(&app, "DefWord").collect();
@@ -810,8 +893,11 @@ fn c69p_e_def_every_route() {
     }
     for (r, first, n) in &report {
         if *r == Route::Dashboard {
-            assert_eq!(first.as_deref(), Some("Your refuges on one time line"), "T-GR-01");
-            assert_eq!(*n, 1, "the dashboard's first occurrence carries the underline");
+            assert_eq!(first.as_deref(), Some("refuges"), "T-GR-01's word");
+            assert_eq!(
+                *n, 1,
+                "the dashboard's first occurrence carries the underline"
+            );
         } else {
             assert_eq!(*n, 0, "{r:?}: no other occurrence is underlined");
         }
@@ -823,14 +909,29 @@ fn c69p_e_settings_rows_and_keys() {
     let (app, _i, _id, _sc) = dashboard("rows_keys", true);
     assert!(app_settings::definitions(), "the default is On");
     open_settings(&app);
-    let sw = by_role(&app, AccessibleRole::Switch, "Show definitions of Refugium words")
-        .expect("the switch");
-    assert_eq!(sw.accessible_value().as_deref(), Some("On"), "the state reads On");
+    let sw = by_role(
+        &app,
+        AccessibleRole::Switch,
+        "Show definitions of Refugium words",
+    )
+    .expect("the switch");
+    assert_eq!(
+        sw.accessible_value().as_deref(),
+        Some("On"),
+        "the state reads On"
+    );
     press(&app, "Glossary \u{203a}");
     assert_eq!(route(&app), Route::GlossaryPage);
-    assert!(texts(&app).contains(&T_NV_01.to_owned()), "its T-NV-01 page");
+    assert!(
+        texts(&app).contains(&T_NV_01.to_owned()),
+        "its T-NV-01 page"
+    );
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     key(&app, slint::platform::Key::Escape);
-    assert_eq!(route(&app), Route::Dashboard, "Esc returns to the dashboard");
+    assert_eq!(
+        route(&app),
+        Route::Dashboard,
+        "Esc returns to the dashboard"
+    );
 }
