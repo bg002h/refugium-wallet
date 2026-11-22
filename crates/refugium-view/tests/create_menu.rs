@@ -191,10 +191,11 @@ fn s4_rail_ten_steps() {
             "Bring each seat's public key",
             "Check, then mint the Refugium",
             "Backup kits",
-            "",
-            "",
-            "",
-            ""
+            // C9-3 item 4: the page title of steps 7 to 10 is the rail title.
+            "Engrave",
+            "Closing sitting",
+            "Register signers",
+            "First address"
         ]
     );
     assert_eq!(m.kicker(3), "STEP 3 OF 10");
@@ -4638,7 +4639,8 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     assert!(
         !m.page_intro(1).is_empty() && !m.page_intro(4).is_empty() && !m.page_intro(6).is_empty()
     );
-    assert_eq!(m.page_intro(7), "");
+    // Step 7's intro is T-CE-01 (C9-4 item 1).
+    assert_eq!(m.page_intro(7), refugium_view::create::ENGRAVE_INTRO);
     // A fresh setup: no people gate, no step 3 to 6.
     let node = connected(324_700).0;
     let people_ok = m.people_gate().enabled;
