@@ -80,7 +80,7 @@ pub(crate) struct Ctl {
     /// The path the replace question named: "Replace" writes only it.
     asked: Option<String>,
     /// The card (set id, count of Mints) whose finish run has started by itself in this window.
-    finish_started: Option<(String, u64)>,
+    pub(crate) finish_started: Option<(String, u64)>,
     save_message: String,
     pub(crate) close_asking: bool,
     /// The save and load state (the open file, the dialogs, the autosave).

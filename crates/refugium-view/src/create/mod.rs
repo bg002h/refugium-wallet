@@ -3548,11 +3548,12 @@ impl CreateModel {
 
     /// Whether step `n` is done (C9-3 item 2). Steps before the first of steps 6 to 9 use the
     /// built rail rules, and the step just before them (Plate plan; Backup kits) is done
-    /// once a card is Minted; steps 6 to 9's own rules are `late_done`.
+    /// once a card is Minted; each of steps 6 to 9 is done when its own rule (`late_done`)
+    /// holds and the step before it is done, so the last step done means every step is.
     fn step_done(&self, n: u8) -> bool {
         let first = self.first_late();
         if n >= first {
-            self.late_done(n)
+            self.late_done(n) && self.step_done(n - 1)
         } else if n + 1 == first {
             self.minted.is_some() && self.step_open(n)
         } else {
@@ -3637,7 +3638,7 @@ impl CreateModel {
         if n >= self.first_late() {
             // Steps 6 to 9 are done, or need attention, or have no status (C9-3 item 2).
             let l = n - self.first_late();
-            return if self.late_done(n) {
+            return if self.step_done(n) {
                 RailStatus::Done
             } else if (l <= 1 && self.misengraved()) || (l == 2 && self.register_refused()) {
                 RailStatus::Attention
@@ -3825,7 +3826,7 @@ impl CreateModel {
                     opens: None,
                     enabled: self.ready_note().is_some() && self.finish_gate(node).enabled,
                 };
-                let reason = if self.first_address_done() {
+                let reason = if self.step_done(n) {
                     self.finish_gate(node).reason
                 } else {
                     Some(fill(LOCKED_STEP, &[("<step>", title(n))]))

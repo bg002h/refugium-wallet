@@ -227,6 +227,8 @@ fn done_step_record() -> Vec<u8> {
         seats: vec![Some("registered".to_owned()); 2],
         first_address: true,
         live: true,
+        done: [true; 4],
+        misengraved: Vec::new(),
     }
     .to_bytes()
 }
@@ -239,9 +241,13 @@ fn receive_with_file(card_in_file: &str) -> (AppWindow, String) {
 fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindow, String) {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "w2_recv_{}_{}",
+        "w2_recv_{}_{}_{}",
         card_in_file.len(),
-        record.is_some()
+        record.is_some(),
+        std::thread::current()
+            .name()
+            .unwrap_or("t")
+            .replace("::", "_")
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("home")).unwrap();

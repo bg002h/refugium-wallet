@@ -129,17 +129,23 @@ pub struct RegistrationFile {
 impl StepRecord {
     /// The index (0 to 3) of the first of steps 6 to 9 this record does not show done.
     fn done_flags(&self) -> [bool; 4] {
-        let step6 = !self.spot.is_empty();
-        let step7 =
-            step6 && !self.closing.is_empty() && self.spot.iter().all(|(_, _, b)| b.matched);
+        // The written flags, each also needing the step before it and what the record shows.
+        let step6 = self.done[0];
+        let step7 = step6 && self.done[1];
         let step8 = step7
+            && self.done[2]
             && self.e.is_some()
             && !self.seats.is_empty()
             && self
                 .seats
                 .iter()
                 .all(|s| s.as_deref() == Some("registered"));
-        [step6, step7, step8, step8 && self.first_address]
+        [
+            step6,
+            step7,
+            step8,
+            step8 && self.done[3] && self.first_address,
+        ]
     }
 
     /// The first of steps 6 to 9 not done, as an index 0 to 3 (3 also when all are done).
@@ -231,6 +237,7 @@ impl CreateModel {
                     late.seats = r.seats;
                     late.first_address = r.first_address;
                     late.live = r.live;
+                    late.misengraved = r.misengraved.into_iter().collect();
                 }
             }
         }

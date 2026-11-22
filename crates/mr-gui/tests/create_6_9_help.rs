@@ -422,14 +422,7 @@ fn c69_explainer_finding_your_way() {
         if page == Route::FindingYourWay {
             assert!(has_label(&app, "Finding your way in Refugium Wallet"));
         }
-        press(
-            &app,
-            if page == Route::FindingYourWay {
-                "Close"
-            } else {
-                "Close"
-            },
-        );
+        press(&app, "Close");
         assert_eq!(
             route(&app),
             Route::Dashboard,

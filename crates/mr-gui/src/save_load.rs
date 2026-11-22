@@ -1237,6 +1237,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                 ctl.save.session.finish_continue(done, &mut ctl.model);
                 // The finished setup is the open item, in Create (SL-11).
                 opened = ctl.save.session.item_open();
+                if opened {
+                    // C9-8 item 2: the finish run starts once per opening of the item in this window.
+                    ctl.finish_started = None;
+                }
             }
             JobDone::Close(done) => {
                 let restore = ctl.save.restore.clone();

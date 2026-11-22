@@ -970,7 +970,7 @@ fn finished_dashboard(sc: &ScriptedCore, spy: &Arc<KeySpy>) -> (AppWindow, shell
     shell::start_up_connect(&app);
     settle(&app);
     minted_preset(&app);
-    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    common::c69_reach_step9(&app, &installed.create, sc, &|a| settle(a));
     let descs = descriptors_of(card_lines(&app), spy);
     let rn = wallet_of(&app);
     script_check_and_run(sc, &rn, &descs);
@@ -1362,7 +1362,10 @@ fn c69_finish_runs_on_reopen_same_window() {
     let unsaved_q =
         ElementHandle::find_by_element_id(&app, "SlOpenQuestionUnsaved::oq-close").count();
     let save_q = ElementHandle::find_by_element_id(&app, "SlOpenQuestionUnsaved::oq-save").count();
-    eprintln!("S1PROBE question: saved={saved_q} unsaved={unsaved_q} unsaved_save={save_q} open_from={}", has_field(&app, "Open from"));
+    eprintln!(
+        "S1PROBE question: saved={saved_q} unsaved={unsaved_q} unsaved_save={save_q} open_from={}",
+        has_field(&app, "Open from")
+    );
     if save_q > 0 {
         press_id(&app, "SlOpenQuestionUnsaved::oq-save");
     } else if saved_q > 0 {

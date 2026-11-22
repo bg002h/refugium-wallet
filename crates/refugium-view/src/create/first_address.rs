@@ -294,7 +294,7 @@ impl CreateModel {
             return Err(gate);
         };
         let k = m.late.k as usize;
-        let held = finish::held_inputs(&src).map_err(|t| Gate::off(t))?;
+        let held = finish::held_inputs(&src).map_err(Gate::off)?;
         let inputs = Inputs {
             card: held.card,
             digest: Some(held.digest),
@@ -431,13 +431,18 @@ impl CreateModel {
     /// The ready note (C9-8 item 3): title T-CE-29 and line T-CE-30, shown while every step 1 to 9
     /// is done and the run is at Watching.
     pub fn ready_note(&self) -> Option<(&'static str, &'static str)> {
-        (self.first_address_done() && self.run_watching).then_some((READY_TITLE, READY_LINE))
+        (self.setup_done() && self.run_watching).then_some((READY_TITLE, READY_LINE))
     }
 
     /// Whether the finish's run starts by itself now (C9-8 item 2): step 9 is done and the
     /// finish's enabling conditions hold.
     pub fn finish_due(&self, node: &Node) -> bool {
-        self.first_address_done() && self.finish_gate(node).enabled
+        self.setup_done() && self.finish_gate(node).enabled
+    }
+
+    /// The last step (step 9; 10 for Build my own) is done, and so every step 1 to 9 (C9-3 item 2).
+    fn setup_done(&self) -> bool {
+        self.step_done(self.first_late_step() + 3)
     }
 }
 
@@ -479,9 +484,7 @@ impl CreateModel {
                 .collect()
         };
         let m = self.minted.as_ref()?;
-        (lines(&m.view.strings) == lines(card)
-            && !lines(card).is_empty()
-            && !self.first_address_done())
-        .then(receive_wait_reason)
+        (lines(&m.view.strings) == lines(card) && !lines(card).is_empty() && !self.setup_done())
+            .then(receive_wait_reason)
     }
 }

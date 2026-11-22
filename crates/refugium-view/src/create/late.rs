@@ -378,6 +378,10 @@ pub struct StepRecord {
     pub first_address: bool,
     /// The setup is live.
     pub live: bool,
+    /// Each of steps 6 to 9 done (C9-3 item 2) when the record was written, in step order.
+    pub done: [bool; 4],
+    /// The rows a step 7 spot-check found misengraved and not ticked again, `[kit, string]`.
+    pub misengraved: Vec<(usize, String)>,
 }
 
 impl StepRecord {
@@ -407,6 +411,8 @@ impl StepRecord {
             "seats": self.seats,
             "first_address": self.first_address,
             "live": self.live,
+            "done": self.done,
+            "misengraved": self.misengraved.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
         });
         serde_json::to_vec(&v).unwrap_or_default()
     }
@@ -417,18 +423,28 @@ impl StepRecord {
         if v.get("v")?.as_u64()? != 1 {
             return None;
         }
-        let engraved = v
-            .get("engraved")?
+        let rows = |key: &str| {
+            v.get(key)?
+                .as_array()?
+                .iter()
+                .map(|p| {
+                    let p = p.as_array()?;
+                    Some((
+                        usize::try_from(p.first()?.as_u64()?).ok()?,
+                        p.get(1)?.as_str()?.to_owned(),
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()
+        };
+        let engraved = rows("engraved")?;
+        let misengraved = rows("misengraved")?;
+        let done = v
+            .get("done")?
             .as_array()?
             .iter()
-            .map(|p| {
-                let p = p.as_array()?;
-                Some((
-                    usize::try_from(p.first()?.as_u64()?).ok()?,
-                    p.get(1)?.as_str()?.to_owned(),
-                ))
-            })
+            .map(serde_json::Value::as_bool)
             .collect::<Option<Vec<_>>>()?;
+        let done: [bool; 4] = done.try_into().ok()?;
         let closing = v
             .get("closing")?
             .as_array()?
@@ -513,6 +529,8 @@ impl StepRecord {
             seats,
             first_address: v.get("first_address")?.as_bool()?,
             live: v.get("live")?.as_bool()?,
+            done,
+            misengraved,
         })
     }
 }
@@ -674,6 +692,7 @@ impl CreateModel {
             return;
         }
         let key = (kit, string.to_owned());
+        let picker = Arc::clone(&self.range_picker);
         let Some(m) = self.minted.as_mut() else {
             return;
         };
@@ -682,6 +701,12 @@ impl CreateModel {
             m.late.misengraved.remove(&key);
         } else {
             m.late.engraved.remove(&key);
+            // An unticked plate may be engraved again: its spot-check starts again (C9-4 item 4).
+            if m.late.spot.contains_key(&key) {
+                m.late
+                    .spot
+                    .insert(key, SpotBlock::new(pick_ranges(string, &*picker)));
+            }
         }
     }
 
@@ -898,6 +923,8 @@ impl CreateModel {
             seats: l.seats.clone(),
             first_address: l.first_address,
             live: l.live,
+            done: [0u8, 1, 2, 3].map(|i| self.step_done(self.first_late() + i)),
+            misengraved: l.misengraved.iter().cloned().collect(),
         })
     }
 
