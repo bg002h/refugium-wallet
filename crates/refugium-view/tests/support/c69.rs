@@ -1,4 +1,4 @@
-//! Shared fixtures of the Create 6-9 model rows (design/PLAN_create_6_9.md "Test seams"):
+//! Shared fixtures of the Create 6-9 model rows (the Create 6-9 plan, "Test seams"):
 //! a Minted preset card (UI §8.3's example) and a Minted Build my own card, each minted
 //! through mr's real `api::create` over a scripted Core, on signet test keys only.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]

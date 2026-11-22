@@ -6813,7 +6813,10 @@ fn bar_label(m: &CreateModel, node: &Node, step: u8) -> (String, bool) {
     assert!(m.open_step(step), "step {step} opens");
     // C9-3 item 3: Save is the secondary button (a test outside C9-16's table, changed in the
     // A1 RED fix-up commit).
-    let p = m.action_bar(node).save_secondary.expect("Save is the secondary");
+    let p = m
+        .action_bar(node)
+        .save_secondary
+        .expect("Save is the secondary");
     (p.label, p.enabled)
 }
 

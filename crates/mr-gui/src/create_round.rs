@@ -918,7 +918,6 @@ fn set_texts(b: &CreateBridge) {
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
     b.set_roles_label(create::menu::ROLES_LABEL.into());
     b.set_add_person_label(create::menu::ADD_PERSON.into());
-    b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_rail_note(create::RAIL_NOTE.into());
     b.set_key_record_text(create::KEY_RECORD_TEXT.into());
     b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
@@ -933,7 +932,6 @@ fn set_texts(b: &CreateBridge) {
     b.set_print_reason(create::PRINT_REASON.into());
     b.set_refused_heading(create::REFUSED_HEADING.into());
     b.set_checklist_sentence(create::CHECKLIST_SENTENCE.into());
-    b.set_end_note(create::END_NOTE.into());
     b.set_mk_note(create::MK_ENCODE_NOTE.into());
     b.set_save_field_label(create::SAVE_FIELD_LABEL.into());
     b.set_close_question(create::CLOSE_QUESTION.into());
@@ -1952,8 +1950,16 @@ fn draw(app: &AppWindow, c: &Shared) {
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
         phone::draw(&b, m);
-        let rail: Vec<CrRail> = m
-            .rail()
+        let rail_items = m.rail();
+        // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
+        b.set_steps_reason(
+            rail_items
+                .iter()
+                .find_map(|r| r.reason.clone())
+                .unwrap_or_default()
+                .into(),
+        );
+        let rail: Vec<CrRail> = rail_items
             .into_iter()
             .map(|r| CrRail {
                 number: i32::from(r.number),
@@ -1986,20 +1992,13 @@ fn draw(app: &AppWindow, c: &Shared) {
         let primary = bar.primary.as_ref();
         b.set_bar_show_primary(primary.is_some());
         b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
-        // R-7: the Save step's primary button is "Save as text file…", -1
-        // (plan r1 M-2): step 5 in Guided, step 6 in Build my own, whose step 5
-        // is Mint (S4-2); Mint is 0; every other opens its step.
-        let save_step = if m.entry() == create::Entry::BuildMyOwn {
-            6
-        } else {
-            5
-        };
-        b.set_bar_primary_to(if m.current_step() == save_step {
-            -1
-        } else {
-            primary.and_then(|x| x.opens).map_or(0, i32::from)
-        });
+        // The primary opens its step; Mint is 0 (C9-3 item 3: Save is the secondary).
+        b.set_bar_primary_to(primary.and_then(|x| x.opens).map_or(0, i32::from));
         b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
+        let save = bar.save_secondary.as_ref();
+        b.set_bar_save_secondary(save.is_some());
+        b.set_bar_save_label(save.map_or("", |x| x.label.as_str()).into());
+        b.set_bar_save_enabled(save.is_some_and(|x| x.enabled));
         b.set_bar_mint_secondary(bar.mint_secondary.is_some());
         b.set_bar_mint_enabled(bar.mint_secondary.as_ref().is_some_and(|x| x.enabled));
         b.set_bar_mint_label(

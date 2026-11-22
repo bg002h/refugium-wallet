@@ -10,9 +10,11 @@ pub const TIP_NOTE: &str = "In Refugium Wallet the tip comes from your Bitcoin C
 /// §8.3 step 1 (MD23-18): why Manual is disabled.
 pub const MANUAL_REASON: &str = "Manual (your own template) is not part of this version.";
 
-/// §8.3: why steps 6 to 9 are disabled.
-pub const STEPS_6_TO_9_REASON: &str = "Engraving, the closing sitting, signer registration and the \
-first address are not part of this version.";
+/// T-CE-40 (C9-12): why a later step is locked, and the reason of a Continue that waits; `<step>` is
+/// a rail title.
+pub const LOCKED_STEP: &str = "Finish <step> first.";
+/// T-CE-41 (C9-12): "Continue to Engrave", disabled.
+pub const MINT_FIRST: &str = "Mint the Refugium first.";
 
 // ---- walk-2 PR 2: step 2 (§8.3 "Step 2's page", "Step 2's gate", "Cleared
 // keys notice" [D24-E23]; PROVISIONAL P-8, P-8b, P-8c, P-9, P-10, P-18c).
@@ -500,7 +502,7 @@ pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined b
 <seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
 mr's text (Show details, below) and in step 5's closing checklist.";
 /// The last to-do.
-pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both.";
+pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
 /// A to-do, spoken before its text.
 pub const TODO_SPOKEN: &str = "To do: ";
 /// "Keep a copy": its title (P-16).
@@ -623,9 +625,6 @@ pub const HIDE_CHECKLIST: &str = "Hide the closing checklist";
 pub const SHOW_OTHER_LINES: &str = "Show mr's other plate lines";
 /// mr's other plate lines, open.
 pub const HIDE_OTHER_LINES: &str = "Hide mr's other plate lines";
-/// Item 6's note.
-pub const END_NOTE: &str = "Create ends here in this version: engraving, the closing sitting, \
-signer registration and the first address are not part of it.";
 /// The tiles' kinds: card, seed, key.
 pub const TILE_KINDS: [&str; 3] = ["MR1", "MS1", "MK1"];
 /// The card tile's mark (D24-E34 (2)): "◊", U+25CA.
@@ -665,7 +664,6 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 TODO_TITLE", TODO_TITLE),
     ("§8.3 TODO_SAVE", TODO_SAVE),
     ("§8.3 TODO_SEAT", TODO_SEAT),
-    ("§8.3 TODO_ENGRAVE", TODO_ENGRAVE),
     ("§8.3 TODO_SPOKEN", TODO_SPOKEN),
     ("§8.3 KEEP_COPY_TITLE", KEEP_COPY_TITLE),
     ("§8.3 KEEP_COPY_TEXT", KEEP_COPY_TEXT),
@@ -698,7 +696,6 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
     ("§8.3 HIDE_CHECKLIST", HIDE_CHECKLIST),
     ("§8.3 SHOW_OTHER_LINES", SHOW_OTHER_LINES),
     ("§8.3 HIDE_OTHER_LINES", HIDE_OTHER_LINES),
-    ("§8.3 END_NOTE", END_NOTE),
     ("§8.3 TILE_KINDS[0]", TILE_KINDS[0]),
     ("§8.3 TILE_KINDS[1]", TILE_KINDS[1]),
     ("§8.3 TILE_KINDS[2]", TILE_KINDS[2]),

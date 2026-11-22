@@ -7251,11 +7251,13 @@ fn create_action_bar_on_screen() {
     assert!(app.global::<CreateBridge>().invoke_open_step(5));
     pump_once();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels != [
-        "Back to Check and mint",
-        "Save as text file…",
-        "Continue to Engrave",
-    ] {
+    if labels
+        != [
+            "Back to Check and mint",
+            "Save as text file…",
+            "Continue to Engrave",
+        ]
+    {
         failures.push(format!("step 5: the bar's buttons {labels:?}"));
     }
     // No in-page Continue or Mint; no bar on Restore.
@@ -8455,11 +8457,13 @@ fn create_step5_bar_save_on_screen() {
     assert!(c.invoke_open_step(5));
     pump_once();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels != [
-        "Back to Check and mint",
-        "Save as text file…",
-        "Continue to Engrave",
-    ] {
+    if labels
+        != [
+            "Back to Check and mint",
+            "Save as text file…",
+            "Continue to Engrave",
+        ]
+    {
         failures.push(format!("the bar: {labels:?}"));
     }
     let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")

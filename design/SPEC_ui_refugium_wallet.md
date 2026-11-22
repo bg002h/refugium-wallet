@@ -4369,9 +4369,7 @@ so the create wizard runs steps 1 to 5 and stops after step 5 with the card mint
 their own signer from words or dice they type (the entropy rule: Refugium generates
 nothing, has no "generate" or dice button, and asks for no random value), and brings
 its public **key record**. The online app takes no seed (D13), so `api::create`'s
-seed, root and passphrase fields stay empty (*pending* MD23-1). Steps 6 to 9 are shown
-in the rail, disabled, with the reason "Engraving, the closing sitting, signer
-registration and the first address are not part of this version."
+seed, root and passphrase fields stay empty (*pending* MD23-1). Steps 6 to 9 are design/SPEC_create_6_9.md's.
 
 The tests and examples use only the signet test wallets bacon, flag, gas, slice,
 summer, they and zebra. Example (the API spec's restore keys, minted with preset

@@ -4634,7 +4634,9 @@ fn step5_bar_save_gate() {
         )
     };
     assert_eq!(
-        m.action_bar(&node).primary.map(|b| (b.label, b.opens, b.enabled)),
+        m.action_bar(&node)
+            .primary
+            .map(|b| (b.label, b.opens, b.enabled)),
         Some(("Continue to Engrave".to_owned(), Some(6), true))
     );
     assert_eq!(

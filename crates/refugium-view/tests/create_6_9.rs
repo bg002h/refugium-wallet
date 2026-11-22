@@ -1,15 +1,15 @@
-//! Create steps 6 to 9 (design/SPEC_create_6_9.md, design/PLAN_create_6_9.md): the model rows.
+//! Create steps 6 to 9 (the Create 6-9 spec and plan): the model rows.
 //! Each test function carries its TRACE or plan row name. Fixtures are in `support/c69.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "support/c69.rs"]
+mod c69;
 #[allow(dead_code)]
 #[path = "support/menu_records.rs"]
 mod menu_records;
 #[allow(dead_code)]
 mod support;
-#[allow(dead_code)]
-#[path = "support/c69.rs"]
-mod c69;
 
 use c69::{bmo_minted, connected, preset_example, preset_minted};
 use refugium_view::create::{CreateModel, RailStatus};
@@ -43,7 +43,9 @@ fn c69_step5_bar() {
         (p.label.as_str(), p.opens, p.enabled),
         ("Continue to Engrave", Some(6), true)
     );
-    let s = bar.save_secondary.expect("the save button is the secondary");
+    let s = bar
+        .save_secondary
+        .expect("the save button is the secondary");
     assert_eq!(
         (s.label.as_str(), s.opens, s.enabled),
         ("Save as text file…", None, true)
@@ -102,12 +104,22 @@ fn c69p_a_numbering() {
     let titles: Vec<&str> = preset.rail().iter().skip(5).map(|r| r.title).collect();
     assert_eq!(
         titles,
-        ["Engrave", "Closing sitting", "Register signers", "First address"]
+        [
+            "Engrave",
+            "Closing sitting",
+            "Register signers",
+            "First address"
+        ]
     );
     let titles: Vec<&str> = bmo.rail().iter().skip(6).map(|r| r.title).collect();
     assert_eq!(
         titles,
-        ["Engrave", "Closing sitting", "Register signers", "First address"]
+        [
+            "Engrave",
+            "Closing sitting",
+            "Register signers",
+            "First address"
+        ]
     );
 }
 
@@ -124,7 +136,10 @@ fn c69p_a_rail_open_lock() {
     }
     for item in &rail[5..] {
         assert!(
-            matches!(item.status, RailStatus::None | RailStatus::Done | RailStatus::Attention),
+            matches!(
+                item.status,
+                RailStatus::None | RailStatus::Done | RailStatus::Attention
+            ),
             "step {}",
             item.number
         );

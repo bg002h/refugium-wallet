@@ -323,9 +323,7 @@ pub struct Step5 {
     pub mk_note: &'static str,
     /// The plate lines that belong to no kit card (item 5).
     pub other_lines: Vec<String>,
-    /// The end note (item 6).
-    pub end_note: &'static str,
-    /// Build my own's closing line (S6-7), under the end note; none on the Preset entry.
+    /// Build my own's closing line (T-CE-42); none on the Preset entry.
     pub closing_line: Option<&'static str>,
 }
 
@@ -400,7 +398,7 @@ pub struct RailItem {
     /// The step shown.
     pub current: bool,
     /// Why it cannot be opened, where the spec gives a text.
-    pub reason: Option<&'static str>,
+    pub reason: Option<String>,
 }
 
 /// What "Save" did.
@@ -1209,13 +1207,15 @@ impl CreateModel {
                 (2..=5)
                     .contains(&n)
                     .then(|| back_to(n - 1, STEP_TITLES[usize::from(n) - 2])),
-                (1..=3)
+                [1, 2, 3, 5]
                     .contains(&n)
                     .then(|| format!("Continue to {}", STEP_TITLES[usize::from(n)])),
             ),
             Entry::BuildMyOwn => (
                 (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
-                (1..=4).contains(&n).then(|| menu::continue_label(n + 1)),
+                [1, 2, 3, 4, 6]
+                    .contains(&n)
+                    .then(|| menu::continue_label(n + 1)),
             ),
         }
     }
@@ -3480,8 +3480,8 @@ impl CreateModel {
     }
 
     /// Whether step `n` can be opened (§8.3 "Gating this round"): 2 after 1
-    /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; 6
-    /// to 9 never.
+    /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; each of steps 6
+    /// to 9 once the step before it is done (C9-3 item 2).
     pub fn step_open(&self, n: u8) -> bool {
         if self.entry == Entry::BuildMyOwn {
             // The pages after step 2 arrive with their groups (S4-3 on).
@@ -3490,7 +3490,7 @@ impl CreateModel {
                 3 => self.people.gate().enabled,
                 4 | 5 => self.people.gate().enabled && self.refuges_gate().enabled,
                 6 => self.step_open(5) && self.minted.is_some(),
-                _ => false,
+                _ => n > 6 && n <= 10 && self.step_done(n - 1),
             };
         }
         match n {
@@ -3498,8 +3498,53 @@ impl CreateModel {
             2 => self.preset.is_some(),
             3 | 4 => self.step_open(2) && self.step2_gate().enabled,
             5 => self.step_open(4) && self.minted.is_some(),
-            _ => false,
+            _ => n > 5 && n <= 9 && self.step_done(n - 1),
         }
+    }
+
+    /// The first of steps 6 to 9: step 6 (preset) or step 7 (Build my own).
+    fn first_late(&self) -> u8 {
+        match self.entry {
+            Entry::Preset => 6,
+            Entry::BuildMyOwn => 7,
+        }
+    }
+
+    /// The last step of the rail: 9, or 10 for Build my own.
+    fn last_step(&self) -> u8 {
+        match self.entry {
+            Entry::Preset => 9,
+            Entry::BuildMyOwn => 10,
+        }
+    }
+
+    /// Whether step `n` is done (C9-3 item 2). Steps before the first of steps 6 to 9 use the
+    /// built rail rules, and the step just before them (Plate plan; Backup kits) is done
+    /// once a card is Minted; steps 6 to 9's own rules are `late_done`.
+    fn step_done(&self, n: u8) -> bool {
+        let first = self.first_late();
+        if n >= first {
+            self.late_done(n)
+        } else if n + 1 == first {
+            self.minted.is_some() && self.step_open(n)
+        } else {
+            self.rail_status(n) == RailStatus::Done
+        }
+    }
+
+    /// Whether one of steps 6 to 9 (step `n`, 6 to 10 by entry) is done by its own rule.
+    fn late_done(&self, _n: u8) -> bool {
+        false
+    }
+
+    /// Why step `n`, one of steps 6 to 9, is locked: T-CE-40 with the rail title of the first
+    /// step before it that is not done (C9-3 item 2). `None` for a step that opens.
+    fn locked_reason(&self, n: u8) -> Option<String> {
+        if n < self.first_late() || self.step_open(n) {
+            return None;
+        }
+        let first = (1..n).find(|m| !self.step_done(*m))?;
+        Some(fill(LOCKED_STEP, &[("<step>", self.step_title(first))]))
     }
 
     /// Open step `n`, when it can be opened.
@@ -3518,10 +3563,7 @@ impl CreateModel {
 
     /// The rail: steps 1 to 9, or 1 to 10 for Build my own (S4-2).
     pub fn rail(&self) -> Vec<RailItem> {
-        let (last, first_disabled) = match self.entry {
-            Entry::Preset => (9u8, 6u8),
-            Entry::BuildMyOwn => (10, 7),
-        };
+        let last = self.last_step();
         (1u8..=last)
             .map(|n| RailItem {
                 number: n,
@@ -3530,7 +3572,7 @@ impl CreateModel {
                 title: self.step_title(n),
                 open: self.step_open(n),
                 current: self.current == n,
-                reason: (n >= first_disabled).then_some(STEPS_6_TO_9_REASON),
+                reason: self.locked_reason(n),
             })
             .collect()
     }
@@ -3550,6 +3592,14 @@ impl CreateModel {
     /// Minted, needing attention from a change that cleared a Minted card
     /// until the next Minted. Steps that cannot be opened have none.
     fn rail_status(&self, n: u8) -> RailStatus {
+        if n >= self.first_late() {
+            // Steps 6 to 9 are done or have no status (C9-3 item 2).
+            return if self.late_done(n) {
+                RailStatus::Done
+            } else {
+                RailStatus::None
+            };
+        }
         if self.entry == Entry::BuildMyOwn {
             // Step 1 is done while a card is chosen; the later statuses
             // arrive with their groups (S4-2).
@@ -3628,13 +3678,11 @@ impl CreateModel {
         let n = self.current;
         let bmo = self.entry == Entry::BuildMyOwn;
         let title = |k: u8| self.step_title(k);
-        let back = (2..=if bmo { 6 } else { 5 })
-            .contains(&n)
-            .then(|| BarButton {
-                label: back_to(n - 1, title(n - 1)),
-                opens: Some(n - 1),
-                enabled: self.step_open(n - 1),
-            });
+        let back = (2..=self.last_step()).contains(&n).then(|| BarButton {
+            label: back_to(n - 1, title(n - 1)),
+            opens: Some(n - 1),
+            enabled: self.step_open(n - 1),
+        });
         let next = |k: u8| BarButton {
             label: format!("Continue to {}", title(k)),
             opens: Some(k),
@@ -3648,6 +3696,8 @@ impl CreateModel {
         // Build my own's steps 4 to 6 act as today's steps 3 to 5 (S4-2).
         let nx = |k: u8| next(if bmo && k >= 4 { k + 1 } else { k });
         let q = if bmo && n >= 4 { n - 1 } else { n };
+        let first_late = self.first_late();
+        let mut save_secondary = None;
         let (primary, mint_secondary, reason) = match q {
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
@@ -3686,16 +3736,29 @@ impl CreateModel {
                     (Some(mint(&gate)), None, gate.reason)
                 }
             }
-            // R-7: the Save of "What each kit gets" is the "Save as text file…"
-            // of "Check, then mint the card", its gate and reason Save's.
-            5 => {
+            // C9-3 item 3: "Continue to Engrave" is the primary and the Save of "What each
+            // kit gets" (R-7) is the secondary left of it, its gate and reason Save's.
+            _ if n + 1 == first_late => {
                 let gate = self.save_gate();
-                let save = BarButton {
+                save_secondary = Some(BarButton {
                     label: self.save_label().to_owned(),
                     opens: None,
                     enabled: gate.enabled,
+                });
+                let cont = next(first_late);
+                let reason = if cont.enabled {
+                    gate.reason
+                } else {
+                    Some(MINT_FIRST.to_owned())
                 };
-                (Some(save), None, gate.reason)
+                (Some(cont), None, reason)
+            }
+            // Steps 6 to 8 (7 to 9): "Continue to <next>", enabled when this step is done,
+            // else disabled with T-CE-40 naming this step. The last step's button is T-EN-01.
+            _ if n >= first_late && n < self.last_step() => {
+                let cont = next(n + 1);
+                let reason = (!cont.enabled).then(|| fill(LOCKED_STEP, &[("<step>", title(n))]));
+                (Some(cont), None, reason)
             }
             _ => (None, None, None),
         };
@@ -3703,7 +3766,7 @@ impl CreateModel {
             back,
             primary,
             mint_secondary,
-            save_secondary: None,
+            save_secondary,
             reason,
         }
     }
@@ -3726,7 +3789,8 @@ impl CreateModel {
         v.extend(
             [
                 MANUAL_REASON,
-                STEPS_6_TO_9_REASON,
+                LOCKED_STEP,
+                MINT_FIRST,
                 LETTER_HELP,
                 SIBLING_TICK,
                 PATH_OTHER_HEADING,
@@ -4902,7 +4966,6 @@ impl CreateModel {
             cards: k.cards,
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
-            end_note: END_NOTE,
             closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
         })
     }

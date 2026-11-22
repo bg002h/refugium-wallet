@@ -99,8 +99,16 @@ for f, n, _ in chg:
     if not os.path.isfile(p):
         fails.append(f"3 no file {f}")
         continue
-    if not re.search(r"\bfn " + re.escape(n) + r"[(<]", open(p, encoding="utf-8").read()):
-        fails.append(f"3 no fn {n} in {f}")
+    src = open(p, encoding="utf-8").read()
+    if not re.search(r"\bfn " + re.escape(n) + r"[(<]", src):
+        # A test C9-16 renames (its row says "renamed `<new>`") exists under the new name.
+        ren = None
+        for ln in section(spec, "C9-16").split("\n"):
+            c = cells(ln) if ln.startswith("| crates") else []
+            if len(c) > 2 and n in [x.strip() for x in c[1].split(",")]:
+                ren = re.findall(r"renamed `(\w+)`", c[2])
+        if not (ren and any(re.search(r"\bfn " + re.escape(r) + r"[(<]", src) for r in ren)):
+            fails.append(f"3 no fn {n} in {f}")
 for f, n in c16:
     if (f, n) not in {(a, b) for a, b, _ in chg}:
         fails.append(f"3 C9-16 test missing from the plan tables: {n} in {f}")

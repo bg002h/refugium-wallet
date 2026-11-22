@@ -557,13 +557,16 @@ export global CreateBridge {
     in property <string> rail-note;
     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
     // empty for none) and the step it opens; the primary button, the step it
-    // opens (0: Mint; -1: the Save step's Save, R-7), whether it shows and is
+    // opens (0: Mint), the Save secondary (C9-3 item 3), whether it shows and is
     // enabled; Mint beside it once
     // Minted; the disabled button's reason.
     in property <string> bar-back-label;
     in property <int> bar-back-to;
     in property <string> bar-primary-label;
     in property <int> bar-primary-to;
+    in property <bool> bar-save-secondary;
+    in property <string> bar-save-label;
+    in property <bool> bar-save-enabled;
     in property <bool> bar-show-primary;
     in property <bool> bar-primary-enabled;
     in property <bool> bar-mint-secondary;
@@ -693,7 +696,6 @@ export global CreateBridge {
     in property <string> other-lines-text;
     in property <bool> has-other-lines;
     in property <bool> other-lines-open;
-    in property <string> end-note;
     // S6-7: Build my own's closing line; "" on Preset.
     in property <string> closing-line;
     // The save dialog (PMD-4) and the close question.
@@ -2985,7 +2987,6 @@ component Step5 inherits VerticalLayout {
             toggled => { CreateBridge.toggle-details("other"); }
         }
         if CreateBridge.has-other-lines && CreateBridge.other-lines-open: ArriveIn { length: Motion.reveal; create-other-lines := SelectableText { text: CreateBridge.other-lines-text; } }
-        Muted { text: CreateBridge.end-note; }
         if CreateBridge.closing-line != "": Text {
             text: CreateBridge.closing-line;
             font-family: Theme.body;
@@ -3107,15 +3108,19 @@ component ActionBar inherits Rectangle {
                     reason: CreateBridge.bar-reason;
                     clicked => { CreateBridge.mint(); }
                 }
+                if CreateBridge.bar-save-secondary: WizButton {
+                    label: CreateBridge.bar-save-label;
+                    enabled: CreateBridge.bar-save-enabled;
+                    reason: CreateBridge.bar-reason;
+                    clicked => { CreateBridge.open-save(); }
+                }
                 if CreateBridge.bar-show-primary: WizButton {
                     label: CreateBridge.bar-primary-label;
                     primary: true;
                     enabled: CreateBridge.bar-primary-enabled;
                     reason: CreateBridge.bar-reason;
                     clicked => {
-                        if (CreateBridge.bar-primary-to == -1) {
-                            CreateBridge.open-save();
-                        } else if (CreateBridge.bar-primary-to == 0) {
+                        if (CreateBridge.bar-primary-to == 0) {
                             CreateBridge.mint();
                         } else {
                             let ok = CreateBridge.open-step(CreateBridge.bar-primary-to);
