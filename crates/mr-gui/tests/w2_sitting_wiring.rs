@@ -144,6 +144,7 @@ fn now() -> u64 {
 struct Rig {
     app: AppWindow,
     create: mr_gui::create_round::CreateHandle,
+    restore: mr_gui::restore_round::RestoreHandle,
     picker: Rc<StubPicker>,
     clip: Recording,
     /// The window's own scripted Core.
@@ -156,7 +157,9 @@ fn rig() -> Rig {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-    let Installed { create, .. } = shell::install_round(
+    let Installed {
+        create, restore, ..
+    } = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.clone().factory()),
@@ -169,6 +172,7 @@ fn rig() -> Rig {
     let r = Rig {
         app,
         create,
+        restore,
         picker: Rc::new(StubPicker::default()),
         clip,
         sc,
@@ -1683,6 +1687,50 @@ fn w2_wire_phone_closing_and_watch() {
     drop(d);
 }
 
+/// SP-4 item 3 (T-EN-03): on step 6 of a card with a phone wallet, "Open your Refugium" is
+/// disabled with T-EN-03 until the exchange is complete; pressing it while disabled runs
+/// nothing (no Core call); once complete it is enabled.
+#[test]
+fn w2_finish_waits_for_exchange_wired() {
+    use common::shows_line;
+    let (r, d, _p) = phone_exported(true);
+    read_it(&r);
+    mint_lines(&r, hot_lines());
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(6));
+    let t_en_03 = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(false));
+    assert!(shows_line(&r.app, t_en_03), "T-EN-03 shows");
+    // Pressing the disabled button runs nothing.
+    let before = r.sc.calls().len();
+    finish.invoke_accessible_default_action();
+    settle(&r.app);
+    assert_eq!(r.sc.calls().len(), before, "no Check, no ListWallets call");
+    // The Rust handler's own guard, called past the disabled widget.
+    b.invoke_open_refugium();
+    settle(&r.app);
+    assert_eq!(r.sc.calls().len(), before, "the handler itself refuses");
+    assert!(
+        !r.restore
+            .with_model(|m| m.held() || m.finish_note().is_some()),
+        "Restore was given no inputs"
+    );
+    // Complete the exchange: pass, Watch only, an account.
+    assert!(b.invoke_open_step(5));
+    write_i9(&r, true);
+    press(&r, "Read the closing result");
+    press(&r, "Watch only; my phone spends");
+    press(&r, "BIP 84: tb1qfirstaddress84");
+    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
+    assert!(b.invoke_open_step(6));
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
+    assert_eq!(finish.accessible_enabled(), Some(true));
+    assert!(!shows_line(&r.app, t_en_03), "T-EN-03 gone");
+    drop(d);
+}
+
 #[test]
 fn w2_wire_phone_closing_write_again() {
     use common::{has_label, shows_line};
@@ -2125,4 +2173,83 @@ fn h4_export_answer_after_leaving_step_does_nothing() {
         "an export ran after its screen was left: {:?}",
         plan_files(&d.0)
     );
+}
+
+/// SP-4 item 3 (architect rw161 I-2): taking the phone-wallet answer back ("None of these")
+/// after "Open your Refugium" releases what the finish gave Restore, as a new Mint does: the
+/// step 6 items under the button go and its Check or run goes on to nothing.
+#[test]
+fn w2_finish_released_when_exchange_taken_back() {
+    use mr_gui::ui::RestoreBridge;
+    let (r, d, _p) = phone_exported(true);
+    let spy = Arc::new(Spy::default());
+    r.create.set_api(spy.clone());
+    read_it(&r);
+    real_mint(&r, &spy);
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(5));
+    write_i9(&r, true);
+    press(&r, "Read the closing result");
+    press(&r, "Watch only; my phone spends");
+    b.invoke_choose_account(1);
+    settle(&r.app);
+    assert!(
+        r.create.with_model(&r.app, |m| m.exchange_complete()),
+        "BIP 84 kept"
+    );
+    assert!(b.invoke_open_step(6));
+    press(&r, "Open your Refugium");
+    let rb = r.app.global::<RestoreBridge>();
+    assert!(rb.get_finish_shown(), "the finish gave Restore its inputs");
+    assert_eq!(
+        rb.get_finish_note().as_str(),
+        "",
+        "no refusal: Restore holds the inputs"
+    );
+    assert!(b.invoke_open_step(5));
+    press(&r, "None of these");
+    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
+    assert!(
+        !rb.get_finish_shown(),
+        "taking the answer back releases them"
+    );
+    assert_ne!(r.app.global::<ShellBridge>().get_route(), Route::Dashboard);
+    drop(d);
+}
+
+/// Mint through the model with the real api (spied); a node a Connect gave Synced.
+fn real_mint(r: &Rig, spy: &Arc<Spy>) {
+    use refugium_node::core::Method;
+    let info = serde_json::json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
+        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(1_790_986_000, Method::GetBlockchainInfo, info.clone());
+    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
+    let mut node = refugium_node::node::Node::new(refugium_node::node::Network::signet(), cookie());
+    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
+        .unwrap();
+    sc.reply(Method::GetBlockchainInfo, info);
+    r.create.with_model(&r.app, |m| {
+        m.set_sibling_tick(true);
+        for c in m.first_word_checks() {
+            m.set_first_word_tick(c.letter, true);
+        }
+        let mut core = sc.clone();
+        let out = big(|| {
+            m.mint(
+                &mut node,
+                &mut core,
+                &FixedClock(1_790_986_000),
+                spy.as_ref(),
+            )
+        });
+        assert!(
+            m.minted().is_some(),
+            "a card: {out:?} {:?}",
+            m.mint_shown().map(|s| s.panel().copy_all())
+        );
+    });
 }

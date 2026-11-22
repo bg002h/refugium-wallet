@@ -2649,3 +2649,23 @@ fn grp_banner_texts_and_set() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// W-A1 (architect ruling): Move forward has a target per cell: cell (2, 1) with d = 1 targets
+/// epoch 2, which the read (epochs 0 and 1) does not list: T-GR-41, not T-GR-109.
+#[test]
+fn grid_due_hover_target_must_be_listed() {
+    let mut fx = Fx::new();
+    fx.trim(2, 1);
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(1));
+    fx.coin(2, 1, 0, TIP - 60_000, 50);
+    let t = text_or_empty(&fx, 2, 1);
+    assert_eq!(tag(&fx.grid(), 2, 1), Some(Tag::OpenToHeir));
+    assert_eq!(
+        t.hover[2..4],
+        [
+            "Your heirs can spend these coins now.".to_owned(),
+            "Refresh the wait to start their wait again.".to_owned(),
+        ],
+        "T-GR-39 then T-GR-41: no listed target"
+    );
+}

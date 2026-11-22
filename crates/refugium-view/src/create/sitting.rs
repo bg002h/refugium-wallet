@@ -1487,6 +1487,9 @@ impl CreateModel {
         if let Some(p) = unchanged {
             return ExportOutcome::Unchanged(p);
         }
+        // A card whose Mint sent `hot_*` fields: its exchange reads the hand-back this export
+        // makes obsolete (§W2-9), so the card goes as at a change at steps 1 to 4.
+        let phone_card = self.minted.is_some() && self.hot_request().is_some();
         for k in 0..1000 {
             let (bytes, id) = match self.plan_at(&line, self.now + k) {
                 Ok(v) => v,
@@ -1508,6 +1511,10 @@ impl CreateModel {
                     // A hand-back of an earlier plan is obsolete (§W2-9).
                     self.sitting.read = None;
                     self.sitting.stale = false;
+                    if phone_card {
+                        self.clear_card();
+                        self.fall_back();
+                    }
                     for j in self.sitting_seats() {
                         if let Some(k) = self.keys.get_mut(j) {
                             *k = KeyField::default();

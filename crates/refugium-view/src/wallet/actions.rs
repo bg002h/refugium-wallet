@@ -3,6 +3,7 @@
 
 use super::label::Reading;
 use super::texts;
+use crate::action::{ActionKind, target_epoch};
 use crate::balance::FirstEpoch;
 use crate::dashboard::format::epoch_title;
 use crate::epoch::Kind;
@@ -26,8 +27,8 @@ pub struct ActionsInput<'a> {
     pub d: &'a FirstEpoch,
     /// The epoch's kind; `None` when d(k) is refused.
     pub kind: Option<Kind>,
-    /// Whether the kept export lists a member of refuge k at an epoch other than 0.
-    pub later_member: bool,
+    /// Whether the kept export lists wallet (k, t), t Move forward's target (SP-11).
+    pub target_listed: bool,
     /// The built taproot text (Q-12).
     pub taproot_text: &'a str,
     /// The built no-any-time text (Q-13).
@@ -130,33 +131,6 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         (None, None) => on("Send", String::new()),
     };
 
-    // Refresh the wait.
-    let refresh = if let Some(t) = &panel_text {
-        off("Refresh the wait", t.clone())
-    } else if refused {
-        off("Refresh the wait", unknown.clone())
-    } else if let Some(r) = &send_off {
-        off("Refresh the wait", r.clone())
-    } else if !wait {
-        let r = if dated {
-            format!(
-                "{} opens by date, so there is no wait to start again. Move forward moves these coins to a later date.",
-                input.refuge
-            )
-        } else {
-            format!("{} has no wait to start again.", input.refuge)
-        };
-        off("Refresh the wait", r)
-    } else {
-        let mut line = format!(
-            "Your coins stay in {e}, and each coin's wait starts again when the refresh confirms."
-        );
-        if input.kind == Some(Kind::Open) {
-            line.push_str(&format!(" {e} stays open to your heirs."));
-        }
-        on("Refresh the wait", line)
-    };
-
     // Move forward.
     let move_forward = if let Some(t) = &panel_text {
         off("Move forward", t.clone())
@@ -164,16 +138,40 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Move forward", unknown.clone())
     } else if d_epoch.is_none() {
         off("Move forward", none_text.clone())
-    } else if !input.later_member {
-        off(
-            "Move forward",
-            format!(
-                "{} has one epoch only, so there is no later date to move to.",
-                input.refuge
-            ),
-        )
     } else if let Some(r) = &send_off {
         off("Move forward", r.clone())
+    } else if !input.target_listed {
+        // No target: T-AC-43 when the label has a `from ` lock (an epoch axis), else T-AC-08.
+        let from_lock = input.reading.is_some_and(|r| {
+            r.parts.iter().any(|p| {
+                p.locks.iter().any(|l| {
+                    matches!(
+                        l,
+                        super::label::Lock::FromHeight(_)
+                            | super::label::Lock::FromDate(_)
+                            | super::label::Lock::FromNever
+                    )
+                })
+            })
+        });
+        if from_lock {
+            let t = target_epoch(ActionKind::Move, input.e, input.d).unwrap_or(input.e + 1);
+            off(
+                "Move forward",
+                format!(
+                    "{} lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.",
+                    gloss(t)
+                ),
+            )
+        } else {
+            off(
+                "Move forward",
+                format!(
+                    "{} has one epoch only, so there is no later date to move to.",
+                    input.refuge
+                ),
+            )
+        }
     } else {
         let d = d_epoch.unwrap_or(0);
         if input.e < d {
@@ -194,6 +192,37 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
             )
         }
     };
+    // Refresh the wait.
+    let refresh = if let Some(t) = &panel_text {
+        off("Refresh the wait", t.clone())
+    } else if refused {
+        off("Refresh the wait", unknown.clone())
+    } else if let Some(r) = &send_off {
+        off("Refresh the wait", r.clone())
+    } else if !wait {
+        let r = if dated {
+            let mut r = format!(
+                "{} opens by date, so there is no wait to start again.",
+                input.refuge
+            );
+            if move_forward.enabled {
+                r.push_str(" Move forward moves these coins to a later date.");
+            }
+            r
+        } else {
+            format!("{} has no wait to start again.", input.refuge)
+        };
+        off("Refresh the wait", r)
+    } else {
+        let mut line = format!(
+            "Your coins stay in {e}, and each coin's wait starts again when the refresh confirms."
+        );
+        if input.kind == Some(Kind::Open) {
+            line.push_str(&format!(" {e} stays open to your heirs."));
+        }
+        on("Refresh the wait", line)
+    };
+
     Actions {
         controls: vec![receive, send, refresh, move_forward],
         foot: texts::ACTIONS_FOOT.to_owned(),

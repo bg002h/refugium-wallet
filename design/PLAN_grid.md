@@ -39,7 +39,7 @@ screens phases:
 | grid step | needs | because |
 |---|---|---|
 | 1.1 | screens B1 (label reading: descriptor lookup, parts, N, H, calendar date, floors, `scpp_coin_open_height`) and B2 (o(k), d(k), the kinds) | the grid reads each wallet with SP-2's rules and never re-parses a label itself |
-| 1.2 (T-GR-39 to T-GR-41, T-GR-109 rows: `grid_due_hover_by_target`, `grid_hover_card_texts`) | screens B3b (the Move forward on or off rule: "has a target" is `d(k)` an epoch and the row not off for T-AC-08 or T-SD-10) | GR-5.4 reads that rule |
+| 1.2 (T-GR-39 to T-GR-41, T-GR-109 rows: `grid_due_hover_by_target`, `grid_hover_card_texts`) | screens B3b (the Move forward on or off rule: "has a target" is `d(k)` an epoch and the kept export lists wallet (k, t), t Move forward's target from e (SP-11); Send's reasons do not enter it) | GR-5.4 reads that rule |
 | 1.2 (T-WS-07, T-WS-08, T-WS-09, T-WS-10 texts) | screens B3a (the wallet cards' text constants) | the hover card quotes the parent's texts, not copies |
 | 1.5, 2.3, 4.2, 6.2 | screens A4's entries and Esc and crumb rows | cells call the entries; Esc and the crumb return to a cell |
 | every phase | mr pin of screens phase 0 (mr#201, `hot::blocks_wait_text`) | `wait_text` of a block wait carries its day range: `grid_cell_short_reading_lines`, `grid_rule_line_texts`, `grid_scale_per_shortest_delta` print "52,560 blocks (328 to 402 days)" and "8,760 blocks (54 to 67 days)"; steps 1.2, 1.3 go after the pin lands |

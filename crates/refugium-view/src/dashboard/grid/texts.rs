@@ -457,7 +457,7 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
     let when_of = |h: i64| when(h, dating);
     let epoch = epoch_title(c.e);
     let move_line = |v: &mut Vec<String>| {
-        if row.move_target {
+        if c.move_target {
             v.push(t("T-GR-109").to_owned());
         }
     };
@@ -537,7 +537,7 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         if epoch_open {
             v.push(t("T-GR-40").to_owned());
             move_line(&mut v);
-        } else if row.move_target {
+        } else if c.move_target {
             v.push(t("T-GR-109").to_owned());
         } else {
             v.push(t("T-GR-41").to_owned());
