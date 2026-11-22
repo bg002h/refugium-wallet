@@ -291,7 +291,7 @@ the one gate run's grep counts.
   the card list is a new accessor. Changes: c69_engrave_label_optional, deletion of c69_engrave_rows_per_string,
   c69_rail_locked_reason (four card rows), c69_engrave_list (its row titles and tick names only: "Ann's kit, the card",
   "Ann's kit, key P", ...; the rest of E6-15 row 1 in A4).
-- A2 RED, GREEN: refugium-view (Part 1 rows from `  ms1 plates: ` and `  root plates: ` lines and the phone wallet seed
+- A2 RED, GREEN: refugium-view (Part 1 rows, read through a new accessor: `engrave_list()` and the bridge's `engrave-groups` hold Part 3 cards only until A4, so c69_engrave_list stays green at A2 and A3; the rows come from `  ms1 plates: ` and `  root plates: ` lines and the phone wallet seed
   plate; the extra mk1 cards from mr's `extra plate for seat @<j>: ` lines; Part 4 choice; the md1 switch's state and
   setter, no card and no screen; counted rows; record keys). Changes: tick_all, c69_engrave_label_optional,
   c69p_b_engrave_done, c69_rail_locked_reason, c69_done_chain_untick_engrave, c69p_b_step_record_replaced,
