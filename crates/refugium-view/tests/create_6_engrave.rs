@@ -853,3 +853,70 @@ fn c6e_md1_switch() {
     m.set_md1(true);
     assert!(!m.md1_on(), "pressing the disabled switch leaves it off");
 }
+
+/// Step 7 opened on `m` with every counted row ticked and T-KE-27 chosen.
+fn open_step7(m: &mut CreateModel) {
+    tick_counted(m);
+    m.set_end_choice(EndChoice::Wiped);
+    assert!(m.open_step(m.first_late_step() + 1), "step 7 opens");
+}
+
+#[test]
+fn c6e_spot_blocks_per_string() {
+    // One block per string of each Part 3 card, in engraving order; an extra mk1 card's titled
+    // "Extra mk1 plate for seat @0, string 1 of <m>".
+    let mut m = extras_minted();
+    let cards = card_rows(&m);
+    open_step7(&mut m);
+    let blocks = m.spot_rows();
+    let want: Vec<(usize, String)> = cards
+        .iter()
+        .flat_map(|r| r.strings.iter().map(|s| (r.kit, s.clone())))
+        .collect();
+    let got: Vec<(usize, String)> = blocks.iter().map(|v| (v.kit, v.string.clone())).collect();
+    assert_eq!(got, want);
+    for (i, seat) in [0usize, 1].iter().enumerate() {
+        let extra = cards
+            .iter()
+            .find(|r| r.title == format!("Extra mk1 plate for seat @{seat}"))
+            .unwrap();
+        let n = extra.strings.len();
+        for (j, s) in extra.strings.iter().enumerate() {
+            let v = blocks.iter().find(|v| &v.string == s).unwrap();
+            assert_eq!(
+                v.title,
+                format!("Extra mk1 plate for seat @{seat}, string {} of {n}", j + 1),
+                "extra {i}"
+            );
+        }
+    }
+    // The md1 card unticked has none.
+    let mut m = preset_minted();
+    m.set_md1(true);
+    open_step7(&mut m);
+    let md1 = card_rows(&m).pop().unwrap();
+    assert!(md1.md1);
+    let blocks = m.spot_rows();
+    assert_eq!(blocks.len(), 6);
+    assert!(blocks.iter().all(|v| !md1.strings.contains(&v.string)));
+}
+
+#[test]
+fn c6ep_md1_string_title() {
+    // The md1 card ticked has a block per string, titled T-KE-33.
+    let mut m = preset_minted();
+    m.set_md1(true);
+    tick_counted(&mut m);
+    let md1 = card_rows(&m).pop().unwrap();
+    m.set_card_engraved(md1.kit, &md1.string, true);
+    m.set_end_choice(EndChoice::Wiped);
+    assert!(m.open_step(m.first_late_step() + 1));
+    let n = md1.strings.len();
+    for (i, s) in md1.strings.iter().enumerate() {
+        let v = m.spot_rows().into_iter().find(|v| &v.string == s).unwrap();
+        assert_eq!(
+            v.title,
+            format!("The (0, 0) md1 card, string {} of {n}", i + 1)
+        );
+    }
+}

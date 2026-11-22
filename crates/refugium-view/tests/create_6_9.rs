@@ -660,6 +660,11 @@ fn c69_spotcheck_one_char() {
         )
     );
     assert!(!m.engraved(row.kit, FIXTURE), "the step 6 tick is cleared");
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "the Part 4 choice is cleared with the card's tick"
+    );
     assert_eq!(m.rail()[5].status, RailStatus::Attention);
     assert_eq!(m.rail()[6].status, RailStatus::Attention);
     // The block is reset with two NEW ranges, and step 7 no longer lists the row as matched.
@@ -676,8 +681,9 @@ fn c69_spotcheck_one_char() {
     );
     assert_eq!(v.ranges[0].state, RangeState::Open);
     assert!(!v.matched);
-    // Ticking the row again at Engrave ends the attention.
-    m.set_engraved(row.kit, FIXTURE, true);
+    // Ticking the card again at Engrave ends the attention (a new Part 4 choice is made).
+    m.set_card_engraved(row.kit, FIXTURE, true);
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
     assert_eq!(m.rail()[5].status, RailStatus::Done);
     assert!(
         m.spot_rows()
@@ -687,6 +693,59 @@ fn c69_spotcheck_one_char() {
             .misengraved
             .is_none()
     );
+    // A card of two strings (Ann's key P): one differing character in one string clears the
+    // tick of the card, so both strings, and both blocks start again with empty fields.
+    let (mut m, _) = spot_model(Arc::new(StepPicker::default()));
+    let key_p = support::PLATE1.split(' ').collect::<Vec<_>>();
+    let (first, second) = (key_p[0].to_owned(), key_p[1].to_owned());
+    let kit = m
+        .engrave_rows()
+        .into_iter()
+        .find(|r| r.string == first)
+        .unwrap()
+        .kit;
+    let before: Vec<_> = m
+        .spot_rows()
+        .into_iter()
+        .filter(|v| v.string == first || v.string == second)
+        .map(|v| {
+            v.ranges
+                .iter()
+                .map(|r| (r.first, r.last))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    m.set_spot_range_text(kit, &first, 0, "aaaa");
+    m.set_spot_range_text(kit, &first, 0, "bbbb");
+    let mut typed: Vec<char> = first.chars().collect();
+    typed[10] = '0';
+    m.set_spot_whole_text(kit, &first, &typed.into_iter().collect::<String>());
+    assert!(
+        !m.engraved(kit, &first) && !m.engraved(kit, &second),
+        "the card's tick is cleared"
+    );
+    assert_eq!(m.end_choice(), None);
+    let after: Vec<_> = m
+        .spot_rows()
+        .into_iter()
+        .filter(|v| v.string == first || v.string == second)
+        .collect();
+    assert_eq!(after.len(), 2);
+    for (v, old) in after.iter().zip(&before) {
+        assert!(
+            v.ranges
+                .iter()
+                .all(|r| r.typed.is_empty() && r.state == RangeState::Open)
+        );
+        assert_ne!(
+            &v.ranges
+                .iter()
+                .map(|r| (r.first, r.last))
+                .collect::<Vec<_>>(),
+            old
+        );
+        assert!(!v.matched);
+    }
 }
 
 #[test]
@@ -1658,8 +1717,8 @@ fn c69_untick_engraved_resets_spot() {
         .map(|v| (v.string.clone(), v.matched))
         .collect();
     assert!(before.iter().all(|(_, matched)| *matched));
-    m.set_engraved(row.kit, FIXTURE, false);
-    m.set_engraved(row.kit, FIXTURE, true);
+    m.set_card_engraved(row.kit, FIXTURE, false);
+    m.set_card_engraved(row.kit, FIXTURE, true);
     for v in m.spot_rows() {
         if v.string == FIXTURE {
             assert!(!v.matched, "an unticked plate's spot-check starts again");
@@ -1682,6 +1741,11 @@ fn c69_misengraved_saved_reopen() {
     let typed: String = typed.into_iter().collect();
     m.set_spot_whole_text(row.kit, FIXTURE, &typed);
     assert_eq!(m.rail()[5].status, RailStatus::Attention);
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "the mismatch clears the Part 4 choice too"
+    );
     let rec = m.step_record().unwrap().to_bytes();
     assert_eq!(
         m.continue_step(Some(&rec)),
