@@ -67,6 +67,16 @@ fn with_last(base: String, last: &str, keep: bool) -> String {
 }
 /// The wait picture's state word for a funded wallet far from opening (board DarkWait).
 pub const STATE_PLENTY: &str = "Plenty of time";
+/// The Activity list's Opens, date wallet with both dates (T-WS-30's form): `<WHEN> or on <DATE>,
+/// whichever comes first`.
+pub fn opens_both(when: &str, date: &str) -> String {
+    format!("{when} or on {date}, whichever comes first")
+}
+/// The Activity list's Opens, wait wallet with a calendar date not reached (T-WS-24's form):
+/// `<OPEN WHEN> or on <DATE>, if that comes first`.
+pub fn opens_wait_calendar(when: &str, date: &str) -> String {
+    format!("{when} or on {date}, if that comes first")
+}
 /// The Activity list's WHEN column: a coin's confirmations.
 pub fn confirmations(n: u64) -> String {
     if n == 1 {

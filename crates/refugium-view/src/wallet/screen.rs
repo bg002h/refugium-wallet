@@ -100,7 +100,7 @@ impl Visual {
         use crate::dashboard::grid::{Tag, texts::tag_word};
         match self.tag {
             None | Some(Tag::Empty) => "",
-            Some(Tag::Funded) if self.is_wait => texts::STATE_PLENTY,
+            Some(Tag::Funded) if self.is_wait && self.plenty => texts::STATE_PLENTY,
             Some(t) => tag_word(t),
         }
     }
@@ -150,6 +150,9 @@ pub struct Visual {
     pub tag: Option<crate::dashboard::grid::Tag>,
     /// The first coins' blocks left, with thousands separators; empty when none.
     pub left: String,
+    /// Funded with nothing opening the coins inside the lead: the only case a wait picture
+    /// says Plenty of time (architect rw169 Q1).
+    pub plenty: bool,
 }
 
 /// What wallet (k, e) shows.
@@ -371,7 +374,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     let mut coins: Vec<Coin> = input.coins.to_vec();
     coins.sort_by_key(|c| c.confirmations);
     let date_opens = match &c.dates {
-        Dates::Epoch(h) | Dates::Both(h, _) => Some(when(*h as u64)),
+        Dates::Epoch(h) => Some(when(*h as u64)),
+        Dates::Both(h, d) => Some(texts::opens_both(&when(*h as u64), d)),
         Dates::Calendar(d) => Some(d.clone()),
         Dates::None => None,
     };
@@ -391,9 +395,14 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             if floor_ahead {
                 String::new()
             } else {
-                r.coin_open_height_reached(h, calendar_reached)
+                let at = r
+                    .coin_open_height_reached(h, calendar_reached)
                     .map(&when)
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+                match (&r.calendar_date, calendar_reached) {
+                    (Some(d), false) if !at.is_empty() => texts::opens_wait_calendar(&at, d),
+                    _ => at,
+                }
             }
         } else if input.kind == Some(Kind::Open) && !floor_ahead {
             texts::ACTIVITY_OPEN.to_owned()

@@ -2274,6 +2274,7 @@ fn scpp_receive_scroll_focus_press() {
     let card = rect_of(&app, T_RH_01).1 + 90.0;
     app.window().set_size(slint::LogicalSize::new(1440.0, card));
     pump_until(&app, "the resize", |_| true);
+    let before = rect_of(&app, T_RH_01);
     add_receive_read(&sc);
     app.window()
         .dispatch_event(WindowEvent::WindowActiveChanged(true));
@@ -2284,6 +2285,10 @@ fn scpp_receive_scroll_focus_press() {
         idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
     });
     let h = rect_of(&app, T_RH_01);
+    assert!(
+        h.1 < before.1 - 100.0,
+        "the page scrolled the section up: {before:?} -> {h:?}"
+    );
     assert!(h.1 >= 0.0 && h.1 + h.3 <= card, "scrolled into view: {h:?}");
     assert_eq!(
         focused(&app).as_deref(),
@@ -3022,11 +3027,15 @@ fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
         sb.get_wallet_visual() && sb.get_wallet_is_wait(),
         "a stopwatch, not a tile"
     );
-    assert!(!sb.get_wallet_state().is_empty(), "the state word");
-    assert!(
-        !sb.get_wallet_tag().is_empty(),
-        "the state tag beside the title"
+    assert_eq!(sb.get_wallet_state(), "Open to heir", "the state word");
+    assert_eq!(
+        sb.get_wallet_tag(),
+        "Open to heir",
+        "the tag beside the title"
     );
+    // Open to heir: no arc and no blocks left (architect rw169 Q1, s2 M-2).
+    assert_eq!(sb.get_wallet_left(), "", "no blocks left once open");
+    assert_eq!(sb.get_wallet_arc_path(), "", "no arc once open");
     assert!(sb.get_wallet_lanes().row_count() >= 1);
     assert_eq!(
         sb.get_wallet_lanes().row_count(),
