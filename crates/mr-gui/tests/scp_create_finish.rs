@@ -1154,3 +1154,84 @@ fn journey_reopen_minted_save() {
         "no T31 refusal"
     );
 }
+
+/// The scenario of C9-8 items 2 to 4 up to `stage`: it starts with step 9 showing an address and
+/// not done (no run, T-EN-01 off); 1 it is ticked and the run has started and stands at Watching; 2 the order of the blocks;
+/// 3 the tick taken back.
+fn finish_scenario(stage: u8) {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    {
+        // Not done: no run, T-EN-01 off with T-CE-40, no ready note.
+        assert!(
+            !sc.calls().contains(&Method::ImportDescriptors),
+            "no run before step 9 is done"
+        );
+        assert!(!enabled(&app, "Open your Refugium"));
+        assert!(!has_label(&app, "Your Refugium is ready"));
+        assert_eq!(
+            app.global::<CreateBridge>().get_bar_reason().as_str(),
+            "Finish First address first."
+        );
+    }
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    if stage == 1 {
+        assert!(
+            sc.calls()[before..].contains(&Method::ListDescriptors),
+            "the run started by itself"
+        );
+        assert!(enabled(&app, "Open your Refugium"));
+        return;
+    }
+    if stage == 2 {
+        let y = |label: &str| {
+            ElementHandle::find_by_accessible_label(&app, label)
+                .next()
+                .unwrap_or_else(|| panic!("no {label}"))
+                .absolute_position()
+                .y
+        };
+        assert!(
+            y("Your Refugium is ready") < y("Watching"),
+            "the ready note stands above the Watching block"
+        );
+        return;
+    }
+    app.global::<CreateBridge>()
+        .invoke_first_address_tick(false);
+    settle(&app);
+    assert!(
+        !enabled(&app, "Open your Refugium"),
+        "unticked: T-EN-01 off again"
+    );
+    assert!(!has_label(&app, "Your Refugium is ready"));
+}
+
+#[test]
+fn c69_finish_runs_when_done() {
+    finish_scenario(1);
+}
+
+#[test]
+fn c69_ready_only_at_watching() {
+    finish_scenario(3);
+}
+
+#[test]
+fn c69_finish_order() {
+    finish_scenario(2);
+}
