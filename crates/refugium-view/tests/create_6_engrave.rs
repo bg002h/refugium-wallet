@@ -102,7 +102,7 @@ fn c6e_card_copies() {
 /// Tick every counted row of Parts 1 and 3 of `m` (the helper tick_all of E6-15 does this and
 /// chooses T-KE-27; here the choice is the caller's).
 fn tick_counted(m: &mut CreateModel) {
-    for r in card_rows(m) {
+    for r in card_rows(m).into_iter().filter(|r| !r.md1) {
         m.set_card_engraved(r.kit, &r.string, true);
     }
     for r in m.seed_rows() {

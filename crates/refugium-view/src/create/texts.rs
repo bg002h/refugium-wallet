@@ -83,6 +83,10 @@ pub const HANDSHAKE_Y: &str =
 pub const RESUME_Y: &str = "Next: kit payload <x>, card <k> of <N>, <the row's title>. On the SeedHammer, with kit payload <x> loaded, start at card <k>.";
 /// T-KE-37: Part 2 when one kit's cards alone are more than one payload holds.
 pub const NO_PAYLOAD: &str = "Refugium Wallet writes no kit payload plan: the cards of <kit title> are more than one kit payload holds (255 records or 32,734 bytes). Engrave them by other means and tick each card here.";
+/// T-KE-32: step 7's block title, an extra plate's string.
+pub const EXTRA_STRING_TITLE: &str = "Extra mk1 plate for seat @<j>, string <i> of <m>";
+/// T-KE-33: step 7's block title, an md1 string.
+pub const MD1_STRING_TITLE: &str = "The (0, 0) md1 card, string <i> of <n>";
 /// T-KE-27: Part 4's first radio.
 pub const END_WIPED: &str = "wipe payload written; SeedHammer unplugged and in your custody";
 /// T-KE-30: Part 4's second radio.

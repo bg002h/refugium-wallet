@@ -248,7 +248,16 @@ pub fn engrave_groups(
                 kind_word: "mk1",
                 handshake: String::new(),
                 string_titles: (1..=m)
-                    .map(|i| format!("Extra mk1 plate, string {i} of {m}"))
+                    .map(|i| {
+                        fill(
+                            texts::EXTRA_STRING_TITLE,
+                            &[
+                                ("<j>", &j.to_string()),
+                                ("<i>", &i.to_string()),
+                                ("<m>", &m.to_string()),
+                            ],
+                        )
+                    })
                     .collect(),
                 strings,
                 card_no: 0,
@@ -283,7 +292,12 @@ pub fn engrave_groups(
                 kind_word: "md1",
                 handshake: String::new(),
                 string_titles: (1..=n)
-                    .map(|i| format!("md1 card, string {i} of {n}"))
+                    .map(|i| {
+                        fill(
+                            texts::MD1_STRING_TITLE,
+                            &[("<i>", &i.to_string()), ("<n>", &n.to_string())],
+                        )
+                    })
                     .collect(),
                 strings: md1_strings,
                 card_no: 0,
@@ -1815,6 +1829,18 @@ impl CreateModel {
     pub fn set_spot_whole_text(&mut self, kit: usize, string: &str, typed: &str) {
         let key = (kit, string.to_owned());
         let picker = Arc::clone(&self.range_picker);
+        // The card that holds the string (E6-8 item 3), and whether it is a counted row.
+        let (card, counted) = match self.engrave_list() {
+            Some(Ok(groups)) => groups
+                .iter()
+                .flat_map(|g| &g.rows)
+                .find(|r| r.kit == kit && r.strings.iter().any(|s| s == string))
+                .map_or_else(
+                    || (vec![string.to_owned()], true),
+                    |r| (r.strings.clone(), !r.label && !r.md1),
+                ),
+            _ => (vec![string.to_owned()], true),
+        };
         let Some(m) = self.minted.as_mut() else {
             return;
         };
@@ -1834,11 +1860,20 @@ impl CreateModel {
                 b.matched = true;
             }
             1 => {
-                m.late.engraved.remove(&key);
-                m.late.misengraved.insert(key.clone());
-                m.late
-                    .spot
-                    .insert(key, SpotBlock::new(pick_ranges(string, &*picker)));
+                // Exactly one differing character clears the tick of the card that holds the
+                // string, and the Part 4 choice with it; every block of the card's strings
+                // starts again with new ranges and empty fields.
+                m.late.misengraved.insert(key);
+                for s in &card {
+                    let k = (kit, s.clone());
+                    m.late.engraved.remove(&k);
+                    m.late
+                        .spot
+                        .insert(k, SpotBlock::new(pick_ranges(s, &*picker)));
+                }
+                if counted {
+                    m.late.end = None;
+                }
             }
             n => b.whole = WholeState::Differs(n),
         }
