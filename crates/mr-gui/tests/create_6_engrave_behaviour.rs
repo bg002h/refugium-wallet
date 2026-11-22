@@ -159,6 +159,13 @@ fn step6(sc: &ScriptedCore) -> (AppWindow, Installed) {
     (app, installed)
 }
 
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("c6e-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
 fn press(app: &AppWindow, name: &str) {
     by_role(app, AccessibleRole::Checkbox, name)
         .unwrap_or_else(|| panic!("no tick {name:?}"))
@@ -217,6 +224,17 @@ fn c6e_seed_rows_preset() {
         .accessible_checked(),
         Some(true)
     );
+    // No plan file holds anything of them.
+    let dir = temp_dir("seed-rows");
+    let path = dir.join("plan.txt");
+    b.invoke_open_plan_save(1);
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    let plan = std::fs::read_to_string(&path).unwrap();
+    for needle in ["seed", "Seed", "Ann", "Ben", "plate", "ms1", "engraved"] {
+        assert!(!plan.contains(needle), "the plan holds {needle:?}: {plan}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -335,4 +353,108 @@ fn c6ep_part3_lines_screen() {
         .map(|g| g.complete.to_string())
         .collect();
     assert_eq!(completes, [ann.to_owned(), String::new()]);
+}
+
+#[test]
+fn c6e_plan_file() {
+    use mr_codec::sitting::sealed::{format_hash, public_data_hash};
+    let sc = script();
+    let (app, installed) = step6(&sc);
+    let b = app.global::<CreateBridge>();
+    let (set_id, cards) = installed.create.with_model(&app, |m| {
+        let cards: Vec<(String, Vec<String>)> = m
+            .engrave_list()
+            .unwrap()
+            .unwrap()
+            .into_iter()
+            .flat_map(|g| g.rows)
+            .map(|r| (r.kind_word.to_owned(), r.strings))
+            .collect();
+        (m.finish_source().unwrap().set_id, cards)
+    });
+    let id8: String = set_id.chars().take(8).collect();
+    assert_eq!(cards.len(), 4);
+    // The button T-KE-11, the digest label T-KE-10 and the digest sit in Part 2.
+    assert!(has_label(&app, "Save the kit payload plan…"));
+    assert!(has_label(&app, "Payload Digest"));
+    let records: Vec<&str> = cards
+        .iter()
+        .flat_map(|(_, s)| s.iter().map(String::as_str))
+        .collect();
+    let digest = format_hash(&public_data_hash(&records, false));
+    assert!(shows_line(&app, &digest), "{digest}");
+    // The dialog starts at the file's name.
+    let dir = temp_dir("plan-file");
+    b.invoke_open_plan_save(1);
+    assert!(b.get_save_open(), "the save dialog opens");
+    assert!(
+        b.get_save_path()
+            .as_str()
+            .ends_with(&format!("refugium-kit-{id8}-1.txt")),
+        "{}",
+        b.get_save_path()
+    );
+    let path = dir.join(format!("refugium-kit-{id8}-1.txt"));
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(!b.get_save_open(), "{}", b.get_save_message());
+    let mut want = vec![
+        "refugium-kit-payload 1".to_owned(),
+        format!("set {}", set_id.to_ascii_lowercase()),
+        "payload 1 of 1".to_owned(),
+        format!("digest {digest}"),
+        "records 6".to_owned(),
+    ];
+    for (i, (kind, strings)) in cards.iter().enumerate() {
+        want.push(format!("card {} {kind}", i + 1));
+        want.extend(strings.iter().map(|s| format!("record {s}")));
+    }
+    want.push("end".to_owned());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.ends_with("end\n"), "each line ended by one LF");
+    assert!(text.is_ascii());
+    let got: Vec<&str> = text.lines().collect();
+    assert_eq!(got, want);
+    // T-KE-12 names the path.
+    let saved = b.get_engrave_payloads().row_data(0).unwrap().saved_line;
+    assert_eq!(
+        saved,
+        format!(
+            "Saved to {}. On this offline computer, have mr-sitting write this plan to the SeedHammer. When the SeedHammer shows its Payload Digest, compare all 8 groups with the ones above, and engrave nothing if any group differs.",
+            path.display()
+        )
+    );
+    assert!(shows_line(&app, &saved));
+    // A second save asks to replace (Q-31); a failed write shows the built text (Q-32).
+    b.invoke_open_plan_save(1);
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace());
+    b.invoke_cancel_save();
+    b.invoke_cancel_save();
+    let bad = dir.join("no-such-folder").join("plan.txt");
+    b.invoke_open_plan_save(1);
+    b.set_save_path(bad.display().to_string().into());
+    b.invoke_save();
+    assert!(
+        b.get_save_message().starts_with(&format!(
+            "Refugium Wallet could not write {}: ",
+            bad.display()
+        )),
+        "{}",
+        b.get_save_message()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn c6ep_compare_hint() {
+    let sc = script();
+    let (app, _installed) = step6(&sc);
+    let hint = "The SeedHammer's kit list shows each card as this list does: the same card number, kind, begins and ends. If any of them differs, stop and tick nothing more: this SeedHammer and Refugium Wallet disagree.";
+    assert!(has_label(&app, hint));
+    assert_eq!(
+        app.global::<CreateBridge>().get_engrave_compare_hint(),
+        hint
+    );
 }

@@ -88,7 +88,13 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
         m.payloads()
             .into_iter()
             .map(|p| CrPayload {
+                x: i32::try_from(p.x).unwrap_or(1),
                 counts: p.counts.into(),
+                digest_label: "".into(),
+                digest: "".into(),
+                refusal: "".into(),
+                button_label: "".into(),
+                saved_line: "".into(),
             })
             .collect(),
     ));

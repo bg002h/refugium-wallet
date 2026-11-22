@@ -302,7 +302,15 @@ export struct CrSeedRow {
 
 // One payload of step 6's Part 2 (E6-4 item 3).
 export struct CrPayload {
+    // The payload's place x, its counts (T-KE-09, T-KE-34), the label T-KE-10 and the digest
+    // ("" while refused), T-KE-31 when refused, the button T-KE-11 and T-KE-12 after a save.
+    x: int,
     counts: string,
+    digest-label: string,
+    digest: string,
+    refusal: string,
+    button-label: string,
+    saved-line: string,
 }
 
 // One row of step 7's mr checklist (C9-5 item 3).
@@ -670,7 +678,9 @@ export global CreateBridge {
     in property <[CrSeedRow]> engrave-seed-rows;
     in property <[CrPayload]> engrave-payloads;
     in property <string> engrave-resume;
+    in property <string> engrave-compare-hint;
     in property <int> engrave-end;
+    callback open-plan-save(int);
     callback toggle-seed(int, string, bool);
     callback choose-end(int);
     // Step 7 (C9-5): Part 2's heading, label and rows, T-CE-52, Part 3's heading, lead and blocks.

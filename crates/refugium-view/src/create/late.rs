@@ -866,6 +866,34 @@ pub struct PayloadView {
     pub records: usize,
     /// The counts line (T-KE-09, T-KE-34 when y > 1).
     pub counts: String,
+    /// The Payload Digest (E6-6): 8 groups of 4 lower-case hex digits; empty while the plan is
+    /// refused.
+    pub digest: String,
+    /// The plan file's name `refugium-kit-<set id first 8>-<x>.txt`.
+    pub file_name: String,
+    /// T-KE-31 when a string of the payload is not public: no plan is written.
+    pub refusal: Option<String>,
+    /// T-KE-12 after a save of this payload's plan.
+    pub saved: Option<String>,
+}
+
+/// A payload's Payload Digest (E6-6): `format_hash(public_data_hash(records, false))`.
+pub fn payload_digest(records: &[String]) -> String {
+    let _ = records;
+    String::new()
+}
+
+/// The kit payload plan file's text for payload `x` of `y` of set `set_id` over `cards`, in
+/// order (E6-5 item 2); `Err` is T-KE-31 for the first card holding a string that is not a
+/// public mr1, mk1 or md1 string (E6-5 item 3).
+pub fn plan_text(
+    set_id: &str,
+    x: usize,
+    y: usize,
+    cards: &[&EngraveRow],
+) -> Result<String, String> {
+    let _ = (set_id, x, y, cards);
+    Err(String::new())
 }
 
 /// The Part 4 choice (E6-4 item 5).
@@ -1050,7 +1078,34 @@ impl CreateModel {
                     ("<R>", &records.to_string()),
                 ],
             ),
+            digest: String::new(),
+            file_name: String::new(),
+            refusal: None,
+            saved: None,
         }]
+    }
+
+    /// Payload `x`'s plan file text (E6-5); `None` with no payload `x`, `Err` T-KE-31.
+    pub fn payload_plan(&self, x: usize) -> Option<Result<String, String>> {
+        let _ = x;
+        None
+    }
+
+    /// The save dialog's starting path for payload `x`'s plan: its file name in `home`.
+    pub fn plan_dialog_path(&self, home: &std::path::Path, x: usize) -> Option<std::path::PathBuf> {
+        let _ = (home, x);
+        None
+    }
+
+    /// "Save" (and, with `replace`, the replace question's "Replace") in payload `x`'s dialog.
+    pub fn save_plan(
+        &mut self,
+        x: usize,
+        path: &std::path::Path,
+        replace: bool,
+    ) -> super::SaveResult {
+        let _ = (x, path, replace);
+        super::SaveResult::NothingToSave
     }
 
     /// T-KE-23: the resume line of Part 3, while at least one counted row is ticked and at

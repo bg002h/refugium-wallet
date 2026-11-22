@@ -13,7 +13,8 @@ mod support;
 
 use c69::{bmo_minted, extras_minted, preset_minted};
 use refugium_view::create::late::{
-    EndChoice, EngraveRow, PlateSource, SeedRow, engrave_groups, kit_complete_line, seed_rows,
+    EndChoice, EngraveRow, PlateSource, SeedRow, engrave_groups, kit_complete_line, payload_digest,
+    plan_text, seed_rows,
 };
 use refugium_view::create::{CreateModel, RailStatus};
 
@@ -453,8 +454,8 @@ fn c6e_hot_kit_tiles() {
     };
     let src = bmo_minted().finish_source().unwrap();
     let plates = Plates(vec![
-        "@0=mk1aaaaaaaaaa mk1bbbbbbbbbb".to_owned(),
-        "@1=mk1cccccccccc".to_owned(),
+        "@0=mk1qpzg69pqqsq mk1qpzg69ppsnz".to_owned(),
+        "@1=mk1qpykrepqqspj".to_owned(),
     ]);
     for (creator_ms1, heir_ms1, hot_kit, other_kit) in [
         ("seed B, hot child 24/5 of seed B", "none", 0, 1),
@@ -467,6 +468,14 @@ fn c6e_hot_kit_tiles() {
         let groups = engrave_groups(&src, &cards, &plates, &[]).unwrap();
         let titles: Vec<&str> = groups[0].rows.iter().map(|r| r.title.as_str()).collect();
         assert_eq!(titles, ["Alice's kit, the card", "Alice's kit, key B"]);
+        // The kit's card and key rows are in the plan.
+        let all: Vec<&EngraveRow> = groups.iter().flat_map(|g| &g.rows).collect();
+        let plan = plan_text("0310ff03286dd846", 1, 1, &all).unwrap();
+        assert!(plan.contains("\ncard 1 mr1\n"), "{plan}");
+        assert!(
+            plan.contains("\ncard 2 mk1\nrecord mk1qpzg69pqqsq\nrecord mk1qpzg69ppsnz\n"),
+            "{plan}"
+        );
         // Part 1 has the seed plates and the phone wallet seed's plate, once each.
         let seeds = seed_rows(&lines, &cards, &ctx.titles, &|_: &str| false, Some("D"));
         let phone: Vec<&SeedRow> = seeds.iter().filter(|r| r.name == "hot D").collect();
@@ -514,4 +523,96 @@ fn c6ep_payload_counts() {
     assert_eq!(p.len(), 1);
     assert_eq!((p[0].x, p[0].y, p[0].cards, p[0].records), (1, 1, 4, 6));
     assert_eq!(p[0].counts, "4 cards, 6 records.");
+}
+
+/// The unsealed systemwide vectors of mnemonic-engrave at aa1bc2db
+/// (`crates/me-cli/testdata/sysw_vectors.json`): the records and the digest of S-A, S-I, S-J,
+/// copied from that file.
+const S_I: &str = "md1fv9wjpqpqpm6jzzqqvqpdqnf4ztqq4gy99tzyzyzdv7xh9vpdwu3t7dhhesk2tl3";
+const S_J: [&str; 8] = [
+    "md1fv9wjpqpqpm6jzzqqvqpdqnf4ztqq4gy99tzyzyzdv7xh9vpdwu3t7dhhesk2tl3",
+    "md1fv9wjpqg0yq82l0czvx85ae43vtfd26hsmngjecmqy44k2pgttqh74qwxlawq374",
+    "md1fv9wjpqsp2026hh65xpvugtfhd9792zxgunymm0a82pdju6442q0jskj9gzfaqmz",
+    "md1fe4dazspq3m67zzqqvzrs3pstucnf4ztqz4pk6ujgjycfn6zhs79nmzdp9frd6dzth6asfu2za4mwgfkg6",
+    "md1yqpqqxqq8xtwhw4xwn4qh",
+    "mk1qpzg69pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kx98j76m4mjlwphf",
+    "mk1qpzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dpug2mmjtfel6x",
+    "mk1qpykrepqqspjtpuhfqjc096gykrewjy6dgjcqpcy3zepaggqseet8ky6z2jxm56yh04m5mqslrmueekdmecm0js2h978k03jfvkwz2rxj8r8",
+];
+
+#[test]
+fn c6e_payload_digest() {
+    use mr_codec::sitting::sealed::{format_hash, public_data_hash};
+    // Part 2 shows the digest of the plan's records.
+    let m = preset_minted();
+    let records: Vec<String> = card_rows(&m)
+        .iter()
+        .flat_map(|r| r.strings.clone())
+        .collect();
+    let refs: Vec<&str> = records.iter().map(String::as_str).collect();
+    let want = format_hash(&public_data_hash(&refs, false));
+    let p = m.payloads();
+    assert_eq!(p[0].digest, want);
+    assert_eq!(want.split(' ').count(), 8, "8 groups");
+    assert!(want.split(' ').all(|g| g.len() == 4));
+    assert_eq!(payload_digest(&records), want);
+    // The unsealed systemwide vectors S-A, S-I and S-J.
+    assert_eq!(
+        payload_digest(&["text:48656c6c6f2c20576f726c6421".to_owned()]),
+        "4071 0d02 20ed 3195 a4ad 0ba2 7c07 e1c4"
+    );
+    assert_eq!(
+        payload_digest(&[S_I.to_owned()]),
+        "753c 5936 da81 af0f 5df0 a732 4eb4 c83a"
+    );
+    let sj: Vec<String> = S_J.iter().map(|s| (*s).to_owned()).collect();
+    assert_eq!(
+        payload_digest(&sj),
+        "2132 5069 9096 0fc4 897c 09c9 65d1 791a"
+    );
+}
+
+#[test]
+fn c6e_plan_refuses_non_public() {
+    use refugium_view::create::SaveResult;
+    use std::sync::Arc;
+    let dir = std::env::temp_dir().join(format!("c6e-refuse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("plan.txt");
+    // A seat plate string that starts ms1 (seat @1 is Ann's key P).
+    let mut m = preset_minted();
+    m.set_plate_source(Arc::new(Plates(vec![
+        "@0=mk1qpzg69pqqsq".to_owned(),
+        "@1=ms1qpzg69pqqsq".to_owned(),
+    ])));
+    let want = "Refugium Wallet wrote no plan: a string of Ann's kit, key P is not a public mr1, mk1 or md1 string.";
+    let p = m.payloads();
+    assert_eq!(p[0].refusal.as_deref(), Some(want));
+    assert_eq!(p[0].digest, "");
+    assert_eq!(m.payload_plan(1), Some(Err(want.to_owned())));
+    assert_eq!(
+        m.save_plan(1, &path, false),
+        SaveResult::Failed(want.to_owned())
+    );
+    assert!(!path.exists(), "no file is written");
+    // The same for an upper-case mk1 string (seat @0 is Ben's key B).
+    let mut m = preset_minted();
+    m.set_plate_source(Arc::new(Plates(vec![
+        "@0=MK1QPZG69PQQSQ".to_owned(),
+        "@1=mk1qpzg69pqqsq".to_owned(),
+    ])));
+    let want = "Refugium Wallet wrote no plan: a string of Ben's kit, key B is not a public mr1, mk1 or md1 string.";
+    assert_eq!(m.payloads()[0].refusal.as_deref(), Some(want));
+    assert_eq!(
+        m.save_plan(1, &path, false),
+        SaveResult::Failed(want.to_owned())
+    );
+    assert!(!path.exists());
+    // A public plan is written.
+    let mut m = preset_minted();
+    assert_eq!(m.save_plan(1, &path, false), SaveResult::Saved);
+    assert!(path.exists());
+    assert_eq!(m.save_plan(1, &path, false), SaveResult::AskReplace);
+    let _ = std::fs::remove_dir_all(&dir);
 }
