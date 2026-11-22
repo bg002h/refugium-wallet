@@ -1,0 +1,171 @@
+# Coverage map of the Create 6-9 plan: a quote of the spec (verbatim, whitespace-normalised), its section, and the rows or owner tags that cover it.
+# Row tags: a spec TRACE row (c69_...), a plan row (c69p_...), CHG:<test> (a test the plan changes), GATE:<check>, NOT:<owner>.
+# Granularity: one line per normative spec sentence of C9-1 and C9-3 to C9-11 (every shows, is, must and text id); texts T-CE and T-HD are covered where the sentence that places them is quoted, and the gate fails if a text id appears in no line.
+# Checked by scripts/plan-gate-create-6-9.sh. Tab-separated: quote, section, rows.
+the end note and the finish block leave step 5	C9-1	c69p_a_end_note_text_gone,c69_end_note_gone
+The action bar's primary button reads "Continue to Engrave"	C9-1	c69_step5_bar
+A list of every public plate of every kit, each with a tick	C9-1	c69_engrave_list
+mr's closing checklist with a tick per item, then a spot-check of every public plate	C9-1	c69_closing_checklist_rows,c69_spotcheck_match
+The preset card has no sitting, so there is no W2 closing check block	C9-1	c69_closing_bmo_block
+One registration file for the wallet step 9 hands out, with ticks per seat	C9-1	c69_register_file,c69_register_rows
+After the first "Registered" tick the setup is live and steps 1 to 5 are read-only	C9-1	c69_register_makes_live
+Step 8 asks for two saves	C9-1	c69_register_offline_copy_tick
+it records nothing and shows the chain's tip	C9-1	c69_first_address_epoch_refused
+The address, a tick against the signer, the ready note, the Watching block and "Open your Refugium"	C9-1	c69_finish_order,c69_first_address_handout
+This Refugium's first dashboard open on this computer shows "How Refugium works" over it	C9-1	c69_explainer_first_open,c69_journey_preset
+Step 6 shows the built W2 closing check	C9-1	c69_journey_bmo
+These are the preset's steps 6 to 9 with the same content. Step 8 also shows the W2 closing check block	C9-1	c69_journey_bmo,c69_closing_bmo_block
+step numbers	C9-1	c69p_a_numbering,c69_journey_preset,c69_journey_bmo
+W2-V-01 shown on steps 7 to 10 as at step 6	C9-1	c69p_b_spot_ranges
+listed at step 6 when added, with its tick optional	C9-1	c69_engrave_label_optional
+Kickers, rail discs and spoken forms follow the built rules	C9-3	c69p_a_numbering
+become reachable steps. A step opens when the step before it is done	C9-3	c69p_a_rail_open_lock,c69_rail_locked_reason
+in the rail's reason line, T-CE-40 with `<step>` = the rail title of the first step before it that is not done	C9-3	c69p_a_rail_open_lock
+Statuses: a step is **done** when its own "done" rule below holds	C9-3	c69p_d_statuses_only_two
+Steps 6 to 9 carry no other status	C9-3	c69p_d_statuses_only_two
+Left: "Back to <the previous step's rail title>"	C9-3	c69p_a_bar_steps_6_to_8
+disabled with T-CE-40 as its reason, `<step>` being this step's title	C9-3	c69p_a_bar_steps_6_to_8
+On step 9 the right button is T-EN-01	C9-3	c69p_a_bar_steps_6_to_8,c69p_d_head
+enabled while a card is Minted, with the reason "Mint the Refugium first." (T-CE-41) otherwise	C9-3	c69_step5_bar
+"Save as text file…" moves to a secondary button on its left, keeping its gate and reason	C9-3	c69_step5_bar,CHG:step5_bar_save_gate
+Each of steps 6 to 9 starts with the kicker, the page title and the intro	C9-3	c69p_b_heads,c69p_c_heads,c69p_d_head
+The end note Q-5, the closing line Q-7 (Build my own) and the finish block (Q-13) leave	C9-3	c69p_a_end_note_text_gone,c69_end_note_gone
+Q-7 is replaced on Build my own's step 6 by T-CE-42	C9-3	c69p_a_end_note_text_gone,CHG:s6_closing_line
+The to-do Q-14 becomes T-CE-43	C9-3	c69p_a_end_note_text_gone,CHG:minted_todo_list
+A new Mint, or a change that clears the Minted card, clears every tick and field of steps 6 to 9	C9-3	c69p_d_new_mint_clears_ticks
+Title "Engrave" (B-6, the rail title). Intro T-CE-01	C9-4	c69p_b_heads
+One group per kit, in the built kit-card order	C9-4	c69_engrave_list
+Tiles of kind MS1 are not listed	C9-4	c69_engrave_list
+titled "<kit title>, card string <i> of <n>"	C9-4	c69_engrave_list,c69_engrave_rows_per_string
+titled "<kit title>, key <L>, string <j> of <m>"	C9-4	c69_engrave_rows_per_string
+If `api::record_plates` refuses, mr's panel shows in place of the list and step 6 is not done	C9-4	c69p_b_plates_refused
+The tick's accessible name is "<the row's title>, <T-CE-02>"	C9-4	c69_engrave_list,c69p_b_engrave_done
+it is listed last in the Creator's group, with its tick and T-CE-03 beside it	C9-4	c69_engrave_label_optional
+Its tick does not count towards "done"	C9-4	c69_engrave_label_optional
+**Done** when every listed tick except the label plate's is ticked	C9-4	c69p_b_engrave_done
+**Below the list:** T-CE-04 (hint role)	C9-4	c69_engrave_list,c69p_b_heads
+Title "Closing sitting". Intro T-CE-05	C9-5	c69p_b_heads
+The same block W2-12 shows on step 6, with its texts and actions	C9-5	c69_closing_bmo_block
+A result read here is the same result as on step 6	C9-5	c69_closing_bmo_block
+Heading T-CE-06. One row per line of the closing checklist	C9-5	c69_closing_checklist_rows,c69p_b_heads
+so it is no row, and when one was left out T-CE-52 shows under the rows	C9-5	c69_closing_checklist_rows
+Each row has a tick box labelled T-CE-07	C9-5	c69p_b_heads,c69_closing_checklist_rows
+each W2-V-01 warning (a plate still `verified no`) shows above Part 2 with its three actions	C9-5	c69p_b_spot_ranges
+Heading T-CE-08, lead T-CE-09	C9-5	c69p_b_heads
+chosen at random when step 7 first opens for this card, and kept until the card changes	C9-5	c69p_b_spot_ranges
+Positions are counted from the string's first character, 1-based	C9-5	c69_spotcheck_match
+Each range has a field labelled T-CE-10	C9-5	c69_spotcheck_match
+the typed text with spaces removed, lower-cased, equal to the range's characters	C9-5	c69_spotcheck_match
+On a match the field shows the built check icon and T-CE-11	C9-5	c69_spotcheck_match
+**First mismatch** of a range: T-CE-12 under the field, and the field stays editable	C9-5	c69_spotcheck_mismatch_twice
+**Second mismatch** of the same range: T-CE-13 and a field labelled T-CE-14 for the whole string	C9-5	c69_spotcheck_mismatch_twice
+a length difference counts as differing characters	C9-5	c69_spotcheck_many_chars
+0 differing: the row's block shows T-CE-11	C9-5	c69_engrave_rows_per_string
+Exactly 1: T-CE-15, the row's step 6 tick is cleared, step 6 and step 7 need attention, and that row's block is reset with new ranges	C9-5	c69_spotcheck_one_char
+2 or more: T-CE-16, and the block stays as it is	C9-5	c69_spotcheck_many_chars
+**Done** for Part 3 when every row's block shows T-CE-11	C9-5	c69_spotcheck_match
+**Done** for step 7 when every Part 2 tick is ticked, Part 3 is done and, for Build my own, the exchange is complete	C9-5	c69_closing_done_needs_exchange
+Title "Register signers". Intro T-CE-17	C9-6	c69p_c_heads
+Line T-CE-18	C9-6	c69p_c_heads
+`-r<k>e<e>s0` with `<k>` the refuge and `<e>` the epoch in decimal	C9-6	c69p_c_heads,c69_register_file
+Button T-CE-19. It saves, from the Minted card this Create item holds and with no node call	C9-6	c69_register_file,c69_register_file_no_node
+The default file name is `<NAME>.json`	C9-6	c69p_c_heads
+After a save, T-CE-20 names the path	C9-6	c69_register_file
+When mr refuses, mr's panel shows under the button and no file is written	C9-6	c69_register_file
+The build fact-checks the file form	C9-6	GATE:facts
+Step 8 runs in mr-gui where the card was minted	C9-6	NOT:c69-two-machine-walks-not-tested
+the tick T-CE-47 shows above T-CE-19, unticked, and T-CE-19 is disabled with T-CE-50 as its reason until it is ticked	C9-6	c69_register_offline_copy_tick
+On an item minted in this session there is no tick	C9-6	c69_register_offline_copy_tick
+The tick is not saved	C9-6	c69_register_offline_copy_tick
+Once every seat is "Registered", T-CE-51 shows under the rows	C9-6	c69_register_offline_copy_tick,c69p_c_heads
+One row per seat** of that wallet, in seat order	C9-6	c69_register_rows
+then two radios, T-CE-21 and T-CE-22, with none chosen at first	C9-6	c69_register_rows
+"Refused" shows T-CE-23 under the row and makes step 8 need attention	C9-6	c69_register_refused
+A seat a typed key record fills (no seed in Refugium's sitting) has the same row	C9-6	c69_register_rows
+While a seat is not "Registered", T-CE-24 shows under the rows	C9-6	c69_register_every_seat_line
+The first "Registered" makes the setup live	C9-6	c69_register_makes_live
+with T-CE-25 shown once at the top of each of those pages	C9-6	c69_register_makes_live
+Live, once set, stays: a radio changed back does not end it	C9-6	c69_register_makes_live
+**Done** when every seat is "Registered"	C9-6	c69_register_rows,c69p_d_statuses_only_two
+When step 8 first opens for this card, it computes e	C9-6	c69p_c_epoch_kept,c69p_c_typed_tip_step8
+It computes e again only when the refuge changes (at the kept tip) or a tip is typed here	C9-6	c69p_c_epoch_kept
+A tip whose height or median time is below the kept tip's is refused with T-CE-49 under the fields, and e is kept	C9-6	c69p_c_typed_tip_step8,c69_register_typed_tip
+When e changes, every seat's radio is cleared, step 8 is not done	C9-6	c69_register_typed_tip,c69p_c_typed_tip_step8
+step 9 shows no address until T-CE-26 runs again on the new e	C9-6	c69_register_typed_tip
+The tip fields and T-CE-48 show only while item 3b does not hold T-CE-19 back	C9-6	c69p_c_typed_tip_step8,c69_register_typed_tip
+When mr answers no epoch or refuses, step 8 shows mr's answer and panel, and T-CE-19 is disabled with mr's line as its reason	C9-6	c69_register_epoch_refused_at_mint_tip
+the kept tip and the rows stay as they were and mr's answer and panel show under the fields	C9-6	c69p_c_typed_tip_step8
+Title "First address" (B-5). Intro T-CE-31	C9-7	c69p_d_head
+one radio per refuge in shape order, refuge 0 chosen at first; choosing again clears step 8's rows	C9-7	c69_register_refuge_choice_bmo
+the radios are disabled once the setup is live	C9-7	c69_register_refuge_choice_bmo
+An answer after e means e is too close: step 9 shows mr's panel and T-CE-44	C9-7	c69_first_address_epoch_refused
+An answer of e or before goes on. No epoch, or a refusal, shows mr's answer and panel, and step 9 is not done	C9-7	c69_first_address_epoch_refused
+Button T-CE-26 runs the first-address job	C9-7	c69_first_address_handout
+`getblockchaininfo` (the tip); item 2's `api::first_receivable_epoch` at that tip	C9-7	c69_first_address_handout
+`api::export` of the Minted card and its keys	C9-7	c69_first_address_handout
+`deriveaddresses` of wallet (k, e)'s receive descriptor	C9-7	c69_first_address_handout
+The address shows only when mr's value equals Core's	C9-7	c69_first_address_handout
+The address shows in the built read-only box, with T-CE-32 under it	C9-7	c69_first_address_handout
+"Copy" is disabled with reason T-CE-28 until the tick is ticked	C9-7	c69_first_address_handout,c69_first_address_tick_unlocks_copy
+The clipboard rule is the built one	C9-7	c69_first_address_tick_unlocks_copy
+mr's panel shows them. No new composed sentence	C9-7	NOT:c69-calendar-export
+**Done** when the tick is ticked	C9-7	c69_first_address_tick_unlocks_copy,c69p_d_statuses_only_two
+the body (C9-7), then the ready note, then the Watching block, then the action bar	C9-8	c69_finish_order
+starts by itself, once per opening of the item in this window	C9-8	c69_finish_runs_when_done,c69_finish_runs_on_reopen
+After it has started, only its own actions (Try again, Retry, Check again) start it again	C9-8	c69_finish_runs_on_reopen
+While step 9 is not done, T-EN-01 is disabled with T-CE-40	C9-8	c69_ready_only_at_watching
+The run's output is the Watching block	C9-8	c69_finish_order
+Its failure states show their actions	C9-8	c69_ready_only_at_watching
+a notice with the built check icon in `ice`, title T-CE-29 and line T-CE-30	C9-8	c69_finish_order,c69_ready_only_at_watching
+It shows while every step 1 to 9 is done and the run is at Watching	C9-8	c69_ready_only_at_watching
+T-EN-01** "Open your Refugium" is enabled exactly while the ready note shows	C9-8	c69_ready_only_at_watching
+It opens the dashboard and starts a Recheck balance read there	C9-8	c69_journey_preset
+The first open then shows the explainer	C9-8	c69_journey_preset
+The rest of SP-4 item 3 is unchanged	C9-8	CHG:scp_create_finish_not_restore_input
+every hand-out on that Refugium	C9-8	c69_receive_waits_for_step9
+An item with no step record	C9-8	c69_receive_waits_legacy
+The rule ends when step 9 is done	C9-8	c69_receive_waits_for_step9
+A modal dialog over the dashboard with the built scrim	C9-9	c69p_e_explainer_form
+three buttons in a row, "Finding your way", "Recovery manual" and "Glossary"	C9-9	c69p_e_explainer_form
+shown always, whether definitions are on or off	C9-9	c69_explainer_line_always
+Shown by itself** the first time the dashboard opens for a Refugium on this computer	C9-9	c69_explainer_first_open
+It is recorded as shown when it opens	C9-9	c69_explainer_first_open
+The dashboard's "How Refugium works" button opens it at any time	C9-9	c69_explainer_header
+Focus moves to the close button when it opens, and Tab cycles inside the modal	C9-9	c69p_e_explainer_focus
+Close or Esc closes it. Focus then returns to the header button	C9-9	c69_explainer_header,c69p_e_explainer_focus
+"Finding your way" closes the modal and opens the built page	C9-9	c69_explainer_finding_your_way
+Only "refuge" in v1	C9-10	c69_def_first_occurrence
+Its underline goes on the first occurrence on a screen	C9-10	c69_def_first_occurrence,c69p_e_def_every_route
+Every other word gets no underline and no card	C9-10	c69_def_first_occurrence
+At rest it has a dotted underline in its own text colour	C9-10	c69p_e_card_pointer_rest
+It is a Tab stop. Its accessible role is `button`, its name the word, and its description T-GR-60	C9-10	c69_def_first_occurrence
+Eyebrow T-HD-01, then the word in bold	C9-10	c69_def_card_more
+The More button T-GR-62	C9-10	c69_def_card_more
+It opens on pointer rest after 500 ms	C9-10	c69p_e_card_pointer_rest
+It closes on Esc (focus stays on the word), on Tab away	C9-10	c69_def_card_closes
+At most one card shows	C9-10	c69p_e_card_pointer_rest
+opens Settings with keyboard focus on the switch	C9-10	c69_def_link_focuses_switch
+Kicker "SETTINGS", title "Settings"	C9-10	c69_settings_page
+then the built rows "Recovery manual ›" and "Glossary ›"	C9-10	c69p_e_settings_rows_and_keys,c69_settings_page
+Esc returns to the dashboard	C9-10	c69p_e_settings_rows_and_keys
+The default is On	C9-10	c69p_e_settings_rows_and_keys
+Each time the switch goes from On to Off, it shows Off and the modal opens at once	C9-10	c69_off_modal
+Enter or Esc means "Keep them off"	C9-10	c69_off_modal
+"Turn them back on" sets the switch to On and closes the modal. Turning the switch on shows nothing	C9-10	c69_off_turn_back_on
+no underline, no card and no Tab stop on any word	C9-10	c69_off_no_underline
+T-FW-05 changes** to T-HD-02	C9-10	c69_fw_settings_item
+One file, `app-settings`, in the app-data folder	C9-11	c69p_e_settings_file_io
+It is written as SL-2 writes	C9-11	c69p_e_settings_file_io
+a failure is silent	C9-11	c69p_e_settings_file_io
+An "explained" entry is SHA-256	C9-11	c69_app_settings_file
+A file that does not parse is read as	C9-11	c69_app_settings_file,c69p_e_settings_file_io
+Nothing of it goes into a save file, a plate or a backup	C9-11	c69_app_settings_file
+with no folder (`set_settings_dir(None)`) the file is kept in memory and never written	C9-11	c69p_e_settings_file_io
+Every mr-gui test that opens the dashboard and is not a c69_explainer row calls `set_settings_dir`	C9-16	CHG:dashboard_at
+gains one record, kind 0x000D	C9-20	c69p_b_step_record_replaced
+Every save of the item writes it	C9-20	c69p_b_step_record_replaced,c69_ticks_saved_reopen
+A record that does not parse is read as live with nothing of steps 6 to 9 done	C9-20	c69_step_record_unparsable
+An item with no such record has nothing of steps 6 to 9 done and is not live	C9-20	c69_receive_waits_legacy
+refugium-view gains the job C9-7 item 3 runs	C9-20	c69_first_address_handout
+Under them is a tick box T-CE-27	C9-7	c69_first_address_handout,c69_first_address_tick_unlocks_copy,c69p_d_head
+the fields T-CE-45 and T-CE-46 (digits only) and the button T-CE-48 take the tip First address shows	C9-6	c69p_c_typed_tip_step8
