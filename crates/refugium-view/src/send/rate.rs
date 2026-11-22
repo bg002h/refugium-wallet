@@ -77,10 +77,11 @@ pub(crate) fn shown(
 }
 
 /// The estimated virtual size of a sweep of `inputs` outputs of the wallet `desc` (ranged or not,
-/// derived at index 0) into one output of the same script kind, each input signed by its
-/// cheapest any-time path: version, locktime, the two counts, the output, the marker and flag,
-/// and per input 41 non-witness bytes plus its witness. Step 1's fee estimate; `None` when `desc`
-/// does not parse or no path spends at any time.
+/// derived at index 0) into one output of the same script kind, each input sized at its
+/// largest satisfaction, as Core funds it (it must also have a path that spends at any time):
+/// version, locktime, the two counts, the output, the marker and flag, and per input 41
+/// non-witness bytes plus its witness. Step 1's fee estimate; `None` when `desc` does not parse
+/// or no path spends at any time.
 pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
     let d = if d.has_wildcard() {
@@ -90,7 +91,12 @@ pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     };
     let spk = u64::try_from(d.script_pubkey().len()).ok()?;
     let n = u64::try_from(inputs).ok().filter(|n| *n > 0)?;
-    let per = input_weight_of(d)?.checked_add(41 * 4)?;
+    input_weight_of(d.clone())?;
+    let per = d
+        .max_weight_to_satisfy()
+        .ok()?
+        .to_wu()
+        .checked_add(41 * 4)?;
     let fixed = (4 + 4 + varint(inputs) + 1 + 8 + varint(usize::try_from(spk).ok()?) + spk)
         .checked_mul(4)?
         .checked_add(2)?;
@@ -134,7 +140,9 @@ mod tests {
     /// and each extra input adds its own bytes.
     #[test]
     fn confirm_fee_estimate_vsize_exact() {
-        let v: Vec<u64> = (1..=4).map(|n| estimate_vsize(n, &desc()).unwrap()).collect();
+        let v: Vec<u64> = (1..=4)
+            .map(|n| estimate_vsize(n, &desc()).unwrap())
+            .collect();
         assert_eq!(v, [132, 211, 289, 368]);
     }
 

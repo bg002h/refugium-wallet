@@ -4554,13 +4554,29 @@ fn confirm_picture_fee_estimate_counts_confirmed_deposits() {
         .map(|(n, (a, c))| send_support::out(n as u64 + 1, 0, a, *c, &[parent]))
         .collect();
     let answer: Answer = Arc::new(|_, lead| {
-        if lead == 180 { FirstEpoch::Epoch(2) } else { FirstEpoch::Epoch(1) }
+        if lead == 180 {
+            FirstEpoch::Epoch(2)
+        } else {
+            FirstEpoch::Epoch(1)
+        }
     });
-    let mut f = act_in(restore_set(), &[], extra, &outs, (0, 1), answer, ActionKind::Refresh);
+    let mut f = act_in(
+        restore_set(),
+        &[],
+        extra,
+        &outs,
+        (0, 1),
+        answer,
+        ActionKind::Refresh,
+    );
     assert!(!f.a.edit_fee("1.5"));
     let v = f.view();
     // 211 vB for two inputs (confirm_fee_estimate_vsize_exact), x 1.5 sat/vB, rounded up: 317 sats.
-    assert_eq!(v.details[1].value, "about 0.00000317 sBTC", "{:?}", v.details);
+    assert_eq!(
+        v.details[1].value, "about 0.00000317 sBTC",
+        "{:?}",
+        v.details
+    );
     assert_eq!(
         v.details[2].value,
         "0.00150000 sBTC minus about 0.00000317 sBTC"

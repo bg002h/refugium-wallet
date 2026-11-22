@@ -222,6 +222,33 @@ fn after_line(r: &Reading, f: &Facts, epoch: u64) -> (String, Option<u64>) {
     (s, Some(h))
 }
 
+/// The After tile, its caption and its open height for coins that start a full wait now. The
+/// ring is drawn from the open height as the Before ring is: open now (or `force_open`) is an
+/// amber ring of 0, a height inside the wait is the months to it, and only no bounding height
+/// draws the full ice ring.
+fn after_tile(
+    r: &Reading,
+    f: &Facts,
+    epoch: u64,
+    of: u64,
+    wait: u64,
+    force_open: bool,
+) -> (TileView, String, Option<u64>) {
+    let (caption, open) = after_line(r, f, epoch);
+    if force_open || caption == OPEN_NOW {
+        return (ring(0, of, None, true), OPEN_NOW.to_owned(), None);
+    }
+    let l = open.map_or(0, |h| h.saturating_sub(f.blocks));
+    if l >= 1 && l <= wait {
+        let arc = u32::try_from((u128::from(l) * 1000 / u128::from(wait.max(1))).min(1000))
+            .unwrap_or(1000);
+        let amber = i64::try_from(l).unwrap_or(i64::MAX) < lead_blocks();
+        let tile = ring(l.div_ceil(MONTH_BLOCKS).clamp(1, of), of, Some(arc), amber);
+        return (tile, caption, open);
+    }
+    (ring(of, of, Some(1000), false), caption, open)
+}
+
 fn amount_pair(existing: u64, moved: u64) -> String {
     if existing == 0 {
         sbtc(moved)
@@ -236,8 +263,10 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
     match f.kind {
         ActionKind::Refresh => {
             let (before, before_caption, open) = before_wait(&r, f)?;
-            let of = months(r.wait_blocks?);
-            let (after_caption, new_open) = after_line(&r, f, f.e);
+            let wait = r.wait_blocks?;
+            let of = months(wait);
+            let (after, after_caption, new_open) =
+                after_tile(&r, f, f.e, of, wait, f.src_kind == Some(Kind::Open));
             let time_line = open.zip(new_open).and_then(|(a, b)| {
                 Some(TimeLine {
                     now_ends: format!("now ends {}", about(a, f)?),
@@ -253,7 +282,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 into_epoch: epoch_title(f.e),
                 into_amount: sbtc(f.confirmed),
                 after_head: "After, every coin".to_owned(),
-                after: ring(of, of, Some(1000), false),
+                after,
                 after_caption,
                 time_line,
             })
@@ -273,8 +302,9 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let rt = f.tgt_label.and_then(read_label);
             let (after, after_caption) = match &rt {
                 Some(rt) if rt.wait_blocks.is_some() => {
-                    let of = months(rt.wait_blocks.unwrap_or(MONTH_BLOCKS));
-                    (ring(of, of, Some(1000), false), after_line(rt, f, f.t).0)
+                    let wait = rt.wait_blocks.unwrap_or(MONTH_BLOCKS);
+                    let (tile, caption, _) = after_tile(rt, f, f.t, months(wait), wait, false);
+                    (tile, caption)
                 }
                 Some(rt) => (
                     calendar(f.t, false),
@@ -352,7 +382,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             rows.extend([fee, stays]);
             if let Some(r) = read_label(f.src_label) {
                 let (_, open) = after_line(&r, f, f.e);
-                if let Some(h) = open {
+                if let Some(h) = open.filter(|_| f.src_kind != Some(Kind::Open)) {
                     let mut lines = vec![match about(h, f) {
                         Some(a) => format!("{a} · {}", format::block(h as i64)),
                         None => format::block(h as i64),
@@ -390,13 +420,17 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                 let (_, open) = after_line(&rt, f, f.t);
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
                 if let Some(h) = h {
-                    rows.push(row(
-                        "Opens to your heirs",
-                        match about(h, f) {
-                            Some(a) => format!("{} · {a}", format::block(h as i64)),
-                            None => format::block(h as i64),
-                        },
-                    ));
+                    let mut value = match about(h, f) {
+                        Some(a) => format!("{} · {a}", format::block(h as i64)),
+                        None => format::block(h as i64),
+                    };
+                    if open.is_some() && has_date(&rt) {
+                        value.push_str(&format!(
+                            ",\nor on {}'s date if that comes first",
+                            epoch_title(f.t)
+                        ));
+                    }
+                    rows.push(row("Opens to your heirs", value));
                 }
             }
             if f.unconfirmed == 0 {
@@ -485,7 +519,8 @@ mod tests {
         let o = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
         assert!(o.value.contains("block 1,052,561"), "{}", o.value);
         assert!(
-            o.value.ends_with("or on Epoch I's date if that comes first"),
+            o.value
+                .ends_with("or on Epoch I's date if that comes first"),
             "{}",
             o.value
         );
