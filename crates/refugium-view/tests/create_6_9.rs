@@ -1324,3 +1324,142 @@ fn c69p_c_continue_first_undone() {
     assert_eq!(b.continue_step(None), 7);
     assert_eq!(b.rail()[6].title, "Engrave");
 }
+
+// ---- phase D rows: step 9 First address ------------------------------------------------
+
+use refugium_node::node::Node;
+
+/// Step 8 done on the preset example with the real epoch seam, and its node.
+fn preset_step9() -> (CreateModel, Node, refugium_node::fake::ScriptedCore) {
+    let mut m = preset_minted();
+    tick_all(&mut m);
+    assert!(m.open_step(7));
+    match_every_range(&mut m);
+    tick_closing(&mut m);
+    assert!(m.open_step(8));
+    for s in 0..m.seat_count() {
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    assert!(m.open_step(9), "step 9 opens once step 8 is done");
+    let (node, sc) = connected(324_700);
+    (m, node, sc)
+}
+
+#[test]
+fn c69p_d_head() {
+    let (m, node, _sc) = preset_step9();
+    assert_eq!(m.page_title(9), "First address");
+    assert_eq!(m.page_intro(9), cr::FIRST_ADDRESS_INTRO);
+    assert_eq!(
+        cr::FIRST_ADDRESS_INTRO,
+        "The first deposit address of this Refugium, shown on a registered signer and checked against this screen."
+    );
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.button_label, "Show the first address");
+    assert_eq!(v.tick_label, "My signer shows this same address");
+    assert!(v.button_enabled && v.address.is_none() && !v.tick_shown);
+    assert_eq!(
+        cr::FIRST_ADDRESS_COPY_WAITS,
+        "Copy waits until your signer shows this same address."
+    );
+    // A Build my own card with two refuges: step 10 is the same page and has no refuge picker
+    // (the field does not exist: the choice is step 9's, Register signers).
+    let b = c69::bmo_two_refuges_minted();
+    assert_eq!(b.page_title(10), "First address");
+    assert_eq!(b.first_address_step(), 10);
+}
+
+#[test]
+fn c69p_d_statuses_only_two() {
+    let (mut m, _node, _sc) = preset_step9();
+    // Steps 6 to 8 are done; step 9 is not until its tick; only Done or no status shows.
+    for n in 6..=8usize {
+        assert_eq!(m.rail()[n - 1].status, RailStatus::Done, "step {n}");
+    }
+    assert_eq!(m.rail()[8].status, RailStatus::None);
+    // Needs attention only for a misengraving (steps 6 and 7) or a Refused seat (step 8).
+    m.set_seat_registration(0, Some(cr::Registration::Refused));
+    assert_eq!(m.rail()[7].status, RailStatus::Attention);
+    assert_eq!(m.rail()[5].status, RailStatus::Done);
+    assert_eq!(m.rail()[8].status, RailStatus::None);
+    for n in 6..=9usize {
+        assert!(matches!(
+            m.rail()[n - 1].status,
+            RailStatus::Done | RailStatus::Attention | RailStatus::None
+        ));
+    }
+}
+
+#[test]
+fn c69_register_typed_tip() {
+    // Step 9 done before the tip is typed: a change of e clears T-CE-27 and step 9.
+    let fake = EpochFake::new(vec![FirstEpoch::Epoch(0)]);
+    let mut m = preset_minted();
+    open_step8(&mut m, &fake);
+    for s in 0..m.seat_count() {
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    assert!(m.open_step(9));
+    // Step 9 is done by its tick, which needs an address shown: scripted Core, real mr.
+    let (mut node, sc) = connected(324_700);
+    let tip = m.mint_replay().unwrap().tip;
+    // The job asks the epoch seam too: it answers 0 (e is still the first receivable epoch).
+    // mr's address for wallet (0, 0) is what the scripted Core derives.
+    let address = c69::expected_address(&m);
+    c69::run_first_address(
+        &mut m,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
+    assert!(m.first_address_view(&node).unwrap().address.is_some());
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(m.rail()[8].status, RailStatus::Done);
+    // A later tip at which the seam answers e + 1: T-CE-27 is cleared, step 9 is not done, the
+    // address is gone and a save writes "first_address":false.
+    m.set_epoch_api(EpochFake::new(vec![FirstEpoch::Epoch(1)]));
+    m.set_tip_text(
+        &(tip.blocks + 100).to_string(),
+        &(tip.mediantime + 5000).to_string(),
+    );
+    m.use_typed_tip();
+    assert!(!m.first_address_ticked());
+    assert_ne!(m.rail()[8].status, RailStatus::Done);
+    assert_eq!(m.first_address_view(&node).unwrap().address, None);
+    let rec: serde_json::Value =
+        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
+    assert_eq!(rec["first_address"], false);
+    assert_eq!(rec["e"], 1);
+    // On an item opened from a save the tip fields show only once T-CE-47 is ticked.
+    let bytes = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&bytes));
+    assert!(!m.register_view().unwrap().tip_fields);
+    m.set_offline_copy(true);
+    assert!(m.register_view().unwrap().tip_fields);
+}
+
+#[test]
+fn c69p_d_new_mint_clears_ticks() {
+    // Steps 6 and 7 ticked, setup not live: a change that clears the Minted card and a new
+    // Mint start steps 6 to 9 empty.
+    let mut m = preset_minted();
+    tick_all(&mut m);
+    assert!(m.open_step(7));
+    match_every_range(&mut m);
+    tick_closing(&mut m);
+    assert!(!m.step_record().unwrap().engraved.is_empty());
+    let ann = m.participants()[0];
+    m.set_name(ann, "Anna");
+    assert!(m.minted().is_none(), "the change clears the card");
+    m.set_name(ann, "Ann");
+    c69::mint_now(&mut m);
+    let r = m.step_record().unwrap();
+    assert!(r.engraved.is_empty() && r.closing.is_empty() && r.spot.is_empty());
+    assert!(r.seats.is_empty() && r.e.is_none() && !r.first_address && !r.live);
+    // Once step 8 makes the setup live, Mint is disabled, so the case cannot arise.
+    let (m3, node3, _sc3) = preset_step9();
+    assert!(m3.is_live());
+    assert!(!m3.mint_gate(&node3).enabled);
+}

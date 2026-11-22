@@ -189,3 +189,74 @@ pub fn bmo_two_refuges_minted() -> CreateModel {
     assert!(m.minted().is_some(), "the two-refuge fixture mints");
     m
 }
+
+/// What mr hands out as address 0 of wallet (0, e) of `m`'s Minted card at its kept tip (the
+/// expected value a Core that derives the same address replies with).
+pub fn expected_address(m: &CreateModel) -> String {
+    use mr_codec::api::{AddressRequest, GuardRequest, KeyRequest, SeatCheckRequest, TipRequest};
+    let r = m.step_record().unwrap();
+    let (e, tip) = (r.e.unwrap(), r.tip.unwrap());
+    let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
+    big(move || {
+        let req = AddressRequest {
+            card: held.card.clone(),
+            epoch: e,
+            slot: 0,
+            shape: None,
+            index: 0,
+            keys: KeyRequest {
+                keys: held.plates.clone(),
+                ..KeyRequest::default()
+            },
+            tip: TipRequest {
+                height: tip.0 as u32,
+                time: tip.1 as u32,
+                accept_tip: false,
+            },
+            guards: GuardRequest {
+                min_lead: 180,
+                ..GuardRequest::default()
+            },
+            seat_checks: SeatCheckRequest {
+                seat_check: held
+                    .seat_checks
+                    .iter()
+                    .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                    .collect(),
+            },
+            ..AddressRequest::default()
+        };
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        mr_codec::api::address(req, mr_codec::api::Network::Signet, &mut io)
+            .result
+            .unwrap()
+            .1
+            .unwrap()
+    })
+}
+
+/// Run step 9's job on `m` against `sc`, a Core that derives `address` and reads the tip
+/// (`blocks`, `mediantime`).
+pub fn run_first_address(
+    m: &mut CreateModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    address: &str,
+    tip: (u64, u64),
+) {
+    sc.reply(Method::GetBlockchainInfo, tip_reply(tip.0, tip.1));
+    sc.reply(Method::DeriveAddresses, json!([address]));
+    let call = m.begin_first_address(node).expect("the job starts");
+    let api = m.epoch_api();
+    let mut core = sc.clone();
+    let done = big(|| {
+        refugium_view::create::first_address::run_first_address(
+            call,
+            &mut core,
+            &CLOCK,
+            &*api,
+            &refugium_view::restore::check::RealApi,
+        )
+    });
+    m.finish_first_address(node, done);
+}

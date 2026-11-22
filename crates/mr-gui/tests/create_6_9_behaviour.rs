@@ -563,3 +563,225 @@ fn c69_ticks_saved_reopen() {
         "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it."
     );
 }
+
+// ---- phase D rows: step 9 First address ------------------------------------------------
+
+use std::cell::RefCell;
+
+/// A clipboard that records what is put on it.
+#[derive(Clone, Default)]
+struct Recording(Rc<RefCell<Vec<String>>>);
+
+impl mr_gui::clipboard::Clipboard for Recording {
+    fn text(&self) -> Option<String> {
+        self.0.borrow().last().cloned()
+    }
+    fn set_text(&self, text: &str) {
+        self.0.borrow_mut().push(text.to_owned());
+    }
+    fn set_text_excluded(&self, text: &str) {
+        self.0.borrow_mut().push(text.to_owned());
+    }
+    fn clear(&self) {}
+}
+
+/// mr's address 0 of wallet (0, e) at the kept tip, from the same inputs the job uses.
+fn mr_address(app: &AppWindow, installed: &Installed) -> String {
+    let (src, e, tip) = installed.create.with_model(app, |m| {
+        let r = m.step_record().unwrap();
+        (m.finish_source().unwrap(), r.e.unwrap(), r.tip.unwrap())
+    });
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = mr_codec::api::AddressRequest {
+                card: held.card.clone(),
+                epoch: e,
+                slot: 0,
+                index: 0,
+                keys: KeyRequest {
+                    keys: held.plates.clone(),
+                    ..KeyRequest::default()
+                },
+                tip: TipRequest {
+                    height: tip.0 as u32,
+                    time: tip.1 as u32,
+                    accept_tip: false,
+                },
+                guards: GuardRequest {
+                    min_lead: 180,
+                    ..GuardRequest::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: held
+                        .seat_checks
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                ..mr_codec::api::AddressRequest::default()
+            };
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            mr_codec::api::address(req, mr_codec::api::Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1
+                .unwrap()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// Steps 6 to 8 done (every seat Registered) and step 9 open; a second tip read is scripted.
+fn open_step9(sc: &ScriptedCore) -> (AppWindow, Installed, Recording) {
+    let (app, installed) = minted_preset(sc);
+    let clip = Recording::default();
+    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
+    open_step8(&app, &installed);
+    let b = app.global::<CreateBridge>();
+    for i in 0..b.get_register_seats().row_count() {
+        b.invoke_seat_registration(i as i32, 1);
+    }
+    installed
+        .create
+        .with_model(&app, |m| assert!(m.open_step(9)));
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    (app, installed, clip)
+}
+
+fn press_first(app: &AppWindow) {
+    by_role(app, AccessibleRole::Button, "Show the first address")
+        .expect("the button is on step 9")
+        .invoke_accessible_default_action();
+    settle(app);
+}
+
+#[test]
+fn c69_first_address_handout() {
+    let sc = script();
+    let (app, installed, _clip) = open_step9(&sc);
+    let b = app.global::<CreateBridge>();
+    let address = mr_address(&app, &installed);
+    sc.reply(Method::DeriveAddresses, json!([address.clone()]));
+    let before = sc.calls().len();
+    press_first(&app);
+    let calls: Vec<Method> = sc.calls()[before..].to_vec();
+    assert_eq!(
+        calls,
+        [Method::GetBlockchainInfo, Method::DeriveAddresses],
+        "the job's Core calls, none naming a node wallet"
+    );
+    assert_eq!(b.get_first_address(), address);
+    let id = installed
+        .create
+        .with_model(&app, |m| m.finish_source().unwrap().set_id);
+    assert_eq!(
+        b.get_first_under(),
+        format!(
+            "On your signer: Address Explorer, then {}-r0e0s0. Its first address (index 0) must be this one.",
+            &id[..8]
+        )
+    );
+    assert!(!b.get_first_copy_enabled());
+    assert_eq!(
+        b.get_first_copy_reason(),
+        "Copy waits until your signer shows this same address."
+    );
+    // A Core that derives another address: T-RH-05, no address, no tick.
+    let sc2 = script();
+    let (app2, installed2, _) = open_step9(&sc2);
+    sc2.reply(Method::DeriveAddresses, json!(["tb1qnotthesameaddress"]));
+    press_first(&app2);
+    let b2 = app2.global::<CreateBridge>();
+    assert_eq!(b2.get_first_address(), "");
+    assert!(!b2.get_first_tick_shown());
+    assert!(
+        b2.get_first_lines()
+            .iter()
+            .any(|l| l.contains("derived different addresses"))
+    );
+    let _ = installed2;
+}
+
+#[test]
+fn c69_first_address_tick_unlocks_copy() {
+    let sc = script();
+    let (app, installed, clip) = open_step9(&sc);
+    let b = app.global::<CreateBridge>();
+    let address = mr_address(&app, &installed);
+    sc.reply(Method::DeriveAddresses, json!([address.clone()]));
+    press_first(&app);
+    assert!(b.get_first_tick_shown());
+    b.invoke_copy_first_address();
+    assert!(clip.0.borrow().is_empty(), "Copy waits for the tick");
+    b.invoke_first_address_tick(true);
+    assert!(b.get_first_copy_enabled());
+    assert_eq!(b.get_first_copy_reason(), "");
+    b.invoke_copy_first_address();
+    assert_eq!(clip.0.borrow().as_slice(), [address]);
+}
+
+#[test]
+fn c69_first_address_epoch_refused() {
+    // The epoch seam answers e + 1 at the scripted tip: T-CE-44 with that tip's digits, no
+    // address, no api::address call, step 9 not done, the step record unchanged.
+    let sc = script();
+    let (app, installed, _clip) = open_step9(&sc);
+    let b = app.global::<CreateBridge>();
+    let record = installed
+        .create
+        .with_model(&app, |m| m.step_record().unwrap().to_bytes());
+    installed
+        .create
+        .set_epoch_api(std::sync::Arc::new(EpochOne));
+    sc.reply(Method::DeriveAddresses, json!(["unused"]));
+    let before = sc.calls().len();
+    press_first(&app);
+    assert_eq!(
+        sc.calls()[before..],
+        [Method::GetBlockchainInfo],
+        "the job stops after the tip read"
+    );
+    assert_eq!(
+        b.get_first_too_close(),
+        format!(
+            "This wallet's first deadline is now too close to hand out an address: the chain is at height 324700, median time {TIP_TIME}. On the offline computer, open the copy you kept there, type this height and time at Register signers, and register the new wallet on every signer."
+        )
+    );
+    assert_eq!(b.get_first_address(), "");
+    installed.create.with_model(&app, |m| {
+        assert!(!m.first_address_ticked());
+        assert_eq!(m.step_record().unwrap().to_bytes(), record);
+    });
+}
+
+/// An epoch seam that answers epoch 1 whatever the tip.
+struct EpochOne;
+
+impl refugium_view::balance::AddressApi for EpochOne {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        refugium_view::balance::FirstEpoch::Epoch(1)
+    }
+}
