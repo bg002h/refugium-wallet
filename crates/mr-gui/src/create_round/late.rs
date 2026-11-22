@@ -170,3 +170,30 @@ pub(super) fn draw_register(b: &CreateBridge, m: &CreateModel) {
     b.set_register_tip_refused(v.tip_refused.unwrap_or_default().into());
     b.set_register_typed_answer(v.typed_answer.unwrap_or_default().into());
 }
+
+/// Draw step 9's page (C9-7).
+pub(super) fn draw_first(b: &CreateBridge, m: &CreateModel, node: &refugium_node::node::Node) {
+    let Some(v) = m.first_address_view(node) else {
+        return;
+    };
+    let strings = |v: Vec<String>| {
+        model(
+            v.into_iter()
+                .map(slint::SharedString::from)
+                .collect::<Vec<_>>(),
+        )
+    };
+    b.set_first_button_label(v.button_label.into());
+    b.set_first_button_enabled(v.button_enabled);
+    b.set_first_button_reason(v.button_reason.unwrap_or_default().into());
+    b.set_first_address(v.address.unwrap_or_default().into());
+    b.set_first_under(v.under_address.unwrap_or_default().into());
+    b.set_first_tick_shown(v.tick_shown);
+    b.set_first_tick_label(v.tick_label.into());
+    b.set_first_ticked(v.ticked);
+    b.set_first_copy_enabled(v.copy_enabled);
+    b.set_first_copy_reason(v.copy_reason.unwrap_or_default().into());
+    b.set_first_too_close(v.too_close.unwrap_or_default().into());
+    b.set_first_lines(strings(v.lines));
+    b.set_first_panel(strings(v.panel));
+}

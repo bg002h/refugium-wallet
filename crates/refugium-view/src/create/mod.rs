@@ -26,6 +26,7 @@
 pub mod cards;
 mod draft;
 pub mod finish;
+pub mod first_address;
 mod keys;
 pub mod kits;
 pub mod late;
@@ -730,8 +731,12 @@ pub struct CreateModel {
     plate_source: std::sync::Arc<dyn late::PlateSource>,
     /// How step 7 picks its ranges (C9-5 item 4); the default is the OS random source.
     range_picker: std::sync::Arc<dyn late::RangePicker>,
+    /// Whether the finish's run stands at Watching (set by the screen before it draws, C9-8).
+    run_watching: bool,
     /// The epoch seam of step 8 (C9-6 item 8); the default calls mr.
     epoch_api: register::EpochApi,
+    /// The `api::export` seam of step 9's job; the default calls mr.
+    export_api: first_address::ExportApi,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
     /// step 4 needs attention meanwhile).
     mint_cleared: bool,
@@ -857,7 +862,11 @@ impl CreateModel {
             minted: None,
             plate_source: std::sync::Arc::new(late::MrPlates),
             range_picker: std::sync::Arc::new(late::OsPicker),
+            run_watching: false,
             epoch_api: register::EpochApi(std::sync::Arc::new(crate::balance::RealAddressApi)),
+            export_api: first_address::ExportApi(std::sync::Arc::new(
+                crate::restore::check::RealApi,
+            )),
             mint_cleared: false,
             shown: None,
             refused: None,
@@ -3557,6 +3566,7 @@ impl CreateModel {
             0 => self.engrave_done(),
             1 => self.closing_done(),
             2 => self.register_done(),
+            3 => self.first_address_done(),
             _ => false,
         }
     }
@@ -3701,6 +3711,7 @@ impl CreateModel {
                 0 => ENGRAVE_INTRO,
                 1 => CLOSING_INTRO,
                 2 => REGISTER_INTRO,
+                3 => FIRST_ADDRESS_INTRO,
                 _ => "",
             };
         }
@@ -3806,6 +3817,20 @@ impl CreateModel {
                 let cont = next(n + 1);
                 let reason = (!cont.enabled).then(|| fill(LOCKED_STEP, &[("<step>", title(n))]));
                 (Some(cont), None, reason)
+            }
+            // The last step's primary is T-EN-01 (C9-8): enabled exactly while the ready note shows.
+            _ if n == self.last_step() => {
+                let open = BarButton {
+                    label: OPEN_YOUR_REFUGIUM.to_owned(),
+                    opens: None,
+                    enabled: self.ready_note().is_some() && self.finish_gate(node).enabled,
+                };
+                let reason = if self.first_address_done() {
+                    self.finish_gate(node).reason
+                } else {
+                    Some(fill(LOCKED_STEP, &[("<step>", title(n))]))
+                };
+                (Some(open), None, reason)
             }
             _ => (None, None, None),
         };

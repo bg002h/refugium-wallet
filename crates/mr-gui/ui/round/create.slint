@@ -679,6 +679,24 @@ export global CreateBridge {
     callback tip-edited(string, string);
     callback use-tip();
     callback open-registration-save();
+    // Step 9, First address (C9-7).
+    in property <string> first-button-label;
+    in property <bool> first-button-enabled;
+    in property <string> first-button-reason;
+    in property <string> first-address;
+    in property <string> first-under;
+    in property <bool> first-tick-shown;
+    in property <string> first-tick-label;
+    in property <bool> first-ticked;
+    in property <bool> first-copy-enabled;
+    in property <string> first-copy-reason;
+    in property <string> first-too-close;
+    in property <[string]> first-lines;
+    in property <[string]> first-panel;
+    callback show-first-address();
+    callback first-address-tick(bool);
+    callback copy-first-address();
+    callback first-ended();
     in property <bool> bar-show-primary;
     in property <bool> bar-primary-enabled;
     in property <bool> bar-mint-secondary;
@@ -734,6 +752,9 @@ export global CreateBridge {
     // enables.
     in property <bool> finish-enabled;
     in property <string> finish-reason;
+    in property <bool> ready-shown;
+    in property <string> ready-title;
+    in property <string> ready-line;
     in property <string> job-text;
     in property <[CrConsent]> consents;
     in property <string> guided-consent;
@@ -2943,17 +2964,17 @@ component KitCardView inherits Rectangle {
 // then step 6's item texts, item 3's screen and its actions, as Restore step 6 does.
 component FinishBlock inherits VerticalLayout {
     spacing: 14px;
-    HorizontalLayout {
-        alignment: start;
-        WizButton {
-            label: "Open your Refugium";
-            primary: true;
-            enabled: CreateBridge.finish-enabled;
-            reason: CreateBridge.finish-reason;
-            clicked => { CreateBridge.open-refugium(); }
+    // The ready note (C9-8 item 3, B-8): the check icon in ice, title T-CE-29 and line T-CE-30.
+    if CreateBridge.ready-shown: create-ready-note := VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Icon { d: WizIcons.check; stroke: Theme.ice; width: 18px; height: 18px; }
+            SectionTitle { text: CreateBridge.ready-title; }
         }
+        Body { text: CreateBridge.ready-line; }
     }
-    if CreateBridge.finish-reason != "": Muted { text: CreateBridge.finish-reason; }
     if RestoreBridge.finish-shown: VerticalLayout {
         spacing: 14px;
         if RestoreBridge.finish-note != "": create-finish-note := SelectableNotice {
@@ -3113,7 +3134,6 @@ component Step5 inherits VerticalLayout {
             color: Theme.text;
             font-size: Theme.body-size;
         }
-        FinishBlock { }
     }
 }
 
@@ -3146,6 +3166,54 @@ component EngraveStep inherits VerticalLayout {
             }
         }
         Muted { text: CreateBridge.engrave-seed-note; }
+    }
+}
+
+// Step 9 (preset) or 10 (Build my own), First address (C9-7).
+component FirstAddressStep inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: CreateBridge.first-button-label;
+                enabled: CreateBridge.first-button-enabled;
+                reason: CreateBridge.first-button-reason;
+                clicked => { CreateBridge.show-first-address(); }
+            }
+        }
+        if CreateBridge.first-button-reason != "": Muted { text: CreateBridge.first-button-reason; }
+        if CreateBridge.first-too-close != "": create-first-too-close := SelectableNotice { text: CreateBridge.first-too-close; }
+        for l in CreateBridge.first-lines: create-first-line := SelectableNotice { text: l; }
+        if CreateBridge.first-address != "": create-first-address := SelectableText {
+            text: CreateBridge.first-address;
+            font-family: Theme.mono;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        if CreateBridge.first-under != "": Body { text: CreateBridge.first-under; }
+        if CreateBridge.first-tick-shown: TickBox {
+            label: CreateBridge.first-tick-label;
+            checked: CreateBridge.first-ticked;
+            toggled => { CreateBridge.first-address-tick(!CreateBridge.first-ticked); }
+        }
+        if CreateBridge.first-address != "": HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Copy";
+                enabled: CreateBridge.first-copy-enabled;
+                clicked => { CreateBridge.copy-first-address(); }
+            }
+        }
+        if CreateBridge.first-copy-reason != "": Muted { text: CreateBridge.first-copy-reason; }
+        for l in CreateBridge.first-panel: Muted { text: l; }
+        FinishBlock { }
     }
 }
 
@@ -3404,6 +3472,8 @@ component ActionBar inherits Rectangle {
                     clicked => {
                         if (CreateBridge.bar-primary-to == 0) {
                             CreateBridge.mint();
+                        } else if (CreateBridge.bar-primary-to == -1) {
+                            CreateBridge.open-refugium();
                         } else {
                             let ok = CreateBridge.open-step(CreateBridge.bar-primary-to);
                         }
@@ -3510,6 +3580,8 @@ export component CreateScreen inherits Rectangle {
                             if CreateBridge.step == 8 && CreateBridge.bmo: ClosingStep { }
                             if CreateBridge.step == 8 && !CreateBridge.bmo: RegisterStep { }
                             if CreateBridge.step == 9 && CreateBridge.bmo: RegisterStep { }
+                            if CreateBridge.step == 9 && !CreateBridge.bmo: FirstAddressStep { }
+                            if CreateBridge.step == 10 && CreateBridge.bmo: FirstAddressStep { }
                             // Where the step ends as laid out.
                             steps-end := Rectangle { height: 0px; }
                         }

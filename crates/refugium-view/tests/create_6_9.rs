@@ -1463,3 +1463,80 @@ fn c69p_d_new_mint_clears_ticks() {
     assert!(m3.is_live());
     assert!(!m3.mint_gate(&node3).enabled);
 }
+
+#[test]
+fn c69_end_note_gone() {
+    let (node, _sc) = connected(324_700);
+    for mut m in [preset_minted(), bmo_minted()] {
+        let step = m.after_mint_step();
+        assert!(m.open_step(step));
+        let bar = m.action_bar(&node);
+        assert_eq!(bar.primary.as_ref().unwrap().label, "Continue to Engrave");
+        let labels: Vec<_> = [
+            &bar.back,
+            &bar.primary,
+            &bar.mint_secondary,
+            &bar.save_secondary,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|b| b.label.clone())
+        .collect();
+        assert!(
+            !labels.iter().any(|l| l == "Open your Refugium"),
+            "{labels:?}"
+        );
+        assert!(
+            m.texts()
+                .iter()
+                .all(|t| !t.contains("Open your Refugium") && !t.contains("Closing Refugium")),
+            "no T-EN-01 and no end note on step {step}"
+        );
+    }
+}
+
+#[test]
+fn c69p_d_finish_bar() {
+    // Step 9's bar: "Back to Register signers" and T-EN-01, which is disabled with T-CE-40
+    // until step 9 is done, then until the run stands at Watching, and enabled while the ready
+    // note shows (C9-8 items 3 and 4).
+    let (mut m, node, sc) = preset_step9();
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back.as_ref().unwrap().label, "Back to Register signers");
+    let open = bar.primary.as_ref().unwrap();
+    assert_eq!(open.label, "Open your Refugium");
+    assert!(!open.enabled);
+    assert_eq!(bar.reason.as_deref(), Some("Finish First address first."));
+    assert_eq!(m.ready_note(), None);
+    // Step 9 done by an address and its tick: the run is due; the note waits for Watching.
+    let tip = m.mint_replay().unwrap().tip;
+    let address = c69::expected_address(&m);
+    let mut node = node;
+    c69::run_first_address(
+        &mut m,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
+    m.set_first_address_tick(true);
+    assert!(m.finish_due(&node));
+    assert!(
+        !m.action_bar(&node).primary.unwrap().enabled,
+        "not at Watching yet"
+    );
+    assert_eq!(m.ready_note(), None);
+    m.set_run_watching(true);
+    assert_eq!(
+        m.ready_note(),
+        Some((
+            "Your Refugium is ready",
+            "Every step is done. The dashboard shows where your bitcoin rests and what needs you next."
+        ))
+    );
+    assert!(m.action_bar(&node).primary.unwrap().enabled);
+    // Unticked: T-EN-01 off with T-CE-40 again, no note.
+    m.set_first_address_tick(false);
+    assert!(!m.action_bar(&node).primary.unwrap().enabled);
+    assert_eq!(m.ready_note(), None);
+}

@@ -292,7 +292,9 @@ impl CreateModel {
             // Steps 6 and 7's seams (C9-4, C9-5): not part of the draft.
             plate_source: _,
             range_picker: _,
+            run_watching: _,
             epoch_api: _,
+            export_api: _,
             mint_cleared: _,
             shown: _,
             refused: _,

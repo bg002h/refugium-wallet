@@ -309,7 +309,6 @@ fn c69_closing_bmo_block() {
 // ---- phase C rows: step 8 Register signers -----------------------------------------------
 
 use mr_codec::api::{GuardRequest, KeyRequest, MemberRequest, SeatCheckRequest, TipRequest};
-use refugium_view::balance::AddressApi as _;
 use refugium_view::create::late;
 
 /// Steps 6 and 7 done on the Minted card and step 8 open, through the model.

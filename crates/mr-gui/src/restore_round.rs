@@ -29,10 +29,7 @@ use crate::clock::MonotonicClock;
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::round_timers::ElapsedRedraw;
-use crate::ui::{
-    AppWindow, BalanceBridge, CrRail, PanelView, RestoreBridge, Route, RsAction, RsCall, RsEntry,
-    ShellBridge,
-};
+use crate::ui::{AppWindow, CrRail, PanelView, RestoreBridge, RsAction, RsCall, RsEntry};
 use crate::{diag, worker};
 
 /// Where Create's finish is (SP-4 item 3): its Check runs, then step 6's run.
@@ -127,6 +124,18 @@ impl RestoreHandle {
             }
         }
         refresh(app, &self.ctl);
+    }
+
+    /// Whether Create's finish run stands at Watching with Create's inputs held (C9-8 item 3).
+    pub(crate) fn finish_watching(&self) -> bool {
+        let Ok(ctl) = self.ctl.try_borrow() else {
+            return false;
+        };
+        let now = ctl.clock.since_start();
+        ctl.model.held()
+            && ctl
+                .node
+                .with_ref(|n| ctl.model.step6(n, now).state == Step6State::Watching)
     }
 
     /// Create's inputs go (a new Mint, SP-4 item 3): the holder's own come back.
@@ -555,24 +564,14 @@ fn run_messages(app: &AppWindow, c: &Shared) {
     }
 }
 
-/// Create's finish: its run ended. At Watching it opens the dashboard and starts a Recheck read
-/// there, as Restore step 6's button does; any other end stays on Create's step.
+/// Create's finish: its run ended. It stays on Create's step 9 whatever the end is: at Watching the
+/// ready note and T-EN-01 show there (C9-8), which opens the dashboard.
 fn finish_run_ended(app: &AppWindow, c: &Shared) {
-    let watching = {
-        let ctl = c.borrow();
-        if ctl.finish != Some(Finish::Running) {
-            return;
-        }
-        let now = ctl.clock.since_start();
-        ctl.node
-            .with_ref(|n| ctl.model.step6(n, now).state == Step6State::Watching)
-    };
-    c.borrow_mut().finish = None;
-    if watching {
-        app.global::<BalanceBridge>().invoke_opened();
-        app.global::<ShellBridge>()
-            .invoke_navigate(Route::Dashboard);
+    if c.borrow().finish != Some(Finish::Running) {
+        return;
     }
+    c.borrow_mut().finish = None;
+    refresh(app, c);
 }
 
 /// A Check job's result arrived.

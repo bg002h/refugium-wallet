@@ -555,6 +555,8 @@ pub struct Late {
     pub typed_answer: Option<String>,
     /// Where the registration file was saved last (not saved).
     pub saved_to: Option<String>,
+    /// What the last first-address job gave (step 9); not saved.
+    pub first: Option<super::first_address::FirstShown>,
 }
 
 // ---- the model's side: steps 6 and 7 ------------------------------------------------------

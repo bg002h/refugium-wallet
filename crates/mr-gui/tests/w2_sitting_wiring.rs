@@ -1239,10 +1239,11 @@ fn button(app: &AppWindow, label: &str) -> Option<i_slint_backend_testing::Eleme
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
 }
 
-/// SP-4 item 3 on Build my own: the button is on Backup kits (step 6), not on step 5, and
-/// pressing it checks and watches the Minted card with the Mint request's keys.
+/// SP-4 item 3 on Build my own: the button is on First address (step 10), not on step 5, and
+/// its ready note and button come after the run checks and watches the Minted card with the
+/// Mint request's keys.
 #[test]
-fn scp_create_finish_bmo_step6() {
+fn scp_create_finish_bmo_step10() {
     use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
     use refugium_node::core::Method;
     let spy = Arc::new(Spy::default());
@@ -1254,9 +1255,13 @@ fn scp_create_finish_bmo_step6() {
         button(&r.app, "Open your Refugium").is_none(),
         "not on step 5"
     );
-    assert!(b.invoke_open_step(6), "step 6 opens");
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
-    assert_eq!(finish.accessible_enabled(), Some(true));
+    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 10");
+    assert_eq!(
+        finish.accessible_enabled(),
+        Some(false),
+        "off until Watching"
+    );
     let card = card_of(&r);
     let descs = descriptors_of(card.clone(), &spy);
     let set_id = b.get_set_id().to_string();
@@ -1272,7 +1277,17 @@ fn scp_create_finish_bmo_step6() {
         Method::ListDescriptors,
         serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
     );
-    finish.invoke_accessible_default_action();
+    common::c69_tick_first_address(&r.app);
+    let until = Instant::now() + Duration::from_secs(60);
+    while button(&r.app, "Open your Refugium").and_then(|f| f.accessible_enabled()) != Some(true) {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        assert!(Instant::now() < until, "the ready note did not show");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    button(&r.app, "Open your Refugium")
+        .unwrap()
+        .invoke_accessible_default_action();
     let until = Instant::now() + Duration::from_secs(60);
     while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
         slint::quit_event_loop().unwrap();
@@ -1290,7 +1305,7 @@ fn scp_create_finish_bmo_step6() {
 /// (`export_inner`: `refresh_handback` and the new plan's `KeyField::default()`). The finish's
 /// plates are still `record_plates` of the keys of the Mint that gave the card, not of the fields.
 #[test]
-fn scp_create_finish_bmo_keys_survive_export() {
+fn scp_create_finish_bmo_keys_survive_export_step10() {
     use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
     use refugium_node::core::Method;
     let spy = Arc::new(Spy::default());
@@ -1312,9 +1327,13 @@ fn scp_create_finish_bmo_keys_survive_export() {
     b.invoke_export_plan();
     assert!(b.get_minted(), "the card stays shown after the new export");
     assert!(!seats_filled(&b), "the new export emptied the key fields");
-    assert!(b.invoke_open_step(6), "step 6 opens");
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
-    assert_eq!(finish.accessible_enabled(), Some(true));
+    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
+    let finish = button(&r.app, "Open your Refugium").expect("the button on step 10");
+    assert_eq!(
+        finish.accessible_enabled(),
+        Some(false),
+        "off until Watching"
+    );
     let card = card_of(&r);
     let descs = descriptors_of(card.clone(), &spy);
     let set_id = b.get_set_id().to_string();
@@ -1330,7 +1349,17 @@ fn scp_create_finish_bmo_keys_survive_export() {
         Method::ListDescriptors,
         serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
     );
-    finish.invoke_accessible_default_action();
+    common::c69_tick_first_address(&r.app);
+    let until = Instant::now() + Duration::from_secs(60);
+    while button(&r.app, "Open your Refugium").and_then(|f| f.accessible_enabled()) != Some(true) {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        assert!(Instant::now() < until, "the ready note did not show");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    button(&r.app, "Open your Refugium")
+        .unwrap()
+        .invoke_accessible_default_action();
     let until = Instant::now() + Duration::from_secs(60);
     while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
         slint::quit_event_loop().unwrap();
@@ -1698,17 +1727,11 @@ fn w2_finish_waits_for_exchange_wired() {
     mint_lines(&r, hot_lines());
     let b = r.app.global::<CreateBridge>();
     common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(6));
     let t_en_03 = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
-    assert_eq!(finish.accessible_enabled(), Some(false));
-    assert!(shows_line(&r.app, t_en_03), "T-EN-03 shows");
-    // Pressing the disabled button runs nothing.
+    // Before the exchange is complete the later steps stay shut: First address cannot open.
+    let last = r.create.with_model(&r.app, |m| m.first_late_step() + 3);
+    assert!(!b.invoke_open_step(i32::from(last)), "the last step is shut");
     let before = r.sc.calls().len();
-    finish.invoke_accessible_default_action();
-    settle(&r.app);
-    assert_eq!(r.sc.calls().len(), before, "no Check, no ListWallets call");
-    // The Rust handler's own guard, called past the disabled widget.
     b.invoke_open_refugium();
     settle(&r.app);
     assert_eq!(r.sc.calls().len(), before, "the handler itself refuses");
@@ -1724,10 +1747,11 @@ fn w2_finish_waits_for_exchange_wired() {
     press(&r, "Watch only; my phone spends");
     press(&r, "BIP 84: tb1qfirstaddress84");
     assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
-    assert!(b.invoke_open_step(6));
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 6");
-    assert_eq!(finish.accessible_enabled(), Some(true));
     assert!(!shows_line(&r.app, t_en_03), "T-EN-03 gone");
+    assert!(
+        r.create.with_model(&r.app, |m| m.exchange_complete()),
+        "the exchange is complete"
+    );
     drop(d);
 }
 
@@ -2198,8 +2222,9 @@ fn w2_finish_released_when_exchange_taken_back() {
         r.create.with_model(&r.app, |m| m.exchange_complete()),
         "BIP 84 kept"
     );
-    assert!(b.invoke_open_step(6));
-    press(&r, "Open your Refugium");
+    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
+    common::c69_tick_first_address(&r.app);
+    settle(&r.app);
     let rb = r.app.global::<RestoreBridge>();
     assert!(rb.get_finish_shown(), "the finish gave Restore its inputs");
     assert_eq!(

@@ -79,6 +79,8 @@ pub(crate) struct Ctl {
     ask_replace: bool,
     /// The path the replace question named: "Replace" writes only it.
     asked: Option<String>,
+    /// The card (set id, count of Mints) whose finish run has started by itself in this window.
+    finish_started: Option<(String, u64)>,
     save_message: String,
     pub(crate) close_asking: bool,
     /// The save and load state (the open file, the dialogs, the autosave).
@@ -87,6 +89,8 @@ pub(crate) struct Ctl {
     paths_running: u32,
     mint_tx: Sender<MintDone>,
     mint_rx: Receiver<MintDone>,
+    first_tx: Sender<create::first_address::FirstAddressDone>,
+    first_rx: Receiver<create::first_address::FirstAddressDone>,
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
     rows: Rc<VecModel<CrRow>>,
@@ -192,6 +196,7 @@ fn home_dir() -> PathBuf {
 /// Makes no call.
 pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
+    let (first_tx, first_rx) = channel();
     let (path_tx, path_rx) = channel();
     let rows = Rc::new(VecModel::default());
     let people = Rc::new(VecModel::default());
@@ -206,6 +211,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         home: home_dir(),
         save_open: false,
         save_target: SaveTarget::Whole,
+        finish_started: None,
         ask_replace: false,
         asked: None,
         save_message: String::new(),
@@ -214,6 +220,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         paths_running: 0,
         mint_tx,
         mint_rx,
+        first_tx,
+        first_rx,
         path_tx,
         path_rx,
         rows: rows.clone(),
@@ -514,6 +522,39 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             c.borrow_mut().model.set_engraved(kit, &string, on);
         }
         redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_show_first_address(move || {
+        if let Some(app) = w.upgrade() {
+            start_first_address(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_first_ended(move || {
+        if let Some(app) = w.upgrade() {
+            first_ended(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_first_address_tick(move |on| {
+        c.borrow_mut().model.set_first_address_tick(on);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_copy_first_address(move || {
+        let Some(app) = w.upgrade() else { return };
+        let address = {
+            let ctl = c.borrow();
+            ctl.node.with_ref(|n| {
+                ctl.model
+                    .first_address_view(n)
+                    .filter(|v| v.copy_enabled)
+                    .and_then(|v| v.address)
+            })
+        };
+        if let Some(a) = address {
+            app.global::<RoundBridge>().invoke_copy_excluded(a.into());
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_refuge(move |i| {
@@ -889,6 +930,79 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
     node.changed();
 }
 
+/// Start step 9's first-address job (T-CE-26).
+fn start_first_address(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| model.begin_first_address(n))
+    };
+    let call = match begun {
+        Ok(call) => call,
+        Err(g) => {
+            diag!("First address not started: {:?}", g.reason);
+            refresh(app, c);
+            return;
+        }
+    };
+    let (node, clock, tx, api, export) = {
+        let ctl = c.borrow();
+        (
+            ctl.node.clone(),
+            ctl.clock.clone(),
+            ctl.first_tx.clone(),
+            ctl.model.epoch_api(),
+            ctl.model.export_api(),
+        )
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(create::first_address::run_first_address(
+                call,
+                core.as_mut(),
+                clock.as_ref(),
+                api.as_ref(),
+                export.as_ref(),
+            ))
+        },
+        move |app: &AppWindow, done: Option<create::first_address::FirstAddressDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<CreateBridge>().invoke_first_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("First address not started: {e:?}");
+        let left = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            node.with(|n, _| call.abandon(n));
+        }
+    }
+    node.changed();
+}
+
+/// A first-address job's result arrived.
+fn first_ended(app: &AppWindow, c: &Shared) {
+    let node = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        while let Ok(done) = ctl.first_rx.try_recv() {
+            ctl.node.with(|n, _| model.finish_first_address(n, done));
+        }
+        ctl.node.clone()
+    };
+    node.changed();
+    refresh(app, c);
+}
+
 /// A Mint job's result arrived.
 fn mint_ended(app: &AppWindow, c: &Shared) {
     let (node, restore, landed) = {
@@ -910,22 +1024,48 @@ fn mint_ended(app: &AppWindow, c: &Shared) {
     }
 }
 
-/// Create's finish (SP-4 item 3, text (1')): Restore gets the Minted card, its digest, the
-/// plates `api::record_plates` makes of the Mint's keys and the Mint's seat checks, then checks
-/// and, only when step 5 is Checked, watches.
+/// T-EN-01 (C9-8 item 4), enabled exactly while the ready note shows: the dashboard opens and
+/// starts a Recheck balance read there (SP-4 item 1).
 fn open_refugium(app: &AppWindow, c: &Shared) {
-    let (source, restore, enabled) = {
+    let ready = {
         let ctl = c.borrow();
-        (
-            ctl.model.finish_source(),
-            ctl.save.restore_handle(),
-            ctl.node.with_ref(|n| ctl.model.finish_gate(n).enabled),
-        )
+        ctl.node
+            .with_ref(|n| ctl.model.ready_note().is_some() && ctl.model.finish_gate(n).enabled)
     };
-    let (true, Some(source), Some(restore)) = (enabled, source, restore) else {
+    if !ready {
         diag!("Open your Refugium: not enabled");
         return;
+    }
+    app.global::<crate::ui::BalanceBridge>().invoke_opened();
+    app.global::<crate::ui::ShellBridge>()
+        .invoke_navigate(crate::ui::Route::Dashboard);
+}
+
+/// Create's finish run (SP-4 item 3, text (1'), C9-8 item 2): Restore gets the Minted card, its
+/// digest, the plates `api::record_plates` makes of the Mint's keys and the Mint's seat checks,
+/// then checks and, only when step 5 is Checked, watches. It starts by itself once per card in
+/// this window, at the first moment step 9 is done and the finish's conditions hold; after that
+/// only the run's own actions start it again.
+fn maybe_start_finish(app: &AppWindow, c: &Shared) {
+    let (due, source, restore, key) = {
+        let ctl = c.borrow();
+        let due = ctl.node.with_ref(|n| ctl.model.finish_due(n));
+        let source = ctl.model.finish_source();
+        let key = source
+            .as_ref()
+            .map(|s| (s.set_id.clone(), ctl.model.mints_minted()));
+        (due, source, ctl.save.restore_handle(), key)
     };
+    let (true, Some(source), Some(restore), Some(key)) = (due, source, restore, key) else {
+        return;
+    };
+    {
+        let mut ctl = c.borrow_mut();
+        if ctl.finish_started.as_ref() == Some(&key) {
+            return;
+        }
+        ctl.finish_started = Some(key);
+    }
     restore.finish(app, refugium_view::create::finish::held_inputs(&source));
 }
 
@@ -2031,6 +2171,7 @@ fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
 pub(crate) fn refresh(app: &AppWindow, c: &Shared) {
     draw(app, c);
     save_load::after_refresh(app, c);
+    maybe_start_finish(app, c);
 }
 
 fn draw(app: &AppWindow, c: &Shared) {
@@ -2038,6 +2179,11 @@ fn draw(app: &AppWindow, c: &Shared) {
     let ctl = &mut *guard;
     // A session that crosses 00:00 UTC judges dates against the new day.
     ctl.model.set_now(ctl.clock.now());
+    let watching = ctl
+        .save
+        .restore_handle()
+        .is_some_and(|r| r.finish_watching());
+    ctl.model.set_run_watching(watching);
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
@@ -2047,6 +2193,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         phone::draw(&b, m);
         late::draw(&b, m);
         late::draw_register(&b, m);
+        late::draw_first(&b, m, node);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(
@@ -2090,7 +2237,12 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_bar_show_primary(primary.is_some());
         b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
         // The primary opens its step; Mint is 0 (C9-3 item 3: Save is the secondary).
-        b.set_bar_primary_to(primary.and_then(|x| x.opens).map_or(0, i32::from));
+        // T-EN-01 (the last step's, opens no step) is -1.
+        b.set_bar_primary_to(primary.map_or(0, |x| match x.opens {
+            Some(n) => i32::from(n),
+            None if x.label == create::OPEN_YOUR_REFUGIUM => -1,
+            None => 0,
+        }));
         b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
         let save = bar.save_secondary.as_ref();
         b.set_bar_save_secondary(save.is_some());
@@ -2280,6 +2432,10 @@ fn draw(app: &AppWindow, c: &Shared) {
         let finish = m.finish_gate(node);
         b.set_finish_enabled(finish.enabled);
         b.set_finish_reason(finish.reason.unwrap_or_default().into());
+        let ready = m.ready_note();
+        b.set_ready_shown(ready.is_some());
+        b.set_ready_title(ready.map_or("", |r| r.0).into());
+        b.set_ready_line(ready.map_or("", |r| r.1).into());
         b.set_job_text(m.job_text().unwrap_or_default().into());
         let consents: Vec<CrConsent> = m
             .consent_offers(node)

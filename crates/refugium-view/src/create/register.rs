@@ -238,7 +238,7 @@ impl CreateModel {
         }
     }
 
-    fn refuge_label(&self, k: usize) -> String {
+    pub(super) fn refuge_label(&self, k: usize) -> String {
         match self.entry {
             Entry::Preset => String::new(),
             Entry::BuildMyOwn => self
@@ -331,6 +331,7 @@ impl CreateModel {
         l.seats = vec![None; seats];
         l.first_address = false;
         l.typed_answer = None;
+        l.first = None;
         l.tip_refused = false;
         match answer {
             FirstEpoch::Epoch(e) => {
@@ -424,6 +425,7 @@ impl CreateModel {
                     l.answer = None;
                     l.seats = vec![None; seats];
                     l.first_address = false;
+                    l.first = None;
                 }
                 l.tip = Some((blocks, mediantime));
             }
@@ -697,5 +699,12 @@ impl CreateModel {
                 &e.to_string(),
             )),
         }
+    }
+}
+
+impl CreateModel {
+    /// The epoch seam step 8 and step 9's job call.
+    pub fn epoch_api(&self) -> Arc<dyn AddressApi> {
+        Arc::clone(&self.epoch_api.0)
     }
 }

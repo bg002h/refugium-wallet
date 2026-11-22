@@ -1027,3 +1027,29 @@ pub const TIP_OLDER: &str = "This tip is older than the one this wallet was work
 pub const OFFLINE_COPY_REASON: &str = "Tick that this is the copy that never left this computer.";
 /// T-CE-51: once every seat is Registered.
 pub const SAVE_TWICE: &str = "Save this work twice: one copy for the online computer, and one on a drive that never leaves this offline computer. If First address sends you back, open the second one here.";
+
+// ---- step 9 First address (C9-7; T-CE-26 to T-CE-28, T-CE-31, T-CE-32, T-CE-44) ----
+
+/// T-CE-26: step 9's button.
+pub const FIRST_ADDRESS_BUTTON: &str = "Show the first address";
+/// T-CE-27: step 9's tick.
+pub const FIRST_ADDRESS_TICK: &str = "My signer shows this same address";
+/// T-CE-28: Copy's reason while the tick is not ticked.
+pub const FIRST_ADDRESS_COPY_WAITS: &str = "Copy waits until your signer shows this same address.";
+/// T-CE-31: step 9's intro.
+pub const FIRST_ADDRESS_INTRO: &str = "The first deposit address of this Refugium, shown on a registered signer and checked against this screen.";
+/// T-CE-32: under the address.
+pub const FIRST_ADDRESS_UNDER: &str =
+    "On your signer: Address Explorer, then <NAME>. Its first address (index 0) must be this one.";
+/// T-CE-44: the epoch is too close.
+pub const FIRST_ADDRESS_TOO_CLOSE: &str = "This wallet's first deadline is now too close to hand out an address: the chain is at height <H>, median time <T>. On the offline computer, open the copy you kept there, type this height and time at Register signers, and register the new wallet on every signer.";
+
+// ---- the ready note and the finish (C9-8; T-CE-29, T-CE-30, T-EN-01) ----
+
+/// T-EN-01: the finish button.
+pub const OPEN_YOUR_REFUGIUM: &str = "Open your Refugium";
+/// T-CE-29: the ready note's title.
+pub const READY_TITLE: &str = "Your Refugium is ready";
+/// T-CE-30: the ready note's line.
+pub const READY_LINE: &str =
+    "Every step is done. The dashboard shows where your bitcoin rests and what needs you next.";
