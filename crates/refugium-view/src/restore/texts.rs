@@ -22,6 +22,10 @@ pub const DIGEST_LABEL: &str = "Refugium digest (in your kit notes: 'card digest
 pub const PLATE_LABEL: &str = "Key plate";
 /// §12.1 step 4: one seat-check entry.
 pub const SEAT_CHECK_LABEL: &str = "Seat check";
+/// Step 6's intro, as board D7 draws it (Brian 11-22: board-only texts are adopted).
+pub const STEP6_INTRO: &str =
+    "Bitcoin Core watches this Refugium's wallet. Its amounts and addresses show on the dashboard.";
+
 /// §12.1 step 4's intro (walk item 27).
 pub const SEAT_CHECK_INTRO: &str = "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. Paste that line, or only its value, into its own entry; use Add another for the next one.";
 /// §12.1 "What each field accepts": a seat-check entry holding more than one value.

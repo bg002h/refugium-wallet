@@ -16,8 +16,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
-use refugium_view::create::Gate;
 use refugium_view::create::warnings::warning_lines;
+use refugium_view::create::{Gate, RailStatus};
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::restore::{
     self, CheckCall, CheckDone, HeldInputs, Progress, RealApi, RestoreApi, RestoreModel, RunCall,
@@ -646,6 +646,7 @@ fn set_texts(b: &RestoreBridge) {
     b.set_plate_label(restore::PLATE_LABEL.into());
     b.set_seat_check_label(restore::SEAT_CHECK_LABEL.into());
     b.set_seat_check_intro(restore::SEAT_CHECK_INTRO.into());
+    b.set_step6_intro(restore::STEP6_INTRO.into());
     b.set_add_another(restore::ADD_ANOTHER.into());
     b.set_check_label(restore::CHECK_LABEL.into());
     b.set_watch_label(restore::WATCH_LABEL.into());
@@ -695,7 +696,11 @@ fn draw(app: &AppWindow, c: &Shared) {
             .map(|r| CrRail {
                 number: i32::from(r.number),
                 numeral: r.numeral.into(),
-                status: 0,
+                status: match m.rail_status(node, r.number) {
+                    RailStatus::None => 0,
+                    RailStatus::Done => 1,
+                    RailStatus::Attention => 2,
+                },
                 title: r.title.into(),
                 open: r.open,
                 current: r.current,
