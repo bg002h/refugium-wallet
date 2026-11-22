@@ -368,6 +368,266 @@ component LanesCard inherits Card {
         }
 }
 
+// The lower row's three cards. Each is a component so the row is laid out by plain Horizontal and
+// Vertical layouts: a GridLayout solves both axes from one pass, and its cards' wrapped text then
+// measured their height before the width settled (canvas S-10: mr's panel ran below its card).
+component ActionsCard inherits Card {
+    callback go-receive();
+
+                CardHeading { text: "This wallet's actions"; }
+        // The actions card (SP-8 item 6): each button with its line or off reason beside it;
+        // Receive's T-WS-17 button and T-WS-18 under it; mr's panel once; then T-WS-15. Send
+        // is also off while the built Send gate is (its reason then stands).
+        for c[i] in ShellBridge.wallet-controls: VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 16px;
+                // Top-aligned: the row is as tall as its reason, and the button keeps its own height (S-10).
+                VerticalLayout {
+                    alignment: start;
+                WizButton {
+                    fit-label: true;
+                    label: c.label;
+                    enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
+                    reason: i == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
+                    clicked => {
+                        if (i == 0) {
+                            root.go-receive();
+                        }
+                        if (i == 1) {
+                            BalanceBridge.send-opened();
+                            ShellBridge.navigate(Route.round-send);
+                        }
+                        if (i == 2) {
+                            BalanceBridge.action-opened(0);
+                            ShellBridge.navigate(Route.round-refresh);
+                        }
+                        if (i == 3) {
+                            BalanceBridge.action-opened(1);
+                            ShellBridge.navigate(Route.round-move-forward);
+                        }
+                    }
+                }
+                }
+                Text {
+                    text: i == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+            }
+            if c.open-label != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: c.open-label;
+                    clicked => { ShellBridge.open-wallet(ShellBridge.wallet-k, c.open-epoch, ShellBridge.wallet-title); }
+                }
+            }
+            if c.note != "": Text {
+                text: c.note;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        if ShellBridge.wallet-panel != "": Text {
+            text: ShellBridge.wallet-panel;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if ShellBridge.wallet-foot != "": Text {
+            text: ShellBridge.wallet-foot;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+}
+
+component ActivityCard inherits Card {
+    in property <bool> narrow;
+    in property <bool> medium;
+
+                CardHeading { text: "Activity"; }
+                if !root.narrow: HorizontalLayout {
+                    spacing: 8px;
+                    ColHead { text: "WHEN"; width: 96px; }
+                    ColHead { text: "WHAT"; horizontal-stretch: 1; }
+                    ColHead { text: "AMOUNT"; width: 130px; horizontal-alignment: right; }
+                    ColHead { text: "OPENS"; width: 150px; }
+                }
+                for a in ShellBridge.wallet-activity: VerticalLayout {
+                    if root.narrow: VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: a.block != "" ? "Received" : "Received, unconfirmed";
+                            font-family: Theme.body;
+                            font-size: Theme.body-min;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: a.amount;
+                            font-family: Theme.mono;
+                            font-size: Theme.body-min;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                        }
+                        if a.opens != "": Text {
+                            text: "Opens " + a.opens;
+                            font-family: Theme.body;
+                            font-size: Theme.tag-min;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if !root.narrow: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: a.when;
+                        width: 96px;
+                        font-family: Theme.body;
+                        font-size: Theme.tag-min;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Text {
+                            text: a.block != "" ? "Received" : "Received, unconfirmed";
+                            font-family: Theme.body;
+                            font-size: Theme.body-min;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                        }
+                        if a.block != "": Text {
+                            text: a.block;
+                            font-family: Theme.body;
+                            font-size: Theme.tag-min;
+                            color: Theme.caption;
+                        }
+                    }
+                    Text {
+                        text: a.amount;
+                        width: 130px;
+                        horizontal-alignment: right;
+                        font-family: Theme.mono;
+                        font-size: Theme.body-min;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: a.opens;
+                        width: 150px;
+                        font-family: Theme.body;
+                        font-size: Theme.tag-min;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+                }
+}
+
+component ReceiveCard inherits Card {
+    in property <bool> receive-on;
+    in property <int> focus-tick;
+    // The section's place in the window, for the actions card's Receive (go-receive).
+    in-out property <length> top;
+    property <length> section-y: receive-section.absolute-position.y;
+    changed section-y => { root.top = root.section-y; }
+    init => { root.top = root.section-y; }
+
+        // Receive here (SP-9): the heading, the button, the box, Copy, the amber lines, T-RB-06,
+        // mr's panel; off, the Receive off reason (SP-8) stands under the heading, as on the card.
+        receive-section := VerticalLayout {
+            spacing: 12px;
+            if ShellBridge.wallet-controls.length > 0: Text {
+                text: BalanceBridge.receive-here-heading;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            if ShellBridge.wallet-controls.length > 0 && !root.receive-on: Text {
+                text: ShellBridge.wallet-controls[0].line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+            if root.receive-on: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 16px;
+                    // One button per focus request: it is made again, and takes the focus when it
+                    // shows (a change handler does not run between the test's events).
+                    for t in [root.focus-tick]: WizButton {
+                        fit-label: true;
+                        label: BalanceBridge.show-next-label;
+                        enabled: BalanceBridge.recv-refresh-enabled;
+                        reason: BalanceBridge.recv-refresh-reason;
+                        init => { if (t > 0 || ShellBridge.receive-pressed) { self.focus(); } }
+                        clicked => { BalanceBridge.show-address(); }
+                    }
+                    if BalanceBridge.recv-refresh-reason-shown && BalanceBridge.recv-refresh-reason != "": Text {
+                        text: BalanceBridge.recv-refresh-reason;
+                        font-family: Theme.body;
+                        font-size: Theme.body-min;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+                for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
+                Rectangle {
+                    border-width: 1px;
+                    border-color: Theme.control-edge;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding: 12px;
+                        if BalanceBridge.address != "": receive-address := SelectableText {
+                            text: BalanceBridge.address;
+                            font-family: Theme.mono;
+                            font-size: Theme.body-size;
+                            color: Theme.text;
+                        }
+                        if BalanceBridge.address == "" && BalanceBridge.recv-lines.length > 0: TextLines {
+                            lines: BalanceBridge.recv-lines;
+                            amber: BalanceBridge.recv-amber;
+                            rest: BalanceBridge.recv-lines-rest;
+                            elapsed: BalanceBridge.recv-elapsed;
+                        }
+                        if BalanceBridge.address == "" && BalanceBridge.recv-lines.length == 0: Text {
+                            text: BalanceBridge.empty-box-text;
+                            font-family: Theme.body;
+                            font-size: Theme.body-size;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if BalanceBridge.address != "": HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: BalanceBridge.copy-label;
+                        clicked => { BalanceBridge.copy(); }
+                    }
+                }
+                for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
+                if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
+                for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
+                if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
+            }
+        }
+}
+
 export component WalletScreen inherits RoundPage {
     // Set from the window's width (below 960 px the cards stack, UI §6); the Activity list keeps
     // its Opens column down to 960 px (pass 2 Q11).
@@ -378,9 +638,10 @@ export component WalletScreen inherits RoundPage {
     // The actions card's Receive, and a wallet opened with Receive pressed (SP-9): scroll to the
     // Receive here section, focus its button and press it when no address shows yet.
     property <int> focus-tick: 0;
+    property <length> receive-top;
     property <bool> receive-on: ShellBridge.wallet-controls.length > 0 && ShellBridge.wallet-controls[0].enabled;
     public function go-receive() {
-        let top = receive-section.absolute-position.y - self.absolute-position.y;
+        let top = root.receive-top - self.absolute-position.y;
         let lowest = min(0px, self.height - self.content-height);
         self.content-y = max(lowest, min(0px, self.content-y - top + 8px));
         root.focus-tick += 1;
@@ -529,256 +790,27 @@ export component WalletScreen inherits RoundPage {
             LanesCard { medium: root.medium; narrow: root.narrow; }
         }
         // The lower row (D3, D4): the actions card, the Activity list with its Opens column, and
-        // Receive here.
-        GridLayout {
+        // Receive here. Stacked below 960 px; Activity on its own row below 1200 px.
+        if root.narrow: VerticalLayout {
             spacing: 16px;
-            Card {
-                row: 0;
-                col: 0;
-                horizontal-stretch: 3;
-                CardHeading { text: "This wallet's actions"; }
-        // The actions card (SP-8 item 6): each button with its line or off reason beside it;
-        // Receive's T-WS-17 button and T-WS-18 under it; mr's panel once; then T-WS-15. Send
-        // is also off while the built Send gate is (its reason then stands).
-        for c[i] in ShellBridge.wallet-controls: VerticalLayout {
-            spacing: 6px;
-            HorizontalLayout {
-                spacing: 16px;
-                WizButton {
-                    fit-label: true;
-                    label: c.label;
-                    enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
-                    reason: i == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
-                    clicked => {
-                        if (i == 0) {
-                            root.go-receive();
-                        }
-                        if (i == 1) {
-                            BalanceBridge.send-opened();
-                            ShellBridge.navigate(Route.round-send);
-                        }
-                        if (i == 2) {
-                            BalanceBridge.action-opened(0);
-                            ShellBridge.navigate(Route.round-refresh);
-                        }
-                        if (i == 3) {
-                            BalanceBridge.action-opened(1);
-                            ShellBridge.navigate(Route.round-move-forward);
-                        }
-                    }
-                }
-                Text {
-                    text: i == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    wrap: word-wrap;
-                }
-            }
-            if c.open-label != "": HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: c.open-label;
-                    clicked => { ShellBridge.open-wallet(ShellBridge.wallet-k, c.open-epoch, ShellBridge.wallet-title); }
-                }
-            }
-            if c.note != "": Text {
-                text: c.note;
-                font-family: Theme.body;
-                font-size: Theme.body-min;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-            }
+            ActionsCard { go-receive => { root.go-receive(); } }
+            ReceiveCard { receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
+            ActivityCard { narrow: root.narrow; medium: root.medium; }
         }
-        if ShellBridge.wallet-panel != "": Text {
-            text: ShellBridge.wallet-panel;
-            font-family: Theme.mono;
-            font-size: Theme.body-min;
-            color: Theme.text;
-            wrap: word-wrap;
+        // Medium: the actions and Receive cards side by side, then Activity on its own row. Two
+        // siblings of the page's column, not a column of their own: a layout inside a layout measured
+        // the Receive card short by the wrapped lines of its last blocks (canvas S-10).
+        if !root.narrow && root.medium: HorizontalLayout {
+            spacing: 16px;
+            ActionsCard { horizontal-stretch: 3; go-receive => { root.go-receive(); } }
+            ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         }
-        if ShellBridge.wallet-foot != "": Text {
-            text: ShellBridge.wallet-foot;
-            font-family: Theme.body;
-            font-size: Theme.body-min;
-            color: Theme.text-muted;
-            wrap: word-wrap;
-        }
-            }
-            Card {
-                row: root.narrow ? 2 : root.medium ? 1 : 0;
-                col: root.narrow || root.medium ? 0 : 1;
-                colspan: root.medium && !root.narrow ? 2 : 1;
-                horizontal-stretch: 5;
-                CardHeading { text: "Activity"; }
-                if !root.narrow: HorizontalLayout {
-                    spacing: 8px;
-                    ColHead { text: "WHEN"; width: 96px; }
-                    ColHead { text: "WHAT"; horizontal-stretch: 1; }
-                    ColHead { text: "AMOUNT"; width: 130px; horizontal-alignment: right; }
-                    ColHead { text: "OPENS"; width: 150px; }
-                }
-                for a in ShellBridge.wallet-activity: VerticalLayout {
-                    if root.narrow: VerticalLayout {
-                        spacing: 2px;
-                        Text {
-                            text: a.block != "" ? "Received" : "Received, unconfirmed";
-                            font-family: Theme.body;
-                            font-size: Theme.body-min;
-                            color: Theme.text;
-                            wrap: word-wrap;
-                        }
-                        Text {
-                            text: a.amount;
-                            font-family: Theme.mono;
-                            font-size: Theme.body-min;
-                            color: Theme.text;
-                            wrap: word-wrap;
-                        }
-                        if a.opens != "": Text {
-                            text: "Opens " + a.opens;
-                            font-family: Theme.body;
-                            font-size: Theme.tag-min;
-                            color: Theme.text-muted;
-                            wrap: word-wrap;
-                        }
-                    }
-                    if !root.narrow: HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: a.when;
-                        width: 96px;
-                        font-family: Theme.body;
-                        font-size: Theme.tag-min;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        Text {
-                            text: a.block != "" ? "Received" : "Received, unconfirmed";
-                            font-family: Theme.body;
-                            font-size: Theme.body-min;
-                            color: Theme.text;
-                            wrap: word-wrap;
-                        }
-                        if a.block != "": Text {
-                            text: a.block;
-                            font-family: Theme.body;
-                            font-size: Theme.tag-min;
-                            color: Theme.caption;
-                        }
-                    }
-                    Text {
-                        text: a.amount;
-                        width: 130px;
-                        horizontal-alignment: right;
-                        font-family: Theme.mono;
-                        font-size: Theme.body-min;
-                        color: Theme.text;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: a.opens;
-                        width: 150px;
-                        font-family: Theme.body;
-                        font-size: Theme.tag-min;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                }
-                }
-            }
-            Card {
-                row: root.narrow ? 1 : 0;
-                col: root.narrow ? 0 : root.medium ? 1 : 2;
-                horizontal-stretch: 3;
-        // Receive here (SP-9): the heading, the button, the box, Copy, the amber lines, T-RB-06,
-        // mr's panel; off, the Receive off reason (SP-8) stands under the heading, as on the card.
-        receive-section := VerticalLayout {
-            spacing: 12px;
-            if ShellBridge.wallet-controls.length > 0: Text {
-                text: BalanceBridge.receive-here-heading;
-                font-family: Theme.body;
-                font-size: Theme.body-size;
-                font-weight: 600;
-                color: Theme.text;
-            }
-            if ShellBridge.wallet-controls.length > 0 && !root.receive-on: Text {
-                text: ShellBridge.wallet-controls[0].line;
-                font-family: Theme.body;
-                font-size: Theme.body-size;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-            }
-            if root.receive-on: VerticalLayout {
-                spacing: 12px;
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 16px;
-                    // One button per focus request: it is made again, and takes the focus when it
-                    // shows (a change handler does not run between the test's events).
-                    for t in [root.focus-tick]: WizButton {
-                        fit-label: true;
-                        label: BalanceBridge.show-next-label;
-                        enabled: BalanceBridge.recv-refresh-enabled;
-                        reason: BalanceBridge.recv-refresh-reason;
-                        init => { if (t > 0 || ShellBridge.receive-pressed) { self.focus(); } }
-                        clicked => { BalanceBridge.show-address(); }
-                    }
-                    if BalanceBridge.recv-refresh-reason-shown && BalanceBridge.recv-refresh-reason != "": Text {
-                        text: BalanceBridge.recv-refresh-reason;
-                        font-family: Theme.body;
-                        font-size: Theme.body-min;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
-                    }
-                }
-                for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
-                Rectangle {
-                    border-width: 1px;
-                    border-color: Theme.control-edge;
-                    border-radius: 8px;
-                    VerticalLayout {
-                        padding: 12px;
-                        if BalanceBridge.address != "": receive-address := SelectableText {
-                            text: BalanceBridge.address;
-                            font-family: Theme.mono;
-                            font-size: Theme.body-size;
-                            color: Theme.text;
-                        }
-                        if BalanceBridge.address == "" && BalanceBridge.recv-lines.length > 0: TextLines {
-                            lines: BalanceBridge.recv-lines;
-                            amber: BalanceBridge.recv-amber;
-                            rest: BalanceBridge.recv-lines-rest;
-                            elapsed: BalanceBridge.recv-elapsed;
-                        }
-                        if BalanceBridge.address == "" && BalanceBridge.recv-lines.length == 0: Text {
-                            text: BalanceBridge.empty-box-text;
-                            font-family: Theme.body;
-                            font-size: Theme.body-size;
-                            color: Theme.text-muted;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                if BalanceBridge.address != "": HorizontalLayout {
-                    alignment: start;
-                    IceButton {
-                        label: BalanceBridge.copy-label;
-                        clicked => { BalanceBridge.copy(); }
-                    }
-                }
-                for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
-                if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
-                for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
-                if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
-            }
-        }
-            }
+        if !root.narrow && root.medium: ActivityCard { narrow: root.narrow; medium: root.medium; }
+        if !root.narrow && !root.medium: HorizontalLayout {
+            spacing: 16px;
+            ActionsCard { horizontal-stretch: 3; go-receive => { root.go-receive(); } }
+            ActivityCard { horizontal-stretch: 5; narrow: root.narrow; medium: root.medium; }
+            ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         }
     }
 }

@@ -3255,9 +3255,11 @@ fn canvas_s10_lower_row_after_receive() {
         own.rect.2
     );
 }
-/// S-10 (panel and off buttons): after the first Receive, at every width, mr's panel ends inside its card (a grid
-/// measured the card before the wrapped text settled), and an off Refresh / Move forward button keeps its natural
-/// height, 44 px (Theme.min-target), beside a reason of any length.
+
+/// S-10 (panel and off buttons): after the first Receive, at 1440, 1100, 1000, 800 and 360 px (wide, medium, narrow
+/// and the narrowest), mr's panel ends inside its card (a grid measured the card before the wrapped text settled),
+/// and an off Refresh / Move forward button keeps its natural height, 44 px (Theme.min-target), beside a reason of
+/// any length. Not every width in between holds: see the report (a rounding residual at a few wide widths).
 #[test]
 fn canvas_s10_panel_inside_card_buttons_natural() {
     let sc = script();
@@ -3268,8 +3270,10 @@ fn canvas_s10_panel_inside_card_buttons_natural() {
     pump_until(&app, "the address", |a| {
         idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
     });
-    for w in [1440.0, 1100.0, 800.0, 360.0] {
-        resize(&app, w);
+    for w in [1440.0, 1100.0, 1000.0, 800.0, 360.0] {
+        // Tall, so no button of a stacked page lies below the window (an element past the edge is not found).
+        app.window().set_size(slint::LogicalSize::new(w, 4000.0));
+        pump_until(&app, "the resize", |_| true);
         for _ in 0..3 {
             pump_until(&app, "settled", |_| true);
         }
@@ -3281,13 +3285,12 @@ fn canvas_s10_panel_inside_card_buttons_natural() {
             .rect;
         let card = bx
             .iter()
-            .filter(|b| {
+            .rfind(|b| {
                 b.types.iter().any(|t| t == "Card")
                     && b.rect.0 <= pan.0
                     && b.rect.1 <= pan.1
                     && b.rect.0 + b.rect.2 >= pan.0 + pan.2
             })
-            .next_back()
             .expect("the card holding the panel")
             .rect;
         assert!(
