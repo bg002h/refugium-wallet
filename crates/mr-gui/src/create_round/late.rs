@@ -50,9 +50,12 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
                         title: r.title.into(),
                         mark: r.mark.into(),
                         label: r.label,
+                        kind: "".into(),
+                        handshake: "".into(),
                     })
                     .collect(),
             ),
+            complete: "".into(),
         })
         .collect();
     b.set_engrave_groups(model(groups));

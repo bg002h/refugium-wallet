@@ -277,12 +277,32 @@ export struct CrEngraveRow {
     tick-name: string,
     ticked: bool,
     label: bool,
+    // The tile's kind word (MR1, MK1 or MD1) and the handshake line T-KE-20 (T-KE-35).
+    kind: string,
+    handshake: string,
 }
 
-// One kit's group of step 6's list.
+// One kit's group of step 6's list; `complete` is T-KE-24 once the kit is complete.
 export struct CrEngraveGroup {
     title: string,
     rows: [CrEngraveRow],
+    complete: string,
+}
+
+// One row of step 6's Part 1, the seed plates (E6-4 item 2); `kit` is -1 for the phone wallet seed.
+export struct CrSeedRow {
+    kit: int,
+    name: string,
+    mark: string,
+    title: string,
+    hint: string,
+    tick-name: string,
+    ticked: bool,
+}
+
+// One payload of step 6's Part 2 (E6-4 item 3).
+export struct CrPayload {
+    counts: string,
 }
 
 // One row of step 7's mr checklist (C9-5 item 3).
@@ -638,6 +658,22 @@ export global CreateBridge {
     in property <string> engrave-refusal;
     in property <string> engrave-seed-note;
     in property <string> label-optional;
+    // Step 6's Parts 1 to 4 (S4, E6-4): headings, the seed rows, the payloads, the resume line
+    // T-KE-23, the Part 4 choice (0 none, 1 T-KE-27, 2 T-KE-30).
+    in property <string> engrave-part1-heading;
+    in property <string> engrave-part1-lead;
+    in property <string> engrave-part2-heading;
+    in property <string> engrave-part3-heading;
+    in property <string> engrave-part4-heading;
+    in property <string> engrave-part4-lead;
+    in property <string> engrave-end-wiped;
+    in property <string> engrave-end-failed;
+    in property <[CrSeedRow]> engrave-seed-rows;
+    in property <[CrPayload]> engrave-payloads;
+    in property <string> engrave-resume;
+    in property <int> engrave-end;
+    callback toggle-seed(int, string, bool);
+    callback choose-end(int);
     // Step 7 (C9-5): Part 2's heading, label and rows, T-CE-52, Part 3's heading, lead and blocks.
     in property <string> closing-list-heading;
     in property <string> closing-done-label;
