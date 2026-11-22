@@ -70,10 +70,15 @@ them here. W2-10's `verified no` warnings stay on this step as built (D-7).
    `hot` block and the draft's `hot` `plate` is true (W2-15). Order: seeds by letter A to P (two kits naming one letter:
    kit order), then roots by number, then the phone wallet seed's plate. A row shows the plate's letter and title
    only: T-KE-04, T-KE-05 or T-KE-06.
+   A `hot child <w>/<i> of seed <L>` entry of a kit's `  ms1 plates: ` line is the phone wallet seed's plate: it adds
+   no row here beyond the one below, and it makes no tile.
 2. **The kit payload's cards**, in engraving order. For each kit in the built kit-card order, each tile in tile order:
    a tile of kind MR1 is one card holding the Minted card's strings in order (each kit's copy is its own card, Q7); a
    tile of kind MK1 of seat @<s> is one card holding seat @<s>'s plate strings, as C9-4 item 2 gets them
    (`api::record_plates`); a tile of kind MS1 is no card (item 1 lists it).
+   refugium-view's kit reading (kits.rs `ms1`) accepts that entry and drops it, so such a kit keeps its tiles. When any
+   kit card still reads plain, mr's panel shows in place of Parts 2 and 3 as for a `record_plates` refusal
+   (E6-4 item 3), and step 6 is not done.
 3. **Extra mk1 plates.** After the last kit, one card for each line of mr's Mint output that starts `extra plate for
    seat @<j>: ` (Q-17), in mr's order, holding seat @<j>'s plate strings got as in item 2. These are not kit tiles
    (rw#170 lists none of them: finding I-1 of the S4 report), and Done waits for them.
@@ -159,8 +164,9 @@ or the count shows as a different digest at LOAD.
 1. Ticks, the md1 switch and the Part 4 choice are kept in the step record (E6-9) and survive a quit and a reopen
    (C9-20 item 6). The device keeps no progress (Q14): T-KE-23 is the resume point.
 2. A new Mint, or a change that clears the Minted card, clears every tick, the switch and the choice (C9-3 item 6).
-3. Unticking a row of Part 3 (by the holder, or by step 7's one-character mismatch, E6-8) clears the Part 4 choice:
-   that card will be engraved again, from its plate 1, from a new payload write, which needs its own wipe.
+3. Ticking or unticking a counted row of Part 3 (by the holder, or by step 7's one-character mismatch, E6-8) clears the
+   Part 4 choice: the choice is made after the last plate, and a card engraved again, from its plate 1, needs a new
+   payload write and its own wipe.
 4. Ticking or unticking a Part 1 row, or the label plate's, changes nothing else.
 
 ## E6-8 Step 7 changes (C9-5 item 4)
@@ -374,6 +380,7 @@ ends); `<path>` the saved file's path; `<holder>` as E6-4 item 2.
 | c6e_seed_rows_bmo | E6-4 item 2 | Build my own with a drawn seed B, a record seed D and root 1: rows "Seed B plate, …" with "engraved in the seed sitting", "Seed D plate, …" with "engraved by <D's holder>", and "Root 1 plate, …" with "engraved in the seed sitting", in that order |
 | c6e_seed_rows_count | E6-4 items 6 and 7 | every Part 3 row ticked and T-KE-27 chosen, one Part 1 row unticked: step 6 not done and step 7 locked; ticking it makes step 6 done |
 | c6e_rows_per_card | E6-3 item 5 | owner-heir fixture: Part 3's row titles are exactly "Ann's kit, the card", "Ann's kit, key P", "Ben's kit, the card", "Ben's kit, key B", one tick each; key P's two strings (111 and 108 characters) are one row and ticking it adds both to "engraved"; no Part 3 title, handshake or resume line holds the word "plate" (RED at 77c2f2c9: six rows, one per string, as c69_engrave_rows_per_string pins) |
+| c6e_hot_kit_tiles | E6-3 items 1 and 2 | Build my own with the phone wallet on, mr's creator kit line `  ms1 plates: seed B, hot child 24/5 of seed B`: the Creator's kit shows its card and key rows in Part 3 and they are in the plan; Part 1 has `Seed B plate, …` and `Phone wallet seed plate (HOT SEED D)` once each; a kit read plain (no row title for its token) shows mr's panel and step 6 is not done (RED at 77c2f2c9: the kit reads plain, zero tiles) |
 | c6e_card_copies | E6-3 item 2 | owner-heir fixture: card 1 of 4 is Ann's card, card 2 Ann's key P, card 3 Ben's card, card 4 Ben's key B; the two card copies are cards 1 and 3, each with its own row and tick |
 | c6e_extra_plates_listed | E6-3 item 3 | the Creator-only set of s6_creator_only_kit_save_holds_extra_plates: group "Extra mk1 plates" with "Extra mk1 plate for seat @0" and "Extra mk1 plate for seat @1", counted for Done (RED at 77c2f2c9: no such rows) |
 | c6e_md1_switch | E6-3 item 4, E6-4 item 4 | the switch shows off and the plan has 4 cards; on: group "The (0, 0) md1 card" last with its rows, the plan ends with `card 5 md1` and mr's md1 strings, Done does not wait for its ticks; with a Part 3 row ticked the switch is disabled with T-KE-26 |
@@ -384,7 +391,7 @@ ends); `<path>` the saved file's path; `<holder>` as E6-4 item 2.
 | c6e_handshake_line | E6-4 item 4 | owner-heir fixture: the four rows' T-KE-20 lines are "Card 1 of 4: mr1, begins mr1q2qyy, ends 3q0s", "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq", "Card 3 of 4: mr1, begins mr1q2qyy, ends 3q0s", "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq" (begins from the index-0 string, ends from the highest-index string) |
 | c6e_resume_line | E6-4 item 4, E6-7 | after ticking cards 1 and 2: T-KE-23 reads "Next: card 3 of 4, Ben's kit, the card. On the SeedHammer, start at card 3."; saved and reopened: the same line |
 | c6e_kit_complete | E6-4 item 4 | Ann's Part 1 and Part 3 rows ticked: T-KE-24 under Ann's kit only |
-| c6e_untick_clears_end | E6-7 item 3 | T-KE-27 chosen, then a Part 3 row unticked: no Part 4 choice, step 6 not done; a Part 1 row unticked keeps the choice |
+| c6e_untick_clears_end | E6-7 item 3 | T-KE-27 chosen, then a Part 3 row unticked: no Part 4 choice, step 6 not done; a Part 1 row unticked keeps the choice; T-KE-27 chosen with card 4 unticked, then card 4 ticked: no Part 4 choice, step 6 not done |
 | c6e_step_record_keys | E6-9 | a save after ticking both seeds, md1 on and T-KE-30: the record holds "seeds" with both names, "md1" true, "end" "failed"; a record without those keys reopens with Part 1 unticked, md1 off, no choice, and step 6 not done |
 | c6e_spot_blocks_per_string | E6-8 | step 7 has one block per string of each Part 3 card in engraving order, an extra mk1 card's titled "Extra mk1 plate for seat @0, string 1 of <m>" (`<m>` its card's string count); the md1 card unticked has none |
 
