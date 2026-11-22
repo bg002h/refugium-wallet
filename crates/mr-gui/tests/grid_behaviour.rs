@@ -3028,3 +3028,195 @@ fn grid_stale_settings_do_not_leak() {
     assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
     let _ = std::fs::remove_dir_all(&stale);
 }
+
+// ---- canvas-cmp-1122 fixes, PR A (grid): S-4, S-6 and the grid rides ---------------------------------------
+
+/// S-4: a dashboard just opened shows "more →" only on a row with a cell past the track's right edge.
+#[test]
+fn canvas_s4_marker_fresh_dashboard() {
+    let app = dashboard_at(1440.0);
+    pump_until(&app, "the markers", |_| true);
+    let g = bridge(&app);
+    let (scroll, track) = (g.get_scroll_x(), g.get_track_w());
+    assert!(track > 0.0, "the panel has its track width");
+    let rows: Vec<_> = g.get_rows().iter().collect();
+    assert!(!rows.is_empty());
+    for r in rows {
+        let hidden = r.cells.iter().any(|c| c.x + 124.0 > scroll + track);
+        assert_eq!(
+            r.marker_kind != 0,
+            hidden,
+            "{}: a marker only when a cell is hidden (hidden {hidden}, kind {})",
+            r.name,
+            r.marker_kind
+        );
+    }
+}
+
+/// S-6: the footer's "<AMOUNT> open to heir" line is its own amber 12 px block, inside the footer row.
+#[test]
+fn canvas_s6_footer_open_line() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[0, 3], 1)));
+    pump_until(&app, "the grid", |_| true);
+    let footer = ElementHandle::find_by_element_id(&app, "GridPanel::footer-row")
+        .next()
+        .expect("the footer row");
+    let (fp, fs) = (footer.absolute_position(), footer.size());
+    let items = text_items(app.window());
+    let open: Vec<_> = items
+        .iter()
+        .filter(|t| t.text == "0.00010000 sBTC open to heir")
+        .collect();
+    assert_eq!(open.len(), 1, "one open line: {:?}", texts(&app));
+    let o = open[0];
+    assert_eq!(rgba(o.color), [0xF2, 0xB3, 0x5B, 255], "amber");
+    assert_eq!(o.size, Some(12.0), "12 px");
+    assert!(
+        o.rect.1 >= fp.y && o.rect.1 + o.rect.3 <= fp.y + fs.height,
+        "the line's box {:?} fits the footer row y {} h {}",
+        o.rect,
+        fp.y,
+        fs.height
+    );
+    let label = items
+        .iter()
+        .find(|t| t.text == "Origin\n0.00010000 sBTC" || t.text.ends_with("\n0.00010000 sBTC"))
+        .expect("the cell's label and sum block");
+    assert!(
+        label.rect.1 + label.rect.3 <= o.rect.1 + 0.5,
+        "the label block {:?} ends before the open line {:?}",
+        label.rect,
+        o.rect
+    );
+}
+
+/// G1-N1: the footer's top rule sits on the row's top edge, 2 px, `line-strong` (`control-edge`).
+#[test]
+fn canvas_n1_footer_rule() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&epochs_read(&[0, 3], 1)));
+    pump_until(&app, "the grid", |_| true);
+    let footer = ElementHandle::find_by_element_id(&app, "GridPanel::footer-row")
+        .next()
+        .expect("the footer row");
+    let top = footer.absolute_position().y;
+    let rule = common::boxes(app.window())
+        .into_iter()
+        .find(|b| b.rect.3 == 2.0 && (b.rect.1 - top).abs() < 0.5 && b.rect.2 > 400.0)
+        .expect("a 2 px rule on the footer's top edge");
+    assert!(near(rgba(rule.background), CONTROL_EDGE), "line-strong");
+}
+
+/// G1-N3: the today line is declared before the rows, so cells paint over it.
+#[test]
+fn canvas_n3_today_line_under_cells() {
+    let line = GRID_SRC.find("today-line := Rectangle").expect("the line");
+    let rows = GRID_SRC
+        .find("for r in GridBridge.rows: GridRow {")
+        .expect("the rows");
+    assert!(line < rows, "today-line is declared before the rows");
+}
+
+/// G1-N5: a row with a marker clips its cells where the marker begins.
+#[test]
+fn canvas_n5_marker_clears_cells() {
+    let app = dashboard_at(960.0);
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 560.0, 190.0, 0),
+            Syn("R, C", 1400.0, 190.0, 0),
+        ]],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1600.0);
+    mr_gui::grid_round::refresh_markers(&app);
+    pump_until(&app, "markers", |_| true);
+    let r = g.get_rows().row_data(0).unwrap();
+    assert!(r.marker_kind > 0, "the row has a marker");
+    let clip = ElementHandle::find_by_element_id(&app, "GridRow::cells-clip")
+        .next()
+        .expect("the cells' clip");
+    assert_eq!(
+        clip.size().width,
+        g.get_track_w() - 104.0,
+        "the cells end where the marker begins"
+    );
+}
+
+/// G1-N7: the rail's node mark is at the rail's foot.
+#[test]
+fn canvas_n7_rail_node_mark_at_foot() {
+    let app = dashboard_at(1440.0);
+    let mark = ElementHandle::find_by_element_type_name(&app, "RailNodeMark")
+        .next()
+        .expect("the node mark");
+    let bottom = mark.absolute_position().y + mark.size().height;
+    assert!(
+        bottom > 1080.0 * 0.8,
+        "the mark ends at {bottom}, near the foot of 1080"
+    );
+}
+
+/// G1-N9: the Main banner's Open and Dismiss stand side by side, the body close under its heading.
+#[test]
+fn canvas_n9_banner_buttons_side_by_side() {
+    let app = dashboard_at(1440.0);
+    mr_gui::grid_round::show(&app, Some(&banner_read(true, false)));
+    pump_until(&app, "the banner", |_| true);
+    let open = buttons_named(&app, "Open Origin");
+    let dismiss = buttons_named(&app, "Dismiss");
+    assert_eq!((open.len(), dismiss.len()), (1, 1));
+    let (o, d) = (open[0].absolute_position(), dismiss[0].absolute_position());
+    assert_eq!(o.y, d.y, "one line");
+    assert!(d.x > o.x + open[0].size().width, "Dismiss right of Open");
+    let items = text_items(app.window());
+    let g = bridge(&app);
+    let head = items
+        .iter()
+        .find(|t| t.text == g.get_banner_heading().as_str())
+        .expect("the heading");
+    let body = items
+        .iter()
+        .find(|t| t.text == g.get_main_body().as_str())
+        .expect("the body");
+    assert!(
+        body.rect.1 - (head.rect.1 + head.rect.3) < 12.0,
+        "the body sits close under the heading: {:?} {:?}",
+        head.rect,
+        body.rect
+    );
+}
+
+/// G5-13: every line of the hover card is inside the card, a long line wrapping included.
+#[test]
+fn canvas_g513_hover_card_fits_lines() {
+    let app = dashboard_at(1440.0);
+    synth(&app, &[ONE_ROW]);
+    let long = "Click or press Enter to open this wallet and look at everything that this refuge holds today.";
+    edit_cell(&app, 0, 0, |c| {
+        c.hover = slint::ModelRc::new(slint::VecModel::from(vec![
+            slint::SharedString::from("Cell A"),
+            slint::SharedString::from(long),
+            slint::SharedString::from(long),
+        ]));
+    });
+    point_at(&app, centre(&cell_named(&app, "Cell A")));
+    let c = card(&app).expect("the card");
+    let lines: Vec<_> = text_items(app.window())
+        .into_iter()
+        .filter(|t| t.within("HoverCard"))
+        .collect();
+    assert!(lines.len() >= 3);
+    for t in lines {
+        assert!(
+            t.rect.1 + t.rect.3 <= c.y + c.h + 0.5,
+            "{:?} ends inside the card (y {} h {})",
+            t.rect,
+            c.y,
+            c.h
+        );
+    }
+}

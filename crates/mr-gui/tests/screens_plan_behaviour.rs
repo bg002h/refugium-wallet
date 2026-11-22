@@ -3170,3 +3170,126 @@ fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
         "the actions card still works"
     );
 }
+
+// ---- canvas-cmp-1122 fixes, PR A (wallet): S-7, S-10, G2-N3 ----------------------------------------------
+
+/// S-7: the date wallet's calendar tile is amber only when the holder must act (Open to heir, Move soon, an amber
+/// ring); a Funded wallet's tile is not the act-now colour.
+#[test]
+fn canvas_s7_date_tile_amber_only_when_acting() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    assert!(!sb.get_wallet_is_wait(), "a date wallet");
+    let amber_line = [0x6B, 0x4A, 0x1A, 255];
+    let tile = |app: &AppWindow| {
+        common::boxes(app.window())
+            .into_iter()
+            .find(|b| b.within("DateTile") && b.border_width == 2.0 && b.radius == 8.0)
+            .expect("the calendar tile")
+    };
+    let rgba = |c: slint::Color| [c.red(), c.green(), c.blue(), c.alpha()];
+    sb.set_wallet_ring_amber(false);
+    sb.set_wallet_tag_kind(5);
+    pump_until(&app, "funded", |_| true);
+    assert_ne!(rgba(tile(&app).border_color), amber_line, "Funded: not amber");
+    sb.set_wallet_tag_kind(2);
+    pump_until(&app, "open to heir", |_| true);
+    assert_eq!(rgba(tile(&app).border_color), amber_line, "Open to heir: amber");
+}
+
+/// S-10 and G2-N3: after the first Receive the action labels stand clear of their reasons, the Receive here column
+/// holds all of its content (mr's panel included) inside its card, and "Show the next address" is not clipped.
+#[test]
+fn canvas_s10_lower_row_after_receive() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    add_receive_read(&sc);
+    press(&app, T_RH_02);
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    let items = common::text_items(app.window());
+    let section = ElementHandle::find_by_element_id(&app, "WalletScreen::receive-section")
+        .next()
+        .expect("the Receive here section");
+    let (sp, ss) = (section.absolute_position(), section.size());
+    for label in ["Receive", "Send", "Refresh the wait", "Move forward"] {
+        let b = button(&app, label);
+        let (bp, bs) = (b.absolute_position(), b.size());
+        let own = items
+            .iter()
+            .find(|t| t.text == label && t.within("WizButton"))
+            .expect("the button's label");
+        assert!(
+            bs.width + 0.5 >= own.rect.2 + 36.0,
+            "{label}: the button is {} wide, its label {}",
+            bs.width,
+            own.rect.2
+        );
+        for t in items.iter().filter(|t| !std::ptr::eq(*t, own)) {
+            let across = t.rect.0 < own.rect.0 + own.rect.2 && t.rect.0 + t.rect.2 > own.rect.0;
+            let down = t.rect.1 < own.rect.1 + own.rect.3 && t.rect.1 + t.rect.3 > own.rect.1;
+            assert!(
+                !(across && down),
+                "{label} ({bp:?} {bs:?}) is overprinted by {:?} {:?}",
+                t.text,
+                t.rect
+            );
+        }
+    }
+    for t in items
+        .iter()
+        .filter(|t| t.rect.0 >= sp.x - 0.5 && t.rect.1 >= sp.y && t.rect.1 < sp.y + 2000.0)
+        .filter(|t| t.rect.0 < sp.x + ss.width)
+    {
+        assert!(
+            t.rect.0 + t.rect.2 <= sp.x + ss.width + 0.5
+                && t.rect.1 + t.rect.3 <= sp.y + ss.height + 0.5,
+            "{:?} {:?} stays inside the Receive here column {sp:?} {ss:?}",
+            t.text,
+            t.rect
+        );
+    }
+    let next = button(&app, "Show the next address");
+    let own = items
+        .iter()
+        .find(|t| t.text == "Show the next address" && t.within("WizButton"))
+        .expect("its label");
+    assert!(
+        next.size().width + 0.5 >= own.rect.2 + 36.0,
+        "Show the next address: the button {} wide, its label {}",
+        next.size().width,
+        own.rect.2
+    );
+}
+/// G3-N15: the After caption of "What changes" takes the After tile's colour: amber when the tile is amber.
+#[test]
+fn canvas_n15_after_caption_colour() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_has_picture(true);
+    a.set_pic_after_caption("After caption probe".into());
+    let colour = |app: &AppWindow| {
+        let c = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.text == "After caption probe")
+            .expect("the After caption")
+            .color;
+        [c.red(), c.green(), c.blue()]
+    };
+    a.set_pic_after(mr_gui::ui::PicTile {
+        amber: true,
+        ..Default::default()
+    });
+    pump_until(&app, "amber", |_| true);
+    assert_eq!(colour(&app), [0xF2, 0xB3, 0x5B], "amber tile, amber caption");
+    a.set_pic_after(mr_gui::ui::PicTile::default());
+    pump_until(&app, "ice", |_| true);
+    assert_eq!(colour(&app), [0x7C, 0xC4, 0xFF], "ice tile, ice caption");
+}
