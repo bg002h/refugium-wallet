@@ -168,6 +168,9 @@ CODE_DOCS=(
   design/SPEC_grid.md
   # Named in comments (crates/refugium-view/tests/regtest_grid.rs).
   design/PLAN_grid.md
+  # Named by scripts/plan-gate-variants-move-in.sh (not run by CI).
+  design/PLAN_variants_move_in.md
+  design/SPEC_variants_move_in.md
   # A design/ script: ci/run-decision-test.sh uses it as the listed-code case.
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).

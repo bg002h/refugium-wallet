@@ -12,13 +12,17 @@ Build rules (from `C/briefs/xr-fix-rw-common.md` L20-40, binding): work in a git
 nextest `-j 8`; never `--release`; the worktree's own `target/`; each suite captured once to a file under your own log
 folder and grepped; regtest rows only through `scripts/regtest.sh` or this plan's gate (each starts its own bitcoind; never `bitcoin.service` or
 `~/.bitcoin`); test seeds signet or regtest; mr-gui tests with `env -u DISPLAY -u WAYLAND_DISPLAY` and
-`/scratch/cache/fakebin` first in PATH; no `.github/` edit (none is needed); model name and id in every commit trailer and
+`/scratch/cache/fakebin` first in PATH; no `.github/` edit (the spec and plan PR made the only one: the four path-filter lines of the plan and spec); model name and id in every commit trailer and
 report; no email, nothing secret in a repo file; never `git commit -a`; do not merge, tag or take a PR out of draft.
 
 ## Base and sources
 
-- Build branch from `origin/main` (at plan time `df590a4a`, the spec's base; the gate prints the sha it ran at). If
-  `origin/main` moved and a cite of the spec no longer holds, STOP (the cites are `@df590a4a`).
+- Build branch from `origin/main` after the spec and plan PR (branch `plan/variants-move-in`) has merged: it carries the
+  plan, the spec, the gate and their CODE_DOCS lines. The spec's cites are `@df590a4a`; the architect re-checked them at
+  `41438e08` (report `architect-vmp-r3.md`): every rw cite holds at its line except `design/SPEC_create_6_9.md` L421,
+  the same text at L424; the mr-codec pin moved `7fc61f6a` to `2c67cebf` with `blocks_wait_text` (`hot.rs` L671-694),
+  `api::address` and `api::export` unchanged. Neither is a STOP. S0 checks that no cited file changed after `41438e08`
+  but `crates/refugium-view/src/wallet/screen.rs` (rw#173, cleared); any other file printed is a STOP.
 - Crates touched: **refugium-view** (new module `variants`, `ActionKind::MoveIn { slot }`, texts, picture, Build job,
   grid banner texts; tests `variants_move_in.rs`, `regtest_variants.rs`, `grid.rs`); **mr-gui** (Slint wallet-screen
   notice, button, step 1 and step 2 screens, window test `variants_move_in_behaviour.rs`); **refugium-node: none**
@@ -46,14 +50,14 @@ GROUPS A B C D E F G H
 |---|---|---|---|---|
 | A | notice model and header line (VM-2 terms, VM-3, VM-4 body cases) | refugium-view | `src/variants.rs`, `src/wallet/` (screen model), texts | 12 |
 | B | the button and its off reasons (VM-5) | refugium-view | `src/variants.rs`, wallet screen model | 7 |
-| C | step 1 model: lead, picture, details, box, fold, fee (VM-6 items 1-7, Continue) | refugium-view | `src/action/` (`ActionKind::MoveIn`, `picture.rs`, texts), `src/variants.rs` | 11 |
-| D | Build job (VM-7) incl. the acknowledgement kind used for `accept_deadline` (kind only, no block text; the kind function only, step 1's block accessor stays `todo!()` until E) | refugium-view | `src/action/job.rs`, `src/variants.rs` | 7 |
+| C | step 1 model: lead, picture, details, box, fold, fee (VM-6 items 1-7, Continue); the opening-kind function (VM-2 K1-K4, epoch kind, VM-6 item 1's endings; the six kinds of VM-6 item 8) in `src/variants.rs`, not the block texts | refugium-view | `src/action/` (`ActionKind::MoveIn`, `picture.rs`, texts), `src/variants.rs` | 11 |
+| D | Build job (VM-7) comparing step 1's kind with step 2's and deriving `accept_deadline` from it (the kind function is C's; step 1's block accessor stays `todo!()` until E) | refugium-view | `src/action/job.rs`, `src/variants.rs` | 7 |
 | E | acknowledgement blocks and Continue's reasons (VM-6 item 8) | refugium-view | `src/action/`, texts | 18 |
 | F | step 2, saved-PSBT note's absence, after a save (VM-8, VM-9 first bullet) | refugium-view | `src/action/`, `src/variants.rs` | 3 |
 | G | the window: notice, button, step 1, step 2 (Slint) | mr-gui | `ui/*.slint`, window glue | 2 |
 | H | regtest row (written at S1; no code of its own: `scripts/regtest.sh` is edited at S13) | refugium-view | `tests/regtest_variants.rs` | 1 |
 
-Group order is dependency order: E needs D's kind code; D needs C's step 1; C needs A and B; G needs A to F; H needs D to F.
+Group order is dependency order: E needs C's kind function and D's job; D needs C's step 1 and kind function; C needs A and B; G needs A to F; H needs D to F.
 `vm_build_kind_changed` sits in E (it asserts the block's text); `vm_notice_unconfirmed_only` and `_line` sit in B (they
 assert the button).
 
@@ -61,7 +65,7 @@ assert the button).
 
 | step | crate(s) | does | done when |
 |---|---|---|---|
-| S0 | none | worktree, read `CLAUDE.md` and `AGENTS.md`, `cargo --version` equals the pin, `scripts/plan-gate-variants-move-in.sh static` exits 0 | gate prints `PLAN GATE OK` |
+| S0 | none | worktree: `git worktree add --no-track -b <branch> <path> origin/main`; read `CLAUDE.md` and `AGENTS.md`; `cargo --version` equals the pin (1.92.0, `rust-toolchain.toml`); in the worktree `git diff --name-only 41438e08 HEAD -- Cargo.lock design/SPEC_create_6_9.md design/SPEC_grid.md design/SPEC_screens_plan.md crates/refugium-view/src/action/block.rs crates/refugium-view/src/action/job.rs crates/refugium-view/src/action/picture.rs crates/refugium-view/src/balance/amount.rs crates/refugium-view/src/balance/read.rs crates/refugium-view/src/dashboard/format.rs crates/refugium-view/src/dashboard/grid/texts.rs crates/refugium-view/src/send/build.rs crates/refugium-view/src/send/mod.rs crates/refugium-view/src/send/texts.rs crates/refugium-view/src/wallet/label.rs crates/refugium-view/src/wallet/screen.rs crates/refugium-view/tests/grid.rs` prints nothing or only `crates/refugium-view/src/wallet/screen.rs` (else STOP); `scripts/plan-gate-variants-move-in.sh static` exits 0 | gate prints `PLAN GATE OK (static)` |
 | S1 | refugium-view, mr-gui | RED commit: the 51 spec rows and 10 plan rows as tests (the four legs below included), the three grid rows rewritten to the new words (CHANGE lines); `crates/refugium-view/Cargo.toml` gains `[[test]]` / `name = "regtest_variants"` / `required-features = ["test-regtest"]` after the `regtest_grid` entry; `vm_note_texts` is not written | gate `red0` passes: model and regtest binaries fail to build with E0432 naming `refugium_view::variants`; the 2 window rows fail with "no Move them into this wallet button"; the 2 grid CHANGE tests fail on the words |
 | S2 | refugium-view (mr-gui only if an exhaustive `match` on `ActionKind` needs an arm) | skeleton commit: module `variants`, `VariantNotice`, `ActionKind::MoveIn { slot }`, every T-VM text constant of VM-11, every function body `todo!()`; no behaviour | gate `build` lists the 61 rows by name in their binaries (59 model and regtest rows plus 2 window rows) and every row of A to F and H fails by panic |
 | S3 | refugium-view | E-VM-5 in code and doc: `src/dashboard/grid/texts.rs` L125, L129, L133; `design/SPEC_grid.md` L322-324 | gate `green-grid` passes (the 2 CHANGE tests pass) and `docs` prints no `T-GR row` FAIL line |
@@ -72,8 +76,9 @@ assert the button).
 
 Each group's RED commit also carries the group's plan legs. The full CI of S13 is every job of `.github/workflows/ci.yml`
 that applies (linux: nextest, clippy, clippy windows-gnu, fmt; windows: nextest; policy: deny, codec check, unwrap deny;
-xvfb; regtest on Core 31.1 and 26.0) plus `scripts/spec-gates.sh` and `ci/` checks it names; run locally or green CI on
-the head. The unit-level commands each step prints are the gate's.
+xvfb; regtest on Core 31.1 and 26.0); run locally or green CI on the head. The unit-level commands each step prints are
+the gate's. S3's and S12's spec edits are checked by the gate's `docs` mode; `scripts/spec-gates.sh` is not a CI job
+and fails 4 of its 5 gates (s4, s5, s6, preset) at `df590a4a` and at `41438e08`, before this build: do not run it.
 
 ## Decisions made by the plan (not spec points; STOP if the code disagrees)
 
@@ -84,7 +89,6 @@ the head. The unit-level commands each step prints are the gate's.
    message holds for each.
 3. **No test for `vm_note_texts`** (spec: owed to SP-12). Its FOLLOWUPS line is proposed in the report.
 4. **`vm_no_seed_prompt`'s "epoch calls"** are SP-7's `d(k)` and `o(k)` calls (VM-7 step 2).
-5. If `scripts/spec-gates.sh` fails after S3 or S12 (the edited specs), STOP: the spec does not say how to fix it.
 
 ## STOP and report (do not choose) when
 

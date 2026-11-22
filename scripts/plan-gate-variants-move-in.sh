@@ -319,6 +319,8 @@ PY
     for x in A B C D E F G H; do run_group "$x" green; done
     run_rows grid green refugium-view grid $(change_names)
     if grep -rnE 'todo!\(|unimplemented!\(' crates/*/src > "$out/todo.txt" 2>&1; then bad "todo!() left in crates/*/src ($out/todo.txt)"; else good "no todo!() in crates/*/src"; fi
+    bash ci/code-docs-check.sh > "$out/code-docs.txt" 2>&1 && good "ci/code-docs-check.sh" || bad "ci/code-docs-check.sh ($out/code-docs.txt)"
+    bash ci/run-decision-test.sh > "$out/run-decision.txt" 2>&1 && good "ci/run-decision-test.sh" || bad "ci/run-decision-test.sh ($out/run-decision.txt)"
     grep -q 'test(/^vm_regtest_/)' scripts/regtest.sh && grep -q '^EXPECT_310100=25$' scripts/regtest.sh && good "scripts/regtest.sh: vm_regtest_ filter and EXPECT_310100=25" || bad "scripts/regtest.sh edit missing"
     ;;
   *) echo "usage: $0 static|self-test|red0|build|green-grid|red G|green-group G|docs|green"; exit 2 ;;
