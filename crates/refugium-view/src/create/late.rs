@@ -1,0 +1,895 @@
+//! Create steps 6 and 7 (the Create 6-9 spec C9-4, C9-5): the engrave list, mr's closing
+//! checklist and the plate spot-check, with their pure rules. The matching rules here
+//! are the ones the plan's mutant vectors pin.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Debug;
+
+use super::finish::FinishSource;
+use super::kits::{KitCard, TileKind};
+
+/// The label plate's row string (C9-20 item 6: `label` for the label plate).
+pub const LABEL_STRING: &str = "label";
+
+/// Where step 6 gets each seat's plate: the call `finish::held_inputs` makes to
+/// `api::record_plates` (C9-4 item 2). Tests give a source that refuses.
+pub trait PlateSource: Send + Sync + Debug {
+    /// The plates of the card's keys: `@<s>=<plate>` per seat. `Err` is mr's refusal.
+    fn plates(&self, card: &[String], keys: &[String]) -> Result<Vec<String>, String>;
+}
+
+/// The default source: `api::record_plates` on a thread with mr's stack need.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MrPlates;
+
+impl PlateSource for MrPlates {
+    fn plates(&self, card: &[String], keys: &[String]) -> Result<Vec<String>, String> {
+        let (card, keys) = (card.to_vec(), keys.to_vec());
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(move || mr_codec::api::record_plates(card, keys, super::NETWORK))
+            .map_err(|e| e.to_string())?
+            .join()
+            .map_err(|_| "record_plates did not finish".to_owned())?
+            .map_err(|f| f.message)
+    }
+}
+
+/// Picks the two ranges of a spot-check (C9-5 item 4): the start positions, 1-based, of two
+/// ranges of 4 characters inside `lo..=hi` that do not overlap. Tests give a fixed picker.
+pub trait RangePicker: Send + Sync + Debug {
+    /// Two start positions in `lo..=hi`.
+    fn pick(&self, lo: usize, hi: usize) -> (usize, usize);
+}
+
+/// The default picker: the OS random source (`OsRandom`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OsPicker;
+
+impl RangePicker for OsPicker {
+    fn pick(&self, lo: usize, hi: usize) -> (usize, usize) {
+        use crate::saveload::file::{OsRandom, Random};
+        let span = hi - lo + 1;
+        let draw = || {
+            let mut b = [0u8; 8];
+            OsRandom.fill(&mut b);
+            usize::try_from(u64::from_le_bytes(b) % span as u64).unwrap_or(0)
+        };
+        (lo + draw(), lo + draw())
+    }
+}
+
+/// One row of step 6's list (C9-4 item 2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EngraveRow {
+    /// The kit's place in the list.
+    pub kit: usize,
+    /// The row's string; [`LABEL_STRING`] for the label plate. Never holds a space.
+    pub string: String,
+    /// The row's title.
+    pub title: String,
+    /// The tile's kind (MR1 or MK1).
+    pub kind: TileKind,
+    /// The tile's mark: the card mark, or the seat's seed letter.
+    pub mark: String,
+    /// The label plate (its tick does not count towards done).
+    pub label: bool,
+}
+
+impl EngraveRow {
+    /// The tick's accessible name: "<title>, Engraved" (T-CE-02).
+    pub fn tick_name(&self) -> String {
+        format!("{}, {}", self.title, super::texts::ENGRAVED)
+    }
+}
+
+/// One kit's group of step 6's list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EngraveGroup {
+    /// The kit card's built title.
+    pub title: String,
+    /// Its public plates, in tile order; the label plate last.
+    pub rows: Vec<EngraveRow>,
+}
+
+/// Step 6's list for `cards` (C9-4 item 2), one group per kit: each MR1 tile's card strings
+/// and each MK1 tile's plate strings (the seat's `@<s>=` dropped, the rest split at spaces).
+/// `label_roots` holds the numbers of root label plates to list last in the Creator's group.
+pub fn engrave_groups(
+    src: &FinishSource,
+    cards: &[KitCard],
+    plates: &dyn PlateSource,
+    label_roots: &[u32],
+) -> Result<Vec<EngraveGroup>, String> {
+    let held = plates.plates(&src.card, &src.keys)?;
+    let seat_plate = |s: usize| -> Vec<String> {
+        let head = format!("@{s}=");
+        held.iter()
+            .find_map(|p| p.strip_prefix(head.as_str()))
+            .map(|rest| {
+                rest.split(' ')
+                    .filter(|x| !x.is_empty())
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut out = Vec::new();
+    let creator = cards.iter().position(|c| c.role == "creator");
+    for (kit, card) in cards.iter().enumerate() {
+        let mut rows = Vec::new();
+        let mut keys = card.key_seats.iter();
+        for tile in &card.tiles {
+            match tile.kind {
+                TileKind::Seed => {}
+                TileKind::Card => {
+                    let n = src.card.len();
+                    for (i, s) in src.card.iter().enumerate() {
+                        rows.push(EngraveRow {
+                            kit,
+                            string: s.clone(),
+                            title: format!("{}, card string {} of {}", card.title, i + 1, n),
+                            kind: TileKind::Card,
+                            mark: tile.mark.clone(),
+                            label: false,
+                        });
+                    }
+                }
+                TileKind::Key => {
+                    let Some(seat) = keys.next() else { continue };
+                    let strings = seat_plate(*seat);
+                    let m = strings.len();
+                    for (j, s) in strings.into_iter().enumerate() {
+                        rows.push(EngraveRow {
+                            kit,
+                            string: s,
+                            title: format!(
+                                "{}, key {}, string {} of {}",
+                                card.title,
+                                tile.mark,
+                                j + 1,
+                                m
+                            ),
+                            kind: TileKind::Key,
+                            mark: tile.mark.clone(),
+                            label: false,
+                        });
+                    }
+                }
+            }
+        }
+        if creator == Some(kit) {
+            for n in label_roots {
+                rows.push(EngraveRow {
+                    kit,
+                    string: LABEL_STRING.to_owned(),
+                    title: format!("{}, root {n}'s label plate", card.title),
+                    kind: TileKind::Key,
+                    mark: String::new(),
+                    label: true,
+                });
+            }
+        }
+        out.push(EngraveGroup {
+            title: card.title.clone(),
+            rows,
+        });
+    }
+    Ok(out)
+}
+
+/// Whether every row of `groups` but the label plate's is ticked (step 6 is done, C9-4 item 4).
+pub fn rows_done(groups: &[EngraveGroup], ticked: &BTreeSet<(usize, String)>) -> bool {
+    groups
+        .iter()
+        .flat_map(|g| &g.rows)
+        .filter(|r| !r.label)
+        .all(|r| ticked.contains(&(r.kit, r.string.clone())))
+}
+
+/// Step 7 is done (C9-5 item 5): every Part 2 tick ticked, Part 3 done and the exchange
+/// complete (Build my own; true for a preset).
+pub fn closing_is_done(ticks: bool, spots: bool, exchange: bool) -> bool {
+    ticks && spots && exchange
+}
+
+/// The root numbers of mr's `kit <x>: label root <n>'s plate "…"` lines.
+pub fn label_roots(stdout: &[String]) -> Vec<u32> {
+    stdout
+        .iter()
+        .filter_map(|l| {
+            let rest = l.strip_prefix("kit ")?.split_once(": label root ")?.1;
+            rest.split_once("'s plate \"")?.0.parse().ok()
+        })
+        .collect()
+}
+
+/// The rows of step 7's Part 2 (C9-5 item 3): each line that follows mr's `closing checklist:`
+/// line and starts with `  - `, without that prefix, in order, less each signer-screen line. The
+/// flag says that at least one such line was left out (T-CE-52 shows once).
+pub fn closing_rows(stdout: &[String]) -> (Vec<String>, bool) {
+    let Some(at) = stdout
+        .iter()
+        .position(|l| l == super::texts::CHECKLIST_LINE)
+    else {
+        return (Vec::new(), false);
+    };
+    let mut rows = Vec::new();
+    let mut left_out = false;
+    for line in &stdout[at + 1..] {
+        let Some(item) = line.strip_prefix("  - ") else {
+            if line.starts_with(' ') {
+                continue;
+            }
+            break;
+        };
+        if item.starts_with("before the first deposit to ")
+            && item.contains("'s policy on a signer and check its first ")
+        {
+            left_out = true;
+        } else {
+            rows.push(item.to_owned());
+        }
+    }
+    (rows, left_out)
+}
+
+/// A typed text as the checks read it: spaces removed, lower-cased.
+pub fn normalise(typed: &str) -> String {
+    typed
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// The 1-based position of the first character of `s`'s data part: the one after its last `1`.
+pub fn data_start(s: &str) -> usize {
+    let chars: Vec<char> = s.chars().collect();
+    chars.iter().rposition(|c| *c == '1').map_or(1, |i| i + 2)
+}
+
+/// The characters of the range of 4 starting at 1-based `start` of `s`.
+pub fn range_chars(s: &str, start: usize) -> String {
+    s.chars().skip(start.saturating_sub(1)).take(4).collect()
+}
+
+/// Whether `typed` is the characters of the range of 4 starting at `start` of `s` (spaces
+/// removed, lower-cased).
+pub fn range_matches(s: &str, start: usize, typed: &str) -> bool {
+    let want = range_chars(s, start).to_lowercase();
+    want.chars().count() == 4 && normalise(typed) == want
+}
+
+/// How many characters of `typed` (spaces removed, lower-cased) differ from `plate`
+/// (compared character by character); a length difference counts as differing characters.
+pub fn whole_diff(plate: &str, typed: &str) -> usize {
+    let a: Vec<char> = plate.to_lowercase().chars().collect();
+    let b: Vec<char> = normalise(typed).chars().collect();
+    let paired = a.iter().zip(&b).filter(|(x, y)| x != y).count();
+    paired + a.len().abs_diff(b.len())
+}
+
+/// The state of one range of a spot-check block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RangeState {
+    /// Nothing typed that counts yet.
+    Open,
+    /// The typed characters match (T-CE-11).
+    Matched,
+    /// One mismatch: T-CE-12.
+    Differs,
+    /// A second mismatch: T-CE-13 and the whole-plate field.
+    DiffersTwice,
+}
+
+/// What the whole-plate field's last judged entry gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WholeState {
+    /// Not judged yet.
+    Open,
+    /// 0 differing: the block shows T-CE-11.
+    Matched,
+    /// 2 or more differing characters (T-CE-16, N = the count); the block stays.
+    Differs(usize),
+}
+
+/// One row's spot-check block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpotBlock {
+    /// The two ranges as 1-based inclusive `(first, last)` positions.
+    pub ranges: Vec<(usize, usize)>,
+    /// What each range's field holds.
+    pub typed: Vec<String>,
+    /// Each range's mismatch count, 0 to 2.
+    pub misses: Vec<u8>,
+    /// Each range's state.
+    pub state: Vec<RangeState>,
+    /// What the whole-plate field holds.
+    pub whole_typed: String,
+    /// The whole-plate field's state.
+    pub whole: WholeState,
+    /// The block shows T-CE-11 (every range or the whole plate matched).
+    pub matched: bool,
+}
+
+impl SpotBlock {
+    /// A fresh block over `ranges`.
+    pub fn new(ranges: Vec<(usize, usize)>) -> Self {
+        let n = ranges.len();
+        SpotBlock {
+            ranges,
+            typed: vec![String::new(); n],
+            misses: vec![0; n],
+            state: vec![RangeState::Open; n],
+            whole_typed: String::new(),
+            whole: WholeState::Open,
+            matched: false,
+        }
+    }
+
+    /// Whether the whole-plate field shows (a range has missed twice).
+    pub fn whole_shown(&self) -> bool {
+        self.state.contains(&RangeState::DiffersTwice)
+    }
+}
+
+/// The two ranges of a row's string, picked by `picker` inside the data part (C9-5 item 4):
+/// 4 characters each, not overlapping. A string whose data part cannot hold two gets one.
+pub fn pick_ranges(s: &str, picker: &dyn RangePicker) -> Vec<(usize, usize)> {
+    let n = s.chars().count();
+    let lo = data_start(s);
+    if n < 3 || lo + 3 > n {
+        return Vec::new();
+    }
+    let hi = n - 3;
+    if hi < lo + 4 {
+        return vec![(lo, lo + 3)];
+    }
+    let (a, mut b) = picker.pick(lo, hi);
+    let a = a.clamp(lo, hi);
+    b = b.clamp(lo, hi);
+    if a.abs_diff(b) < 4 {
+        b = if a + 4 <= hi { a + 4 } else { a - 4 };
+    }
+    vec![(a, a + 3), (b, b + 3)]
+}
+
+/// The step record of a Create-made finished setup (C9-20 item 6, item record kind 0x000D):
+/// what steps 6 to 9 keep, as UTF-8 JSON. An item with no such record has nothing of steps 6
+/// to 9 done and is not live; a record that does not parse is read as live with nothing done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StepRecord {
+    /// The ticked rows of step 6, `[kit, string]`.
+    pub engraved: Vec<(usize, String)>,
+    /// The ticked lines of step 7's Part 2.
+    pub closing: Vec<String>,
+    /// Each row's spot-check block.
+    pub spot: Vec<(usize, String, SpotBlock)>,
+    /// The refuge step 8 and step 9 serve.
+    pub k: u32,
+    /// The epoch e (step 8), once computed.
+    pub e: Option<u64>,
+    /// The tip e was computed at: height and median time.
+    pub tip: Option<(u64, u64)>,
+    /// Each seat's registration, in seat order: `registered`, `refused` or none.
+    pub seats: Vec<Option<String>>,
+    /// Step 9's tick.
+    pub first_address: bool,
+    /// The setup is live.
+    pub live: bool,
+}
+
+impl StepRecord {
+    /// The record's bytes.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let spot: Vec<serde_json::Value> = self
+            .spot
+            .iter()
+            .map(|(kit, string, b)| {
+                serde_json::json!({
+                    "kit": kit,
+                    "string": string,
+                    "ranges": b.ranges.iter().map(|(a, z)| [a, z]).collect::<Vec<_>>(),
+                    "misses": b.misses,
+                    "matched": b.matched,
+                })
+            })
+            .collect();
+        let v = serde_json::json!({
+            "v": 1,
+            "engraved": self.engraved.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
+            "closing": self.closing,
+            "spot": spot,
+            "k": self.k,
+            "e": self.e,
+            "tip": self.tip.map(|(h, t)| [h, t]),
+            "seats": self.seats,
+            "first_address": self.first_address,
+            "live": self.live,
+        });
+        serde_json::to_vec(&v).unwrap_or_default()
+    }
+
+    /// Read a record's bytes; `None` when they do not parse as C9-20 item 6 says.
+    pub fn from_bytes(bytes: &[u8]) -> Option<StepRecord> {
+        let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        if v.get("v")?.as_u64()? != 1 {
+            return None;
+        }
+        let engraved = v
+            .get("engraved")?
+            .as_array()?
+            .iter()
+            .map(|p| {
+                let p = p.as_array()?;
+                Some((
+                    usize::try_from(p.first()?.as_u64()?).ok()?,
+                    p.get(1)?.as_str()?.to_owned(),
+                ))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let closing = v
+            .get("closing")?
+            .as_array()?
+            .iter()
+            .map(|s| s.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()?;
+        let spot = v
+            .get("spot")?
+            .as_array()?
+            .iter()
+            .map(|b| {
+                let ranges = b
+                    .get("ranges")?
+                    .as_array()?
+                    .iter()
+                    .map(|r| {
+                        let r = r.as_array()?;
+                        Some((
+                            usize::try_from(r.first()?.as_u64()?).ok()?,
+                            usize::try_from(r.get(1)?.as_u64()?).ok()?,
+                        ))
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                let misses = b
+                    .get("misses")?
+                    .as_array()?
+                    .iter()
+                    .map(|m| u8::try_from(m.as_u64()?).ok().filter(|m| *m <= 2))
+                    .collect::<Option<Vec<_>>>()?;
+                if misses.len() != ranges.len() {
+                    return None;
+                }
+                let mut block = SpotBlock::new(ranges);
+                for (i, m) in misses.iter().enumerate() {
+                    block.misses[i] = *m;
+                    block.state[i] = match m {
+                        0 => RangeState::Open,
+                        1 => RangeState::Differs,
+                        _ => RangeState::DiffersTwice,
+                    };
+                }
+                block.matched = b.get("matched")?.as_bool()?;
+                if block.matched {
+                    block.state = vec![RangeState::Matched; block.ranges.len()];
+                }
+                Some((
+                    usize::try_from(b.get("kit")?.as_u64()?).ok()?,
+                    b.get("string")?.as_str()?.to_owned(),
+                    block,
+                ))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let tip = match v.get("tip")? {
+            serde_json::Value::Null => None,
+            t => {
+                let t = t.as_array()?;
+                Some((t.first()?.as_u64()?, t.get(1)?.as_u64()?))
+            }
+        };
+        let seats = v
+            .get("seats")?
+            .as_array()?
+            .iter()
+            .map(|s| match s {
+                serde_json::Value::Null => Some(None),
+                s => s
+                    .as_str()
+                    .filter(|s| *s == "registered" || *s == "refused")
+                    .map(|s| Some(s.to_owned())),
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(StepRecord {
+            engraved,
+            closing,
+            spot,
+            k: u32::try_from(v.get("k")?.as_u64()?).ok()?,
+            e: match v.get("e")? {
+                serde_json::Value::Null => None,
+                e => Some(e.as_u64()?),
+            },
+            tip,
+            seats,
+            first_address: v.get("first_address")?.as_bool()?,
+            live: v.get("live")?.as_bool()?,
+        })
+    }
+}
+
+/// The state step 6 and step 7 keep for one Minted card.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Late {
+    /// The ticked rows of step 6: (kit, string).
+    pub engraved: BTreeSet<(usize, String)>,
+    /// The ticked lines of step 7's Part 2.
+    pub closing: BTreeSet<String>,
+    /// Each row's spot-check block, chosen when step 7 first opens.
+    pub spot: BTreeMap<(usize, String), SpotBlock>,
+    /// Rows whose whole-plate check found one differing character (T-CE-15) until they are
+    /// ticked again at step 6.
+    pub misengraved: BTreeSet<(usize, String)>,
+    /// The refuge steps 8 and 9 serve.
+    pub k: u32,
+    /// The epoch e, once step 8 has computed it.
+    pub e: Option<u64>,
+    /// The tip e was computed at.
+    pub tip: Option<(u64, u64)>,
+    /// Each seat's registration (`registered` or `refused`), in seat order; empty until step 8.
+    pub seats: Vec<Option<String>>,
+    /// Step 9's tick.
+    pub first_address: bool,
+    /// The setup is live.
+    pub live: bool,
+}
+
+// ---- the model's side: steps 6 and 7 ------------------------------------------------------
+
+use super::CreateModel;
+use super::texts;
+use crate::wizard::texts::fill;
+use std::sync::Arc;
+
+/// One row of step 7's Part 2.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClosingRow {
+    /// mr's line, verbatim, without its `  - ` prefix.
+    pub line: String,
+    /// Ticked.
+    pub ticked: bool,
+    /// The tick's accessible name: "<the line>, <T-CE-07>".
+    pub tick_name: String,
+}
+
+/// One range of a spot-check block as the screen shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpotRangeView {
+    /// The first position of the range, 1-based from the string's first character.
+    pub first: usize,
+    /// The last position of the range.
+    pub last: usize,
+    /// The field's label (T-CE-10).
+    pub label: String,
+    /// What the field holds.
+    pub typed: String,
+    /// Its state.
+    pub state: RangeState,
+}
+
+/// One row's spot-check block as the screen shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpotRowView {
+    /// The row's kit.
+    pub kit: usize,
+    /// The row's string.
+    pub string: String,
+    /// The row's title.
+    pub title: String,
+    /// The ranges' fields.
+    pub ranges: Vec<SpotRangeView>,
+    /// The whole-plate field's label (T-CE-14), shown after a second mismatch.
+    pub whole_label: Option<String>,
+    /// What the whole-plate field holds.
+    pub whole_typed: String,
+    /// The whole-plate field's state.
+    pub whole: WholeState,
+    /// The block shows T-CE-11.
+    pub matched: bool,
+    /// The row was found misengraved (T-CE-15, with the plate title filled).
+    pub misengraved: Option<String>,
+}
+
+impl CreateModel {
+    /// Give step 6 another plate source (tests: a source that refuses).
+    pub fn set_plate_source(&mut self, source: Arc<dyn PlateSource>) {
+        self.plate_source = source;
+        if let Some(m) = &self.minted {
+            m.rows.replace(None);
+        }
+    }
+
+    /// Give step 7 another range picker (tests: a fixed one).
+    pub fn set_range_picker(&mut self, picker: Arc<dyn RangePicker>) {
+        self.range_picker = picker;
+    }
+
+    /// Step 6's list (C9-4 item 2), once Minted: `Err` is mr's refusal of `api::record_plates`.
+    pub fn engrave_list(&self) -> Option<Result<Vec<EngraveGroup>, String>> {
+        let m = self.minted.as_ref()?;
+        if let Some(c) = m.rows.borrow().as_ref() {
+            return Some(c.clone());
+        }
+        let src = self.finish_source()?;
+        let built = self.step5().ok_or_else(String::new).and_then(|s| {
+            let roots = if self.entry == super::Entry::BuildMyOwn && self.sitting.label {
+                label_roots(&m.stdout)
+            } else {
+                Vec::new()
+            };
+            engrave_groups(&src, &s.cards, &*self.plate_source, &roots)
+        });
+        m.rows.replace(Some(built.clone()));
+        Some(built)
+    }
+
+    /// Every row of step 6's list, in order; empty while the list is refused or there is no card.
+    pub fn engrave_rows(&self) -> Vec<EngraveRow> {
+        match self.engrave_list() {
+            Some(Ok(groups)) => groups.into_iter().flat_map(|g| g.rows).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether the row (`kit`, `string`) is ticked "Engraved".
+    pub fn engraved(&self, kit: usize, string: &str) -> bool {
+        self.minted
+            .as_ref()
+            .is_some_and(|m| m.late.engraved.contains(&(kit, string.to_owned())))
+    }
+
+    /// Tick or untick the row (`kit`, `string`) of step 6. A row this list does not hold is
+    /// ignored. Ticking a row again ends its "misengraved" mark.
+    pub fn set_engraved(&mut self, kit: usize, string: &str, on: bool) {
+        if !self
+            .engrave_rows()
+            .iter()
+            .any(|r| r.kit == kit && r.string == string)
+        {
+            return;
+        }
+        let key = (kit, string.to_owned());
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        if on {
+            m.late.engraved.insert(key.clone());
+            m.late.misengraved.remove(&key);
+        } else {
+            m.late.engraved.remove(&key);
+        }
+    }
+
+    /// Step 6 is done: its list is built and every row but the label plate's is ticked.
+    pub(super) fn engrave_done(&self) -> bool {
+        let Some(m) = self.minted.as_ref() else {
+            return false;
+        };
+        match self.engrave_list() {
+            Some(Ok(groups)) => rows_done(&groups, &m.late.engraved),
+            _ => false,
+        }
+    }
+
+    /// Step 7's Part 2 rows (C9-5 item 3) and whether T-CE-52 shows.
+    pub fn closing_checklist(&self) -> (Vec<ClosingRow>, bool) {
+        let Some(m) = self.minted.as_ref() else {
+            return (Vec::new(), false);
+        };
+        let (lines, left_out) = closing_rows(&m.stdout);
+        let rows = lines
+            .into_iter()
+            .map(|line| ClosingRow {
+                ticked: m.late.closing.contains(&line),
+                tick_name: format!("{line}, {}", texts::CLOSING_DONE),
+                line,
+            })
+            .collect();
+        (rows, left_out)
+    }
+
+    /// Tick or untick a line of step 7's Part 2.
+    pub fn set_closing_tick(&mut self, line: &str, on: bool) {
+        if !self.closing_checklist().0.iter().any(|r| r.line == line) {
+            return;
+        }
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        if on {
+            m.late.closing.insert(line.to_owned());
+        } else {
+            m.late.closing.remove(line);
+        }
+    }
+
+    /// The spot-check ranges are chosen when step 7 first opens for the card.
+    pub(super) fn ensure_spot(&mut self) {
+        let rows: Vec<EngraveRow> = self
+            .engrave_rows()
+            .into_iter()
+            .filter(|r| !r.label)
+            .collect();
+        let picker = Arc::clone(&self.range_picker);
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        for r in rows {
+            let key = (r.kit, r.string.clone());
+            m.late
+                .spot
+                .entry(key)
+                .or_insert_with(|| SpotBlock::new(pick_ranges(&r.string, &*picker)));
+        }
+    }
+
+    /// Step 7's Part 3 blocks, one per row of step 6's list but the label plate's.
+    pub fn spot_rows(&self) -> Vec<SpotRowView> {
+        let Some(m) = self.minted.as_ref() else {
+            return Vec::new();
+        };
+        self.engrave_rows()
+            .into_iter()
+            .filter(|r| !r.label)
+            .filter_map(|r| {
+                let key = (r.kit, r.string.clone());
+                let b = m.late.spot.get(&key)?;
+                let ranges = b
+                    .ranges
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (a, z))| SpotRangeView {
+                        first: *a,
+                        last: *z,
+                        label: fill(
+                            texts::SPOT_FIELD,
+                            &[
+                                ("<plate title>", &r.title),
+                                ("<A>", &a.to_string()),
+                                ("<B>", &z.to_string()),
+                            ],
+                        ),
+                        typed: b.typed[i].clone(),
+                        state: b.state[i],
+                    })
+                    .collect();
+                Some(SpotRowView {
+                    kit: r.kit,
+                    string: r.string.clone(),
+                    ranges,
+                    whole_label: b
+                        .whole_shown()
+                        .then(|| fill(texts::SPOT_WHOLE_FIELD, &[("<plate title>", &r.title)])),
+                    whole_typed: b.whole_typed.clone(),
+                    whole: b.whole,
+                    matched: b.matched,
+                    misengraved: m
+                        .late
+                        .misengraved
+                        .contains(&key)
+                        .then(|| fill(texts::SPOT_ONE_CHAR, &[("<plate title>", &r.title)])),
+                    title: r.title,
+                })
+            })
+            .collect()
+    }
+
+    /// Type into range `i` of the row (`kit`, `string`)'s block. A text of exactly 4
+    /// characters (spaces removed) that differs counts as a mismatch, the second one showing
+    /// the whole-plate field; a match is final.
+    pub fn set_spot_range_text(&mut self, kit: usize, string: &str, i: usize, typed: &str) {
+        let key = (kit, string.to_owned());
+        let Some(b) = self.minted.as_mut().and_then(|m| m.late.spot.get_mut(&key)) else {
+            return;
+        };
+        let Some(&(start, _)) = b.ranges.get(i) else {
+            return;
+        };
+        b.typed[i] = typed.to_owned();
+        if b.state[i] == RangeState::Matched {
+            return;
+        }
+        if range_matches(string, start, typed) {
+            b.state[i] = RangeState::Matched;
+        } else if normalise(typed).chars().count() == 4 {
+            b.misses[i] = (b.misses[i] + 1).min(2);
+            b.state[i] = if b.misses[i] >= 2 {
+                RangeState::DiffersTwice
+            } else {
+                RangeState::Differs
+            };
+        }
+        b.matched =
+            b.state.iter().all(|s| *s == RangeState::Matched) || b.whole == WholeState::Matched;
+    }
+
+    /// Type into the whole-plate field of the row (`kit`, `string`)'s block, once a range has
+    /// missed twice. A text at least as long as the plate (spaces removed) is judged: 0
+    /// differing characters matches; exactly 1 clears the row's step 6 tick, marks it
+    /// misengraved and resets its block with new ranges; 2 or more keep the block.
+    pub fn set_spot_whole_text(&mut self, kit: usize, string: &str, typed: &str) {
+        let key = (kit, string.to_owned());
+        let picker = Arc::clone(&self.range_picker);
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        let Some(b) = m.late.spot.get_mut(&key) else {
+            return;
+        };
+        if !b.whole_shown() {
+            return;
+        }
+        b.whole_typed = typed.to_owned();
+        if normalise(typed).chars().count() < string.chars().count() {
+            return;
+        }
+        match whole_diff(string, typed) {
+            0 => {
+                b.whole = WholeState::Matched;
+                b.matched = true;
+            }
+            1 => {
+                m.late.engraved.remove(&key);
+                m.late.misengraved.insert(key.clone());
+                m.late
+                    .spot
+                    .insert(key, SpotBlock::new(pick_ranges(string, &*picker)));
+            }
+            n => b.whole = WholeState::Differs(n),
+        }
+    }
+
+    /// Step 7 is done (C9-5 item 5): every Part 2 tick, every Part 3 block matched and, for
+    /// Build my own, the exchange complete.
+    pub(super) fn closing_done(&self) -> bool {
+        if self.minted.is_none() {
+            return false;
+        }
+        let (rows, _) = self.closing_checklist();
+        let spots = self.spot_rows();
+        let rows_list = self.engrave_rows().into_iter().filter(|r| !r.label).count();
+        closing_is_done(
+            rows.iter().all(|r| r.ticked),
+            spots.len() == rows_list && spots.iter().all(|s| s.matched),
+            self.entry != super::Entry::BuildMyOwn || self.exchange_complete(),
+        )
+    }
+
+    /// The step record of this Minted card (C9-20 item 6); `None` with no card.
+    pub fn step_record(&self) -> Option<StepRecord> {
+        let m = self.minted.as_ref()?;
+        let l = &m.late;
+        Some(StepRecord {
+            engraved: l.engraved.iter().cloned().collect(),
+            closing: l.closing.iter().cloned().collect(),
+            spot: l
+                .spot
+                .iter()
+                .map(|((kit, s), b)| (*kit, s.clone(), b.clone()))
+                .collect(),
+            k: l.k,
+            e: l.e,
+            tip: l.tip,
+            seats: l.seats.clone(),
+            first_address: l.first_address,
+            live: l.live,
+        })
+    }
+
+    /// Whether a spot-check found a misengraved plate not ticked again (steps 6 and 7 need
+    /// attention).
+    pub(super) fn misengraved(&self) -> bool {
+        self.minted
+            .as_ref()
+            .is_some_and(|m| !m.late.misengraved.is_empty())
+    }
+}

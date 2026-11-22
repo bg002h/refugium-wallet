@@ -28,6 +28,7 @@ mod draft;
 pub mod finish;
 mod keys;
 pub mod kits;
+pub mod late;
 pub mod menu;
 pub mod minted;
 pub mod phone;
@@ -657,6 +658,11 @@ struct Minted {
     creator_letters: Option<(Option<char>, Option<char>)>,
     /// The clock (Unix seconds) the Mint's request was built with (the replay record's).
     now: u64,
+    /// What steps 6 and 7 keep for this card (C9-3 item 6: a new Mint starts it empty).
+    late: late::Late,
+    /// Step 6's list, built once per card (cleared when the card's plate lines or the plate
+    /// source change).
+    rows: std::cell::RefCell<Option<Result<Vec<late::EngraveGroup>, String>>>,
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -716,6 +722,10 @@ pub struct CreateModel {
     named: [bool; 5],
     latest_names_consent: bool,
     minted: Option<Minted>,
+    /// Where step 6 gets each seat's plate (C9-4 item 2); the default calls mr.
+    plate_source: std::sync::Arc<dyn late::PlateSource>,
+    /// How step 7 picks its ranges (C9-5 item 4); the default is the OS random source.
+    range_picker: std::sync::Arc<dyn late::RangePicker>,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
     /// step 4 needs attention meanwhile).
     mint_cleared: bool,
@@ -839,6 +849,8 @@ impl CreateModel {
             named: [false; 5],
             latest_names_consent: false,
             minted: None,
+            plate_source: std::sync::Arc::new(late::MrPlates),
+            range_picker: std::sync::Arc::new(late::OsPicker),
             mint_cleared: false,
             shown: None,
             refused: None,
@@ -3533,8 +3545,12 @@ impl CreateModel {
     }
 
     /// Whether one of steps 6 to 9 (step `n`, 6 to 10 by entry) is done by its own rule.
-    fn late_done(&self, _n: u8) -> bool {
-        false
+    fn late_done(&self, n: u8) -> bool {
+        match n - self.first_late() {
+            0 => self.engrave_done(),
+            1 => self.closing_done(),
+            _ => false,
+        }
     }
 
     /// Why step `n`, one of steps 6 to 9, is locked: T-CE-40 with the rail title of the first
@@ -3551,6 +3567,10 @@ impl CreateModel {
     pub fn open_step(&mut self, n: u8) -> bool {
         if self.step_open(n) {
             self.current = n;
+            if n == self.first_late() + 1 {
+                // C9-5 item 4: the ranges are chosen when step 7 first opens for the card.
+                self.ensure_spot();
+            }
             if n == self.seat_step() {
                 // The cleared-keys notice shows until the seat step is next opened.
                 self.cleared = None;
@@ -3593,9 +3613,12 @@ impl CreateModel {
     /// until the next Minted. Steps that cannot be opened have none.
     fn rail_status(&self, n: u8) -> RailStatus {
         if n >= self.first_late() {
-            // Steps 6 to 9 are done or have no status (C9-3 item 2).
+            // Steps 6 to 9 are done, or need attention, or have no status (C9-3 item 2).
+            let l = n - self.first_late();
             return if self.late_done(n) {
                 RailStatus::Done
+            } else if l <= 1 && self.misengraved() {
+                RailStatus::Attention
             } else {
                 RailStatus::None
             };
@@ -3645,6 +3668,10 @@ impl CreateModel {
 
     /// Step `n`'s page title (§8.3 "Each step's page", P-6).
     pub fn page_title(&self, n: u8) -> &'static str {
+        if n >= self.first_late() && n <= self.last_step() {
+            // C9-3 item 4: the page title of steps 6 to 9 is the rail title.
+            return self.step_title(n);
+        }
         let titles: &[&'static str] = match self.entry {
             Entry::Preset => &PAGE_TITLES,
             Entry::BuildMyOwn => &menu::BMO_PAGE_TITLES,
@@ -3657,6 +3684,13 @@ impl CreateModel {
 
     /// Step `n`'s page intro (P-6).
     pub fn page_intro(&self, n: u8) -> &'static str {
+        if n >= self.first_late() && n <= self.last_step() {
+            return match n - self.first_late() {
+                0 => ENGRAVE_INTRO,
+                1 => CLOSING_INTRO,
+                _ => "",
+            };
+        }
         let i = usize::from(n).wrapping_sub(1);
         if self.entry == Entry::BuildMyOwn {
             // Step 4 keeps today's step 3 intro (S4-2); step 6's is S6-T2 (S6-2).
@@ -4263,6 +4297,8 @@ impl CreateModel {
                     consents,
                     creator_letters,
                     now,
+                    late: late::Late::default(),
+                    rows: std::cell::RefCell::new(None),
                 });
                 self.shown = None;
                 self.refused = None;

@@ -321,10 +321,7 @@ fn c69_rail_locked_reason() {
     assert_eq!(rows.len(), 6, "two cards and four key strings");
     // Nothing ticked, then all but one: step 7 stays locked with T-CE-40.
     assert!(!m.open_step(7));
-    assert_eq!(
-        m.rail()[6].reason.as_deref(),
-        Some("Finish Engrave first.")
-    );
+    assert_eq!(m.rail()[6].reason.as_deref(), Some("Finish Engrave first."));
     for skip in 0..rows.len() {
         let mut m2 = m.clone();
         for (i, r) in rows.iter().enumerate() {
@@ -374,7 +371,10 @@ fn c69_engrave_label_optional() {
         .filter(|r| !r.label)
         .map(|r| (r.kit, r.string.clone()))
         .collect();
-    assert!(late::rows_done(&groups, &ticked), "done with the label unticked");
+    assert!(
+        late::rows_done(&groups, &ticked),
+        "done with the label unticked"
+    );
     let mut short = ticked.clone();
     let first = short.iter().next().cloned().unwrap();
     short.remove(&first);
@@ -419,7 +419,9 @@ fn c69_engrave_rows_per_string() {
         assert!(!r.string.contains(['@', '[', ' ']), "{:?}", r.string);
         if r.kind == TileKind::Key {
             assert!(
-                plates.iter().any(|p| p.split([' ', '=']).any(|s| s == r.string)),
+                plates
+                    .iter()
+                    .any(|p| p.split([' ', '=']).any(|s| s == r.string)),
                 "{:?} is a plate string",
                 r.string
             );
@@ -431,7 +433,11 @@ fn c69_engrave_rows_per_string() {
     m.set_spot_range_text(key.0, &key.1, 0, "aaaa");
     m.set_spot_range_text(key.0, &key.1, 0, "bbbb");
     m.set_spot_whole_text(key.0, &key.1, FIXTURE);
-    let view = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let view = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert!(view.matched);
     assert_eq!(view.whole, WholeState::Matched);
     assert_eq!(
@@ -462,7 +468,10 @@ fn c69p_b_plates_refused() {
     let mut m = preset_minted();
     m.set_plate_source(Arc::new(Refuses));
     let refused = m.engrave_list().expect("a card");
-    assert_eq!(refused.unwrap_err(), "mr: the keys do not belong to this card");
+    assert_eq!(
+        refused.unwrap_err(),
+        "mr: the keys do not belong to this card"
+    );
     assert!(m.engrave_rows().is_empty());
     tick_all(&mut m);
     assert_eq!(m.rail()[5].status, RailStatus::None, "step 6 is not done");
@@ -521,7 +530,10 @@ fn c69_closing_checklist_rows() {
         .iter()
         .map(|l| l.text.clone())
         .collect();
-    let at = stdout.iter().position(|l| l == "closing checklist:").unwrap();
+    let at = stdout
+        .iter()
+        .position(|l| l == "closing checklist:")
+        .unwrap();
     let all: Vec<String> = stdout[at + 1..]
         .iter()
         .take_while(|l| l.starts_with(' '))
@@ -590,10 +602,18 @@ fn c69_spotcheck_match() {
     ] {
         assert_eq!(late::range_matches(FIXTURE, pos, typed), ok, "{typed:?}");
     }
-    assert_eq!(late::data_start(FIXTURE), 4, "the data part starts at position 4");
+    assert_eq!(
+        late::data_start(FIXTURE),
+        4,
+        "the data part starts at position 4"
+    );
     // On the screen's model: a fixed picker answers position 5 and 17.
     let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
-    let view = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let view = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert_eq!(view.ranges.len(), 2);
     assert_eq!((view.ranges[0].first, view.ranges[0].last), (5, 8));
     assert_eq!((view.ranges[1].first, view.ranges[1].last), (17, 20));
@@ -603,12 +623,20 @@ fn c69_spotcheck_match() {
     );
     assert!(view.ranges[0].last < view.ranges[1].first, "no overlap");
     m.set_spot_range_text(row.kit, FIXTURE, 0, "PZ RY");
-    let v = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert_eq!(v.ranges[0].state, RangeState::Matched);
     assert_eq!(v.ranges[1].state, RangeState::Open);
     assert!(!v.matched);
     m.set_spot_range_text(row.kit, FIXTURE, 1, "dw0s");
-    let v = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert_eq!(late::range_chars(FIXTURE, 17), "dw0s");
     assert!(v.matched, "every range matched");
 }
@@ -616,7 +644,12 @@ fn c69_spotcheck_match() {
 #[test]
 fn c69_spotcheck_mismatch_twice() {
     let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
-    let view = |m: &CreateModel| m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let view = |m: &CreateModel| {
+        m.spot_rows()
+            .into_iter()
+            .find(|v| v.string == FIXTURE)
+            .unwrap()
+    };
     m.set_spot_range_text(row.kit, FIXTURE, 0, "aaaa");
     let v = view(&m);
     assert_eq!(v.ranges[0].state, RangeState::Differs, "T-CE-12");
@@ -655,14 +688,22 @@ fn miss_twice(m: &mut CreateModel, row: &EngraveRow) {
 #[test]
 fn c69_spotcheck_one_char() {
     let (mut m, row) = spot_model(Arc::new(StepPicker::default()));
-    let before = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let before = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     miss_twice(&mut m, &row);
     // The whole plate typed with one character changed.
     let mut typed: Vec<char> = FIXTURE.chars().collect();
     typed[10] = '0';
     let typed: String = typed.into_iter().collect();
     m.set_spot_whole_text(row.kit, FIXTURE, &typed);
-    let v = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert_eq!(
         v.misengraved.as_deref(),
         Some(
@@ -678,15 +719,29 @@ fn c69_spotcheck_one_char() {
     assert_eq!(m.rail()[6].status, RailStatus::Attention);
     // The block is reset with two NEW ranges, and step 7 no longer lists the row as matched.
     assert_ne!(
-        v.ranges.iter().map(|r| (r.first, r.last)).collect::<Vec<_>>(),
-        before.ranges.iter().map(|r| (r.first, r.last)).collect::<Vec<_>>()
+        v.ranges
+            .iter()
+            .map(|r| (r.first, r.last))
+            .collect::<Vec<_>>(),
+        before
+            .ranges
+            .iter()
+            .map(|r| (r.first, r.last))
+            .collect::<Vec<_>>()
     );
     assert_eq!(v.ranges[0].state, RangeState::Open);
     assert!(!v.matched);
     // Ticking the row again at Engrave ends the attention.
     m.set_engraved(row.kit, FIXTURE, true);
     assert_eq!(m.rail()[5].status, RailStatus::Done);
-    assert!(m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap().misengraved.is_none());
+    assert!(
+        m.spot_rows()
+            .into_iter()
+            .find(|v| v.string == FIXTURE)
+            .unwrap()
+            .misengraved
+            .is_none()
+    );
 }
 
 #[test]
@@ -702,7 +757,10 @@ fn c69_spotcheck_many_chars() {
     ] {
         assert_eq!(late::whole_diff(FIXTURE, &typed), n, "{typed:?}");
     }
-    assert_eq!(late::whole_diff(FIXTURE, "mk1 qpzry9x8gf2tvdw0s3jn54khce6mua7l"), 0);
+    assert_eq!(
+        late::whole_diff(FIXTURE, "mk1 qpzry9x8gf2tvdw0s3jn54khce6mua7l"),
+        0
+    );
     let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
     miss_twice(&mut m, &row);
     // Two characters changed: T-CE-16 with N = 2, the tick stays, the block stays.
@@ -711,7 +769,11 @@ fn c69_spotcheck_many_chars() {
     typed[11] = '0';
     let typed: String = typed.into_iter().collect();
     m.set_spot_whole_text(row.kit, FIXTURE, &typed);
-    let v = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert_eq!(v.whole, WholeState::Differs(2));
     assert!(m.engraved(row.kit, FIXTURE), "the step 6 tick stays");
     assert_eq!(m.rail()[5].status, RailStatus::Done);
@@ -722,12 +784,23 @@ fn c69_spotcheck_many_chars() {
     );
     // A text one character longer than the plate with the rest equal counts as 1 differing.
     m.set_spot_whole_text(row.kit, FIXTURE, &format!("{FIXTURE}q"));
-    assert!(m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap().misengraved.is_some());
+    assert!(
+        m.spot_rows()
+            .into_iter()
+            .find(|v| v.string == FIXTURE)
+            .unwrap()
+            .misengraved
+            .is_some()
+    );
     // A text shorter than the plate is not judged.
     let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
     miss_twice(&mut m, &row);
     m.set_spot_whole_text(row.kit, FIXTURE, &FIXTURE[..FIXTURE.len() - 1]);
-    let v = m.spot_rows().into_iter().find(|v| v.string == FIXTURE).unwrap();
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
     assert_eq!(v.whole, WholeState::Open);
     assert!(v.misengraved.is_none() && m.engraved(row.kit, FIXTURE));
 }
@@ -763,7 +836,9 @@ fn c69p_b_spot_ranges() {
     assert_eq!(picker.calls.load(Ordering::SeqCst), n);
     let again = m.spot_rows();
     let ranges = |v: &[late::SpotRowView]| -> Vec<Vec<(usize, usize)>> {
-        v.iter().map(|r| r.ranges.iter().map(|g| (g.first, g.last)).collect()).collect()
+        v.iter()
+            .map(|r| r.ranges.iter().map(|g| (g.first, g.last)).collect())
+            .collect()
     };
     assert_eq!(ranges(&first), ranges(&again));
     // A new Mint gives a picker call again.
@@ -773,7 +848,15 @@ fn c69p_b_spot_ranges() {
         c69::tip_reply(324_700, u64::from(support::TIP_TIME)),
     );
     let mut core = sc.clone();
-    c69::big(|| m.mint(&mut node, &mut core, &c69::CLOCK, &refugium_view::create::RealApi)).unwrap();
+    c69::big(|| {
+        m.mint(
+            &mut node,
+            &mut core,
+            &c69::CLOCK,
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
     assert!(m.minted().is_some());
     m.set_plate_source(Arc::new(FixedPlates(vec![
         format!("@0={FIXTURE}"),
@@ -781,7 +864,10 @@ fn c69p_b_spot_ranges() {
     ])));
     tick_all(&mut m);
     assert!(m.open_step(7));
-    assert!(picker.calls.load(Ordering::SeqCst) > n, "a new Mint picks again");
+    assert!(
+        picker.calls.load(Ordering::SeqCst) > n,
+        "a new Mint picks again"
+    );
     // The W2-V-01 warnings of a Build my own card are the same list at step 8 as at step 5.
     let mut b = bmo_minted();
     let warnings = b.plate_warnings();

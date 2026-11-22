@@ -16,6 +16,44 @@ pub const LOCKED_STEP: &str = "Finish <step> first.";
 /// T-CE-41 (C9-12): "Continue to Engrave", disabled.
 pub const MINT_FIRST: &str = "Mint the Refugium first.";
 
+/// T-CE-01: step 6's intro.
+pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed.";
+/// T-CE-02: step 6's tick.
+pub const ENGRAVED: &str = "Engraved";
+/// T-CE-03: beside the label plate.
+pub const LABEL_OPTIONAL: &str = "Optional: it can be engraved later.";
+/// T-CE-04: under step 6's list.
+pub const ENGRAVE_SEED_NOTE: &str =
+    "Seed plates (MS1) are not listed: each is engraved where its seed is made.";
+/// T-CE-05: step 7's intro.
+pub const CLOSING_INTRO: &str = "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate.";
+/// T-CE-06: step 7 part 2's heading.
+pub const CLOSING_LIST_HEADING: &str = "mr's closing checklist";
+/// T-CE-07: step 7 part 2's tick.
+pub const CLOSING_DONE: &str = "Done";
+/// T-CE-08: step 7 part 3's heading.
+pub const SPOT_HEADING: &str = "Read back each plate";
+/// T-CE-09: step 7 part 3's lead.
+pub const SPOT_LEAD: &str = "Read these characters from the steel, not from this screen. Refugium Wallet made these plates, so this reveals nothing new.";
+/// T-CE-10: a range field's label.
+pub const SPOT_FIELD: &str = "<plate title>: characters <A> to <B>";
+/// T-CE-11: a match.
+pub const SPOT_MATCH: &str = "Matches the plate Refugium Wallet made.";
+/// T-CE-12: a range's first mismatch.
+pub const SPOT_DIFFERS: &str =
+    "These characters differ from the plate Refugium Wallet made. Read them again from the steel.";
+/// T-CE-13: a range's second mismatch.
+pub const SPOT_DIFFERS_TWICE: &str =
+    "They still differ. Type the whole plate as it is on the steel.";
+/// T-CE-14: the whole-plate field's label.
+pub const SPOT_WHOLE_FIELD: &str = "<plate title>, the whole plate";
+/// T-CE-15: one differing character.
+pub const SPOT_ONE_CHAR: &str = "One character differs: <plate title> is misengraved. Destroy it, engrave it again, tick it again at Engrave, then check it here again.";
+/// T-CE-16: two or more differing characters.
+pub const SPOT_MANY_CHARS: &str = "<N> characters differ from the plate Refugium Wallet made. Check that this is <plate title>, then type it again. Make no deposit until every plate matches.";
+/// T-CE-52: under step 7 part 2's rows.
+pub const SIGNER_LINE_NOTE: &str = "mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it.";
+
 // ---- walk-2 PR 2: step 2 (§8.3 "Step 2's page", "Step 2's gate", "Cleared
 // keys notice" [D24-E23]; PROVISIONAL P-8, P-8b, P-8c, P-9, P-10, P-18c).
 // Templates keep the spec's placeholders, filled with `wizard::texts::fill`.
