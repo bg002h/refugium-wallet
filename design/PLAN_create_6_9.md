@@ -164,7 +164,7 @@ Note: M1 to M5 above are the five matcher mutants; M6 is the whole-plate one. Th
 | c69_register_every_seat_line | C | model | TRACE | no seats line | a quorum rule (T-CE-24 gone at two of three) |
 | c69_register_makes_live | C | model | TRACE; plan leg: after the first "Registered" the radio is set back to none: steps 1 to 5 stay read-only and Mint stays disabled (C9-6 item 6 "Live, once set, stays") | nothing locks | live computed from the current radios |
 | c69_register_refuge_choice_bmo | C | model | TRACE | no refuge radios | radios shown for a one-refuge card or a preset; refuge radios enabled once live |
-| c69_register_offline_copy_tick | C | model | TRACE; plan leg: tick T-CE-47, save, reopen: T-CE-47 shows unticked and T-CE-19 is disabled with T-CE-50 again, and the step record's bytes are the same with the tick ticked or not (the tick is not saved) | no T-CE-47 | tick shown on an item minted in this session; T-CE-19 enabled before the tick |
+| c69_register_offline_copy_tick | C | model | TRACE; plan leg: open an item from a save at step 8 (T-CE-47 shows unticked, T-CE-19 disabled with T-CE-50), tick T-CE-47 (T-CE-19 enabled), save, reopen that save: T-CE-47 shows unticked and T-CE-19 is disabled with T-CE-50 again, and the step record's bytes are the same with the tick ticked or not (the tick is not saved) | no T-CE-47 | tick shown on an item minted in this session; T-CE-19 enabled before the tick |
 | c69_register_epoch_refused_at_mint_tip | C | model | TRACE | no refusal path | disabling T-CE-19 without showing mr's panel |
 | c69_step_record_unparsable | C | model | TRACE | live is false on a bad record | treating a bad record as "no record" (not live) |
 | c69p_c_typed_tip_step8 | C | model | step 8's half of c69_register_typed_tip: e computed at the Mint's tip; the fields T-CE-45 and T-CE-46 take digits only and T-CE-48 takes the tip; a typed later tip at which the epoch seam answers e + 1 and T-CE-48 pressed: T-CE-18 names e + 1 and `…-r0e<e+1>s0`, every radio cleared, step 8 not done, live stays; a tip below the kept one shows T-CE-49 and keeps e; the tip fields and T-CE-48 show only while T-CE-19 is not held back by item 3b. Plan leg of C9-6 item 8's last sentence (the I-3 fold): when the seam refuses or answers none for a TYPED tip, e, the kept tip, the rows and the record stay as they were, mr's answer and panel show under the fields, and T-CE-19 is not disabled for that reason | step 8 has no tip fields | clearing e on a mistyped tip; accepting an older tip |
@@ -315,13 +315,15 @@ their own commit. The gate checks that each named test exists (`fn <name>`).
 that C9-16 names (`dashboard_at`, `dashboard_with`, `dashboard_two`, `wait_wallet_at`, `to_balance`, `to_receive`, `balance`,
 `prepare`) is covered by that helper's change. Every mr-gui test that reaches the dashboard (the rows above, the rows
 below, and any other test the E1 RED author finds with `grep -n 'Route::Dashboard' crates/mr-gui/tests/*.rs`) calls
-`set_settings_dir` with a fresh folder (or `None`) and `mark_explained` with its set id first, in E1's RED commit,
+`set_settings_dir` with a fresh folder (or `None`) and `mark_explained` with its set id first, in E1's GREEN commit,
+together with `app_settings::mark_explained` (E1's RED commit has only the `set_settings_dir` calls, which exist today),
 whether or not it fails (C9-16 preamble); each is a row of this table with change `C9-16 preamble` (the gate's
-`--existing` mode checks it exists). From E2 on, each GREEN runs the mr-gui suite once with `XDG_CONFIG_HOME` set to a
-fresh empty folder and then `test ! -e "$XDG_CONFIG_HOME/refugium/app-settings"` (a test that wrote the real settings
-file fails it). After E3 GREEN, every mr-gui test the suite run shows failing because of the new Tab stop (definitions
-On by default makes "refuges" in T-GR-01 a Tab stop whose card opens on focus, C9-10 items 2, 3 and 5) or its card is
-added to this table with change `C9-10 Tab stop` and changed in E3's GREEN commit (they show only once the Tab stop
+`--existing` mode checks it exists). From E2 on, each GREEN runs, once, `export XDG_CONFIG_HOME=$(mktemp -d) && cargo
+nextest run --locked -p mr-gui && test ! -e "$XDG_CONFIG_HOME/refugium/app-settings"` (the `&&` makes the `test` run only
+after nextest exits 0; a test that wrote the real settings file fails it; it checks nothing before E2, when no
+`app-settings` code exists). After E3 GREEN, every mr-gui test the suite run shows failing because of the new Tab stop or
+the card it opens (definitions On by default makes "refuges" in T-GR-01 a Tab stop whose card opens on focus, C9-10
+items 2, 3 and 5) is added to this table with change `C9-10 Tab stop` and changed in E3's GREEN commit (they show only once the Tab stop
 exists). Likely: `grid_tab_order`, `grp_walk_through_the_grid`, `grid_hover_card_opens_on_focus_and_esc_closes`.
 
 | phase | file | test | change |
@@ -346,10 +348,12 @@ Each step is a RED commit (tests only, run to show the failing line) and a GREEN
 - A1 RED: c69_step5_bar, c69p_a_* and the eleven C9-16 rows of phase A rewritten. A1 GREEN: texts (T-CE-40 to T-CE-43),
   rail rules, bars, end note and closing line leave.
 - B1 RED, B1 GREEN: step 6 (c69_rail_locked_reason, c69_engrave_list, c69_engrave_label_optional, c69p_b_engrave_done, c69p_b_plates_refused, the step 6 half of
-  c69p_b_heads). B2: step 7 and c69_engrave_rows_per_string (checklist, spot-check with the picker seam, closing block, c69p_b_spot_ranges); B3: the step record
+  c69p_b_heads). B2: step 7, c69p_b_heads' step 7 half, and c69_engrave_rows_per_string (checklist, spot-check with the picker seam, closing block, c69p_b_spot_ranges); B3: the step record
   kind (c69p_b_step_record_replaced; E-C8, E-C7 applied here).
 - C1: the pin move (alone). C0: the fact report. C2: e at the Mint's tip and its refusal, then the registration file and
-  its name (c69p_c_epoch_kept, c69_register_epoch_refused_at_mint_tip, c69_register_file, c69_register_file_no_node);
+  its name (c69p_c_epoch_kept's first clause only: one request at the Mint's tip, none on reopening step 8; its
+  refuge-change and typed-tip clauses are asserted by c69_register_refuge_choice_bmo and c69p_c_typed_tip_step8 in C3,
+  and the RED commit of C3 adds them to the test; c69_register_epoch_refused_at_mint_tip, c69_register_file, c69_register_file_no_node);
   C3: rows, live, refuge radios, the typed tip, offline tick, saved ticks and the heads (the other C model rows,
   c69p_c_heads and c69_ticks_saved_reopen), and the reopen Continue (`saveload::items::continuation` opens the first of
   steps 6 to 9 not done, C9-8 item 6: c69p_c_continue_first_undone and the five changed save/reopen tests).
@@ -357,7 +361,7 @@ Each step is a RED commit (tests only, run to show the failing line) and a GREEN
   c69p_d_head); D2: the ready note, the run, the finish block moves (c69_finish_*, c69_ready_only_at_watching,
   c69_end_note_gone and the ten rewritten tests); D3: Receive waits (c69_receive_*, w2_receive_warns_on_screen),
   c69_register_typed_tip, c69p_d_new_mint_clears_ticks, c69p_d_statuses_only_two.
-- E1: `app_settings` and its seams, with the dashboard-test changes; E2: the explainer; E3: definitions, Settings, off modal; E4:
+- E1: `app_settings` and its seams, with the dashboard-test changes; E2: the explainer; E3: definitions, Settings, off modal (ERRATA E: the text `Built by design/SPEC_create_6_9.md C9-10.` on one line in SPEC_grid.md); E4:
   journeys and the route walk (c69p_e_def_every_route).
 
 ## Errata applied (C9-14)
