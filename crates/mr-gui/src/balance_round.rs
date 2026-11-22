@@ -1266,6 +1266,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
+                b.set_unplaced_lines(strings(&s.unplaced));
                 b.set_core_line(s.core_line.clone().unwrap_or_default().into());
                 b.set_read_line(s.read_line.as_str().into());
             }
