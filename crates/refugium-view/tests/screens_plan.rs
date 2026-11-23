@@ -3,7 +3,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod balance_support;
-#[allow(dead_code)]
 #[path = "regtest_support/cards.rs"]
 mod cards;
 #[allow(dead_code)]
