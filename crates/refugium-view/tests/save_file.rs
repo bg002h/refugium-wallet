@@ -8883,7 +8883,8 @@ fn slzero_record_and_body_are_zeroize_on_drop() {
 #[test]
 fn slzero_commit_clone_is_zeroizing_type() {
     // `commit` and the previews work on `self.body.clone()`; the copy is a `Body`, and the
-    // preview hands back an `Item`: both zeroize on drop, so no plaintext clone is left behind.
+    // preview hands back an `Item`: this row checks only that those types are `ZeroizeOnDrop`.
+    // `slzero_preview_and_save_leave_no_heap_copy` checks that no plaintext copy is left behind.
     fn clone_of<T: Clone>(t: &T) -> T {
         t.clone()
     }
@@ -8953,5 +8954,165 @@ fn slzero_argon2_zeroize_feature_on() {
     assert!(
         text.contains("argon2 feature \"zeroize\""),
         "argon2's zeroize feature is off:\n{text}"
+    );
+}
+
+// ---- slzero heap rows: read the process's memory after a drop ----------------------------
+
+/// Byte `i` of the heap-scan marker. No byte is zero, so a zeroized byte never matches.
+#[cfg(target_os = "linux")]
+fn slzero_marker_byte(i: usize) -> u8 {
+    (i as u8).wrapping_mul(7).wrapping_add(0x5b)
+}
+
+/// The marker's length.
+#[cfg(target_os = "linux")]
+const SLZERO_MARKER_LEN: usize = 64;
+
+/// The rows match the marker from this byte on: free() may write its own data over a freed
+/// block's first 16 bytes, and the rest is what a missing zeroize leaves.
+#[cfg(target_os = "linux")]
+const SLZERO_TAIL: usize = 16;
+
+#[cfg(target_os = "linux")]
+fn slzero_marker() -> Vec<u8> {
+    (0..SLZERO_MARKER_LEN).map(slzero_marker_byte).collect()
+}
+
+/// Copies of the marker's bytes 16..64 in this process's writable mappings, read through
+/// /proc/self/mem. It allocates nothing (the caller makes `maps` and `buf`), holds no copy of
+/// the marker (it compares against `slzero_marker_byte`), and skips matches inside `buf`.
+#[cfg(target_os = "linux")]
+fn slzero_heap_copies(maps: &mut Vec<u8>, buf: &mut [u8]) -> usize {
+    use std::io::Read;
+    use std::os::unix::fs::FileExt;
+    let want = SLZERO_MARKER_LEN - SLZERO_TAIL;
+    let first = slzero_marker_byte(SLZERO_TAIL);
+    let own = buf.as_ptr() as u64..buf.as_ptr() as u64 + buf.len() as u64;
+    maps.clear();
+    let cap = maps.capacity();
+    fs::File::open("/proc/self/maps")
+        .unwrap()
+        .read_to_end(maps)
+        .unwrap();
+    assert!(maps.len() < cap, "the maps buffer grew");
+    let mem = fs::File::open("/proc/self/mem").unwrap();
+    let step = buf.len() - want + 1;
+    let mut n = 0;
+    for line in maps.split(|&b| b == b'\n') {
+        let mut field = line.split(|&b| b == b' ').filter(|f| !f.is_empty());
+        let (Some(range), Some(perm)) = (field.next(), field.next()) else {
+            continue;
+        };
+        let name = field.nth(3).unwrap_or(b"");
+        if !perm.starts_with(b"rw") || name.starts_with(b"[v") {
+            continue;
+        }
+        let range = std::str::from_utf8(range).unwrap();
+        let (a, b) = range.split_once('-').unwrap();
+        let (a, b) = (
+            u64::from_str_radix(a, 16).unwrap(),
+            u64::from_str_radix(b, 16).unwrap(),
+        );
+        let mut at = a;
+        while at < b {
+            let len = (b - at).min(buf.len() as u64) as usize;
+            if mem.read_exact_at(&mut buf[..len], at).is_err() {
+                break;
+            }
+            let limit = if at + len as u64 >= b { len } else { step };
+            for i in 0..limit.min((len + 1).saturating_sub(want)) {
+                if buf[i] == first
+                    && (1..want).all(|k| buf[i + k] == slzero_marker_byte(SLZERO_TAIL + k))
+                    && !own.contains(&(at + i as u64))
+                {
+                    n += 1;
+                }
+            }
+            at += step as u64;
+        }
+    }
+    n
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn slzero_record_drop_wipes_heap() {
+    use std::os::unix::fs::FileExt;
+    let mem = fs::File::open("/proc/self/mem").unwrap();
+    let r = Record {
+        kind: KIND_NAME,
+        tier: 0,
+        data: slzero_marker(),
+    };
+    let at = r.data.as_ptr() as u64;
+    let mut seen = [0u8; SLZERO_MARKER_LEN];
+    mem.read_exact_at(&mut seen, at).unwrap();
+    assert!(
+        (0..SLZERO_MARKER_LEN).all(|i| seen[i] == slzero_marker_byte(i)),
+        "the read finds the record's bytes"
+    );
+    // Nothing allocates between the drop and the read.
+    drop(r);
+    mem.read_exact_at(&mut seen, at).unwrap();
+    let kept = (SLZERO_TAIL..SLZERO_MARKER_LEN)
+        .filter(|&i| seen[i] == slzero_marker_byte(i))
+        .count();
+    assert_eq!(kept, 0, "drop left {kept} of the record's 48 checked bytes");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn slzero_preview_and_save_leave_no_heap_copy() {
+    let mut maps = Vec::with_capacity(1 << 20);
+    let mut buf = vec![0u8; 1 << 20];
+    let dir = scratch("slzero_heap");
+    let path = dir.join("w.dat");
+    let secret = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: slzero_marker(),
+    };
+    let mut f = create_file(&std_services(), &path, "pw", vec![secret]);
+    let id = item_id(&f);
+    let before = slzero_heap_copies(&mut maps, &mut buf);
+    assert!(before >= 1, "the open file's body holds the marker");
+    let preview = f.preview_save(id, None, &[draft(2, 4)]).unwrap();
+    drop(preview);
+    let after_preview = slzero_heap_copies(&mut maps, &mut buf);
+    assert!(
+        after_preview <= before,
+        "preview_save left a plaintext copy: before {before}, after {after_preview}"
+    );
+    f.save(id, &[draft(2, 4)]).unwrap();
+    let after_save = slzero_heap_copies(&mut maps, &mut buf);
+    assert_eq!(
+        after_save, 0,
+        "save (commit) left a plaintext copy: before {before}, after {after_save}"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn slzero_save_encode_leaves_no_heap_copy() {
+    let mut maps = Vec::with_capacity(1 << 20);
+    let mut buf = vec![0u8; 1 << 20];
+    let dir = scratch("slzero_heap_kept");
+    let path = dir.join("w.dat");
+    // A kind save keeps byte for byte, so the body commit encodes and seals holds the marker.
+    let kept = Record {
+        kind: 0x7fff,
+        tier: 3,
+        data: slzero_marker(),
+    };
+    let mut f = create_file(&std_services(), &path, "pw", vec![kept]);
+    let id = item_id(&f);
+    let before = slzero_heap_copies(&mut maps, &mut buf);
+    assert!(before >= 1, "the open file's body holds the marker");
+    f.save(id, &[draft(2, 4)]).unwrap();
+    let after = slzero_heap_copies(&mut maps, &mut buf);
+    assert!(
+        after <= before,
+        "save (commit) left a copy of the encoded body: before {before}, after {after}"
     );
 }

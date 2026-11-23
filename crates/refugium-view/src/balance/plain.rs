@@ -81,6 +81,18 @@ fn lock_words(w: &str) -> Option<String> {
         return Some(ANY_TIME.to_owned());
     }
     if let Some(rest) = w.strip_prefix("each UTXO's confirmation + ") {
+        // mr's block waits carry " (<a> to <b> <unit>)" after the word
+        // (`blocks_wait_text`); the line below recomputes it, so drop it here.
+        let rest = match rest.split_once(" (") {
+            Some((head, range)) => {
+                let (a, b) = range.strip_suffix(')')?.split_once(" to ")?;
+                let (b, u) = b.split_once(' ')?;
+                whole(a)?;
+                whole(b)?;
+                matches!(u, "days" | "hours" | "minutes").then_some(head)?
+            }
+            None => rest,
+        };
         let (n, unit) = rest.rsplit_once(' ')?;
         let n = whole(n)?;
         return match unit {
