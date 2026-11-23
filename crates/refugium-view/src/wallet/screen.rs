@@ -84,6 +84,10 @@ pub struct WalletScreen {
     pub lanes: Vec<Lane>,
     /// One row per counted output, newest first, for the Activity list (every wallet).
     pub activity: Vec<ActivityRow>,
+    /// The Activity card's heading (W-A2-2: it lists coins held, not a history).
+    pub activity_heading: String,
+    /// The line under that heading saying what the list leaves out.
+    pub activity_note: String,
     /// "Who can spend, and from when": the plain line's (who, when) pairs (date wallets only).
     pub who: Vec<(String, String)>,
     /// The picture's state, set by the balance model from the grid's cell; `None` without one.
@@ -127,6 +131,8 @@ pub struct Lane {
 /// One row of the Activity list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActivityRow {
+    /// What the row is: "Coin", or "Coin, unconfirmed" (never "Received": change and moved coins are not receipts).
+    pub what: String,
     /// Its confirmations (mr dates no past block); empty while unconfirmed.
     pub when: String,
     /// The arrival block, `block 999,996`; empty while unconfirmed.
@@ -180,6 +186,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             .filter(|c| c.confirmations == 0)
             .map(|c| c.sats)
             .sum(),
+        activity_heading: texts::ACTIVITY_HEADING.to_owned(),
+        activity_note: texts::ACTIVITY_NOTE.to_owned(),
         ..WalletScreen::default()
     };
     s.total = sbtc(s.confirmed.saturating_add(s.unconfirmed));
@@ -385,6 +393,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         let amount = sbtc(coin.sats);
         if coin.confirmations == 0 {
             s.activity.push(ActivityRow {
+                what: texts::ACTIVITY_COIN_UNCONFIRMED.to_owned(),
                 when: String::new(),
                 block: String::new(),
                 amount,
@@ -412,6 +421,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             date_opens.clone().unwrap_or_default()
         };
         s.activity.push(ActivityRow {
+            what: texts::ACTIVITY_COIN.to_owned(),
             when: texts::confirmations(coin.confirmations),
             block: format::block(h as i64),
             amount,
