@@ -2367,4 +2367,54 @@ mod tests {
         assert_eq!(folder_of(Path::new("a/work.dat")), Path::new("a"));
         assert_eq!(folder_of(Path::new("/a/b/work.dat")), Path::new("/a/b"));
     }
+
+    /// Services that touch no file: no app-data folder, no home.
+    fn bare_services() -> SaveServices {
+        use super::super::file::{OsRandom, StdOps, SystemClock};
+        use super::super::format::KdfParams;
+        use std::sync::Arc;
+        SaveServices {
+            clock: Arc::new(SystemClock),
+            ops: Arc::new(StdOps),
+            kdf: KdfParams::TEST,
+            random: Arc::new(OsRandom),
+            env: Default::default(),
+        }
+    }
+
+    /// Whether every byte of `text`'s block (its whole capacity) is zero once it is empty.
+    fn block_is_zero(text: &mut String) -> bool {
+        assert!(text.is_empty(), "the field was emptied");
+        assert!(text.capacity() > 0, "the field kept its block");
+        // SAFETY: nothing is written; every byte of the block was written when the field held
+        // the typed text, so reading it back is reading initialized bytes.
+        let block = unsafe { text.as_mut_vec() }.spare_capacity_mut();
+        block.iter().all(|b| unsafe { b.assume_init() } == 0)
+    }
+
+    // T5 empties both fields: their blocks are wiped, not only emptied.
+    #[test]
+    fn slpw_save_mismatch_wipes_in_place() {
+        let svc = bare_services();
+        let mut d = SaveDialog::new(&svc);
+        d.set_path("work.dat");
+        d.set_password("one-password-typed");
+        d.set_again("another-password-typed");
+        assert!(d.press_save(&svc, Vec::new()).is_none());
+        assert_eq!(d.message(), Some(T5));
+        assert!(block_is_zero(&mut d.password), "Password's block");
+        assert!(block_is_zero(&mut d.again), "Password again's block");
+    }
+
+    // T13 empties the password: its block is wiped, not only emptied.
+    #[test]
+    fn slpw_open_t13_wipes_in_place() {
+        let svc = bare_services();
+        let mut d = OpenDialog::new(&svc);
+        d.set_password("a-password-typed");
+        let (mut create, mut session) = (CreateModel::new(), SaveSession::new());
+        assert!(!d.finish(Err(OpenError::Unreadable), &mut create, &mut session));
+        assert_eq!(d.message(), Some(T13));
+        assert!(block_is_zero(&mut d.password), "Password's block");
+    }
 }
