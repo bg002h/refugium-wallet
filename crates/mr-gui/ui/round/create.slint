@@ -3056,13 +3056,13 @@ component FinishBlock inherits VerticalLayout {
             WizButton {
                 label: RestoreBridge.check-label;
                 enabled: RestoreBridge.check-enabled;
-                reason: RestoreBridge.check-reason;
+                reason: RestoreBridge.finish-check-reason;
                 clicked => { RestoreBridge.check(); }
             }
         }
         // W-A4: while item 3's question waits, its own text and the bar's reason say so once.
-        if RestoreBridge.check-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.check-reason; }
-        if RestoreBridge.watch-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.watch-reason; }
+        if RestoreBridge.finish-check-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-check-reason; }
+        if RestoreBridge.finish-watch-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-watch-reason; }
         if RestoreBridge.s6-state-name != "": Text {
             text: RestoreBridge.s6-state-name;
             font-family: Theme.body;

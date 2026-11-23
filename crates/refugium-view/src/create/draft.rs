@@ -293,6 +293,7 @@ impl CreateModel {
             plate_source: _,
             range_picker: _,
             run_watching: _,
+            finish_holds: _,
             epoch_api: _,
             export_api: _,
             mint_cleared: _,

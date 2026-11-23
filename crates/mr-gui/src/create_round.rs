@@ -2247,6 +2247,11 @@ fn draw(app: &AppWindow, c: &Shared) {
         .restore_handle()
         .is_some_and(|r| r.finish_watching());
     ctl.model.set_run_watching(watching);
+    let holds = ctl
+        .save
+        .restore_handle()
+        .is_some_and(|r| r.finish_held());
+    ctl.model.set_finish_holds(holds);
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;

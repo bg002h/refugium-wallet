@@ -269,7 +269,7 @@ impl CreateModel {
         let Some(m) = self.minted.as_ref() else {
             return Gate::off(String::new());
         };
-        if let Some(line) = job_line_on_create(node) {
+        if let Some(line) = job_line_on_create(node, self.finish_holds) {
             return Gate::off(line);
         }
         if node.state() != &NodeState::Synced {
@@ -426,6 +426,12 @@ impl CreateModel {
     /// The screen says whether the finish's run stands at Watching (Restore step 6's state).
     pub fn set_run_watching(&mut self, watching: bool) {
         self.run_watching = watching;
+    }
+
+    /// The screen says whether Restore holds the finish's inputs (Create's finish block, with the
+    /// wallet-file question's buttons, shows then; fold rw181 I-1).
+    pub fn set_finish_holds(&mut self, holds: bool) {
+        self.finish_holds = holds;
     }
 
     /// The ready note (C9-8 item 3): title T-CE-29 and line T-CE-30, shown while every step 1 to 9

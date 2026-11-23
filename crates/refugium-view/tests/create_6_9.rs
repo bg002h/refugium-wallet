@@ -1898,4 +1898,18 @@ fn fold_rw181_i1_step9_reasons_name_restore_when_nothing_below() {
     node.set_run_waits(true);
     let line = refugium_node::job::RUN_WAITS_LINE;
     assert_eq!(m.first_address_gate(&node).reason.as_deref(), Some(line));
+    assert_eq!(m.finish_gate(&node).reason.as_deref(), Some(line));
+}
+
+/// Fold rw181 I-1, the other half: while Restore holds the finish's inputs the buttons are below
+/// (Create's finish block), and the reasons say so.
+#[test]
+fn fold_rw181_i1_step9_reasons_say_below_when_buttons_below() {
+    let (mut m, mut node, _sc) = preset_step9();
+    let _t = node.begin_job(refugium_node::job::JobKind::Run).unwrap();
+    node.set_run_waits(true);
+    m.set_finish_holds(true);
+    let line = Some(cr::RUN_WAITS_LINE_CREATE);
+    assert_eq!(m.first_address_gate(&node).reason.as_deref(), line);
+    assert_eq!(m.finish_gate(&node).reason.as_deref(), line);
 }

@@ -733,6 +733,9 @@ pub struct CreateModel {
     range_picker: std::sync::Arc<dyn late::RangePicker>,
     /// Whether the finish's run stands at Watching (set by the screen before it draws, C9-8).
     run_watching: bool,
+    /// Whether Restore holds the finish's inputs, so Create's finish block shows the wallet-file
+    /// question's buttons below (set by the screen before it draws; fold rw181 I-1).
+    finish_holds: bool,
     /// The epoch seam of step 8 (C9-6 item 8); the default calls mr.
     epoch_api: register::EpochApi,
     /// The `api::export` seam of step 9's job; the default calls mr.
@@ -863,6 +866,7 @@ impl CreateModel {
             plate_source: std::sync::Arc::new(late::MrPlates),
             range_picker: std::sync::Arc::new(late::OsPicker),
             run_watching: false,
+            finish_holds: false,
             epoch_api: register::EpochApi(std::sync::Arc::new(crate::balance::RealAddressApi)),
             export_api: first_address::ExportApi(std::sync::Arc::new(
                 crate::restore::check::RealApi,
@@ -4121,7 +4125,8 @@ impl CreateModel {
         {
             return Gate::off(W2_M_01);
         }
-        if let Some(line) = texts::job_line_on_create(node) {
+        // Step 4 shows no wallet-file buttons: the node's own line, which names Restore's step 6.
+        if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
         if let Some(g) = self.step3_gate_off() {
@@ -4722,7 +4727,7 @@ impl CreateModel {
                 reason: None,
             };
         }
-        if let Some(line) = texts::job_line_on_create(node) {
+        if let Some(line) = texts::job_line_on_create(node, self.finish_holds) {
             return Gate::off(line);
         }
         if node.state() != &NodeState::Synced {
