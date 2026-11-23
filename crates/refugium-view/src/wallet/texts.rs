@@ -86,7 +86,7 @@ pub fn confirmations(n: u64) -> String {
     }
 }
 /// The Activity card's heading (W-A2-2): the list is the coins held, not a transaction history.
-pub const ACTIVITY_HEADING: &str = "Coins in this wallet";
+pub const ACTIVITY_HEADING: &str = "Activity";
 /// The line under that heading (W-A2-2).
 pub const ACTIVITY_NOTE: &str =
     "Each row is a coin you hold now. Payments and moves out of this wallet are not listed.";

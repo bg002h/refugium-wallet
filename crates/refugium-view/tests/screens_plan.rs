@@ -4444,7 +4444,7 @@ fn w_a2_2_activity_rows_are_coins_not_receipts() {
         .screen();
     assert_eq!(s.activity[0].what, "Coin, unconfirmed");
     assert_eq!(s.activity[1].what, "Coin");
-    assert_eq!(s.activity_heading, "Coins in this wallet");
+    assert_eq!(s.activity_heading, "Activity");
     assert_eq!(
         s.activity_note,
         "Each row is a coin you hold now. Payments and moves out of this wallet are not listed."

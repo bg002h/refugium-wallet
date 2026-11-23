@@ -3176,11 +3176,11 @@ fn w_a2_2_gui_coin_list_heading_and_rows() {
     use slint::Model as _;
     let app = wait_wallet(Epoch(2), Epoch(1));
     let sb = app.global::<ShellBridge>();
-    assert_eq!(sb.get_wallet_activity_heading(), "Coins in this wallet");
+    assert_eq!(sb.get_wallet_activity_heading(), "Activity");
     assert!(sb.get_wallet_activity_note().contains("not listed"));
     let a = sb.get_wallet_activity().row_data(0).expect("a row");
     assert_eq!(a.what, "Coin");
-    assert!(common::shows_line(&app, "Coins in this wallet"));
+    assert!(common::shows_line(&app, "Activity"));
     assert!(!common::shows_line(&app, "Received"));
 }
 
