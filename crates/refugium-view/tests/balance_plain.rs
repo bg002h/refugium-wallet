@@ -202,3 +202,22 @@ fn wf2_read_label_takes_mr_day_range() {
         "{label}"
     );
 }
+
+/// W-F2: a parenthesis that is not mr's " (<a> to <b> <unit>)" range is not read.
+#[test]
+fn wf2_wait_label_with_bad_range_is_not_read() {
+    for bad in [
+        "4,320 blocks (bogus)",
+        "4,320 blocks (27 to 33 weeks)",
+        "4,320 blocks (27 to 33)",
+        "4,320 blocks (x to 33 days)",
+        "4,320 blocks (27 to y days)",
+        "4,320 blocks (27 to 33 days",
+        "4,320 blocks (27 to 33 days))",
+    ] {
+        let label = format!(
+            "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + {bad}; shape 0 (id c4456e04)"
+        );
+        assert_eq!(plain_conditions(&label, true), None, "{label}");
+    }
+}
