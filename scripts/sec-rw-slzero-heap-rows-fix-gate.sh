@@ -3,9 +3,10 @@
 # rw163-s2-i1-record-drop-untested and rw163-s2-i3-plain-clone-untested; small-fix track, tests only).
 #
 # Modes:
-#   red    BASE as it is (no block): each of the three plants leaves every slzero row green, which is
+#   red    BASE as it is (no block): each of the four plants leaves every slzero row green, which is
 #          the defect (P1: Record's Drop without `self.data.zeroize()`; P2: preview_save makes and drops
-#          a plain Vec<u8> of the body's record bytes; P3: commit does the same)
+#          a plain Vec<u8> of the body's record bytes; P3: commit does the same; P4: commit
+#          encodes the body into a plain Vec<u8>, not a SecretBytes)
 #   proof  BASE plus the FIX's blocks: the slzero family passes REPEAT times in a row, and under each
 #          plant it fails REPEAT times in a row with the rows and messages the FIX document states;
 #          then cargo fmt --check and clippy -D warnings (native) on that tree
@@ -27,7 +28,9 @@
 # theirs changes) and the rest of the workspace suite (CI on the head); plain `cargo test` (libtest
 # threads share one heap, so the whole-memory count in the preview/save row is only meant for
 # nextest's one-test-per-process runs); preview_inputs, set_inputs, add_item and delete_item (no plant
-# targets them).
+# targets them); a plain copy that is freed and whose chunk a later same-size allocation reuses before
+# the scan is not seen (with a kept-kind marker, edit_rewrite's old.clone() reuses the chunk and P2/P3
+# pass): the rows catch the plants as placed and are not a proof that no freed plain copy exists.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -77,6 +80,7 @@ $LEAK
 P3="$FILE|679{/^        let mut body = self\.body\.clone();\$/a\\
 $LEAK
 }"
+P4="$FILE|683{s/let plain = SecretBytes::new(body\.encode()\.map_err(|_| SaveError::Full)?);\$/let plain = body.encode().map_err(|_| SaveError::Full)?;/}"
 plant() { # <name> <file|sed>: the gate checks that it changed the file
   local f=${2%%|*} prog=${2#*|}
   ( cd "$tree" && sed -i "$prog" "$f" && ! git diff --quiet -- "$f" ) && good "plant $1 applied to $f" \
@@ -91,7 +95,7 @@ has() { grep -qF -- "$2" "$out/$1.txt"; }
 
 red() {
   local p
-  for p in P1 P2 P3; do
+  for p in P1 P2 P3 P4; do
     plant "$p" "${!p}"
     run "red-$p"; rc=$?
     if [ "$rc" -eq 0 ] && has "red-$p" "6 tests run: 6 passed"; then
@@ -121,22 +125,25 @@ proof() {
   ok=0
   for i in $(seq 1 "$REPEAT"); do
     run "green-$i"; rc=$?
-    expect "green run $i" "green-$i" 0 "8 tests run: 8 passed" && ok=$((ok + 1))
+    expect "green run $i" "green-$i" 0 "9 tests run: 9 passed" && ok=$((ok + 1))
   done
-  [ "$ok" = "$REPEAT" ] && good "green: 8 tests run: 8 passed, $ok of $REPEAT runs"
-  for p in P1 P2 P3; do
+  [ "$ok" = "$REPEAT" ] && good "green: 9 tests run: 9 passed, $ok of $REPEAT runs"
+  for p in P1 P2 P3 P4; do
     plant "$p" "${!p}"
     ok=0
     for i in $(seq 1 "$REPEAT"); do
       run "proof-$p-$i"; rc=$?
       case $p in
-        P1) expect "proof $p run $i" "proof-$p-$i" 1 "8 tests run: 6 passed, 2 failed" \
+        P1) expect "proof $p run $i" "proof-$p-$i" 1 "9 tests run: 6 passed, 3 failed" \
               "drop left 48 of the record's 48 checked bytes" \
+              "preview_save left a plaintext copy: before 1, after 2" \
+              "save (commit) left a copy of the encoded body: before 1, after 3" ;;
+        P2) expect "proof $p run $i" "proof-$p-$i" 1 "9 tests run: 8 passed, 1 failed" \
               "preview_save left a plaintext copy: before 1, after 2" ;;
-        P2) expect "proof $p run $i" "proof-$p-$i" 1 "8 tests run: 7 passed, 1 failed" \
-              "preview_save left a plaintext copy: before 1, after 2" ;;
-        P3) expect "proof $p run $i" "proof-$p-$i" 1 "8 tests run: 7 passed, 1 failed" \
+        P3) expect "proof $p run $i" "proof-$p-$i" 1 "9 tests run: 8 passed, 1 failed" \
               "save (commit) left a plaintext copy: before 1, after 1" ;;
+        P4) expect "proof $p run $i" "proof-$p-$i" 1 "9 tests run: 8 passed, 1 failed" \
+              "save (commit) left a copy of the encoded body: before 1, after 2" ;;
       esac && ok=$((ok + 1))
     done
     [ "$ok" = "$REPEAT" ] && good "proof $p: fails as stated, $ok of $REPEAT runs"

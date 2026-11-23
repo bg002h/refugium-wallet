@@ -11,14 +11,14 @@
 | # | key | secret row | what changes |
 |---|---|---|---|
 | 1 | i1 | `rw163-s2-i1-record-drop-untested` | New row `slzero_record_drop_wipes_heap`: it reads the freed record's own bytes after `drop` and fails when `Drop for Record` (format.rs:326-328) no longer zeroizes `data` |
-| 2 | i3 | `rw163-s2-i3-plain-clone-untested` | New row `slzero_preview_and_save_leave_no_heap_copy`: it counts copies of a marker record's bytes in the process's writable memory around `preview_save` (file.rs:613-622) and `save` (`commit`, file.rs:661-704), and fails when either leaves a plain copy behind. The comment of `slzero_commit_clone_is_zeroizing_type` (save_file.rs:8876-8877) says it checks types only |
+| 2 | i3 | `rw163-s2-i3-plain-clone-untested` | New row `slzero_preview_and_save_leave_no_heap_copy`: it counts copies of a marker record's bytes in the process's writable memory around `preview_save` (file.rs:613-622) and `save` (`commit`, file.rs:661-704), and fails when either leaves a plain copy behind. A third row, `slzero_save_encode_leaves_no_heap_copy`, does the same around `save` with a kind that `save` keeps, so the body `commit` encodes and seals holds the marker (the first row's marker kind is replaced before `commit` encodes). The comment of `slzero_commit_clone_is_zeroizing_type` (save_file.rs:8876-8877) says it checks types only |
 
 Blocks are tagged ```` ```diff fix-<kind>-<key> ````: T a test that changes, R new rows. The build applies them in document order with `git apply --recount` (the gate does this).
 
 | block | kind | file |
 |---|---|---|
 | `fix-T-comment` | T | crates/refugium-view/tests/save_file.rs (the comment of `slzero_commit_clone_is_zeroizing_type`) |
-| `fix-R-rows` | R | crates/refugium-view/tests/save_file.rs (after `slzero_argon2_zeroize_feature_on`, the end of the file: three helpers, two constants, two rows) |
+| `fix-R-rows` | R | crates/refugium-view/tests/save_file.rs (after `slzero_argon2_zeroize_feature_on`, the end of the file: three helpers, two constants, three rows) |
 
 Commit: one commit, blocks `fix-T-comment` and `fix-R-rows`. There is no production change, so there is no GREEN code commit: the rows pass on the base, and their RED is the plants of section 5 (each plant is the defect the secret row names; each is seen to pass every existing row and to fail a new one).
 
@@ -33,7 +33,8 @@ Nothing changes. The rows only read this test process's own memory (`/proc/self/
 - `slzero_record_drop_wipes_heap` does not scan. It opens `/proc/self/mem` first, takes `r.data.as_ptr()`, reads the 64 bytes there into a stack array (positive control: all 64 match), drops `r`, and reads the same address again. Nothing allocates between the drop and the read, so no other allocation can reuse the block. Reading through `/proc/self/mem` is a file read, not a Rust dereference of freed memory (no UB). It asserts that none of bytes 16..64 still matches.
 - `slzero_preview_and_save_leave_no_heap_copy` must find a copy whose address it does not know, so it counts copies of bytes 16..64 in every `rw` mapping except `[v*]` ones (`[vvar]`, `[vsyscall]`), through `/proc/self/mem` in 1 MiB chunks that overlap by 47 bytes. The scan itself allocates nothing (the caller makes the maps buffer, 1 MiB capacity, asserted not to grow, and the chunk buffer), keeps no copy of the marker (it compares with `slzero_marker_byte`), and does not count a match inside its own chunk buffer. So the only copies it can see are the program's.
 - The trial row of review I-1 counted copies of a needle held on the heap with a fresh buffer per mapping; its counts were 24 and 26, which is the noise the recon asked about. The design above removes those sources: the measured counts are exact and the same on every run (section 6: before 1, after the preview 1, after the save 0 on the base; P2 gives after 2, P3 gives after 1).
-- Scope: these counts hold under nextest's one test per process (the CI command, `cargo nextest run --locked --workspace --all-targets`). Under plain `cargo test`, other test threads share the heap; their allocations can only overwrite stale copies (a count can fall, never rise), so a plant could be missed there but a clean tree cannot fail.
+- Scope: these counts hold under nextest's one test per process (the CI command, `cargo nextest run --locked --workspace --all-targets`). Under plain `cargo test`, other test threads share the heap; their allocations can overwrite stale copies (a count can fall) and the live marker of `slzero_record_drop_wipes_heap` can add one (a count can rise), so a plant could be missed there, and the live marker of `slzero_record_drop_wipes_heap` on another thread could raise a count.
+- Limit: a plain copy that is freed and whose chunk a later same-size allocation reuses before the scan is not seen (with a kept-kind marker, `edit_rewrite`'s `old.clone()` reuses the chunk and P2/P3 pass). The rows catch the plants as placed; they are not a proof that no freed plain copy exists.
 - Platform: both rows and their helpers are `#[cfg(target_os = "linux")]`; on Windows (CI's windows job) they compile out.
 
 ## 4. Tests that change
@@ -62,7 +63,7 @@ diff --git a/crates/refugium-view/tests/save_file.rs b/crates/refugium-view/test
 diff --git a/crates/refugium-view/tests/save_file.rs b/crates/refugium-view/tests/save_file.rs
 --- a/crates/refugium-view/tests/save_file.rs
 +++ b/crates/refugium-view/tests/save_file.rs
-@@ -8946,3 +8947,138 @@ fn slzero_argon2_zeroize_feature_on() {
+@@ -8946,3 +8947,163 @@ fn slzero_argon2_zeroize_feature_on() {
          "argon2's zeroize feature is off:\n{text}"
      );
  }
@@ -201,6 +202,31 @@ diff --git a/crates/refugium-view/tests/save_file.rs b/crates/refugium-view/test
 +        "save (commit) left a plaintext copy: before {before}, after {after_save}"
 +    );
 +}
++
++#[cfg(target_os = "linux")]
++#[test]
++fn slzero_save_encode_leaves_no_heap_copy() {
++    let mut maps = Vec::with_capacity(1 << 20);
++    let mut buf = vec![0u8; 1 << 20];
++    let dir = scratch("slzero_heap_kept");
++    let path = dir.join("w.dat");
++    // A kind save keeps byte for byte, so the body commit encodes and seals holds the marker.
++    let kept = Record {
++        kind: 0x7fff,
++        tier: 3,
++        data: slzero_marker(),
++    };
++    let mut f = create_file(&std_services(), &path, "pw", vec![kept]);
++    let id = item_id(&f);
++    let before = slzero_heap_copies(&mut maps, &mut buf);
++    assert!(before >= 1, "the open file's body holds the marker");
++    f.save(id, &[draft(2, 4)]).unwrap();
++    let after = slzero_heap_copies(&mut maps, &mut buf);
++    assert!(
++        after <= before,
++        "save (commit) left a copy of the encoded body: before {before}, after {after}"
++    );
++}
 ```
 
 ## 6. RED rows (run on the base, `4656cd30`)
@@ -212,6 +238,7 @@ Plants (the gate applies each with sed, anchored on the base's line and text, an
 | P1 | format.rs:327 | delete `self.data.zeroize();` (the body of `Drop for Record`) | secret row i1 (review plant 1) |
 | P2 | file.rs:619 (preview_save, after `let mut body = self.body.clone();`) | add `let plain: Vec<u8> = body.items.iter().flat_map(\|i\| i.records.iter()).flat_map(\|r\| r.data.iter().copied()).collect(); std::hint::black_box(&plain); drop(plain);` | secret row i3, preview (review plant 2, with a plain drop instead of `mem::forget`: the harder case, as the block is freed) |
 | P3 | file.rs:679 (commit, same line) | the same line | secret row i3, commit |
+| P4 | file.rs:683 (commit) | remove the `SecretBytes` wrapper: `let plain = body.encode().map_err(\|_\| SaveError::Full)?;` | secret row i3, commit: the encoded body (the main plaintext copy commit makes) is a plain `Vec<u8>` |
 
 Command (inside `nix develop .#`): `cargo nextest run --locked --build-jobs 2 -j 2 -p refugium-view --test save_file --no-fail-fast slzero_`
 
@@ -220,10 +247,12 @@ Command (inside `nix develop .#`): `cargo nextest run --locked --build-jobs 2 -j
 | RED-1 | base + P1, no block | `6 tests run: 6 passed` (the defect: no row catches a Drop that does not zeroize) |
 | RED-2 | base + P2, no block | `6 tests run: 6 passed` (no row catches a plain copy in preview_save) |
 | RED-3 | base + P3, no block | `6 tests run: 6 passed` (no row catches a plain copy in commit) |
-| GREEN | base + both blocks | `8 tests run: 8 passed`, 20 of 20 runs |
-| PROOF-1 | blocks + P1 | `8 tests run: 6 passed, 2 failed`; `slzero_record_drop_wipes_heap` panics `drop left 48 of the record's 48 checked bytes`; `slzero_preview_and_save_leave_no_heap_copy` panics `preview_save left a plaintext copy: before 1, after 2`; 20 of 20 runs |
-| PROOF-2 | blocks + P2 | `8 tests run: 7 passed, 1 failed`; `preview_save left a plaintext copy: before 1, after 2`; 20 of 20 runs |
-| PROOF-3 | blocks + P3 | `8 tests run: 7 passed, 1 failed`; `save (commit) left a plaintext copy: before 1, after 1`; 20 of 20 runs |
+| RED-4 | base + P4, no block | `6 tests run: 6 passed` (no row catches a plain encoded body in commit) |
+| GREEN | base + both blocks | `9 tests run: 9 passed`, 20 of 20 runs |
+| PROOF-1 | blocks + P1 | `9 tests run: 6 passed, 3 failed`; `slzero_record_drop_wipes_heap` panics `drop left 48 of the record's 48 checked bytes`; `slzero_preview_and_save_leave_no_heap_copy` panics `preview_save left a plaintext copy: before 1, after 2`; `slzero_save_encode_leaves_no_heap_copy` panics `save (commit) left a copy of the encoded body: before 1, after 3`; 20 of 20 runs |
+| PROOF-2 | blocks + P2 | `9 tests run: 8 passed, 1 failed`; `preview_save left a plaintext copy: before 1, after 2`; 20 of 20 runs |
+| PROOF-3 | blocks + P3 | `9 tests run: 8 passed, 1 failed`; `save (commit) left a plaintext copy: before 1, after 1`; 20 of 20 runs |
+| PROOF-4 | blocks + P4 | `9 tests run: 8 passed, 1 failed`; `save (commit) left a copy of the encoded body: before 1, after 2`; 20 of 20 runs |
 
 The 20-run repeats are the noise check the recon asked for: every run of every state gave the same counts.
 
@@ -234,6 +263,7 @@ The 20-run repeats are the noise check the recon asked for: every run of every s
 | rw163-s2-i1 | Record's Drop zeroize can be removed with every row green | `slzero_record_drop_wipes_heap` (and `slzero_preview_and_save_leave_no_heap_copy`) | P1 |
 | rw163-s2-i3 | a plain copy of the body in preview is not caught | `slzero_preview_and_save_leave_no_heap_copy` (preview half) | P2 |
 | rw163-s2-i3 | a plain copy of the body in commit is not caught | `slzero_preview_and_save_leave_no_heap_copy` (save half) | P3 |
+| rw163-s2-i3 | the encoded body commit seals is a plain Vec | `slzero_save_encode_leaves_no_heap_copy` | P4 |
 | rw163-s2-i3 | the comment overstates `slzero_commit_clone_is_zeroizing_type` | `fix-T-comment` | (prose) |
 
 ## 8. Gate
