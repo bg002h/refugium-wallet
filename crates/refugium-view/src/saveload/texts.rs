@@ -178,3 +178,70 @@ pub const LABEL_SAVE_AS: &str = "Save as\u{2026}";
 pub const LABEL_CLOSE_AND_START: &str = "Close and start";
 /// The start screen's first button while the window holds work.
 pub const LABEL_RETURN_TO_WORK: &str = "Return to your work";
+
+// ---- the overview, per-refuge editing and the minted placeholder (architect-mrgui-file-handling
+// section 11, WORDING rows FH-01 to FH-29; PROPOSED, settled on Brian's second walk) -------------
+
+/// FH-01: the overview's title, not minted; `<file name>`.
+pub const FH_01: &str = "<file name>: your Refugium (not minted yet)";
+/// FH-02: the overview's title, minted; `<file name>`.
+pub const FH_02: &str = "<file name>: your Refugium (minted)";
+/// FH-03: the Refugium row's title; its line is "<n> people . epoch length ...".
+pub const FH_03: &str = "The Refugium itself";
+/// FH-04: a row's Edit button.
+pub const FH_04: &str = "Edit";
+/// FH-06: the add button.
+pub const FH_06: &str = "+ Add a refuge";
+/// FH-07: the Check button.
+pub const FH_07: &str = "Check";
+/// FH-08: the Mint button of the overview.
+pub const FH_08: &str = "Mint\u{2026}";
+/// FH-09: the start screen's and the overview's new-work button.
+pub const FH_09: &str = "Create a New Refugium";
+/// FH-10: the header's Done.
+pub const FH_10: &str = "Done";
+/// FH-11: add stage 1's title.
+pub const FH_11: &str = "Name the new refuge";
+/// FH-12: add stage 2's title; `<name>`.
+pub const FH_12: &str = "Start <name> from";
+/// FH-13: the copy row's title; `<refuge name>`.
+pub const FH_13: &str = "A copy of <refuge name>";
+/// FH-13's second line.
+pub const FH_13_SUB: &str = "Its spending paths, copied; you can change them after.";
+/// FH-14: add stage 3's title; `<name>`.
+pub const FH_14: &str = "Where does <name> sit?";
+/// FH-15: the save line of a target; `<target>`.
+pub const FH_15: &str = "Editing <target>.";
+/// FH-16: the conversion confirm of a preset draft.
+pub const FH_16: &str = "<file name> changes from <preset title> to Build my own. <preset title> becomes its first refuge, and the keys you set at step 4 are cleared. Change it?";
+/// FH-17: the delete question; `<name>`, `<file name>`.
+pub const FH_17: &str =
+    "Delete <name>? Its settings are removed from <file name>. This can't be undone.";
+/// FH-18: Delete disabled on the last refuge.
+pub const FH_18: &str = "A Refugium needs at least one refuge, so the last one cannot be deleted.";
+/// FH-19: Check found nothing.
+pub const FH_19: &str = "Ready to mint.";
+/// FH-20: Check's heading above its list.
+pub const FH_20: &str = "Not ready to mint:";
+/// FH-21: a refuge locked while another target is edited; `<target>`, `<refuge name>`.
+pub const FH_21: &str = "Locked while you edit <target>. To change <refuge name>, press Done, then Edit on its line.";
+/// FH-22: steps 1 and 2 locked while a refuge is edited; `<refuge name>`.
+pub const FH_22: &str = "Locked while you edit <refuge name>: a change here changes every refuge. To change it, press Done, then Edit on The Refugium itself.";
+/// FH-23: step 1 locked while the Refugium row is edited, Build my own.
+pub const FH_23: &str = "Each refuge picks its own start now: a preset, Build my own or a copy. Press Done, then + Add a refuge.";
+/// FH-24: the minted line (D13).
+pub const FH_24: &str =
+    "This Refugium is minted; its cards are made. Changing it means minting a new Refugium.";
+/// FH-25: the placeholder button.
+pub const FH_25: &str = "Add a refuge (addendum)";
+/// FH-26: add disabled for a preset the plane cannot express.
+pub const FH_26: &str =
+    "This preset cannot take more refuges. Start a new Refugium with Build my own.";
+/// FH-27: rename disabled on a preset draft.
+pub const FH_27: &str = "A preset refuge keeps the preset's name.";
+/// FH-28: the placeholder's line (D15, Brian 2026-11-22).
+pub const FH_28: &str = "Adding a refuge to a minted Refugium (an addendum) is not available in this version yet. The cards you already made are not changed.";
+/// FH-29: Check on a minted file, nothing found.
+pub const FH_29: &str = "All checks pass. This Refugium is minted; its cards are made.";
+/// The save line after a save inside a target (D6, "Saved"): decided by the builder.
+pub const FH_SAVED: &str = "Saved";

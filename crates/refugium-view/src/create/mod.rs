@@ -32,6 +32,7 @@ pub mod kits;
 pub mod late;
 pub mod menu;
 pub mod minted;
+mod overview;
 pub mod phone;
 pub mod refusal;
 pub mod register;
@@ -56,6 +57,10 @@ use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
 pub use menu::Entry;
+pub use overview::{CheckItem, DELETE_LAST_REASON, GoesTo, PRESET_CANNOT_ADD, RefugeRow, StartFrom};
+
+/// The Create draft's schema number (refuges live in the draft's plane; unchanged).
+pub const DRAFT_SCHEMA: u64 = draft::SCHEMA;
 pub use register::{
     RefugeChoice, RegisterView, Registration, RegistrationFile, SeatView, TickView,
 };

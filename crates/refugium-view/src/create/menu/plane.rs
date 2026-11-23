@@ -85,6 +85,39 @@ impl Plane {
         }
     }
 
+    /// Add an empty refuge named `name` to `band`; `None` at the cap.
+    pub fn add_named(&mut self, band: Band, name: &str) -> Option<RefugeId> {
+        let id = self.add(band)?;
+        self.set_name(id, name);
+        Some(id)
+    }
+
+    /// Add a copy of refuge `from` named `name`: the same band, slot table and paths, each path
+    /// with a new id; the original is not touched. `None` at the cap or for no such refuge.
+    pub fn copy_refuge(&mut self, from: RefugeId, name: &str) -> Option<RefugeId> {
+        if self.refuges.len() >= MAX_REFUGES {
+            return None;
+        }
+        let src = self.get(from)?.clone();
+        let id = RefugeId(self.next_id);
+        self.next_id += 1;
+        let mut paths = Vec::with_capacity(src.paths.len());
+        for p in &src.paths {
+            let mut q = p.clone();
+            q.id = PathId(self.next_path);
+            self.next_path += 1;
+            paths.push(q);
+        }
+        self.refuges.push(Refuge {
+            id,
+            band: src.band,
+            name: name.to_owned(),
+            paths,
+            classic: src.classic,
+        });
+        Some(id)
+    }
+
     /// Set every refuge's slot table to none; whether one was classic.
     pub fn clear_classic(&mut self) -> bool {
         let mut any = false;
@@ -154,6 +187,34 @@ impl Plane {
         let ordered = self.ordered();
         let at = ordered.iter().position(|r| r.id == id)?;
         if ordered[..at].iter().any(|r| r.name == name) {
+            return Some(crate::wizard::texts::fill(
+                super::NAME_DUPLICATE,
+                &[("<name>", name)],
+            ));
+        }
+        None
+    }
+
+    /// The first name rule `name` breaks as a refuge's name, the duplicate rule against every
+    /// refuge but `except` (earlier or later in plane order).
+    pub fn name_check(&self, name: &str, except: Option<RefugeId>) -> Option<String> {
+        if name.is_empty() {
+            return Some(super::NAME_EMPTY.to_owned());
+        }
+        if name.chars().count() > 40 {
+            return Some(super::NAME_LONG.to_owned());
+        }
+        if name.trim() != name {
+            return Some(super::NAME_OUTER_SPACE.to_owned());
+        }
+        if name.chars().any(char::is_control) {
+            return Some(super::NAME_CONTROL.to_owned());
+        }
+        if self
+            .refuges
+            .iter()
+            .any(|r| Some(r.id) != except && r.name == name)
+        {
             return Some(crate::wizard::texts::fill(
                 super::NAME_DUPLICATE,
                 &[("<name>", name)],

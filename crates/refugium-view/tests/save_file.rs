@@ -4811,6 +4811,8 @@ fn sl3_close_save_fails() {
     let mut create = CreateModel::new();
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(ok, "{:?}", d.message());
+    // The open lands on the overview: the holder's Edit enters every step.
+    session.set_focus(Focus::All);
     create.set_sibling_tick(false);
     let edited2 = create.to_draft();
     ops.fail_at(Some(Fail::Write));
@@ -8531,6 +8533,7 @@ fn sl3_several_t41_t46_t40() {
     let none = RestoreModel::new();
     assert!(session.open_item(0, &mut create));
     assert_eq!(session.list_intro(), None, "the list is gone");
+    session.set_focus(Focus::All);
     assert_eq!(
         session.save_line_with(false, &create, &none),
         SaveLine::Failed(texts::fill(texts::T46, &[("file name", "two.dat")]))
@@ -8627,6 +8630,7 @@ fn sl3_window_title_forms() {
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &two, "pw");
     assert!(ok, "{:?}", d.message());
     assert!(session.open_item(0, &mut create));
+    session.set_focus(Focus::All);
     assert_eq!(
         window_title(&create, &none, &session),
         "two.dat - Refugium Wallet"
@@ -9203,10 +9207,10 @@ fn fh_done_returns_overview() {
     assert!(session.edit_refugium(&mut create));
     let people = create.people();
     let before = fh_ids(&create).len();
-    let r = create.add_refuge(Band::Middle).unwrap();
-    create.open_picker(r);
-    create.picker_tick(people[0], true);
-    create.picker_choose(PathKind::Multisig);
+    let r = create
+        .offer_press(refugium_view::create::menu::Offer::M2)
+        .expect("M2 opens a picker on a new refuge");
+    let _ = people;
     assert_eq!(create.picker_refuge(), Some(r));
     let job = session.press_done(&mut create, &restore);
     assert!(create.picker_refuge().is_none(), "the picker closed");
@@ -9248,9 +9252,11 @@ fn fh_reopen_overview() {
     let (mut session, mut create, restore) = open_asked(&svc, &path);
     assert!(session.edit_refugium(&mut create));
     assert_eq!(session.focus(), Focus::Refugium);
-    let Closing::Ended = session.press_close(&mut create) else {
-        panic!("nothing is due");
+    // Entering the target opened step 2, which the draft records: that autosaves.
+    let Closing::Save(job) = session.press_close(&mut create) else {
+        panic!("the step change is due");
     };
+    assert!(session.finish_close(job.run(), &mut create));
     let _ = restore;
     let (session, create, _) = open_asked(&svc, &path);
     assert_eq!(session.focus(), Focus::Overview);
