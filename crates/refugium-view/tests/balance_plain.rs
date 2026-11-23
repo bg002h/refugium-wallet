@@ -164,7 +164,9 @@ fn wf2_wait_label_with_mr_day_range_reads() {
     let walk = "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 26,280 blocks (164 to 201 days); shape 0 (id c4456e04)";
     assert_eq!(
         plain_conditions(walk, false).as_deref(),
-        Some("Owner: any time · Heir or emergency key: 26,280 blocks (164 to 201 days) after each deposit")
+        Some(
+            "Owner: any time · Heir or emergency key: 26,280 blocks (164 to 201 days) after each deposit"
+        )
     );
     // Every range unit mr prints (days, hours, minutes; "1 block"), built by mr's own text.
     for n in [1i128, 6, 144, 4_320, 26_280] {
@@ -182,7 +184,9 @@ fn wf2_wait_label_with_mr_day_range_reads() {
     let both = "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 from height 1,260,000 (estimated between 2043-08-27 and 2045-06-02) and each UTXO's confirmation + 4,320 blocks (27 to 33 days); shape 0 (id c4456e04)";
     assert_eq!(
         plain_conditions(both, true).as_deref(),
-        Some("Owner: any time · Heir: from about 2043-2045 and 4,320 blocks (27 to 33 days) after each deposit")
+        Some(
+            "Owner: any time · Heir: from about 2043-2045 and 4,320 blocks (27 to 33 days) after each deposit"
+        )
     );
 }
 
@@ -193,5 +197,8 @@ fn wf2_read_label_takes_mr_day_range() {
     let label = format!(
         "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + {wait}; shape 0 (id c4456e04)"
     );
-    assert!(refugium_view::wallet::label::read_label(&label).is_some(), "{label}");
+    assert!(
+        refugium_view::wallet::label::read_label(&label).is_some(),
+        "{label}"
+    );
 }
