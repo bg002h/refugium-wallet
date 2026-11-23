@@ -269,7 +269,7 @@ impl CreateModel {
         let Some(m) = self.minted.as_ref() else {
             return Gate::off(String::new());
         };
-        if let Some(line) = node.job_line() {
+        if let Some(line) = job_line_on_create(node) {
             return Gate::off(line);
         }
         if node.state() != &NodeState::Synced {

@@ -3826,8 +3826,16 @@ impl CreateModel {
                     opens: None,
                     enabled: self.ready_note().is_some() && self.finish_gate(node).enabled,
                 };
+                // W-A2-4 (b): enabled gate but no ready note (after a Check, before a run
+                // stands at Watching): Restore's own line for the same state.
                 let reason = if self.step_done(n) {
-                    self.finish_gate(node).reason
+                    let gate = self.finish_gate(node);
+                    match gate.reason {
+                        None if !open.enabled => {
+                            Some(crate::restore::texts::CONTINUE_WAITS.to_owned())
+                        }
+                        r => r,
+                    }
                 } else {
                     Some(fill(LOCKED_STEP, &[("<step>", title(n))]))
                 };
@@ -4113,7 +4121,7 @@ impl CreateModel {
         {
             return Gate::off(W2_M_01);
         }
-        if let Some(line) = node.job_line() {
+        if let Some(line) = texts::job_line_on_create(node) {
             return Gate::off(line);
         }
         if let Some(g) = self.step3_gate_off() {
@@ -4714,7 +4722,7 @@ impl CreateModel {
                 reason: None,
             };
         }
-        if let Some(line) = node.job_line() {
+        if let Some(line) = texts::job_line_on_create(node) {
             return Gate::off(line);
         }
         if node.state() != &NodeState::Synced {

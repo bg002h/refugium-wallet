@@ -1124,3 +1124,19 @@ pub const READY_TITLE: &str = "Your Refugium is ready";
 /// T-CE-30: the ready note's line.
 pub const READY_LINE: &str =
     "Every step is done. The dashboard shows where your bitcoin rests and what needs you next.";
+
+/// W-A4 (walk A, walk E): Create's finish shows the wallet-file question's two buttons below, so
+/// the run's waiting line points there, not away to Restore's step 6. Logged choice (speed
+/// ruling 2026-11-22), for design/WORDING_REVIEW.md.
+pub const RUN_WAITS_LINE_CREATE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: press 'Create the wallet' or 'Back' below.";
+
+/// The node's running-job line as Create shows it: the run's waiting line, worded for Create.
+pub fn job_line_on_create(node: &refugium_node::node::Node) -> Option<String> {
+    node.job_line().map(|l| {
+        if l == refugium_node::job::RUN_WAITS_LINE {
+            RUN_WAITS_LINE_CREATE.to_owned()
+        } else {
+            l.to_owned()
+        }
+    })
+}

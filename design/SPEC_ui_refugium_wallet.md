@@ -5792,10 +5792,11 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    Core 26.0 and 31.1 help) at or past the `lastprocessedblock` `height` of the
    `getwalletinfo` read after it, and item 7's last `getwalletinfo` shows `scanning`
    false. Otherwise row E37. No call is added: these are the replies item 7 reads.
-8. The state **Watching**; under its name, "This Refugium's watch wallet in Bitcoin Core
-   holds <n> transactions." (<n> the run's last `getwalletinfo` `txcount`, with thousands
-   separators: "holds no transactions." for 0 and "holds 1 transaction." for 1; its own
-   selectable block) [W3d]; step 6's Continue opens §12.2. While Continue is disabled,
+8. The state **Watching**; under its name, "When this run ended, this Refugium's watch wallet in Bitcoin Core
+   held <n> transactions." (<n> the run's last `getwalletinfo` `txcount`, with thousands
+   separators: "held no transactions." for 0 and "held 1 transaction." for 1; its own
+   selectable block; dated "When this run ended" because the line stays on screen while the
+   wallet goes on changing, walk fix W-A2-4 (a)) [W3d]; step 6's Continue opens §12.2. While Continue is disabled,
    under it: "Continue opens Balance once Bitcoin Core is watching this Refugium." [W3b]
 
 **Elapsed-time display** (Brian's ruling MD24-2, 2026-10-19). It starts when the run
