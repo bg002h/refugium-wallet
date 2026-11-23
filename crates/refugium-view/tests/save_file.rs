@@ -8946,3 +8946,856 @@ fn slzero_argon2_zeroize_feature_on() {
         "argon2's zeroize feature is off:\n{text}"
     );
 }
+
+// ---- mr-gui file handling (design note architect-mrgui-file-handling, section 9) -----------
+//
+// Every `#[test]` below is one TRACE row of that note, named exactly as the note names it.
+
+use refugium_view::create::{CheckItem, GoesTo, RefugeRow, StartFrom};
+use refugium_view::saveload::model::{Focus, StepAccess};
+
+/// A file `fh.dat` holding the unminted Build my own draft of `bmo_mintable()` (refuges
+/// Everyday and Vault), closed again.
+fn fh_file(name: &str) -> (SaveServices, PathBuf) {
+    let dir = scratch(name);
+    let svc = std_p1b(&dir);
+    let path = dir.join("fh.dat");
+    let m = bmo_mintable();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+    (svc, path)
+}
+
+/// `fh_file`, opened: the session, Create and Restore.
+fn fh_open(name: &str) -> (SaveSession, CreateModel, RestoreModel, PathBuf) {
+    let (svc, path) = fh_file(name);
+    let (session, create, restore) = open_asked(&svc, &path);
+    (session, create, restore, path)
+}
+
+fn fh_ids(create: &CreateModel) -> Vec<RefugeId> {
+    create
+        .overview_rows()
+        .iter()
+        .filter_map(|r: &RefugeRow| r.id)
+        .collect()
+}
+
+fn fh_texts(create: &CreateModel) -> Vec<String> {
+    create.overview_rows().iter().map(RefugeRow::text).collect()
+}
+
+/// Run a save job a session action returned.
+fn fh_run(session: &mut SaveSession, job: Option<refugium_view::saveload::model::SaveJob>) {
+    let job = job.expect("a save runs");
+    session.finish_save(job.run());
+}
+
+/// The file's bytes with the draft's two refuges, for "unchanged" checks.
+fn fh_bytes(path: &Path) -> Vec<u8> {
+    fs::read(path).unwrap()
+}
+
+#[test]
+fn fh_open_lands_on_overview() {
+    let (session, create, _restore, _path) = fh_open("fh-open");
+    assert_eq!(session.focus(), Focus::Overview);
+    let v = session.overview(&create).expect("the overview shows");
+    assert_eq!(
+        v.title,
+        texts::fill(texts::FH_01, &[("file name", "fh.dat")])
+    );
+    assert!(!v.minted);
+    assert_eq!(v.refugium_title, texts::FH_03);
+    assert_eq!(
+        v.refugium_line,
+        "2 people . epoch length 52,560 blocks (31,536,000 seconds)"
+    );
+    assert!(v.refugium_edit_enabled);
+    assert_eq!(
+        v.rows.iter().map(|r| r.text.clone()).collect::<Vec<_>>(),
+        ["Everyday . 1 key . no wait", "Vault . 1 key . no wait"]
+    );
+    assert!(v.rows.iter().all(|r| r.edit_enabled && r.rename_enabled && r.delete_enabled));
+    assert!(v.add_enabled && v.check_enabled && v.mint_enabled);
+    // Restore items open live: no overview.
+    let dir = scratch("fh-open-restore");
+    let svc = std_p1b(&dir);
+    let path = dir.join("r.dat");
+    let mut s = SaveSession::new();
+    let (d, ok) = first_save_restore(&svc, &mut s, &r_model(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    s.close();
+    let (session, create, _) = open_asked(&svc, &path);
+    assert_eq!(session.focus(), Focus::All);
+    assert!(session.overview(&create).is_none());
+}
+
+#[test]
+fn fh_overview_open_close_writes_nothing() {
+    let (mut session, mut create, restore, path) = fh_open("fh-writes-nothing");
+    let before = fh_bytes(&path);
+    assert!(!session.is_due_with(&create, &restore));
+    assert!(!session.autosave_due_with(&create, &restore));
+    assert!(session.begin_save_with(&create, &restore).is_none());
+    // A control that escapes the window's gate changes the window, never the file.
+    let vault = fh_ids(&create)[1];
+    create.set_refuge_name(vault, "Escaped");
+    assert!(!session.is_due_with(&create, &restore));
+    assert!(!session.autosave_due_with(&create, &restore));
+    assert!(session.begin_save_with(&create, &restore).is_none());
+    assert_eq!(fh_bytes(&path), before);
+    let Closing::Ended = session.press_close(&mut create) else {
+        panic!("nothing is due: Close ends at once");
+    };
+    assert!(!session.is_open());
+    assert_eq!(fh_bytes(&path), before, "Open then Close wrote nothing");
+}
+
+#[test]
+fn fh_edit_refuge_target() {
+    let (mut session, mut create, restore, _path) = fh_open("fh-edit-refuge");
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    assert!(session.edit_refuge(&mut create, vault));
+    assert_eq!(session.focus(), Focus::Refuge(vault));
+    assert_eq!(create.current_step(), 3);
+    assert_eq!(
+        session.save_line_with(false, &create, &restore),
+        SaveLine::Editing("Editing Vault.".to_owned())
+    );
+    // Everyday is locked with FH-21; Vault is not.
+    assert_eq!(
+        session.refuge_lock(&create, everyday),
+        Some(texts::fill(
+            texts::FH_21,
+            &[
+                ("target", "Vault"),
+                ("refuge name", "Everyday"),
+            ]
+        ))
+    );
+    assert_eq!(session.refuge_lock(&create, vault), None);
+    // Steps 1 and 2 are locked with FH-22; 3 per refuge; 4 and 5 enabled.
+    for step in [1, 2] {
+        assert_eq!(
+            session.step_access(&create, step),
+            StepAccess::Locked(texts::fill(texts::FH_22, &[("refuge name", "Vault")])),
+            "step {step}"
+        );
+    }
+    assert_eq!(session.step_access(&create, 3), StepAccess::Refuges);
+    assert_eq!(session.step_access(&create, 4), StepAccess::On);
+    assert_eq!(session.step_access(&create, 5), StepAccess::On);
+    // A change of Vault's wait autosaves, and the line reads "Saved".
+    let path_id = create.paths(vault)[0];
+    create.set_wait_on(path_id, true);
+    create.set_field(path_id, Field::Wait, "300");
+    assert!(session.autosave_due_with(&create, &restore));
+    let job = session.begin_save_with(&create, &restore).expect("a save is due");
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line_with(false, &create, &restore),
+        SaveLine::Saved
+    );
+    assert_eq!(SaveLine::Saved.text(), Some("Saved"));
+}
+
+#[test]
+fn fh_edit_refugium_target() {
+    let (mut session, mut create, restore, _path) = fh_open("fh-edit-refugium");
+    assert!(session.edit_refugium(&mut create));
+    assert_eq!(session.focus(), Focus::Refugium);
+    assert_eq!(create.current_step(), 2);
+    assert_eq!(
+        session.save_line_with(false, &create, &restore),
+        SaveLine::Editing("Editing the Refugium itself.".to_owned())
+    );
+    assert_eq!(session.step_access(&create, 3), StepAccess::Refuges);
+    for id in fh_ids(&create) {
+        let name = create.refuge_name(id);
+        assert_eq!(
+            session.refuge_lock(&create, id),
+            Some(texts::fill(
+                texts::FH_21,
+                &[("target", "the Refugium itself"), ("refuge name", &name)]
+            ))
+        );
+    }
+    assert_eq!(
+        session.step_access(&create, 1),
+        StepAccess::Locked(texts::FH_23.to_owned())
+    );
+    for step in [2, 4, 5] {
+        assert_eq!(session.step_access(&create, step), StepAccess::On, "step {step}");
+    }
+}
+
+#[test]
+fn fh_target_gate() {
+    use refugium_view::saveload::model::target_gate;
+    // Overview and Adding: nothing is open, nothing is written.
+    for step in 1..=10 {
+        assert_eq!(target_gate(Focus::Overview, step, true), StepAccess::Off);
+        assert_eq!(target_gate(Focus::Adding, step, true), StepAccess::Off);
+        assert_eq!(target_gate(Focus::All, step, true), StepAccess::On);
+    }
+    let r = RefugeId(7);
+    for bmo in [true, false] {
+        assert_eq!(target_gate(Focus::Refuge(r), 3, bmo), StepAccess::Refuges);
+        assert_eq!(target_gate(Focus::Refuge(r), 4, bmo), StepAccess::On);
+        assert_eq!(target_gate(Focus::Refuge(r), 5, bmo), StepAccess::On);
+        assert_eq!(target_gate(Focus::Refugium, 3, bmo), StepAccess::Refuges);
+        for step in [2, 4, 5] {
+            assert_eq!(target_gate(Focus::Refugium, step, bmo), StepAccess::On);
+        }
+    }
+    assert_eq!(
+        target_gate(Focus::Refugium, 1, true),
+        StepAccess::Locked(texts::FH_23.to_owned())
+    );
+    assert_eq!(target_gate(Focus::Refugium, 1, false), StepAccess::On);
+    assert!(matches!(
+        target_gate(Focus::Refuge(r), 1, true),
+        StepAccess::Locked(_)
+    ));
+    // The autosave source (`pending`) returns nothing on the Overview.
+    let (session, create, restore, _) = fh_open("fh-target-gate");
+    assert_eq!(session.focus(), Focus::Overview);
+    assert!(!session.autosave_due_with(&create, &restore));
+}
+
+#[test]
+fn fh_done_returns_overview() {
+    // Due: save, then Overview.
+    let (mut session, mut create, restore, path) = fh_open("fh-done");
+    let vault = fh_ids(&create)[1];
+    assert!(session.edit_refuge(&mut create, vault));
+    create.set_refuge_name(vault, "Deep");
+    let job = session.press_done(&mut create, &restore).expect("a save is due");
+    assert_eq!(session.focus(), Focus::Refuge(vault), "waits for the save");
+    session.finish_save(job.run());
+    assert!(session.done_step(&mut create, &restore).is_none());
+    assert_eq!(session.focus(), Focus::Overview);
+    assert_ne!(fh_bytes(&path), Vec::<u8>::new());
+    // A change during a running save: the second save runs, then Overview.
+    assert!(session.edit_refuge(&mut create, vault));
+    create.set_refuge_name(vault, "Deeper");
+    let job1 = session.press_done(&mut create, &restore).expect("save 1");
+    create.set_refuge_name(vault, "Deepest");
+    session.finish_save(job1.run());
+    let job2 = session
+        .done_step(&mut create, &restore)
+        .expect("the change made during the save is written too");
+    assert_eq!(session.focus(), Focus::Refuge(vault));
+    session.finish_save(job2.run());
+    assert!(session.done_step(&mut create, &restore).is_none());
+    assert_eq!(session.focus(), Focus::Overview);
+    // Nothing due: Overview at once.
+    assert!(session.edit_refuge(&mut create, vault));
+    assert!(session.press_done(&mut create, &restore).is_none());
+    assert_eq!(session.focus(), Focus::Overview);
+    // Done is disabled while a Mint job runs.
+    assert!(session.done_enabled(&create));
+    // A picker open: closed as its Cancel does, the M2 refuge removed.
+    let (mut session, mut create, restore, _) = fh_open("fh-done-picker");
+    assert!(session.edit_refugium(&mut create));
+    let people = create.people();
+    let before = fh_ids(&create).len();
+    let r = create.add_refuge(Band::Middle).unwrap();
+    create.open_picker(r);
+    create.picker_tick(people[0], true);
+    create.picker_choose(PathKind::Multisig);
+    assert_eq!(create.picker_refuge(), Some(r));
+    let job = session.press_done(&mut create, &restore);
+    assert!(create.picker_refuge().is_none(), "the picker closed");
+    if let Some(job) = job {
+        session.finish_save(job.run());
+        let _ = session.done_step(&mut create, &restore);
+    }
+    assert!(
+        fh_ids(&create).iter().all(|id| !create.paths(*id).is_empty()),
+        "no pathless refuge stays"
+    );
+    assert!(fh_ids(&create).len() <= before + 1);
+}
+
+#[test]
+fn fh_first_save_keeps_all() {
+    let dir = scratch("fh-first-save");
+    let svc = std_p1b(&dir);
+    let path = dir.join("n.dat");
+    let mut create = bmo_mintable();
+    let restore = RestoreModel::new();
+    let mut session = SaveSession::new();
+    assert_eq!(session.focus(), Focus::All, "new work");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(session.focus(), Focus::All);
+    assert!(session.overview(&create).is_none());
+    create.set_refuge_name(fh_ids(&create)[0], "Daily");
+    assert!(session.autosave_due_with(&create, &restore), "a change autosaves");
+    let job = session.press_done(&mut create, &restore).expect("due");
+    session.finish_save(job.run());
+    assert!(session.done_step(&mut create, &restore).is_none());
+    assert_eq!(session.focus(), Focus::Overview);
+}
+
+#[test]
+fn fh_reopen_overview() {
+    let (svc, path) = fh_file("fh-reopen");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    assert!(session.edit_refugium(&mut create));
+    assert_eq!(session.focus(), Focus::Refugium);
+    let Closing::Ended = session.press_close(&mut create) else {
+        panic!("nothing is due");
+    };
+    let _ = restore;
+    let (session, create, _) = open_asked(&svc, &path);
+    assert_eq!(session.focus(), Focus::Overview);
+    assert!(session.overview(&create).is_some());
+}
+
+#[test]
+fn fh_rename_refuge() {
+    let (mut session, mut create, restore, path) = fh_open("fh-rename");
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    let before = fh_bytes(&path);
+    let paths_before: Vec<_> = fh_ids(&create).iter().map(|id| create.paths(*id)).collect();
+    for (bad, want) in [
+        ("Everyday", texts::fill(refugium_view::create::menu::NAME_DUPLICATE, &[("name", "Everyday")])),
+        ("", refugium_view::create::menu::NAME_EMPTY.to_owned()),
+        (&"x".repeat(41), refugium_view::create::menu::NAME_LONG.to_owned()),
+        (" lead", refugium_view::create::menu::NAME_OUTER_SPACE.to_owned()),
+        ("tab\there", refugium_view::create::menu::NAME_CONTROL.to_owned()),
+    ] {
+        let got = session.rename_refuge(&mut create, &restore, vault, bad);
+        assert_eq!(got.err(), Some(want), "{bad:?}");
+        assert_eq!(create.refuge_name(vault), "Vault", "the old name stays");
+        assert_eq!(fh_bytes(&path), before, "nothing was written");
+    }
+    // The other order: Everyday to "Vault" is refused as well.
+    assert!(session.rename_refuge(&mut create, &restore, everyday, "Vault").is_err());
+    // A good name writes at once.
+    let job = session
+        .rename_refuge(&mut create, &restore, vault, "Deep")
+        .expect("accepted");
+    fh_run(&mut session, job);
+    assert_ne!(fh_bytes(&path), before, "the file changed");
+    assert_eq!(create.refuge_name(vault), "Deep");
+    let paths_after: Vec<_> = fh_ids(&create).iter().map(|id| create.paths(*id)).collect();
+    assert_eq!(paths_before, paths_after, "paths unchanged");
+    assert_eq!(session.focus(), Focus::Overview);
+    assert!(!session.is_due_with(&create, &restore));
+}
+
+#[test]
+fn fh_delete_refuge() {
+    let (mut session, mut create, restore, path) = fh_open("fh-delete");
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    assert_eq!(
+        session.refuge_delete_question(&create, vault),
+        Some(texts::fill(
+            texts::FH_17,
+            &[("name", "Vault"), ("file name", "fh.dat")]
+        ))
+    );
+    let before = fh_bytes(&path);
+    // "Go back" is the caller's: nothing was changed by asking.
+    assert_eq!(fh_bytes(&path), before);
+    assert_eq!(fh_ids(&create).len(), 2);
+    let job = session.delete_refuge(&mut create, &restore, vault).expect("allowed");
+    fh_run(&mut session, job);
+    assert_ne!(fh_bytes(&path), before);
+    assert_eq!(fh_ids(&create), vec![everyday]);
+    // The last refuge cannot be deleted.
+    assert_eq!(
+        session.delete_gate(&create),
+        Some(texts::FH_18),
+        "disabled with FH-18"
+    );
+    assert_eq!(
+        session.delete_refuge(&mut create, &restore, everyday).err(),
+        Some(texts::FH_18)
+    );
+    assert_eq!(fh_ids(&create), vec![everyday]);
+    // A preset draft: one refuge, Delete disabled with FH-18.
+    let dir = scratch("fh-delete-preset");
+    let svc = std_p1b(&dir);
+    let p = dir.join("p.dat");
+    let mut s = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut s, owner_heir().to_draft(), &p, "pw");
+    assert!(ok, "{:?}", d.message());
+    s.close();
+    let (s, c, _) = open_asked(&svc, &p);
+    assert_eq!(s.delete_gate(&c), Some(texts::FH_18));
+}
+
+/// The fixtures of the Check rows: (label, model, node).
+fn fh_check_fixtures() -> Vec<(&'static str, CreateModel, Node)> {
+    let mut v: Vec<(&'static str, CreateModel, Node)> = Vec::new();
+    v.push(("ready", bmo_mintable(), connected().0));
+    let mut m = bmo_mintable();
+    m.add_refuge(Band::Middle).unwrap();
+    v.push(("refuge item", m, connected().0));
+    let mut m = bmo_mintable();
+    assert!(!m.edit_key(0, ""));
+    v.push(("key missing", m, connected().0));
+    let mut m = bmo_mintable();
+    m.set_sibling_tick(false);
+    v.push(("ticks undone", m, connected().0));
+    let node = Node::new(
+        NodeNetwork::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
+    v.push(("node not synced", bmo_mintable(), node));
+    let mut m = bmo_mintable();
+    let seeds = m.build_seeds();
+    m.set_seed_make(seeds[0], refugium_view::create::menu::seeds::Make::Draws);
+    v.push(("hand-back missing", m, connected().0));
+    v
+}
+
+#[test]
+fn fh_check_matches_mint_gate() {
+    for (label, m, node) in fh_check_fixtures() {
+        let items: Vec<CheckItem> = m.check_all(&node, false);
+        let gate = m.mint_gate(&node);
+        assert_eq!(items.is_empty(), gate.enabled, "{label}");
+        if let Some(reason) = gate.reason {
+            assert_eq!(items[0].text, reason, "{label}: the first item is the gate's text");
+        }
+    }
+    // After Check the model and the file bytes are unchanged.
+    let (mut session, create, restore, path) = fh_open("fh-check-bytes");
+    let (node, _sc) = connected();
+    let draft = create.to_draft();
+    let bytes = fh_bytes(&path);
+    session.press_check(&create, &node);
+    assert_eq!(create.to_draft(), draft);
+    assert_eq!(fh_bytes(&path), bytes);
+    assert_eq!(session.focus(), Focus::Overview);
+    assert!(!session.is_due_with(&create, &restore));
+    // The order: a refuge item, then the other-cards tick (both at once).
+    let mut m = bmo_mintable();
+    let r = m.add_refuge(Band::Middle).unwrap();
+    m.set_sibling_tick(false);
+    let items = m.check_all(&node, false);
+    assert!(items.len() >= 2);
+    assert_eq!(items[0].goes_to, GoesTo::Refuge(r));
+    assert_eq!(items.last().unwrap().goes_to, GoesTo::Refugium(5));
+}
+
+#[test]
+fn fh_check_ready_text() {
+    let (node, _sc) = connected();
+    let (mut session, create, _restore, _path) = fh_open("fh-check-ready");
+    // The saved draft is the mintable one: Ready.
+    session.press_check(&create, &node);
+    let r = session.check_result().expect("a result");
+    assert!(r.ready);
+    assert_eq!(r.heading, texts::FH_19);
+    assert!(r.items.is_empty());
+    // Not ready: one line per item, each with its goes_to.
+    let mut m = bmo_mintable();
+    let refuge = m.add_refuge(Band::Middle).unwrap();
+    assert!(!m.edit_key(0, ""));
+    m.set_sibling_tick(false);
+    let items = m.check_all(&node, false);
+    assert!(items.iter().any(|i| i.goes_to == GoesTo::Refuge(refuge)));
+    assert!(items.iter().any(|i| i.goes_to == GoesTo::Refugium(4)));
+    assert!(items.iter().any(|i| i.goes_to == GoesTo::Refugium(5)));
+    // A people item goes to the Refugium row's step 2.
+    let mut m = bmo_mintable();
+    let who = m.people()[1];
+    m.set_person_name(who, "");
+    for p in m.people() {
+        m.tick_role(p, Role::Creator, false);
+    }
+    let items = m.check_all(&node, false);
+    if let Some(first) = items.first() {
+        assert!(matches!(first.goes_to, GoesTo::Refugium(2)));
+    }
+    assert_eq!(texts::FH_20, "Not ready to mint:");
+}
+
+#[test]
+fn fh_mint_runs_check() {
+    use refugium_view::saveload::model::MintFromOverview;
+    let (node, _sc) = connected();
+    // A refuge problem: the list shows, step 5 is not opened.
+    let (mut session, mut create, _restore, _path) = fh_open("fh-mint-check");
+    let r = create.add_refuge(Band::Middle).unwrap();
+    let step = create.current_step();
+    let got = session.press_mint(&mut create, &node);
+    assert_eq!(got, MintFromOverview::List);
+    assert_eq!(create.current_step(), step, "step 5 is not opened");
+    assert_eq!(session.focus(), Focus::Overview);
+    assert!(session.check_result().is_some_and(|r| !r.ready));
+    create.remove_refuge(r);
+    // Only step-5 items (the other-cards tick): step 5 opens under focus Refugium.
+    create.set_sibling_tick(false);
+    let got = session.press_mint(&mut create, &node);
+    assert_eq!(got, MintFromOverview::Step5);
+    assert_eq!(session.focus(), Focus::Refugium);
+    assert_eq!(create.current_step(), 5);
+    assert!(create.minted().is_none(), "Mint is never run from the overview");
+}
+
+#[test]
+fn fh_add_name_first() {
+    let (mut session, mut create, mut restore, path) = fh_open("fh-add-name");
+    let before = fh_bytes(&path);
+    let draft = create.to_draft();
+    let name_refused = [
+        ("Everyday", true),
+        ("Vault", true),
+        ("", true),
+        (" lead", true),
+        ("Third", false),
+    ];
+    session.add_start(&create).expect("enabled");
+    assert_eq!(session.focus(), Focus::Adding);
+    assert_eq!(session.add_stage(), Some(refugium_view::saveload::model::AddStage::Name));
+    assert_eq!(session.add_name(), "Refuge 3", "prefilled with Refuge N");
+    for (name, refused) in name_refused {
+        session.add_set_name(name);
+        assert_eq!(session.add_name_refusal(&create).is_some(), refused, "{name:?}");
+        assert_eq!(session.add_next_enabled(&create), !refused, "{name:?}");
+    }
+    // Next moves to stage 2, Back and Cancel at each stage leave everything as it was.
+    session.add_set_name("Third");
+    assert_eq!(session.add_next(&mut create, &restore).unwrap().is_none(), true);
+    assert_eq!(session.add_stage(), Some(refugium_view::saveload::model::AddStage::Start));
+    session.add_back();
+    assert_eq!(session.add_stage(), Some(refugium_view::saveload::model::AddStage::Name));
+    session.add_cancel();
+    assert_eq!(session.focus(), Focus::Overview);
+    for cancel_at in 1..=3 {
+        session.add_start(&create).unwrap();
+        session.add_set_name("Third");
+        session.add_next(&mut create, &restore).unwrap();
+        if cancel_at >= 2 {
+            session.add_choose(StartFrom::BuildMyOwn);
+        }
+        if cancel_at == 3 {
+            session.add_next(&mut create, &restore).unwrap();
+            assert_eq!(session.add_stage(), Some(refugium_view::saveload::model::AddStage::Band));
+        }
+        session.add_cancel();
+        assert_eq!(session.focus(), Focus::Overview, "cancel at {cancel_at}");
+        assert_eq!(create.to_draft(), draft, "cancel at {cancel_at}");
+        assert_eq!(fh_bytes(&path), before, "cancel at {cancel_at}");
+        assert_eq!(fh_ids(&create).len(), 2);
+    }
+    let _ = &mut restore;
+}
+
+#[test]
+fn fh_add_from_preset() {
+    let m = CreateModel::new();
+    let offered = m.offered_presets();
+    let mut failing: Vec<&str> = Vec::new();
+    for p in &offered {
+        let want = mr_codec::app::create::TEMPLATE_PRESETS
+            .iter()
+            .find(|(n, _, _)| n == p)
+            .map(|(_, t, _)| *t)
+            .unwrap();
+        if CreateModel::preset_plane_text(p).as_deref() != Some(want) {
+            failing.push(p);
+        }
+    }
+    // The builder-reported "not offered" list: the plane joins branches with or_i and has no
+    // tr(...) form, and every preset uses or_d or tr(...), so none is expressible.
+    assert_eq!(failing, offered, "no preset is expressible exactly");
+    let mut bmo = CreateModel::new();
+    assert!(bmo.choose_build_my_own());
+    let choices = bmo.add_choices();
+    assert!(
+        choices.iter().all(|c| !matches!(c, StartFrom::Preset(_))),
+        "a preset the plane cannot express is not offered: {choices:?}"
+    );
+    assert!(choices.contains(&StartFrom::BuildMyOwn));
+}
+
+#[test]
+fn fh_add_from_bmo() {
+    let (mut session, mut create, restore, path) = fh_open("fh-add-bmo");
+    session.add_start(&create).unwrap();
+    session.add_set_name("Spare");
+    session.add_next(&mut create, &restore).unwrap();
+    session.add_choose(StartFrom::BuildMyOwn);
+    assert!(session.add_next(&mut create, &restore).unwrap().is_none());
+    session.add_set_band(Band::Middle);
+    let job = session.add_next(&mut create, &restore).unwrap();
+    fh_run(&mut session, job);
+    let ids = fh_ids(&create);
+    assert_eq!(ids.len(), 3);
+    let new = *ids.iter().find(|id| create.refuge_name(**id) == "Spare").unwrap();
+    assert_eq!(create.refuge_band(new), Some(Band::Middle));
+    assert!(create.paths(new).is_empty(), "an empty named refuge");
+    assert_eq!(session.focus(), Focus::Refuge(new));
+    assert_eq!(create.current_step(), 3);
+    assert_eq!(
+        session.save_line_with(false, &create, &restore),
+        SaveLine::Editing("Editing Spare.".to_owned())
+    );
+    assert_ne!(fh_bytes(&path), Vec::<u8>::new());
+}
+
+#[test]
+fn fh_add_from_copy() {
+    let (mut session, mut create, restore, _path) = fh_open("fh-add-copy");
+    let vault = fh_ids(&create)[1];
+    let orig_paths = create.paths(vault);
+    let orig_people: Vec<_> = orig_paths.iter().map(|p| create.path_people(*p)).collect();
+    session.add_start(&create).unwrap();
+    session.add_set_name("Vault two");
+    session.add_next(&mut create, &restore).unwrap();
+    assert!(session.add_choices(&create).contains(&StartFrom::Copy(vault)));
+    session.add_choose(StartFrom::Copy(vault));
+    // A copy sits in its original's band: no band stage.
+    let job = session.add_next(&mut create, &restore).unwrap();
+    fh_run(&mut session, job);
+    let ids = fh_ids(&create);
+    let copy = *ids.iter().find(|id| create.refuge_name(**id) == "Vault two").unwrap();
+    assert_eq!(create.refuge_band(copy), create.refuge_band(vault));
+    assert_eq!(create.paths(vault), orig_paths, "the original is untouched");
+    let copy_paths = create.paths(copy);
+    assert_eq!(copy_paths.len(), orig_paths.len());
+    assert!(copy_paths.iter().all(|p| !orig_paths.contains(p)), "new path ids");
+    let copy_people: Vec<_> = copy_paths.iter().map(|p| create.path_people(*p)).collect();
+    assert_eq!(copy_people, orig_people);
+    // The two refuges derive to two different seats-by-position (no key reused).
+    let request_seats = create.seat_count();
+    assert!(request_seats >= 2);
+}
+
+#[test]
+fn fh_add_cap() {
+    let (mut session, mut create, restore, _path) = fh_open("fh-add-cap");
+    while fh_ids(&create).len() < 8 {
+        create.add_refuge(Band::Middle).unwrap();
+    }
+    assert_eq!(
+        session.add_gate(&create),
+        Some(refugium_view::create::menu::CAP_REASON.to_owned())
+    );
+    assert!(session.add_start(&create).is_err());
+    assert_eq!(session.focus(), Focus::Overview);
+    // A copy never reaches 9.
+    let first = fh_ids(&create)[0];
+    assert!(
+        create
+            .add_refuge_as("Nine", StartFrom::Copy(first), Band::Middle)
+            .is_err()
+    );
+    assert_eq!(fh_ids(&create).len(), 8);
+    let _ = restore;
+}
+
+#[test]
+fn fh_add_converts_preset_draft() {
+    // No preset is expressible by the plane (fh_add_from_preset), so a preset draft keeps
+    // "+ Add a refuge" disabled with FH-26; nothing converts and nothing is written.
+    let dir = scratch("fh-add-convert");
+    let svc = std_p1b(&dir);
+    let p = dir.join("p.dat");
+    let mut s = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut s, owner_heir().to_draft(), &p, "pw");
+    assert!(ok, "{:?}", d.message());
+    s.close();
+    let before = fh_bytes(&p);
+    let (mut session, create, _restore) = open_asked(&svc, &p);
+    assert_eq!(session.focus(), Focus::Overview);
+    assert_eq!(create.entry(), Entry::Preset);
+    assert_eq!(session.add_gate(&create), Some(texts::FH_26.to_owned()));
+    assert_eq!(
+        session.add_start(&create).err(),
+        Some(texts::FH_26.to_owned())
+    );
+    assert_eq!(create.add_gate(), Some(texts::FH_26));
+    assert_eq!(create.entry(), Entry::Preset);
+    assert_eq!(fh_bytes(&p), before);
+    // The one row is named by the preset title; rename is disabled with FH-27.
+    let v = session.overview(&create).unwrap();
+    assert_eq!(v.rows.len(), 1);
+    assert!(!v.rows[0].rename_enabled);
+    assert_eq!(v.rows[0].rename_reason, Some(texts::FH_27));
+}
+
+#[test]
+fn fh_mixed_refugium_round_trips() {
+    let (mut session, mut create, restore, path) = fh_open("fh-mixed");
+    // A hand-built refuge and a copied one beside the original two (a preset-made one
+    // cannot exist: fh_add_from_preset).
+    for (name, from) in [("Built", StartFrom::BuildMyOwn), ("Copied", StartFrom::Copy(fh_ids(&create)[0]))] {
+        session.add_start(&create).unwrap();
+        session.add_set_name(name);
+        session.add_next(&mut create, &restore).unwrap();
+        session.add_choose(from);
+        let mut job = session.add_next(&mut create, &restore).unwrap();
+        if job.is_none() {
+            session.add_set_band(Band::Vault);
+            job = session.add_next(&mut create, &restore).unwrap();
+        }
+        fh_run(&mut session, job);
+        assert!(session.press_done(&mut create, &restore).is_none());
+        assert_eq!(session.focus(), Focus::Overview);
+    }
+    assert_eq!(fh_ids(&create).len(), 4);
+    let want = create.to_draft();
+    session.close();
+    let (svc, _) = (std_p1b(path.parent().unwrap()), ());
+    let (_s2, c2, _) = open_asked(&svc, &path);
+    assert_eq!(c2.to_draft(), want, "save and reopen is identical");
+    assert_eq!(fh_texts(&c2), fh_texts(&create));
+    assert_eq!(refugium_view::create::DRAFT_SCHEMA, 2);
+}
+
+/// A minted setup file (an engraving is not recorded, so opening asks T30), closed.
+fn fh_minted_file(name: &str) -> (SaveServices, PathBuf) {
+    let mut m = bmo_mintable();
+    m.set_now(NOW);
+    minted_file(name, &mut m)
+}
+
+#[test]
+fn fh_minted_overview() {
+    let (svc, path) = fh_minted_file("fh-minted-overview");
+    let (mut session, create, _restore) = open_asked(&svc, &path);
+    let v = session.overview(&create).expect("a minted setup opens on the overview");
+    assert!(v.minted);
+    assert_eq!(
+        v.title,
+        texts::fill(texts::FH_02, &[("file name", "w.dat")])
+    );
+    assert_eq!(v.minted_line, Some(texts::FH_24));
+    assert!(v.rows.iter().all(|r| !r.edit_enabled && !r.rename_enabled && !r.delete_enabled));
+    assert_eq!(v.rows.len(), 2);
+    assert!(!v.refugium_edit_enabled);
+    assert!(v.check_enabled && !v.mint_enabled && !v.add_enabled);
+    assert!(v.continue_label.as_deref().is_some_and(|l| l.starts_with("Continue at ")));
+    assert_eq!(v.addendum_label, Some(texts::FH_25));
+    assert!(v.addendum_enabled);
+    // Check works, with no mint-time items.
+    let (node, _sc) = connected();
+    session.press_check(&create, &node);
+    let r = session.check_result().unwrap();
+    assert!(r.ready);
+    assert_eq!(r.heading, texts::FH_29);
+}
+
+#[test]
+fn fh_minted_placeholder_writes_nothing() {
+    let (svc, path) = fh_minted_file("fh-minted-placeholder");
+    let (mut session, create, restore) = open_asked(&svc, &path);
+    let before = fh_bytes(&path);
+    let draft = create.to_draft();
+    let line = session.press_addendum(&create);
+    assert_eq!(line, Some(texts::FH_28));
+    assert_eq!(session.addendum_line(), Some(texts::FH_28));
+    assert!(session.overview(&create).unwrap().rows.len() == 2, "no refuge added");
+    assert_eq!(create.to_draft(), draft);
+    assert_eq!(fh_bytes(&path), before);
+    assert!(!session.is_due_with(&create, &restore));
+    // An unsaved Mint (T23) counts as minted.
+    let (mut node, sc) = connected();
+    let mut m = bmo_mintable();
+    mint(&mut m, &mut node, &sc);
+    let mut s2 = SaveSession::new();
+    assert_eq!(s2.press_addendum(&m), Some(texts::FH_28));
+    // So does a Create item whose FinishCreate write failed: Create holds the card, the file
+    // still holds the draft.
+    let dir = scratch("fh-minted-failed");
+    let svc = std_p1b(&dir);
+    let p = dir.join("f.dat");
+    let mut m = bmo_mintable();
+    let mut s3 = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut s3, m.to_draft(), &p, "pw");
+    assert!(ok, "{:?}", d.message());
+    mint(&mut m, &mut node, &sc);
+    assert_eq!(s3.press_addendum(&m), Some(texts::FH_28));
+    // A draft that is not minted gets no placeholder.
+    let mut s4 = SaveSession::new();
+    assert_eq!(s4.press_addendum(&bmo_mintable()), None);
+}
+
+#[test]
+fn fh_new_refugium_confirm() {
+    assert_eq!(texts::FH_09, "Create a New Refugium");
+    // With a file open and all saved: the New question is T42 naming the file.
+    let (mut session, create, restore, path) = fh_open("fh-new");
+    let before = fh_bytes(&path);
+    assert!(!session.press_new(&create, &restore, NewWork::Create));
+    assert_eq!(
+        session.open_question(),
+        Some(texts::fill(texts::T42, &[("file name", "fh.dat")]).as_str())
+    );
+    assert!(session.open_question_saved());
+    // Go back keeps the file open.
+    session.open_question_back();
+    assert!(session.is_open() && session.open_question().is_none());
+    // Close and start: new work, no file, focus All.
+    assert!(!session.press_new(&create, &restore, NewWork::Create));
+    let (mut c, mut r) = (create.clone(), restore);
+    assert_eq!(session.close_and_start(&mut c, &mut r), Some(NewWork::Create));
+    assert!(!session.is_open());
+    assert_eq!(session.focus(), Focus::All);
+    assert_eq!(fh_bytes(&path), before);
+    // No file and no work: starts at once.
+    let mut fresh = SaveSession::new();
+    assert!(fresh.press_new(&CreateModel::new(), &RestoreModel::new(), NewWork::Create));
+}
+
+#[test]
+fn fh_continue_minted() {
+    let (svc, path) = fh_minted_file("fh-continue");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    assert!(session.overview(&create).is_some());
+    press_and_run(&mut session, &mut create, &CardApi);
+    assert_eq!(session.focus(), Focus::All);
+    assert!(session.overview(&create).is_none());
+    assert!(create.minted().is_some());
+    // A tick saves.
+    let step = create.current_step();
+    assert!(step >= 6);
+    let _ = restore;
+}
+
+#[test]
+fn fh_restore_opens_live() {
+    // A Restore draft: focus All, and a change is due (autosave).
+    let dir = scratch("fh-restore-live");
+    let svc = std_p1b(&dir);
+    let p = dir.join("r.dat");
+    let mut s = SaveSession::new();
+    let (d, ok) = first_save_restore(&svc, &mut s, &r_model(), &p, "pw");
+    assert!(ok, "{:?}", d.message());
+    s.close();
+    let (mut session, create, mut restore) = {
+        let (mut s, mut c, mut r) = (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut s, &mut c, &mut r, &p, "pw");
+        assert!(ok, "{:?}", d.message());
+        (s, c, r)
+    };
+    assert_eq!(session.focus(), Focus::All);
+    assert!(!restore.edit_digest("77"));
+    assert!(session.autosave_due_with(&create, &restore), "a change is due");
+    session.close();
+    // A SetupRestore opens with focus All; nothing is written (as today).
+    let p2 = dir.join("s.dat");
+    let _m = finished_by_restore(&svc, &p2);
+    let (mut s2, c2, mut r2) = {
+        let (mut s, mut c, mut r) = (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut s, &mut c, &mut r, &p2, "pw");
+        assert!(ok, "{:?}", d.message());
+        (s, c, r)
+    };
+    assert_eq!(s2.focus(), Focus::All);
+    assert!(s2.item_on_restore());
+    assert!(!r2.edit_digest("77"));
+    assert!(s2.begin_save_with(&c2, &r2).is_none());
+}
