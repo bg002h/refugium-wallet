@@ -25,6 +25,7 @@ use super::texts::{
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
 use crate::restore::scan_record::{ConfigOs, config_dir};
+use zeroize::{Zeroize, Zeroizing};
 
 mod overview;
 pub use overview::{
@@ -242,12 +243,12 @@ pub fn weak_password(password: &str) -> bool {
 /// The Save dialog (SL-4 "The first Save").
 pub struct SaveDialog {
     path: String,
-    password: String,
-    again: String,
+    password: Zeroizing<String>,
+    again: Zeroizing<String>,
     message: Option<String>,
     busy: bool,
     resolved: PathBuf,
-    draft: Vec<u8>,
+    draft: Zeroizing<Vec<u8>>,
     /// The screen whose work the first save stores.
     shape: Shape,
 }
@@ -257,12 +258,12 @@ impl SaveDialog {
     pub fn new(svc: &SaveServices) -> SaveDialog {
         SaveDialog {
             path: start_text(svc),
-            password: String::new(),
-            again: String::new(),
+            password: Zeroizing::default(),
+            again: Zeroizing::default(),
             message: None,
             busy: false,
             resolved: PathBuf::new(),
-            draft: Vec::new(),
+            draft: Zeroizing::default(),
             shape: Shape::Create,
         }
     }
@@ -279,22 +280,22 @@ impl SaveDialog {
 
     /// "Password".
     pub fn password(&self) -> &str {
-        &self.password
+        self.password.as_str()
     }
 
     /// Set "Password".
     pub fn set_password(&mut self, text: &str) {
-        self.password = text.to_owned();
+        self.password = Zeroizing::new(text.to_owned());
     }
 
     /// "Password again".
     pub fn again(&self) -> &str {
-        &self.again
+        self.again.as_str()
     }
 
     /// Set "Password again".
     pub fn set_again(&mut self, text: &str) {
-        self.again = text.to_owned();
+        self.again = Zeroizing::new(text.to_owned());
     }
 
     /// Whether "Save" is enabled.
@@ -333,7 +334,7 @@ impl SaveDialog {
 
     /// Press "Save" with Create's draft: SL-4's checks 1 to 3 at once.
     pub fn press_save(&mut self, svc: &SaveServices, draft: Vec<u8>) -> Option<CreateJob> {
-        self.start(svc, First::Create(draft))
+        self.start(svc, First::Create(Zeroizing::new(draft)))
     }
 
     /// Press "Save" on Restore's screen: as [`SaveDialog::press_save`], the new
@@ -399,8 +400,8 @@ impl SaveDialog {
         }
         if self.password != self.again {
             self.message = Some(T5.to_owned());
-            self.password.clear();
-            self.again.clear();
+            self.password.zeroize();
+            self.again.zeroize();
             return None;
         }
         let path = typed_path(svc, &self.path);
@@ -442,8 +443,8 @@ impl SaveDialog {
                 let item = file.body().items.first().map(|i| i.id);
                 session.install(file, item, std::mem::take(&mut self.draft), self.shape);
                 self.message = None;
-                self.password.clear();
-                self.again.clear();
+                self.password.zeroize();
+                self.again.zeroize();
                 return true;
             }
             Err(CreateError::Exists) => T6.to_owned(),
@@ -473,15 +474,15 @@ pub struct CreateJob {
 /// What a first save stores as the new file's one item.
 enum First {
     /// A Create draft's bytes.
-    Create(Vec<u8>),
+    Create(Zeroizing<Vec<u8>>),
     /// A Restore draft's records, without the name.
     Restore(Vec<Record>),
     /// A Minted card's finished setup: its set id, the key that stands for it
     /// in the written state and its records, without the name.
-    Setup(String, Vec<u8>, Vec<Record>),
+    Setup(String, Zeroizing<Vec<u8>>, Vec<Record>),
     /// Save as: the open item as the next save would leave it: kind, every record (the name
     /// included), the shape it holds and the bytes its screen compares against.
-    Item(u8, Vec<Record>, Shape, Vec<u8>),
+    Item(u8, Vec<Record>, Shape, Zeroizing<Vec<u8>>),
 }
 
 impl CreateJob {
@@ -497,9 +498,13 @@ impl CreateJob {
         let now = self.svc.clock.now_secs();
         let clock = self.svc.clock.as_ref();
         let (kind, records) = match self.first {
-            First::Create(draft) => {
+            First::Create(mut draft) => {
                 let name = items::name_to_write(None, &draft, clock, now);
-                (ITEM_KIND_CREATE, draft_records(draft, name))
+                // The bytes move into the record, which zeroizes them.
+                (
+                    ITEM_KIND_CREATE,
+                    draft_records(std::mem::take(&mut *draft), name),
+                )
             }
             First::Restore(records) => {
                 let name = items::restore_name_to_write(None, clock, now);
@@ -525,7 +530,7 @@ impl CreateJob {
 /// The Open dialog (SL-5).
 pub struct OpenDialog {
     path: String,
-    password: String,
+    password: Zeroizing<String>,
     message: Option<String>,
     busy: bool,
     resolved: PathBuf,
@@ -538,7 +543,7 @@ impl OpenDialog {
     pub fn new(svc: &SaveServices) -> OpenDialog {
         OpenDialog {
             path: last::read(svc).unwrap_or_else(|| start_text(svc)),
-            password: String::new(),
+            password: Zeroizing::default(),
             message: None,
             busy: false,
             resolved: PathBuf::new(),
@@ -558,12 +563,12 @@ impl OpenDialog {
 
     /// "Password".
     pub fn password(&self) -> &str {
-        &self.password
+        self.password.as_str()
     }
 
     /// Set "Password".
     pub fn set_password(&mut self, text: &str) {
-        self.password = text.to_owned();
+        self.password = Zeroizing::new(text.to_owned());
     }
 
     /// Whether "Open" is enabled.
@@ -683,7 +688,12 @@ impl OpenDialog {
                         // A minted setup with no engraving recorded asks first (SL-11): no item
                         // opens and Create is untouched.
                         Some(Loaded::Ask(question)) => {
-                            session.install(file, None, create.to_draft(), Shape::Create);
+                            session.install(
+                                file,
+                                None,
+                                Zeroizing::new(create.to_draft()),
+                                Shape::Create,
+                            );
                             session.question = Some(*question);
                             session.land_on_overview();
                             self.message = None;
@@ -693,7 +703,12 @@ impl OpenDialog {
                     },
                     // Two or more: the list, Create untouched.
                     _ => {
-                        session.install(file, None, create.to_draft(), Shape::Create);
+                        session.install(
+                            file,
+                            None,
+                            Zeroizing::new(create.to_draft()),
+                            Shape::Create,
+                        );
                         session.list = Some(rows);
                         // D8: a file that holds several items is read only in this window.
                         session.several = true;
@@ -708,7 +723,7 @@ impl OpenDialog {
             Err(OpenError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(OpenError::Read(e)) => with_error(T18, &path, &e),
             Err(OpenError::Unreadable) => {
-                self.password.clear();
+                self.password.zeroize();
                 T13.to_owned()
             }
         };
@@ -840,7 +855,7 @@ pub struct SaveSession {
     file_name: String,
     running: bool,
     /// The draft the last successful save (or the open) wrote.
-    last_written: Option<Vec<u8>>,
+    last_written: Option<Zeroizing<Vec<u8>>>,
     /// The filled SL-7 text of the last save, when it failed.
     last_error: Option<String>,
     /// T20 filled, until a save succeeds or Create has no input.
@@ -855,7 +870,7 @@ pub struct SaveSession {
     /// The save line shows a failed Close's text.
     close_failed: bool,
     /// The draft of the last save that failed: autosave tries again only at the next change (SL-7).
-    tried: Option<Vec<u8>>,
+    tried: Option<Zeroizing<Vec<u8>>>,
     /// Create's Mint count at the last [`SaveSession::note_create`].
     seen: u64,
     /// T24 is offered: a Mint happened with no file open and was not answered.
@@ -924,7 +939,13 @@ impl SaveSession {
     /// opened (`None`: the list shows), `shape` what it holds and `draft` the
     /// bytes the screen that owns it compares against. A file still open closes
     /// first (one open file; Save as relies on it).
-    fn install(&mut self, file: OpenFile, item: Option<[u8; 16]>, draft: Vec<u8>, shape: Shape) {
+    fn install(
+        &mut self,
+        file: OpenFile,
+        item: Option<[u8; 16]>,
+        draft: Zeroizing<Vec<u8>>,
+        shape: Shape,
+    ) {
         if let Some(mut old) = self.file.take() {
             old.close();
         }
@@ -1047,13 +1068,13 @@ impl SaveSession {
 
     /// Whether `draft` is not yet written.
     pub fn is_due(&self, draft: &[u8]) -> bool {
-        self.is_open() && self.last_written.as_deref() != Some(draft)
+        self.is_open() && self.last_written.as_deref().map(Vec::as_slice) != Some(draft)
     }
 
     /// Whether the autosave should save `draft`: it is due and is not the draft
     /// whose save last failed (SL-7: autosave tries again at the next change).
     pub fn autosave_due(&self, draft: &[u8]) -> bool {
-        self.is_due(draft) && self.tried.as_deref() != Some(draft)
+        self.is_due(draft) && self.tried.as_deref().map(Vec::as_slice) != Some(draft)
     }
 
     /// Start a save; `None` with no open file or while a save runs. With a
@@ -1065,7 +1086,7 @@ impl SaveSession {
         if self.running || self.several {
             return None;
         }
-        self.start(Action::Save(item), draft, Vec::new())
+        self.start(Action::Save(item), Zeroizing::new(draft), Vec::new())
     }
 
     /// The save due on either screen, with the bytes it will leave as the
@@ -1076,7 +1097,7 @@ impl SaveSession {
         &self,
         create: &CreateModel,
         restore: &RestoreModel,
-    ) -> Option<(Action, Vec<u8>, Vec<Record>)> {
+    ) -> Option<(Action, Zeroizing<Vec<u8>>, Vec<Record>)> {
         // The one choke point of the write gate: nothing is due on the overview.
         if self.write_blocked() {
             return None;
@@ -1089,11 +1110,11 @@ impl SaveSession {
         &self,
         create: &CreateModel,
         restore: &RestoreModel,
-    ) -> Option<(Action, Vec<u8>, Vec<Record>)> {
+    ) -> Option<(Action, Zeroizing<Vec<u8>>, Vec<Record>)> {
         if !self.is_open() {
             return None;
         }
-        let differs = |bytes: &[u8]| self.last_written.as_deref() != Some(bytes);
+        let differs = |bytes: &[u8]| self.last_written.as_deref().map(Vec::as_slice) != Some(bytes);
         // A Minted card: Create's work is a finished setup now (SL-11).
         let setup = setup_work(create);
         match (self.item, self.shape) {
@@ -1101,13 +1122,13 @@ impl SaveSession {
                 if let Some((set_id, bytes, records)) = setup {
                     return Some((Action::FinishCreate(id, set_id), bytes, records));
                 }
-                let draft = create.to_draft();
+                let draft = Zeroizing::new(create.to_draft());
                 differs(&draft).then_some((Action::Save(id), draft, Vec::new()))
             }
             (Some(id), Shape::SetupCreate) => {
                 if let Some((set_id, bytes, records)) = setup {
                     // The same card with another step record: only that record is written.
-                    let held = self.last_written.as_deref();
+                    let held = self.last_written.as_deref().map(Vec::as_slice);
                     if held.is_some_and(|h| stamp_card(h) == stamp_card(&bytes)) {
                         let record: Vec<Record> = records
                             .into_iter()
@@ -1124,7 +1145,7 @@ impl SaveSession {
                 // The card was cleared: the work after it is a new Create draft.
                 create
                     .has_input()
-                    .then(|| (Action::Add, create.to_draft(), Vec::new()))
+                    .then(|| (Action::Add, Zeroizing::new(create.to_draft()), Vec::new()))
             }
             (Some(id), Shape::Restore) => {
                 let records = restore.to_draft();
@@ -1171,11 +1192,7 @@ impl SaveSession {
     /// D5 a): the item as the next save would leave it (kind and every record byte for byte,
     /// computed in memory, nothing written), the shape it holds and the bytes its screen
     /// compares against. `None` with no file or item.
-    fn save_as_item(
-        &self,
-        create: &CreateModel,
-        restore: &RestoreModel,
-    ) -> Option<(u8, Vec<Record>, Shape, Vec<u8>)> {
+    fn save_as_item(&self, create: &CreateModel, restore: &RestoreModel) -> Option<SaveAsItem> {
         let file = self.file.as_ref()?;
         let id = self.item?;
         if let Some((action, draft, records)) = self.writable(create, restore) {
@@ -1214,7 +1231,7 @@ impl SaveSession {
         &self,
         create: &CreateModel,
         restore: &RestoreModel,
-    ) -> Option<(Action, Vec<u8>, Vec<Record>)> {
+    ) -> Option<(Action, Zeroizing<Vec<u8>>, Vec<Record>)> {
         self.pending(create, restore)
             .filter(|(action, _, _)| self.blocked(action).is_none())
     }
@@ -1222,8 +1239,9 @@ impl SaveSession {
     /// Whether the autosave should save: either screen's work is due and is not
     /// what the last failed save tried (SL-7).
     pub fn autosave_due_with(&self, create: &CreateModel, restore: &RestoreModel) -> bool {
-        self.writable(create, restore)
-            .is_some_and(|(_, bytes, _)| self.tried.as_deref() != Some(&bytes[..]))
+        self.writable(create, restore).is_some_and(|(_, bytes, _)| {
+            self.tried.as_deref().map(Vec::as_slice) != Some(&bytes[..])
+        })
     }
 
     /// Whether a save is due on either screen (a failed one included).
@@ -1271,7 +1289,7 @@ impl SaveSession {
         }
         let records = restore.to_draft();
         let bytes = records_bytes(&records, false);
-        if self.running || self.tried.as_deref() == Some(&bytes[..]) {
+        if self.running || self.tried.as_deref().map(Vec::as_slice) == Some(&bytes[..]) {
             return None;
         }
         self.start(Action::Finish(id, set_id.to_owned()), bytes, records)
@@ -1292,7 +1310,7 @@ impl SaveSession {
         }
         let (action, bytes, records) = self.writable(create, restore)?;
         let setup = matches!(action, Action::FinishCreate(..) | Action::AddSetup(_));
-        if !setup || self.tried.as_deref() == Some(&bytes[..]) {
+        if !setup || self.tried.as_deref().map(Vec::as_slice) == Some(&bytes[..]) {
             return None;
         }
         self.start(action, bytes, records)
@@ -1339,7 +1357,12 @@ impl SaveSession {
     }
 
     /// Hand the open file to a job doing `action`.
-    fn start(&mut self, action: Action, draft: Vec<u8>, records: Vec<Record>) -> Option<SaveJob> {
+    fn start(
+        &mut self,
+        action: Action,
+        draft: Zeroizing<Vec<u8>>,
+        records: Vec<Record>,
+    ) -> Option<SaveJob> {
         let file = self.file.take()?;
         self.running = true;
         self.close_failed = false;
@@ -1852,7 +1875,7 @@ impl SaveSession {
             return None;
         }
         let id = row.id;
-        self.start(Action::Delete(id), Vec::new(), Vec::new())
+        self.start(Action::Delete(id), Zeroizing::default(), Vec::new())
     }
 
     /// The list's Go back: as [`SaveSession::close`].
@@ -1984,7 +2007,7 @@ impl SaveSession {
         }
         self.item = None;
         self.shape = Shape::Create;
-        self.last_written = Some(CreateModel::new().to_draft());
+        self.last_written = Some(Zeroizing::new(CreateModel::new().to_draft()));
         self.last_error = None;
         self.close_failed = false;
         self.tried = None;
@@ -2011,7 +2034,7 @@ pub enum Closing {
 /// new work (SL-11: a second finished setup), and a Mint again that gives the
 /// same card is not, though its kit notes name a later tip (SL-E31: the setup
 /// keeps the notes of the Mint that wrote it).
-fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
+fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<Record>)> {
     let (set_id, records) = items::setup_records(create)?;
     // The kit notes carry the tip of the Mint that printed them: not part of the key (SL-E31).
     let card: Vec<Record> = records
@@ -2027,21 +2050,21 @@ fn setup_work(create: &CreateModel) -> Option<(String, Vec<u8>, Vec<Record>)> {
         })
         .cloned()
         .collect();
-    let mut key = records_bytes(&card, false);
-    key.extend_from_slice(&create.cards_minted().to_le_bytes());
+    // The card's key: its records, then the Mint count.
+    let card = records_bytes(&card, false);
+    let minted = create.cards_minted().to_le_bytes();
+    let key_len = card.len() + minted.len();
     // The stamp: the card's key, its length first, then the step record (C9-20 item 6). A tick
     // changes the stamp, so it is work due; it does not change the card.
-    let record = records
+    let record: &[u8] = records
         .iter()
         .find(|r| r.kind == KIND_STEP_RECORD)
-        .map(|r| r.data.clone())
-        .unwrap_or_default();
-    let mut stamp = u32::try_from(key.len())
-        .unwrap_or(u32::MAX)
-        .to_le_bytes()
-        .to_vec();
-    stamp.extend_from_slice(&key);
-    stamp.extend_from_slice(&record);
+        .map_or(&[], |r| &r.data);
+    let mut stamp = Zeroizing::new(Vec::with_capacity(4 + key_len + record.len()));
+    stamp.extend_from_slice(&u32::try_from(key_len).unwrap_or(u32::MAX).to_le_bytes());
+    stamp.extend_from_slice(&card);
+    stamp.extend_from_slice(&minted);
+    stamp.extend_from_slice(record);
     Some((set_id, stamp, records))
 }
 
@@ -2055,7 +2078,7 @@ fn stamp_card(stamp: &[u8]) -> &[u8] {
 }
 
 /// `item`'s Create draft in `file`'s body.
-fn item_draft(file: &OpenFile, item: [u8; 16]) -> Option<Vec<u8>> {
+fn item_draft(file: &OpenFile, item: [u8; 16]) -> Option<Zeroizing<Vec<u8>>> {
     file.body()
         .items
         .iter()
@@ -2063,7 +2086,7 @@ fn item_draft(file: &OpenFile, item: [u8; 16]) -> Option<Vec<u8>> {
         .records
         .iter()
         .find(|r| r.kind == KIND_CREATE_DRAFT)
-        .map(|r| r.data.clone())
+        .map(|r| Zeroizing::new(r.data.clone()))
 }
 
 /// A Create draft item's records: the draft (tier 2), then its name (tier 1).
@@ -2082,10 +2105,14 @@ fn draft_records(draft: Vec<u8>, name: Vec<u8>) -> Vec<Record> {
     ]
 }
 
+/// What Save as writes as the new file's one item: kind, every record, the shape it holds and
+/// the bytes its screen compares against ([`SaveSession::save_as_item`]).
+type SaveAsItem = (u8, Vec<Record>, Shape, Zeroizing<Vec<u8>>);
+
 /// What opening an item gives.
 enum Loaded {
     /// The item is loaded: the shape it opens as and the bytes its screen compares against.
-    Item(Shape, Vec<u8>),
+    Item(Shape, Zeroizing<Vec<u8>>),
     /// A minted setup with no engraving recorded: T30 asks first; nothing is loaded.
     Ask(Box<Reopen>),
 }
@@ -2150,9 +2177,11 @@ fn load_item(
 
 /// `records` as bytes, to compare what Restore holds with what the file does;
 /// the step record only when `with_step`.
-fn records_bytes(records: &[Record], with_step: bool) -> Vec<u8> {
-    let mut out = Vec::new();
-    for r in records.iter().filter(|r| with_step || r.kind != KIND_STEP) {
+fn records_bytes(records: &[Record], with_step: bool) -> Zeroizing<Vec<u8>> {
+    let kept = || records.iter().filter(|r| with_step || r.kind != KIND_STEP);
+    // Sized first, so it never grows into a new block and frees a copy.
+    let mut out = Zeroizing::new(Vec::with_capacity(kept().map(|r| 6 + r.data.len()).sum()));
+    for r in kept() {
         out.extend_from_slice(&r.kind.to_le_bytes());
         out.extend_from_slice(
             &u32::try_from(r.data.len())
@@ -2166,8 +2195,9 @@ fn records_bytes(records: &[Record], with_step: bool) -> Vec<u8> {
 
 /// The card and digest records of `bytes` (as [`records_bytes`] wrote them), in order: what makes
 /// a finished setup this Refugium and no other (D7).
-fn card_part(bytes: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
+fn card_part(bytes: &[u8]) -> Zeroizing<Vec<u8>> {
+    // At most `bytes`: it never grows into a new block.
+    let mut out = Zeroizing::new(Vec::with_capacity(bytes.len()));
     let mut rest = bytes;
     while let (Some(kind), Some(len)) = (rest.get(..2), rest.get(2..6)) {
         let kind = u16::from_le_bytes([kind[0], kind[1]]);
@@ -2285,7 +2315,7 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
 pub struct SaveJob {
     file: OpenFile,
     action: Action,
-    draft: Vec<u8>,
+    draft: Zeroizing<Vec<u8>>,
     /// Restore's records for a Restore action; empty otherwise.
     records: Vec<Record>,
 }
@@ -2320,7 +2350,7 @@ impl SaveJob {
 /// A later save's result.
 pub struct SaveDone {
     file: OpenFile,
-    draft: Vec<u8>,
+    draft: Zeroizing<Vec<u8>>,
     action: Action,
     /// The item written, added or removed.
     result: Result<[u8; 16], SaveError>,
@@ -2454,5 +2484,55 @@ mod tests {
         assert_eq!(folder_of(Path::new("work.dat")), Path::new("."));
         assert_eq!(folder_of(Path::new("a/work.dat")), Path::new("a"));
         assert_eq!(folder_of(Path::new("/a/b/work.dat")), Path::new("/a/b"));
+    }
+
+    /// Services that touch no file: no app-data folder, no home.
+    fn bare_services() -> SaveServices {
+        use super::super::file::{OsRandom, StdOps, SystemClock};
+        use super::super::format::KdfParams;
+        use std::sync::Arc;
+        SaveServices {
+            clock: Arc::new(SystemClock),
+            ops: Arc::new(StdOps),
+            kdf: KdfParams::TEST,
+            random: Arc::new(OsRandom),
+            env: Default::default(),
+        }
+    }
+
+    /// Whether every byte of `text`'s block (its whole capacity) is zero once it is empty.
+    fn block_is_zero(text: &mut String) -> bool {
+        assert!(text.is_empty(), "the field was emptied");
+        assert!(text.capacity() > 0, "the field kept its block");
+        // SAFETY: nothing is written; every byte of the block was written when the field held
+        // the typed text, so reading it back is reading initialized bytes.
+        let block = unsafe { text.as_mut_vec() }.spare_capacity_mut();
+        block.iter().all(|b| unsafe { b.assume_init() } == 0)
+    }
+
+    // T5 empties both fields: their blocks are wiped, not only emptied.
+    #[test]
+    fn slpw_save_mismatch_wipes_in_place() {
+        let svc = bare_services();
+        let mut d = SaveDialog::new(&svc);
+        d.set_path("work.dat");
+        d.set_password("one-password-typed");
+        d.set_again("another-password-typed");
+        assert!(d.press_save(&svc, Vec::new()).is_none());
+        assert_eq!(d.message(), Some(T5));
+        assert!(block_is_zero(&mut d.password), "Password's block");
+        assert!(block_is_zero(&mut d.again), "Password again's block");
+    }
+
+    // T13 empties the password: its block is wiped, not only emptied.
+    #[test]
+    fn slpw_open_t13_wipes_in_place() {
+        let svc = bare_services();
+        let mut d = OpenDialog::new(&svc);
+        d.set_password("a-password-typed");
+        let (mut create, mut session) = (CreateModel::new(), SaveSession::new());
+        assert!(!d.finish(Err(OpenError::Unreadable), &mut create, &mut session));
+        assert_eq!(d.message(), Some(T13));
+        assert!(block_is_zero(&mut d.password), "Password's block");
     }
 }

@@ -489,7 +489,7 @@ impl SaveSession {
             return None;
         }
         if let Some((action, draft, records)) = self.writable(create, restore) {
-            if self.tried.as_deref() == Some(&draft[..]) {
+            if self.tried.as_deref().map(Vec::as_slice) == Some(&draft[..]) {
                 self.done_wanted = false;
                 return None;
             }

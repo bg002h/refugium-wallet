@@ -57,6 +57,68 @@ export component Icon inherits Path {
     accessible-role: none;
 }
 
+// The boards' three line icons (SynthGrid, D3, D4): stroke currentColor, round caps and joins, the SVG path data
+// copied from the boards (the rect and the circle written as arcs).
+export global LineIcons {
+    // viewBox 0 0 24 24: rect x 3.5 y 5 w 17 h 15 rx 2, then M3.5 10h17 M8 3v4 M16 3v4.
+    out property <string> calendar: "M5.5 5 H18.5 A2 2 0 0 1 20.5 7 V18 A2 2 0 0 1 18.5 20 H5.5 A2 2 0 0 1 3.5 18 V7 A2 2 0 0 1 5.5 5 Z M3.5 10 H20.5 M8 3 V7 M16 3 V7";
+    // viewBox 0 0 24 24: circle cx 12 cy 13.5 r 7.5, then M12 13.5V9.5 M10 2.5h4 M12 2.5V6.
+    out property <string> stopwatch: "M12 6 A7.5 7.5 0 1 1 12 21 A7.5 7.5 0 1 1 12 6 Z M12 13.5 V9.5 M10 2.5 H14 M12 2.5 V6";
+    // viewBox 2 1.5 20 21 (stroke 2).
+    out property <string> shield: "M12 2.8 L4.5 5.8 V11.2 C4.5 15.8 7.6 19.6 12 21.2 C16.4 19.6 19.5 15.8 19.5 11.2 V5.8 Z";
+}
+
+// The calendar line icon: a date refuge or a date wallet. Named as on the board by `name`.
+export component CalendarIcon inherits Path {
+    in property <string> name: "Calendar: opens by date";
+    commands: LineIcons.calendar;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 20px;
+    height: 20px;
+    fill: transparent;
+    stroke-width: 1.8px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    stroke: Theme.ice-light;
+    accessible-role: image;
+    accessible-label: root.name;
+}
+
+// The stopwatch line icon: a wait refuge or a wait wallet.
+export component StopwatchIcon inherits Path {
+    in property <string> name: "Stopwatch: opens after a wait";
+    commands: LineIcons.stopwatch;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 20px;
+    height: 20px;
+    fill: transparent;
+    stroke-width: 1.8px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    stroke: Theme.ice-light;
+    accessible-role: image;
+    accessible-label: root.name;
+}
+
+// The outline shield that stands for Origin where a numeral sits (spec D9, Q-42). Not the app logo.
+export component OriginShield inherits Path {
+    commands: LineIcons.shield;
+    viewbox-x: 2;
+    viewbox-y: 1.5;
+    viewbox-width: 20;
+    viewbox-height: 21;
+    width: 16px;
+    height: 16.8px;
+    fill: transparent;
+    stroke-width: 2px;
+    stroke-line-join: round;
+    stroke: Theme.text;
+    accessible-role: image;
+    accessible-label: "Origin";
+}
+
 // A notice that asks the user to act (UI §5.1): amber text, and, because
 // colour never carries meaning alone, an amber warning icon with it (R1-M7).
 // The icon, then the text at the width left beside it. Not a
