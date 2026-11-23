@@ -8,9 +8,9 @@ confirms, section 0). Class: other (no funds path). Rows: `saveload-plaintext-no
 
 Everything executable here is run by `scripts/sec-rw-sl-dialog-pw-fix-gate.sh` (section 9): the two diff blocks are
 extracted from this document and applied to the base; the rows are seen to fail without the production block and to
-pass with it; four planted mutants are each caught; then fmt, clippy and refugium-view's suite run on the result.
+pass with it; five planted mutants are each caught; then fmt, clippy and refugium-view's suite run on the result.
 
-## 0. Track, and the questions this FIX cannot decide (STOP)
+## 0. Track, and the two questions (ruled)
 
 Track. The recon proposes small; the earlier build brief (coordinator `briefs/build-saveload-zeroize.md:28`) put the
 dialog password out of scope as "A5b", and `agent-reports/sweep-1122/grade-rw.md:29` says "A5b full track". This
@@ -28,7 +28,7 @@ own copy. zxcvbn's copies are row `secfix-rw-sldlg-zxcvbn-copies`, closed by the
 `sec-rw-mrgui-zero-free` (mr-gui's global allocator zeroes every freed block); SL-13 does not change.
 `k-saveload-plaintext` closes at this FIX's build merge.
 
-STOP Q2 (the draft plaintext outside the save layer). M-1 of coordinator
+Q2 (the draft plaintext outside the save layer). M-1 of coordinator
 `agent-reports/review-rw163-zeroize-s1.md` predicted this and the allocator confirms it: the Create and Restore
 models free copies of the decrypted draft every time they build or parse one. One `CreateModel::to_draft` call frees
 4 blocks holding a participant's name. One `SaveSession::is_due_with` call frees 3. One open of a Create item frees 37
@@ -41,9 +41,9 @@ the copies the models and `Continuation` hold live are A5b's locked arena (`k-ar
 `saveload-plaintext-not-zeroized` is narrowed at this FIX's build merge and closes when `sec-rw-mrgui-zero-free` has
 also merged.
 
-The FIX is complete as written whichever way Q1 and Q2 go. Every change in it is needed under every option: (a) wipes
-only freed blocks, while this FIX also wipes live buffers when they are emptied (T5, T13) and keeps no stale draft
-copy alive.
+The FIX is complete as written under both rulings: the
+zero-free allocator wipes only freed blocks, while this FIX also wipes live buffers when they are emptied (T5, T13)
+and keeps no stale draft copy alive.
 
 ## 1. The items
 
@@ -619,7 +619,7 @@ index 8e32fca0..8e0a4226 100644
 
 The rows are new; no existing test changes. Two are unit tests in `saveload/model.rs`'s `tests` module, because they
 read the field's own block after it is emptied: `String::as_mut_vec().spare_capacity_mut()`, read only, on bytes
-that were written. Six are in a new integration test binary, `crates/refugium-view/tests/save_residue.rs`. Its
+that were written. Seven are in a new integration test binary, `crates/refugium-view/tests/save_residue.rs`. Its
 `#[global_allocator]` hands out zeroed blocks. While a window is armed, it looks in every block it frees for the
 8-byte marker `Qz7Lw2Vx`, and each block freed with the marker in it is a copy that was not wiped. Each test runs in
 its own process under nextest, so the counter is the test's own.
@@ -634,9 +634,13 @@ its own process under nextest, so the counter is the test's own.
 | `saveload::model::tests::slpw_open_t13_wipes_in_place` | A3 at T13 | panics `Password's block` |
 | `sldraft_create_session_drop_frees_no_draft` | B1, B4, B5 (`last_written` after a first save and after an open) | `left: (1, 1)` |
 | `sldraft_restore_records_bytes_frees_no_copy` | B2, B4, B5 (a Restore first save with two plates, then the session drop) | `left: (1, 1)` |
+| `sldraft_later_saves_free_no_draft` | B4 tried, B5 SaveJob/SaveDone/finish_save (a later save that works, then one that fails, then the session drop) | `left: (0, 2)` |
 
-The windows are drawn to exclude the models' own churn (Q2). The draft is built before the window, and the models
-outlive it. So the rows go green with this FIX, and they would go red again if the save layer kept a plain copy.
+The windows are drawn to exclude the models' own churn (Q2) and `SaveJob::run`
+(`items::name_to_write` parses the draft there). The draft is built before the window, and the models outlive it.
+The rows go red if a plain copy is kept by the dialogs, `Password::new`, the first save, an open, a later or failed
+save or the session. `setup_work`'s stamp, `card_part`, `save_as_item` and `First::Setup`/`First::Item` have no row:
+they are covered by their types only (a regrowth there, planted, passes every row).
 
 ```diff fix-R-rows
 diff --git a/crates/refugium-view/src/saveload/model.rs b/crates/refugium-view/src/saveload/model.rs
@@ -703,7 +707,7 @@ new file mode 100644
 index 00000000..98b5ccb9
 --- /dev/null
 +++ b/crates/refugium-view/tests/save_residue.rs
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,312 @@
 +//! Save/load secret residue (FIX_sec-rw-sl-dialog-pw): a typed password and a saved draft leave
 +//! no copy in freed heap. This test binary's allocator hands out zeroed blocks and, while armed,
 +//! looks in every block it frees for a marker; a block freed with the marker in it is a copy
@@ -949,6 +953,73 @@ index 00000000..98b5ccb9
 +        "blocks freed holding a plate's text: the first save, the session drop"
 +    );
 +}
++
++use refugium_view::saveload::file::{FileOps, LockError, LockGuard, WriteFile};
++
++/// `StdOps`, except that creating a file fails while `FAIL_WRITES` is set (a later save fails).
++static FAIL_WRITES: AtomicBool = AtomicBool::new(false);
++
++struct Flaky;
++
++impl FileOps for Flaky {
++    fn len(&self, path: &Path) -> std::io::Result<u64> {
++        StdOps.len(path)
++    }
++    fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
++        StdOps.read(path)
++    }
++    fn create(&self, path: &Path) -> std::io::Result<Box<dyn WriteFile>> {
++        if FAIL_WRITES.load(Ordering::SeqCst) {
++            return Err(std::io::Error::other("planted write failure"));
++        }
++        StdOps.create(path)
++    }
++    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
++        StdOps.rename(from, to)
++    }
++    fn sync_dir(&self, dir: &Path) -> std::io::Result<()> {
++        StdOps.sync_dir(dir)
++    }
++    fn remove(&self, path: &Path) -> std::io::Result<()> {
++        StdOps.remove(path)
++    }
++    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
++        StdOps.lock(path)
++    }
++}
++
++#[test]
++fn sldraft_later_saves_free_no_draft() {
++    let dir = scratch("sldraft-later");
++    let mut svc = services(&dir);
++    svc.ops = Arc::new(Flaky);
++    let path = dir.join("home").join("l.dat");
++    let mut session = saved_create(&svc, &path, CreateModel::new().to_draft());
++    // A later save that works, then one that fails: last_written and tried hold marked drafts.
++    let saved = marked_create().to_draft();
++    let mut m = marked_create();
++    let b = m.participants()[1];
++    m.set_name(b, "Qz7Lw2Vx-Ben");
++    let failed = m.to_draft();
++    // The job's run is outside the windows: items::name_to_write parses the draft there (section 8).
++    let mut job = None;
++    let mut at_saves = freed_with_mark(|| job = session.begin_save(saved));
++    let done = job.take().expect("an item is open").run();
++    at_saves += freed_with_mark(|| session.finish_save(done));
++    assert!(!session.save_failed());
++    FAIL_WRITES.store(true, Ordering::SeqCst);
++    at_saves += freed_with_mark(|| job = session.begin_save(failed));
++    let done = job.take().expect("an item is open").run();
++    FAIL_WRITES.store(false, Ordering::SeqCst);
++    at_saves += freed_with_mark(|| session.finish_save(done));
++    assert!(session.save_failed());
++    let at_drop = freed_with_mark(|| drop(session));
++    assert_eq!(
++        (at_saves, at_drop),
++        (0, 0),
++        "blocks freed holding the draft: the later saves, the session drop"
++    );
++}
 ```
 
 ## 6. RED rows
@@ -958,13 +1029,13 @@ tree at the base plus the rows):
 
     cargo nextest run --locked --build-jobs 2 -j 2 -p refugium-view --lib --test save_residue --no-fail-fast -E 'test(/slpw_|sldraft_/)'
 
-Expected and seen: `8 tests run: 0 passed, 8 failed`, with the failures named in section 5 (each row's own
+Expected and seen: `9 tests run: 0 passed, 9 failed`, with the failures named in section 5 (each row's own
 assertion text: "blocks freed holding the Save dialog's password", "... the Open dialog's password", "... the password
 while it was normalized", "... the password: first save", "Password's block" twice, "blocks freed holding the draft
 when the session drops: after the first save, after the open", "blocks freed holding a plate's text: the first save,
-the session drop").
+the session drop", "blocks freed holding the draft: the later saves, the session drop").
 
-GREEN (base plus both blocks): the same command gives `8 tests run: 8 passed`.
+GREEN (base plus both blocks): the same command gives `9 tests run: 9 passed`.
 
 ## 7. Tests that change
 
@@ -987,8 +1058,8 @@ rows, because they cannot go green under this FIX.
 
     FIX=design/FIX_sec-rw-sl-dialog-pw.md scripts/sec-rw-sl-dialog-pw-fix-gate.sh all
 
-`red` applies the row block only and expects 8 of 8 rows to fail for their reasons. `proof` applies both blocks and
-expects 8 of 8 rows to pass. It then plants four mutants, each caught by its row: PNFKD, an unsized NFKD collect; PCLEAR,
+`red` applies the row block only and expects 9 of 9 rows to fail for their reasons. `proof` applies both blocks and
+expects 9 of 9 rows to pass. It then plants five mutants, each caught by its row: PNFKD, an unsized NFKD collect; PCLEAR,
 `clear()` at T5; PDEREF, assigning through the deref; PGROW, an unsized `records_bytes`. Last, it runs
 `cargo fmt --check`, workspace clippy `-D warnings` and refugium-view's whole nextest suite. The script's header
 lists what it does not cover: the windows, xvfb and regtest jobs, other crates' suites, the deny, codec and

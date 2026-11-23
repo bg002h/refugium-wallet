@@ -4,10 +4,10 @@
 # passwords and the save layer's draft bytes are wiped when emptied or dropped; small-fix track).
 #
 # Modes:
-#   red     BASE plus the FIX's row block (no production block): the eight rows run as printed in
-#           FIX section 6 and all eight fail ("8 tests run: 0 passed, 8 failed"), each for its
+#   red     BASE plus the FIX's row block (no production block): the nine rows run as printed in
+#           FIX section 6 and all nine fail ("9 tests run: 0 passed, 9 failed"), each for its
 #           stated reason
-#   proof   BASE plus every block (the FIX built as written): the eight rows pass; each of four
+#   proof   BASE plus every block (the FIX built as written): the nine rows pass; each of five
 #           planted mutants makes its row fail (PNFKD: Password::new collects the NFKD form
 #           without sizing it first; PCLEAR: T5 empties Password with clear(); PDEREF: a typed
 #           password replaces the old one through the Zeroizing deref; PGROW: records_bytes
@@ -100,6 +100,7 @@ FORMAT=crates/refugium-view/src/saveload/format.rs
 PNFKD='s/^        normalized\.extend(text\.nfkd());$/        normalized = text.nfkd().collect();/'
 PCLEAR='s/^            self\.password\.zeroize();$/            self.password.clear();/'
 PDEREF='s/self\.password = Zeroizing::new(text\.to_owned());/*self.password = text.to_owned();/'
+PTRIED='s/tried: Option<Zeroizing<Vec<u8>>>,/tried: Option<Vec<u8>>,/; s/self\.tried\.as_deref()\.map(Vec::as_slice)/self.tried.as_deref()/; s/self\.tried = Some(draft);/self.tried = Some(draft.to_vec());/'
 PGROW='s/^    let mut out = Zeroizing::new(Vec::with_capacity(kept().map(|r| 6 + r\.data\.len()).sum()));$/    let mut out = Zeroizing::new(Vec::new());/'
 ROWS='test(/slpw_|sldraft_/)'
 # The rows as printed in FIX section 6.
@@ -115,16 +116,17 @@ row_passes() { # <label> <log> <row>
 }
 ALL="slpw_save_dialog_frees_no_password slpw_open_dialog_frees_no_password slpw_password_new_frees_no_copy
  slpw_first_save_and_open_free_no_password slpw_save_mismatch_wipes_in_place slpw_open_t13_wipes_in_place
- sldraft_create_session_drop_frees_no_draft sldraft_restore_records_bytes_frees_no_copy"
+ sldraft_create_session_drop_frees_no_draft sldraft_restore_records_bytes_frees_no_copy sldraft_later_saves_free_no_draft"
 
 part_red() {
   echo "== red: BASE + the row block (no production block)"
   local t="$out/red" r; tree "$t" R
   run "$t" red; rc=$?
-  expect_fail "RED" red '8 tests run: 0 passed, 8 failed' \
+  expect_fail "RED" red '9 tests run: 0 passed, 9 failed' \
     "blocks freed holding the Save dialog's password" "blocks freed holding the Open dialog's password" \
     'blocks freed holding the password while it was normalized' 'blocks freed holding the password: first save' \
-    "Password's block" 'blocks freed holding the draft when the session drops' "blocks freed holding a plate's text"
+    "Password's block" 'blocks freed holding the draft when the session drops' "blocks freed holding a plate's text" \
+    'blocks freed holding the draft: the later saves, the session drop'
   for r in $ALL; do row_fails RED red "$r"; done
 }
 
@@ -132,7 +134,7 @@ part_proof() {
   echo "== proof: BASE + every block (the FIX as written)"
   local t="$out/proof" r; tree "$t" DR
   run "$t" green; rc=$?
-  expect_pass "GREEN" green '8 tests run: 8 passed'
+  expect_pass "GREEN" green '9 tests run: 9 passed'
   for r in $ALL; do row_passes GREEN green "$r"; done
   echo "== proof: plants"
   plant "$t" "$FORMAT" "$PNFKD"; run "$t" pnfkd; rc=$?
@@ -148,6 +150,9 @@ part_proof() {
   plant "$t" "$MODEL" "$PGROW"; run "$t" pgrow; rc=$?
   expect_fail PGROW pgrow "blocks freed holding a plate's text"
   row_fails PGROW pgrow sldraft_restore_records_bytes_frees_no_copy; unplant "$t"
+  plant "$t" "$MODEL" "$PTRIED"; run "$t" ptried; rc=$?
+  expect_fail PTRIED ptried 'blocks freed holding the draft: the later saves'
+  row_fails PTRIED ptried sldraft_later_saves_free_no_draft; unplant "$t"
   echo "== proof: CI jobs on the tree (Linux)"
   ( cd "$t" && cargo fmt --all --check ) > "$out/fmt.txt" 2>&1; rc=$?
   [ "$rc" -eq 0 ] && good "cargo fmt --check" || bad "cargo fmt --check (see $out/fmt.txt)"
