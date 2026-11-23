@@ -1,0 +1,425 @@
+// The overview a Create item opens on, the add dialog, the delete question and the minted
+// overview (design note architect-mrgui-file-handling). Every rule and text is refugium-view's
+// `saveload` model (src/save_load.rs sets `OverviewBridge`); these components draw it and
+// forward the holder's presses.
+import { Theme } from "../theme.slint";
+import { IceButton } from "../widgets.slint";
+import { BusyLine, GuardedField, SectionTitle, RowTitle, SelectableNotice } from "parts.slint";
+import { Modal } from "modal.slint";
+import { SaveLoadBridge } from "save_dialog.slint";
+
+// One refuge row (FH-05).
+export struct OvRow {
+    text: string,
+    name: string,
+    edit-enabled: bool,
+    rename-enabled: bool,
+    rename-reason: string,
+    delete-enabled: bool,
+    delete-reason: string,
+}
+
+// One line of Check's list; `can-go`: it has a "Go to it".
+export struct OvLine {
+    text: string,
+    can-go: bool,
+}
+
+// One start of the add dialog's stage 2.
+export struct OvChoice {
+    label: string,
+    sub: string,
+    chosen: bool,
+}
+
+// One band of the add dialog's stage 3.
+export struct OvBand {
+    label: string,
+    caption: string,
+    chosen: bool,
+}
+
+export global OverviewBridge {
+    // A Create item's overview shows over the page area.
+    in property <bool> open;
+    // The header's Done (FH-10): shown while a target of an open file is edited.
+    in property <bool> done-shown;
+    in property <bool> done-enabled: true;
+    callback done();
+    // A minted setup's overview shows over the start screen.
+    in property <bool> minted-open;
+    in property <string> title;
+    in property <bool> minted;
+    in property <string> refugium-title;
+    in property <string> refugium-line;
+    in property <bool> refugium-edit-enabled;
+    in property <[OvRow]> rows;
+    in property <bool> add-enabled;
+    in property <string> add-reason;
+    in property <bool> check-enabled;
+    in property <bool> mint-enabled;
+    in property <string> minted-line;
+    in property <string> continue-label;
+    in property <bool> continue-enabled;
+    in property <bool> restore-enabled;
+    in property <string> addendum-label;
+    in property <bool> addendum-enabled;
+    in property <string> addendum-line;
+    in property <bool> result-open;
+    in property <string> result-heading;
+    in property <[OvLine]> result-lines;
+    // The row being renamed, -1 for none.
+    in-out property <int> renaming: -1;
+    in-out property <string> rename-text;
+    in property <string> rename-refusal;
+    // FH-17 while asked, and its confirm button's label.
+    in property <string> delete-question;
+    in property <string> delete-label;
+    // The add dialog.
+    in property <bool> add-open;
+    in property <int> add-stage;
+    in property <string> add-title;
+    in-out property <string> add-name;
+    in property <string> add-refusal;
+    in property <[OvChoice]> add-choices;
+    in property <[OvBand]> add-bands;
+    in property <bool> add-next-enabled;
+    in property <string> add-next-label;
+    // Presses.
+    callback edit-refuge(int);
+    callback edit-refugium();
+    callback rename-commit(int, string);
+    callback delete-ask(int);
+    callback delete-confirm();
+    callback delete-cancel();
+    callback add();
+    callback check();
+    callback mint();
+    callback go(int);
+    callback continue-pressed();
+    callback restore-pressed();
+    callback addendum();
+    callback save-as();
+    callback close();
+    callback new-refugium();
+    callback add-name-edited(string);
+    callback add-pick(int);
+    callback add-band-pick(int);
+    callback add-next();
+    callback add-back();
+    callback add-cancel();
+}
+
+component Line inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+// The overview's body: shared by the Create page's and the minted setup's.
+component OverviewBody inherits VerticalLayout {
+    spacing: 14px;
+    // The two ends of the Tab order, for the modal's wrap-around.
+    public function focus-first() { first-edit.focus(); }
+    public function focus-last() { last-new.focus(); }
+    SectionTitle { text: OverviewBridge.title; }
+    if OverviewBridge.minted-line != "": ov-minted-line := Text {
+        text: OverviewBridge.minted-line;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.amber;
+        wrap: word-wrap;
+    }
+    // The Refugium row (D5): its own Edit.
+    Rectangle {
+        border-radius: 12px;
+        background: Theme.panel-raised;
+        border-width: 1px;
+        border-color: Theme.line;
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                RowTitle { text: OverviewBridge.refugium-title; }
+                Line { text: OverviewBridge.refugium-line; }
+            }
+            first-edit := IceButton {
+                label: "Edit";
+                spoken: "Edit " + OverviewBridge.refugium-title;
+                enabled: OverviewBridge.refugium-edit-enabled;
+                clicked => { OverviewBridge.edit-refugium(); }
+            }
+        }
+    }
+    for row[i] in OverviewBridge.rows: Rectangle {
+        border-radius: 12px;
+        background: Theme.panel-raised;
+        border-width: 1px;
+        border-color: Theme.line;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                if OverviewBridge.renaming != i: VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    RowTitle { text: row.text; }
+                    if !row.rename-enabled && row.rename-reason != "": Line { text: row.rename-reason; }
+                    if !row.delete-enabled && row.delete-reason != "": Line { text: row.delete-reason; }
+                }
+                if OverviewBridge.renaming == i: FocusScope {
+                    horizontal-stretch: 1;
+                    // Esc restores the old name: the field goes without committing (D7).
+                    capture-key-pressed(e) => {
+                        if (e.text == Key.Escape) {
+                            OverviewBridge.renaming = -1;
+                            return accept;
+                        }
+                        reject
+                    }
+                    rename-field := GuardedField {
+                        label: "Refuge name";
+                        font-family: Theme.body;
+                        holds-name: true;
+                        in-page: false;
+                        text <=> OverviewBridge.rename-text;
+                        accepted => { OverviewBridge.rename-commit(i, OverviewBridge.rename-text); }
+                        left => { OverviewBridge.rename-commit(i, OverviewBridge.rename-text); }
+                        init => { self.focus(); }
+                    }
+                }
+                IceButton {
+                    label: "Edit";
+                    spoken: "Edit " + row.name;
+                    enabled: row.edit-enabled;
+                    clicked => { OverviewBridge.edit-refuge(i); }
+                }
+                IceButton {
+                    label: "Rename";
+                    spoken: "Rename " + row.name;
+                    enabled: row.rename-enabled;
+                    clicked => { OverviewBridge.rename-text = row.name; OverviewBridge.renaming = i; }
+                }
+                IceButton {
+                    label: "Delete";
+                    spoken: "Delete " + row.name;
+                    enabled: row.delete-enabled;
+                    clicked => { OverviewBridge.delete-ask(i); }
+                }
+            }
+            if OverviewBridge.renaming == i && OverviewBridge.rename-refusal != "": SelectableNotice {
+                text: OverviewBridge.rename-refusal;
+                in-page: false;
+            }
+        }
+    }
+    if !OverviewBridge.minted: HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+        IceButton {
+            label: "+ Add a refuge";
+            primary: true;
+            enabled: OverviewBridge.add-enabled;
+            clicked => { OverviewBridge.add(); }
+        }
+    }
+    if !OverviewBridge.minted && !OverviewBridge.add-enabled && OverviewBridge.add-reason != "": Line { text: OverviewBridge.add-reason; }
+    if OverviewBridge.minted: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: OverviewBridge.addendum-label;
+                enabled: OverviewBridge.addendum-enabled;
+                clicked => { OverviewBridge.addendum(); }
+            }
+        }
+        if OverviewBridge.addendum-line != "": ov-addendum-line := Text {
+            text: OverviewBridge.addendum-line;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.amber;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+        IceButton {
+            label: "Check";
+            enabled: OverviewBridge.check-enabled;
+            clicked => { OverviewBridge.check(); }
+        }
+        if !OverviewBridge.minted: IceButton {
+            label: "Mint…";
+            enabled: OverviewBridge.mint-enabled;
+            clicked => { OverviewBridge.mint(); }
+        }
+        @children
+        IceButton {
+            label: "Save as…";
+            enabled: OverviewBridge.check-enabled;
+            clicked => { OverviewBridge.save-as(); }
+        }
+        reopen-back := IceButton {
+            label: "Close";
+            enabled: OverviewBridge.check-enabled;
+            clicked => { OverviewBridge.close(); }
+        }
+        last-new := IceButton {
+            label: "Create a New Refugium";
+            enabled: OverviewBridge.check-enabled;
+            clicked => { OverviewBridge.new-refugium(); }
+        }
+    }
+    if OverviewBridge.result-open: VerticalLayout {
+        spacing: 8px;
+        RowTitle { text: OverviewBridge.result-heading; }
+        for l[i] in OverviewBridge.result-lines: HorizontalLayout {
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                text: l.text;
+                color: Theme.text;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                wrap: word-wrap;
+            }
+            if l.can-go: IceButton {
+                label: "Go to it";
+                spoken: "Go to it: " + l.text;
+                clicked => { OverviewBridge.go(i); }
+            }
+        }
+    }
+}
+
+// A Create item's overview, over the page area of the Create round (the rail stays where it is,
+// its steps disabled by the model).
+export component OverviewPage inherits Rectangle {
+    background: Theme.ground;
+    TouchArea { }
+    Flickable {
+        content-height: body.preferred-height + 64px;
+        VerticalLayout {
+            padding: 32px;
+            body := OverviewBody { }
+        }
+    }
+}
+
+// A minted setup's overview over the start screen (T30's place, SL-11).
+export component SlReopenQuestion inherits Modal {
+    init => { reopen-continue.focus(); }
+    focus-first => { body.focus-first(); }
+    focus-last => { body.focus-last(); }
+    cancel => { if (OverviewBridge.check-enabled) { OverviewBridge.close(); } }
+    body := OverviewBody {
+        reopen-continue := IceButton {
+            label: OverviewBridge.continue-label;
+            primary: true;
+            enabled: OverviewBridge.continue-enabled;
+            clicked => { OverviewBridge.continue-pressed(); }
+        }
+        reopen-restore := IceButton {
+            label: "Open in Restore";
+            enabled: OverviewBridge.restore-enabled;
+            clicked => { OverviewBridge.restore-pressed(); }
+        }
+    }
+    if SaveLoadBridge.reopen-busy: BusyLine { }
+    if SaveLoadBridge.reopen-message != "": SelectableNotice { text: SaveLoadBridge.reopen-message; in-page: false; }
+}
+
+// FH-17: the delete question.
+export component SlRefugeDelete inherits Modal {
+    init => { delete-back.focus(); }
+    focus-first => { delete-back.focus(); }
+    focus-last => { delete-back.focus(); }
+    cancel => { OverviewBridge.delete-cancel(); }
+    Text {
+        text: OverviewBridge.delete-question;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        delete-confirm := IceButton {
+            label: OverviewBridge.delete-label;
+            amber: true;
+            clicked => { OverviewBridge.delete-confirm(); }
+        }
+        delete-back := IceButton {
+            label: "Go back";
+            primary: true;
+            clicked => { OverviewBridge.delete-cancel(); }
+        }
+    }
+}
+
+// The add dialog: name first, start from, band (FH-11 to FH-14).
+export component SlAddDialog inherits Modal {
+    init => { add-next.focus(); }
+    focus-first => { add-next.focus(); }
+    focus-last => { add-cancel.focus(); }
+    cancel => { OverviewBridge.add-cancel(); }
+    SectionTitle { text: OverviewBridge.add-title; }
+    if OverviewBridge.add-stage == 0: VerticalLayout {
+        spacing: 8px;
+        GuardedField {
+            label: "Name";
+            font-family: Theme.body;
+            holds-name: true;
+            in-page: false;
+            text <=> OverviewBridge.add-name;
+            init => { self.focus(); }
+            edited(t) => { OverviewBridge.add-name-edited(t); }
+            accepted => { if (OverviewBridge.add-next-enabled) { OverviewBridge.add-next(); } }
+        }
+        if OverviewBridge.add-refusal != "": SelectableNotice { text: OverviewBridge.add-refusal; in-page: false; }
+    }
+    if OverviewBridge.add-stage == 1: VerticalLayout {
+        spacing: 8px;
+        for c[i] in OverviewBridge.add-choices: IceButton {
+            label: c.label;
+            primary: c.chosen;
+            clicked => { OverviewBridge.add-pick(i); }
+        }
+        for c[i] in OverviewBridge.add-choices: Line { text: c.chosen ? c.sub : ""; }
+    }
+    if OverviewBridge.add-stage == 2: VerticalLayout {
+        spacing: 8px;
+        for b[i] in OverviewBridge.add-bands: VerticalLayout {
+            spacing: 2px;
+            IceButton {
+                label: b.label;
+                primary: b.chosen;
+                clicked => { OverviewBridge.add-band-pick(i); }
+            }
+            Line { text: b.caption; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        add-next := IceButton {
+            label: OverviewBridge.add-next-label;
+            primary: true;
+            enabled: OverviewBridge.add-next-enabled;
+            clicked => { OverviewBridge.add-next(); }
+        }
+        if OverviewBridge.add-stage > 0: IceButton {
+            label: "Back";
+            clicked => { OverviewBridge.add-back(); }
+        }
+        add-cancel := IceButton {
+            label: "Cancel";
+            clicked => { OverviewBridge.add-cancel(); }
+        }
+    }
+}

@@ -78,8 +78,11 @@ pub enum StartFrom {
     Copy(RefugeId),
 }
 
-/// The paths of preset `name` as the plane would hold them, as (kind, people, keys).
-fn preset_paths(name: &str) -> Option<Vec<(PathKind, Vec<u32>, Option<u32>)>> {
+/// One path of a preset as the plane would hold it: kind, people, keys.
+type PresetPath = (PathKind, Vec<u32>, Option<u32>);
+
+/// The paths of preset `name` as the plane would hold them.
+fn preset_paths(name: &str) -> Option<Vec<PresetPath>> {
     let base = name.strip_suffix("-tr").unwrap_or(name);
     Some(match base {
         "owner-heir" => vec![
@@ -241,7 +244,9 @@ impl CreateModel {
             // A preset draft converts only when its preset is expressible: none is.
             return self
                 .preset
-                .is_none_or(|p| Self::preset_plane_text(p).as_deref() != preset_entry(p).map(|(_, t, _)| *t))
+                .is_none_or(|p| {
+                    Self::preset_plane_text(p).as_deref() != preset_entry(p).map(|(_, t, _)| *t)
+                })
                 .then_some(PRESET_CANNOT_ADD);
         }
         (self.plane.ids().len() >= MAX_REFUGES).then_some(menu::CAP_REASON)
@@ -307,7 +312,11 @@ impl CreateModel {
     pub fn check_settled(&self) -> Vec<CheckItem> {
         let mut v = Vec::new();
         let bmo = self.entry == Entry::BuildMyOwn;
-        let people = if bmo { self.people.gate() } else { self.step2_gate() };
+        let people = if bmo {
+            self.people.gate()
+        } else {
+            self.step2_gate()
+        };
         if let Some(text) = people.reason.filter(|_| !people.enabled) {
             v.push(CheckItem {
                 text,

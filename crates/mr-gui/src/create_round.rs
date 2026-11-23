@@ -22,6 +22,7 @@ use refugium_view::create::{
     PathDone, PathLine, RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
 };
 use refugium_view::mr_panel::{self, LegendContext, Panel, Shown};
+use refugium_view::saveload::model::StepAccess;
 use refugium_view::wizard::texts::fill;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -70,7 +71,7 @@ impl Ctl {
 
 pub(crate) struct Ctl {
     pub(crate) model: CreateModel,
-    node: NodeHandle,
+    pub(crate) node: NodeHandle,
     pub(crate) api: Arc<dyn CreateApi>,
     clock: Arc<dyn Clock>,
     home: PathBuf,
@@ -798,7 +799,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
 /// while a Mint runs).
 fn editable(c: &Shared) -> bool {
     let ctl = c.borrow();
-    ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
+    // The focus's lock first (FH-22, FH-23): a locked step changes nothing, a stray press included.
+    let step = ctl.model.current_step();
+    matches!(
+        ctl.save.step_access(&ctl.model, step),
+        StepAccess::On | StepAccess::Refuges
+    ) && ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
 }
 
 /// The disclosure of a `toggle-details` key: "step1", "step3", "result",
@@ -1476,7 +1482,7 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
 }
 
 /// Step 3's bands for Build my own (S4-4).
-fn bands(model: &CreateModel) -> Vec<CrBand> {
+fn bands(model: &CreateModel, lock: &dyn Fn(RefugeId) -> Option<String>) -> Vec<CrBand> {
     let order = model.refuges();
     let editing = model.editor_open();
     Band::ALL
@@ -1537,6 +1543,7 @@ fn bands(model: &CreateModel) -> Vec<CrBand> {
                         add_path_label: model.add_path_label(r).into(),
                         remove_spoken: model.remove_refuge_spoken(r).into(),
                         picker: picker_of(model, r),
+                        lock: lock(r).unwrap_or_default().into(),
                     }
                 })
                 .collect();
@@ -2198,6 +2205,7 @@ fn draw(app: &AppWindow, c: &Shared) {
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
     let sit = &ctl.sit;
+    let save_state = &ctl.save;
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
         phone::draw(&b, m);
@@ -2213,6 +2221,7 @@ fn draw(app: &AppWindow, c: &Shared) {
                 .unwrap_or_default()
                 .into(),
         );
+        let overview_up = save_state.overview_up();
         let rail: Vec<CrRail> = rail_items
             .into_iter()
             .map(|r| CrRail {
@@ -2224,8 +2233,8 @@ fn draw(app: &AppWindow, c: &Shared) {
                     RailStatus::Attention => 2,
                 },
                 title: r.title.into(),
-                open: r.open,
-                current: r.current,
+                open: r.open && !overview_up,
+                current: r.current && !overview_up,
                 reason: r.reason.unwrap_or_default().into(),
             })
             .collect();
@@ -2269,8 +2278,15 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_bar_reason(bar.reason.unwrap_or_default().into());
         b.set_advanced(m.level() == Level::Advanced);
         let inputs = m.inputs_gate(node);
-        b.set_inputs_enabled(inputs.enabled);
-        b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
+        // The focus's lock (FH-22, FH-23): a locked step's inputs are off, with its reason.
+        let (enabled, reason) = match save_state.step_access(m, m.current_step()) {
+            StepAccess::Off => (false, inputs.reason),
+            StepAccess::Locked(why) => (false, Some(why)),
+            StepAccess::On | StepAccess::Refuges => (inputs.enabled, inputs.reason),
+        };
+        b.set_inputs_enabled(enabled);
+        app.global::<RoundBridge>().set_covered(overview_up);
+        b.set_inputs_reason(reason.unwrap_or_default().into());
         // Step 1's cards, dated from the session tip (R-9).
         let presets: Vec<CrPreset> = m
             .step1_cards(create::cards::dating(node))
@@ -2309,7 +2325,15 @@ fn draw(app: &AppWindow, c: &Shared) {
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
         sync_people(&ctl.people, people_rows(m));
-        sync_bands(&ctl.bands, bands(m));
+        sync_bands(&ctl.bands, bands(m, &|r| save_state.refuge_lock(m, r)));
+        b.set_plane_lock(
+            if save_state.plane_locked() {
+                "locked"
+            } else {
+                ""
+            }
+            .into(),
+        );
         b.set_plane_notices(strings_of(m.plane_notices()));
         b.set_cap_reason(m.refuge_cap_reason().unwrap_or_default().into());
         sync_seats(&ctl.seats, seats(m, node));

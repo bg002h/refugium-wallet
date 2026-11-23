@@ -3,10 +3,8 @@
 //! Focus is session state and never saved. `Overview` is the only state in which nothing
 //! autosaves; every control the holder may use works (there is no view mode).
 
-use super::{
-    CreateModel, FH_SAVED, Reopen, RestoreModel, SaveJob, SaveLine, SaveSession, Shape, fill,
-};
-use crate::create::menu::{self, Band, RefugeId};
+use super::{CreateModel, RestoreModel, SaveJob, SaveLine, SaveSession, Shape, fill};
+use crate::create::menu::{Band, RefugeId};
 use crate::create::{CheckItem, Entry, GoesTo, RefugeRow, StartFrom};
 use crate::saveload::texts as t;
 use refugium_node::node::Node;
@@ -202,6 +200,15 @@ impl SaveSession {
         matches!(self.focus, Focus::Overview | Focus::Adding) && !self.overview_dirty
     }
 
+    /// The header's Done shows: a Create item of an open file is being edited.
+    pub fn done_shown(&self) -> bool {
+        self.is_open()
+            && self.item.is_some()
+            && self.question.is_none()
+            && self.shape == Shape::Create
+            && matches!(self.focus, Focus::Refuge(_) | Focus::Refugium | Focus::All)
+    }
+
     /// Whether the overview shows (a draft, or a minted setup's question).
     pub fn overview_shown(&self) -> bool {
         self.focus == Focus::Overview
@@ -288,6 +295,12 @@ impl SaveSession {
             addendum_line: None,
             result,
         })
+    }
+
+    /// The refuge ids of the overview's rows in order (`None` for a preset draft's row).
+    pub fn overview_row_ids(&self, create: &CreateModel) -> Vec<Option<RefugeId>> {
+        self.overview(create)
+            .map_or_else(Vec::new, |v| v.rows.iter().map(|r| r.id).collect())
     }
 
     // ---- targets ----------------------------------------------------------------------------
@@ -392,7 +405,10 @@ impl SaveSession {
         };
         Some(fill(
             t::FH_21,
-            &[("target", &target), ("refuge name", &create.refuge_name(id))],
+            &[
+                ("target", &target),
+                ("refuge name", &create.refuge_name(id)),
+            ],
         ))
     }
 
@@ -411,11 +427,7 @@ impl SaveSession {
         create: &mut CreateModel,
         restore: &RestoreModel,
     ) -> Option<SaveJob> {
-        if !matches!(self.focus, Focus::Refuge(_) | Focus::Refugium | Focus::All)
-            || !self.is_open()
-            || self.item.is_none()
-            || !self.done_enabled(create)
-        {
+        if !self.done_shown() || !self.done_enabled(create) {
             return None;
         }
         create.close_editor();
@@ -426,7 +438,11 @@ impl SaveSession {
 
     /// After a save ended while Done waits: the next due save, or the overview, or Done gives
     /// up (a failed save keeps the focus; work the file cannot take stays too).
-    pub fn done_step(&mut self, create: &mut CreateModel, restore: &RestoreModel) -> Option<SaveJob> {
+    pub fn done_step(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<SaveJob> {
         if !self.done_wanted || self.running {
             return None;
         }
@@ -762,7 +778,3 @@ impl SaveSession {
         fill(t::FH_13, &[("refuge name", &create.refuge_name(id))])
     }
 }
-
-#[allow(dead_code)]
-fn _uses(_: &Reopen, _: &str, _: Entry, _: menu::Offer) {}
-const _: &str = FH_SAVED;

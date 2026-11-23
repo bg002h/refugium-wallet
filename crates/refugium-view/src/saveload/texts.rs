@@ -224,7 +224,8 @@ pub const FH_19: &str = "Ready to mint.";
 /// FH-20: Check's heading above its list.
 pub const FH_20: &str = "Not ready to mint:";
 /// FH-21: a refuge locked while another target is edited; `<target>`, `<refuge name>`.
-pub const FH_21: &str = "Locked while you edit <target>. To change <refuge name>, press Done, then Edit on its line.";
+pub const FH_21: &str =
+    "Locked while you edit <target>. To change <refuge name>, press Done, then Edit on its line.";
 /// FH-22: steps 1 and 2 locked while a refuge is edited; `<refuge name>`.
 pub const FH_22: &str = "Locked while you edit <refuge name>: a change here changes every refuge. To change it, press Done, then Edit on The Refugium itself.";
 /// FH-23: step 1 locked while the Refugium row is edited, Build my own.

@@ -2126,7 +2126,8 @@ fn sl5_gui_reopen_question() {
     drop(app);
     let items = items_in(&dir, &path);
     let name = text_of(&items[0], KIND_NAME);
-    let t30 = texts::fill(texts::T30, &[("name", &name), ("step", "Engrave")]);
+    let _ = &name;
+    let t30 = texts::fill(texts::FH_02, &[("file name", "work.dat")]);
 
     let fresh = || {
         let app = start_window(&dir, &knobs);
@@ -2144,7 +2145,7 @@ fn sl5_gui_reopen_question() {
     let ids = [
         "SlReopenQuestion::reopen-continue",
         "SlReopenQuestion::reopen-restore",
-        "SlReopenQuestion::reopen-back",
+        "OverviewBody::reopen-back",
     ];
     let labels: Vec<_> = ids
         .iter()
@@ -2159,14 +2160,16 @@ fn sl5_gui_reopen_question() {
         [
             Some("Continue at Engrave".to_owned()),
             Some("Open in Restore".to_owned()),
-            Some("Go back".to_owned())
+            Some("Close".to_owned())
         ]
     );
     assert!(ring_on_id(&app, ids[0]), "the focus is on Continue");
     common::tab(app.window());
     assert!(ring_on_id(&app, ids[1]), "Tab reaches Open in Restore");
+    // Save as… sits between Open in Restore and Close on the overview.
     common::tab(app.window());
-    assert!(ring_on_id(&app, ids[2]), "Tab reaches Go back");
+    common::tab(app.window());
+    assert!(ring_on_id(&app, ids[2]), "Tab reaches Close");
     // Closing the window while the question shows asks no close question.
     request_close(&app);
     assert!(
@@ -2373,7 +2376,8 @@ fn sl3_close_and_open_open_item() {
     press(&app, "Return to your work");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "not that draft");
     // FIX D3: Close closes the file, so Open saved work shows the Open dialog, no list.
-    press_id(&app, "StartFlowHeader::header-close");
+    // The open item lands on its overview: its footer Close ends it.
+    press(&app, "Close");
     assert!(!lock_held(&dir, &path));
     press(&app, "Open saved work");
     assert!(has_field(&app, "Open from"), "no Open dialog");
@@ -2833,7 +2837,23 @@ fn g2_modal_keyboard_t30() {
             .is_empty()
     );
     assert_eq!(focus_label(&app).as_deref(), Some("Continue at Engrave"));
-    assert_trapped(&app, &["Continue at Engrave", "Open in Restore", "Go back"]);
+    assert_trapped(
+        &app,
+        &[
+            "Add a refuge (addendum)",
+            "Check",
+            "Continue at Engrave",
+            "Open in Restore",
+            "Save as…",
+            "Close",
+            "Create a New Refugium",
+            // Disabled buttons keep their place in the Tab order (IceButton's own rule).
+            "Edit The Refugium itself",
+            "Edit Owner and heir",
+            "Rename Owner and heir",
+            "Delete Owner and heir",
+        ],
+    );
     common::press(app.window(), slint::platform::Key::Escape);
     assert_eq!(route(&app), Route::Start);
     assert!(
@@ -3186,6 +3206,8 @@ fn sl3_several_read_only() {
         app.global::<SaveLoadBridge>().get_save_line().as_str(),
         texts::fill(texts::T46, &[("file name", "two.dat")])
     );
+    // The holder's Edit enters every step of a preset draft.
+    press(&app, "Edit The Refugium itself");
     rename(&app, "Ann1");
     assert_eq!(
         app.global::<SaveLoadBridge>().get_save_line().as_str(),
@@ -3239,7 +3261,8 @@ fn sl3_split_several_item_file_via_save() {
     handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
-    press_id(&app, "StartFlowHeader::header-save");
+    // The overview's footer "Save as…" (the header shows only Back to start there).
+    press(&app, "Save as…");
     assert!(has_field(&app, "Save to"), "Save did not open Save as");
     assert!(
         has_label(&app, &texts::fill(texts::T38, &[("file name", "two.dat")])),
@@ -3821,7 +3844,10 @@ fn fh_overview_disables() {
     let path = fh_minted_file(&dir, &knobs);
     let app = start_window(&dir, &knobs);
     open_saved_work(&app, &path);
-    assert!(app.global::<OverviewBridge>().get_minted_open(), "no minted overview");
+    assert!(
+        app.global::<OverviewBridge>().get_minted_open(),
+        "no minted overview"
+    );
     for label in fh_enabled_controls(&app) {
         let ok = allowed_always.contains(&label.as_str())
             || label.starts_with("Continue at ")
@@ -3844,7 +3870,8 @@ fn fh_header_by_focus() {
         .filter_map(|id| handles(app, id).first().and_then(|h| h.accessible_label()))
         .map(|l| l.to_string())
         .chain(
-            by_role(app, AccessibleRole::Button, "Back to start").map(|_| "Back to start".to_owned()),
+            by_role(app, AccessibleRole::Button, "Back to start")
+                .map(|_| "Back to start".to_owned()),
         )
         .collect()
     }
@@ -3896,16 +3923,23 @@ fn fh_step1_locked_in_targets() {
         settle(&app);
         let before = std::fs::read(&path).unwrap();
         // A preset card under the lock: nothing changes.
-        let card = common::by_label(&app, "owner-heir");
+        let title = {
+            let b = app.global::<CreateBridge>();
+            slint::Model::row_data(&b.get_presets(), 0).unwrap().title
+        };
+        let card = common::by_label(&app, title.as_str());
         card.invoke_accessible_default_action();
         mock_elapsed_time(Duration::from_millis(2500));
         settle(&app);
-        assert_eq!(
+        assert!(
             app.global::<CreateBridge>().get_bmo(),
-            true,
             "{target}: the draft changed entry"
         );
-        assert_eq!(std::fs::read(&path).unwrap(), before, "{target}: the file changed");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            before,
+            "{target}: the file changed"
+        );
         drop(app);
     }
 }
