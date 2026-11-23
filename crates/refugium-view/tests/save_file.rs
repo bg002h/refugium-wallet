@@ -7247,6 +7247,10 @@ fn sl5_step_record_saved_on_tick() {
     for r in m.engrave_rows() {
         m.set_engraved(r.kit, &r.string, true);
     }
+    for r in m.seed_rows() {
+        m.set_seed_ticked(r.kit, &r.name, true);
+    }
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
     assert!(m.open_step(7), "step 7 opens");
     let job = session
         .begin_save_with(&m, &restore)
@@ -7265,6 +7269,11 @@ fn sl5_step_record_saved_on_tick() {
     assert_eq!((r[0].tier, &r[0].data), (2, &want));
     // Reopen and Continue.
     let (mut session, mut create, restore) = open_asked(&svc, &path);
+    assert_eq!(
+        session.reopen_continue_label(),
+        Some("Continue at Closing sitting".to_owned()),
+        "the question names the step the file says"
+    );
     press_and_run(&mut session, &mut create, &CardApi);
     assert_eq!(create.step_record().unwrap().to_bytes(), want);
     assert_eq!(
