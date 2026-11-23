@@ -29,6 +29,8 @@ pub struct ActionsInput<'a> {
     pub kind: Option<Kind>,
     /// Whether the kept export lists wallet (k, t), t Move forward's target (SP-11).
     pub target_listed: bool,
+    /// Whether t lies within what mr hands out but the kept export does not list it yet (W-A2-3).
+    pub target_pending: bool,
     /// The built taproot text (Q-12).
     pub taproot_text: &'a str,
     /// The built no-any-time text (Q-13).
@@ -156,6 +158,16 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         });
         if from_lock {
             let t = target_epoch(ActionKind::Move, input.e, input.d).unwrap_or(input.e + 1);
+            if input.target_pending {
+                // T-AC-44 (W-A2-3): mr hands the epoch out now; the kept watch list predates it.
+                off(
+                    "Move forward",
+                    format!(
+                        "{} is within an heir's default recovery scan now, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium, and Move forward turns on.",
+                        gloss(t)
+                    ),
+                )
+            } else {
             off(
                 "Move forward",
                 format!(
@@ -163,6 +175,7 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
                     gloss(t)
                 ),
             )
+            }
         } else {
             off(
                 "Move forward",

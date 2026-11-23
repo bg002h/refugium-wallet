@@ -1457,14 +1457,13 @@ fn scp_coin_opening_no_confirmed() {
         )],
         "T-WS-34"
     );
-    // One unconfirmed output: T-WS-07 at block 1,052,561 and its row T-WS-14.
+    // One unconfirmed output: T-WS-35 (its height is not known yet, W-E5) and its row T-WS-14.
     let w = Wal::new(paths).at(1_000_000).coins(&[(70_000, 0)]);
     let s = w.screen();
     assert_eq!(
         s.card,
         vec![format!(
-            "The oldest coins here open to your heirs at {}.",
-            w.when(1_052_561)
+            "The oldest coins here open to your heirs {WAIT_52560} after they confirm."
         )]
     );
     assert_eq!(
@@ -1521,6 +1520,7 @@ impl<'a> Act<'a> {
             d: &self.d,
             kind: self.kind,
             target_listed: self.target_listed,
+            target_pending: false,
             taproot_text: TAPROOT_TEXT,
             no_any_time_text: NO_ANYTIME_TEXT,
         })
@@ -3123,6 +3123,21 @@ fn act_in(
     act_in_at(set, wallets, extra, outs, from, answer, kind, TIP_HEIGHT)
 }
 
+/// [`act`] of one 0.75 sBTC coin, d(0) = Epoch 0, for Move forward at the tip `tip`.
+fn act_tip(wallets: &[(usize, u64, &str)], from: (usize, u64), tip: u64) -> ActFx {
+    let parent = format!("wsh(k{}e{})#aaaaaaaa", from.0, from.1);
+    act_in_at(
+        restore_set(),
+        wallets,
+        Vec::new(),
+        &[send_support::out(1, 0, "0.75000000", 3, &[&parent])],
+        from,
+        Arc::new(|_, _| FirstEpoch::Epoch(0)),
+        ActionKind::Move,
+        tip,
+    )
+}
+
 /// [`act_in`] with the tip `tip` (blocks).
 #[allow(clippy::too_many_arguments)]
 fn act_in_at(
@@ -4667,14 +4682,8 @@ fn scp_move_forward_off_target_beyond_export() {
 #[test]
 fn scp_move_forward_target_must_be_listed() {
     let wallets = [(0usize, 0u64, DATE_H), (0, 1, DATE_H)];
-    let f = act(
-        &wallets,
-        (0, 1),
-        &[("0.75000000", 3)],
-        FirstEpoch::Epoch(0),
-        FirstEpoch::Epoch(0),
-        ActionKind::Move,
-    );
+    // Tip 700,000: mr hands out epoch 1 at most, so epoch 2 is beyond whatever the export lists.
+    let f = act_tip(&wallets, (0, 1), 700_000);
     let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 1, "R"));
     assert_eq!(
         (v[3].1, v[3].2.as_str()),
@@ -4685,14 +4694,7 @@ fn scp_move_forward_target_must_be_listed() {
         "T-AC-43"
     );
     // From (0, 0) the target 1 is listed: on with T-AC-07, and T-AC-05 keeps its last sentence.
-    let f = act(
-        &wallets,
-        (0, 0),
-        &[("0.75000000", 3)],
-        FirstEpoch::Epoch(0),
-        FirstEpoch::Epoch(0),
-        ActionKind::Move,
-    );
+    let f = act_tip(&wallets, (0, 0), 700_000);
     let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
     assert_eq!(
         (v[3].1, v[3].2.as_str()),
@@ -4900,10 +4902,7 @@ fn scp_walke_we6_move_target_range() {
     let answer: Answer = Arc::new(|_, _| FirstEpoch::Epoch(0));
     let f = act_in_at(
         restore_set(),
-        &wallets
-            .iter()
-            .map(|(k, e, p)| (*k, *e, *p))
-            .collect::<Vec<_>>(),
+        &wallets,
         Vec::new(),
         &[send_support::out(1, 0, "0.75000000", 3, &["wsh(k0e0)#aaaaaaaa"])],
         (0, 0),
@@ -4932,4 +4931,24 @@ fn scp_walke_we6_move_target_range() {
     );
     let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
     assert!(v[3].1, "on where mr hands epoch 1 out");
+    // W-A2-3: the export kept earlier lists epoch 0 only: off, with a reason that is true.
+    let f = act_in_at(
+        restore_set(),
+        &wallets[..1],
+        Vec::new(),
+        &[send_support::out(1, 0, "0.75000000", 3, &["wsh(k0e0)#aaaaaaaa"])],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(0)),
+        ActionKind::Move,
+        750_000,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Epoch I (epoch 1 in mr) is within an heir's default recovery scan now, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium, and Move forward turns on."
+        ),
+        "T-AC-44"
+    );
 }
