@@ -1144,7 +1144,7 @@ fn scpp_finding_your_way_page() {
         ),
         (
             "Node.",
-            "Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it.",
+            "Your Bitcoin Core node. The mark at the end of the rail says whether it is synced: amounts and addresses need it.",
         ),
         (
             "Settings.",
@@ -1185,7 +1185,7 @@ fn scpp_finding_your_way_page() {
     ];
     let mut want: Vec<String> = vec![
         "Finding your way in Refugium Wallet".into(),
-        "Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.".into(),
+        "Everything starts at the dashboard. The rail (on the left, or along the top in a narrow window) takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.".into(),
     ];
     for (n, l) in items {
         want.push(n.into());

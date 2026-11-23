@@ -85,7 +85,7 @@ Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-18. Workstream "screens-plan"
 ## SP-3 The shell
 
 - An opened Refugium (the dashboard, every wallet screen, every action screen, Plates, Signers, Node and Settings reached from the rail) shows the **icon rail**: five items, top to bottom, with these captions under the icons: T-SH-01. Each caption is 13 px; the rail is 88 px wide. The node mark sits at the rail's foot: the built node state name (§4.2.1) beside an ice dot (Synced), an amber X (any state that needs the holder) or a dim dot (Not connected) (design rules Q1, walk Q2).
-- Rail targets: Dashboard -> the dashboard (SP-6); Plates, Signers, Settings -> their screens (each opens the T-NV-01 page until its spec is built, SP-13); Node -> the built Node screen, whose "Continue" returns to the screen the rail left.
+- Rail targets: Dashboard -> the dashboard (SP-6); Plates, Signers, Settings -> their screens (each opens the T-NV-01 page until its spec is built, SP-13); Node -> the built Node screen, whose "Continue" returns to the screen the rail left, also when that was a manual, glossary, Finding-your-way or tour page ("Continue to <page name>") or an action screen of a wallet (its wallet), and Send reached again that way is still Send of its wallet (walk I, W-I1, W-I3).
 - The item of the screen shown is marked selected (bright border, `accessible-checked`); wallet and action screens mark Dashboard.
 - **Width.** At 1200 px and wider the rail is on the left. Below 1200 px the same five items and the node mark move into a top bar, icon and caption side by side, the node mark at its right end. The rail never hides. The window's minimum width is 960 px (pass 2 Q13).
 - Start, Create (its 1-9 step rail) and Restore (its 1-6 step rail) keep their own rails and never show the icon rail (GRID WALK Q5).
@@ -342,11 +342,11 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-PN-06 | under the notes, when one or more show | Notes are not on your plates. They are kept in your save file when you save, so a Restore from plates does not bring them back. | Brian STOP-1 typed words; architect P3 (a), 11-18 |
 | T-PN-07 | under "Saved to <path>.", note budget full | This PSBT has no note: your save file has no room for more notes. Dismiss the notes you no longer need. | architect P2 (a), STOP-4 ruling, 11-18 |
 | T-FW-01 | page title | Finding your way in Refugium Wallet | pass 2 W-R2-1 |
-| T-FW-02 | page lead | Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up. | pass 2 W-R2-1 |
+| T-FW-02 | page lead | Everything starts at the dashboard. The rail (on the left, or along the top in a narrow window) takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up. | pass 2 W-R2-1 |
 | T-FW-03 | item 1 | Dashboard: home. Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next. | pass 2 W-R2-2 |
 | T-FW-04 | item 2 | Plates. Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page. | pass 2 W-R2-2 |
 | T-FW-05 | item 3 | Signers. Which signer has each wallet's policy registered, as this app recorded it. | pass 2 W-R2-2 |
-| T-FW-06 | item 4 | Node. Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it. | pass 2 W-R2-2 |
+| T-FW-06 | item 4 | Node. Your Bitcoin Core node. The mark at the end of the rail says whether it is synced: amounts and addresses need it. | pass 2 W-R2-2 |
 | T-FW-07 | item 5 | Settings. This computer's settings, with rows for the Recovery manual and the glossary. | pass 2 W-R2-2 |
 | T-FW-08 | item 6 | Any cell opens its wallet. Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too. | pass 2 W-R2-2 |
 | T-FW-09 | item 7 | Recheck balance. Reads this Refugium from your node again. The time of the last read is beside it. | pass 2 W-R2-2 |

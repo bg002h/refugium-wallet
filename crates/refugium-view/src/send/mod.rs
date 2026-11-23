@@ -651,10 +651,19 @@ impl SendModel {
     }
 
     /// Leaving Send by Back, Esc or the crumb (SP-5): what it built is dropped,
-    /// as a field change drops it. Not while a Build runs.
+    /// as a field change drops it, and so is what was typed (Pay to, Amount, "everything",
+    /// Fee rate and the fallback block's entries). Not while a Build runs.
     pub fn drop_result(&mut self) {
         if !self.building {
             self.changed();
+            self.pay_to = GuardedText::default();
+            self.amount = GuardedText::default();
+            self.fee = GuardedText::default();
+            self.everything = false;
+            self.pay_to_invalid = false;
+            self.ismine = false;
+            self.sum_short = None;
+            self.fallback = None;
         }
     }
 
