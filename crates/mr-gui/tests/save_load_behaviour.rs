@@ -21,8 +21,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
-    ShellBridge, Theme,
+    AppWindow, CreateBridge, NodeBridge, OverviewBridge, RestoreBridge, RoundBridge, Route,
+    SaveLoadBridge, ShellBridge, Theme,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -288,7 +288,7 @@ fn open_create(sc: &ScriptedCore, svc: SaveServices) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app
 }
@@ -375,7 +375,7 @@ fn sl1_open_button() {
     assert_eq!(
         buttons,
         [
-            "Create a Refugium",
+            "Create a New Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node"
@@ -1686,9 +1686,9 @@ fn slp5_gui_mint_with_restore_open() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     press(&app, "Back to start");
-    // FIX D4: "Create a Refugium" with Restore's draft open asks T42; "Close and start" closes
+    // FIX D4: "Create a New Refugium" with Restore's draft open asks T42; "Close and start" closes
     // the file and starts Create; the Mint is then in no file (T23, T24).
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     press_id(&app, OQS_CLOSE);
     assert_eq!(route(&app), Route::CreateSetup);
     assert!(!lock_held(&dir, &path), "the file closed");
@@ -2296,7 +2296,7 @@ fn sl1_close_and_open() {
     assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
     press(&app, "Go back");
     // Create has input, no file: T33 with Save, Close without saving, Go back; Save is the default.
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     press(&app, "Open saved work");
@@ -2311,7 +2311,7 @@ fn sl1_close_and_open() {
     // Go back: nothing changes, the work is still there.
     press_id(&app, OQ_BACK);
     assert!(!has_label(&app, T33_TEXT) && !has_field(&app, "Open from"));
-    // FIX D12: the work is reached by "Return to your work" ("Create a Refugium" asks T43).
+    // FIX D12: the work is reached by "Return to your work" ("Create a New Refugium" asks T43).
     press(&app, "Return to your work");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "the work went");
     // Close without saving: the work ends and the Open dialog shows.
@@ -2321,7 +2321,7 @@ fn sl1_close_and_open() {
     assert!(has_field(&app, "Open from"), "no Open dialog");
     assert!(!has_label(&app, T33_TEXT));
     press(&app, "Go back");
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     assert_eq!(
         app.global::<CreateBridge>().get_step(),
         1,
@@ -3028,7 +3028,7 @@ fn sl3_h9_walk() {
     }
     assert_eq!(route(&app), Route::Restore);
     press(&app, "Back to start");
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     assert!(
         has_label(&app, &texts::fill(texts::T42, &[("file name", "work.dat")])),
         "no T42"
@@ -3069,7 +3069,7 @@ fn sl3_return_to_your_work() {
         by_role(&app, AccessibleRole::Button, "Return to your work").is_none(),
         "no work held"
     );
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     assert!(app.global::<SaveLoadBridge>().get_work_held());
@@ -3208,7 +3208,7 @@ fn sl3_several_read_only() {
 #[test]
 fn sl3_new_question_keyboard() {
     let (app, _dir, _knobs) = create_work_on_start();
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     assert!(has_label(&app, texts::T43), "no T43");
     assert_eq!(route(&app), Route::Start);
     assert_eq!(
@@ -3584,7 +3584,7 @@ fn h4_chooser_answer_after_open_saved_work_does_nothing() {
     shell::start_up_connect(&app);
     settle(&app);
     // The chooser opens on Create's screen, and the holder leaves for the start screen.
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3625,7 +3625,7 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     fill_steps_1_and_2(&app);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3667,7 +3667,7 @@ fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     fill_steps_1_and_2(&app);
     first_save(&app, &dir.join("home").join("work.dat"));
     (app, installed, held, dir)
@@ -3711,4 +3711,201 @@ fn rr_chooser_answer_after_header_close_does_nothing() {
         "an answer acted on the fresh model after header Close"
     );
     std::mem::forget(installed);
+}
+
+// ---- mr-gui file handling (design note architect-mrgui-file-handling, section 9, GUI rows) ----
+
+/// A Build my own draft with two refuges, Everyday and Vault, one path each.
+fn fh_bmo_draft() -> Vec<u8> {
+    use create::menu::Band;
+    use create::menu::path::PathKind;
+    let mut m = create::CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    for band in [Band::Everyday, Band::Vault] {
+        let r = m.add_refuge(band).unwrap();
+        m.open_picker(r);
+        m.picker_tick(alice, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+    }
+    m.to_draft()
+}
+
+/// `<dir>/home/fh.dat` (password `PW`) holding that draft, made with no window.
+fn fh_bmo_file(dir: &Path) -> PathBuf {
+    let svc = services(dir, &Arc::new(Knobs::default()), true);
+    let path = dir.join("home").join("fh.dat");
+    let records = vec![
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: fh_bmo_draft(),
+        },
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: b"Two refuges".to_vec(),
+        },
+    ];
+    OpenFile::create(&svc, &path, Password::new(PW), 1, records).unwrap();
+    path
+}
+
+/// A minted preset saved to `<dir>/home/work.dat` and the window dropped: opening it asks the
+/// minted overview.
+fn fh_minted_file(dir: &Path, knobs: &Arc<Knobs>) -> PathBuf {
+    let app = open_create(&script(), services(dir, knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(app);
+    path
+}
+
+/// Every element of the roles the note lists that does not report itself disabled, by label.
+fn fh_enabled_controls(app: &AppWindow) -> Vec<String> {
+    use AccessibleRole as R;
+    use i_slint_backend_testing::ElementRoot;
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        let listed = matches!(
+            e.accessible_role(),
+            Some(R::Button | R::Checkbox | R::RadioButton | R::Tab | R::Switch | R::TextInput)
+        );
+        if listed && e.accessible_enabled() != Some(false) {
+            out.push(e.accessible_label().unwrap_or_default().to_string());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+#[test]
+fn fh_overview_disables() {
+    let allowed_always = [
+        "Back to start",
+        "Check",
+        "Save as…",
+        "Close",
+        "Create a New Refugium",
+    ];
+    // An unminted overview with no target chosen yet.
+    let dir = root("fh_disables");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<OverviewBridge>().get_open(), "no overview");
+    for label in fh_enabled_controls(&app) {
+        let ok = allowed_always.contains(&label.as_str())
+            || label == "Mint…"
+            || label == "+ Add a refuge"
+            || label.starts_with("Edit ")
+            || label.starts_with("Rename ")
+            || label.starts_with("Delete ");
+        assert!(ok, "enabled under the overview: {label:?}");
+    }
+    drop(app);
+    // A minted overview.
+    let dir = root("fh_disables_minted");
+    let knobs = Arc::new(Knobs::default());
+    let path = fh_minted_file(&dir, &knobs);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<OverviewBridge>().get_minted_open(), "no minted overview");
+    for label in fh_enabled_controls(&app) {
+        let ok = allowed_always.contains(&label.as_str())
+            || label.starts_with("Continue at ")
+            || label == "Open in Restore"
+            || label == "Add a refuge (addendum)";
+        assert!(ok, "enabled under the minted overview: {label:?}");
+    }
+}
+
+#[test]
+fn fh_header_by_focus() {
+    fn header(app: &AppWindow) -> Vec<String> {
+        [
+            "StartFlowHeader::header-done",
+            "StartFlowHeader::header-save",
+            "StartFlowHeader::header-save-as",
+            "StartFlowHeader::header-close",
+        ]
+        .iter()
+        .filter_map(|id| handles(app, id).first().and_then(|h| h.accessible_label()))
+        .map(|l| l.to_string())
+        .chain(
+            by_role(app, AccessibleRole::Button, "Back to start").map(|_| "Back to start".to_owned()),
+        )
+        .collect()
+    }
+    let dir = root("fh_header");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    // The overview: only Back to start.
+    assert_eq!(header(&app), ["Back to start"]);
+    // A refuge's target: Done, Save, Save as…, Close, Back to start.
+    press(&app, "Edit Vault");
+    settle(&app);
+    let all = ["Done", "Save", "Save as…", "Close", "Back to start"];
+    assert_eq!(header(&app), all);
+    press(&app, "Done");
+    settle(&app);
+    assert_eq!(header(&app), ["Back to start"]);
+    // The Refugium row's target.
+    press(&app, "Edit The Refugium itself");
+    settle(&app);
+    assert_eq!(header(&app), all);
+    press(&app, "Done");
+    settle(&app);
+    // New work with no file open: no Done.
+    drop(app);
+    let dir = root("fh_header_new");
+    let app = open_create(&script(), services(&dir, &Arc::new(Knobs::default()), true));
+    assert_eq!(header(&app), ["Save", "Back to start"]);
+    // The first Save keeps focus All: Done shows.
+    fill_steps_1_and_2(&app);
+    first_save(&app, &dir.join("home").join("n.dat"));
+    assert_eq!(header(&app), all);
+}
+
+#[test]
+fn fh_step1_locked_in_targets() {
+    for target in ["Edit Vault", "Edit The Refugium itself"] {
+        let dir = root(&format!("fh_step1_{}", target.len()));
+        let path = fh_bmo_file(&dir);
+        let knobs = Arc::new(Knobs::default());
+        let app = start_window(&dir, &knobs);
+        open_saved_work(&app, &path);
+        press(&app, target);
+        settle(&app);
+        // The holder opens step 1 through the rail.
+        app.global::<CreateBridge>().invoke_open_step(1);
+        mock_elapsed_time(Duration::from_millis(2500));
+        settle(&app);
+        let before = std::fs::read(&path).unwrap();
+        // A preset card under the lock: nothing changes.
+        let card = common::by_label(&app, "owner-heir");
+        card.invoke_accessible_default_action();
+        mock_elapsed_time(Duration::from_millis(2500));
+        settle(&app);
+        assert_eq!(
+            app.global::<CreateBridge>().get_bmo(),
+            true,
+            "{target}: the draft changed entry"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), before, "{target}: the file changed");
+        drop(app);
+    }
 }
