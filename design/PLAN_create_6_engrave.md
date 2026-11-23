@@ -112,6 +112,7 @@ the screen half of a model row. The gate compares the text with the spec.
 | c6e_extra_plates_listed | A | model | A2 | E6-16 | rw#170 step 6 lists kit tiles only and omits the extra mk1 plates |
 | c6e_untick_clears_end | A | model | A2 | E6-16 | no Part 4 choice exists to clear |
 | c6e_step_record_keys | A | model | A2 | E6-16 | the record has no "seeds", "md1" or "end" keys (A2 builds the switch's state and setter in the model, no card and no screen; B2 builds the md1 card and the switch on screen) |
+| c6e_old_record_resave | C | model | C2 | E6-16 | folded in review rw#176 (s1 I-1, option b): the old record's resave clears the flags; Continue opens step 6; the wait names Engrave (the row lives in refugium-view create_6_9) |
 | c6e_handshake_line | A | model | A3 | E6-16 | no T-KE-20 line exists |
 | c6e_resume_line | A | model | A3 | E6-16 | no T-KE-23 line exists |
 | c6e_kit_complete | A | model | A3 | E6-16 | no T-KE-24 line exists |
@@ -147,6 +148,7 @@ FILTER A mr-gui create_6_engrave_behaviour 7 c6e_seed_rows_preset c6ep_part1_hea
 FILTER B refugium-view create_6_engrave 5 c6e_payload_digest c6e_plan_refuses_non_public c6e_payload_split c6e_md1_switch c6ep_resume_line_y_gt1
 FILTER B mr-gui create_6_engrave_behaviour 5 c6e_plan_file c6ep_compare_hint c6ep_md1_switch_hint c6ep_payload_blocks_screen c6ep_md1_switch_screen
 FILTER C refugium-view create_6_engrave 2 c6e_spot_blocks_per_string c6ep_md1_string_title
+FILTER C refugium-view create_6_9 1 c6e_old_record_resave
 
 The run of a FILTER is `nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6 -p <crate> --test <file> <names>`;
 at a step's RED run only that step's rows exist: name just those, the count printed equals their number and each is seen failing; the FILTER's full number is checked at the phase's last GREEN.
@@ -274,7 +276,7 @@ Every text has at least one row; the gate fails otherwise.
 | T-KE-36 | c6ep_resume_line_y_gt1 |
 | T-KE-37 | c6e_payload_split |
 
-COUNTS rows=18 prows=14 owed=1 texts=37 changes=17 items=46
+COUNTS rows=19 prows=14 owed=1 texts=37 changes=17 items=46
 
 ## Open points
 

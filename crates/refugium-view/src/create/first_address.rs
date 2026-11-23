@@ -469,8 +469,10 @@ impl CreateModel {
 }
 
 /// T-CE-40's reason for a Receive hand-out that waits for step 9 (C9-8 item 6).
-pub fn receive_wait_reason() -> String {
-    fill(LOCKED_STEP, &[("<step>", "First address")])
+/// `<step>` is the title of the first of steps 6 to 9 that is not done (E6-9: "Engrave" for a
+/// re-saved old record, "First address" otherwise).
+pub fn receive_wait_reason(step: &str) -> String {
+    fill(LOCKED_STEP, &[("<step>", step)])
 }
 
 impl CreateModel {
@@ -484,7 +486,17 @@ impl CreateModel {
                 .collect()
         };
         let m = self.minted.as_ref()?;
-        (lines(&m.view.strings) == lines(card) && !lines(card).is_empty() && !self.setup_done())
-            .then(receive_wait_reason)
+        if lines(&m.view.strings) != lines(card) || lines(card).is_empty() || self.setup_done() {
+            return None;
+        }
+        let first = (self.first_late_step()..=self.first_late_step() + 3)
+            .find(|n| !self.step_done(*n))
+            .unwrap_or(self.first_late_step() + 3);
+        Some(receive_wait_reason(self.step_title(first)))
+    }
+
+    /// The title of the late step (0 to 3 for steps 6 to 9) a saved record's index names.
+    pub fn late_step_title(&self, index: usize) -> &'static str {
+        self.step_title(self.first_late_step() + u8::try_from(index).unwrap_or(3).min(3))
     }
 }

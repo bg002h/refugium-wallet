@@ -1604,8 +1604,18 @@ fn assert_step9_not_done(m: &CreateModel, node: &Node, first: u8) {
     let card = m.finish_source().unwrap().card;
     assert_eq!(
         m.receive_wait_for(&card).as_deref(),
-        Some(locked("First address").as_str()),
-        "C9-8 item 6: every hand-out waits"
+        Some(
+            locked(
+                [
+                    "Engrave",
+                    "Closing sitting",
+                    "Register signers",
+                    "First address"
+                ][usize::from(first) - 6]
+            )
+            .as_str()
+        ),
+        "C9-8 item 6 (E6-9): every hand-out waits, naming the first step not done"
     );
     let rec = m.step_record().unwrap().to_bytes();
     assert!(
@@ -1797,9 +1807,11 @@ fn c6e_old_record_resave() {
     let resaved = m.step_record().unwrap();
     assert!(resaved.live);
     assert_eq!(resaved.done, [false; 4], "saving again clears the flags");
-    assert!(!cr::late::StepRecord::from_bytes(&resaved.to_bytes())
-        .unwrap()
-        .step9_done());
+    assert!(
+        !cr::late::StepRecord::from_bytes(&resaved.to_bytes())
+            .unwrap()
+            .step9_done()
+    );
     assert_eq!(
         m.receive_wait_for(&card).as_deref(),
         Some("Finish Engrave first.")

@@ -207,7 +207,12 @@ impl CreateModel {
         let index = record
             .and_then(StepRecord::from_bytes)
             .map_or(0, |r| r.first_undone());
-        self.first_late() + u8::try_from(index).unwrap_or(0)
+        let from_file = self.first_late() + u8::try_from(index).unwrap_or(0);
+        // E6-9: an old record's flags can say a step is done that the model shows not done
+        // (step 6 needs Part 1 ticks the old record never had); never open a locked step.
+        let first_not_done =
+            (self.first_late()..=self.first_late() + 3).find(|n| !self.step_done(*n));
+        first_not_done.map_or(from_file, |n| n.min(from_file))
     }
 
     /// Apply an opened item's step record to the Minted card (C9-20 item 6): no record is
