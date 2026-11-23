@@ -55,7 +55,7 @@ pub const HOLDER_WAY_OUT: &str =
     "If <holder> cannot run their sitting: retire this setup and create it again (Recovery manual)";
 /// UI §4.6.2 "What you will need", accessibility said plainly (§5.5: "step 1's
 /// card says so").
-pub const SEEDHAMMER_NO_SCREEN_READER: &str = "The SeedHammer has no screen reader, and ms1 plates are made only from words typed on its touchscreen. A user who needs a screen reader runs every other sitting on the offline computer, whose image carries one, and needs a sighted helper they trust with the seed for ms1 engraving.";
+pub const SEEDHAMMER_NO_SCREEN_READER: &str = "The SeedHammer has no screen reader, and ms1 plates are unlocked or typed on its touchscreen. A user who needs a screen reader runs every other sitting on the offline computer, whose image carries one, and needs a sighted helper they trust with the seed for ms1 engraving.";
 
 /// Every verbatim text above, with the section it comes from.
 pub const SPEC: &[(&str, &str)] = &[

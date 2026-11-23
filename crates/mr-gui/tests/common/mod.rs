@@ -676,6 +676,10 @@ pub fn c69_reach_step9(
         for r in m.engrave_rows() {
             m.set_engraved(r.kit, &r.string, true);
         }
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
         assert!(m.open_step(first + 1), "step {} opens", first + 1);
         for row in m.spot_rows() {
             for (i, rg) in row.ranges.iter().enumerate() {

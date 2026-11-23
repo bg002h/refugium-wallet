@@ -105,6 +105,27 @@ fn header(line: &str) -> Option<(&str, &str)> {
         .then_some((token, role))
 }
 
+/// mr's kit blocks in `lines`, in order: each kit's header line `kit <token> (<role>):` and the
+/// lines after it that start with two spaces. The k-th block is the k-th card of [`read`].
+pub fn kit_blocks(lines: &[String]) -> Vec<Vec<String>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if header(&lines[i]).is_some() {
+            let mut block = vec![lines[i].clone()];
+            i += 1;
+            while i < lines.len() && lines[i].starts_with("  ") {
+                block.push(lines[i].clone());
+                i += 1;
+            }
+            out.push(block);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 /// The role line's role: mr's `helper` is Executor.
 fn role_label(role: &str) -> &'static str {
     match role {
@@ -123,13 +144,36 @@ fn ms1(lines: &[String]) -> Option<Vec<String>> {
     if rest == "none" {
         return Some(Vec::new());
     }
-    rest.split(", ")
+    // `hot child <w>/<i> of seed <L>` is the phone wallet seed's plate (E6-3 item 1): it makes
+    // no tile, so it is read and dropped.
+    let seeds: Option<Vec<Option<String>>> = rest
+        .split(", ")
         .map(|p| {
+            if hot_child(p) {
+                return Some(None);
+            }
             p.strip_prefix("seed ")
                 .filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric()))
-                .map(str::to_owned)
+                .map(|l| Some(l.to_owned()))
         })
-        .collect()
+        .collect();
+    Some(seeds?.into_iter().flatten().collect())
+}
+
+/// `hot child <w>/<i> of seed <L>`: mr's entry for the phone wallet seed's plate.
+fn hot_child(entry: &str) -> bool {
+    let Some(rest) = entry.strip_prefix("hot child ") else {
+        return false;
+    };
+    let Some((place, parent)) = rest.split_once(" of seed ") else {
+        return false;
+    };
+    let digits = |x: &str| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit());
+    place
+        .split_once('/')
+        .is_some_and(|(w, i)| digits(w) && digits(i))
+        && !parent.is_empty()
+        && parent.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
 /// `  mk1 plates: none`, `seat @<j>` or `seats @<j>[, @<j>…]`: the seats.
