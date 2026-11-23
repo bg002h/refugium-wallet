@@ -32,8 +32,8 @@
 # the other six rows run there in CI), the xvfb job, the regtest job, the G-13 workflow, the
 # other crates' nextest suites (CI on the head: no code outside mr-gui changes), the
 # deny/codec jobs and check-unwrap-deny's planted clippy runs, a mutant that drops the
-# optimization barrier (a debug or opt-level 2 test build keeps the write either way, so no row
-# can see it; section 4 argues it), and residue outside the allocator (FIX section 8).
+# optimization barrier (the info plant PNOBAR shows no row sees it; FIX section 3 argues it), and
+# residue outside the allocator (FIX section 8).
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -105,7 +105,7 @@ ZF=crates/mr-gui/src/zero_free.rs
 MAIN=crates/mr-gui/src/main.rs
 PHALF='s/^    unsafe { std::ptr::write_bytes(p, 0, len) };$/    unsafe { std::ptr::write_bytes(p.add(len \/ 2), 0, len - len \/ 2) };/'
 PSKIP='s/^    unsafe { std::ptr::write_bytes(p, 0, len) };$/    if len > 32 { unsafe { std::ptr::write_bytes(p.add(32), 0, len - 32) } };/'
-PINNER='s/^        let q = unsafe { self\.0\.alloc(new) };$/        return unsafe { self.0.realloc(ptr, layout, new_size) };/'
+PINNER='s/^        let q = unsafe { self\.0\.alloc(new) };$/        let q = unsafe { self.0.realloc(ptr, layout, new_size) };\n        return q;/'
 PFREEFAIL='s/^        \/\/ A null `q` leaves `ptr` live and unchanged, as `GlobalAlloc` requires\.$/        if q.is_null() { unsafe { self.dealloc(ptr, layout) } }/'
 PNOBAR='/^    zeroize::optimization_barrier(/d'
 PNOGLOBAL='/^#\[global_allocator\]$/d'
@@ -145,6 +145,10 @@ part_proof() {
   expect_pass "GREEN" green '7 tests run: 7 passed'
   for r in $ALL; do row_passes GREEN green "$r"; done
   echo "== proof: plants"
+  # main.rs only first: the lib built for GREEN is reused.
+  plant "$t" "$MAIN" "$PNOGLOBAL"; run "$t" pnoglobal; rc=$?
+  expect_fail PNOGLOBAL pnoglobal 'freed block keeps 4064 marker bytes'
+  row_fails PNOGLOBAL pnoglobal zf_main_installs_zero_free; unplant "$t"
   plant "$t" "$ZF" "$PHALF"; run "$t" phalf; rc=$?
   expect_fail PHALF phalf 'freed block keeps 2048 of 4096 bytes nonzero'
   for r in zf_free_zeroes_whole_block zf_realloc_grow_zeroes_old zf_realloc_shrink_zeroes_old \
@@ -159,9 +163,6 @@ part_proof() {
   plant "$t" "$ZF" "$PFREEFAIL"; run "$t" pfreefail; rc=$?
   expect_fail PFREEFAIL pfreefail 'the old block was freed when the resize failed'
   row_fails PFREEFAIL pfreefail zf_realloc_fail_keeps_block; unplant "$t"
-  plant "$t" "$MAIN" "$PNOGLOBAL"; run "$t" pnoglobal; rc=$?
-  expect_fail PNOGLOBAL pnoglobal 'freed block keeps 4064 marker bytes'
-  row_fails PNOGLOBAL pnoglobal zf_main_installs_zero_free; unplant "$t"
   # Not gating (header): with the barrier gone, does any row see it? Printed for FIX section 6.
   plant "$t" "$ZF" "$PNOBAR"; run "$t" pnobar; rc=$?
   echo "info PNOBAR: rc $rc; $(grep -E '^ +Summary' "$out/pnobar.txt" | tail -1)"; unplant "$t"

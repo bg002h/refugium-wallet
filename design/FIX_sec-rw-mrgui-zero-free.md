@@ -559,7 +559,7 @@ The RED command (from the tree root, in the dev shell, `env -u DISPLAY -u WAYLAN
 
     cargo nextest run --locked --build-jobs "${JOBS:-2}" -j "${JOBS:-2}" -p mr-gui --lib --bins --test zero_free_residue --no-fail-fast -E 'test(/(^|::)zf_/)'
 
-On the base with block `fix-R-rows` applied (seen @@DATE@@) it exits 100 and prints, among its lines:
+On the base with block `fix-R-rows` applied (seen 2026-11-22 and again by the gate 2026-11-23) it exits 100 and prints, among its lines:
 
     freed block keeps 4096 of 4096 bytes nonzero
     old block keeps 4096 of 4096 bytes nonzero
@@ -570,19 +570,20 @@ On the base with block `fix-R-rows` applied (seen @@DATE@@) it exits 100 and pri
 
 With every block applied (the prototype) it exits 0 and prints `7 tests run: 7 passed`.
 
-PROOF (the gate's `proof` stage on the prototype, seen @@DATE@@): each planted mutant fails its rows:
+PROOF (the gate's `proof` stage, BASE plus every block, seen 2026-11-23): each planted mutant fails its rows:
 
 | Plant | What it changes | Rows that fail (as run) |
 |---|---|---|
-| PHALF | `wipe` zeroes only the block's second half | @@PHALF@@ |
-| PSKIP | `wipe` zeroes from byte 32 on (the valve rows' blind spot) | @@PSKIP@@ |
-| PINNER | `realloc` defers to the inner `realloc` | @@PINNER@@ |
-| PFREEFAIL | `realloc` frees the old block when the new one is null | @@PFREEFAIL@@ |
-| PNOGLOBAL | `main.rs` loses its `#[global_allocator]` line | @@PNOGLOBAL@@ |
+| PHALF | `wipe` zeroes only the block's second half | `freed block keeps 2048 of 4096 bytes nonzero`: the three unit rows, `zf_main_installs_zero_free`, `zf_zxcvbn_frees_no_password`, `zf_create_draft_frees_no_name` (6; the guard row passes) |
+| PSKIP | `wipe` zeroes from byte 32 on (the valve rows' blind spot) | `freed block keeps 32 of 4096 bytes nonzero`: the three unit rows and both residue rows (5); `zf_main_installs_zero_free` passes (it reads bytes 32 on only, the reason the unit rows check the whole block) |
+| PINNER | `realloc` defers to the inner `realloc` | `old block keeps 4096 of 4096 bytes nonzero`: `zf_realloc_grow_zeroes_old`, `zf_realloc_shrink_zeroes_old` and both residue rows (4) |
+| PFREEFAIL | `realloc` frees the old block when the new one is null | `the old block was freed when the resize failed`: `zf_realloc_fail_keeps_block` only (1) |
+| PNOGLOBAL | `main.rs` loses its `#[global_allocator]` line | `freed block keeps 4064 marker bytes`: `zf_main_installs_zero_free` only (1) |
 
-Not seen by any row: a mutant that drops the optimization barrier. In these test builds the zeros are read after
-they are written (by `Rec` or `Scan`), or (main.rs's row) the compiler kept them: @@NOBAR@@. The barrier is argued in
-section 3, not measured.
+Not seen by any row: a mutant that drops the optimization barrier. The gate's info plant PNOBAR (the barrier line
+deleted) prints `7 tests run: 7 passed`: in these test builds the zeros are read after they are written (by `Rec`
+or `Scan`), and in main.rs's row the compiler kept the write without the barrier. So the barrier is argued (section
+3), not measured.
 
 ## 7. Tests that change
 
@@ -642,4 +643,8 @@ binary keeps its own allocator. Seven new rows (section 5).
 
 `FIX=design/FIX_sec-rw-mrgui-zero-free.md nix develop .# -c env -u DISPLAY -u WAYLAND_DISPLAY bash scripts/sec-rw-mrgui-zero-free-fix-gate.sh all`
 (stages red and proof: the rows, five plants, fmt, clippy for Linux and windows-gnu, check-unwrap-deny static, and
-mr-gui's whole nextest suite). Run by the author @@DATE@@: @@GATE@@. The build gate is still full CI on the build PR.
+mr-gui's whole nextest suite). Run by the author 2026-11-23 (OUT=/scratch/cache/zf-gate3), `fails: 0`, exit 0, 43 `ok`
+lines: red (every expect line, six rows fail, the guard row passes), GREEN `7 tests run: 7 passed`, the five plants
+as in section 6, info PNOBAR `7 tests run: 7 passed`, fmt, clippy Linux and x86_64-pc-windows-gnu, unwrap-deny
+static, mr-gui nextest `710 tests run: 710 passed, 20 skipped`. The header comment changed after that run (one
+"does NOT cover" sentence); no command changed. The build gate is still full CI on the build PR.
