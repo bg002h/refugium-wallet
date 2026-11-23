@@ -85,6 +85,15 @@ pub fn confirmations(n: u64) -> String {
         format!("{n} confirmations")
     }
 }
+/// The Activity card's heading (W-A2-2): the list is the coins held, not a transaction history.
+pub const ACTIVITY_HEADING: &str = "Activity";
+/// The line under that heading (W-A2-2).
+pub const ACTIVITY_NOTE: &str =
+    "Each row is a coin you hold now. Payments and moves out of this wallet are not listed.";
+/// A coin row's WHAT (W-A2-2; was "Received", wrong for change and moved coins).
+pub const ACTIVITY_COIN: &str = "Coin";
+/// An unconfirmed coin row's WHAT.
+pub const ACTIVITY_COIN_UNCONFIRMED: &str = "Coin, unconfirmed";
 /// The Activity list's Opens column once the coin is open (board D4).
 pub const ACTIVITY_OPEN: &str = "open";
 /// T-WS-26.
