@@ -644,6 +644,8 @@ export component WalletScreen inherits RoundPage {
     in property <bool> narrow;
     // Set from the window's width (below 1200 px the Activity list takes its own row, R4).
     in property <bool> medium;
+    // Set from the window's width (below 480 px the kind icon before the title is left out, so the title keeps its width).
+    in property <bool> compact;
     in-out property <bool> details-open: false;
     // The actions card's Receive, and a wallet opened with Receive pressed (SP-9): scroll to the
     // Receive here section, focus its button and press it when no address shows yet.
@@ -683,12 +685,12 @@ export component WalletScreen inherits RoundPage {
                 horizontal-stretch: 1;
                 spacing: 12px;
                 // The refuge's kind before the title, as D3 and D4 draw it: 30 px, frost.
-                if ShellBridge.wallet-body && ShellBridge.wallet-is-wait: VerticalLayout {
+                if ShellBridge.wallet-body && !root.compact && ShellBridge.wallet-is-wait: VerticalLayout {
                     alignment: start;
                     padding-top: 10px;
                     StopwatchIcon { name: "Opens after a wait"; width: 30px; height: 30px; stroke: Theme.frost; }
                 }
-                if ShellBridge.wallet-body && !ShellBridge.wallet-is-wait: VerticalLayout {
+                if ShellBridge.wallet-body && !root.compact && !ShellBridge.wallet-is-wait: VerticalLayout {
                     alignment: start;
                     padding-top: 10px;
                     CalendarIcon { name: "Opens on a date"; width: 30px; height: 30px; stroke: Theme.frost; }
