@@ -202,9 +202,9 @@ The record keeps its kind (0x000D), its "v":1 and its keys, with these changes a
   hold until the item is saved again (Receive's wait ends, Continue reads them), but opening such an item and saving it
   again writes the flags the model computes, so they are all false: a live setup then waits in Receive until step 6 is
   done again. Receive's wait text names the first of steps 6 to 9 that is not done, T-CE-40 with `<step>` that step's
-  rail title ("Engrave" for such a record; "First address" when only step 9 is not done, and for an item with no step
-  record). Continue opens the first of steps 6 to 9 that is not done in the model, never a step that is locked, so for
-  such an item it opens step 6.
+  rail title ("Engrave" for such a record; "First address" when only step 9 is not done; in the wait read from a saved file, also for an
+  item with no step record and for a record whose draft does not parse). Continue opens the first of steps 6 to 9 that is not done in the model, never a step that is locked, so for
+  such an item it opens step 6, and so does the label of the Continue question.
 
 ## E6-10 What this spec needs from the other specs (the contract; not built here)
 
@@ -412,6 +412,9 @@ ends); `<path>` the saved file's path; `<holder>` as E6-4 item 2.
 | c6e_untick_clears_end | E6-7 item 3 | T-KE-27 chosen, then a Part 3 row unticked: no Part 4 choice, step 6 not done; a Part 1 row unticked keeps the choice; T-KE-27 chosen with card 4 unticked, then card 4 ticked: no Part 4 choice, step 6 not done |
 | c6e_step_record_keys | E6-9 | a save after ticking both seeds, md1 on and T-KE-30: the record holds "seeds" with both names, "md1" true, "end" "failed"; a record without those keys reopens with Part 1 unticked, md1 off, no choice, and step 6 not done |
 | c6e_old_record_resave | E6-9 | a live finished setup's record with "seeds", "md1" and "end" removed: its file ends Receive's wait; opened, Continue gives step 6 and step 6 opens; saved again, the flags are all false and Receive's wait reads "Finish Engrave first." |
+| c6e_wait_file_engrave | E6-9 | a saved file not open, its step record's flags all false: Receive's wait reads "Finish Engrave first." |
+| c6e_wait_file_register | E6-9 | a saved file not open, steps 6 and 7 done: Receive's wait reads "Finish Register signers first." |
+| c6e_wait_file_bmo | E6-9 | a saved Build my own file not open, step 7 done and step 8 not: Receive's wait reads "Finish Closing sitting first." |
 | c6e_spot_blocks_per_string | E6-8 | step 7 has one block per string of each Part 3 card in engraving order, an extra mk1 card's titled "Extra mk1 plate for seat @0, string 1 of <m>" (`<m>` its card's string count); the md1 card unticked has none |
 
 ## E6-17 STOPs (safety; written to the recommendation, for Brian)

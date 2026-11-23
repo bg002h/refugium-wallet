@@ -207,7 +207,20 @@ impl CreateModel {
         let index = record
             .and_then(StepRecord::from_bytes)
             .map_or(0, |r| r.first_undone());
-        let from_file = self.first_late() + u8::try_from(index).unwrap_or(0);
+        // A record with no "seeds" key predates the engrave build: Continue opens step 6.
+        let old = record
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(b).ok())
+            .is_some_and(|v| v.get("seeds").is_none());
+        let from_file = self.first_late()
+            + if old {
+                0
+            } else {
+                u8::try_from(index).unwrap_or(0)
+            };
+        if self.minted.is_none() {
+            // The question's preview (no card yet): the file alone says where Continue opens.
+            return from_file;
+        }
         // E6-9: an old record's flags can say a step is done that the model shows not done
         // (step 6 needs Part 1 ticks the old record never had); never open a locked step.
         let first_not_done =
