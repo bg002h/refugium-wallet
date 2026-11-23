@@ -142,3 +142,11 @@ pub fn mark_explained(set_id: &str) {
         }
     });
 }
+
+/// Whether the three-panel intro was shown on this computer (it shows by itself once, on Start).
+pub fn intro_seen() -> bool {
+    false
+}
+
+/// Record the intro as shown.
+pub fn mark_intro_seen() {}

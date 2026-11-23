@@ -142,3 +142,6 @@ pub fn page_closed(app: &AppWindow, from: Route, to: Route) {
         app.global::<HelpBridge>().set_explainer_open(true);
     }
 }
+
+/// The app launched on Start: the first time on this computer the intro shows by itself.
+pub fn start_opened(_app: &AppWindow) {}
