@@ -18,21 +18,15 @@ FIX adds no flag, command, holder-visible text or refusal; no type reaches the S
 carries `string` properties; mr-gui does not change at all); every public signature of `SaveDialog`, `OpenDialog`,
 `SaveSession` and `Password` stays as it is (mr-gui and the tests compile unchanged). It uses the `zeroize` crate the
 crate already depends on (`crates/refugium-view/Cargo.toml:50`, 1.9.0) and adds one private type alias
-(`SaveAsItem`) that clippy's `type_complexity` asks for. The coordinator confirms the small track.
+(`SaveAsItem`) that clippy's `type_complexity` asks for. Track: small, confirmed by coordinator agent-reports/architect-sec-dialogpw-guiresidual.md: the "A5b full track" labels name A5b's locked arena and secret widget, which this FIX does not touch.
 
-STOP Q1 (zxcvbn). SL-13's weak-password check passes the typed text to `zxcvbn::zxcvbn`
-(`crates/refugium-view/src/saveload/model.rs:225@4656cd30`). mr-gui runs it on every edit of "Password" through the
-probe at `crates/mr-gui/src/save_load.rs:243-247@4656cd30`. Measured with this FIX's scanning allocator: one call
-frees 144 heap blocks that still hold the password (section 8, M1). This FIX wipes the probe's own copy (the probe
-is a `SaveDialog`, dropped at the end of the callback), but zxcvbn's copies are inside the crate. No ruling decides
-this. The options are:
-- (a) a zeroize-on-free global allocator in mr-gui. It wipes every freed block: zxcvbn's copies, the model churn of
-  Q2, and the freed half of Slint's Rust-side string residue. It is a new mechanism (A5b scope), so full track.
-- (b) accept zxcvbn's freed copies as residue beside P-13 (`arch1122-rw-p13-slint-keystroke-residue`), as a new
-  row.
-- (c) run the check only when Save is pressed, not on each edit. This changes when T26/T27 shows (holder-visible,
-  SL-13), so it is a product point.
-Until this is answered, `k-saveload-plaintext` is narrowed, not closed (section 10).
+Q1 (zxcvbn), ruled by architect-sec-dialogpw-guiresidual. SL-13's weak-password check passes the typed text to
+`zxcvbn::zxcvbn` (`crates/refugium-view/src/saveload/model.rs:225@4656cd30`); mr-gui runs it on every edit of
+"Password" from the 12th character on, through the probe at `crates/mr-gui/src/save_load.rs:243-247@4656cd30`. One
+call on a 22-character password frees 144 heap blocks that still hold it (section 8, M1). This FIX wipes the probe's
+own copy. zxcvbn's copies are row `secfix-rw-sldlg-zxcvbn-copies`, closed by the separate small-track unit
+`sec-rw-mrgui-zero-free` (mr-gui's global allocator zeroes every freed block); SL-13 does not change.
+`k-saveload-plaintext` closes at this FIX's build merge.
 
 STOP Q2 (the draft plaintext outside the save layer). M-1 of coordinator
 `agent-reports/review-rw163-zeroize-s1.md` predicted this and the allocator confirms it: the Create and Restore
@@ -41,9 +35,11 @@ models free copies of the decrypted draft every time they build or parse one. On
 (serde_json parse, `items.rs` names and rows) (section 8, M2). mr-gui runs a due check on each refresh. This FIX wipes
 every draft copy that `saveload/model.rs` keeps between saves (the long-lived ones: `last_written`, `tried`, the Save
 dialog's draft, the jobs, `Loaded::Item`) and the three functions the row names. The models' churn is A5b (the
-models hold the text on purpose; M-1). Two questions are undecided. Does `saveload-plaintext-not-zeroized` close for
-the save layer, with the churn filed as a new A5b row (proposed in section 10)? Or does it stay open until Q1 (a) or
-A5b lands? This FIX proposes the first and does not decide it.
+models hold the text on purpose; M-1). Ruled by architect-sec-dialogpw-guiresidual: the freed copies (the models'
+churn, `items.rs` `loaded_draft`'s clone and `Continuation` when T30 closes) are wiped by `sec-rw-mrgui-zero-free`;
+the copies the models and `Continuation` hold live are A5b's locked arena (`k-arena-absent`).
+`saveload-plaintext-not-zeroized` is narrowed at this FIX's build merge and closes when `sec-rw-mrgui-zero-free` has
+also merged.
 
 The FIX is complete as written whichever way Q1 and Q2 go. Every change in it is needed under every option: (a) wipes
 only freed blocks, while this FIX also wipes live buffers when they are emptied (T5, T13) and keeps no stale draft
@@ -74,11 +70,9 @@ before).
 ## 3. Spec delta (design/SPEC_gui_save_load_v0.md)
 
 S1. §SL-18 item 8 (at design/SPEC_gui_save_load_v0.md@4656cd30:L744, which ends "until then, warned and accepted
-(Brian's standing rule).") gets this sentence after it. PROPOSED (architect confirms):
+(Brian's standing rule).") gets this sentence after it. Confirmed (architect-sec-dialogpw-guiresidual):
 
-"Until then, the Save and Open dialogs' models hold a typed password in a buffer that is wiped when it is emptied or
-dropped, and the save layer wipes every draft copy it keeps between saves; the Slint fields, the strength check and
-the Create and Restore models are not wiped (FIX_sec-rw-sl-dialog-pw)."
+"Until then, the Save and Open dialogs' models hold a typed password in a buffer that is wiped when it is emptied or dropped, and the save session wipes the draft copies it keeps between saves; the Slint fields, the strength check's copies, the T30 question's copy of a finished setup's records and the Create and Restore models are not wiped (FIX_sec-rw-sl-dialog-pw)."
 
 ## 4. Code delta (block `fix-D-zeroize`)
 
@@ -1003,19 +997,16 @@ unwrap-deny jobs, and the prose.
 ## 10. Status and FOLLOWUPS
 
 Proposed status text (the coordinator edits `status/secret-criticals.md`; nothing is edited here):
-- `saveload-plaintext-not-zeroized`: narrowed when the build merges. Proposed: "save layer closed
-  (FIX_sec-rw-sl-dialog-pw); model draft churn moves to secfix-rw-sldlg-model-draft-churn" if Q2 takes the first
-  option, else it stays open with that text appended.
-- `k-saveload-plaintext`: narrowed when the build merges. Proposed: "dialog and save-layer copies closed; zxcvbn
-  copies are secfix-rw-sldlg-zxcvbn-copies (Q1)".
+- `saveload-plaintext-not-zeroized`: narrowed when the build merges: "save session copies and dialog passwords wiped by FIX_sec-rw-sl-dialog-pw; freed copies (model churn, items.rs loaded_draft and Continuation) close with sec-rw-mrgui-zero-free; live copies are k-arena-absent".
+- `k-saveload-plaintext`: closed at the build merge; zxcvbn copies are secfix-rw-sldlg-zxcvbn-copies.
 - `rw163-s1-m1-model-draft-plaintext`: closed by B1-B3 at the build's merge (its three named functions return
   `Zeroizing`). The churn it pointed to is secfix-rw-sldlg-model-draft-churn.
 
 FOLLOWUPS lines (refugium-wallet `design/FOLLOWUPS.md`; listed here, appended by direct push after the build
 merges, not in the PR):
 
-    - [secfix-rw-sldlg-zxcvbn-copies] status=open grade=I kind=secret owner=A5b filed=2026-11-22 src=design/FIX_sec-rw-sl-dialog-pw.md#0 refs=saveload-secret-hardening :: SL-13's zxcvbn check (model.rs weak_password) frees 144 heap blocks still holding the typed save password per call, run on every edit of Password via mr-gui's probe; decision owed (STOP Q1: zeroize-on-free allocator, accept beside P-13, or check on Save only).
-    - [secfix-rw-sldlg-model-draft-churn] status=open grade=M kind=secret owner=A5b filed=2026-11-22 src=design/FIX_sec-rw-sl-dialog-pw.md#0 refs=saveload-secret-hardening :: CreateModel::to_draft (4 blocks per call), SaveSession due checks (3) and an open (37, serde_json and items.rs) free unwiped copies of decrypted draft text; the save layer's kept copies are wiped by FIX_sec-rw-sl-dialog-pw (STOP Q2).
+    - [secfix-rw-sldlg-zxcvbn-copies] status=open grade=I kind=secret owner=sec-rw-mrgui-zero-free filed=2026-11-22 src=design/FIX_sec-rw-sl-dialog-pw.md#0 refs=saveload-secret-hardening :: SL-13's zxcvbn check (model.rs weak_password) frees 144 heap blocks still holding the typed save password per call, run on every edit of Password via mr-gui's probe; closed by FIX sec-rw-mrgui-zero-free (architect-sec-dialogpw-guiresidual Q1).
+    - [secfix-rw-sldlg-model-draft-churn] status=open grade=M kind=secret owner=sec-rw-mrgui-zero-free filed=2026-11-22 src=design/FIX_sec-rw-sl-dialog-pw.md#0 refs=saveload-secret-hardening :: CreateModel::to_draft (4 blocks per call), SaveSession due checks (3) and an open (37, serde_json and items.rs) free unwiped copies of decrypted draft text; the save layer's kept copies are wiped by FIX_sec-rw-sl-dialog-pw (freed copies close with sec-rw-mrgui-zero-free; live copies are A5b).
 
 The `saveload-secret-hardening` entry (FOLLOWUPS.md:3471, old format) stays open. It also holds the secret widget,
 the K1 arena, backup exclusion and last-save-path. The old-format line at FOLLOWUPS.md:5226 (the probe copy) is left
@@ -1026,4 +1017,4 @@ as it is; it is converted when it is next touched.
 - No toolkit-manual lockstep: no `mr` or `md-cli` flag or printed text changes.
 - No mr-gui change, no Slint change, no `.github/` change.
 - The K1 locked arena, the secret widget, backup exclusion and last-save-path (A5b).
-- The zxcvbn copies (Q1) and the models' churn (Q2).
+- The zxcvbn copies and the models' freed churn (sec-rw-mrgui-zero-free).
