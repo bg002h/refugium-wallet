@@ -4,11 +4,11 @@
 
 mod balance_support;
 #[allow(dead_code)]
-mod support;
-mod watch_support;
-#[allow(dead_code)]
 #[path = "regtest_support/cards.rs"]
 mod cards;
+#[allow(dead_code)]
+mod support;
+mod watch_support;
 
 use std::time::Duration;
 
@@ -5023,8 +5023,17 @@ fn scp_walke_we6_move_target_time_margin() {
         (v[3].1, v[3].2.clone())
     };
     let (on10, why10) = go(9);
-    assert!(on10, "target 10 is within e_hi at the tip time less 180 days: {why10}");
+    assert!(
+        on10,
+        "target 10 is within e_hi at the tip time less 180 days: {why10}"
+    );
     let (on, why) = go(10);
-    assert!(!on, "target 11 is beyond e_hi at the tip time less 180 days: {why}");
-    assert!(why.contains("beyond what an heir's default recovery scan finds today"), "T-AC-43: {why}");
+    assert!(
+        !on,
+        "target 11 is beyond e_hi at the tip time less 180 days: {why}"
+    );
+    assert!(
+        why.contains("beyond what an heir's default recovery scan finds today"),
+        "T-AC-43: {why}"
+    );
 }
