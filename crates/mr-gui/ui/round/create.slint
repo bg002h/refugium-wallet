@@ -447,6 +447,8 @@ export struct CrRefuge {
     picker: CrPicker,
     // FH-21 while another target is edited; empty: this refuge may be changed.
     lock: string,
+    // FH-18 for "Remove refuge" while a file's target is edited; empty: it may be removed.
+    remove-lock: string,
 }
 
 export struct CrOffer {
@@ -1955,10 +1957,12 @@ component MenuRefuge inherits Rectangle {
             QuietButton {
                 label: "Remove refuge";
                 spoken: root.refuge.remove-spoken;
-                enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
+                enabled: CreateBridge.inputs-enabled && root.refuge.lock == ""
+                    && root.refuge.remove-lock == "";
                 clicked => { CreateBridge.remove-refuge(root.refuge.id); }
             }
         }
+        if root.refuge.lock == "" && root.refuge.remove-lock != "": Muted { text: root.refuge.remove-lock; }
     }
 }
 

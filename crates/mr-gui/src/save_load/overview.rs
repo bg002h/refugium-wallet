@@ -5,7 +5,8 @@
 
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{CreateModel, GoesTo, StartFrom};
-use refugium_view::saveload::model::{AddStage, Focus, SaveJob, StepAccess};
+use refugium_view::restore::RestoreModel;
+use refugium_view::saveload::model::{AddStage, Focus, SaveJob, SaveSession, StepAccess};
 use refugium_view::saveload::texts;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -34,6 +35,11 @@ impl super::SaveState {
     /// FH-21 for refuge `id` at step 3 while another target is edited.
     pub(crate) fn refuge_lock(&self, model: &CreateModel, id: RefugeId) -> Option<String> {
         self.session.refuge_lock(model, id)
+    }
+
+    /// Why step 3's "Remove refuge" is off under a file's target (FH-18).
+    pub(crate) fn refuge_remove_reason(&self, model: &CreateModel) -> Option<&'static str> {
+        self.session.refuge_remove_reason(model)
     }
 
     /// What step `step` offers now (the focus's gate).
@@ -245,17 +251,34 @@ pub(super) fn done_continue(app: &AppWindow, c: &Shared) {
 /// Header Done: close an open editor or picker, write the due save, then the overview. The
 /// handler is asserted in debug builds to leave only when nothing is due.
 fn done(app: &AppWindow, c: &Shared) {
+    done_via(app, c, |s, m, r| s.press_done(m, r));
+}
+
+/// Step 3 removed a refuge: when it was the target being edited, Done runs (save, overview).
+pub(crate) fn refuge_removed(app: &AppWindow, c: &Shared) {
+    done_via(app, c, |s, m, r| s.refuge_removed(m, r));
+}
+
+fn done_via(
+    app: &AppWindow,
+    c: &Shared,
+    press: impl Fn(&mut SaveSession, &mut CreateModel, &mut RestoreModel) -> Option<SaveJob>,
+) {
     let job = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         if ctl.save.saving {
             // Done waits for the running save: its end calls `done_continue`.
             let restore = ctl.save.restore.clone();
-            let _ = with_restore(&restore, |r| ctl.save.session.press_done(&mut ctl.model, r));
+            let _ = with_restore(&restore, |r| {
+                press(&mut ctl.save.session, &mut ctl.model, r)
+            });
             None
         } else {
             let restore = ctl.save.restore.clone();
-            with_restore(&restore, |r| ctl.save.session.press_done(&mut ctl.model, r))
+            with_restore(&restore, |r| {
+                press(&mut ctl.save.session, &mut ctl.model, r)
+            })
         }
     };
     if let Some(job) = job {

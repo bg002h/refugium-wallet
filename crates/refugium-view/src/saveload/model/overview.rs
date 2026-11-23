@@ -414,6 +414,29 @@ impl SaveSession {
         ))
     }
 
+    /// Step 3 removed the target refuge: Done runs (the save, then the overview), as section 4
+    /// says. Nothing happens under any other focus or while the target still exists.
+    pub fn refuge_removed(
+        &mut self,
+        create: &mut CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<SaveJob> {
+        match self.focus {
+            Focus::Refuge(id) if !create.refuges().contains(&id) => {
+                self.press_done(create, restore)
+            }
+            _ => None,
+        }
+    }
+
+    /// Why step 3's "Remove refuge" is off under a file's target (FH-18: the last refuge stays).
+    pub fn refuge_remove_reason(&self, create: &CreateModel) -> Option<&'static str> {
+        match self.focus {
+            Focus::Refuge(_) | Focus::Refugium => create.delete_gate(),
+            _ => None,
+        }
+    }
+
     // ---- Done -------------------------------------------------------------------------------
 
     /// Done is enabled: no Mint job runs.

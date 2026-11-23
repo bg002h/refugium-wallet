@@ -10351,3 +10351,53 @@ fn fh_check_one_line_per_gate_and_heading() {
     assert_eq!(r.heading, texts::FH_20);
     assert!(!r.items.is_empty());
 }
+
+/// Design section 4: removing the target refuge from inside step 3 returns to the Overview
+/// (after the save), and the last refuge cannot be removed from there either (FH-18).
+#[test]
+fn fh_s1i2_remove_target_returns_to_overview() {
+    let (svc, path) = fh_file("s1-fix-remove-target");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    assert!(session.edit_refuge(&mut create, vault));
+    assert_eq!(
+        session.refuge_remove_reason(&create),
+        None,
+        "two refuges: Remove works"
+    );
+    create.remove_refuge(vault);
+    let job = session.refuge_removed(&mut create, &restore);
+    assert!(job.is_some(), "the removal is due: Done saves it");
+    fh_run(&mut session, job);
+    let _ = session.done_step(&mut create, &restore);
+    assert_eq!(session.focus(), Focus::Overview);
+    assert_eq!(
+        session.refuge_remove_reason(&create),
+        None,
+        "not under a target"
+    );
+    // The last refuge: Remove is off under its target, with FH-18.
+    assert!(session.edit_refuge(&mut create, everyday));
+    assert_eq!(session.refuge_remove_reason(&create), Some(texts::FH_18));
+    let _ = session.press_close(&mut create);
+    let (_s2, c2, _r2) = open_asked(&svc, &path);
+    assert_eq!(
+        fh_ids(&c2).len(),
+        1,
+        "the removed target is gone from the file"
+    );
+}
+
+/// A removal of a non-target refuge, or with no target open, does nothing here.
+#[test]
+fn fh_s1i2_refuge_removed_ignores_other_focus() {
+    let (svc, path) = fh_file("s1-removed-other");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    assert!(session.refuge_removed(&mut create, &restore).is_none());
+    assert_eq!(session.focus(), Focus::Overview);
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    assert!(session.edit_refuge(&mut create, vault));
+    assert!(session.refuge_removed(&mut create, &restore).is_none());
+    assert_eq!(session.focus(), Focus::Refuge(vault));
+    let _ = (svc, path, everyday);
+}

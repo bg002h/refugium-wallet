@@ -3943,3 +3943,92 @@ fn fh_step1_locked_in_targets() {
         drop(app);
     }
 }
+
+/// FH-21 at the window: while one refuge is edited, every other refuge's controls are off (the UI
+/// is their only guard), and under the Refugium's own target all of them are.
+#[test]
+fn fh_other_refuge_controls_locked() {
+    fn enabled(app: &AppWindow, label: &str) -> Vec<Option<bool>> {
+        ElementHandle::find_by_accessible_label(app, label)
+            .map(|h| h.accessible_enabled())
+            .collect()
+    }
+    let dir = root("fh_other_lock");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    press(&app, "Edit Vault");
+    settle(&app);
+    assert_eq!(
+        enabled(&app, "Remove Everyday"),
+        [Some(false)],
+        "Everyday is locked"
+    );
+    assert_eq!(
+        enabled(&app, "Remove Vault"),
+        [Some(true)],
+        "Vault is being edited"
+    );
+    assert_eq!(
+        enabled(&app, "Refuge name"),
+        [Some(false), Some(true)],
+        "plane order: Everyday, then Vault"
+    );
+    press(&app, "Done");
+    settle(&app);
+    press(&app, "Edit The Refugium itself");
+    settle(&app);
+    app.global::<CreateBridge>().invoke_open_step(3);
+    settle(&app);
+    for label in ["Remove Everyday", "Remove Vault"] {
+        assert_eq!(
+            enabled(&app, label),
+            [Some(false)],
+            "{label} under the Refugium target"
+        );
+    }
+    assert_eq!(enabled(&app, "Refuge name"), [Some(false), Some(false)]);
+}
+
+/// Design section 4: "Remove refuge" on the refuge being edited returns to the overview after
+/// the save, and on the last refuge it is off with FH-18 (the last refuge cannot be deleted).
+#[test]
+fn fh_remove_target_refuge_returns_to_overview() {
+    fn enabled(app: &AppWindow, label: &str) -> Vec<Option<bool>> {
+        ElementHandle::find_by_accessible_label(app, label)
+            .map(|h| h.accessible_enabled())
+            .collect()
+    }
+    let dir = root("fh_remove_target");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    press(&app, "Edit Vault");
+    settle(&app);
+    assert_eq!(
+        enabled(&app, "Remove Vault"),
+        [Some(true)],
+        "two refuges: Remove works"
+    );
+    press(&app, "Remove Vault");
+    settle(&app);
+    assert!(
+        app.global::<OverviewBridge>().get_open(),
+        "back on the overview"
+    );
+    assert_eq!(
+        ElementHandle::find_by_accessible_label(&app, "Edit Vault").count(),
+        0,
+        "Vault is gone"
+    );
+    // The last refuge: its Remove is off.
+    press(&app, "Edit Everyday");
+    settle(&app);
+    assert_eq!(
+        enabled(&app, "Remove Everyday"),
+        [Some(false)],
+        "FH-18: the last refuge stays"
+    );
+}

@@ -1535,7 +1535,11 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
 }
 
 /// Step 3's bands for Build my own (S4-4).
-fn bands(model: &CreateModel, lock: &dyn Fn(RefugeId) -> Option<String>) -> Vec<CrBand> {
+fn bands(
+    model: &CreateModel,
+    lock: &dyn Fn(RefugeId) -> Option<String>,
+    remove_lock: Option<&str>,
+) -> Vec<CrBand> {
     let order = model.refuges();
     let editing = model.editor_open();
     Band::ALL
@@ -1597,6 +1601,7 @@ fn bands(model: &CreateModel, lock: &dyn Fn(RefugeId) -> Option<String>) -> Vec<
                         remove_spoken: model.remove_refuge_spoken(r).into(),
                         picker: picker_of(model, r),
                         lock: lock(r).unwrap_or_default().into(),
+                        remove_lock: remove_lock.unwrap_or_default().into(),
                     }
                 })
                 .collect();
@@ -1732,7 +1737,13 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_remove_refuge(move |r| act(&w, &c, |m| m.remove_refuge(refuge_id(r))));
+    b.on_remove_refuge(move |r| {
+        act(&w, &c, |m| m.remove_refuge(refuge_id(r)));
+        // Removing the refuge being edited returns to the overview (design section 4).
+        if let Some(app) = w.upgrade() {
+            crate::save_load::refuge_removed(&app, &c);
+        }
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_path_keys(move |p, after, k| {
         act(&w, &c, |m| {
@@ -2378,7 +2389,14 @@ fn draw(app: &AppWindow, c: &Shared) {
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
         sync_people(&ctl.people, people_rows(m));
-        sync_bands(&ctl.bands, bands(m, &|r| save_state.refuge_lock(m, r)));
+        sync_bands(
+            &ctl.bands,
+            bands(
+                m,
+                &|r| save_state.refuge_lock(m, r),
+                save_state.refuge_remove_reason(m),
+            ),
+        );
         b.set_plane_lock(
             if save_state.plane_locked() {
                 "locked"

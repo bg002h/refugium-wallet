@@ -36,6 +36,7 @@ use crate::ui::{
 use crate::{diag, worker};
 
 mod overview;
+pub(crate) use overview::refuge_removed;
 
 /// What a worker thread hands back.
 pub(crate) enum JobDone {
