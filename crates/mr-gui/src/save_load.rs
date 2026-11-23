@@ -165,10 +165,10 @@ impl SaveState {
         self.question_message.clear();
     }
 
-    /// Whether an export's `path` is a save file a window has open (SL-6 "Exports and the open
-    /// file"): refused with T29.
-    pub(crate) fn export_refused(&self, path: &std::path::Path) -> bool {
-        file::is_open_save_file(&*self.svc.borrow().ops, path)
+    /// The refusal text when an export's `path` must not be written (SL-6 "Exports and the open
+    /// file"): T29, T49 or T50.
+    pub(crate) fn export_refused(&self, path: &std::path::Path) -> Option<String> {
+        file::export_refusal(&*self.svc.borrow().ops, path)
     }
 
     /// Replace the services (tests give their own).

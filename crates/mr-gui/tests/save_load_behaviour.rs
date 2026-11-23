@@ -911,6 +911,7 @@ fn sl1_export_refuses_hard_link() {
     let (app, home, path, before) = export_fixture("export_hard_link");
     let alias = home.join("alias.dat");
     std::fs::hard_link(&path, &alias).unwrap();
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut names = vec![alias.clone()];
     #[cfg(unix)]
     {

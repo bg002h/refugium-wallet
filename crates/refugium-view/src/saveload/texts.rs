@@ -1,6 +1,6 @@
 //! The spec's texts (SL-4 to SL-7), in the spec's words, as constants named
 //! `T<n>`. A text with a `<placeholder>` is filled by [`fill`]. T1 to T21, T17b,
-//! T29, T30, T31, T32 to T35 and T25 to T27 are here (T3 is shown by the dialog's view).
+//! T29, T49, T50, T30, T31, T32 to T35 and T25 to T27 are here (T3 is shown by the dialog's view).
 
 /// T1: no open file and Create has input.
 pub const T1: &str = "Not saved yet. Save once to turn on autosave.";
@@ -51,6 +51,10 @@ pub const T20: &str = "Not saved: <file name> changed or moved since it was open
 pub const T21: &str = "Not saved: this work is too large for a save file.";
 /// T29: an export's path is a save file a window has open (SL-E23).
 pub const T29: &str = "This is the open save file. Choose another name.";
+/// T49: an export's check could not tell whether its path is the open save file (SL-E39, SL-E40).
+pub const T49: &str = "Refugium Wallet could not check whether <path> is the open save file: <error>. Choose another name.";
+/// T50: an export's path is a file another window or program holds (SL-E40).
+pub const T50: &str = "This file is open in another Refugium Wallet window or in another program. Choose another name.";
 /// T25: the Save dialog's "Save to" folder looks synced (SL-12); `<component>` is
 /// the piece that names the service.
 pub const T25: &str =
