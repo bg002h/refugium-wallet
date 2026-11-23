@@ -10401,3 +10401,77 @@ fn fh_s1i2_refuge_removed_ignores_other_focus() {
     assert_eq!(session.focus(), Focus::Refuge(vault));
     let _ = (svc, path, everyday);
 }
+
+/// Names the seats whose key record is non-empty.
+fn fh_keys_held(create: &CreateModel) -> Vec<usize> {
+    (0..create.seat_count())
+        .filter(|s| !create.key_field(*s).text().is_empty())
+        .collect()
+}
+
+/// I-7 (a funds path): a Delete that clears another refuge's key record never does so unseen.
+/// The question names it before the Delete, and the overview shows the notice after it.
+#[test]
+fn fh_s1i7_delete_names_and_shows_cleared_keys() {
+    let (svc, path) = fh_file("s1-delete-keys");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let everyday = fh_ids(&create)[0];
+    let held = fh_keys_held(&create);
+    assert!(held.len() >= 2, "the fixture holds key records: {held:?}");
+    let question = session.refuge_delete_question(&create, everyday).unwrap();
+    let plain = texts::fill(
+        texts::FH_17,
+        &[("name", "Everyday"), ("file name", "fh.dat")],
+    );
+    assert!(question.starts_with(&plain), "{question}");
+    // The question tells what else the Delete clears, before the holder presses Delete.
+    let names = create
+        .delete_clears_seats(everyday)
+        .expect("the Delete clears a record");
+    assert_eq!(
+        question,
+        format!(
+            "{plain} {}",
+            texts::fill(texts::FH_17_KEYS, &[("names", &names)])
+        )
+    );
+    assert!(question.contains("Bob"), "{question}");
+    // Asking changed nothing.
+    assert_eq!(fh_keys_held(&create), held);
+    let job = session
+        .delete_refuge(&mut create, &restore, everyday)
+        .unwrap();
+    fh_run(&mut session, job);
+    assert!(
+        fh_keys_held(&create).len() < held.len(),
+        "a record was cleared"
+    );
+    let v = session.overview(&create).unwrap();
+    assert_eq!(v.notice, create.cleared_notice());
+    assert!(v.notice.as_deref().is_some_and(|n| n.contains("Bob")));
+    let _ = (svc, path);
+}
+
+/// A Delete that clears no record asks FH-17 alone and leaves the overview without a notice.
+#[test]
+fn fh_s1i7_delete_that_clears_nothing_is_plain() {
+    let (svc, path) = fh_file("s1-delete-plain");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let vault = fh_ids(&create)[1];
+    let alice_key = create.key_field(0).text().to_owned();
+    assert!(!alice_key.is_empty());
+    assert_eq!(create.delete_clears_seats(vault), None);
+    assert_eq!(
+        session.refuge_delete_question(&create, vault),
+        Some(texts::fill(
+            texts::FH_17,
+            &[("name", "Vault"), ("file name", "fh.dat")]
+        ))
+    );
+    let job = session.delete_refuge(&mut create, &restore, vault).unwrap();
+    fh_run(&mut session, job);
+    // Vault's own person left with it; the other refuge's record is untouched.
+    assert_eq!(create.key_field(0).text(), alice_key);
+    assert_eq!(session.overview(&create).unwrap().notice, None);
+    let _ = (svc, path);
+}

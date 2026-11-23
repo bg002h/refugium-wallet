@@ -111,6 +111,7 @@ pub(super) fn push(app: &AppWindow, ctl: &mut Ctl) {
             })
             .collect();
         put(&mut ov.rows, rows, |m| b.set_rows(m));
+        b.set_notice(v.notice.unwrap_or_default().into());
         b.set_result_open(v.result.is_some());
         let (heading, lines) = v.result.map_or_else(
             || (String::new(), Vec::new()),

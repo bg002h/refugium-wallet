@@ -142,6 +142,9 @@ pub struct OverviewView {
     pub addendum_line: Option<&'static str>,
     /// The last Check's result.
     pub result: Option<CheckResult>,
+    /// The cleared-keys notice an overview change left (BMO_CLEARED_SEATS); the overview shows
+    /// it so a record cleared by a Delete is never lost unseen.
+    pub notice: Option<String>,
 }
 
 /// The add dialog's stages.
@@ -260,6 +263,7 @@ impl SaveSession {
                 addendum_enabled: true,
                 addendum_line: self.addendum.then_some(t::FH_28),
                 result,
+                notice: None,
             });
         }
         let preset = create.entry() == Entry::Preset;
@@ -296,6 +300,7 @@ impl SaveSession {
             addendum_enabled: false,
             addendum_line: None,
             result,
+            notice: create.cleared_notice(),
         })
     }
 
@@ -543,10 +548,13 @@ impl SaveSession {
             return None;
         }
         let name = create.refuge_name(id);
-        Some(fill(
-            t::FH_17,
-            &[("name", &name), ("file name", &self.file_name)],
-        ))
+        let mut question = fill(t::FH_17, &[("name", &name), ("file name", &self.file_name)]);
+        // A Delete that clears another refuge's key record says so before it runs.
+        if let Some(names) = create.delete_clears_seats(id) {
+            question.push(' ');
+            question.push_str(&fill(t::FH_17_KEYS, &[("names", &names)]));
+        }
+        Some(question)
     }
 
     /// Why Delete is disabled (FH-18).

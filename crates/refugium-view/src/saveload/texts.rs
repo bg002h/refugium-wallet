@@ -217,6 +217,10 @@ pub const FH_16: &str = "<file name> changes from <preset title> to Build my own
 /// FH-17: the delete question; `<name>`, `<file name>`.
 pub const FH_17: &str =
     "Delete <name>? Its settings are removed from <file name>. This can't be undone.";
+/// FH-17 (keys): added to the delete question when the Delete also clears key records;
+/// `<names>` is the seats' names as the cleared-keys notice gives them.
+pub const FH_17_KEYS: &str =
+    "Deleting it also clears the key record of <names> at step 4: you paste each again there.";
 /// FH-18: Delete disabled on the last refuge.
 pub const FH_18: &str = "A Refugium needs at least one refuge, so the last one cannot be deleted.";
 /// FH-19: Check found nothing.

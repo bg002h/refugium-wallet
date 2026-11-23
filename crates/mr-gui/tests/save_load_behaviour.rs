@@ -4032,3 +4032,82 @@ fn fh_remove_target_refuge_returns_to_overview() {
         "FH-18: the last refuge stays"
     );
 }
+
+#[path = "../../refugium-view/tests/support/menu_records.rs"]
+mod menu_records;
+
+/// A Build my own draft: Everyday (Alice) and Vault (Bob), both key records pasted.
+fn fh_keys_draft() -> Vec<u8> {
+    use create::Role;
+    use create::menu::Band;
+    use create::menu::path::PathKind;
+    let mut m = create::CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Cosigner, true);
+    for (band, who) in [(Band::Everyday, alice), (Band::Vault, bob)] {
+        let r = m.add_refuge(band).unwrap();
+        m.open_picker(r);
+        m.picker_tick(who, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+    }
+    for s in m.build_seeds() {
+        m.set_seed_make(s, create::menu::seeds::Make::Record);
+    }
+    let seeds = m.build_seeds();
+    m.set_seed_letter(seeds[0], 'H');
+    m.set_seed_letter(seeds[1], 'I');
+    assert!(m.set_seed_letter(seeds[0], 'B'));
+    assert!(m.set_seed_letter(seeds[1], 'G'));
+    for (s, word) in ["bacon", "gas"].iter().enumerate() {
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    m.to_draft()
+}
+
+/// I-7 at the window (a funds path): the Delete question names the key record the Delete also
+/// clears, and the overview shows the notice after it, so no cleared record is lost unseen.
+#[test]
+fn fh_delete_names_and_shows_cleared_keys() {
+    let dir = root("fh_delete_keys");
+    let svc = services(&dir, &Arc::new(Knobs::default()), true);
+    let path = dir.join("home").join("fh.dat");
+    let records = vec![
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: fh_keys_draft(),
+        },
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: b"Keys".to_vec(),
+        },
+    ];
+    OpenFile::create(&svc, &path, Password::new(PW), 1, records).unwrap();
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert_eq!(app.global::<OverviewBridge>().get_notice(), "");
+    press(&app, "Delete Everyday");
+    settle(&app);
+    let q = app
+        .global::<OverviewBridge>()
+        .get_delete_question()
+        .to_string();
+    assert!(
+        q.contains("Deleting it also clears the key record of Bob"),
+        "{q}"
+    );
+    press_id(&app, "SlRefugeDelete::delete-confirm");
+    settle(&app);
+    let notice = app.global::<OverviewBridge>().get_notice().to_string();
+    assert!(
+        notice.contains("Bob"),
+        "the overview shows the cleared record: {notice:?}"
+    );
+}

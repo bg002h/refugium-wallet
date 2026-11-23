@@ -167,6 +167,15 @@ impl CreateModel {
             .collect()
     }
 
+    /// The names of the seats whose key record deleting refuge `id` would clear (found on a
+    /// copy, so nothing changes here); `None` when it clears none or cannot be deleted.
+    pub fn delete_clears_seats(&self, id: RefugeId) -> Option<String> {
+        let mut after = self.clone();
+        after.cleared = None;
+        after.delete_refuge(id).ok()?;
+        after.cleared_seat_names().filter(|n| !n.is_empty())
+    }
+
     /// FH-03's line: "<n> people . epoch length <blocks> (<seconds>)": the epoch is a fixed
     /// constant of the build (menu/derive.rs), shown read-only (D16).
     pub fn refugium_line(&self) -> String {

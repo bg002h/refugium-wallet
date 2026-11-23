@@ -65,6 +65,8 @@ export global OverviewBridge {
     in property <string> addendum-label;
     in property <bool> addendum-enabled;
     in property <string> addendum-line;
+    // The cleared-keys notice a change on the overview left (empty: none).
+    in property <string> notice;
     in property <bool> result-open;
     in property <string> result-heading;
     in property <[OvLine]> result-lines;
@@ -276,6 +278,7 @@ component OverviewBody inherits VerticalLayout {
             clicked => { OverviewBridge.new-refugium(); }
         }
     }
+    if OverviewBridge.notice != "": SelectableNotice { text: OverviewBridge.notice; }
     if OverviewBridge.result-open: VerticalLayout {
         spacing: 8px;
         RowTitle { text: OverviewBridge.result-heading; }

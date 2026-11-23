@@ -3317,6 +3317,21 @@ impl CreateModel {
         }
     }
 
+    /// The seats whose key record a change cleared, in seat order, joined by ", " (the names the
+    /// cleared-keys notice gives); `None` when no change cleared a seat's record.
+    pub fn cleared_seat_names(&self) -> Option<String> {
+        let Some(ClearedNotice::Seats(set)) = self.cleared.as_ref() else {
+            return None;
+        };
+        Some(
+            set.iter()
+                .filter(|s| **s < self.seat_count())
+                .map(|s| self.seat_name_of(*s))
+                .collect::<Vec<_>>()
+                .join(", "),
+        )
+    }
+
     /// The cleared-keys notice: from a change that cleared a key field
     /// holding text until step 3 is next opened (P-8, P-8b).
     pub fn cleared_notice(&self) -> Option<String> {
@@ -3329,13 +3344,8 @@ impl CreateModel {
                 Some(menu::BMO_CLEARED_STEP1.to_owned())
             }
             ClearedNotice::Step1 => Some(CLEARED_STEP1.to_owned()),
-            ClearedNotice::Seats(set) => {
-                let names = set
-                    .iter()
-                    .filter(|s| **s < self.seat_count())
-                    .map(|s| self.seat_name_of(*s))
-                    .collect::<Vec<_>>()
-                    .join(", ");
+            ClearedNotice::Seats(_) => {
+                let names = self.cleared_seat_names().unwrap_or_default();
                 let text = if self.entry == Entry::BuildMyOwn {
                     menu::BMO_CLEARED_SEATS
                 } else {
