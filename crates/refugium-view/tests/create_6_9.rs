@@ -1819,4 +1819,68 @@ fn c6e_old_record_resave() {
     let cs = m.continue_step(Some(&resaved.to_bytes()));
     assert_eq!(cs, 6);
     assert!(m.open_step(cs));
+    // The Continue question's preview runs on a model with no card: the file alone decides, and
+    // an old record opens step 6 (its flags all say done).
+    assert_eq!(cr::CreateModel::new().continue_step(Some(&old)), 6);
+}
+
+/// Receive's wait for the saved file (the item is not open) holding `m`'s card, its draft and a
+/// step record with `done` as the flags.
+fn file_wait(m: &CreateModel, done: [bool; 4]) -> Option<String> {
+    use refugium_view::saveload::format::{
+        Body, Item, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_STEP_RECORD, Record,
+    };
+    let card = m.finish_source().unwrap().card;
+    let mut rec = m.step_record().unwrap();
+    rec.done = done;
+    let record = |kind, data: Vec<u8>| Record {
+        kind,
+        tier: 2,
+        data,
+    };
+    let body = Body {
+        items: vec![Item {
+            id: [7; 16],
+            kind: 3,
+            saved_at: 0,
+            records: vec![
+                record(KIND_CARD_TEXT, card.join("\n").into_bytes()),
+                record(KIND_CREATE_DRAFT, m.to_draft()),
+                record(KIND_STEP_RECORD, rec.to_bytes()),
+            ],
+        }],
+    };
+    refugium_view::balance::receive_wait(&body, &card)
+}
+
+#[test]
+fn c6e_wait_file_engrave() {
+    // E6-9: a saved file not open names the first step not done: a re-saved old record
+    // (flags all false) reads Engrave.
+    let m = preset_minted();
+    assert_eq!(
+        file_wait(&m, [false; 4]).as_deref(),
+        Some("Finish Engrave first.")
+    );
+}
+
+#[test]
+fn c6e_wait_file_register() {
+    // E6-9: steps 6 and 7 done, step 8 not: the file's wait reads Register signers.
+    let m = preset_minted();
+    assert_eq!(
+        file_wait(&m, [true, true, false, false]).as_deref(),
+        Some("Finish Register signers first.")
+    );
+}
+
+#[test]
+fn c6e_wait_file_bmo() {
+    // E6-9, Build my own (steps 7 to 10): the titles come from its own list; step 7 done,
+    // step 8 not reads Closing sitting.
+    let m = bmo_minted();
+    assert_eq!(
+        file_wait(&m, [true, false, false, false]).as_deref(),
+        Some("Finish Closing sitting first.")
+    );
 }
