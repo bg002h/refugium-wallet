@@ -168,13 +168,13 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
                     ),
                 )
             } else {
-            off(
-                "Move forward",
-                format!(
-                    "{} lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.",
-                    gloss(t)
-                ),
-            )
+                off(
+                    "Move forward",
+                    format!(
+                        "{} lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.",
+                        gloss(t)
+                    ),
+                )
             }
         } else {
             off(

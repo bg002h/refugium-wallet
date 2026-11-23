@@ -4786,9 +4786,7 @@ fn confirm_picture_move_unconfirmed_keeps_cell_row_off() {
     );
     let v = f.view();
     assert!(
-        v.details
-            .iter()
-            .all(|r| r.value != "Empty"),
+        v.details.iter().all(|r| r.value != "Empty"),
         "{:?}",
         v.details
     );
@@ -4904,7 +4902,13 @@ fn scp_walke_we6_move_target_range() {
         restore_set(),
         &wallets,
         Vec::new(),
-        &[send_support::out(1, 0, "0.75000000", 3, &["wsh(k0e0)#aaaaaaaa"])],
+        &[send_support::out(
+            1,
+            0,
+            "0.75000000",
+            3,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
         (0, 0),
         answer.clone(),
         ActionKind::Move,
@@ -4923,7 +4927,13 @@ fn scp_walke_we6_move_target_range() {
         restore_set(),
         &wallets,
         Vec::new(),
-        &[send_support::out(1, 0, "0.75000000", 3, &["wsh(k0e0)#aaaaaaaa"])],
+        &[send_support::out(
+            1,
+            0,
+            "0.75000000",
+            3,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
         (0, 0),
         answer,
         ActionKind::Move,
@@ -4936,7 +4946,13 @@ fn scp_walke_we6_move_target_range() {
         restore_set(),
         &wallets[..1],
         Vec::new(),
-        &[send_support::out(1, 0, "0.75000000", 3, &["wsh(k0e0)#aaaaaaaa"])],
+        &[send_support::out(
+            1,
+            0,
+            "0.75000000",
+            3,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
         (0, 0),
         Arc::new(|_, _| FirstEpoch::Epoch(0)),
         ActionKind::Move,

@@ -3174,7 +3174,10 @@ fn walke_we4_marker_clear_of_cells() {
     mr_gui::grid_round::refresh_markers(&app);
     pump_until(&app, "markers", |_| true);
     let r = g.get_rows().row_data(0).unwrap();
-    assert!(r.marker_kind > 0, "the cell ends under the marker, so it is hidden");
+    assert!(
+        r.marker_kind > 0,
+        "the cell ends under the marker, so it is hidden"
+    );
 }
 
 /// G1-N7: the rail's node mark is at the rail's foot.

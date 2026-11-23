@@ -530,10 +530,10 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                 // that bound, else the coin has no opening yet (W-E5).
                 if h.is_none() {
                     let bound = openings(&r, Some(blocks + 1), blocks, open).1;
-                    if let (None, Some(b)) = (wait, bound) {
-                        if !date.is_some_and(|d| d <= b) {
-                            continue;
-                        }
+                    if let (None, Some(b)) = (wait, bound)
+                        && date.is_none_or(|d| d > b)
+                    {
+                        continue;
                     }
                 }
                 let (f, path) = match (date, wait) {

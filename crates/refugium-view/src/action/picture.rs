@@ -139,9 +139,8 @@ fn about(h: u64, f: &Facts) -> Option<String> {
 /// (W-E7, W-E8).
 fn date_clause(r: &Reading, h: u64) -> Option<String> {
     match (r.epoch_date, &r.calendar_date) {
-        (Some(d), _) => {
-            (u64::try_from(d).ok() != Some(h)).then(|| format!("or at {} if that comes first", format::block(d)))
-        }
+        (Some(d), _) => (u64::try_from(d).ok() != Some(h))
+            .then(|| format!("or at {} if that comes first", format::block(d))),
         (None, Some(c)) => Some(format!("or on {c} if that comes first")),
         (None, None) => None,
     }
@@ -179,15 +178,22 @@ fn open_now(r: &Reading, f: &Facts) -> Option<u64> {
 /// The Before tile and caption of a wait wallet's coins.
 fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)> {
     let n = r.wait_blocks?;
-    let of = months(n);
     let open = open_now(r, f);
     let left = open.map_or(0, |h| {
         i64::try_from(h).unwrap_or(i64::MAX) - f.blocks as i64
     });
     if f.src_kind == Some(Kind::Open) || left <= 0 {
-        return Some((ring(0, of, None, true), OPEN_NOW.to_owned(), None));
+        return Some((ring(0, months(n), None, true), OPEN_NOW.to_owned(), None));
     }
     let l = u64::try_from(left).unwrap_or(0);
+    // A Not-before height later than the wait sets the opening (W-F8): the ring counts to it, so
+    // its length is the longer of the wait and the time left, as the caption's blocks are.
+    let full = n.max(l);
+    let of = if l > n {
+        months(full).max(l.div_ceil(MONTH_BLOCKS))
+    } else {
+        months(n)
+    };
     let amber = left < lead_blocks();
     let caption = if amber {
         NEARLY_OVER.to_owned()
@@ -195,7 +201,7 @@ fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)
         format!("Opens in {}", wait_in(l).unwrap_or_default())
     };
     let arc = Some(
-        u32::try_from((u128::from(l) * 1000 / u128::from(n.max(1))).min(1000)).unwrap_or(1000),
+        u32::try_from((u128::from(l) * 1000 / u128::from(full.max(1))).min(1000)).unwrap_or(1000),
     );
     Some((
         ring(l.div_ceil(MONTH_BLOCKS).clamp(1, of), of, arc, amber),
@@ -236,7 +242,6 @@ fn after_line(r: &Reading, f: &Facts) -> (String, Option<u64>) {
 fn after_tile(
     r: &Reading,
     f: &Facts,
-    epoch: u64,
     of: u64,
     wait: u64,
     force_open: bool,
@@ -253,6 +258,13 @@ fn after_tile(
         let tile = ring(l.div_ceil(MONTH_BLOCKS).clamp(1, of), of, Some(arc), amber);
         return (tile, caption, open);
     }
+    // Past the wait (a Not-before height later than it, W-F8): a full ring of the months to it.
+    // (a coin confirmed in the next block opens wait + 1 blocks from now: not past the wait.)
+    let of = if l > wait.saturating_add(1) {
+        months(l).max(l.div_ceil(MONTH_BLOCKS))
+    } else {
+        of
+    };
     (ring(of, of, Some(1000), false), caption, open)
 }
 
@@ -273,7 +285,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let wait = r.wait_blocks?;
             let of = months(wait);
             let (after, after_caption, new_open) =
-                after_tile(&r, f, f.e, of, wait, f.src_kind == Some(Kind::Open));
+                after_tile(&r, f, of, wait, f.src_kind == Some(Kind::Open));
             let time_line = open.zip(new_open).and_then(|(a, b)| {
                 Some(TimeLine {
                     now_ends: format!("now ends {}", about(a, f)?),
@@ -316,7 +328,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let (after, after_caption) = match &rt {
                 Some(rt) if rt.wait_blocks.is_some() => {
                     let wait = rt.wait_blocks.unwrap_or(MONTH_BLOCKS);
-                    let (tile, caption, _) = after_tile(rt, f, f.t, months(wait), wait, false);
+                    let (tile, caption, _) = after_tile(rt, f, months(wait), wait, false);
                     (tile, caption)
                 }
                 Some(rt) => (
@@ -582,9 +594,7 @@ mod tests {
             f.kind = ActionKind::Move;
             f.t = 2;
             f.unconfirmed = unconfirmed;
-            details(&f)
-                .iter()
-                .any(|r| r.value == "Empty")
+            details(&f).iter().any(|r| r.value == "Empty")
         };
         assert!(has(0));
         assert!(!has(5_000));
@@ -678,7 +688,8 @@ mod tests {
         let d = details(&f);
         let row = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
         assert!(
-            row.value.ends_with("or at block 1,312,560 if that comes first"),
+            row.value
+                .ends_with("or at block 1,312,560 if that comes first"),
             "{}",
             row.value
         );
@@ -708,4 +719,23 @@ mod tests {
     const TGT_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
     const DATE_ONLY: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
     const DATE_ONLY_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
+
+    /// W-F8: a wait whose Not-before height is later than the wait: the ring counts to that height
+    /// (105,116 blocks left at the walk's values), not to the wait's 15 months.
+    #[test]
+    fn walkf_wf8_ring_follows_the_floor() {
+        let label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 65,535 blocks and from height 1,105,116 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+        let mut f = facts(Some(1), None);
+        f.src_label = label;
+        let p = picture(&f).unwrap();
+        assert!(
+            p.before_caption.starts_with("Opens in 105,116 blocks"),
+            "{}",
+            p.before_caption
+        );
+        assert_eq!(
+            (p.before.big.as_str(), p.before.small.as_str()),
+            ("24", "of 24 months left")
+        );
+    }
 }

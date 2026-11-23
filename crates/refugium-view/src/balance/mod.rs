@@ -689,7 +689,13 @@ impl BalanceModel {
         let v = &c.epochs;
         let d = v.d.get(k)?;
         // Move forward has a target: d(k) is an epoch and the kept export lists wallet (k, t).
-        let move_target = move_target_listed(&kept.descriptors, k, e, d, v.limit.get(k).copied().flatten());
+        let move_target = move_target_listed(
+            &kept.descriptors,
+            k,
+            e,
+            d,
+            v.limit.get(k).copied().flatten(),
+        );
         let mut screen = crate::wallet::wallet_screen(&crate::wallet::WalletInput {
             refuge,
             e,

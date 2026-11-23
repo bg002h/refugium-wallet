@@ -286,15 +286,16 @@ export global GridBridge {
     in-out property <bool> dragged: false;
 
     public function pan(x: length) {
-        root.scroll-x = max(0px, min(x, max(0px, root.scroll-width - root.track-w)));
+        // The right 104 px of the track belong to the "more" marker (W-E4), so cells show in the rest.
+        root.scroll-x = max(0px, min(x, max(0px, root.scroll-width - (root.track-w - 104px))));
         root.scrolled();
     }
     // Scroll so the cell at track x `x` (124 px wide) shows whole.
     public function reveal(x: length) {
         if (x < root.scroll-x) {
             root.pan(x);
-        } else if (x + 124px > root.scroll-x + root.track-w) {
-            root.pan(x + 124px - root.track-w);
+        } else if (x + 124px > root.scroll-x + root.track-w - 104px) {
+            root.pan(x + 124px - (root.track-w - 104px));
         }
     }
     // The pointer went down at window x `x`.
