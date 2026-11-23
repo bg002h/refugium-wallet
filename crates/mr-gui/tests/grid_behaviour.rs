@@ -2940,12 +2940,13 @@ fn grid_origin_ring_visible() {
     pump_until(&app, "the cell", |_| true);
     let first = cells(&app).into_iter().next().expect("a cell").1;
     let (cp, cs) = (first.absolute_position(), first.size());
-    let shields: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "OriginShield")
-        .filter(|s| {
-            let p = s.absolute_position();
-            p.x >= cp.x && p.x < cp.x + cs.width && p.y >= cp.y && p.y < cp.y + cs.height
-        })
-        .collect();
+    let shields: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "OriginShield")
+            .filter(|s| {
+                let p = s.absolute_position();
+                p.x >= cp.x && p.x < cp.x + cs.width && p.y >= cp.y && p.y < cp.y + cs.height
+            })
+            .collect();
     assert_eq!(shields.len(), 1, "the Origin glyph is in the cell");
     let s = shields[0].size();
     // The ring's hole is 28.56 less two 4 px strokes: 20.56 px across.
@@ -2989,9 +2990,16 @@ fn walk_icons_origin_numeral_is_outline_shield() {
         c.wait = false;
     });
     pump_until(&app, "the cell", |_| true);
-    assert_eq!(icons(&app, "Origin").len(), 1, "one Origin line icon in the grid");
+    assert_eq!(
+        icons(&app, "Origin").len(),
+        1,
+        "one Origin line icon in the grid"
+    );
     let logos = ElementHandle::find_by_element_type_name(&app, "Shield").count();
-    assert_eq!(logos, 1, "the header brand is the only raster logo; no cell carries one");
+    assert_eq!(
+        logos, 1,
+        "the header brand is the only raster logo; no cell carries one"
+    );
 }
 
 /// Walk finding, D3 and D4: the wallet title is led by the stopwatch (wait) or the calendar (date) line icon, and
@@ -3006,14 +3014,30 @@ fn walk_icons_wallet_title_glyph_and_origin_tile() {
     sb.set_wallet_body(true);
     sb.set_wallet_is_wait(true);
     pump_until(&app, "wait", |_| true);
-    assert_eq!(icons(&app, "Opens after a wait").len(), 1, "the stopwatch before the title");
+    assert_eq!(
+        icons(&app, "Opens after a wait").len(),
+        1,
+        "the stopwatch before the title"
+    );
     assert_eq!(icons(&app, "Opens on a date").len(), 0);
     sb.set_wallet_is_wait(false);
     sb.set_wallet_origin(true);
     pump_until(&app, "date", |_| true);
-    assert_eq!(icons(&app, "Opens on a date").len(), 1, "the calendar before the title");
-    assert_eq!(icons(&app, "Origin").len(), 1, "the date tile's Origin outline shield");
-    assert_eq!(ElementHandle::find_by_element_type_name(&app, "Shield").count(), 1, "the header brand is the only raster logo; not the tile");
+    assert_eq!(
+        icons(&app, "Opens on a date").len(),
+        1,
+        "the calendar before the title"
+    );
+    assert_eq!(
+        icons(&app, "Origin").len(),
+        1,
+        "the date tile's Origin outline shield"
+    );
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "Shield").count(),
+        1,
+        "the header brand is the only raster logo; not the tile"
+    );
 }
 
 /// G-S3: no older member list with Show details and a Send button under the grid key; Send is the wallet's.
