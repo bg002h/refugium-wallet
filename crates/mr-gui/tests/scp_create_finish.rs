@@ -1295,8 +1295,8 @@ fn c69_finish_runs_on_reopen() {
 }
 
 /// The preset's whole journey (C9-1): Mint, step 5 Continue to Engrave, steps 6 to 9 done, the
-/// finish run, "Open your Refugium", and at the end the dashboard with the explainer shown by
-/// itself (a Refugium this computer has not explained).
+/// finish run, "Open your Refugium", and at the end the dashboard, with no explainer over it
+/// (the three-panel intro shows once, on Start).
 #[test]
 fn c69_journey_preset() {
     mr_gui::grid_round::set_settings_dir(Some(root("journey_preset").join("cfg")));
@@ -1325,8 +1325,8 @@ fn c69_journey_preset() {
     pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     assert!(
-        app.global::<mr_gui::ui::HelpBridge>().get_explainer_open(),
-        "the explainer shows at the end of the journey"
+        !app.global::<mr_gui::ui::HelpBridge>().get_explainer_open(),
+        "no explainer at the end of the journey (the intro shows once, on Start)"
     );
 }
 

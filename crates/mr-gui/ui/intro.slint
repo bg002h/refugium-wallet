@@ -1,0 +1,246 @@
+// The three-panel intro of "How Refugium works" (walk intro, Brian 2026-11-22): a short title,
+// one sentence and a drawing for each of three steps, with Back, Next (Done on the last) and
+// Skip. The texts are refugium-view's, set on `HelpBridge` by Rust. The drawings use the app's
+// own pieces (grid cell, calendar page, stopwatch, Origin shield; amber = act now) and carry no
+// words. The calendar, stopwatch and outline shield are drawn here from the boards' SVG paths
+// until the shared line icons (fix/walk-icons-1122) are on main; the coordinator dedupes.
+import { Theme } from "theme.slint";
+import { Heading, IceButton } from "widgets.slint";
+
+// A calendar line icon (board SynthGrid, viewBox 0 0 24 24).
+component CalendarIcon inherits Path {
+    in property <color> tint: Theme.text-muted;
+    commands: "M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M3.5 10h17 M8 3v4 M16 3v4";
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 22px;
+    height: 22px;
+    fill: transparent;
+    stroke: root.tint;
+    stroke-width: 1.8px;
+    accessible-role: none;
+}
+
+// A stopwatch line icon (board SynthGrid, viewBox 0 0 24 24).
+component StopwatchIcon inherits Path {
+    in property <color> tint: Theme.text-muted;
+    commands: "M4.5 13.5a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0z M12 13.5V9.5 M10 2.5h4 M12 2.5V6";
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 22px;
+    height: 22px;
+    fill: transparent;
+    stroke: root.tint;
+    stroke-width: 1.8px;
+    accessible-role: none;
+}
+
+// The Origin outline shield (board SynthGrid, viewBox 2 1.5 20 21).
+component ShieldIcon inherits Path {
+    in property <color> tint: Theme.ice;
+    commands: "M12 2.8 4.5 5.8v5.4c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.8z";
+    viewbox-x: 2;
+    viewbox-y: 1.5;
+    viewbox-width: 20;
+    viewbox-height: 21;
+    width: 16px;
+    height: 17px;
+    fill: transparent;
+    stroke: root.tint;
+    stroke-width: 2px;
+    accessible-role: none;
+}
+
+component Arrow inherits Path {
+    in property <color> tint: Theme.text-muted;
+    commands: "M3 12h17 M14 6l6 6-6 6";
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 28px;
+    height: 28px;
+    fill: transparent;
+    stroke: root.tint;
+    stroke-width: 2px;
+    accessible-role: none;
+}
+
+// A grid cell: a rounded box with an edge colour; `fill` tints the inside.
+component Cell inherits Rectangle {
+    in property <color> edge: Theme.control-edge;
+    in property <color> tint: Theme.card;
+    width: 64px;
+    height: 44px;
+    border-radius: 8px;
+    border-width: 1.5px;
+    border-color: root.edge;
+    background: root.tint;
+    @children
+}
+
+// A plate: a small raised card.
+component Plate inherits Rectangle {
+    width: 30px;
+    height: 44px;
+    border-radius: 5px;
+    border-width: 1.5px;
+    border-color: Theme.frost;
+    background: Theme.panel-raised;
+}
+
+// Panel one: two plates, an arrow, a small grid of wallets.
+component DrawingOne inherits VerticalLayout {
+    alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 22px;
+        HorizontalLayout {
+            spacing: 8px;
+            Plate { }
+            Plate { }
+        }
+        Arrow { tint: Theme.ice; }
+        VerticalLayout {
+            spacing: 8px;
+            for r in 2: HorizontalLayout {
+                spacing: 8px;
+                for c in 3: Cell { edge: Theme.ice; tint: Theme.card; }
+            }
+        }
+    }
+}
+
+// One refuge row: its label icon, then cells (the shield marks Origin).
+component RefugeRow inherits HorizontalLayout {
+    in property <bool> by-date: true;
+    spacing: 14px;
+    alignment: center;
+    Rectangle {
+        width: 30px;
+        if root.by-date: CalendarIcon { tint: Theme.heir; }
+        if !root.by-date: StopwatchIcon { tint: Theme.heir; }
+    }
+    Cell {
+        edge: Theme.ice;
+        tint: Theme.card;
+        ShieldIcon { }
+    }
+    Cell { edge: Theme.heir; tint: Theme.card; }
+    Cell { edge: Theme.heir; tint: Theme.card; }
+}
+
+// Panel two: two refuge rows, one opening by date and one after a wait.
+component DrawingTwo inherits VerticalLayout {
+    alignment: center;
+    spacing: 12px;
+    RefugeRow { by-date: true; }
+    RefugeRow { by-date: false; }
+}
+
+// Panel three: an amber cell, an arrow, a newer cell.
+component DrawingThree inherits VerticalLayout {
+    alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 22px;
+        Cell {
+            edge: Theme.amber;
+            tint: Theme.amber-ground;
+            ShieldIcon { tint: Theme.amber; }
+        }
+        Arrow { tint: Theme.amber; }
+        Cell {
+            edge: Theme.ice;
+            tint: Theme.card;
+            ShieldIcon { }
+        }
+    }
+}
+
+export component IntroPanels inherits FocusScope {
+    // The step shown, 0 to 2; the texts are given by the host, one entry per step.
+    in-out property <int> step: 0;
+    in property <[string]> titles;
+    in property <[string]> texts;
+    in property <[string]> drawings;
+    in property <[string]> marks;
+    in property <[string]> names;
+    in property <string> back-label;
+    in property <string> next-label;
+    in property <string> done-label;
+    in property <string> skip-label;
+    // Take the keyboard focus onto Next (the modal's first focus).
+    public function focus-next() { next-btn.focus(); }
+    callback close();
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    key-pressed(e) => {
+        if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
+        if (e.text == Key.RightArrow) {
+            if (root.step < 2) { root.step += 1; }
+            return accept;
+        }
+        if (e.text == Key.LeftArrow) {
+            if (root.step > 0) { root.step -= 1; }
+            return accept;
+        }
+        reject
+    }
+    VerticalLayout {
+        spacing: 12px;
+        step-box := Rectangle {
+            accessible-role: groupbox;
+            accessible-label: root.names[root.step];
+            VerticalLayout {
+                spacing: 12px;
+                Heading {
+                    text: root.titles[root.step];
+                    font-size: 22px;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.texts[root.step];
+                    wrap: word-wrap;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                }
+                Rectangle {
+                    height: 110px;
+                    border-radius: 10px;
+                    background: Theme.panel-deep;
+                    accessible-role: image;
+                    accessible-label: root.drawings[root.step];
+                    if root.step == 0: DrawingOne { }
+                    if root.step == 1: DrawingTwo { }
+                    if root.step == 2: DrawingThree { }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            if root.step < 2: skip-btn := IceButton {
+                label: root.skip-label;
+                clicked => { root.close(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: root.marks[root.step];
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            if root.step > 0: back-btn := IceButton {
+                label: root.back-label;
+                clicked => { root.step -= 1; next-btn.focus(); }
+            }
+            next-btn := IceButton {
+                primary: true;
+                label: root.step < 2 ? root.next-label : root.done-label;
+                clicked => {
+                    if (root.step < 2) { root.step += 1; } else { root.close(); }
+                }
+            }
+        }
+    }
+}

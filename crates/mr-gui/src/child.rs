@@ -206,6 +206,9 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     }
     test_hooks::walk_restore_set(&app, &installed);
     shell::start_up_connect(&app);
+    if test_hooks::intro_auto() {
+        crate::help::start_opened(&app);
+    }
     arm_first_frame_signal(&app, true);
     match app.run() {
         Ok(()) => ExitCode::SUCCESS,

@@ -28,8 +28,33 @@ pub fn install(app: &AppWindow) {
     b.set_definitions(app_settings::definitions());
     b.set_explainer_title(texts::HOW_REFUGIUM_WORKS.into());
     b.set_explainer_close(texts::EXPLAINER_CLOSE.into());
-    // STOP-11 (b): one T-NV-01 in the panel area in place of the three panels.
-    b.set_explainer_panel(texts::NV_UNBUILT.into());
+    let strs = |v: &[&str]| -> slint::ModelRc<slint::SharedString> {
+        slint::ModelRc::new(slint::VecModel::from(
+            v.iter().map(|s| (*s).into()).collect::<Vec<_>>(),
+        ))
+    };
+    b.set_intro_titles(strs(&[
+        texts::INTRO_1_TITLE,
+        texts::INTRO_2_TITLE,
+        texts::INTRO_3_TITLE,
+    ]));
+    b.set_intro_texts(strs(&[
+        texts::INTRO_1_TEXT,
+        texts::INTRO_2_TEXT,
+        texts::INTRO_3_TEXT,
+    ]));
+    b.set_intro_drawings(strs(&[
+        texts::INTRO_1_DRAWING,
+        texts::INTRO_2_DRAWING,
+        texts::INTRO_3_DRAWING,
+    ]));
+    b.set_intro_steps(strs(&texts::INTRO_STEPS));
+    let names: Vec<String> = (0..3).map(texts::intro_step_name).collect();
+    b.set_intro_names(strs(&names.iter().map(String::as_str).collect::<Vec<_>>()));
+    b.set_intro_back(texts::INTRO_BACK.into());
+    b.set_intro_next(texts::INTRO_NEXT.into());
+    b.set_intro_done(texts::INTRO_DONE.into());
+    b.set_intro_skip(texts::INTRO_SKIP.into());
     b.set_entry_finding(texts::FINDING_YOUR_WAY.into());
     b.set_entry_manual(texts::RECOVERY_MANUAL.into());
     b.set_entry_glossary(texts::GLOSSARY.into());
@@ -104,20 +129,6 @@ pub fn install(app: &AppWindow) {
     });
 }
 
-/// The dashboard opened for the Refugium with this set id (Restore step 6, Create's finish or
-/// Open saved work): the first time on this computer the explainer shows by itself, and is
-/// recorded as shown when it opens (C9-9 item 2).
-pub fn dashboard_opened(app: &AppWindow, set_id: Option<&str>) {
-    let Some(set_id) = set_id else { return };
-    if app_settings::is_explained(set_id) {
-        return;
-    }
-    app_settings::mark_explained(set_id);
-    let b = app.global::<HelpBridge>();
-    b.set_explainer_header(false);
-    b.set_explainer_open(true);
-}
-
 /// A navigation to `to`: the way back to the explainer holds only for its own three pages.
 pub fn navigated(to: Route) {
     if !matches!(
@@ -143,5 +154,17 @@ pub fn page_closed(app: &AppWindow, from: Route, to: Route) {
     }
 }
 
-/// The app launched on Start: the first time on this computer the intro shows by itself.
-pub fn start_opened(_app: &AppWindow) {}
+/// The app launched on Start: the first time on this computer the three-panel intro shows by
+/// itself, at step 1, and is recorded as shown when it opens. It is kept in `app-settings`,
+/// never in a `.refugium` file.
+pub fn start_opened(app: &AppWindow) {
+    if app_settings::intro_seen() {
+        return;
+    }
+    app_settings::mark_intro_seen();
+    let b = app.global::<HelpBridge>();
+    b.set_explainer_header(false);
+    b.set_explainer_start(false);
+    b.set_intro_step(0);
+    b.set_explainer_open(true);
+}

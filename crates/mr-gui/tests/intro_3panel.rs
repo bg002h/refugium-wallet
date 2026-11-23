@@ -31,7 +31,7 @@ fn app(name: &str) -> AppWindow {
 
 fn fresh_app() -> AppWindow {
     static INIT: std::sync::Once = std::sync::Once::new();
-    INIT.call_once(i_slint_backend_testing::init_no_event_loop);
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_mock_time);
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
@@ -57,10 +57,24 @@ fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<Element
     ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
 }
 
+/// Two event-loop turns: a `changed` handler runs after the turn that set the property.
+fn pump() {
+    for _ in 0..2 {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+    }
+}
+
 fn press(app: &AppWindow, label: &str) {
     by_role(app, AccessibleRole::Button, label)
         .unwrap_or_else(|| panic!("no button {label:?}"))
         .invoke_accessible_default_action();
+    pump();
+}
+
+fn key(app: &AppWindow, k: Key) {
+    common::press(app.window(), k);
+    pump();
 }
 
 fn has_button(app: &AppWindow, label: &str) -> bool {
@@ -95,6 +109,7 @@ fn intro_a_first_launch_shows_step_1_on_start() {
     let app = app("a");
     assert!(!app_settings::intro_seen());
     mr_gui::help::start_opened(&app);
+    pump();
     assert!(modal_open(&app), "the intro opens by itself");
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::Start);
     assert!(on_step(&app, 0), "{:?}", modal_texts(&app));
@@ -126,7 +141,7 @@ fn intro_c_start_button_opens_step_1() {
     press(&a, "Next");
     press(&a, "Next");
     assert!(on_step(&a, 2));
-    common::press(a.window(), Key::Escape);
+    key(&a, Key::Escape);
     press(&a, "How Refugium works");
     assert!(on_step(&a, 0), "step 1 again");
 }
@@ -135,6 +150,7 @@ fn intro_c_start_button_opens_step_1() {
 fn intro_d_next_back_done_esc_and_focus() {
     let a = app("d");
     mr_gui::help::start_opened(&a);
+    pump();
     assert_eq!(focused(&a).as_deref(), Some("Next"), "focus lands on Next");
     assert!(!has_button(&a, "Back"), "no Back on step 1");
     press(&a, "Next");
@@ -142,15 +158,16 @@ fn intro_d_next_back_done_esc_and_focus() {
     assert_eq!(focused(&a).as_deref(), Some("Next"));
     press(&a, "Back");
     assert!(on_step(&a, 0));
-    common::press(&a.window(), Key::RightArrow);
+    key(&a, Key::RightArrow);
     assert!(on_step(&a, 1), "Right arrow is Next");
-    common::press(&a.window(), Key::LeftArrow);
+    key(&a, Key::LeftArrow);
     assert!(on_step(&a, 0), "Left arrow is Back");
     press(&a, "Next");
     press(&a, "Next");
     assert!(on_step(&a, 2));
     assert!(!has_button(&a, "Next"), "no Next on step 3");
-    press(&a, "Done");
+    // Enter on the focused Done (a key press, so the focus ring shows).
+    key(&a, Key::Return);
     assert!(!modal_open(&a));
     assert_eq!(
         focused(&a).as_deref(),
@@ -159,7 +176,7 @@ fn intro_d_next_back_done_esc_and_focus() {
     );
     // From the button: Esc returns to the button.
     press(&a, "How Refugium works");
-    common::press(a.window(), Key::Escape);
+    key(&a, Key::Escape);
     assert!(!modal_open(&a));
     assert_eq!(focused(&a).as_deref(), Some("How Refugium works"));
 }

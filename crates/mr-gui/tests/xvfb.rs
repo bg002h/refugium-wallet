@@ -658,9 +658,9 @@ fn xvfb_round_restore_window() {
     }
     assert!(status.success(), "{status:?} {stderr}");
     assert!(s.helpers_run().is_empty(), "a helper ran: {stderr}");
-    // Restore's step 6 opens the dashboard; the first time on this computer the explainer shows
-    // and `app-settings` records it (Create 6-9 spec C9-9 item 2, C9-11). That is the one file.
-    s.assert_only_written(&["config/refugium/app-settings"]);
+    // The dashboard opens with no explainer of its own (walk intro: the intro shows once, on
+    // Start, and only with the hook `intro-auto` in a debug build), so no file is written.
+    s.assert_nothing_written();
 }
 
 // ---- Display numbers: stale lock files (a runner's SIGKILLed earlier runs) ----

@@ -47,6 +47,23 @@ pub const MESSAGE_CHILD_FAIL: &str = "message-child-fail";
 /// The message-only child signals and exits 0, as if the user closed it.
 pub const MESSAGE_CHILD_OK: &str = "message-child-ok";
 
+/// The three-panel intro shows by itself on Start (debug builds: only with this hook on, so
+/// the tests that drive the real binary, which click and count files on Start, see none).
+pub const INTRO_AUTO: &str = "intro-auto";
+
+/// Whether the intro opens by itself at launch: always in a release build, with the hook in a
+/// debug one.
+pub fn intro_auto() -> bool {
+    #[cfg(debug_assertions)]
+    {
+        on(INTRO_AUTO)
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        true
+    }
+}
+
 /// Whether the hook `name` is on.
 pub fn on(name: &str) -> bool {
     #[cfg(debug_assertions)]
