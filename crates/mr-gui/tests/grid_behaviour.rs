@@ -670,10 +670,11 @@ fn grid_crumb_row_focus() {
     );
 }
 
-/// W-I2 (walk I): the crumb "<R>" focuses the refuge's first cell and shows it, also when that
-/// cell lies outside the view.
+/// W-I2 (walk I), smoke test only: the crumb "<R>" lands on the refuge's first cell. It does NOT
+/// fail without the W-I2 change (the stub grid's own cell focus already reveals, and its pan does
+/// nothing); a real-round check is owed (FOLLOWUPS) and is the only W-I2 evidence.
 #[test]
-fn walk_i2_crumb_row_focus_reveals_a_far_first_cell() {
+fn walk_i2_crumb_lands_on_first_cell() {
     let app = dashboard_at(960.0);
     let cs = cells(&app);
     let (name, _) = cs.last().cloned().expect("a cell");

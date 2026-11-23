@@ -3350,3 +3350,47 @@ fn canvas_n15_after_caption_colour() {
     pump_until(&app, "ice", |_| true);
     assert_eq!(colour(&app), [0x7C, 0xC4, 0xFF], "ice tile, ice caption");
 }
+
+/// W-I3: Send of wallet (k, e) reached again by Node's Continue keeps its wallet in the shell AND in
+/// Send's model (the fixed From card, SP-10).
+#[test]
+fn walk_i3_node_continue_send_keeps_from_card() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    assert!(s.get_has_card(), "before: the fixed From card");
+    app.invoke_rail_picked(3);
+    pump_until(&app, "Node", |a| route(a) == Route::Node);
+    app.global::<mr_gui::ui::NodeBridge>().invoke_continue_pressed();
+    pump_until(&app, "Send again", |a| route(a) == Route::RoundSend);
+    let crumb_send = common::text_items(app.window())
+        .into_iter()
+        .any(|t| t.text == "Send" && t.within("Crumb"));
+    assert!(crumb_send, "the shell: Send of the wallet");
+    assert!(s.get_has_card(), "the model: Send of the wallet (fixed From card)");
+}
+
+/// W-I6: a rail press away from Send drops what was typed too; the next Send opens empty.
+#[test]
+fn walk_i6_rail_away_from_send_drops_typed() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    app.invoke_rail_picked(0);
+    pump_until(&app, "dashboard", |a| route(a) == Route::Dashboard);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |a| route(a) == Route::RoundSend);
+    assert_eq!(s.get_pay_to(), "", "Pay to kept after a rail press away");
+    assert_eq!(s.get_amount(), "", "Amount kept after a rail press away");
+    assert_eq!(s.get_fee(), "", "Fee rate kept after a rail press away");
+}

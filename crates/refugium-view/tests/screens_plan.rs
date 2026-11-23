@@ -4267,7 +4267,8 @@ fn scpp_send_result_after_reopen() {
 }
 
 /// W-I6 (walk I): leaving Send by Esc, Back or the crumb drops what it built and what was typed
-/// (SP-5).
+/// (SP-5). Unasserted: `fallback` (needs a Build with no deposit epoch), `ismine`, `sum_short`,
+/// `pay_to_invalid`.
 #[test]
 fn walk_i6_leaving_send_drops_what_was_typed() {
     let descs = send_descs(0, 0);
@@ -4283,11 +4284,13 @@ fn walk_i6_leaving_send_drops_what_was_typed() {
     assert!(!s.edit_pay_to(send_support::PAY));
     assert!(!s.edit_amount("0.001"));
     assert!(!s.edit_fee("1.5"));
+    s.set_everything(true);
     s.drop_result();
     let v = send_support::view(&s, &b, &m, &node);
     assert_eq!(v.pay_to.text, "", "Pay to");
     assert_eq!(v.amount.text, "", "Amount");
     assert_eq!(v.fee.text, "", "Fee rate");
+    assert!(!v.everything, "Send everything");
 }
 
 #[test]
