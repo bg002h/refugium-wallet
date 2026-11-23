@@ -260,3 +260,55 @@ pub fn run_first_address(
     });
     m.finish_first_address(node, done);
 }
+
+/// Add a path through the picker and give its id.
+fn add_path_id(
+    m: &mut CreateModel,
+    r: refugium_view::create::menu::RefugeId,
+    ticked: &[RowId],
+    kind: PathKind,
+) -> refugium_view::create::menu::path::PathId {
+    m.open_picker(r);
+    for t in ticked {
+        m.picker_tick(*t, true);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("the path is added")
+}
+
+/// The Creator-only set of `s6_creator_only_kit_save_holds_extra_plates`
+/// (`tests/create_menu.rs`), Minted: Alice alone with a Vault refuge holding her Multisig and
+/// her Emergency key (wait 61215), seed letters B and F. mr mints two extra mk1 plates for it.
+pub fn extras_minted() -> CreateModel {
+    use refugium_view::create::menu::path::Field;
+    use refugium_view::create::menu::seeds::{SeedId, SeedKind};
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path_id(&mut m, v, &[a], PathKind::Multisig);
+    let em = add_path_id(&mut m, v, &[a], PathKind::Emergency);
+    m.set_wait_on(em, true);
+    m.set_field(em, Field::Wait, "61215");
+    let creator = SeedId {
+        person: a,
+        kind: SeedKind::Creator,
+    };
+    let emerg = SeedId {
+        person: a,
+        kind: SeedKind::Emergency,
+    };
+    for (i, (s, _)) in [(creator, 'B'), (emerg, 'F')].iter().enumerate() {
+        m.set_seed_letter(*s, ['H', 'I'][i]);
+    }
+    for (s, l) in [(creator, 'B'), (emerg, 'F')] {
+        m.set_seed_letter(s, l);
+        assert_eq!(m.seed_letter(s), Some(l));
+    }
+    ready(&mut m);
+    mint_now(&mut m);
+    assert!(m.minted().is_some(), "the Creator-only fixture mints");
+    m
+}
