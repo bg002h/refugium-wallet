@@ -141,9 +141,11 @@ pub struct Password(SecretBytes);
 impl Password {
     /// The password `text` after Unicode NFKD normalization.
     pub fn new(text: &str) -> Password {
-        let mut normalized: String = text.nfkd().collect();
-        let bytes = std::mem::take(&mut normalized).into_bytes();
-        Password(SecretBytes::new(bytes))
+        // Sized first, so the NFKD form never grows into a new block and frees a copy.
+        let len = text.nfkd().map(char::len_utf8).sum();
+        let mut normalized = String::with_capacity(len);
+        normalized.extend(text.nfkd());
+        Password(SecretBytes::new(normalized.into_bytes()))
     }
     /// The bytes the KDF takes.
     pub fn as_bytes(&self) -> &[u8] {
