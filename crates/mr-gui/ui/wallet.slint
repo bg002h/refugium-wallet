@@ -457,7 +457,14 @@ component ActivityCard inherits Card {
     in property <bool> narrow;
     in property <bool> medium;
 
-                CardHeading { text: "Activity"; }
+                CardHeading { text: ShellBridge.wallet-activity-heading; }
+                Text {
+                    text: ShellBridge.wallet-activity-note;
+                    font-family: Theme.body;
+                    font-size: Theme.tag-min;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
                 if !root.narrow: HorizontalLayout {
                     spacing: 8px;
                     ColHead { text: "WHEN"; width: 96px; }
@@ -469,7 +476,7 @@ component ActivityCard inherits Card {
                     if root.narrow: VerticalLayout {
                         spacing: 2px;
                         Text {
-                            text: a.block != "" ? "Received" : "Received, unconfirmed";
+                            text: a.what;
                             font-family: Theme.body;
                             font-size: Theme.body-min;
                             color: Theme.text;
@@ -503,7 +510,7 @@ component ActivityCard inherits Card {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         Text {
-                            text: a.block != "" ? "Received" : "Received, unconfirmed";
+                            text: a.what;
                             font-family: Theme.body;
                             font-size: Theme.body-min;
                             color: Theme.text;
