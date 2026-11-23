@@ -4,7 +4,7 @@
 // draws them and forwards the holder's actions (the one open-wallet entry of ShellBridge).
 import { Motion, Theme } from "../theme.slint";
 import { ShellBridge } from "../bridge.slint";
-import { FocusRing, IceButton, Icon, Shield } from "../widgets.slint";
+import { CalendarIcon, FocusRing, IceButton, Icon, LineIcons, OriginShield, StopwatchIcon } from "../widgets.slint";
 import { SelectableText } from "../round/parts.slint";
 import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
@@ -768,11 +768,16 @@ export component GridCell inherits Rectangle {
                     y: 0px;
                     border-radius: 4px;
                     background: Theme.ice-deep;
+                    // The two ring tabs of the board's page (.pg .top i): 4 px, space-around.
+                    Rectangle { x: parent.width / 4 - 2px; y: 2.5px; width: 4px; height: 4px; border-radius: 2px; background: Theme.panel-deep; }
+                    Rectangle { x: parent.width * 3 / 4 - 2px; y: 2.5px; width: 4px; height: 4px; border-radius: 2px; background: Theme.panel-deep; }
                 }
             }
             // On a wait cell the glyph is small and sits inside the ring's hole (G-S2).
-            if root.c.origin: Shield {
-                scale: root.c.wait ? 0.25 : 0.5;
+            if root.c.origin: OriginShield {
+                width: root.c.wait ? 12px : 16px;
+                height: root.c.wait ? 12.6px : 16.8px;
+                stroke-width: root.c.wait ? 2.4px : 2px;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2 + (root.c.wait ? 0px : 4px);
             }
@@ -1307,14 +1312,8 @@ component LabelCard inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             // The refuge glyph: a stopwatch ring for a wait refuge, a calendar page for a date refuge.
-            Rectangle {
-                width: 22px;
-                height: 22px;
-                y: 0px;
-                border-radius: root.r.wait ? 11px : 4px;
-                border-width: 2px;
-                border-color: Theme.ice-light;
-            }
+            if root.r.wait: StopwatchIcon { y: 1px; }
+            if !root.r.wait: CalendarIcon { y: 1px; }
             Text {
                 text: root.r.name;
                 font-family: Theme.body;
@@ -1644,11 +1643,31 @@ export component GridKey inherits VerticalLayout {
     // 2: the calendar glyph, the stopwatch glyphs.
     HorizontalLayout {
         spacing: 12px;
-        Rectangle { width: 22px; height: 22px; border-radius: 4px; border-width: 2px; border-color: Theme.ice-light; accessible-role: none; }
+        Icon { d: LineIcons.calendar; width: 16px; height: 16px; y: 3px; stroke: Theme.ice-light; stroke-line-cap: round; stroke-line-join: round; }
+        // The board's mini calendar page: 26 x 21, a 6 px band with two ring tabs, the numeral I.
+        Rectangle {
+            width: 26px;
+            height: 21px;
+            y: 1px;
+            border-radius: 4px;
+            background: Theme.panel-deep;
+            border-width: 1px;
+            border-color: Theme.line-soft;
+            accessible-role: none;
+            Rectangle {
+                height: 6px;
+                y: 0px;
+                background: Theme.line-soft;
+                Rectangle { x: 26px / 4 - 2px; y: 1px; width: 4px; height: 4px; border-radius: 2px; background: Theme.panel-deep; }
+                Rectangle { x: 26px * 3 / 4 - 2px; y: 1px; width: 4px; height: 4px; border-radius: 2px; background: Theme.panel-deep; }
+            }
+            Text { text: "I"; y: 6px; width: parent.width; height: parent.height - 6px; horizontal-alignment: center; vertical-alignment: center; font-family: Theme.display; font-weight: 700; font-size: 10px; color: Theme.text; accessible-role: none; }
+        }
         KeyText { text: GridBridge.key[4]; horizontal-stretch: 1; }
     }
     HorizontalLayout {
         spacing: 12px;
+        Icon { d: LineIcons.stopwatch; width: 16px; height: 16px; y: 3px; stroke: Theme.ice-light; stroke-line-cap: round; stroke-line-join: round; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.ice; accessible-role: none; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.amber; accessible-role: none; }
         KeyText { text: GridBridge.key[5]; horizontal-stretch: 1; }
