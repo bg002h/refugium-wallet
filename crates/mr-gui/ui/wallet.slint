@@ -4,7 +4,7 @@
 import { Theme } from "theme.slint";
 import { IceButton } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
-import { Shield } from "widgets.slint";
+import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
 import { WizButton } from "wizard/parts.slint";
@@ -183,11 +183,16 @@ component DateTile inherits Rectangle {
             background: root.act ? Theme.amber-line : Theme.line-soft;
             border-top-left-radius: 6px;
             border-top-right-radius: 6px;
+            // The board's two ring tabs (.bigpg .top i), scaled to this tile: 6 px, space-around.
+            Rectangle { x: parent.width / 4 - 3px; y: 8px; width: 6px; height: 6px; border-radius: 3px; background: Theme.panel-deep; }
+            Rectangle { x: parent.width * 3 / 4 - 3px; y: 8px; width: 6px; height: 6px; border-radius: 3px; background: Theme.panel-deep; }
         }
-        if ShellBridge.wallet-origin: Shield {
-            scale: 0.7;
+        if ShellBridge.wallet-origin: OriginShield {
+            width: 30px;
+            height: 31.5px;
+            stroke-width: 2.4px;
             x: (parent.width - self.width) / 2;
-            y: 28px;
+            y: 28px + (56px - self.height) / 2;
         }
         if !ShellBridge.wallet-origin: Text {
             text: ShellBridge.wallet-numeral;
@@ -639,6 +644,8 @@ export component WalletScreen inherits RoundPage {
     in property <bool> narrow;
     // Set from the window's width (below 1200 px the Activity list takes its own row, R4).
     in property <bool> medium;
+    // Set from the window's width (below 480 px the kind icon before the title is left out, so the title keeps its width).
+    in property <bool> compact;
     in-out property <bool> details-open: false;
     // The actions card's Receive, and a wallet opened with Receive pressed (SP-9): scroll to the
     // Receive here section, focus its button and press it when no address shows yet.
@@ -677,6 +684,17 @@ export component WalletScreen inherits RoundPage {
                 col: 0;
                 horizontal-stretch: 1;
                 spacing: 12px;
+                // The refuge's kind before the title, as D3 and D4 draw it: 30 px, frost.
+                if ShellBridge.wallet-body && !root.compact && ShellBridge.wallet-is-wait: VerticalLayout {
+                    alignment: start;
+                    padding-top: 10px;
+                    StopwatchIcon { name: "Opens after a wait"; width: 30px; height: 30px; stroke: Theme.frost; }
+                }
+                if ShellBridge.wallet-body && !root.compact && !ShellBridge.wallet-is-wait: VerticalLayout {
+                    alignment: start;
+                    padding-top: 10px;
+                    CalendarIcon { name: "Opens on a date"; width: 30px; height: 30px; stroke: Theme.frost; }
+                }
                 PageTitle { text: ShellBridge.wallet-title; horizontal-stretch: 0; }
                 if ShellBridge.wallet-body && ShellBridge.wallet-tag != "": VerticalLayout {
                     alignment: center;

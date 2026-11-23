@@ -3,7 +3,7 @@
 // component shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { IceButton, PageKey, Shield } from "../widgets.slint";
+import { IceButton, OriginShield, PageKey } from "../widgets.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Modal } from "modal.slint";
 import { PageTitle } from "parts.slint";
@@ -205,10 +205,12 @@ component PicTileView inherits Rectangle {
             border-radius: 6px;
             background: root.t.amber ? Theme.amber : Theme.ice-deep;
         }
-        if root.t.shield: Shield {
-            scale: 0.55;
+        if root.t.shield: OriginShield {
+            width: 26px;
+            height: 27.3px;
+            stroke-width: 2.2px;
             x: (parent.width - self.width) / 2;
-            y: 28px;
+            y: 18px + (parent.height - 18px - self.height) / 2;
         }
         if !root.t.shield: Text {
             text: root.t.big;
