@@ -4788,7 +4788,7 @@ fn confirm_picture_move_unconfirmed_keeps_cell_row_off() {
     assert!(
         v.details
             .iter()
-            .all(|r| r.value != "Empty; the arrival banner clears"),
+            .all(|r| r.value != "Empty"),
         "{:?}",
         v.details
     );

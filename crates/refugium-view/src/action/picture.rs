@@ -133,8 +133,18 @@ fn about(h: u64, f: &Facts) -> Option<String> {
     format::about_when(i64::try_from(h).ok()?, tip(f))
 }
 
-fn has_date(r: &Reading) -> bool {
-    r.epoch_date.is_some() || r.calendar_date.is_some()
+/// The clause that names the date a wait wallet's coins may open on instead, without the leading
+/// comma: "or at block N if that comes first" (a height date) or "or on D if that comes first" (a
+/// calendar date); `None` when the label has no date or the date is the opening `h` already shown
+/// (W-E7, W-E8).
+fn date_clause(r: &Reading, h: u64) -> Option<String> {
+    match (r.epoch_date, &r.calendar_date) {
+        (Some(d), _) => {
+            (u64::try_from(d).ok() != Some(h)).then(|| format!("or at {} if that comes first", format::block(d)))
+        }
+        (None, Some(c)) => Some(format!("or on {c} if that comes first")),
+        (None, None) => None,
+    }
 }
 
 /// The ring of a wait still running or full again.
@@ -201,7 +211,7 @@ fn wait_in(blocks: u64) -> Option<String> {
 
 /// The After line of a wallet read `r` whose coins start a full wait now, and its open height
 /// (none when the coins are open now or the label gives no height).
-fn after_line(r: &Reading, f: &Facts, epoch: u64) -> (String, Option<u64>) {
+fn after_line(r: &Reading, f: &Facts) -> (String, Option<u64>) {
     let Some(h) = r.coin_open_height(f.blocks + 1) else {
         return ("Full wait again".to_owned(), None);
     };
@@ -213,11 +223,8 @@ fn after_line(r: &Reading, f: &Facts, epoch: u64) -> (String, Option<u64>) {
         s.push_str(&format!(", {a}"));
     }
     s.push_str(&format!(": in {wait}"));
-    if has_date(r) {
-        s.push_str(&format!(
-            ", or on {}'s date if that comes first",
-            epoch_title(epoch)
-        ));
+    if let Some(c) = date_clause(r, h) {
+        s.push_str(&format!(", {c}"));
     }
     (s, Some(h))
 }
@@ -234,7 +241,7 @@ fn after_tile(
     wait: u64,
     force_open: bool,
 ) -> (TileView, String, Option<u64>) {
-    let (caption, open) = after_line(r, f, epoch);
+    let (caption, open) = after_line(r, f);
     if force_open || caption == OPEN_NOW {
         return (ring(0, of, None, true), OPEN_NOW.to_owned(), None);
     }
@@ -295,7 +302,13 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 None => (
                     calendar(f.e, false),
                     r.epoch_date
-                        .map(|h| format!("Opens to your heirs at {}", format::block(h)))
+                        .map(|h| {
+                            let mut s = format!("Opens to your heirs at {}", format::block(h));
+                            if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
+                                s.push_str(&format!(", {a}"));
+                            }
+                            s
+                        })
                         .unwrap_or_default(),
                 ),
             };
@@ -381,7 +394,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             let [fee, stays] = fee_rows(f, "Stays in this wallet".to_owned());
             rows.extend([fee, stays]);
             if let Some(r) = read_label(f.src_label) {
-                let (_, open) = after_line(&r, f, f.e);
+                let (_, open) = after_line(&r, f);
                 if let Some(h) = open.filter(|_| f.src_kind != Some(Kind::Open)) {
                     let mut lines = vec![match about(h, f) {
                         Some(a) => format!("{a} · {}", format::block(h as i64)),
@@ -391,11 +404,8 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                         "{} from now,",
                         wait_in(h.saturating_sub(f.blocks)).unwrap_or_default()
                     ));
-                    if has_date(&r) {
-                        lines.push(format!(
-                            "or on {}'s date if that comes first",
-                            epoch_title(f.e)
-                        ));
+                    if let Some(c) = date_clause(&r, h) {
+                        lines.push(c);
                     } else if let Some(l) = lines.last_mut() {
                         *l = l.trim_end_matches(',').to_owned();
                     }
@@ -417,18 +427,15 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             let [fee, arrives] = fee_rows(f, format!("Arrives in {}", epoch_title(f.t)));
             rows.extend([fee, arrives]);
             if let Some(rt) = f.tgt_label.and_then(read_label) {
-                let (_, open) = after_line(&rt, f, f.t);
+                let (_, open) = after_line(&rt, f);
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
                 if let Some(h) = h {
                     let mut value = match about(h, f) {
                         Some(a) => format!("{} · {a}", format::block(h as i64)),
                         None => format::block(h as i64),
                     };
-                    if open.is_some() && has_date(&rt) {
-                        value.push_str(&format!(
-                            ",\nor on {}'s date if that comes first",
-                            epoch_title(f.t)
-                        ));
+                    if let Some(c) = open.and_then(|_| date_clause(&rt, h)) {
+                        value.push_str(&format!(",\n{c}"));
                     }
                     rows.push(row("Opens to your heirs", value));
                 }
@@ -436,7 +443,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             if f.unconfirmed == 0 {
                 rows.push(row(
                     &format!("After this, the {} cell", epoch_title(f.e)),
-                    "Empty; the arrival banner clears".to_owned(),
+                    "Empty".to_owned(),
                 ));
             }
         }
@@ -511,7 +518,7 @@ mod tests {
         );
         assert!(
             p.after_caption
-                .ends_with(", or on Epoch I's date if that comes first"),
+                .ends_with(", or at block 1,260,000 if that comes first"),
             "{}",
             p.after_caption
         );
@@ -520,7 +527,7 @@ mod tests {
         assert!(o.value.contains("block 1,052,561"), "{}", o.value);
         assert!(
             o.value
-                .ends_with("or on Epoch I's date if that comes first"),
+                .ends_with("or at block 1,260,000 if that comes first"),
             "{}",
             o.value
         );
@@ -577,7 +584,7 @@ mod tests {
             f.unconfirmed = unconfirmed;
             details(&f)
                 .iter()
-                .any(|r| r.value == "Empty; the arrival banner clears")
+                .any(|r| r.value == "Empty")
         };
         assert!(has(0));
         assert!(!has(5_000));
@@ -631,4 +638,74 @@ mod tests {
         let row = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
         assert!(row.value.contains("if that comes first"), "{}", row.value);
     }
+
+    /// W-E8: when the opening shown is the date's own block, no "or ... if that comes first" clause.
+    #[test]
+    fn walke_we8_no_clause_when_shown_is_the_date() {
+        let mut f = facts(Some(100), None);
+        f.src_label = AHEAD_H;
+        f.src_kind = Some(Kind::InsideLead);
+        f.blocks = 1_250_000;
+        let p = picture(&f).unwrap();
+        assert!(
+            p.after_caption.contains("block 1,260,000"),
+            "{}",
+            p.after_caption
+        );
+        assert!(
+            !p.after_caption.contains("if that comes first"),
+            "{}",
+            p.after_caption
+        );
+    }
+
+    /// W-E7: Move forward's picture and Details name the date the move changes, by its block.
+    #[test]
+    fn walke_we7_move_names_the_date() {
+        let mut f = facts(Some(100), None);
+        f.kind = ActionKind::Move;
+        f.e = 0;
+        f.t = 1;
+        f.src_label = AHEAD_H;
+        f.tgt_label = Some(TGT_NEXT);
+        let p = picture(&f).unwrap();
+        assert!(
+            p.after_caption
+                .ends_with(", or at block 1,312,560 if that comes first"),
+            "{}",
+            p.after_caption
+        );
+        let d = details(&f);
+        let row = d.iter().find(|r| r.label == "Opens to your heirs").unwrap();
+        assert!(
+            row.value.ends_with("or at block 1,312,560 if that comes first"),
+            "{}",
+            row.value
+        );
+    }
+
+    /// W-A2-5: a date refuge's Before caption carries the same date estimate as After, and Details
+    /// names no banner.
+    #[test]
+    fn walka2_5_move_date_forms() {
+        let mut f = facts(Some(100), None);
+        f.kind = ActionKind::Move;
+        f.e = 0;
+        f.t = 1;
+        f.src_label = DATE_ONLY;
+        f.tgt_label = Some(DATE_ONLY_NEXT);
+        let p = picture(&f).unwrap();
+        assert!(
+            p.before_caption.contains(", about "),
+            "{}",
+            p.before_caption
+        );
+        let d = details(&f);
+        assert!(d.iter().all(|r| !r.value.contains("banner")), "{d:?}");
+        assert!(d.iter().any(|r| r.value == "Empty"), "{d:?}");
+    }
+
+    const TGT_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
+    const DATE_ONLY: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+    const DATE_ONLY_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
 }
