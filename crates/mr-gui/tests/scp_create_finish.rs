@@ -1453,6 +1453,21 @@ fn w_a4_wallet_question_line_once_and_below() {
     );
 }
 
+/// Fold rw181 M-1 (review-walk-create-1122): while the question waits on Create's finish, the
+/// Check button's reason (its accessible description) is the one line the page shows, the Create
+/// wording, not Restore's "open Restore, step 6".
+#[test]
+fn fold_rw181_m1_check_button_reason_matches_page() {
+    let (app, _installed, _sc) = finish_at_wallet_question();
+    let b = by_role(&app, AccessibleRole::Button, "Check").expect("no button Check");
+    let d = b.accessible_description().unwrap_or_default().to_string();
+    assert!(
+        d.contains("press 'Create the wallet' or 'Back' below."),
+        "Check's reason: {d:?}"
+    );
+    assert!(!d.contains("open Restore, step 6"), "Check's reason: {d:?}");
+}
+
 /// W-A3 (walk A, walk E): after "Create the wallet" the run reaches Watching and the ready note
 /// shows with "Open your Refugium" enabled; the route stays on Create (SPEC_create_6_9 C9-8 item 4:
 /// T-EN-01 opens the dashboard). Holds on the base too: it pins the decided behaviour, since the

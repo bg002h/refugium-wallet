@@ -1884,3 +1884,18 @@ fn c6e_wait_file_bmo() {
         Some("Finish Closing sitting first.")
     );
 }
+
+// ---- fold rw181: the waiting line names only buttons that are on the page --------------------
+
+/// Fold rw181 I-1 (review-walk-create-1122): a Restore-origin run waits at item 3 while Create's
+/// step 9 shows; Create's finish block holds no inputs then, so no wallet-file buttons are
+/// below, and the finish and first-address reasons keep the node's own line ("open Restore,
+/// step 6").
+#[test]
+fn fold_rw181_i1_step9_reasons_name_restore_when_nothing_below() {
+    let (m, mut node, _sc) = preset_step9();
+    let _t = node.begin_job(refugium_node::job::JobKind::Run).unwrap();
+    node.set_run_waits(true);
+    let line = refugium_node::job::RUN_WAITS_LINE;
+    assert_eq!(m.first_address_gate(&node).reason.as_deref(), Some(line));
+}
