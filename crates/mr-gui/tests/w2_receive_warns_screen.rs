@@ -229,6 +229,9 @@ fn done_step_record() -> Vec<u8> {
         live: true,
         done: [true; 4],
         misengraved: Vec::new(),
+        seeds: Vec::new(),
+        md1: false,
+        end: None,
     }
     .to_bytes()
 }

@@ -202,7 +202,7 @@ fn c69_engrave_list() {
     assert_eq!(b.get_kicker(), "STEP 6 OF 9");
     assert_eq!(b.get_page_title(), "Engrave");
     assert!(shows_line(&app, b.get_page_intro().as_str()));
-    // One group per kit, in kit order; a row per MR1 and MK1 string; none for MS1.
+    // One group per kit, in kit order; a row per MR1 and MK1 card (E6-3 item 5); none for MS1.
     let groups: Vec<_> = b.get_engrave_groups().iter().collect();
     let titles: Vec<String> = groups.iter().map(|g| g.title.to_string()).collect();
     assert_eq!(titles, ["Ann's kit", "Ben's kit"]);
@@ -211,14 +211,9 @@ fn c69_engrave_list() {
         assert_eq!(
             rows,
             [
-                format!("{}, card string 1 of 1", g.title),
+                format!("{}, the card", g.title),
                 format!(
-                    "{}, key {}, string 1 of 2",
-                    g.title,
-                    if g.title.starts_with("Ann") { "P" } else { "B" }
-                ),
-                format!(
-                    "{}, key {}, string 2 of 2",
+                    "{}, key {}",
                     g.title,
                     if g.title.starts_with("Ann") { "P" } else { "B" }
                 ),
@@ -235,15 +230,30 @@ fn c69_engrave_list() {
             assert_eq!(tick.accessible_checked(), Some(false));
         }
     }
+    // T-KE-03 stands in place of T-CE-04; Part 1's rows are "Seed B plate, Ann's kit" and
+    // "Seed P plate, Ben's kit".
     assert!(has_label(
+        &app,
+        "Refugium Wallet never holds a seed: each row shows only the plate's letter. Tick a seed plate once it is engraved and read back."
+    ));
+    assert!(!has_label(
         &app,
         "Seed plates (MS1) are not listed: each is engraved where its seed is made."
     ));
+    let seed_titles: Vec<String> = b
+        .get_engrave_seed_rows()
+        .iter()
+        .map(|r| r.title.to_string())
+        .collect();
+    assert_eq!(
+        seed_titles,
+        ["Seed B plate, Ann's kit", "Seed P plate, Ben's kit"]
+    );
     // Pressing a tick ticks the model's row; step 6's last tick opens step 7.
     let first = by_role(
         &app,
         AccessibleRole::Checkbox,
-        "Ann's kit, card string 1 of 1, Engraved",
+        "Ann's kit, the card, Engraved",
     )
     .unwrap();
     first.invoke_accessible_default_action();
@@ -251,11 +261,26 @@ fn c69_engrave_list() {
     let again = by_role(
         &app,
         AccessibleRole::Checkbox,
-        "Ann's kit, card string 1 of 1, Engraved",
+        "Ann's kit, the card, Engraved",
     )
     .unwrap();
     assert_eq!(again.accessible_checked(), Some(true));
     assert!(!b.invoke_open_step(7), "step 7 waits for the other ticks");
+    // Step 7 opens only after every counted tick and a Part 4 choice.
+    for g in b.get_engrave_groups().iter() {
+        for r in g.rows.iter() {
+            b.invoke_toggle_engraved(r.kit, r.string.clone(), true);
+        }
+    }
+    for r in b.get_engrave_seed_rows().iter() {
+        b.invoke_toggle_seed(r.kit, r.name.clone(), true);
+    }
+    assert!(!b.invoke_open_step(7), "step 7 waits for the Part 4 choice");
+    b.invoke_choose_end(1);
+    assert!(
+        b.invoke_open_step(7),
+        "every counted tick and a Part 4 choice"
+    );
 }
 
 #[test]
@@ -284,6 +309,13 @@ fn c69_closing_bmo_block() {
     for r in rows {
         b.invoke_toggle_engraved(r.kit, r.string.clone(), true);
     }
+    // Parts 1 and 4 through the model (no bridge callback for them before A4).
+    installed.create.with_model(&app, |m| {
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
+    });
     assert!(b.invoke_open_step(8), "step 8 opens once Engrave is done");
     settle(&app);
     assert_eq!(b.get_kicker(), "STEP 8 OF 10");
@@ -317,6 +349,10 @@ fn open_step8(app: &AppWindow, installed: &Installed) {
         for r in m.engrave_rows() {
             m.set_engraved(r.kit, &r.string, true);
         }
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
         assert!(m.open_step(7));
         for row in m.spot_rows() {
             for (i, rg) in row.ranges.iter().enumerate() {
@@ -554,6 +590,10 @@ fn c69_ticks_saved_reopen() {
         .collect();
     assert_eq!(seats, [(true, false), (false, true)]);
     assert_eq!(b.get_register_wallet_line().to_string(), name, "e is kept");
+    // Part 1's ticks and the Part 4 choice are as saved.
+    assert!(b.invoke_open_step(6));
+    assert!(b.get_engrave_seed_rows().iter().all(|r| r.ticked));
+    assert_eq!(b.get_engrave_end(), 1);
     // Steps 1 to 5 are read-only and show T-CE-25 at their top.
     assert!(b.invoke_open_step(5));
     assert!(!b.get_inputs_enabled());

@@ -205,7 +205,6 @@ fn c69p_a_bar_steps_6_to_8() {
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use refugium_view::create::kits::TileKind;
 use refugium_view::create::late::{
     self, EngraveRow, PlateSource, RangePicker, RangeState, WholeState,
 };
@@ -268,11 +267,15 @@ impl RangePicker for StepPicker {
     }
 }
 
-/// Tick every row of step 6 but the label plate's.
+/// Tick every counted row of Parts 1 and 3 of step 6 (and the label plate's) and choose T-KE-27.
 fn tick_all(m: &mut CreateModel) {
     for r in m.engrave_rows() {
         m.set_engraved(r.kit, &r.string, true);
     }
+    for r in m.seed_rows() {
+        m.set_seed_ticked(r.kit, &r.name, true);
+    }
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
 }
 
 /// Type every spot-check range of step 7 right.
@@ -316,8 +319,14 @@ fn spot_model(picker: Arc<dyn RangePicker>) -> (CreateModel, EngraveRow) {
 #[test]
 fn c69_rail_locked_reason() {
     let mut m = preset_minted();
-    let rows = m.engrave_rows();
-    assert_eq!(rows.len(), 6, "two cards and four key strings");
+    let rows = m
+        .engrave_list()
+        .unwrap()
+        .unwrap()
+        .into_iter()
+        .flat_map(|g| g.rows)
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 4, "four cards: two cards and two keys");
     // Nothing ticked, then all but one: step 7 stays locked with T-CE-40.
     assert!(!m.open_step(7));
     assert_eq!(m.rail()[6].reason.as_deref(), Some("Finish Engrave first."));
@@ -325,7 +334,7 @@ fn c69_rail_locked_reason() {
         let mut m2 = m.clone();
         for (i, r) in rows.iter().enumerate() {
             if i != skip {
-                m2.set_engraved(r.kit, &r.string, true);
+                m2.set_card_engraved(r.kit, &r.string, true);
             }
         }
         let rail = m2.rail();
@@ -352,7 +361,7 @@ fn c69_engrave_label_optional() {
     let src = m.finish_source().expect("a card");
     let cards = m.step5().unwrap().cards;
     let plates = refugium_view::create::late::MrPlates;
-    let groups = engrave_groups(&src, &cards, &plates, &[1]).unwrap();
+    let groups = engrave_groups(&src, &cards, &plates, &[1], false).unwrap();
     let creator = cards.iter().position(|c| c.role == "creator").unwrap();
     let rows = &groups[creator].rows;
     let last = rows.last().unwrap();
@@ -368,7 +377,7 @@ fn c69_engrave_label_optional() {
         .iter()
         .flat_map(|g| &g.rows)
         .filter(|r| !r.label)
-        .map(|r| (r.kit, r.string.clone()))
+        .flat_map(|r| r.strings.iter().map(|s| (r.kit, s.clone())))
         .collect();
     assert!(
         late::rows_done(&groups, &ticked),
@@ -384,65 +393,6 @@ fn c69_engrave_label_optional() {
         "kit heir1: other".to_owned(),
     ];
     assert_eq!(late::label_roots(&out), [1]);
-}
-
-#[test]
-fn c69_engrave_rows_per_string() {
-    let m = preset_minted();
-    let groups = m.engrave_list().unwrap().unwrap();
-    let titles: Vec<&str> = groups
-        .iter()
-        .flat_map(|g| &g.rows)
-        .map(|r| r.title.as_str())
-        .collect();
-    assert_eq!(
-        titles,
-        [
-            "Ann's kit, card string 1 of 1",
-            "Ann's kit, key P, string 1 of 2",
-            "Ann's kit, key P, string 2 of 2",
-            "Ben's kit, card string 1 of 1",
-            "Ben's kit, key B, string 1 of 2",
-            "Ben's kit, key B, string 2 of 2",
-        ]
-    );
-    // Seats 0 and 1 were typed as `[fingerprint/path]xpub` records: each row's string is a
-    // plate string of `api::record_plates`, holding no `@`, `[` or space.
-    let plates = mr_codec::api::record_plates(
-        m.finish_source().unwrap().card,
-        m.finish_source().unwrap().keys,
-        refugium_view::create::NETWORK,
-    )
-    .unwrap();
-    for r in groups.iter().flat_map(|g| &g.rows) {
-        assert!(!r.string.contains(['@', '[', ' ']), "{:?}", r.string);
-        if r.kind == TileKind::Key {
-            assert!(
-                plates
-                    .iter()
-                    .any(|p| p.split([' ', '=']).any(|s| s == r.string)),
-                "{:?} is a plate string",
-                r.string
-            );
-        }
-    }
-    // A whole-string entry of the first string with 0 differing shows T-CE-11.
-    let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
-    let key = (row.kit, row.string.clone());
-    m.set_spot_range_text(key.0, &key.1, 0, "aaaa");
-    m.set_spot_range_text(key.0, &key.1, 0, "bbbb");
-    m.set_spot_whole_text(key.0, &key.1, FIXTURE);
-    let view = m
-        .spot_rows()
-        .into_iter()
-        .find(|v| v.string == FIXTURE)
-        .unwrap();
-    assert!(view.matched);
-    assert_eq!(view.whole, WholeState::Matched);
-    assert_eq!(
-        refugium_view::create::SPOT_MATCH,
-        "Matches the plate Refugium Wallet made."
-    );
 }
 
 #[test]
@@ -489,13 +439,9 @@ fn c69p_b_heads() {
     }
     assert_eq!(
         c::ENGRAVE_INTRO,
-        "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed."
+        "Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut."
     );
     assert_eq!(c::ENGRAVED, "Engraved");
-    assert_eq!(
-        c::ENGRAVE_SEED_NOTE,
-        "Seed plates (MS1) are not listed: each is engraved where its seed is made."
-    );
     assert_eq!(
         c::CLOSING_INTRO,
         "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate."
@@ -714,6 +660,11 @@ fn c69_spotcheck_one_char() {
         )
     );
     assert!(!m.engraved(row.kit, FIXTURE), "the step 6 tick is cleared");
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "the Part 4 choice is cleared with the card's tick"
+    );
     assert_eq!(m.rail()[5].status, RailStatus::Attention);
     assert_eq!(m.rail()[6].status, RailStatus::Attention);
     // The block is reset with two NEW ranges, and step 7 no longer lists the row as matched.
@@ -730,8 +681,9 @@ fn c69_spotcheck_one_char() {
     );
     assert_eq!(v.ranges[0].state, RangeState::Open);
     assert!(!v.matched);
-    // Ticking the row again at Engrave ends the attention.
-    m.set_engraved(row.kit, FIXTURE, true);
+    // Ticking the card again at Engrave ends the attention (a new Part 4 choice is made).
+    m.set_card_engraved(row.kit, FIXTURE, true);
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
     assert_eq!(m.rail()[5].status, RailStatus::Done);
     assert!(
         m.spot_rows()
@@ -741,6 +693,59 @@ fn c69_spotcheck_one_char() {
             .misengraved
             .is_none()
     );
+    // A card of two strings (Ann's key P): one differing character in one string clears the
+    // tick of the card, so both strings, and both blocks start again with empty fields.
+    let (mut m, _) = spot_model(Arc::new(StepPicker::default()));
+    let key_p = support::PLATE1.split(' ').collect::<Vec<_>>();
+    let (first, second) = (key_p[0].to_owned(), key_p[1].to_owned());
+    let kit = m
+        .engrave_rows()
+        .into_iter()
+        .find(|r| r.string == first)
+        .unwrap()
+        .kit;
+    let before: Vec<_> = m
+        .spot_rows()
+        .into_iter()
+        .filter(|v| v.string == first || v.string == second)
+        .map(|v| {
+            v.ranges
+                .iter()
+                .map(|r| (r.first, r.last))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    m.set_spot_range_text(kit, &first, 0, "aaaa");
+    m.set_spot_range_text(kit, &first, 0, "bbbb");
+    let mut typed: Vec<char> = first.chars().collect();
+    typed[10] = '0';
+    m.set_spot_whole_text(kit, &first, &typed.into_iter().collect::<String>());
+    assert!(
+        !m.engraved(kit, &first) && !m.engraved(kit, &second),
+        "the card's tick is cleared"
+    );
+    assert_eq!(m.end_choice(), None);
+    let after: Vec<_> = m
+        .spot_rows()
+        .into_iter()
+        .filter(|v| v.string == first || v.string == second)
+        .collect();
+    assert_eq!(after.len(), 2);
+    for (v, old) in after.iter().zip(&before) {
+        assert!(
+            v.ranges
+                .iter()
+                .all(|r| r.typed.is_empty() && r.state == RangeState::Open)
+        );
+        assert_ne!(
+            &v.ranges
+                .iter()
+                .map(|r| (r.first, r.last))
+                .collect::<Vec<_>>(),
+            old
+        );
+        assert!(!v.matched);
+    }
 }
 
 #[test]
@@ -890,7 +895,8 @@ fn c69p_b_step_record_replaced() {
         serde_json::json!({
             "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
             "tip": null, "seats": [], "first_address": false, "live": false,
-            "done": [false, false, false, false], "misengraved": []
+            "done": [false, false, false, false], "misengraved": [],
+            "seeds": [], "md1": false, "end": null
         })
     );
     // Ticks and a spot block show in it, and it reads back to the same record.
@@ -901,6 +907,13 @@ fn c69p_b_step_record_replaced() {
     let rec: serde_json::Value = serde_json::from_slice(&want.to_bytes()).unwrap();
     assert_eq!(rec["engraved"].as_array().unwrap().len(), rows.len());
     assert_eq!(rec["engraved"][0][0], 0);
+    assert_eq!(
+        rec["seeds"].as_array().unwrap().len(),
+        2,
+        "Part 1's two ticks"
+    );
+    assert_eq!(rec["md1"], false);
+    assert_eq!(rec["end"], "wiped");
     assert_eq!(rec["spot"].as_array().unwrap().len(), rows.len());
     let first = &rec["spot"][0];
     assert!(first["kit"].is_u64() && first["string"].is_string());
@@ -1591,8 +1604,18 @@ fn assert_step9_not_done(m: &CreateModel, node: &Node, first: u8) {
     let card = m.finish_source().unwrap().card;
     assert_eq!(
         m.receive_wait_for(&card).as_deref(),
-        Some(locked("First address").as_str()),
-        "C9-8 item 6: every hand-out waits"
+        Some(
+            locked(
+                [
+                    "Engrave",
+                    "Closing sitting",
+                    "Register signers",
+                    "First address"
+                ][usize::from(first) - 6]
+            )
+            .as_str()
+        ),
+        "C9-8 item 6 (E6-9): every hand-out waits, naming the first step not done"
     );
     let rec = m.step_record().unwrap().to_bytes();
     assert!(
@@ -1611,10 +1634,17 @@ fn c69_done_chain_untick_engrave() {
     let (mut m, node) = chain_step9_done();
     let r = m.engrave_rows().into_iter().find(|r| !r.label).unwrap();
     assert!(m.open_step(6));
-    m.set_engraved(r.kit, &r.string, false);
+    m.set_card_engraved(r.kit, &r.string, false);
     assert_step9_not_done(&m, &node, 6);
     // Ticked again: its spot-check block starts again (R-3), so step 7 is not done until it matches.
-    m.set_engraved(r.kit, &r.string, true);
+    m.set_card_engraved(r.kit, &r.string, true);
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "ticking a counted row clears the Part 4 choice"
+    );
+    assert_step9_not_done(&m, &node, 6);
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
     assert_step9_not_done(&m, &node, 7);
     assert!(m.open_step(7));
     match_every_range(&mut m);
@@ -1697,8 +1727,8 @@ fn c69_untick_engraved_resets_spot() {
         .map(|v| (v.string.clone(), v.matched))
         .collect();
     assert!(before.iter().all(|(_, matched)| *matched));
-    m.set_engraved(row.kit, FIXTURE, false);
-    m.set_engraved(row.kit, FIXTURE, true);
+    m.set_card_engraved(row.kit, FIXTURE, false);
+    m.set_card_engraved(row.kit, FIXTURE, true);
     for v in m.spot_rows() {
         if v.string == FIXTURE {
             assert!(!v.matched, "an unticked plate's spot-check starts again");
@@ -1721,6 +1751,11 @@ fn c69_misengraved_saved_reopen() {
     let typed: String = typed.into_iter().collect();
     m.set_spot_whole_text(row.kit, FIXTURE, &typed);
     assert_eq!(m.rail()[5].status, RailStatus::Attention);
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "the mismatch clears the Part 4 choice too"
+    );
     let rec = m.step_record().unwrap().to_bytes();
     assert_eq!(
         m.continue_step(Some(&rec)),
@@ -1744,4 +1779,108 @@ fn c69_misengraved_saved_reopen() {
         .find(|v| v.string == FIXTURE)
         .unwrap();
     assert!(v.misengraved.is_some(), "T-CE-15 shows again");
+}
+
+#[test]
+fn c6e_old_record_resave() {
+    // E6-9 (amended): an item saved before the engrave build reads Part 1, md1 and the Part 4
+    // choice as empty; saving it again clears its done flags. Continue opens step 6 and
+    // Receive's wait names Engrave.
+    let (mut m, _node) = chain_step9_done();
+    let rec = m.step_record().unwrap();
+    assert!(rec.live && rec.done == [true; 4], "fixture: live, all done");
+    let mut v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    for k in ["seeds", "md1", "end"] {
+        v.as_object_mut().unwrap().remove(k);
+    }
+    let old = serde_json::to_vec(&v).unwrap();
+    assert!(
+        cr::late::StepRecord::from_bytes(&old).unwrap().step9_done(),
+        "the old file ends Receive's wait"
+    );
+    m.apply_step_record(Some(&old));
+    assert!(m.is_live(), "still live");
+    let card = m.finish_source().unwrap().card;
+    let cs = m.continue_step(Some(&old));
+    assert_eq!(cs, 6, "Continue opens Engrave");
+    assert!(m.open_step(cs), "step 6 opens");
+    let resaved = m.step_record().unwrap();
+    assert!(resaved.live);
+    assert_eq!(resaved.done, [false; 4], "saving again clears the flags");
+    assert!(
+        !cr::late::StepRecord::from_bytes(&resaved.to_bytes())
+            .unwrap()
+            .step9_done()
+    );
+    assert_eq!(
+        m.receive_wait_for(&card).as_deref(),
+        Some("Finish Engrave first.")
+    );
+    let cs = m.continue_step(Some(&resaved.to_bytes()));
+    assert_eq!(cs, 6);
+    assert!(m.open_step(cs));
+    // The Continue question's preview runs on a model with no card: the file alone decides, and
+    // an old record opens step 6 (its flags all say done).
+    assert_eq!(cr::CreateModel::new().continue_step(Some(&old)), 6);
+}
+
+/// Receive's wait for the saved file (the item is not open) holding `m`'s card, its draft and a
+/// step record with `done` as the flags.
+fn file_wait(m: &CreateModel, done: [bool; 4]) -> Option<String> {
+    use refugium_view::saveload::format::{
+        Body, Item, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_STEP_RECORD, Record,
+    };
+    let card = m.finish_source().unwrap().card;
+    let mut rec = m.step_record().unwrap();
+    rec.done = done;
+    let record = |kind, data: Vec<u8>| Record {
+        kind,
+        tier: 2,
+        data,
+    };
+    let body = Body {
+        items: vec![Item {
+            id: [7; 16],
+            kind: 3,
+            saved_at: 0,
+            records: vec![
+                record(KIND_CARD_TEXT, card.join("\n").into_bytes()),
+                record(KIND_CREATE_DRAFT, m.to_draft()),
+                record(KIND_STEP_RECORD, rec.to_bytes()),
+            ],
+        }],
+    };
+    refugium_view::balance::receive_wait(&body, &card)
+}
+
+#[test]
+fn c6e_wait_file_engrave() {
+    // E6-9: a saved file not open names the first step not done: a re-saved old record
+    // (flags all false) reads Engrave.
+    let m = preset_minted();
+    assert_eq!(
+        file_wait(&m, [false; 4]).as_deref(),
+        Some("Finish Engrave first.")
+    );
+}
+
+#[test]
+fn c6e_wait_file_register() {
+    // E6-9: steps 6 and 7 done, step 8 not: the file's wait reads Register signers.
+    let m = preset_minted();
+    assert_eq!(
+        file_wait(&m, [true, true, false, false]).as_deref(),
+        Some("Finish Register signers first.")
+    );
+}
+
+#[test]
+fn c6e_wait_file_bmo() {
+    // E6-9, Build my own (steps 7 to 10): the titles come from its own list; step 7 done,
+    // step 8 not reads Closing sitting.
+    let m = bmo_minted();
+    assert_eq!(
+        file_wait(&m, [true, false, false, false]).as_deref(),
+        Some("Finish Closing sitting first.")
+    );
 }

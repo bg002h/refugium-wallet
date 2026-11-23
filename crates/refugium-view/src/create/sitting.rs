@@ -544,6 +544,18 @@ impl CreateModel {
         out
     }
 
+    /// The phone wallet seed's own letter `<C>` (T-KE-06, W2-10's `HOT SEED <C>`) when step 6
+    /// lists its plate: the draft's current hand-back has a `hot` block and the draft's `hot`
+    /// `plate` is true (E6-3 item 1).
+    pub(super) fn phone_plate_letter(&self) -> Option<String> {
+        if !self.sitting.hot.plate {
+            return None;
+        }
+        let read = self.sitting.read.as_ref()?;
+        let hb = handback::parse(&read.bytes).ok()?;
+        hb.hot.map(|h| h.word1.clone())
+    }
+
     /// The draft's `sitting` object (§W2-15), with its `hot` object (phase B).
     pub(super) fn sitting_value(&self) -> Value {
         use super::draft::{make_word, seed_value};

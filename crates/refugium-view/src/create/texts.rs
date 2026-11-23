@@ -16,15 +16,86 @@ pub const LOCKED_STEP: &str = "Finish <step> first.";
 /// T-CE-41 (C9-12): "Continue to Engrave", disabled.
 pub const MINT_FIRST: &str = "Mint the Refugium first.";
 
-/// T-CE-01: step 6's intro.
-pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit, then tick it here. Refugium Wallet does not engrave in this version: it keeps the list, so that no plate is missed.";
+/// T-KE-01: step 6's intro (replaces T-CE-01).
+pub const ENGRAVE_INTRO: &str = "Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut.";
+/// T-KE-02: Part 1's heading.
+pub const PART1_HEADING: &str = "Seed plates (MS1)";
+/// T-KE-03: Part 1's lead.
+pub const PART1_LEAD: &str = "Refugium Wallet never holds a seed: each row shows only the plate's letter. Tick a seed plate once it is engraved and read back.";
+/// T-KE-08: Part 2's heading.
+pub const PART2_HEADING: &str = "The kit payload";
+/// T-KE-13: Part 3's heading.
+pub const PART3_HEADING: &str = "Public cards";
+/// T-KE-28: Part 4's heading.
+pub const PART4_HEADING: &str = "After the last plate";
+/// T-KE-29: Part 4's lead.
+pub const PART4_LEAD: &str = "After the last plate, have mr-sitting write the wipe payload over the kit payload. Until then keep the SeedHammer unplugged and in your custody, and wipe it first if it will leave your custody.";
+/// T-KE-04: a Part 1 row's title, a seed; `<L>` the seed's letter, `<kit title>` the kit card's title.
+pub const SEED_ROW_TITLE: &str = "Seed <L> plate, <kit title>";
+/// T-KE-05: a Part 1 row's title, a root; `<n>` the root's number.
+pub const ROOT_ROW_TITLE: &str = "Root <n> plate, <kit title>";
+/// T-KE-06: a Part 1 row's title, the phone wallet seed; `<C>` its own letter (W2-10).
+pub const PHONE_ROW_TITLE: &str = "Phone wallet seed plate (HOT SEED <C>)";
+/// T-KE-07: Part 1's `<holder>` for a kit with no person.
+pub const NO_HOLDER: &str = "its holder";
+/// Q-6 (UI §8 step 6): a Part 1 hint for a root, the phone wallet seed and a drawn or grown seed.
+pub const ENGRAVED_IN_SITTING: &str = "engraved in the seed sitting";
+/// Q-6: any other Part 1 hint; `<holder>` the kit's row title (T-KE-07 when none).
+pub const ENGRAVED_BY: &str = "engraved by <holder>";
+/// T-KE-16: a Part 3 row title, an extra plate; `<j>` the seat's number.
+pub const EXTRA_ROW_TITLE: &str = "Extra mk1 plate for seat @<j>";
+/// T-KE-18: Part 3's group heading for the extra plates.
+pub const EXTRA_GROUP: &str = "Extra mk1 plates";
+/// T-KE-09: Part 2's counts.
+pub const PAYLOAD_COUNTS: &str = "<N> cards, <R> records.";
+/// T-KE-20: Part 3's handshake line.
+pub const HANDSHAKE: &str = "Card <k> of <N>: <kind>, begins <first 8>, ends <last 4>";
+/// T-KE-23: Part 3's resume line.
+pub const RESUME: &str =
+    "Next: card <k> of <N>, <the row's title>. On the SeedHammer, start at card <k>.";
+/// T-KE-24: Part 3's complete-kit line.
+pub const KIT_COMPLETE: &str = "<kit title> is complete. Keep each kit apart from the others: never store an mk1 plate with its own seed's ms1 plate.";
+/// T-KE-10: Part 2's digest label.
+pub const PAYLOAD_DIGEST_LABEL: &str = "Payload Digest";
+/// T-KE-11: Part 2's button.
+pub const SAVE_PLAN: &str = "Save the kit payload plan…";
+/// T-KE-12: Part 2 after a save; `<path>` the saved file's path.
+pub const PLAN_SAVED: &str = "Saved to <path>. On this offline computer, have mr-sitting write this plan to the SeedHammer. When the SeedHammer shows its Payload Digest, compare all 8 groups with the ones above, and engrave nothing if any group differs.";
+/// T-KE-25: Part 2, under the payloads.
+pub const COMPARE_HINT: &str = "The SeedHammer's kit list shows each card as this list does: the same card number, kind, begins and ends. If any of them differs, stop and tick nothing more: this SeedHammer and Refugium Wallet disagree.";
+/// T-KE-31: Part 2, a plan refused; `<the card's row title>` the first offending card's title.
+pub const PLAN_REFUSED: &str = "Refugium Wallet wrote no plan: a string of <the card's row title> is not a public mr1, mk1 or md1 string.";
+/// T-KE-17: a Part 3 row title, the md1 card (and T-KE-21, the group's heading).
+pub const MD1_ROW_TITLE: &str = "The (0, 0) md1 card";
+/// T-KE-19: the md1 switch.
+pub const MD1_SWITCH: &str = "Also engrave the (0, 0) md1 card";
+/// T-KE-22: the md1 switch's hint.
+pub const MD1_HINT: &str = "Optional. Off: the kit payload leaves it out. On: it is the last card, and Engrave can be done without it.";
+/// T-KE-26: why the md1 switch is disabled.
+pub const MD1_LOCKED: &str =
+    "Untick every public card first: the card numbers on the steel would change.";
+/// T-KE-34: Part 2's counts when there is more than one payload.
+pub const PAYLOAD_COUNTS_Y: &str = "Kit payload <x> of <y>: <N> cards, <R> records.";
+/// T-KE-35: Part 3's handshake line when there is more than one payload.
+pub const HANDSHAKE_Y: &str =
+    "Kit payload <x>, card <k> of <N>: <kind>, begins <first 8>, ends <last 4>";
+/// T-KE-36: Part 3's resume line when there is more than one payload.
+pub const RESUME_Y: &str = "Next: kit payload <x>, card <k> of <N>, <the row's title>. On the SeedHammer, with kit payload <x> loaded, start at card <k>.";
+/// T-KE-37: Part 2 when one kit's cards alone are more than one payload holds.
+pub const NO_PAYLOAD: &str = "Refugium Wallet writes no kit payload plan: the cards of <kit title> are more than one kit payload holds (255 records or 32,734 bytes). Engrave them by other means and tick each card here.";
+/// T-KE-32: step 7's block title, an extra plate's string.
+pub const EXTRA_STRING_TITLE: &str = "Extra mk1 plate for seat @<j>, string <i> of <m>";
+/// T-KE-33: step 7's block title, an md1 string.
+pub const MD1_STRING_TITLE: &str = "The (0, 0) md1 card, string <i> of <n>";
+/// T-KE-27: Part 4's first radio.
+pub const END_WIPED: &str = "wipe payload written; SeedHammer unplugged and in your custody";
+/// T-KE-30: Part 4's second radio.
+pub const END_FAILED: &str = "overwrite failed; the SeedHammer is kept at least as carefully as an ms1 plate, never where one is kept";
+
 /// T-CE-02: step 6's tick.
 pub const ENGRAVED: &str = "Engraved";
 /// T-CE-03: beside the label plate.
 pub const LABEL_OPTIONAL: &str = "Optional: it can be engraved later.";
-/// T-CE-04: under step 6's list.
-pub const ENGRAVE_SEED_NOTE: &str =
-    "Seed plates (MS1) are not listed: each is engraved where its seed is made.";
 /// T-CE-05: step 7's intro.
 pub const CLOSING_INTRO: &str = "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate.";
 /// T-CE-06: step 7 part 2's heading.

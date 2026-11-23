@@ -164,17 +164,23 @@ pub fn receive_wait(body: &crate::saveload::format::Body, card: &[String]) -> Op
             let first = all.next()?;
             all.next().is_none().then_some(first)
         };
-        let (Some(text), Some(_draft)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
+        let (Some(text), Some(draft)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
             continue;
         };
         if want.is_empty() || lines(&String::from_utf8_lossy(&text.data)) != want {
             continue;
         }
-        let done = one(KIND_STEP_RECORD)
-            .and_then(|r| crate::create::late::StepRecord::from_bytes(&r.data))
-            .is_some_and(|r| r.step9_done());
-        if !done {
-            return Some(crate::create::first_address::receive_wait_reason());
+        let record = one(KIND_STEP_RECORD)
+            .and_then(|r| crate::create::late::StepRecord::from_bytes(&r.data));
+        if !record.as_ref().is_some_and(|r| r.step9_done()) {
+            // E6-9: name the first step that is not done ("Engrave" for a re-saved old record).
+            // No record at all (a legacy item) keeps C9-8 item 6's "First address".
+            let mut m = crate::create::CreateModel::new();
+            let title = match &record {
+                Some(r) if m.from_draft(&draft.data) => m.late_step_title(r.first_undone()),
+                _ => "First address",
+            };
+            return Some(crate::create::first_address::receive_wait_reason(title));
         }
     }
     None

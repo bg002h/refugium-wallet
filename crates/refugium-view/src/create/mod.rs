@@ -4979,6 +4979,24 @@ impl CreateModel {
 
     // ---- step 5 ---------------------------------------------------------------------
 
+    /// The rows' (token, row title) pairs step 5 reads mr's kit lines with.
+    pub(super) fn kit_titles(&self) -> Vec<(String, String)> {
+        if self.entry == Entry::BuildMyOwn {
+            self.people
+                .ids()
+                .into_iter()
+                .filter_map(|id| {
+                    menu::derive::token(&self.people, id).map(|t| (t, self.people.title(id)))
+                })
+                .collect()
+        } else {
+            self.rows
+                .iter()
+                .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
+                .collect()
+        }
+    }
+
     /// What step 5 shows, once Minted.
     pub fn step5(&self) -> Option<Step5> {
         let m = self.minted.as_ref()?;
@@ -5003,20 +5021,7 @@ impl CreateModel {
             _ => &[][..],
         };
         let ctx = kits::KitContext {
-            titles: if self.entry == Entry::BuildMyOwn {
-                self.people
-                    .ids()
-                    .into_iter()
-                    .filter_map(|id| {
-                        menu::derive::token(&self.people, id).map(|t| (t, self.people.title(id)))
-                    })
-                    .collect()
-            } else {
-                self.rows
-                    .iter()
-                    .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
-                    .collect()
-            },
+            titles: self.kit_titles(),
             seat_names: self.seat_names(),
             seat_letters: (0..self.seat_count())
                 .map(|s| self.seat_letter(s))
