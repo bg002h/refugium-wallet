@@ -868,6 +868,8 @@ pub struct SaveSession {
     focus: Focus,
     /// An overview action changed the draft and its write has not landed: the change is due.
     overview_dirty: bool,
+    /// An overview action changed the draft while a save ran: it stays due after that save.
+    overview_more: bool,
     /// A save inside a target wrote since the target was entered ("Saved" instead of FH-15).
     target_saved: bool,
     /// Done was pressed and waits for the saves to end.
@@ -909,6 +911,7 @@ impl SaveSession {
             several: false,
             focus: Focus::All,
             overview_dirty: false,
+            overview_more: false,
             target_saved: false,
             done_wanted: false,
             check: None,
@@ -1374,7 +1377,13 @@ impl SaveSession {
                     self.tried = None;
                     // An overview action's own write keeps FH-15 ("Editing <name>.").
                     self.target_saved = self.target_saved || !self.overview_dirty;
-                    self.overview_dirty = false;
+                    self.overview_dirty = std::mem::take(&mut self.overview_more);
+                    // Section 4: Mint -> All (the setup is minted; steps 6-10 continue).
+                    if shape == Shape::SetupCreate {
+                        self.focus = Focus::All;
+                        self.done_wanted = false;
+                        self.target_saved = false;
+                    }
                 }
                 self.file = Some(file);
                 return;

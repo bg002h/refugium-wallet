@@ -229,7 +229,7 @@ pub const FH_21: &str =
 /// FH-22: steps 1 and 2 locked while a refuge is edited; `<refuge name>`.
 pub const FH_22: &str = "Locked while you edit <refuge name>: a change here changes every refuge. To change it, press Done, then Edit on The Refugium itself.";
 /// FH-23: step 1 locked while the Refugium row is edited, Build my own.
-pub const FH_23: &str = "Each refuge picks its own start now: a preset, Build my own or a copy. Press Done, then + Add a refuge.";
+pub const FH_23: &str = "Each refuge picks its own start now: Build my own or a copy of another refuge. Press Done, then + Add a refuge.";
 /// FH-24: the minted line (D13).
 pub const FH_24: &str =
     "This Refugium is minted; its cards are made. Changing it means minting a new Refugium.";

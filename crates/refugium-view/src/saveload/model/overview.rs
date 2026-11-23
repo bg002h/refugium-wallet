@@ -44,6 +44,7 @@ pub fn target_gate(focus: Focus, step: u8, bmo: bool) -> StepAccess {
         Focus::Overview | Focus::Adding => StepAccess::Off,
         Focus::All => StepAccess::On,
         Focus::Refuge(_) => match step {
+            1 if bmo => StepAccess::Locked(t::FH_23.to_owned()),
             1 | 2 => StepAccess::Locked(t::FH_22.to_owned()),
             3 => StepAccess::Refuges,
             _ => StepAccess::On,
@@ -179,6 +180,7 @@ impl SaveSession {
     pub(super) fn reset_focus(&mut self) {
         self.focus = Focus::All;
         self.overview_dirty = false;
+        self.overview_more = false;
         self.target_saved = false;
         self.done_wanted = false;
         self.check = None;
@@ -477,10 +479,14 @@ impl SaveSession {
         create: &CreateModel,
         restore: &RestoreModel,
     ) -> Option<SaveJob> {
+        self.overview_dirty = true;
+        // A change on the overview makes the last Check's result stale.
+        self.check = None;
         if self.running {
+            // Written when the running save ends: it stays due.
+            self.overview_more = true;
             return None;
         }
-        self.overview_dirty = true;
         let (action, draft, records) = self
             .pending_raw(create, restore)
             .filter(|(a, _, _)| self.blocked(a).is_none())?;

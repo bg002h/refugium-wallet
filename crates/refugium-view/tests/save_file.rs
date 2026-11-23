@@ -9093,13 +9093,15 @@ fn fh_edit_refuge_target() {
     );
     assert_eq!(session.refuge_lock(&create, vault), None);
     // Steps 1 and 2 are locked with FH-22; 3 per refuge; 4 and 5 enabled.
-    for step in [1, 2] {
-        assert_eq!(
-            session.step_access(&create, step),
-            StepAccess::Locked(texts::fill(texts::FH_22, &[("refuge name", "Vault")])),
-            "step {step}"
-        );
-    }
+    // Step 1 of a Build my own draft is FH-23 (its route is Add a refuge); step 2 is FH-22.
+    assert_eq!(
+        session.step_access(&create, 1),
+        StepAccess::Locked(texts::FH_23.to_owned())
+    );
+    assert_eq!(
+        session.step_access(&create, 2),
+        StepAccess::Locked(texts::fill(texts::FH_22, &[("refuge name", "Vault")]))
+    );
     assert_eq!(session.step_access(&create, 3), StepAccess::Refuges);
     assert_eq!(session.step_access(&create, 4), StepAccess::On);
     assert_eq!(session.step_access(&create, 5), StepAccess::On);
@@ -9177,10 +9179,18 @@ fn fh_target_gate() {
         StepAccess::Locked(texts::FH_23.to_owned())
     );
     assert_eq!(target_gate(Focus::Refugium, 1, false), StepAccess::On);
-    assert!(matches!(
+    assert_eq!(
         target_gate(Focus::Refuge(r), 1, true),
-        StepAccess::Locked(_)
-    ));
+        StepAccess::Locked(texts::FH_23.to_owned())
+    );
+    assert_eq!(
+        target_gate(Focus::Refuge(r), 1, false),
+        StepAccess::Locked(texts::FH_22.to_owned())
+    );
+    assert_eq!(
+        target_gate(Focus::Refuge(r), 2, true),
+        StepAccess::Locked(texts::FH_22.to_owned())
+    );
     // The autosave source (`pending`) returns nothing on the Overview.
     let (session, create, restore, _) = fh_open("fh-target-gate");
     assert_eq!(session.focus(), Focus::Overview);
@@ -10066,4 +10076,278 @@ fn slzero_save_encode_leaves_no_heap_copy() {
         after <= before,
         "save (commit) left a copy of the encoded body: before {before}, after {after}"
     );
+}
+
+// ---- rw#180 fold: s1 I-1..I-7 and s2 I-1 rows (Claude Sonnet 5.5, claude-sonnet-5-5) --------
+
+#[test]
+fn fh_s1i1_second_overview_action_kept_due() {
+    let (svc, path) = fh_file("s1-race");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    let job1 = session
+        .rename_refuge(&mut create, &restore, vault, "Deep")
+        .expect("accepted")
+        .expect("save 1 runs");
+    // A second overview action while save 1 is still on its worker thread.
+    let job2 = session
+        .rename_refuge(&mut create, &restore, everyday, "Daily")
+        .expect("accepted");
+    eprintln!("PROBE job2 is_some={}", job2.is_some());
+    session.finish_save(job1.run());
+    if let Some(j) = job2 {
+        session.finish_save(j.run());
+    }
+    // What the autosave timer would start now.
+    while let Some(j) = session.begin_save_with(&create, &restore) {
+        session.finish_save(j.run());
+    }
+    eprintln!(
+        "PROBE window: {:?} {:?}; due={} autosave_due={}",
+        create.refuge_name(everyday),
+        create.refuge_name(vault),
+        session.is_due_with(&create, &restore),
+        session.autosave_due_with(&create, &restore)
+    );
+    let ended = matches!(session.press_close(&mut create), Closing::Ended);
+    eprintln!("PROBE close ended at once={ended}");
+    let (_s2, c2, _r2) = open_asked(&svc, &path);
+    let names: Vec<String> = fh_ids(&c2).iter().map(|id| c2.refuge_name(*id)).collect();
+    eprintln!("PROBE file after reopen: {names:?}");
+    assert_eq!(names, ["Daily", "Deep"], "the screen showed Daily and Deep");
+}
+
+#[test]
+fn fh_s1i1_delete_during_save_kept_due() {
+    let (svc, path) = fh_file("s1-race-delete");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let (everyday, vault) = (fh_ids(&create)[0], fh_ids(&create)[1]);
+    let job1 = session
+        .rename_refuge(&mut create, &restore, vault, "Deep")
+        .expect("accepted")
+        .expect("save 1 runs");
+    let job2 = session
+        .delete_refuge(&mut create, &restore, everyday)
+        .expect("allowed");
+    eprintln!("PROBE delete job is_some={}", job2.is_some());
+    session.finish_save(job1.run());
+    if let Some(j) = job2 {
+        session.finish_save(j.run());
+    }
+    while let Some(j) = session.begin_save_with(&create, &restore) {
+        session.finish_save(j.run());
+    }
+    eprintln!("PROBE window rows: {:?}", fh_texts(&create));
+    let _ = session.press_close(&mut create);
+    let (_s2, c2, _r2) = open_asked(&svc, &path);
+    eprintln!("PROBE file rows after reopen: {:?}", fh_texts(&c2));
+    assert_eq!(fh_ids(&c2).len(), 1, "the screen showed Everyday deleted");
+}
+
+#[test]
+fn fh_s1i3_preset_row_no_false_wait() {
+    let mut bad = Vec::new();
+    for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+        let mut m = CreateModel::new();
+        m.set_level(Level::Advanced);
+        assert!(m.choose_preset(p), "{p}");
+        let t: Vec<String> = m.overview_rows().iter().map(RefugeRow::text).collect();
+        eprintln!("PROBE {p}: {t:?}");
+        if t[0].ends_with("no wait") {
+            bad.push(t[0].clone());
+        }
+    }
+    assert!(bad.is_empty(), "heir presets shown as no wait: {bad:?}");
+}
+
+#[test]
+fn fh_s1i6_mint_sets_focus_all() {
+    // Design section 4: Mint (the step 5 Mint) -> All. The minted setup keeps steps 6-10.
+    let (svc, path) = fh_file("s1-mint-focus");
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    let (mut node, sc) = connected();
+    assert_eq!(
+        session.press_mint(&mut create, &node),
+        refugium_view::saveload::model::MintFromOverview::Step5
+    );
+    assert_eq!(session.focus(), Focus::Refugium);
+    mint(&mut create, &mut node, &sc);
+    assert!(mint_save(&mut session, &create), "the Mint saves at once");
+    assert_eq!(session.focus(), Focus::All, "Mint -> All");
+    assert!(!session.done_shown(), "no Done on a minted setup");
+    let r = fh_ids(&create)[0];
+    assert_eq!(
+        session.refuge_lock(&create, r),
+        None,
+        "no lock tells of a Done"
+    );
+}
+
+#[test]
+fn fh_s1i4_check_result_stale_after_delete() {
+    let (svc, path) = fh_file("s1-check-stale");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let (node, _sc) = connected();
+    session.press_check(&create, &node);
+    eprintln!("PROBE check before {:?}", session.check_result());
+    let vault = fh_ids(&create)[1];
+    let job = session.delete_refuge(&mut create, &restore, vault).unwrap();
+    fh_run(&mut session, job);
+    eprintln!(
+        "PROBE live check after delete {:?}",
+        create.check_all(&node, false)
+    );
+    eprintln!(
+        "PROBE shown result after delete {:?}",
+        session.check_result()
+    );
+    let _ = svc;
+    let shown_ready = session.check_result().is_some_and(|r| r.ready);
+    let live_ready = create.check_all(&node, false).is_empty();
+    assert!(
+        !shown_ready || live_ready,
+        "Ready to mint. shows, and it is not"
+    );
+}
+
+#[test]
+fn fh_s1i3_bmo_not_before_row() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(1_790_986_000);
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let r = m.add_refuge(Band::Vault).unwrap();
+    m.open_picker(r);
+    m.picker_tick(alice, true);
+    m.picker_choose(PathKind::Multisig);
+    let p = m.picker_add().expect("the path is added");
+    m.set_nb_on(p, true);
+    m.set_nb_mode(p, NbMode::Blocks);
+    m.set_field(p, Field::NotBefore, "52560");
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    // A path that cannot spend before a time is not "no wait".
+    assert_eq!(
+        fh_texts(&m),
+        ["Vault . 1 key . not before 52,560 blocks after Mint"]
+    );
+}
+
+#[test]
+fn fh_s1i6_done_during_mint_save() {
+    let (svc, path) = fh_file("s1-done-mint");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let (mut node, sc) = connected();
+    assert_eq!(
+        session.press_mint(&mut create, &node),
+        refugium_view::saveload::model::MintFromOverview::Step5
+    );
+    mint(&mut create, &mut node, &sc);
+    let job = session
+        .begin_minted(&create, &restore)
+        .expect("Mint saves at once");
+    eprintln!(
+        "PROBE during the Mint's save: done_shown {} done_enabled {}",
+        session.done_shown(),
+        session.done_enabled(&create)
+    );
+    let none = session.press_done(&mut create, &restore);
+    eprintln!("PROBE press_done while saving -> job {}", none.is_some());
+    session.finish_save(job.run());
+    let next = session.done_step(&mut create, &restore);
+    eprintln!(
+        "PROBE after: next job {} focus {:?} overview_shown {} done_shown {} step6 {:?}",
+        next.is_some(),
+        session.focus(),
+        session.overview_shown(),
+        session.done_shown(),
+        session.step_access(&create, 6)
+    );
+    let _ = svc;
+    assert!(
+        session.overview_shown() || session.focus() == Focus::All,
+        "focus {:?} with no overview: every step is Off",
+        session.focus()
+    );
+}
+
+#[test]
+fn fh_s1i5_step1_advice_loop() {
+    let (svc, path) = fh_file("s1-step1-advice");
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let vault = fh_ids(&create)[1];
+    assert!(session.edit_refuge(&mut create, vault));
+    let in_refuge = session.step_access(&create, 1);
+    if let Some(job) = session.press_done(&mut create, &restore) {
+        session.finish_save(job.run());
+        let _ = session.done_step(&mut create, &restore);
+    }
+    assert!(session.edit_refugium(&mut create));
+    let in_refugium = session.step_access(&create, 1);
+    eprintln!(
+        "PROBE step 1 in Refuge(Vault): {in_refuge:?}\nPROBE step 1 after following it (Edit on The Refugium itself): {in_refugium:?}\nPROBE add choices {:?}",
+        create.add_choices()
+    );
+    let _ = (svc, path);
+    assert_eq!(in_refuge, StepAccess::Locked(texts::FH_23.to_owned()));
+}
+
+/// FH-05: a refuge row counts the distinct people ticked across its paths (not its paths), prints
+/// the longest of its paths' waits, and says "no paths yet" for a refuge with no path.
+#[test]
+fn fh05_row_text_counts_longest_wait_and_empty() {
+    let mut m = bmo_mintable();
+    let ids = fh_ids(&m);
+    let (alice, bob) = (m.people()[0], m.people()[1]);
+    // A second Vault path ticking Bob again: two paths, still one key.
+    m.open_picker(ids[1]);
+    m.picker_tick(bob, true);
+    m.picker_choose(PathKind::Multisig);
+    assert!(m.picker_add().is_some(), "a second path");
+    assert_eq!(m.paths(ids[1]).len(), 2);
+    assert_eq!(fh_texts(&m)[1], "Vault . 1 key . no wait");
+    // A third path ticking Alice: two keys across three paths.
+    m.open_picker(ids[1]);
+    m.picker_tick(alice, true);
+    m.picker_choose(PathKind::Multisig);
+    assert!(m.picker_add().is_some(), "a third path");
+    assert_eq!(fh_texts(&m)[1], "Vault . 2 keys . no wait");
+    // The longest wait wins, whatever the order of the paths.
+    let paths = m.paths(ids[1]);
+    for (p, v) in paths.iter().zip(["10", "300", "20"]) {
+        m.set_wait_on(*p, true);
+        m.set_field(*p, Field::Wait, v);
+    }
+    assert_eq!(
+        fh_texts(&m)[1],
+        "Vault . 2 keys . 300 blocks (1 to 3 days) wait"
+    );
+    // A refuge with no path.
+    let r = m.add_refuge(Band::Middle).unwrap();
+    assert!(m.paths(r).is_empty());
+    assert!(fh_texts(&m).contains(&"Middle . no paths yet".to_owned()));
+}
+
+/// Check: one line per gate, not one per check (two unticked first words are one line), and a
+/// not-ready list under FH-20.
+#[test]
+fn fh_check_one_line_per_gate_and_heading() {
+    let (node, _sc) = connected();
+    let mut m = bmo_mintable();
+    let letters: Vec<_> = m.first_word_checks().iter().map(|c| c.letter).collect();
+    assert!(letters.len() >= 2, "two first words to untick");
+    for l in letters {
+        m.set_first_word_tick(l, false);
+    }
+    let gate = m.mint_gate(&node);
+    let items = m.check_all(&node, false);
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(Some(items[0].text.clone()), gate.reason);
+    let (mut session, mut create, _restore, _path) = fh_open("fh-check-heading");
+    create.add_refuge(Band::Middle).unwrap();
+    session.press_check(&create, &node);
+    let r = session.check_result().expect("a result");
+    assert!(!r.ready);
+    assert_eq!(r.heading, texts::FH_20);
+    assert!(!r.items.is_empty());
 }

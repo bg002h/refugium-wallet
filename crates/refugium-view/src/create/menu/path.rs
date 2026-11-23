@@ -624,6 +624,12 @@ impl Path {
         }
     }
 
+    /// The Not before as step 3 prints it ("52,560 blocks after Mint", "<date> (UTC)"); `None`
+    /// when it is off or refused.
+    pub fn nb_phrase_of(&self, now: u64) -> Option<String> {
+        self.nb_phrase(now)
+    }
+
     fn nb_phrase(&self, now: u64) -> Option<String> {
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;

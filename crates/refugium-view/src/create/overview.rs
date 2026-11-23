@@ -25,6 +25,8 @@ pub struct RefugeRow {
     pub keys: usize,
     /// The longest wait among its paths as step 3 prints it; `None` for no wait.
     pub wait: Option<String>,
+    /// With no wait: the Not before every path carries (the first path's), as step 3 prints it.
+    pub not_before: Option<String>,
     /// Whether it has any path (a preset draft counts as having them).
     pub has_paths: bool,
 }
@@ -42,7 +44,12 @@ impl RefugeRow {
         };
         match &self.wait {
             Some(w) => format!("{} . {keys} . {w} wait", self.name),
-            None => format!("{} . {keys} . no wait", self.name),
+            // A preset's one row cannot say when its heirs spend: it states no wait either way.
+            None if self.id.is_none() => format!("{} . {keys}", self.name),
+            None => match &self.not_before {
+                Some(nb) => format!("{} . {keys} . not before {nb}", self.name),
+                None => format!("{} . {keys} . no wait", self.name),
+            },
         }
     }
 }
@@ -117,6 +124,7 @@ impl CreateModel {
                 name,
                 keys: self.seat_count(),
                 wait: None,
+                not_before: None,
                 has_paths: true,
             }];
         }
@@ -138,11 +146,21 @@ impl CreateModel {
                     .filter_map(|p| p.wait_phrase_of(self.now))
                     .max_by_key(|(secs, _)| *secs)
                     .map(|(_, text)| text);
+                // Every path locked by a Not before: no path spends at once.
+                let nbs: Vec<String> = r
+                    .paths
+                    .iter()
+                    .filter_map(|p| p.nb_phrase_of(self.now))
+                    .collect();
+                let not_before =
+                    (wait.is_none() && !r.paths.is_empty() && nbs.len() == r.paths.len())
+                        .then(|| nbs[0].clone());
                 RefugeRow {
                     id: Some(r.id),
                     name: r.name.clone(),
                     keys: people.len(),
                     wait,
+                    not_before,
                     has_paths: !r.paths.is_empty(),
                 }
             })
