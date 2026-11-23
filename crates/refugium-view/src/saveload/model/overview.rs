@@ -478,6 +478,14 @@ impl SaveSession {
         }
         if self.last_error.is_some() || self.new_file_needed(create, restore).is_some() {
             self.done_wanted = false;
+            // A target removed at step 3 keeps no focus: the overview, the removal still due.
+            if let Focus::Refuge(id) = self.focus
+                && !create.refuges().contains(&id)
+            {
+                self.focus = Focus::Overview;
+                self.overview_dirty = true;
+                self.target_saved = false;
+            }
             return None;
         }
         if let Some((action, draft, records)) = self.writable(create, restore) {

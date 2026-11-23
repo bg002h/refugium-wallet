@@ -953,17 +953,33 @@ impl CreateModel {
                 .collect();
         let new_seeds = self.build_seeds();
         let old_seeds: Vec<menu::seeds::SeedId> = self.key_ids.iter().map(|(s, _)| *s).collect();
-        let mut held = Vec::new();
+        // The seeds whose record a field held, as they are after the change: a record is
+        // noted by its seed, so one that moved off its seat index is named too.
+        let had: Vec<menu::seeds::SeedId> = self
+            .key_ids
+            .iter()
+            .zip(&self.keys)
+            .filter(|(_, k)| !k.text.is_empty() || k.record.is_some())
+            .filter_map(|((o, _), _)| menu::seeds::carry(&old_seeds, &new_seeds, *o))
+            .collect();
         for (i, (s, l)) in ids.iter().enumerate() {
             // The same seed (S5-3's Identity) under the same letter keeps its field.
             let same = self.key_ids.get(i).is_some_and(|(o, ol)| {
                 ol == l && menu::seeds::carry(&old_seeds, &new_seeds, *o) == Some(*s)
             });
-            if !same && self.keys.get_mut(i).is_some_and(KeyField::clear) {
-                held.push(i);
+            if !same && let Some(k) = self.keys.get_mut(i) {
+                k.clear();
             }
         }
         self.keys.resize_with(ids.len(), KeyField::default);
+        let held: Vec<usize> = ids
+            .iter()
+            .enumerate()
+            .filter(|(j, (s, _))| {
+                had.contains(s) && self.keys[*j].text.is_empty() && self.keys[*j].record.is_none()
+            })
+            .map(|(j, _)| j)
+            .collect();
         self.seats = ids.iter().map(|(_, l)| *l).collect();
         let n = ids.len();
         self.key_ids = ids;

@@ -10488,8 +10488,14 @@ fn fh_rr_delete_moved_record_is_named() {
     assert!(m.key_field(0).text().is_empty() && !m.key_field(1).text().is_empty());
     let said = m.delete_clears_seats(everyday);
     m.delete_refuge(everyday).unwrap();
-    assert!(m.key_field(0).text().is_empty(), "Bob's record went with the Delete");
-    assert!(said.as_deref().is_some_and(|n| n.contains("Bob")), "{said:?}");
+    assert!(
+        m.key_field(0).text().is_empty(),
+        "Bob's record went with the Delete"
+    );
+    assert!(
+        said.as_deref().is_some_and(|n| n.contains("Bob")),
+        "{said:?}"
+    );
     assert!(m.cleared_notice().is_some_and(|n| n.contains("Bob")));
 }
 
@@ -10526,8 +10532,15 @@ fn fh_rr_remove_target_failed_save_leaves_focus() {
     fh_run(&mut session, job);
     assert!(session.done_step(&mut create, &restore).is_none());
     assert!(session.save_failed());
-    assert_eq!(session.focus(), Focus::Overview, "no focus on a removed refuge");
-    assert!(session.is_due_with(&create, &restore), "the removal is still due");
+    assert_eq!(
+        session.focus(),
+        Focus::Overview,
+        "no focus on a removed refuge"
+    );
+    assert!(
+        session.is_due_with(&create, &restore),
+        "the removal is still due"
+    );
     ops.fail_at(None);
     let job = session.begin_save_with(&create, &restore);
     fh_run(&mut session, job);
