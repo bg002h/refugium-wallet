@@ -6,6 +6,9 @@ mod balance_support;
 #[allow(dead_code)]
 mod support;
 mod watch_support;
+#[allow(dead_code)]
+#[path = "regtest_support/cards.rs"]
+mod cards;
 
 use std::time::Duration;
 
@@ -4967,4 +4970,46 @@ fn scp_walke_we6_move_target_range() {
         ),
         "T-AC-44"
     );
+}
+
+/// W-E6 (review s2 I2a): on a card whose epoch axis is time, mr's e_hi uses the median time less
+/// 180 days (MARGIN_SECONDS), not the raw median time. The card has `after(T + 4,000,000 s)` and
+/// epochs one year apart: at the tip time e_hi is 11, at the tip time less 180 days it is 10. So
+/// epoch 10 is handed out and epoch 11 is refused with T-AC-43.
+#[test]
+fn scp_walke_we6_move_target_time_margin() {
+    let anchor = support::TIP_TIME + 4_000_000;
+    let minted = cards::mint(
+        &format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({anchor}))))"),
+        2,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::Seconds(31_536_000),
+    );
+    let go = |src: u64| {
+        let wallets = [(0usize, src, DATE_CAL), (0, src + 1, DATE_CAL)];
+        let f = act_in_at(
+            restore_set_in(&minted.card),
+            &wallets,
+            Vec::new(),
+            &[send_support::out(
+                1,
+                0,
+                "0.75000000",
+                3,
+                &[format!("wsh(k0e{src})#aaaaaaaa").as_str()],
+            )],
+            (0, src),
+            Arc::new(|_, _| FirstEpoch::Epoch(0)),
+            ActionKind::Move,
+            TIP_HEIGHT,
+        );
+        let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, src, "R"));
+        (v[3].1, v[3].2.clone())
+    };
+    let (on10, why10) = go(9);
+    assert!(on10, "target 10 is within e_hi at the tip time less 180 days: {why10}");
+    let (on, why) = go(10);
+    assert!(!on, "target 11 is beyond e_hi at the tip time less 180 days: {why}");
+    assert!(why.contains("beyond what an heir's default recovery scan finds today"), "T-AC-43: {why}");
 }

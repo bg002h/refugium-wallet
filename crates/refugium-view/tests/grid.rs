@@ -2669,3 +2669,17 @@ fn grid_due_hover_target_must_be_listed() {
         "T-GR-39 then T-GR-41: no listed target"
     );
 }
+
+/// W-E6 (review s2): a cell's Move forward target is on only up to mr's hand-out limit.
+#[test]
+fn grp_move_target_stops_at_the_hand_out_limit() {
+    let mut fx = Fx::new();
+    fx.set_d(0, FirstEpoch::Epoch(0));
+    fx.coin(0, 0, 0, TIP - 10, 100);
+    let on = |fx: &Fx| fx.grid().cell(0, 0).map(|c| c.move_target);
+    assert_eq!(on(&fx), Some(true), "no limit: the listed wallet (0, 1) is the target");
+    fx.read.epochs.limit = vec![Some(1)];
+    assert_eq!(on(&fx), Some(true), "target 1 at the limit 1");
+    fx.read.epochs.limit = vec![Some(0)];
+    assert_eq!(on(&fx), Some(false), "target 1 beyond the limit 0");
+}

@@ -738,4 +738,35 @@ mod tests {
             ("24", "of 24 months left")
         );
     }
+
+    /// A both-dates wait wallet: the calendar date that comes first stays in the date clause of
+    /// the After caption and the Details row, whether or not the block date is the opening shown.
+    #[test]
+    fn both_dates_clause_names_the_calendar_date() {
+        let late = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2024-06-01; shape 0 (id 00000000)";
+        let shown = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,040,000 (estimated between 2024-07-01 and 2024-10-01); @1 from 2024-03-01; shape 0 (id 00000000)";
+        for (l, c) in [(late, "2024-06-01"), (shown, "2024-03-01")] {
+            let mut f = facts(Some(100), None);
+            f.src_label = l;
+            let p = picture(&f).unwrap();
+            assert!(p.after_caption.contains(c), "{}", p.after_caption);
+            let d = details(&f);
+            assert!(d.iter().any(|r| r.value.contains(c)), "{d:?}");
+        }
+    }
+
+    /// W-F8 (review s2 I2b): the After ring follows the Not-before height too: a coin confirmed at
+    /// the next block opens at 1,105,116 (105,116 blocks away at the walk's values), so the After
+    /// ring counts 24 months of 24, as the Before ring does.
+    #[test]
+    fn walkf_wf8_after_ring_follows_the_floor() {
+        let label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 65,535 blocks and from height 1,105,116 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+        let mut f = facts(Some(1), None);
+        f.src_label = label;
+        let p = picture(&f).unwrap();
+        assert_eq!(
+            (p.after.big.as_str(), p.after.small.as_str()),
+            ("24", "of 24 months left")
+        );
+    }
 }
