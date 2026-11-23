@@ -85,6 +85,7 @@ export struct WalletLane {
 
 // One Activity row (D3, D4).
 export struct WalletActivity {
+    what: string,
     when: string,
     block: string,
     amount: string,
@@ -151,6 +152,8 @@ export global ShellBridge {
     in property <bool> wallet-origin;
     in property <[WalletLane]> wallet-lanes;
     in property <[WalletActivity]> wallet-activity;
+    in property <string> wallet-activity-heading;
+    in property <string> wallet-activity-note;
     in property <[WalletWho]> wallet-who;
     // The actions card (SP-8 item 6): the four buttons in order, mr's panel text (empty when none
     // shows) and T-WS-15.

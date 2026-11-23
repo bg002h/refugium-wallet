@@ -3169,6 +3169,21 @@ fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
     );
 }
 
+/// W-A2-2: the wallet's list card is headed as a coin list, and no row says "Received".
+#[test]
+fn w_a2_2_gui_coin_list_heading_and_rows() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use slint::Model as _;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    assert_eq!(sb.get_wallet_activity_heading(), "Activity");
+    assert!(sb.get_wallet_activity_note().contains("not listed"));
+    let a = sb.get_wallet_activity().row_data(0).expect("a row");
+    assert_eq!(a.what, "Coin");
+    assert!(common::shows_line(&app, "Activity"));
+    assert!(!common::shows_line(&app, "Received"));
+}
+
 // ---- canvas-cmp-1122 fixes, PR A (wallet): S-7, S-10, G2-N3 ----------------------------------------------
 
 /// S-7: the date wallet's calendar tile is amber only when the holder must act (Open to heir, Move soon, an amber
