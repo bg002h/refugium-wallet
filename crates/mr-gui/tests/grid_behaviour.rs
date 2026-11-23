@@ -2940,7 +2940,7 @@ fn grid_origin_ring_visible() {
     pump_until(&app, "the cell", |_| true);
     let first = cells(&app).into_iter().next().expect("a cell").1;
     let (cp, cs) = (first.absolute_position(), first.size());
-    let shields: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "Shield")
+    let shields: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&app, "OriginShield")
         .filter(|s| {
             let p = s.absolute_position();
             p.x >= cp.x && p.x < cp.x + cs.width && p.y >= cp.y && p.y < cp.y + cs.height
@@ -2955,6 +2955,65 @@ fn grid_origin_ring_visible() {
         s.width,
         s.height
     );
+}
+
+/// The elements of one accessible role and label (an icon is an Image named as on the boards).
+fn icons(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label)
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Image))
+        .collect()
+}
+
+/// Walk finding (Brian 11-22), SynthGrid: a refuge label's glyph is the boards' line icon, a calendar for a date
+/// refuge and a stopwatch for a wait refuge, each an image named as on the board; the legend draws them too.
+#[test]
+fn walk_icons_refuge_glyph_is_line_icon() {
+    let app = dashboard_at(1440.0);
+    let rows = app.global::<GridBridge>().get_rows();
+    let waits = rows.iter().filter(|r| r.wait).count();
+    let dates = rows.row_count() - waits;
+    assert!(rows.row_count() > 0, "the fixture has refuges");
+    let cal = icons(&app, "Calendar: opens by date");
+    let sw = icons(&app, "Stopwatch: opens after a wait");
+    assert_eq!(cal.len(), dates, "one calendar icon per date refuge label");
+    assert_eq!(sw.len(), waits, "one stopwatch icon per wait refuge label");
+}
+
+/// Walk finding, SynthGrid and D4: the Origin numeral in a cell is the outline shield (an image named "Origin"),
+/// not the cropped raster logo; the wallet's date tile too.
+#[test]
+fn walk_icons_origin_numeral_is_outline_shield() {
+    let app = dashboard_at(1440.0);
+    edit_cell(&app, 0, 0, |c| {
+        c.origin = true;
+        c.wait = false;
+    });
+    pump_until(&app, "the cell", |_| true);
+    assert_eq!(icons(&app, "Origin").len(), 1, "one Origin line icon in the grid");
+    let logos = ElementHandle::find_by_element_type_name(&app, "Shield").count();
+    assert_eq!(logos, 1, "the header brand is the only raster logo; no cell carries one");
+}
+
+/// Walk finding, D3 and D4: the wallet title is led by the stopwatch (wait) or the calendar (date) line icon, and
+/// the date tile's Origin numeral is the outline shield.
+#[test]
+fn walk_icons_wallet_title_glyph_and_origin_tile() {
+    let app = dashboard_at(1440.0);
+    let first = cells(&app).into_iter().next().expect("a cell").1;
+    first.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    let sb = app.global::<ShellBridge>();
+    sb.set_wallet_body(true);
+    sb.set_wallet_is_wait(true);
+    pump_until(&app, "wait", |_| true);
+    assert_eq!(icons(&app, "Opens after a wait").len(), 1, "the stopwatch before the title");
+    assert_eq!(icons(&app, "Opens on a date").len(), 0);
+    sb.set_wallet_is_wait(false);
+    sb.set_wallet_origin(true);
+    pump_until(&app, "date", |_| true);
+    assert_eq!(icons(&app, "Opens on a date").len(), 1, "the calendar before the title");
+    assert_eq!(icons(&app, "Origin").len(), 1, "the date tile's Origin outline shield");
+    assert_eq!(ElementHandle::find_by_element_type_name(&app, "Shield").count(), 1, "the header brand is the only raster logo; not the tile");
 }
 
 /// G-S3: no older member list with Show details and a Send button under the grid key; Send is the wallet's.
