@@ -3379,13 +3379,17 @@ fn walk_i3_node_continue_send_keeps_from_card() {
     assert!(s.get_has_card(), "before: the fixed From card");
     app.invoke_rail_picked(3);
     pump_until(&app, "Node", |a| route(a) == Route::Node);
-    app.global::<mr_gui::ui::NodeBridge>().invoke_continue_pressed();
+    app.global::<mr_gui::ui::NodeBridge>()
+        .invoke_continue_pressed();
     pump_until(&app, "Send again", |a| route(a) == Route::RoundSend);
     let crumb_send = common::text_items(app.window())
         .into_iter()
         .any(|t| t.text == "Send" && t.within("Crumb"));
     assert!(crumb_send, "the shell: Send of the wallet");
-    assert!(s.get_has_card(), "the model: Send of the wallet (fixed From card)");
+    assert!(
+        s.get_has_card(),
+        "the model: Send of the wallet (fixed From card)"
+    );
 }
 
 /// W-I6: a rail press away from Send drops what was typed too; the next Send opens empty.
