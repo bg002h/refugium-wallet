@@ -588,3 +588,5 @@ Brian (pass 1 Q12) ruled the Recovery manual is reached from the Plates header, 
 ## Walk fixes (W-E7, W-E8, W-A2-5; builder choices 2026-11-22, speed ruling)
 
 The confirm picture's date clause (Refresh and Move forward: the After caption and the Details "Opens to your heirs" row) names the date by its block ("or at block N if that comes first") or its calendar date ("or on D if that comes first"), never "<E>'s date", and is left out when the opening shown is that date's own block. A date refuge's Before caption carries the same "about <month year>" estimate as the After caption. Move forward's Details row for the emptied source cell reads "Empty".
+
+A wait wallet whose label has both a `from height` date and a `from <date>` calendar date (T-AC-41/42, WAIT_BOTH) reads "or at block N or on D, if either comes first": the calendar date is never dropped. When the block date is the opening shown, the clause is "or on D if that comes first".

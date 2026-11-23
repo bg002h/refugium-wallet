@@ -134,13 +134,18 @@ fn about(h: u64, f: &Facts) -> Option<String> {
 }
 
 /// The clause that names the date a wait wallet's coins may open on instead, without the leading
-/// comma: "or at block N if that comes first" (a height date) or "or on D if that comes first" (a
-/// calendar date); `None` when the label has no date or the date is the opening `h` already shown
-/// (W-E7, W-E8).
+/// comma: "or at block N if that comes first" (a height date), "or on D if that comes first" (a
+/// calendar date) or "or at block N or on D, if either comes first" (both); the calendar date is
+/// never dropped. A height date equal to the opening `h` already shown is left out; `None` when
+/// nothing is left (W-E7, W-E8).
 fn date_clause(r: &Reading, h: u64) -> Option<String> {
-    match (r.epoch_date, &r.calendar_date) {
-        (Some(d), _) => (u64::try_from(d).ok() != Some(h))
-            .then(|| format!("or at {} if that comes first", format::block(d))),
+    let block = r
+        .epoch_date
+        .filter(|d| u64::try_from(*d).ok() != Some(h))
+        .map(format::block);
+    match (block, &r.calendar_date) {
+        (Some(b), Some(c)) => Some(format!("or at {b} or on {c}, if either comes first")),
+        (Some(b), None) => Some(format!("or at {b} if that comes first")),
         (None, Some(c)) => Some(format!("or on {c} if that comes first")),
         (None, None) => None,
     }
