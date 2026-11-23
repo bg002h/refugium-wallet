@@ -10475,3 +10475,63 @@ fn fh_s1i7_delete_that_clears_nothing_is_plain() {
     assert_eq!(session.overview(&create).unwrap().notice, None);
     let _ = (svc, path);
 }
+
+// ---- rw#180 fold re-review rows (Claude Opus 5.5, claude-opus-5-5) ---------------------------
+
+/// I-7: a Delete clears a record that moved off its seat index (Alice's field empty, Bob's
+/// pasted): the question names Bob first and the notice shows after.
+#[test]
+fn fh_rr_delete_moved_record_is_named() {
+    let mut m = bmo_mintable();
+    let everyday = fh_ids(&m)[0];
+    m.edit_key(0, "");
+    assert!(m.key_field(0).text().is_empty() && !m.key_field(1).text().is_empty());
+    let said = m.delete_clears_seats(everyday);
+    m.delete_refuge(everyday).unwrap();
+    assert!(m.key_field(0).text().is_empty(), "Bob's record went with the Delete");
+    assert!(said.as_deref().is_some_and(|n| n.contains("Bob")), "{said:?}");
+    assert!(m.cleared_notice().is_some_and(|n| n.contains("Bob")));
+}
+
+/// I-7: a Delete does not say it clears the record of a seat that held none (Bob had no
+/// record; Alice's goes with her refuge).
+#[test]
+fn fh_rr_delete_names_no_seat_that_held_nothing() {
+    let mut m = bmo_mintable();
+    let everyday = fh_ids(&m)[0];
+    m.edit_key(1, "");
+    assert_eq!(m.delete_clears_seats(everyday), None);
+    m.delete_refuge(everyday).unwrap();
+    assert_eq!(m.cleared_notice(), None);
+}
+
+/// I-2: the save after removing the target refuge fails: the focus leaves the removed refuge
+/// for the overview, the removal still due; a later save writes it.
+#[test]
+fn fh_rr_remove_target_failed_save_leaves_focus() {
+    let dir = scratch("fh-rr-remove-target-fail");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let path = dir.join("fh.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, bmo_mintable().to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+    let (mut session, mut create, restore) = open_asked(&svc, &path);
+    let vault = fh_ids(&create)[1];
+    assert!(session.edit_refuge(&mut create, vault));
+    create.remove_refuge(vault);
+    ops.fail_at(Some(Fail::Rename));
+    let job = session.refuge_removed(&mut create, &restore);
+    fh_run(&mut session, job);
+    assert!(session.done_step(&mut create, &restore).is_none());
+    assert!(session.save_failed());
+    assert_eq!(session.focus(), Focus::Overview, "no focus on a removed refuge");
+    assert!(session.is_due_with(&create, &restore), "the removal is still due");
+    ops.fail_at(None);
+    let job = session.begin_save_with(&create, &restore);
+    fh_run(&mut session, job);
+    let _ = session.press_close(&mut create);
+    let (_s2, c2, _r2) = open_asked(&svc, &path);
+    assert_eq!(fh_ids(&c2).len(), 1);
+}
