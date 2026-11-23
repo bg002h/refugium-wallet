@@ -339,6 +339,38 @@ fn send_screen_builds_and_saves() {
     );
     assert_eq!(std::fs::read(&open).unwrap(), b"a save file");
     drop(held);
+    // SL-E39: a hard link to a save file this process holds (a real OpenFile) is refused too.
+    {
+        use refugium_view::restore::scan_record::ConfigEnv;
+        use refugium_view::saveload::file::{
+            OpenFile, OsRandom, SaveServices, StdOps, SystemClock,
+        };
+        use refugium_view::saveload::format::{KdfParams, Password};
+        let svc = SaveServices {
+            clock: std::sync::Arc::new(SystemClock),
+            ops: std::sync::Arc::new(StdOps),
+            kdf: KdfParams::TEST,
+            random: std::sync::Arc::new(OsRandom),
+            env: ConfigEnv::default(),
+        };
+        let held_file = dir.join("held.dat");
+        let file = OpenFile::create(&svc, &held_file, Password::new("pw"), 1, Vec::new()).unwrap();
+        let held_bytes = std::fs::read(&held_file).unwrap();
+        let alias = dir.join("held-alias.psbt");
+        std::fs::hard_link(&held_file, &alias).unwrap();
+        s.set_save_path(alias.display().to_string().into());
+        press(&app, "Save");
+        assert!(
+            s.get_save_open() && !s.get_save_ask_replace(),
+            "a hard link to the held save file was not refused"
+        );
+        assert_eq!(
+            s.get_save_message(),
+            "This is the open save file. Choose another name."
+        );
+        assert_eq!(std::fs::read(&held_file).unwrap(), held_bytes);
+        drop(file);
+    }
     let path = dir.join("unsigned.psbt");
     s.set_save_path(path.display().to_string().into());
     press(&app, "Save");

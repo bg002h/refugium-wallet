@@ -24,8 +24,9 @@ use std::time::{Duration, Instant};
 
 use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{
-    Clock, CreateError, FileOps, LockError, LockGuard, OpenError, OpenFile, OsRandom, Random,
-    SaveError, SaveServices, StdOps, SystemClock, WriteFile, lock_path, tmp_path,
+    Clock, CreateError, FileId, FileOps, LockError, LockGuard, OpenError, OpenFile, OsRandom,
+    Random, SaveError, SaveServices, StdOps, SystemClock, WriteFile, export_refusal, lock_path,
+    tmp_path,
 };
 use refugium_view::saveload::format::{
     self, BODY_PLAINTEXT_LEN, BODY0_OFFSET, Body, BodyError, FILE_SIZE, HIDDEN_BODY_PLAINTEXT_LEN,
@@ -3459,6 +3460,8 @@ fn slp1_texts_match_spec() {
         ("T20", T20),
         ("T21", T21),
         ("T29", T29),
+        ("T49", T49),
+        ("T50", T50),
         ("T25", T25),
         ("T26", T26),
         ("T27", T27),
@@ -9115,4 +9118,391 @@ fn slzero_save_encode_leaves_no_heap_copy() {
         after <= before,
         "save (commit) left a copy of the encoded body: before {before}, after {after}"
     );
+}
+
+// ---- FIX_saveload_export_same_file: the export check by file identity and by hold ----
+
+/// A `FileOps` over the real file system whose `file_id` is planted: a chosen identity for chosen
+/// paths, or a chosen failure for one path, with a count of the calls.
+struct IdOps {
+    ids: Vec<(PathBuf, FileId)>,
+    fail: Option<PathBuf>,
+    calls: AtomicUsize,
+}
+
+impl IdOps {
+    fn new() -> Self {
+        IdOps {
+            ids: Vec::new(),
+            fail: None,
+            calls: AtomicUsize::new(0),
+        }
+    }
+}
+
+impl FileOps for IdOps {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+    fn file_id(&self, path: &Path) -> io::Result<FileId> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        if self.fail.as_deref() == Some(path) {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "planted"));
+        }
+        match self.ids.iter().find(|(p, _)| p == path) {
+            Some((_, id)) => Ok(*id),
+            None => StdOps.file_id(path),
+        }
+    }
+}
+
+#[test]
+fn sl1_export_same_file_by_identity() {
+    let dir = scratch("same-file-identity");
+    let svc = std_services();
+    // (a) A planted identity: an alias no test can make without root gives T29.
+    let a = dir.join("a.dat");
+    let alias = dir.join("alias.dat");
+    let other = dir.join("other.dat");
+    fs::write(&alias, b"alias").unwrap();
+    fs::write(&other, b"other").unwrap();
+    let fa = create_file(&svc, &a, "pw", vec![draft(1, 10)]);
+    let mut planted = IdOps::new();
+    planted.ids = vec![
+        (alias.clone(), FileId::new(7, 7)),
+        (a.clone(), FileId::new(7, 7)),
+        (other.clone(), FileId::new(7, 8)),
+    ];
+    assert_eq!(
+        export_refusal(&planted, &alias),
+        Some(texts::T29.to_owned())
+    );
+    assert_eq!(export_refusal(&planted, &other), None);
+    drop(fa);
+    // (b) Two held files, each refused through a hard link; a closed one is not.
+    let a = dir.join("a2.dat");
+    let b = dir.join("b.dat");
+    let mut fa = create_file(&svc, &a, "pw", vec![draft(1, 10)]);
+    let mut fb = create_file(&svc, &b, "pw", vec![draft(2, 10)]);
+    let a_alias = dir.join("a-alias.txt");
+    let b_alias = dir.join("b-alias.txt");
+    fs::hard_link(&a, &a_alias).unwrap();
+    fs::hard_link(&b, &b_alias).unwrap();
+    assert_eq!(
+        export_refusal(&StdOps, &a_alias),
+        Some(texts::T29.to_owned())
+    );
+    assert_eq!(
+        export_refusal(&StdOps, &b_alias),
+        Some(texts::T29.to_owned())
+    );
+    fb.close();
+    assert_eq!(
+        export_refusal(&StdOps, &b_alias),
+        None,
+        "a closed file's link"
+    );
+    // (c) A link made before a save names the old file; one made after names the new.
+    let a_old = dir.join("a-old.txt");
+    fs::hard_link(&a, &a_old).unwrap();
+    let id = item_id(&fa);
+    fa.save(id, &[draft(3, 8)]).unwrap();
+    assert_eq!(
+        export_refusal(&StdOps, &a_old),
+        None,
+        "a link made before the save"
+    );
+    let a_new = dir.join("a-new.txt");
+    fs::hard_link(&a, &a_new).unwrap();
+    assert_eq!(export_refusal(&StdOps, &a_new), Some(texts::T29.to_owned()));
+}
+
+#[test]
+fn sl1_export_identity_unreadable_refuses() {
+    let dir = scratch("identity-unreadable");
+    let svc = std_services();
+    let x = dir.join("x.dat");
+    fs::write(&x, b"x").unwrap();
+    let text = format!(
+        "Refugium Wallet could not check whether {} is the open save file: planted. Choose another name.",
+        x.display()
+    );
+    // (a) No file open: no identity is read.
+    let mut ops = IdOps::new();
+    ops.fail = Some(x.clone());
+    assert_eq!(export_refusal(&ops, &x), None);
+    assert_eq!(
+        ops.calls.load(Ordering::SeqCst),
+        0,
+        "no file open, no file_id call"
+    );
+    // (b) A file open, the failure on the export's path.
+    let a = dir.join("a.dat");
+    let _fa = create_file(&svc, &a, "pw", vec![draft(1, 10)]);
+    assert_eq!(export_refusal(&ops, &x), Some(text.clone()));
+    // (c) The failure on the open file's path: the text still names the export's path.
+    let mut ops = IdOps::new();
+    ops.fail = Some(a.clone());
+    assert_eq!(export_refusal(&ops, &x), Some(text));
+    // (d) Nothing at the export's path: no refusal.
+    assert_eq!(export_refusal(&ops, &dir.join("none.dat")), None);
+}
+
+#[test]
+fn sl1_export_refuses_other_process_alias() {
+    if let Ok(path) = std::env::var("SAVE_FILE_HOLD_CHILD") {
+        // The child: another window holding the save file open, saving on "SAVE".
+        let svc = std_services();
+        let mut f = OpenFile::open(&svc, Path::new(&path), pw("pw")).expect("child open");
+        println!("HELD");
+        io::stdout().flush().unwrap();
+        for line in io::stdin().lock().lines() {
+            if line.unwrap().trim() == "SAVE" {
+                let id = item_id(&f);
+                f.save(id, &[draft(3, 8)]).expect("child save");
+                println!("SAVED");
+                io::stdout().flush().unwrap();
+            }
+        }
+        return;
+    }
+    let dir = scratch("other-process-alias");
+    let path = dir.join("work.dat");
+    let other = dir.join("other.dat");
+    fs::write(&other, b"other").unwrap();
+    let svc = std_services();
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 10)]));
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "sl1_export_refuses_other_process_alias",
+            "--nocapture",
+        ])
+        .env("SAVE_FILE_HOLD_CHILD", &path)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut to_child = child.stdin.take().unwrap();
+    let mut lines = io::BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut wait_for = |word: &str| {
+        for line in lines.by_ref() {
+            if line.unwrap().trim() == word {
+                return;
+            }
+        }
+        panic!("the child never printed {word}");
+    };
+    wait_for("HELD");
+    let t29 = Some(texts::T29.to_owned());
+    let t50 = Some(texts::T50.to_owned());
+    // (a) The other window's own name: its .lock is held (T29, as on the base).
+    assert_eq!(export_refusal(&StdOps, &path), t29, "the held name");
+    assert_eq!(export_refusal(&StdOps, &other), None, "a different file");
+    // (b) A hard link to the file the other process holds.
+    let alias = dir.join("alias.dat");
+    fs::hard_link(&path, &alias).unwrap();
+    assert_eq!(
+        export_refusal(&StdOps, &alias),
+        t50,
+        "a hard link to a save file another process holds is not refused"
+    );
+    // (c) Unix: the holder's .lock deleted; the file's own name.
+    #[cfg(unix)]
+    {
+        fs::remove_file(lock_path(&path)).unwrap();
+        assert_eq!(
+            export_refusal(&StdOps, &path),
+            t50,
+            "another process's open file with its .lock gone is not refused"
+        );
+    }
+    // (d) The holder saves: the hold follows the new file; a link to the old one names a file
+    // nobody writes any more.
+    writeln!(to_child, "SAVE").unwrap();
+    to_child.flush().unwrap();
+    wait_for("SAVED");
+    assert_eq!(
+        export_refusal(&StdOps, &alias),
+        None,
+        "a link made before the save"
+    );
+    let alias2 = dir.join("alias2.dat");
+    fs::hard_link(&path, &alias2).unwrap();
+    assert_eq!(
+        export_refusal(&StdOps, &alias2),
+        t50,
+        "a link made after the save"
+    );
+    // (e) The holder ends without closing (killed): nothing is left held.
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(
+        export_refusal(&StdOps, &alias2),
+        None,
+        "a killed holder leaves no hold"
+    );
+    assert_eq!(export_refusal(&StdOps, &other), None, "a different file");
+}
+
+/// A `FileOps` over the real file system whose hold, hold probe and rename fail on demand.
+struct HoldFail {
+    hold: Mutex<Option<LockError>>,
+    probe: Mutex<Option<PathBuf>>,
+    rename: AtomicUsize,
+}
+
+impl HoldFail {
+    fn new() -> Self {
+        HoldFail {
+            hold: Mutex::new(None),
+            probe: Mutex::new(None),
+            rename: AtomicUsize::new(0),
+        }
+    }
+    fn fail_hold(&self, e: Option<LockError>) {
+        *self.hold.lock().unwrap() = e;
+    }
+}
+
+fn planted() -> io::Error {
+    io::Error::new(io::ErrorKind::PermissionDenied, "planted")
+}
+
+impl FileOps for HoldFail {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        StdOps.read(path)
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        if self.rename.load(Ordering::SeqCst) == 1 {
+            return Err(planted());
+        }
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+    fn hold(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        match self.hold.lock().unwrap().as_ref() {
+            Some(LockError::Held) => Err(LockError::Held),
+            Some(LockError::Failed(_)) => Err(LockError::Failed(planted())),
+            None => StdOps.hold(path),
+        }
+    }
+    fn is_held(&self, path: &Path) -> io::Result<bool> {
+        if self.probe.lock().unwrap().as_deref() == Some(path) {
+            return Err(planted());
+        }
+        StdOps.is_held(path)
+    }
+}
+
+#[test]
+fn sl1_hold_failures_fail_closed() {
+    let dir = scratch("hold-failures");
+    let path = dir.join("work.dat");
+    let ops = Arc::new(HoldFail::new());
+    let svc = services(ops.clone(), TestClock::at(1_000));
+    // (c) Create: the hold on the .tmp fails: nothing is left at the path or the .tmp.
+    ops.fail_hold(Some(LockError::Failed(planted())));
+    match OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]) {
+        Err(CreateError::LockFailed(e)) => assert_eq!(e.to_string(), "planted"),
+        other => panic!("create with a failing hold: {:?}", other.map(|_| ())),
+    }
+    assert!(
+        !path.exists() && !tmp_path(&path).exists(),
+        "create left a file"
+    );
+    ops.fail_hold(None);
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 10)]));
+    // (a, b) Open: a failing or held hold gives T19's error; the name lock is let go.
+    ops.fail_hold(Some(LockError::Failed(planted())));
+    match OpenFile::open(&svc, &path, pw("pw")) {
+        Err(OpenError::LockFailed(e)) => assert_eq!(e.to_string(), "planted"),
+        other => panic!("open with a failing hold: {:?}", other.map(|_| ())),
+    }
+    assert!(lock_is_free(&path), "the name lock is let go");
+    ops.fail_hold(Some(LockError::Held));
+    match OpenFile::open(&svc, &path, pw("pw")) {
+        Err(OpenError::LockFailed(e)) => assert_eq!(e.kind(), io::ErrorKind::WouldBlock),
+        other => panic!("open with a held hold: {:?}", other.map(|_| ())),
+    }
+    ops.fail_hold(None);
+    let mut f = OpenFile::open(&svc, &path, pw("pw")).expect("open");
+    assert!(StdOps.is_held(&path).unwrap(), "the open file is held");
+    // (d) Save: the hold on the .tmp fails: nothing is written, the file stays open and held.
+    let before = fs::read(&path).unwrap();
+    ops.fail_hold(Some(LockError::Failed(planted())));
+    let id = item_id(&f);
+    match f.save(id, &[draft(2, 8)]) {
+        Err(SaveError::Write(e)) => assert_eq!(e.to_string(), "planted"),
+        other => panic!("save with a failing hold: {other:?}"),
+    }
+    assert_eq!(fs::read(&path).unwrap(), before, "the file is unchanged");
+    assert!(!tmp_path(&path).exists(), "the .tmp is removed");
+    assert!(
+        f.is_open() && StdOps.is_held(&path).unwrap(),
+        "still open and held"
+    );
+    ops.fail_hold(None);
+    // (e) Save: the rename fails: the file is held again.
+    ops.rename.store(1, Ordering::SeqCst);
+    assert!(matches!(
+        f.save(id, &[draft(2, 8)]),
+        Err(SaveError::Write(_))
+    ));
+    assert!(
+        StdOps.is_held(&path).unwrap(),
+        "held again after a failed rename"
+    );
+    ops.rename.store(0, Ordering::SeqCst);
+    f.save(id, &[draft(2, 8)]).expect("save");
+    assert!(StdOps.is_held(&path).unwrap(), "the saved file is held");
+    // (f) The export probe: an error gives T49 naming the export's path; nothing there and a
+    // folder give no refusal.
+    let x = dir.join("x.dat");
+    fs::write(&x, b"x").unwrap();
+    *ops.probe.lock().unwrap() = Some(x.clone());
+    assert_eq!(
+        export_refusal(ops.as_ref(), &x),
+        Some(texts::fill(
+            texts::T49,
+            &[("path", &x.display().to_string()), ("error", "planted")]
+        ))
+    );
+    assert_eq!(export_refusal(ops.as_ref(), &dir.join("none.dat")), None);
+    assert_eq!(export_refusal(&StdOps, &dir), None, "a folder");
+    // (g) Close lets the hold go.
+    f.close();
+    assert!(!StdOps.is_held(&path).unwrap(), "close lets the hold go");
 }
