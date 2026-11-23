@@ -11,7 +11,7 @@
 #           planted mutants makes its row fail (PNFKD: Password::new collects the NFKD form
 #           without sizing it first; PCLEAR: T5 empties Password with clear(); PDEREF: a typed
 #           password replaces the old one through the Zeroizing deref; PGROW: records_bytes
-#           grows from an empty Vec); then cargo fmt --check, clippy -D warnings on the
+#           grows from an empty Vec; PTRIED: the failed save's tried draft is a plain Vec<u8>); then cargo fmt --check, clippy -D warnings on the
 #           workspace (Linux target) and refugium-view's whole nextest suite on that tree
 #   all     red then proof
 #

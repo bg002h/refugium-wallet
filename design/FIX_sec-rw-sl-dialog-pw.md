@@ -1060,7 +1060,8 @@ rows, because they cannot go green under this FIX.
 
 `red` applies the row block only and expects 9 of 9 rows to fail for their reasons. `proof` applies both blocks and
 expects 9 of 9 rows to pass. It then plants five mutants, each caught by its row: PNFKD, an unsized NFKD collect; PCLEAR,
-`clear()` at T5; PDEREF, assigning through the deref; PGROW, an unsized `records_bytes`. Last, it runs
+`clear()` at T5; PDEREF, assigning through the deref; PGROW, an unsized `records_bytes`; PTRIED, a plain
+`Vec<u8>` for the failed save's `tried` draft. Last, it runs
 `cargo fmt --check`, workspace clippy `-D warnings` and refugium-view's whole nextest suite. The script's header
 lists what it does not cover: the windows, xvfb and regtest jobs, other crates' suites, the deny, codec and
 unwrap-deny jobs, and the prose.
