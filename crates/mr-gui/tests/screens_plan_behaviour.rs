@@ -3588,3 +3588,37 @@ fn canvas_q25_eyebrow_shown_above_title() {
         .expect("the title");
     assert!(e.rect.1 + e.rect.3 <= title.rect.1 + 0.5, "above the title");
 }
+
+/// G5-N1 (cmp-G5, architect Q20): the Create and Restore step rails end in the node mark
+/// (dot, state word, "Block <height>"), at every width the step rails render (board D7).
+#[test]
+fn canvas_g5_n1_wizard_rails_node_mark() {
+    let app = dashboard_at(1440.0);
+    let n = app.global::<NodeBridge>();
+    n.set_state_name("Synced".into());
+    n.set_block_line("Block 324,700".into());
+    for r in [Route::CreateSetup, Route::Restore] {
+        for width in [1440.0, 1000.0, 960.0] {
+            app.global::<ShellBridge>().set_route(r);
+            resize(&app, width);
+            let texts = common::text_items(app.window());
+            let name = texts
+                .iter()
+                .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+                .unwrap_or_else(|| panic!("no node state word on {r:?} at {width}"));
+            let block = texts
+                .iter()
+                .find(|t| t.within("RailNodeMark") && t.text == "Block 324,700")
+                .unwrap_or_else(|| panic!("no Block line on {r:?} at {width}"));
+            assert!(
+                block.rect.1 >= name.rect.1 + name.rect.3 - 0.5,
+                "Block under the name on {r:?} at {width}"
+            );
+            assert_eq!(
+                ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+                0,
+                "no footer bar on {r:?}"
+            );
+        }
+    }
+}

@@ -445,7 +445,7 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        // The round's Create (D23-3), with the same status bar.
+        // The round's Create (D23-3): its step rail ends in the node mark (SP-3, E21).
         if ShellBridge.route == Route.create-setup: create-keys := PageKeys {
             // SL-E36: Create's save dialog is inside CreateScreen.
             paging: !CreateBridge.save-open;
@@ -471,7 +471,7 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        // The round's Restore (D23-4), with the same status bar.
+        // The round's Restore (D23-4): its step rail ends in the node mark (SP-3, E21).
         if ShellBridge.route == Route.restore: restore-keys := PageKeys {
             paged(k) => { restore-screen.page(k); }
             VerticalLayout {

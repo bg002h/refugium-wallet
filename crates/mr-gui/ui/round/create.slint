@@ -8,6 +8,7 @@ import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } f
 import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 import { Modal } from "modal.slint";
+import { RailNodeMark } from "../rail.slint";
 import { SaveLoadBridge } from "save_dialog.slint";
 import { RestoreBridge } from "restore.slint";
 import { OverviewBridge, OverviewPage } from "overview.slint";
@@ -3547,6 +3548,8 @@ component CreateRail inherits VerticalLayout {
     Muted { text: CreateBridge.steps-reason; }
     // Not a selectable block (§8.3 "The rail").
     Muted { text: CreateBridge.rail-note; }
+    // G5-N1 (SP-3, E21): the node mark at the rail's foot.
+    RailNodeMark { min-height: 72px; }
 }
 
 // §8.3 "The action bar" [D24-E21] (P-21): below the step page, outside its

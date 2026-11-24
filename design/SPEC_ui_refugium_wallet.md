@@ -4453,7 +4453,7 @@ Step 3 needs attention while any of its key fields shows the Cleared text ("Key 
 after a change"); otherwise it is done while every seat has an accepted key record and the
 other-cards tick is ticked. Step 4 is done while a card is Minted; it needs attention from
 a change that clears a Minted card ("Gating this round") until the next Mint gives
-Minted. Step 5 has no status. A step with none of these has no status.
+Minted. Step 5 is done once a later step is reached (architect Q21, G5-5). A step with none of these has no status.
 
 **Step 1's cards** [D24-E22] (signet walk 2, W-4, W-35). Under the intro, the detail
 switch: a pill group (`panel` ground, 1 px `line` border, radius 12 px, 4 px padding, 4 px

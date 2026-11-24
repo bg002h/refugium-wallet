@@ -8,6 +8,7 @@ import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from 
 import { RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { CrRail, DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
+import { RailNodeMark } from "../rail.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
@@ -421,6 +422,8 @@ component RestoreRail inherits VerticalLayout {
         };
         picked => { let ok = RestoreBridge.open-step(r.number); }
     }
+    // G5-N1 (SP-3, E21): the node mark at the rail's foot.
+    RailNodeMark { min-height: 72px; }
 }
 
 // UI §6: on a narrow window the step rail stacks above the step, in the

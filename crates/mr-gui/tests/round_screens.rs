@@ -6230,6 +6230,13 @@ fn round_type_roles() {
                 }
                 continue;
             }
+            // G5-N1: the step rail's node mark (SP-3): the state name and the Block line, 12 px.
+            if t.within("RailNodeMark") {
+                if !look_is(t, SANS, 400, 12.0, 0.0, Some(C_MUTED)) {
+                    fail(&mut failures, "the rail's node mark", t);
+                }
+                continue;
+            }
             if t.within("TickBox") && t.text == "✓" {
                 if !look_is(t, SANS, 400, 14.0, 0.0, Some(C_ON_FROST)) {
                     fail(&mut failures, "a tick's check mark", t);

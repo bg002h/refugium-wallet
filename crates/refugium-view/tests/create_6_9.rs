@@ -1884,3 +1884,20 @@ fn c6e_wait_file_bmo() {
         Some("Finish Closing sitting first.")
     );
 }
+
+/// G5-5 (architect Q21): on a preset, step 5 "Plate plan" is done once a later step is reached.
+#[test]
+fn canvas_g5_5_step5_done_once_later_step_reached() {
+    let mut m = preset_minted();
+    assert_ne!(
+        m.rail()[4].status,
+        RailStatus::Done,
+        "step 5 not yet passed"
+    );
+    assert!(m.open_step(6));
+    assert_eq!(m.rail()[4].status, RailStatus::Done, "on step 6");
+    assert!(m.rail()[4].open);
+    // Back on step 5 itself it is not done.
+    assert!(m.open_step(5));
+    assert_ne!(m.rail()[4].status, RailStatus::Done, "on step 5");
+}
