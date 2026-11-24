@@ -75,7 +75,7 @@ for repo, path, sha, a, b, anchor in cites:
     if anchor in seg: ok(f"cite {repo}:{path}@{sha}:L{a} \"{anchor[:50]}\"")
     else: fail(f"cite {repo}:{path}@{sha}:L{a}-L{b}: anchor \"{anchor}\" not there (line: {lines[a-1][:90] if a <= len(lines) else 'past end'!r})")
 if not cites: fail("no cites found")
-loose = len(re.findall(r"\(at (?!<repo>|…)", flat)) - len(cites)
+loose = len(re.findall(r"\(at (?!<repo>|…|its seeds prompt)", flat)) - len(cites)
 if loose: fail(f"{loose} `(at …` cites not of the form (at <repo>:<path>@<commit>:L<n> \"<anchor>\")")
 
 # 2. walk texts
