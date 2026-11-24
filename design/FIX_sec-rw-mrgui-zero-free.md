@@ -3,13 +3,12 @@
 Author: Claude Opus 5.5 (claude-opus-5-5), 2026-11-22. Class: other (not a funds path). Track: small (no flag,
 type a holder sees, command or holder-visible text; ruled by coordinator
 agent-reports/architect-sec-dialogpw-guiresidual.md Point 1 Q1, option (a)). Base: origin/main
-d2ff01b3185088fc003fefde6ed358562cea3761; every line number below is at that base. Gate:
-`FIX=design/FIX_sec-rw-mrgui-zero-free.md nix develop .# -c bash scripts/sec-rw-mrgui-zero-free-fix-gate.sh all`
+3400a779335e11d21b481aec482aa468bb6f432c; every line number below is at that base. Gate:
+`FIX=design/FIX_sec-rw-mrgui-zero-free.md env -u DISPLAY -u WAYLAND_DISPLAY PATH=/scratch/cache/fakebin:$PATH nix develop "git+file://$PWD" -c bash scripts/sec-rw-mrgui-zero-free-fix-gate.sh all`
 (committed with this document; its header says what it does not cover). Modelled on mnemonic-refugium's
 FIX_sec-mr-valve-zero-free (branch fix/sec-mr-valve-zero-free, c2a770e6; reviews r1 and r2); section 9 lists where
 this one differs. It touches only mr-gui (a new module, `lib.rs`'s module list, `main.rs`), one new test file and one
-sentence of design/SPEC_ui_refugium_wallet.md; no file of FIX_sec-rw-sl-dialog-pw (862f14b4), which it may be built
-beside.
+sentence of design/SPEC_ui_refugium_wallet.md; no file of FIX_sec-rw-sl-dialog-pw, whose build merged as rw#186 (9b27f8e4).
 
 ## 1. Rows this closes
 
@@ -17,7 +16,7 @@ beside.
 |---|---|---|
 | secfix-rw-sldlg-zxcvbn-copies | I | closes it at the build merge: the copies zxcvbn makes and frees are zeroed when freed; row `zf_zxcvbn_frees_no_password` goes from 144 freed copies on the base to 0 |
 | secfix-rw-sldlg-model-draft-churn | M | closes it at the build merge (the row names freed copies; the copies the models hold live are A5b's `k-arena-absent`); row `zf_create_draft_frees_no_name` goes from 4 to 0 for `to_draft`; the due check's and open's churn close by the same mechanism, not by their own row |
-| saveload-plaintext-not-zeroized | I | closes its freed half (`items.rs` `loaded_draft`'s clone and `Continuation` when freed, the models' churn). The row closes when this FIX and FIX_sec-rw-sl-dialog-pw have both merged (architect Q2) |
+| saveload-plaintext-not-zeroized | I | closes its freed half (`items.rs` `loaded_draft`'s clone and `Continuation` when freed, the models' churn). FIX_sec-rw-sl-dialog-pw's build merged as rw#186 (9b27f8e4), so the row closes at this FIX's build merge (architect Q2) |
 
 Narrowed, not closed (section 8 says why): `saveload-argon2-zeroize-off` and `rw163-s1-m2-argon2-matrix` (argon2's
 heap blocks, the memory matrix included, are zeroed when freed; its stack copies are not, and the `zeroize` feature
@@ -32,7 +31,7 @@ No FOLLOWUPS line is added in the PR. After the merge, the coordinator updates t
 `malloc` on Linux, `HeapAlloc` on Windows). Neither clears a freed block, the old block a moving `realloc` leaves, or the
 tail an in-place shrink splits off. So every plain copy of a secret that Rust code in mr-gui makes and drops stays
 readable in freed heap until the block is reused. The measured case: SL-13's strength check
-(`crates/refugium-view/src/saveload/model.rs:224-226`, `weak_password`, called on every edit of "Password" from the
+(`crates/refugium-view/src/saveload/model.rs:225-227`, `weak_password`, called on every edit of "Password" from the
 12th character on through the probe at `crates/mr-gui/src/save_load.rs:243-247`) passes the typed password to
 `zxcvbn::zxcvbn`, which frees 144 heap blocks still holding it on one call with a 22-character password (row
 `zf_zxcvbn_frees_no_password` on the base). The Create and Restore models free draft copies the same way
@@ -177,7 +176,7 @@ No existing test changes. Seven new rows, in three test binaries:
   the `#[global_allocator]` line (gate plant PNOGLOBAL). It checks installation only; the whole-block check is the
   unit rows'.
 - Two rows in a new integration test binary `crates/mr-gui/tests/zero_free_residue.rs`, whose global allocator is
-  `ZeroFree` over FIX_sec-rw-sl-dialog-pw's scanning allocator `Scan` (hands out zeroed blocks; while armed, counts
+  `ZeroFree` over FIX_sec-rw-sl-dialog-pw's scanning allocator `Scan` (as in crates/refugium-view/tests/save_residue.rs, rw#186) (hands out zeroed blocks; while armed, counts
   blocks it is given to free that hold the 8-byte marker `Qz7Lw2Vx`). Behind `ZeroFree`, `Scan` sees each block
   after it was zeroed, so a count above 0 is a freed copy `ZeroFree` did not wipe. Each test runs in its own process
   under nextest, so the counter is the test's own.
@@ -494,7 +493,7 @@ index 00000000..eba26f21
 +static ARMED: AtomicBool = AtomicBool::new(false);
 +static HITS: AtomicUsize = AtomicUsize::new(0);
 +
-+/// The scanning allocator `ZeroFree` wraps here (the scan of FIX_sec-rw-sl-dialog-pw).
++/// The scanning allocator `ZeroFree` wraps here (the scan of FIX_sec-rw-sl-dialog-pw, as in crates/refugium-view/tests/save_residue.rs, rw#186).
 +struct Scan;
 +
 +// SAFETY: every call goes to `System`; `alloc` zeroes the block so `dealloc` reads only bytes
@@ -636,12 +635,12 @@ binary keeps its own allocator. Seven new rows (section 5).
 2. GREEN commit: blocks `fix-D-code` and `fix-D-spec`. The RED command prints `7 tests run: 7 passed`; then the
    full CI surface (the gate's `proof` stage, and CI on the PR head: linux, windows, xvfb jobs).
 3. After merge (coordinator, not in the PR): `secfix-rw-sldlg-zxcvbn-copies` and
-   `secfix-rw-sldlg-model-draft-churn` closed at the merge commit; `saveload-plaintext-not-zeroized` closed once
-   FIX_sec-rw-sl-dialog-pw's build has also merged; the narrowed rows of section 1 annotated.
+   `secfix-rw-sldlg-model-draft-churn` closed at the merge commit; `saveload-plaintext-not-zeroized` closed at the
+   merge commit (rw#186 merged first); the narrowed rows of section 1 annotated.
 
 ## 11. Gate
 
-`FIX=design/FIX_sec-rw-mrgui-zero-free.md nix develop .# -c env -u DISPLAY -u WAYLAND_DISPLAY bash scripts/sec-rw-mrgui-zero-free-fix-gate.sh all`
+`FIX=design/FIX_sec-rw-mrgui-zero-free.md env -u DISPLAY -u WAYLAND_DISPLAY PATH=/scratch/cache/fakebin:$PATH nix develop "git+file://$PWD" -c bash scripts/sec-rw-mrgui-zero-free-fix-gate.sh all`
 (stages red and proof: the rows, five plants, fmt, clippy for Linux and windows-gnu, check-unwrap-deny static, and
 mr-gui's whole nextest suite). Run by the author 2026-11-23 (OUT=/scratch/cache/zf-gate3), `fails: 0`, exit 0, 43 `ok`
 lines: red (every expect line, six rows fail, the guard row passes), GREEN `7 tests run: 7 passed`, the five plants

@@ -21,11 +21,11 @@
 # Environment:
 #   FIX   the FIX document (required; its ```diff fix-<D|R>-<key> blocks are extracted in
 #         document order and applied R first, then D: D production and spec, R rows)
-#   BASE  the commit the trees start from (default: d2ff01b3, origin/main when the FIX was written)
+#   BASE  the commit the trees start from (default: 3400a779, origin/main when the FIX was written)
 #   OUT   the output dir (default: a new dir under /scratch/cache)
 #   JOBS  nextest build and run jobs (default: 2; the host is RAM-bound)
 # Each tree builds in its own target/ (never a shared CARGO_TARGET_DIR). Checks `cargo --version`
-# against the 1.92.0 pin. Run it inside the dev shell (`nix develop .# -c bash <this>`), with no
+# against the 1.92.0 pin. Run it inside the dev shell (`nix develop "git+file://$PWD" -c bash <this>`), with no
 # DISPLAY or WAYLAND_DISPLAY, as CI's linux job does.
 #
 # It does NOT cover: the windows job (MinGW nextest and doc tests: the main.rs row is Linux only,
@@ -42,7 +42,7 @@ unset CARGO_TARGET_DIR
 mode=${1:-all}
 [ -n "${FIX:-}" ] || { echo "FAIL environment variable FIX not set"; exit 2; }
 FIX=$(realpath "$FIX")
-BASE=${BASE:-d2ff01b3185088fc003fefde6ed358562cea3761}
+BASE=${BASE:-3400a779335e11d21b481aec482aa468bb6f432c}
 JOBS=${JOBS:-2}
 out=${OUT:-$(mktemp -d "${TMPBASE:-/scratch/cache}/sec-rw-mrgui-zero-free-fix-gate.XXXX")}
 mkdir -p "$out"; echo "output dir: $out"
