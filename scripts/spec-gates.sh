@@ -5,6 +5,10 @@
 # Each gate runs from the repository root, with its own default spec. Exit 0
 # when all pass, 1 when any fails (the failing gates are named on stderr).
 #
+# It refuses to run (exit 2, naming both versions) when the installed `mr` is
+# not the one the specs name ("Re-baselined pin" in the s4, s5 and s6 specs) or
+# the installed `mnemonic` is below the version the s5 spec names.
+#
 # It does NOT check anything itself, and it does not run the plan gates
 # (plan-*-gate.sh) or w14s4-spec-gate.sh (not in the standing list).
 #
@@ -17,6 +21,24 @@ cd "$here/.."
 # file from the caller (this script names no docs file: ci/code-docs-check.sh).
 export SL_BASE_REV=${SL_BASE_REV:-9565dc06a13cf1f9da5b21ab5122ffc4d93305b1}
 [ -n "${FOLLOWUPS_FILE:-}" ] || { echo "usage: FOLLOWUPS_FILE=<the follow-ups file> $0" >&2; exit 2; }
+
+# Version guard: the specs' "Re-baselined pin" paragraphs name the mr the rows
+# were run on; the s5 spec's S5-C00 row names the least mnemonic.
+MR_BIN=${MR:-mr}; MNEMONIC_BIN=${MNEMONIC:-mnemonic}
+pin_mr=$(grep -h '^\*\*Re-baselined pin' design/SPEC_w14s2_s4_create.md design/SPEC_w14s2_s5_seeds.md design/SPEC_w14s2_s6_kits.md | grep -o '`mr [^`]*`')
+[ "$(printf '%s\n' "$pin_mr" | wc -l)" = 3 ] && [ "$(printf '%s\n' "$pin_mr" | sort -u | wc -l)" = 1 ] || { echo "spec-gates: the s4, s5 and s6 specs do not each name the same one pinned mr" >&2; exit 2; }
+want_mr=$(printf '%s\n' "$pin_mr" | head -1); want_mr=${want_mr#\`}; want_mr=${want_mr%\`}
+have_mr=$("$MR_BIN" --version 2>&1 | head -1)
+if [ "$have_mr" != "$want_mr" ]; then
+  echo "spec-gates: refusing to run: installed '$have_mr' but the specs name '$want_mr' (build mr at that rev, or set MR=<path>)" >&2
+  exit 2
+fi
+want_mn=$(sed -n 's/^out>= mnemonic \([0-9.]*\)$/\1/p' design/SPEC_w14s2_s5_seeds.md | head -1)
+have_mn=$("$MNEMONIC_BIN" --version 2>&1 | sed -n 's/^mnemonic \([0-9][0-9.]*\).*/\1/p' | head -1)
+if [ -z "$want_mn" ] || [ -z "$have_mn" ] || [ "$(printf '%s\n%s\n' "$want_mn" "$have_mn" | sort -V | head -1)" != "$want_mn" ]; then
+  echo "spec-gates: refusing to run: installed mnemonic '${have_mn:-none}' but the s5 spec names mnemonic $want_mn or later (set MNEMONIC=<path>)" >&2
+  exit 2
+fi
 
 GATES=(s4-spec-gate s5-spec-gate s6-spec-gate preset-spec-gate spec-saveload-gate)
 
