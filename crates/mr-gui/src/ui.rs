@@ -1,6 +1,6 @@
-//! The module `slint::include_modules!` generates from `ui/app.slint`.
-//!
-//! This is the one module of `mr-gui` that does NOT deny `clippy::unwrap_used`
-//! and `clippy::expect_used`: the generated code emits `.unwrap()` (addendum
-//! G-5a; plan A0). Write no hand-written code here.
-slint::include_modules!();
+//! The Slint UI module, generated in the `mr-gui-ui` crate (B1) so the large
+//! generated code compiles once. Re-exported here so `crate::ui::X` and
+//! `mr_gui::ui::X` stay as they were.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+pub use mr_gui_ui::*;

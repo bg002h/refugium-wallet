@@ -23,6 +23,8 @@ path = "src/main.rs"
 
 [dependencies]
 slint = { workspace = true }
+# B1: the generated Slint module, compiled once in its own crate.
+mr-gui-ui = { path = "../mr-gui-ui" }
 # C9-11 (`app_settings`): the settings file's JSON and the SHA-256 of its explained keys; both
 # packages are already in the graph (refugium-view links them), so nothing new is built.
 serde_json = "1.0.151"
@@ -79,8 +81,6 @@ windows-sys = { version = "0.52", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[build-dependencies]
-slint-build = { workspace = true }
 
 [dev-dependencies]
 i-slint-backend-testing = { workspace = true }

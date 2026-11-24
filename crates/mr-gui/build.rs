@@ -1,5 +1,4 @@
-//! Compiles the Slint UI with every image and font embedded (addendum G-2),
-//! and stamps the git commit into `mr-gui --version` (process audit
+//! Stamps the git commit into `mr-gui --version` (process audit
 //! 2026-10-06, Part 2 item A): `MR_GUI_GIT_COMMIT` is HEAD's 8-digit short
 //! hash, with `-dirty` when a tracked file differs from HEAD, or `unknown`
 //! when this crate is not built from its own git checkout (the Nix builds'
@@ -15,21 +14,6 @@ fn main() {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
     let stamp = stamp(&manifest).unwrap_or_else(|| "unknown".to_owned());
     println!("cargo:rustc-env=MR_GUI_GIT_COMMIT={stamp}");
-
-    let mut config = slint_build::CompilerConfiguration::new()
-        .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
-    // Element ids and type names for the testing API (addendum G-19, G-20) in
-    // the dev and test profiles only (cargo's PROFILE is "debug" for both);
-    // release builds carry none.
-    println!("cargo:rerun-if-env-changed=PROFILE");
-    if std::env::var("PROFILE").is_ok_and(|p| p == "debug") {
-        config = config.with_debug_info(true);
-    }
-    let entry = "ui/app.slint";
-    if let Err(e) = slint_build::compile_with_config(entry, config) {
-        eprintln!("slint compile failed: {e}");
-        std::process::exit(1);
-    }
 }
 
 /// `git -C <root> <args>`, its trimmed stdout when it succeeds.
@@ -81,9 +65,8 @@ fn stamp(manifest: &Path) -> Option<String> {
     if let Some(r) = git(root, &["symbolic-ref", "-q", "HEAD"]) {
         watch.push(common.join(r));
     }
-    // The sources are not watched here: a re-run also redoes the Slint
-    // compile, so `-dirty` is as of the last commit, checkout or clean
-    // build (a release build is always from a clean checkout).
+    // The sources are not watched here, so `-dirty` is as of the last commit,
+    // checkout or clean build (a release build is always from a clean checkout).
     for p in watch.iter().filter(|p| p.exists()) {
         println!("cargo:rerun-if-changed={}", p.display());
     }

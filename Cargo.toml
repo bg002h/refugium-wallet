@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mr-gui", "crates/refugium-node", "crates/refugium-view"]
+members = ["crates/mr-gui", "crates/mr-gui-ui", "crates/refugium-node", "crates/refugium-view"]
 # The patched accesskit_atspi_common below is a path dependency, not a member.
 exclude = ["third_party/accesskit_atspi_common", "fuzz"]
 
