@@ -1557,8 +1557,8 @@ fn w_e1_card_dots_level_with_first_line() {
     let (app, _installed) = app_with_api(&sc, None, spy);
     shell::start_up_connect(&app);
     settle(&app);
-    by_role(&app, AccessibleRole::Button, "Create a Refugium")
-        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Create a Refugium").next())
+    by_role(&app, AccessibleRole::Button, "Create a New Refugium")
+        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Create a New Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
     settle(&app);
