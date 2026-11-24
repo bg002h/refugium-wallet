@@ -49,6 +49,7 @@ fn assert_disabled(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &Nod
     assert!(!v.build.enabled, "{case}: Build disabled");
     assert!(v.review.is_none(), "{case}: no Review");
     assert!(v.save_label.is_none(), "{case}: no Save");
+    assert!(v.footer.is_none(), "{case}: no footer while Send is off");
     assert!(
         !s.gate(b, m, node).enabled,
         "{case}: the Send button is disabled"
@@ -1401,7 +1402,7 @@ fn send_review() {
         "the inputs' count and sum"
     );
     assert_eq!(r.fee_warning, None);
-    assert_eq!(r.not_signed, not_signed("@0 any time"));
+    assert_eq!(r.not_signed, not_signed("Owner"));
     assert!(
         r.lines
             .iter()
@@ -1489,7 +1490,12 @@ fn send_review() {
     .unwrap();
     let v = view(&s, &b, &m, &node);
     let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
-    assert_eq!(r.not_signed, not_signed("@0 any time or @1 any time"));
+    assert_eq!(r.not_signed, not_signed("Owner or Heir or emergency key"));
+    // The same wallet's own plain line uses these role words (canvas Q19).
+    assert_eq!(
+        v.from[0].plain.as_deref(),
+        Some("Owner: any time · Heir or emergency key: any time")
+    );
 }
 
 // ---- send-actual-fee-rate (architect-send-actual-fee-rate, Brian 2026-11-20) -----------
@@ -1720,6 +1726,11 @@ fn send_save_binary() {
         view(&s, &b, &m, &node).saved,
         vec![saved_to(&shown), SAME_COINS.to_owned()]
     );
+    assert_eq!(
+        view(&s, &b, &m, &node).footer,
+        Some("The PSBT is saved. Nothing moves until it is signed and sent."),
+        "canvas Q11: the saved footer"
+    );
 
     // A file there: asked before replacing; nothing written until Replace.
     let other = home.join("other.psbt");
@@ -1856,7 +1867,7 @@ fn send_not_signed_documentation() {
     let v = view(&s, &b, &m, &node);
     assert_eq!(
         v.review.as_ref().map(|r| r.not_signed.clone()),
-        Some(not_signed("@0 any time")),
+        Some(not_signed("Owner")),
         "the Not signed text"
     );
     assert!(
@@ -1864,7 +1875,7 @@ fn send_not_signed_documentation() {
             .unwrap()
             .lines
             .last()
-            .is_some_and(|l| *l == not_signed("@0 any time"))
+            .is_some_and(|l| *l == not_signed("Owner"))
     );
     let path = tmp("doc").join("unsigned.psbt");
     assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
@@ -2525,14 +2536,14 @@ fn stop_2_review_line_forms() {
     assert_eq!(
         r.lines,
         vec![
+            "Inputs: 2, 0.00200000 sBTC".to_owned(),
             format!("{PAY}: 0.00150000 sBTC"),
             format!(
-                "{}: 0.00049859 sBTC (Change, back to this Refugium)",
+                "{}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)",
                 addr(1, 0)
             ),
             "Fee: 0.00000141 sBTC".to_owned(),
-            "Inputs: 2, 0.00200000 sBTC".to_owned(),
-            not_signed("@0 any time"),
+            not_signed("Owner"),
         ]
     );
 
@@ -2555,11 +2566,28 @@ fn stop_2_review_line_forms() {
     assert_eq!(
         r.lines,
         vec![
+            "Inputs: 2, 0.00200000 sBTC".to_owned(),
             format!("{PAY}: 0.00150000 sBTC"),
             "Fee: 0.00049999 sBTC".to_owned(),
-            "Inputs: 2, 0.00200000 sBTC".to_owned(),
             FEE_WARNING.to_owned(),
-            not_signed("@0 any time"),
+            not_signed("Owner"),
         ]
+    );
+}
+
+/// Canvas Q11 (boards R1 f1 and f4): the form's footer line, and after a save the saved one; the
+/// save dialog's heading.
+#[test]
+fn c1_q11_send_footer_lines_and_save_heading() {
+    let (s, b, m, node, _) = built();
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(
+        v.footer,
+        Some("Nothing moves until the PSBT is signed and sent.")
+    );
+    assert_eq!(refugium_view::send::SAVE_HEADING, "Save unsigned PSBT");
+    assert_eq!(
+        refugium_view::send::SAVED_FOOTER,
+        "The PSBT is saved. Nothing moves until it is signed and sent."
     );
 }

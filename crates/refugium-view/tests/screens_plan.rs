@@ -2532,10 +2532,10 @@ fn scpp_send_change_mark_stays() {
     let v = send_support::view(&s, &b, &m, &node);
     let review = v.review.expect("built");
     assert!(
-        review
-            .lines
-            .iter()
-            .any(|l| l == &format!("{CHANGE}: 0.00049859 sBTC (Change, back to this Refugium)")),
+        review.lines.iter().any(|l| l
+            == &format!(
+                "{CHANGE}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Epoch II)"
+            )),
         "{:?}",
         review.lines
     );
@@ -3245,7 +3245,7 @@ fn scp_move_forward_target() {
     assert!(v.block.is_none(), "Move forward never has a block");
     assert_eq!(
         v.lead,
-        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr)."
+        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr). Your heirs can spend these coins now; after the move, not before Epoch II opens."
     );
 }
 
@@ -4046,13 +4046,13 @@ fn scpp_action_step2_review() {
     let (f, _) = step2_fixture();
     let v = f.view();
     let s = v.step2.expect("step 2");
+    assert_eq!(s.lines[0], "Inputs: 1, 0.00150000 sBTC");
     assert_eq!(
-        s.lines[0],
+        s.lines[1],
         format!("{TARGET}: 0.00149859 sBTC (Owner and heir or emergency key, Origin)")
     );
-    assert!(!s.lines[0].contains("change"), "not the change mark");
-    assert_eq!(s.lines[1], "Fee: 0.00000141 sBTC");
-    assert_eq!(s.lines[2], "Inputs: 1, 0.00150000 sBTC");
+    assert!(!s.lines[1].contains("change"), "not the change mark");
+    assert_eq!(s.lines[2], "Fee: 0.00000141 sBTC");
     assert!(
         s.lines.last().unwrap().starts_with("Not signed."),
         "{:?}",
@@ -4069,6 +4069,79 @@ fn scpp_action_step2_review() {
     assert_eq!(s.save_label, "Save unsigned PSBT…");
     assert!(s.saved.is_empty());
     assert_eq!(s.back, T_AC_32);
+}
+
+/// Canvas Q11 (board D6): step 2 has its own lead, the footer line, a Cancel; step 1's box
+/// gains the line "Nothing moves until the signed transaction is sent and confirms." before
+/// T-AC-16.
+#[test]
+fn c1_q11_step2_lead_footer_cancel_and_box_line() {
+    let (f, _) = step2_fixture();
+    let v = f.view();
+    let s = v.step2.expect("step 2");
+    assert_eq!(
+        s.lead,
+        "Save this transaction as an unsigned PSBT file, then sign it on your signer and send it with your own tools."
+    );
+    assert_eq!(
+        s.footer,
+        "Nothing moves until the signed transaction is sent and confirms."
+    );
+    assert_eq!(s.cancel_label, "Cancel");
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 1, &paths)],
+        (0, 1),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let b = f.view().box_lines;
+    assert_eq!(
+        &b[b.len() - 2..],
+        [
+            "Nothing moves until the signed transaction is sent and confirms.".to_owned(),
+            "Nothing changes until the transaction is signed and sent.".to_owned()
+        ]
+    );
+}
+
+/// Canvas Q11 (board D5): a Move forward from an open wallet says the heirs can spend these coins
+/// now and, after the move, not before the target opens.
+#[test]
+fn c1_q11_move_lead_heirs_sentence() {
+    // An open wallet (this fixture's label reads Open): the sentence closes the lead.
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 0, &paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    assert!(
+        f.view().lead.ends_with(
+            " Your heirs can spend these coins now; after the move, not before Epoch II opens."
+        ),
+        "{}",
+        f.view().lead
+    );
+    // A wallet still waiting: no sentence.
+    let f = act(
+        &[(
+            0,
+            0,
+            "@0 any time; @1 each UTXO's confirmation + 52,560 blocks",
+        )],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(0),
+        ActionKind::Move,
+    );
+    assert!(!f.view().lead.contains("Your heirs"), "{}", f.view().lead);
 }
 
 /// SP-11 step 2 (send-actual-fee-rate R4): Move forward's Review shows the paid rate beside the
@@ -4113,7 +4186,7 @@ fn scpp_action_step2_fee_rate() {
     );
     f.go(&fake).unwrap();
     let s = f.view().step2.expect("step 2");
-    assert_eq!(s.lines[1], "Fee: 0.00000209 sBTC (1.595 sat/vB)");
+    assert_eq!(s.lines[2], "Fee: 0.00000209 sBTC (1.595 sat/vB)");
 }
 
 /// SP-11 step 2: after a save, "Saved to <path>.", T-SD-07 and T-AC-31; before a save T-AC-32
@@ -4341,7 +4414,7 @@ fn confirm_picture_refresh_step1() {
     let v = f.view();
     let p = v.picture.expect("the picture");
     assert_eq!(p.before_head, "Before, oldest coins");
-    assert_eq!(p.into_head, "Same wallet");
+    assert_eq!(p.into_head, "Into");
     assert_eq!(p.into_epoch, "Epoch I");
     assert_eq!(p.into_amount, "0.00150000 sBTC");
     assert_eq!(p.after_head, "After, every coin");
@@ -4387,7 +4460,7 @@ fn confirm_picture_move_step1() {
     let v = f.view();
     let p = v.picture.expect("the picture");
     assert_eq!(p.before_head, "Before, in Epoch I");
-    assert_eq!(p.into_head, "New wallet");
+    assert_eq!(p.into_head, "Into");
     assert_eq!(p.into_epoch, "Epoch II");
     assert_eq!(p.into_amount, "0.00100000 sBTC");
     assert_eq!(p.after_head, "After, in Epoch II");
@@ -4627,6 +4700,8 @@ fn wv_state_words() {
         amber: false,
         tag,
         left: String::new(),
+        ring_n: String::new(),
+        ring_of: String::new(),
         plenty,
     };
     assert_eq!(v(true, Some(Tag::Funded), true).state(), "Plenty of time");
@@ -4648,6 +4723,52 @@ fn wv_state_words() {
     );
     assert_eq!(v(true, Some(Tag::Empty), false).state(), "");
     assert_eq!(v(true, None, false).state(), "");
+}
+
+/// The wallet picture of a plain 52,560-block wait wallet whose oldest coin has `conf`
+/// confirmations (the tip is the fixture's).
+fn c1_visual(conf: u64) -> refugium_view::wallet::Visual {
+    let f = act(
+        &e2_wallets("@0 any time; @1 each UTXO's confirmation + 52,560 blocks"),
+        (0, 0),
+        &[("0.00150000", conf)],
+        FirstEpoch::Epoch(1),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    );
+    f.b.wallet_screen(&f.m, &f.node, 0, 0, "R")
+        .expect("screen")
+        .visual
+        .expect("a picture")
+}
+
+/// Canvas Q12: the ring's centre is "<n>" over "of <M> months left" (n = months left rounded up,
+/// 1 to M); the blocks stay in `left`, which the sentence under the ring uses.
+#[test]
+fn c1_q12_wallet_ring_centre_months() {
+    let v = c1_visual(3);
+    assert_eq!(v.left, "52,558");
+    assert_eq!(
+        (v.ring_n.as_str(), v.ring_of.as_str()),
+        ("12", "of 12 months left")
+    );
+    let v = c1_visual(26_281);
+    assert_eq!(
+        (v.ring_n.as_str(), v.ring_of.as_str()),
+        ("6", "of 12 months left")
+    );
+}
+
+/// Canvas Q14: an open wallet's picture is an amber ring with a solid centre dot (`dot()`), no
+/// arc and no figure; a wait still running has no dot.
+#[test]
+fn c1_q14_open_to_heir_glyph_dot() {
+    let v = c1_visual(60_000);
+    assert!(
+        v.dot() && v.arc.is_none() && v.ring_n.is_empty() && v.ring_of.is_empty(),
+        "{v:?}"
+    );
+    assert!(!c1_visual(3).dot());
 }
 
 /// D4 Activity Opens on a calendar-dated date wallet is its date.
