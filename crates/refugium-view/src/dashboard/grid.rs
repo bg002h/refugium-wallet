@@ -289,9 +289,16 @@ impl Grid {
                     c.move_target =
                         crate::action::target_epoch(crate::action::ActionKind::Move, *e, &d_k)
                             .is_some_and(|t| {
-                                read.wallets
-                                    .iter()
-                                    .any(|w| w.k == k && w.e == t && w.s == 0)
+                                read.epochs
+                                    .limit
+                                    .get(k)
+                                    .copied()
+                                    .flatten()
+                                    .is_none_or(|l| t <= l)
+                                    && read
+                                        .wallets
+                                        .iter()
+                                        .any(|w| w.k == k && w.e == t && w.s == 0)
                             });
                     c
                 })
@@ -518,6 +525,17 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
             for c in &w.coins {
                 let h = (c.confirmations > 0).then(|| (blocks + 1).saturating_sub(c.confirmations));
                 let (date, wait) = openings(&r, h, blocks, open);
+                // An unconfirmed coin's wait path opens no sooner than its confirmation in the next
+                // block plus N, a height not yet known: the date counts only if it is no later than
+                // that bound, else the coin has no opening yet (W-E5).
+                if h.is_none() {
+                    let bound = openings(&r, Some(blocks + 1), blocks, open).1;
+                    if let (None, Some(b)) = (wait, bound)
+                        && date.is_none_or(|d| d > b)
+                    {
+                        continue;
+                    }
+                }
                 let (f, path) = match (date, wait) {
                     (Some(d), Some(x)) if d <= x => (d, Path::Date),
                     (Some(_), Some(x)) => (x, Path::Wait),

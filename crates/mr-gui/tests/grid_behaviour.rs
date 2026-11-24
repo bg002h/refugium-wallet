@@ -1208,6 +1208,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             mediantime: 1_893_456_000,
             d: vec![FirstEpoch::Epoch(0)],
             o: vec![FirstEpoch::Epoch(0)],
+            limit: vec![],
         },
         set_id: "2137a84b584e5429".to_owned(),
     }
@@ -1341,6 +1342,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
             mediantime: 1_893_456_000,
             d: vec![FirstEpoch::Epoch(d)],
             o: vec![FirstEpoch::Epoch(d)],
+            limit: vec![],
         },
         set_id: "2137a84b584e5429".to_owned(),
     }
@@ -1846,6 +1848,7 @@ fn multi_read(
             mediantime: 1_893_456_000,
             d: vec![FirstEpoch::Epoch(1); names.len()],
             o: vec![FirstEpoch::Epoch(1); names.len()],
+            limit: vec![],
         },
         set_id: "2137a84b584e5429".to_owned(),
     }
@@ -3175,7 +3178,7 @@ fn canvas_s4_marker_fresh_dashboard() {
     let rows: Vec<_> = g.get_rows().iter().collect();
     assert!(!rows.is_empty());
     for r in rows {
-        let hidden = r.cells.iter().any(|c| c.x + 124.0 > scroll + track);
+        let hidden = r.cells.iter().any(|c| c.x + 124.0 > scroll + track - 104.0);
         assert_eq!(
             r.marker_kind != 0,
             hidden,
@@ -3279,6 +3282,25 @@ fn canvas_n5_marker_clears_cells() {
         clip.size().width,
         panel.size().width - 44.0 - 240.0 - 104.0,
         "the cells end where the marker begins"
+    );
+}
+
+/// W-E4: a cell that would end under the marker's 104 px counts as hidden, so the marker shows
+/// and no cell peeks in beneath it; the marker's press scrolls that cell whole into the cells' part.
+#[test]
+fn walke_we4_marker_clear_of_cells() {
+    let app = dashboard_at(960.0);
+    let g = bridge(&app);
+    let track = g.get_track_w();
+    let x = track - 124.0 - 50.0;
+    synth(&app, &[&[Syn("R, A", x, 190.0, 0)]]);
+    g.set_scroll_width(track + 400.0);
+    mr_gui::grid_round::refresh_markers(&app);
+    pump_until(&app, "markers", |_| true);
+    let r = g.get_rows().row_data(0).unwrap();
+    assert!(
+        r.marker_kind > 0,
+        "the cell ends under the marker, so it is hidden"
     );
 }
 
