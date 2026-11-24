@@ -551,10 +551,13 @@ impl ActionModel {
                 // The move-in is signed by the variant's any-time paths, the others by the
                 // source wallet's (canvas Q19: role words where the plain rule reads the label).
                 let any_time = match self.kind {
-                    ActionKind::MoveIn { slot } => {
-                        crate::variants::move_facts(balance, restore, node, at.0, at.1, slot)
-                            .map(|f| crate::send::any_time_parts(&f.v_label))
-                    }
+                    ActionKind::MoveIn { slot } => crate::variants::move_facts(
+                        balance, restore, node, at.0, at.1, slot,
+                    )
+                    .map(|f| {
+                        let known = restore.kept(node).is_some_and(|k| k.roles_known);
+                        crate::send::any_time_words(&f.v_label, known)
+                    }),
                     _ => restore.kept(node).and_then(|kept| {
                         wallet_descriptor(&kept.descriptors, at.0, at.1)
                             .map(|d| crate::send::any_time_words(&d.label, kept.roles_known))
@@ -1011,7 +1014,8 @@ impl ActionModel {
         } else {
             Gate::on()
         };
-        let paths = crate::send::any_time_parts(&f.v_label).join(" or ");
+        let roles_known = restore.kept(node).is_some_and(|k| k.roles_known);
+        let paths = crate::send::any_time_words(&f.v_label, roles_known).join(" or ");
         let short = vm::vshort(slot);
         let fold = FoldView {
             after: 2,

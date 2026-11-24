@@ -746,7 +746,7 @@ fn vm_box_lines() {
         vec![
             "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs Variant 1's descriptor to spend these coins: Refugium adds it from your seed phrases and Refugium plate. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.".to_owned(),
             "Your signer needs Variant 1's policy registered before it signs this.".to_owned(),
-            "It can be signed only by a path that spends at any time: @0 any time.".to_owned(),
+            "It can be signed only by a path that spends at any time: Owner.".to_owned(),
             "Nothing moves until the signed transaction is sent and confirms.".to_owned(),
             NOTHING_CHANGES.to_owned(),
         ]
@@ -1954,7 +1954,7 @@ fn vmp_step2_lines() {
     assert_eq!(s.lines[2], "Fee: 0.00000141 sBTC");
     assert_eq!(
         s.lines.last().unwrap(),
-        &refugium_view::send::not_signed(&["@0 any time".to_owned()])
+        &refugium_view::send::not_signed(&["Owner".to_owned()])
     );
     assert!(
         s.panel

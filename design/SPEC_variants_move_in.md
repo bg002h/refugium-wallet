@@ -189,7 +189,7 @@ The crumb gains the part T-VM-06 (SP-5; D5 f3 L96). Title T-VM-06. The stepper T
    directly under T-VM-21 the built "Show details" fold (closed on every open of step 1) holding two rows: T-VM-46 |
    V's receive descriptor, exactly the string of the kept export's receive `WatchDescriptor` for (k, e, s) (VM-2), with
    its checksum; T-VM-47 | that descriptor's label, exactly the export's label. Then T-AC-15 with `<PATHS>` the any-time
-   parts of **V's** label (the built `not_signed` paths), T-VM-22, T-AC-16. The fold is what T-VM-21's "policy" is: the
+   paths of **V's** label in role words (the built `not_signed` paths, canvas Q19), T-VM-22, T-AC-16. The fold is what T-VM-21's "policy" is: the
    holder registers that descriptor on the signer. Nothing in the fold is typed or edited.
 8. **The acknowledgement block**, by wallet (k, e)'s kind at step 1's tip (VM-2; with d(k) none, SP-2's rule). Exactly
    one of:
