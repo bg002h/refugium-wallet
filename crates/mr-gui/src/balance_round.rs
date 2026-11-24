@@ -32,7 +32,6 @@ use refugium_view::balance::{
 use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::saveload::file::{self, StdOps};
-use refugium_view::saveload::texts;
 use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
 use refugium_view::wallet::ReceiveEntry;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -554,8 +553,8 @@ fn action_save(app: &AppWindow, c: &Shared, replace: bool) {
         let ctl = &mut *guard;
         let replace = replace && ctl.act_asked.as_deref() == Some(path.as_str());
         ctl.act_asked = None;
-        let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
-            SaveResult::Failed(texts::T29.to_owned())
+        let result = if let Some(t) = file::export_refusal(&StdOps, Path::new(&path)) {
+            SaveResult::Failed(t)
         } else {
             ctl.action.save(Path::new(&path), replace)
         };
@@ -947,8 +946,8 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
         ctl.asked = None;
         let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
         // SL-6 "Exports and the open file": refused before the Replace question.
-        let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
-            SaveResult::Failed(texts::T29.to_owned())
+        let result = if let Some(t) = file::export_refusal(&StdOps, Path::new(&path)) {
+            SaveResult::Failed(t)
         } else {
             ctl.restore.with_model(|r| {
                 node.with_ref(|n| send.save(model, r, n, Path::new(&path), replace))
