@@ -84,7 +84,10 @@ fn every_shell_state_names_its_controls_and_meets_44px() {
             let back = nodes.iter().find(|n| n.label == "Back to start").unwrap();
             assert_eq!(back.role, i_slint_backend_testing::AccessibleRole::Button);
             assert!(!nodes.iter().any(|n| n.label == "Switch profile"));
-        } else if shot.name != "shell-start" && shot.name != "shell-start-narrow" {
+        } else if shot.name != "shell-start"
+            && shot.name != "shell-start-narrow"
+            && !shot.name.starts_with("intro-step-")
+        {
             // The icon-only control has its name (UI §5.5).
             let switch = nodes.iter().find(|n| n.label == "Switch profile").unwrap();
             assert_eq!(switch.role, i_slint_backend_testing::AccessibleRole::Button);

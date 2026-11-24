@@ -378,7 +378,8 @@ fn sl1_open_button() {
             "Create a New Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
-            "Connect to your node"
+            "Connect to your node",
+            "How Refugium works"
         ]
     );
 }

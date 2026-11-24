@@ -192,14 +192,8 @@ pub fn install(
     let read = |c: Shared, w: slint::Weak<AppWindow>| {
         move || {
             if let Some(app) = w.upgrade() {
-                // C9-9 item 2: the first opening of a Refugium's dashboard shows the explainer;
-                // the read runs behind it.
-                let set_id = {
-                    let ctl = c.borrow();
-                    ctl.restore
-                        .with_model(|r| ctl.node.with_ref(|n| r.step5(n).set_id))
-                };
-                crate::help::dashboard_opened(&app, set_id.as_deref());
+                // The explainer no longer opens by itself here: the intro shows once, on Start
+                // (walk intro, Brian 2026-11-22); this dashboard has only its button.
                 start_read(&app, &c);
             }
         }
@@ -357,6 +351,23 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
         }
         redraw(&w, &c);
     });
+    // S-8: the move-in of variant s opens step 1 on the wallet shown.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<BalanceBridge>()
+        .on_variant_move_in(move |slot| {
+            if let Some(app) = w.upgrade()
+                && let Some((k, e)) = shown_wallet(&app)
+            {
+                c.borrow_mut().action.open(
+                    ActionKind::MoveIn {
+                        slot: u64::try_from(slot).unwrap_or(1),
+                    },
+                    k,
+                    e,
+                );
+            }
+            redraw(&w, &c);
+        });
     // T-AC-20: Move forward's step 1 for the wallet step 1 shows.
     let (c, w) = (ctl.clone(), app.as_weak());
     a.on_move_instead(move || {
@@ -380,6 +391,13 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     a.on_sentence_edited(move |t| {
         c.borrow_mut().action.edit_sentence(&t);
         redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    a.on_fold_toggled(move || {
+        let Some(app) = w.upgrade() else { return };
+        let on = !app.global::<ActionBridge>().get_fold_open();
+        c.borrow_mut().action.set_fold(on);
+        refresh(&app, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     a.on_tick_toggled(move || {
@@ -624,7 +642,31 @@ fn refresh_action(
     }
     a.set_fee_refusal(v.fee.refusal.clone().unwrap_or_default().into());
     a.set_box_heading(v.box_heading.into());
-    a.set_box_lines(strings(&v.box_lines));
+    match &v.fold {
+        Some(f) => {
+            let at = f.after.min(v.box_lines.len());
+            a.set_box_lines(strings(&v.box_lines[..at]));
+            a.set_box_lines_after(strings(&v.box_lines[at..]));
+            let rows: Vec<crate::ui::DetailRowView> = f
+                .rows
+                .iter()
+                .map(|(l, v)| crate::ui::DetailRowView {
+                    label: l.as_str().into(),
+                    value: v.as_str().into(),
+                })
+                .collect();
+            a.set_fold_rows(ModelRc::new(VecModel::from(rows)));
+            a.set_fold_open(f.open);
+        }
+        None => {
+            a.set_box_lines(strings(&v.box_lines));
+            a.set_box_lines_after(strings::<&str>(&[]));
+            a.set_fold_rows(ModelRc::new(VecModel::from(Vec::new())));
+            a.set_fold_open(false);
+        }
+    }
+    a.set_has_fold(v.fold.is_some());
+    a.set_fee_note(v.fee_note.clone().unwrap_or_default().into());
     // C9-8 item 6: Move forward's target is a hand-out of the Refugium, so it waits too.
     let waits_here = wait.filter(|_| v.title == refugium_view::action::MOVE_TITLE);
     a.set_continue_enabled(v.cont.enabled && waits_here.is_none());
@@ -1579,8 +1621,37 @@ fn wallet_actions(
         )
     });
     let card = card.unwrap_or_default();
+    let notices = (sb.get_route() == crate::ui::Route::Wallet && sb.get_wallet_k() >= 0)
+        .then(|| {
+            model.variant_notices(
+                r,
+                n,
+                usize::try_from(sb.get_wallet_k()).unwrap_or(0),
+                u64::try_from(sb.get_wallet_e()).unwrap_or(0),
+                sb.get_wallet_title().as_str(),
+            )
+        })
+        .flatten()
+        .unwrap_or_default();
+    sb.set_wallet_variant_line(notices.header_line.clone().unwrap_or_default().into());
+    let views: Vec<crate::ui::VariantNoticeView> = notices
+        .notices
+        .iter()
+        .map(|v| crate::ui::VariantNoticeView {
+            slot: i32::try_from(v.slot).unwrap_or(0),
+            heading: v.heading.as_str().into(),
+            body: v.body.as_str().into(),
+            unconfirmed: v.unconfirmed.clone().unwrap_or_default().into(),
+            details: v.details.clone().unwrap_or_default().into(),
+            button_label: v.button.label.into(),
+            button_enabled: v.button.enabled,
+            button_reason: v.button.reason.clone().unwrap_or_default().into(),
+        })
+        .collect();
+    sb.set_wallet_variants(slint::ModelRc::new(slint::VecModel::from(views)));
+    let notice_panel = notices.notices.iter().any(|v| v.button.panel);
     // mr's panel: the failure line d(k) was refused with, once, under the buttons.
-    let panel = if card.panel {
+    let panel = if card.panel || notice_panel {
         model
             .wallet_refusal(r, n, usize::try_from(sb.get_wallet_k()).unwrap_or(0))
             .unwrap_or_default()

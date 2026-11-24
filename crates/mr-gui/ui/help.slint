@@ -8,6 +8,7 @@ import { FocusRing, Heading, IceButton, Icon, Kicker } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
 import { Modal } from "round/modal.slint";
 import { RoundPage } from "round/parts.slint";
+import { IntroPanels } from "intro.slint";
 
 export global HelpBridge {
     // Whether definitions of Refugium words show (default On); Rust keeps it in `app-settings`.
@@ -15,7 +16,24 @@ export global HelpBridge {
     // The texts, set once by Rust.
     in property <string> explainer-title;
     in property <string> explainer-close;
-    in property <string> explainer-panel;
+    // The three-panel intro (walk intro): one entry per step, and the buttons' labels.
+    in property <[string]> intro-titles;
+    in property <[string]> intro-texts;
+    in property <[string]> intro-drawings;
+    in property <[string]> intro-steps;
+    in property <[string]> intro-names;
+    in property <string> intro-back;
+    in property <string> intro-next;
+    in property <string> intro-done;
+    in property <string> intro-skip;
+    // The step shown (0 to 2).
+    in-out property <int> intro-step: 0;
+    // Whether Start's "How Refugium works" button opened it; with neither this nor
+    // `explainer-header` it is the automatic showing on Start.
+    in-out property <bool> explainer-start: false;
+    // Each change gives Start's "How Refugium works" button, or its first action, the focus.
+    in-out property <int> start-grab: 0;
+    in-out property <int> start-first-grab: 0;
     in property <string> entry-finding;
     in property <string> entry-manual;
     in property <string> entry-glossary;
@@ -396,14 +414,16 @@ export component DefCard inherits Rectangle {
     }
 }
 
-// The first-open explainer (C9-9): the title and a close button, the panel area (T-NV-01 once:
-// the three panels wait for a drawn board, STOP-11), three buttons, a separator, and B-14.
+// The explainer (C9-9): the title and a close button, the three-panel intro in the panel area,
+// three buttons, a separator, and B-14.
 export component ExplainerModal inherits Modal {
     function close() {
         HelpBridge.explainer-open = false;
         if (HelpBridge.explainer-header) { HelpBridge.header-grab += 1; }
+        else if (HelpBridge.explainer-start) { HelpBridge.start-grab += 1; }
+        else { HelpBridge.start-first-grab += 1; }
     }
-    init => { x-close.focus(); }
+    init => { intro.focus-next(); }
     focus-first => { x-close.focus(); }
     focus-last => { glossary.focus(); }
     cancel => { root.close(); }
@@ -425,12 +445,18 @@ export component ExplainerModal inherits Modal {
                 clicked => { root.close(); }
             }
         }
-        Text {
-            text: HelpBridge.explainer-panel;
-            wrap: word-wrap;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            color: Theme.text;
+        intro := IntroPanels {
+            step <=> HelpBridge.intro-step;
+            titles: HelpBridge.intro-titles;
+            texts: HelpBridge.intro-texts;
+            drawings: HelpBridge.intro-drawings;
+            marks: HelpBridge.intro-steps;
+            names: HelpBridge.intro-names;
+            back-label: HelpBridge.intro-back;
+            next-label: HelpBridge.intro-next;
+            done-label: HelpBridge.intro-done;
+            skip-label: HelpBridge.intro-skip;
+            close => { root.close(); }
         }
         HorizontalLayout {
             spacing: 12px;

@@ -103,6 +103,8 @@ pub(crate) struct Built {
     pub(crate) vsize: Option<u64>,
     /// The typed Fee rate, in thousandths of a sat/vB.
     pub(crate) typed: u64,
+    /// Whether `decodepsbt`'s `tx.vin` is exactly the outputs given (as a set).
+    pub(crate) spent_matches: bool,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
 }
@@ -284,14 +286,14 @@ fn change_address(
 }
 
 /// One `listunspent` entry, as the inputs need it.
-struct Unspent {
-    txid: String,
-    vout: u64,
-    sats: u64,
-    confirmations: u64,
-    parents: Vec<String>,
+pub(crate) struct Unspent {
+    pub(crate) txid: String,
+    pub(crate) vout: u64,
+    pub(crate) sats: u64,
+    pub(crate) confirmations: u64,
+    pub(crate) parents: Vec<String>,
     /// The output's definite descriptor (display only: the paid fee rate).
-    desc: Option<String>,
+    pub(crate) desc: Option<String>,
 }
 
 fn unspent(raw: &RawValue) -> Option<Vec<Unspent>> {
@@ -338,6 +340,16 @@ fn decoded(raw: &RawValue, changepos: i64) -> Option<(Vec<ReviewOutput>, usize, 
         sum = sum.checked_add(sats(utxo.get("amount")?.get())?)?;
     }
     Some((outputs, inputs.len(), sum))
+}
+
+/// `decodepsbt`'s `tx.vin` as (txid, vout).
+fn decoded_vin(raw: &RawValue) -> Option<Vec<(String, u64)>> {
+    let top = object(raw)?;
+    let tx = object(top.get("tx")?)?;
+    list(&tx, "vin")?
+        .iter()
+        .map(|i| Some((text(i, "txid")?, val(i, "vout")?.as_u64()?)))
+        .collect()
 }
 
 /// `decodepsbt`'s `tx.weight` (the unsigned transaction's weight).
@@ -510,6 +522,45 @@ pub(crate) fn sweep(
     fund(job, n, &mine, pay_to, sum, fee_rate, None, true).map_err(part)
 }
 
+/// The move-in's move set (VM-7 step 3): every `listunspent` entry (`minconf` 1) of wallet `wallet`
+/// with 1 or more confirmations whose `parent_descs` contain one of `from`, and no other.
+pub(crate) fn move_set(
+    job: &mut JobRun<'_>,
+    wallet: &str,
+    from: &[String],
+) -> Result<Vec<Unspent>, SweepStop> {
+    let raw = job
+        .call(Some(wallet), Method::ListUnspent, vec![json!(1)])
+        .map_err(|_| SweepStop::Reply)?;
+    let outs = unspent(&raw).ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
+    Ok(outs
+        .into_iter()
+        .filter(|o| o.confirmations >= 1 && o.parents.iter().any(|p| from.contains(p)))
+        .collect())
+}
+
+/// The move-in's PSBT (VM-7 step 5): `walletcreatefundedpsbt` over exactly `mine`, one output of
+/// their sum to `pay_to`, the fee taken from it, no change; then `decodepsbt`.
+pub(crate) fn fund_set(
+    job: &mut JobRun<'_>,
+    wallet: &str,
+    mine: &[Unspent],
+    pay_to: &str,
+    fee_rate: u64,
+) -> Result<Built, SweepStop> {
+    let part = |s: Stop| match s {
+        Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
+        Stop::Outcome(_) => SweepStop::Unreadable(Method::WalletCreateFundedPsbt),
+    };
+    let refs: Vec<&Unspent> = mine.iter().collect();
+    let sum = mine
+        .iter()
+        .try_fold(0u64, |s, o| s.checked_add(o.sats))
+        .ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
+    fund(job, Some(wallet), &refs, pay_to, sum, fee_rate, None, true).map_err(part)
+}
+
 /// `walletcreatefundedpsbt` over exactly `mine` as inputs (with `add_inputs` false), one output of
 /// `amount` to `pay_to`, and `decodepsbt` of the result; the change address when given, the fee
 /// taken from the output when `subtract_fee`.
@@ -580,6 +631,12 @@ fn fund(
         spent: mine.iter().map(|o| (o.txid.clone(), o.vout)).collect(),
         vsize,
         typed: fee_rate,
+        spent_matches: decoded_vin(&raw).is_some_and(|mut v| {
+            let mut m: Vec<(String, u64)> = mine.iter().map(|o| (o.txid.clone(), o.vout)).collect();
+            v.sort();
+            m.sort();
+            v == m
+        }),
         change_name: None,
     })
 }

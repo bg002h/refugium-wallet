@@ -427,6 +427,14 @@ export component AppWindow inherits Window {
                     open-refusal: SaveLoadBridge.open-refusal;
                     connect-node => { ShellBridge.navigate(Route.node); }
                     arrived => { ground.replay(); }
+                    how-grab: HelpBridge.start-grab;
+                    first-grab: HelpBridge.start-first-grab;
+                    how-works => {
+                        HelpBridge.explainer-header = false;
+                        HelpBridge.explainer-start = true;
+                        HelpBridge.intro-step = 0;
+                        HelpBridge.explainer-open = true;
+                    }
                 }
             }
         }
@@ -523,7 +531,7 @@ export component AppWindow inherits Window {
             }
         }
         // Refresh the wait and Move forward, step 1 (SP-11), with the same status bar.
-        if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward: action-keys := PageKeys {
+        if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward || ShellBridge.route == Route.round-move-in: action-keys := PageKeys {
             esc: !root.modal-open && !ActionBridge.save-open;
             escaped => { ActionBridge.escaped(); }
             init => { self.focus(); }
@@ -621,6 +629,7 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.dashboard
             && ShellBridge.route != Route.round-send
             && ShellBridge.route != Route.round-refresh && ShellBridge.route != Route.round-move-forward
+            && ShellBridge.route != Route.round-move-in
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
             && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
             && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page
@@ -693,7 +702,7 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.open-question != "" && !SaveLoadBridge.open-question-saved: SlOpenQuestionUnsaved { }
     // The first-open explainer (C9-9) over the dashboard, and the modal of the switch going Off
     // (C9-10 item 6) over Settings.
-    if HelpBridge.explainer-open && ShellBridge.route == Route.dashboard: ExplainerModal { }
+    if HelpBridge.explainer-open && (ShellBridge.route == Route.dashboard || ShellBridge.route == Route.start): ExplainerModal { }
     if HelpBridge.off-open: OffModal { }
     // The Receive picker (SP-9), over the dashboard.
     if BalanceBridge.picker-open && ShellBridge.route == Route.dashboard: ReceivePicker { }

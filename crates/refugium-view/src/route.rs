@@ -62,12 +62,14 @@ pub enum Route {
     Refresh,
     /// Move forward, step 1 "What changes" of wallet (k, e) (SP-11).
     MoveForward,
+    /// Move them into this wallet, step 1 of a variant's move-in (S-8).
+    MoveIn,
 }
 
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 26] = [
+    pub const ALL: [Route; 27] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -94,6 +96,7 @@ impl Route {
         Route::Wallet,
         Route::Refresh,
         Route::MoveForward,
+        Route::MoveIn,
     ];
 
     /// The sidebar, in the spec's order (UI §6).
@@ -136,6 +139,7 @@ impl Route {
             Route::Wallet => "Wallet",
             Route::Refresh => "Refresh the wait",
             Route::MoveForward => "Move forward",
+            Route::MoveIn => crate::variants::BUTTON_LABEL,
         }
     }
 
@@ -161,6 +165,7 @@ impl Route {
                 | Route::Wallet
                 | Route::Refresh
                 | Route::MoveForward
+                | Route::MoveIn
         )
     }
 }

@@ -107,6 +107,8 @@ export global BalanceBridge {
     callback send-opened();
     // Refresh the wait (0) or Move forward (1) is opened from the wallet shown (SP-11).
     callback action-opened(int);
+    // S-8: the move-in of variant s is opened from the wallet shown.
+    callback variant-move-in(int);
     // The wallet screen shown changed (shell.rs): draw its body from the latest read.
     callback wallet-changed();
     // Copy the address (§8 step 9's clipboard rule).
@@ -233,7 +235,7 @@ export component BalanceScreen inherits RoundPage {
                     IceButton {
                         label: "How Refugium works";
                         grab: HelpBridge.header-grab;
-                        clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-open = true; }
+                        clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.intro-step = 0; HelpBridge.explainer-open = true; }
                     }
                 }
             }

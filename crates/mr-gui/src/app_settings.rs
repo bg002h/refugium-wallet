@@ -1,6 +1,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 //! Local settings (C9-11): one file, `app-settings`, in the app-data folder beside the grid's
-//! settings. UTF-8 JSON, `{"v":1,"definitions":true|false,"explained":["<hex>",...]}`. An
+//! settings. UTF-8 JSON, `{"v":1,"definitions":true|false,"explained":["<hex>",...]}`, and `"intro_seen":true` once the intro showed. An
 //! "explained" entry is SHA-256("refugium-explained\n" || the set id as mr prints it), lowercase
 //! hex, so the file names no set id in clear. It is written as SL-2 writes (`.tmp`, flush,
 //! rename); a failure is silent (a convenience). A file that does not parse reads as the
@@ -22,6 +22,8 @@ const FILE: &str = "app-settings";
 struct Settings {
     definitions: bool,
     explained: BTreeSet<String>,
+    /// The three-panel intro showed by itself once on this computer.
+    intro_seen: bool,
 }
 
 impl Default for Settings {
@@ -29,6 +31,7 @@ impl Default for Settings {
         Settings {
             definitions: true,
             explained: BTreeSet::new(),
+            intro_seen: false,
         }
     }
 }
@@ -62,19 +65,29 @@ fn parse(text: &str) -> Option<Settings> {
         .iter()
         .map(|s| s.as_str().map(str::to_owned))
         .collect::<Option<BTreeSet<_>>>()?;
+    // Absent in a file written before the intro: not seen.
+    let intro_seen = v
+        .get("intro_seen")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     Some(Settings {
         definitions,
         explained,
+        intro_seen,
     })
 }
 
 fn write(path: &std::path::Path, s: &Settings) -> Option<()> {
-    let text = serde_json::to_string(&json!({
+    let mut v = json!({
         "v": 1,
         "definitions": s.definitions,
         "explained": s.explained.iter().collect::<Vec<_>>(),
-    }))
-    .ok()?;
+    });
+    // Written only once true, so a file with the intro unseen is as it was before the intro.
+    if s.intro_seen {
+        v["intro_seen"] = json!(true);
+    }
+    let text = serde_json::to_string(&v).ok()?;
     std::fs::create_dir_all(path.parent()?).ok()?;
     let tmp = path.with_extension("tmp");
     let mut f = std::fs::File::create(&tmp).ok()?;
@@ -138,6 +151,21 @@ pub fn mark_explained(set_id: &str) {
     let k = key(set_id);
     with(|st| {
         if st.settings.explained.insert(k) {
+            save(st);
+        }
+    });
+}
+
+/// Whether the three-panel intro was shown on this computer (it shows by itself once, on Start).
+pub fn intro_seen() -> bool {
+    with(|st| st.settings.intro_seen)
+}
+
+/// Record the intro as shown.
+pub fn mark_intro_seen() {
+    with(|st| {
+        if !st.settings.intro_seen {
+            st.settings.intro_seen = true;
             save(st);
         }
     });

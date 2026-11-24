@@ -2223,7 +2223,7 @@ fn grid_banner_variant_only_several() {
     let v = banners(&fx.read, &[]).variant.expect("the variant banner");
     assert_eq!(
         v.body,
-        "0.00030000 sBTC reached variant wallets of 2 open wallets, first Family vault, Origin, which this version does not show. Your heirs can spend these coins now; a future version of Refugium Wallet can move them."
+        "0.00030000 sBTC reached variant wallets of 2 open wallets, first Family vault, Origin, which this version does not show. Your heirs can spend these coins now; on each wallet's screen, Move them into this wallet moves them into its Main wallet, where your heirs can still spend them."
     );
     assert!(v.open.is_none());
     fx.coin(0, 0, 2, TIP - 5, 1_000);
@@ -2602,7 +2602,7 @@ fn grp_banner_texts_and_set() {
     let v = b.variant.expect("variant");
     assert_eq!(
         v.body,
-        "0.00020000 sBTC reached a variant wallet of Family vault, Origin, which this version does not show. Your heirs can spend these coins now; a future version of Refugium Wallet can move them.",
+        "0.00020000 sBTC reached a variant wallet of Family vault, Origin, which this version does not show. Your heirs can spend these coins now; on Family vault, Origin's screen, Move them into this wallet moves them into its Main wallet, where your heirs can still spend them.",
         "T-GR-117"
     );
     assert!(v.open.is_none(), "no Open target");
@@ -2610,7 +2610,7 @@ fn grp_banner_texts_and_set() {
     let v = banners(&fx.read, &[]).variant.expect("variant");
     assert_eq!(
         v.body,
-        "0.00020100 sBTC is reaching a variant wallet of Family vault, Origin, which this version does not show, and is not confirmed yet. Once it confirms your heirs can spend it at once; a future version of Refugium Wallet can move it.",
+        "0.00020100 sBTC is reaching a variant wallet of Family vault, Origin, which this version does not show, and is not confirmed yet. Once it confirms your heirs can spend it at once; once it confirms, Move them into this wallet on Family vault, Origin's screen can move it.",
         "T-GR-118"
     );
     fx.coin(0, 1, 1, TIP - 5, 300);

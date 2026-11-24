@@ -696,7 +696,7 @@ fn m10_shape_card_pick_after_a_key_is_at_once() {
     );
 }
 
-/// The five start-screen entrance steps' opacities, in tree order: the
+/// The six start-screen entrance steps' opacities, in tree order: the
 /// `Opacity` items of the start screen that are not inside a step (a step's
 /// buttons carry their own, constant, one).
 fn start_steps(win: &slint::Window) -> Vec<f32> {
@@ -717,11 +717,11 @@ fn start_app() -> AppWindow {
 }
 
 /// M6: on launch and on every return to Start by a pointer press, Brand with
-/// "START" (step 1) then the four buttons (steps 2-5), 150 ms apart, 750 ms
+/// "START" (step 1) then the five buttons (steps 2-5; "How Refugium works" shares step 5 with Connect), 150 ms apart, 750 ms
 /// each, 1350 ms in all; opacity only (Brian walk D7b, 2026-11-18: 50 % longer).
 fn assert_start_entrance(app: &AppWindow) {
     let at0 = start_steps(app.window());
-    assert_eq!(at0.len(), 5, "five entrance steps: {at0:?}");
+    assert_eq!(at0.len(), 6, "six entrance steps: {at0:?}");
     assert!(at0.iter().all(|o| *o < 0.1), "at 0 ms {at0:?}");
     // Each step, 75 ms after its own stagger offset (150 ms x its index).
     for k in 0..5 {
@@ -745,6 +745,10 @@ fn assert_start_entrance(app: &AppWindow) {
     assert!(
         (near_end[4] - 1.0).abs() >= 0.001,
         "last step already whole at 1200 ms {near_end:?}"
+    );
+    assert!(
+        (near_end[5] - 1.0).abs() >= 0.001,
+        "How Refugium works (step 4, with Connect) already whole at 1200 ms {near_end:?}"
     );
     ms(1350 - 1200);
     let end = start_steps(app.window());

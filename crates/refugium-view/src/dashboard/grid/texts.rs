@@ -122,15 +122,15 @@ pub const TABLE: &[(&str, &str)] = &[
     ),
     (
         "T-GR-117",
-        "<AMOUNT> reached a variant wallet of <W>, which this version does not show. Your heirs can spend these coins now; a future version of Refugium Wallet can move them.",
+        "<AMOUNT> reached a variant wallet of <W>, which this version does not show. Your heirs can spend these coins now; on <W>'s screen, Move them into this wallet moves them into its Main wallet, where your heirs can still spend them.",
     ),
     (
         "T-GR-118",
-        "<AMOUNT> is reaching a variant wallet of <W>, which this version does not show, and is not confirmed yet. Once it confirms your heirs can spend it at once; a future version of Refugium Wallet can move it.",
+        "<AMOUNT> is reaching a variant wallet of <W>, which this version does not show, and is not confirmed yet. Once it confirms your heirs can spend it at once; once it confirms, Move them into this wallet on <W>'s screen can move it.",
     ),
     (
         "T-GR-119",
-        "<AMOUNT> reached variant wallets of <COUNT> open wallets, first <W>, which this version does not show. Your heirs can spend these coins now; a future version of Refugium Wallet can move them.",
+        "<AMOUNT> reached variant wallets of <COUNT> open wallets, first <W>, which this version does not show. Your heirs can spend these coins now; on each wallet's screen, Move them into this wallet moves them into its Main wallet, where your heirs can still spend them.",
     ),
     ("T-GR-70", "Open <E>"),
     ("T-GR-71", "Dismiss"),

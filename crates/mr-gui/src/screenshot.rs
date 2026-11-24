@@ -141,6 +141,14 @@ fn open(
     }
 }
 
+/// Start with the three-panel intro open at `step`.
+fn intro_shot(app: &AppWindow, step: i32) {
+    let b = app.global::<crate::ui::HelpBridge>();
+    b.set_intro_step(step);
+    b.set_explainer_start(true);
+    b.set_explainer_open(true);
+}
+
 /// Every shell state the harness renders. The dashboard's and the wizard's
 /// shots are those screens' (their owners regenerate their goldens).
 pub const SHOTS: &[Shot] = &[
@@ -148,6 +156,21 @@ pub const SHOTS: &[Shot] = &[
         name: "shell-start",
         size: WIDE,
         set: |_, _| {},
+    },
+    Shot {
+        name: "intro-step-1",
+        size: WIDE,
+        set: |_, a| intro_shot(a, 0),
+    },
+    Shot {
+        name: "intro-step-2",
+        size: WIDE,
+        set: |_, a| intro_shot(a, 1),
+    },
+    Shot {
+        name: "intro-step-3",
+        size: WIDE,
+        set: |_, a| intro_shot(a, 2),
     },
     Shot {
         name: "shell-start-narrow",

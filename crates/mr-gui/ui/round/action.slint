@@ -79,6 +79,12 @@ export global ActionBridge {
     in property <string> fee-refusal;
     in property <string> box-heading;
     in property <[string]> box-lines;
+    // S-8 (VM-6 item 7): the policy fold under the box's first lines, then the rest; the fee note.
+    in property <bool> has-fold;
+    in property <bool> fold-open;
+    in property <[DetailRowView]> fold-rows;
+    in property <[string]> box-lines-after;
+    in property <string> fee-note;
     in property <bool> continue-enabled;
     in property <string> continue-reason;
     // Under the buttons: T-AC-33, the latest Continue's state text, mr's refusal.
@@ -111,6 +117,7 @@ export global ActionBridge {
     callback fee-edited(string);
     callback sentence-edited(string);
     callback tick-toggled();
+    callback fold-toggled();
     // T-AC-20: Move forward's step 1 for this wallet.
     callback move-instead();
     callback continue-pressed();
@@ -380,6 +387,7 @@ export component ActionScreen inherits Rectangle {
                     edited(t) => { ActionBridge.fee-edited(t); }
                 }
                 if ActionBridge.fee-refusal != "": action-fee-refusal := SelectableNotice { text: ActionBridge.fee-refusal; }
+                if ActionBridge.fee-note != "": action-fee-note := SelectableNotice { text: ActionBridge.fee-note; }
                 VerticalLayout {
                     spacing: 18px;
                     if ActionBridge.details.length > 0: Card {
@@ -412,6 +420,24 @@ export component ActionScreen inherits Rectangle {
                         alignment: start;
                         action-box-heading := Line { text: ActionBridge.box-heading; }
                         for l in ActionBridge.box-lines: action-box-line := Muted { text: l; }
+                        if ActionBridge.has-fold: HorizontalLayout {
+                            alignment: start;
+                            IceButton {
+                                label: ActionBridge.fold-open ? "Hide details" : "Show details";
+                                expandable: true;
+                                expanded: ActionBridge.fold-open;
+                                clicked => { ActionBridge.fold-toggled(); }
+                            }
+                        }
+                        if ActionBridge.has-fold && ActionBridge.fold-open: VerticalLayout {
+                            spacing: 6px;
+                            for row in ActionBridge.fold-rows: VerticalLayout {
+                                spacing: 2px;
+                                action-fold-label := Muted { text: row.label; }
+                                action-fold-value := Line { text: row.value; font-family: Theme.mono; }
+                            }
+                        }
+                        for l in ActionBridge.box-lines-after: action-box-line-after := Muted { text: l; }
                     }
                 }
                 HorizontalLayout {

@@ -14,7 +14,9 @@ use crate::balance::{AddressApi, FirstEpoch, first_epoch};
 use crate::epoch::{Kind, LEAD_DAYS, kind_of};
 use crate::mr_panel::Shown;
 use crate::restore::check::{Inputs, mr_network};
-use crate::send::build::{Built, SweepStop, sweep};
+use crate::send::build::{Built, SweepStop, fund_set, move_set, sweep};
+use crate::variants::{AckInput, AckKind, ack_kind, move_in_kind};
+use crate::wallet::Coin;
 
 /// A Continue, started: the lock it holds and every value it uses.
 #[derive(Debug)]
@@ -37,6 +39,30 @@ pub struct ActionCall {
     pub(crate) refuge: String,
     /// Fee rate in thousandths of a sat/vB.
     pub(crate) fee: u64,
+    /// What a move-in's Continue compares with step 1 (VM-7).
+    pub(crate) move_in: Option<MoveInCall>,
+}
+
+/// What the move-in's step 1 held, for Continue to compare (VM-7 steps 2 and 3).
+#[derive(Debug)]
+pub(crate) struct MoveInCall {
+    /// The block step 1 drew.
+    pub(crate) held_ack: AckKind,
+    /// The move set step 1 was drawn for, as (txid, vout), sorted.
+    pub(crate) held_set: Vec<(String, u64)>,
+    /// The variant's and wallet (k, e)'s receive labels.
+    pub(crate) v_label: String,
+    pub(crate) m_label: String,
+    /// The variant's confirmed outputs as (satoshis, the height of the block that confirmed it).
+    pub(crate) coins: Vec<(u64, u64)>,
+}
+
+/// One output of the move set, as `listunspent` gave it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MoveCoin {
+    pub(crate) sats: u64,
+    pub(crate) confirmations: u64,
+    pub(crate) outpoint: (String, u64),
 }
 
 impl ActionCall {
@@ -76,6 +102,12 @@ pub(crate) enum Outcome {
     Ended,
     /// A result the job cannot use.
     Unreadable(Method),
+    /// The move-in's move set differs from step 1's: the new set.
+    SetChanged(Vec<MoveCoin>),
+    /// The move-in's move set is empty.
+    EmptySet,
+    /// The decoded PSBT does not spend exactly the move set to one output at the target.
+    Mismatch,
 }
 
 /// A Continue, ended.
@@ -97,6 +129,9 @@ fn calls(
     api: &dyn AddressApi,
     values: &mut Option<(FirstEpoch, FirstEpoch, refugium_node::node::Tip)>,
 ) -> Result<Outcome, Stop> {
+    if let (ActionKind::MoveIn { .. }, Some(mi)) = (call.kind, call.move_in.as_ref()) {
+        return calls_move_in(call, mi, job, api, values);
+    }
     let unreadable = |m: Method| Stop::Outcome(receive::Outcome::Unreadable(m));
     job.call(None, Method::GetBlockchainInfo, vec![])
         .map_err(|_| Stop::Reply)?;
@@ -112,6 +147,7 @@ fn calls(
     let off = match call.kind {
         ActionKind::Refresh => kind.is_none(),
         ActionKind::Move => target.is_none(),
+        ActionKind::MoveIn { .. } => false,
     };
     if off {
         return Ok(Outcome::Off);
@@ -119,6 +155,7 @@ fn calls(
     let changed = match call.kind {
         ActionKind::Refresh => kind != call.held_kind,
         ActionKind::Move => target != call.held_target,
+        ActionKind::MoveIn { .. } => false,
     };
     if changed {
         return Ok(Outcome::Changed);
@@ -154,6 +191,109 @@ fn calls(
     };
     match sweep(job, &call.wallet, &call.from, &address, call.fee) {
         Ok(b) => Ok(Outcome::Built(b, shown, name)),
+        Err(SweepStop::Reply) => Err(Stop::Reply),
+        Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
+    }
+}
+
+/// The move-in's Continue (VM-7): the tip, d(k) and o(k) and the block compared; the move set
+/// compared; the target address; one PSBT over exactly the move set, decoded and checked.
+fn calls_move_in(
+    call: &ActionCall,
+    mi: &MoveInCall,
+    job: &mut JobRun<'_>,
+    api: &dyn AddressApi,
+    values: &mut Option<(FirstEpoch, FirstEpoch, refugium_node::node::Tip)>,
+) -> Result<Outcome, Stop> {
+    let unreadable = |m: Method| Stop::Outcome(receive::Outcome::Unreadable(m));
+    job.call(None, Method::GetBlockchainInfo, vec![])
+        .map_err(|_| Stop::Reply)?;
+    let tip = job.tip().ok_or(unreadable(Method::GetBlockchainInfo))?;
+    let (k, e) = call.at;
+    let network = mr_network(call.ticket.network());
+    let card = &call.inputs.card;
+    let d = first_epoch(card, k, LEAD_DAYS, network, tip, api);
+    let o = first_epoch(card, k, 0, network, tip, api);
+    *values = Some((d.clone(), o.clone(), tip));
+    let Some(kind) = move_in_kind(e, &d, &o) else {
+        return Ok(Outcome::Off);
+    };
+    // The coins' confirmations at this tip: the block they were confirmed in is fixed.
+    let coins: Vec<Coin> = mi
+        .coins
+        .iter()
+        .map(|(sats, at)| Coin {
+            sats: *sats,
+            confirmations: (tip.blocks + 1).saturating_sub(*at),
+        })
+        .collect();
+    let ack = ack_kind(&AckInput {
+        kind: Some(kind),
+        m_label: &mi.m_label,
+        v_label: &mi.v_label,
+        blocks: tip.blocks,
+        coins: &coins,
+    });
+    if ack != mi.held_ack {
+        return Ok(Outcome::Changed);
+    }
+    let name = crate::balance::wallet_name(&call.refuge, e);
+    let set = match move_set(job, &call.wallet, &call.from) {
+        Ok(s) => s,
+        Err(SweepStop::Reply) => return Err(Stop::Reply),
+        Err(SweepStop::Unreadable(m)) => return Ok(Outcome::Unreadable(m)),
+    };
+    if set.is_empty() {
+        return Ok(Outcome::EmptySet);
+    }
+    let mut now: Vec<(String, u64)> = set.iter().map(|o| (o.txid.clone(), o.vout)).collect();
+    now.sort();
+    if now != mi.held_set {
+        return Ok(Outcome::SetChanged(
+            set.iter()
+                .map(|o| MoveCoin {
+                    sats: o.sats,
+                    confirmations: o.confirmations,
+                    outpoint: (o.txid.clone(), o.vout),
+                })
+                .collect(),
+        ));
+    }
+    let Some(r) = crate::wallet::wallet_descriptor(&call.descriptors, k, e) else {
+        return Ok(Outcome::NoMember { name });
+    };
+    let (index, core_address) = match unused(&call.wallet, r, job) {
+        Ok(x) => x,
+        Err(Stop::Outcome(receive::Outcome::NoUnused)) => {
+            return Ok(Outcome::NoUnused { name });
+        }
+        Err(s) => return Err(s),
+    };
+    // The deadline is accepted only for an epoch whose block the holder satisfied.
+    let accept_deadline = matches!(kind, Kind::Open | Kind::InsideLead);
+    let req = receive::request(&call.inputs, (k, e), index, tip, accept_deadline)
+        .ok_or(unreadable(Method::GetBlockchainInfo))?;
+    let mut io = ScriptedIo::new("");
+    let out = api.address(req, network, &mut io);
+    let shown = Shown::of(&out, &io);
+    let code = out.code();
+    let value = out.result.ok().and_then(|(_, a)| a);
+    let address = match (code, value) {
+        (0, Some(a)) if a == core_address => a,
+        (0, _) => {
+            return Ok(Outcome::Disagree { index, shown, name });
+        }
+        _ => return Ok(Outcome::Refused { shown }),
+    };
+    match fund_set(job, &call.wallet, &set, &address, call.fee) {
+        Ok(b) => {
+            let one_output = b.outputs.len() == 1 && b.outputs.iter().all(|o| o.address == address);
+            if b.spent_matches && one_output {
+                Ok(Outcome::Built(b, shown, name))
+            } else {
+                Ok(Outcome::Mismatch)
+            }
+        }
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
     }
