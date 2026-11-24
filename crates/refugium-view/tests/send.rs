@@ -2533,7 +2533,7 @@ fn stop_2_review_line_forms() {
             "Inputs: 2, 0.00200000 sBTC".to_owned(),
             format!("{PAY}: 0.00150000 sBTC"),
             format!(
-                "{}: 0.00049859 sBTC (Change, REFUGE_E0)",
+                "{}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)",
                 addr(1, 0)
             ),
             "Fee: 0.00000141 sBTC".to_owned(),
@@ -2576,9 +2576,9 @@ fn c1_q11_send_footer_lines_and_save_heading() {
     let (s, b, m, node, _) = built();
     let v = view(&s, &b, &m, &node);
     assert_eq!(v.footer, Some("Nothing moves until the PSBT is signed and sent."));
-    assert_eq!(SAVE_HEADING, "Save unsigned PSBT");
+    assert_eq!(refugium_view::send::SAVE_HEADING, "Save unsigned PSBT");
     assert_eq!(
-        SAVED_FOOTER,
+        refugium_view::send::SAVED_FOOTER,
         "The PSBT is saved. Nothing moves until it is signed and sent."
     );
 }

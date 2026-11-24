@@ -301,7 +301,7 @@ fn send_screen_builds_and_saves() {
     assert!(
         review
             .iter()
-            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, back to this Refugium)")),
+            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)")),
         "{review:?}"
     );
     assert!(common::shows_line(&app, &format!("{PAY}: 0.00150000 sBTC")));
@@ -606,4 +606,27 @@ fn w3e_send_from_show_details_opens_mrs_label() {
     assert!(!common::shows_line(&app, &label), "folded to begin with");
     press(&app, "Show details");
     pump_until(&app, "details", |a| common::shows_line(a, &label));
+}
+
+/// Canvas C1 (Q11, Q18): the Amount and Fee rate fields carry their units inside the frame
+/// (the app's unit, "sat/vB"), the footer line stands under the form, the leaving button reads
+/// Cancel, and the save dialog has its heading.
+#[test]
+fn c1_send_suffixes_footer_cancel_heading() {
+    let (app, _sc, _label) = to_balance((1440.0, 40000.0));
+    press(&app, "Send");
+    pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
+    let s = app.global::<SendBridge>();
+    assert_eq!(s.get_amount_suffix(), refugium_view::balance::amount::UNIT);
+    assert_eq!(s.get_fee_suffix(), "sat/vB");
+    assert_eq!(s.get_save_heading(), "Save unsigned PSBT");
+    assert_eq!(
+        s.get_footer(),
+        "Nothing moves until the PSBT is signed and sent."
+    );
+    assert!(
+        common::shows_line(&app, "Nothing moves until the PSBT is signed and sent."),
+        "the footer is on the screen"
+    );
+    assert!(by_label(&app, "Cancel").accessible_label().is_some(), "Cancel stands where Back stood");
 }

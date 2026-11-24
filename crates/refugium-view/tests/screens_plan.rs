@@ -2535,7 +2535,7 @@ fn scpp_send_change_mark_stays() {
         review
             .lines
             .iter()
-            .any(|l| l == &format!("{CHANGE}: 0.00049859 sBTC (Change, back to this Refugium)")),
+            .any(|l| l == &format!("{CHANGE}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Epoch II)")),
         "{:?}",
         review.lines
     );
@@ -3245,7 +3245,7 @@ fn scp_move_forward_target() {
     assert!(v.block.is_none(), "Move forward never has a block");
     assert_eq!(
         v.lead,
-        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr)."
+        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr). Your heirs can spend these coins now; after the move, not before Epoch II opens."
     );
 }
 
@@ -4111,19 +4111,33 @@ fn c1_q11_step2_lead_footer_cancel_and_box_line() {
 /// now and, after the move, not before the target opens.
 #[test]
 fn c1_q11_move_lead_heirs_sentence() {
+    // An open wallet (this fixture's label reads Open): the sentence closes the lead.
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 0, &paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    assert!(
+        f.view().lead.ends_with(
+            " Your heirs can spend these coins now; after the move, not before Epoch II opens."
+        ),
+        "{}",
+        f.view().lead
+    );
+    // A wallet still waiting: no sentence.
     let f = act(
         &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 52,560 blocks")],
         (0, 0),
-        &[("0.00150000", 60_000)],
+        &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
         FirstEpoch::Epoch(0),
         ActionKind::Move,
     );
-    let lead = f.view().lead;
-    assert!(
-        lead.ends_with(" Your heirs can spend these coins now; after the move, not before Epoch II opens."),
-        "{lead}"
-    );
+    assert!(!f.view().lead.contains("Your heirs"), "{}", f.view().lead);
 }
 
 /// SP-11 step 2 (send-actual-fee-rate R4): Move forward's Review shows the paid rate beside the
@@ -4168,7 +4182,7 @@ fn scpp_action_step2_fee_rate() {
     );
     f.go(&fake).unwrap();
     let s = f.view().step2.expect("step 2");
-    assert_eq!(s.lines[1], "Fee: 0.00000209 sBTC (1.595 sat/vB)");
+    assert_eq!(s.lines[2], "Fee: 0.00000209 sBTC (1.595 sat/vB)");
 }
 
 /// SP-11 step 2: after a save, "Saved to <path>.", T-SD-07 and T-AC-31; before a save T-AC-32
