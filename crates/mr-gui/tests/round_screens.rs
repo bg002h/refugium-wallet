@@ -1651,7 +1651,7 @@ fn stop_1_retry_beside_check_state_text() {
     assert_eq!(state_name(&app), "Wrong network");
     assert_eq!(
         node_data_text(&app),
-        ["This node is on test, not signet. Start it with `-signet`, then press Retry."]
+        ["This node is on test, not signet. Start it with -signet, then press Retry."]
     );
     let retry = by_role(&app, AccessibleRole::Button, "Retry").expect("Retry beside the text");
     assert_eq!(retry.accessible_enabled(), Some(true));
@@ -1661,7 +1661,7 @@ fn stop_1_retry_beside_check_state_text() {
 // ---- D23-8 whole-diff r1 I-1 -------------------------------------------------
 
 /// Node not reachable's text with reason U2 at the default port (§4.2.1).
-const NOT_REACHABLE_U2: &str = "Refugium Wallet cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running.";
+const NOT_REACHABLE_U2: &str = "Refugium Wallet cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with -signet and -server, or correct the port. Press Retry when Bitcoin Core is running.";
 /// A Connect's line (§4.2.1 "One Core job at a time").
 const CONNECT_LINE: &str = "Refugium Wallet is connecting to Bitcoin Core.";
 
@@ -2005,7 +2005,7 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
     assert_eq!(route(&app), Route::Node);
     assert_eq!(state_name(&app), "Wrong network");
     const WRONG_NETWORK: &str =
-        "This node is on test, not signet. Start it with `-signet`, then press Retry.";
+        "This node is on test, not signet. Start it with -signet, then press Retry.";
     assert_eq!(
         app.global::<NodeBridge>().get_state_text().as_str(),
         WRONG_NETWORK
@@ -7518,6 +7518,51 @@ fn create_rail_on_screen() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// rw#170-review G5-10: Create's action bar keeps its own height when the window is taller than
+/// the step's content, instead of taking a share of the spare height.
+#[test]
+fn canvas_g5_10_action_bar_stays_low() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2600.0));
+    pump_once();
+    let bar = ElementHandle::find_by_element_type_name(&app, "ActionBar")
+        .next()
+        .expect("Create's action bar");
+    assert!(
+        bar.size().height <= 160.0,
+        "the bar is {} px tall in a 2600 px window",
+        bar.size().height
+    );
+}
+
+/// Q21 (architect-canvas-q12-27.md): a done step draws the board's tick in its disc in place of the
+/// numeral, and no 16 px check after its title. Steps 1 and 2 are done on this screen.
+#[test]
+fn canvas_q21_done_disc_tick() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    pump_once();
+    let ticks: Vec<_> = common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.commands == CHECK_D && p.within("RailStep"))
+        .collect();
+    assert_eq!(ticks.len(), 2, "one tick per done step: {ticks:?}");
+    for t in &ticks {
+        assert!(t.within("Disc"), "the tick is in the disc: {t:?}");
+    }
+    let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+    discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(got, &ROMAN[2..], "numerals only on the steps not done");
+}
+
 
 // ---- Walk-2 PR 3, S8: the Minted section and "This Mint was refused" -------
 // (D24-E26, D24-E27, D24-E29)

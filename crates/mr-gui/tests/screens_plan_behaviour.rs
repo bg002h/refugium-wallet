@@ -3365,3 +3365,96 @@ fn canvas_n15_after_caption_colour() {
     pump_until(&app, "ice", |_| true);
     assert_eq!(colour(&app), [0x7C, 0xC4, 0xFF], "ice tile, ice caption");
 }
+
+// ---- canvas fix PR C2 (architect-canvas-q12-27.md; Brian 11-22: the boards win) ----------------
+
+/// Q20: the footer status bar is gone: no `Footer` element and no tagline on the dashboard.
+#[test]
+fn canvas_q20_no_status_bar() {
+    let app = dashboard_at(1440.0);
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+        0,
+        "no status bar"
+    );
+    assert!(
+        !texts_of_all(&app).contains(&refugium_view::texts::FOOTER_TAGLINE.to_string()),
+        "no tagline"
+    );
+}
+
+/// Q20: the rail's node mark carries "Block <height>" under the state's name (board R2, D1).
+#[test]
+fn canvas_q20_rail_mark_block_line() {
+    let app = dashboard_at(1440.0);
+    let n = app.global::<NodeBridge>();
+    n.set_state_name("Synced".into());
+    n.set_block_line("Block 324,700".into());
+    pump_until(&app, "the mark", |_| true);
+    let texts = common::text_items(app.window());
+    let name = texts
+        .iter()
+        .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+        .expect("the state name");
+    let block = texts
+        .iter()
+        .find(|t| t.within("RailNodeMark") && t.text == "Block 324,700")
+        .expect("the Block line in the mark");
+    assert!(block.rect.1 >= name.rect.1 + name.rect.3 - 0.5, "under the name");
+    n.set_block_line("".into());
+    pump_until(&app, "no line", |_| true);
+    assert!(
+        !common::text_items(app.window())
+            .iter()
+            .any(|t| t.within("RailNodeMark") && t.text.starts_with("Block")),
+        "no Block line without a height"
+    );
+}
+
+/// Esc hint (board R2 frame 2, D5): at the top right of the wallet screen as a keycap "Esc" then
+/// "up one level" (SPEC_screens_plan SP-5 erratum: the board wins).
+#[test]
+fn canvas_esc_hint_top_right_keycap() {
+    let app = dashboard_at(1440.0);
+    let (_, cell) = stub_cells(&app).into_iter().next().expect("a cell");
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    let texts = common::text_items(app.window());
+    let key = texts.iter().find(|t| t.text == "Esc").expect("the Esc keycap");
+    let rest = texts
+        .iter()
+        .find(|t| t.text == "up one level")
+        .expect("the words after it");
+    assert!(key.rect.0 + key.rect.2 <= rest.rect.0 + 0.5, "keycap, then the words");
+    assert!(
+        rest.rect.0 + rest.rect.2 >= 1440.0 - 80.0,
+        "at the right edge: {:?}",
+        rest.rect
+    );
+    let crumb_end = texts
+        .iter()
+        .filter(|t| t.rect.1 < 120.0 && t.text != "Esc" && t.text != "up one level")
+        .map(|t| t.rect.0 + t.rect.2)
+        .fold(0.0, f32::max);
+    assert!(crumb_end < key.rect.0 - 100.0, "well apart from the crumb");
+}
+
+/// Q25: the dashboard's eyebrow above the title reads what Rust sets (the open file's name).
+#[test]
+fn canvas_q25_eyebrow_shown_above_title() {
+    let app = dashboard_at(1440.0);
+    app.global::<SaveLoadBridge>()
+        .set_dashboard_eyebrow("Dashboard \u{b7} Probe".into());
+    pump_until(&app, "the eyebrow", |_| true);
+    let texts = common::text_items(app.window());
+    let e = texts
+        .iter()
+        .find(|t| t.text == "Dashboard \u{b7} Probe")
+        .expect("the eyebrow");
+    let title = texts
+        .iter()
+        .find(|t| t.text == "Where your bitcoin rests")
+        .expect("the title");
+    assert!(e.rect.1 + e.rect.3 <= title.rect.1 + 0.5, "above the title");
+}

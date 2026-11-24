@@ -1308,7 +1308,7 @@ fn run_e34_r14_tip_check() {
                 "check 5",
                 chain_info("test", TIP_HEIGHT, TIP_HEIGHT, NOW, TIP_TIME),
                 format!(
-                    "This node is on test, not signet. Start it with `-signet`, then press {button}."
+                    "This node is on test, not signet. Start it with -signet, then press {button}."
                 ),
             ),
             (

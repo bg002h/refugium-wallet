@@ -1334,6 +1334,29 @@ fn slp3_gui_failed_delete() {
     assert!(!lock_held(&dir, &path), "the lock is held");
 }
 
+/// Q11 (board D7 frame 2): the list opens under the heading "Open saved work" (a heading the built
+/// list lacked), above its first row.
+#[test]
+fn canvas_q11_open_saved_work_heading() {
+    let dir = root("c2_list_heading");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<SaveLoadBridge>().get_list_open(), "no list");
+    let texts = common::text_items(app.window());
+    let head = texts
+        .iter()
+        .find(|t| t.within("SlItemList") && t.text == "Open saved work")
+        .expect("the list's heading");
+    let first_row = texts
+        .iter()
+        .filter(|t| t.within("SlItemList") && t.text == "Create draft")
+        .map(|t| t.rect.1)
+        .fold(f32::INFINITY, f32::min);
+    assert!(head.rect.1 < first_row, "the heading stands above the rows");
+}
+
 #[test]
 fn slp3_gui_list_row_lines() {
     // SL-9: each row shows its name, kind, saved step and "Last saved <date> <time>" on the screen.
