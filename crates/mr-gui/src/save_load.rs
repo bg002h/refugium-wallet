@@ -20,8 +20,8 @@ use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, Save
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
     Closing, ContinueDone, NewWork, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, Then,
-    close_question_with, file_line, header_close_question_with, holds_work, window_title,
-    work_on_restore,
+    close_question_with, dashboard_eyebrow, file_line, header_close_question_with, holds_work,
+    window_title, work_on_restore,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
@@ -551,6 +551,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
             .into(),
         );
         b.set_file_line(file_line(&ctl.model, r, &ctl.save.session).into());
+        b.set_dashboard_eyebrow(dashboard_eyebrow(&ctl.save.session).into());
         b.set_work_held(holds_work(&ctl.model, r, &ctl.save.session));
     });
     b.set_save_intro(

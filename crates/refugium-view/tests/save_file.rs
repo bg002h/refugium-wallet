@@ -1352,8 +1352,8 @@ use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
     Closing, NewWork, OpenDialog, SaveDialog, SaveLine, SaveSession, Then, close_question,
-    close_question_with, file_line, header_close_question_with, holds_work, window_title,
-    work_on_restore,
+    close_question_with, dashboard_eyebrow, file_line, header_close_question_with, holds_work,
+    window_title, work_on_restore,
 };
 use serde_json::{Value, json};
 
@@ -8653,6 +8653,23 @@ fn sl3_window_title_forms() {
         "Not saved - Refugium Wallet"
     );
     session.close();
+}
+
+/// Q25 (architect-canvas-q12-27.md): the dashboard's eyebrow is "Dashboard", then " · " and the
+/// open save file's name without its extension; with no file open, "Dashboard".
+#[test]
+fn canvas_q25_dashboard_eyebrow() {
+    let dir = scratch("fw-eyebrow");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    assert_eq!(dashboard_eyebrow(&SaveSession::new()), "Dashboard");
+    let one = dir.join("Family vault.dat");
+    file_of(&svc, &one, vec![c_item(1, 5, &owner_heir(), None)]);
+    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &one, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(dashboard_eyebrow(&session), "Dashboard \u{b7} Family vault");
+    session.close();
+    assert_eq!(dashboard_eyebrow(&session), "Dashboard");
 }
 
 /// D11: the file line (T48a to T48g).

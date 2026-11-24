@@ -24,14 +24,22 @@ use slint::ComponentHandle;
 use slint::platform::WindowEvent;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 
-/// The footer's top edge: the scrolled content ends above it.
+/// The footer's top edge: the scrolled content ends above it. This round's screens have no footer
+/// (SPEC_screens_plan E21): then the window's bottom.
 fn footer_top(app: &AppWindow) -> f32 {
-    let f = i_slint_backend_testing::ElementQuery::from_root(app)
+    match i_slint_backend_testing::ElementQuery::from_root(app)
         .match_descendants()
         .match_type_name("Footer")
         .find_first()
-        .expect("a footer");
-    f.absolute_position().y
+    {
+        Some(f) => f.absolute_position().y,
+        None => {
+            app.window()
+                .size()
+                .to_logical(app.window().scale_factor())
+                .height
+        }
+    }
 }
 
 fn interactive(app: &AppWindow) -> Vec<Node> {

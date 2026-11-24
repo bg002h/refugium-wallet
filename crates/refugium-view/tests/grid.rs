@@ -970,6 +970,34 @@ fn grid_window_starts_at_oldest_funded_epoch() {
     assert_eq!(l.earlier, 3, "epoch indices 0, 1 and 2");
 }
 
+/// Q24 (architect-canvas-q12-27): with the earlier epochs shown the left edge sits 0.875 pitch
+/// before Origin's date, so Origin's cell lies whole inside the track.
+#[test]
+fn canvas_q24_earlier_shown_edge_before_origin() {
+    let mut fx = Fx::new();
+    fx.coin(0, 1, 0, TIP - 5, 10).coin(0, 2, 0, TIP - 5, 10);
+    let g = fx.grid();
+    let l = g.layout(true);
+    let origins: Vec<_> = (0..3)
+        .filter_map(|k| l.cell(k, 0))
+        .map(|c| (c.x, c.ideal_x))
+        .collect();
+    assert!(!origins.is_empty(), "the Origin cells are drawn");
+    assert!(
+        origins.iter().all(|(x, _)| *x >= 0.0),
+        "every Origin cell starts inside the track: {origins:?}"
+    );
+    let earliest = origins
+        .iter()
+        .map(|(_, i)| *i)
+        .fold(f64::INFINITY, f64::min);
+    near(
+        earliest,
+        0.875 * 131.0,
+        "the earliest Origin 0.875 pitch from the left edge",
+    );
+}
+
 #[test]
 fn grid_no_funded_cell_subtitle() {
     let l = Fx::new().grid().layout(false);

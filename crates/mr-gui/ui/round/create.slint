@@ -8,6 +8,7 @@ import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } f
 import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 import { Modal } from "modal.slint";
+import { RailNodeMark } from "../rail.slint";
 import { SaveLoadBridge } from "save_dialog.slint";
 import { RestoreBridge } from "restore.slint";
 import { OverviewBridge, OverviewPage } from "overview.slint";
@@ -814,6 +815,8 @@ export global CreateBridge {
     in property <bool> finish-enabled;
     in property <string> finish-reason;
     in property <bool> ready-shown;
+    // The finish's run stands at Watching (independent of the steps' ticks).
+    in property <bool> run-watching;
     in property <string> ready-title;
     in property <string> ready-line;
     in property <string> job-text;
@@ -3034,15 +3037,24 @@ component KitCardView inherits Rectangle {
 component FinishBlock inherits VerticalLayout {
     spacing: 14px;
     // The ready note (C9-8 item 3, B-8): the check icon in ice, title T-CE-29 and line T-CE-30.
-    if CreateBridge.ready-shown: create-ready-note := VerticalLayout {
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Icon { d: WizIcons.check; stroke: Theme.ice; width: 18px; height: 18px; }
-            SectionTitle { text: CreateBridge.ready-title; }
+    // A bordered notice (C9-8 item 3; rw#170-review G5-8).
+    if CreateBridge.ready-shown: create-ready-note := Rectangle {
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.ice;
+        border-radius: 12px;
+        min-height: ready-lay.preferred-height + 28px;
+        ready-lay := VerticalLayout {
+            padding: 14px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Icon { d: WizIcons.check; stroke: Theme.ice; width: 18px; height: 18px; }
+                SectionTitle { text: CreateBridge.ready-title; }
+            }
+            Body { text: CreateBridge.ready-line; }
         }
-        Body { text: CreateBridge.ready-line; }
     }
     if RestoreBridge.finish-shown: VerticalLayout {
         spacing: 14px;
@@ -3061,7 +3073,9 @@ component FinishBlock inherits VerticalLayout {
         if RestoreBridge.s5-tie != "": create-finish-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
         for w in RestoreBridge.s5-warnings: create-finish-s5-warning := SelectableNotice { text: w; }
         if RestoreBridge.has-interrupted: create-finish-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
-        HorizontalLayout {
+        // G5-8 (C9-8 item 2): once the run stands at Watching only the run's own actions start it
+        // again, so the plain Check goes, even if a step later becomes not done.
+        if !CreateBridge.run-watching: HorizontalLayout {
             alignment: start;
             WizButton {
                 label: RestoreBridge.check-label;
@@ -3071,7 +3085,8 @@ component FinishBlock inherits VerticalLayout {
             }
         }
         // W-A4: while item 3's question waits, its own text and the bar's reason say so once.
-        if RestoreBridge.finish-check-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-check-reason; }
+        // G5-8: the plain Check and its reason stay hidden once the run stands at Watching.
+        if !CreateBridge.run-watching && RestoreBridge.finish-check-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-check-reason; }
         if RestoreBridge.finish-watch-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-watch-reason; }
         if RestoreBridge.s6-state-name != "": Text {
             text: RestoreBridge.s6-state-name;
@@ -3523,8 +3538,10 @@ component ClosingStep inherits VerticalLayout {
 // The step rail: a tab per step, then why the later steps are locked.
 component CreateRail inherits VerticalLayout {
     padding: 20px;
+    // The node mark stands at the pane's foot (board D7), close to its edge.
+    padding-bottom: 4px;
     spacing: 4px;
-    alignment: start;
+    alignment: stretch;
     for r in CreateBridge.rail: RailStep {
         number: r.number;
         item: {
@@ -3542,6 +3559,10 @@ component CreateRail inherits VerticalLayout {
     Muted { text: CreateBridge.steps-reason; }
     // Not a selectable block (§8.3 "The rail").
     Muted { text: CreateBridge.rail-note; }
+    // G5-N1 (SP-3, E21): the node mark at the rail's foot: the stretch takes
+    // the pane's spare height, so the mark ends at the pane's bottom.
+    Rectangle { vertical-stretch: 1; }
+    RailNodeMark { wide: true; min-height: 40px; }
 }
 
 // §8.3 "The action bar" [D24-E21] (P-21): below the step page, outside its
@@ -3555,6 +3576,8 @@ component ActionBar inherits Rectangle {
     property <length> room: root.width - 40px - left.preferred-width - right.preferred-width - 32px;
     property <bool> stacked: root.reason != "" && root.room < 160px;
     background: Theme.panel;
+    // G5-10: the bar keeps its own height; spare window height goes to the page.
+    vertical-stretch: 0;
     min-height: max(72px, lay.preferred-height);
     Rectangle { y: 0px; height: 1px; background: Theme.line; }
     lay := VerticalLayout {
@@ -3692,10 +3715,10 @@ export component CreateScreen inherits Rectangle {
             if !root.narrow: Rectangle {
                 width: 280px;
                 Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
-                Flickable {
+                rail-pane := Flickable {
                     width: parent.width - 1px;
-                    content-height: rail.preferred-height;
-                    rail := CreateRail { }
+                    content-height: rail.height;
+                    rail := CreateRail { height: max(self.preferred-height, rail-pane.height); }
                 }
             }
             VerticalLayout {

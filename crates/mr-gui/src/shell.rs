@@ -226,6 +226,7 @@ pub fn install_round(
         }
     });
     let b = app.global::<ShellBridge>();
+    b.set_esc_key(texts::ESC_KEY.into());
     b.set_esc_hint(texts::ESC_HINT.into());
     b.set_nv_unbuilt(texts::NV_UNBUILT.into());
     b.set_nv_close(texts::NV_CLOSE.into());

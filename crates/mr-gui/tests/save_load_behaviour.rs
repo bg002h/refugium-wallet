@@ -1447,6 +1447,29 @@ fn slp3_gui_failed_delete() {
     assert!(!lock_held(&dir, &path), "the lock is held");
 }
 
+/// Q11 (board D7 frame 2): the list opens under the heading "Open saved work" (a heading the built
+/// list lacked), above its first row.
+#[test]
+fn canvas_q11_open_saved_work_heading() {
+    let dir = root("c2_list_heading");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<SaveLoadBridge>().get_list_open(), "no list");
+    let texts = common::text_items(app.window());
+    let head = texts
+        .iter()
+        .find(|t| t.within("SlItemList") && t.text == "Open saved work")
+        .expect("the list's heading");
+    let first_row = texts
+        .iter()
+        .filter(|t| t.within("SlItemList") && t.text == "Create draft")
+        .map(|t| t.rect.1)
+        .fold(f32::INFINITY, f32::min);
+    assert!(head.rect.1 < first_row, "the heading stands above the rows");
+}
+
 #[test]
 fn slp3_gui_list_row_lines() {
     // SL-9: each row shows its name, kind, saved step and "Last saved <date> <time>" on the screen.
@@ -3591,6 +3614,10 @@ impl create::CreateApi for HoldApi {
     }
 }
 
+/// The rail's node mark (rw194 fold I-1, board D7 form) is a PulseDot drawn on every route that
+/// shows the rail; Start has none. After Open or Continue the route is Create's, so it adds one.
+const RAIL_NODE_DOT: usize = 1;
+
 fn pulse_dots(app: &AppWindow) -> usize {
     ElementHandle::find_by_element_type_name(app, "PulseDot").count()
 }
@@ -3645,8 +3672,12 @@ fn h2_continue_shows_working_pulse() {
     assert_eq!(route(&app), Route::CreateSetup);
     assert_eq!(
         pulse_dots(&app),
-        idle_dots,
+        idle_dots + RAIL_NODE_DOT,
         "the pulse stays after Continue"
+    );
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the working line stays after Continue"
     );
 }
 
@@ -3677,7 +3708,15 @@ fn h2_open_shows_working_pulse() {
     knobs.hold_read.store(false, Ordering::SeqCst);
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
-    assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Open");
+    assert_eq!(
+        pulse_dots(&app),
+        idle_dots + RAIL_NODE_DOT,
+        "the pulse stays after Open"
+    );
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the working line stays after Open"
+    );
 }
 
 /// A chooser that stays open until the test answers it.

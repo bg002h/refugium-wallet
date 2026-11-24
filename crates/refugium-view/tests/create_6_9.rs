@@ -1885,6 +1885,23 @@ fn c6e_wait_file_bmo() {
     );
 }
 
+/// G5-5 (architect Q21): on a preset, step 5 "Plate plan" is done once a later step is reached.
+#[test]
+fn canvas_g5_5_step5_done_once_later_step_reached() {
+    let mut m = preset_minted();
+    assert_ne!(
+        m.rail()[4].status,
+        RailStatus::Done,
+        "step 5 not yet passed"
+    );
+    assert!(m.open_step(6));
+    assert_eq!(m.rail()[4].status, RailStatus::Done, "on step 6");
+    assert!(m.rail()[4].open);
+    // Back on step 5 itself it is not done.
+    assert!(m.open_step(5));
+    assert_ne!(m.rail()[4].status, RailStatus::Done, "on step 5");
+}
+
 // ---- fold rw181: the waiting line names only buttons that are on the page --------------------
 
 /// Fold rw181 I-1 (review-walk-create-1122): a Restore-origin run waits at item 3 while Create's

@@ -90,7 +90,7 @@ impl TipFail {
     pub(crate) fn text(&self, button: &str) -> String {
         match self {
             TipFail::Network { chain } => format!(
-                "This node is on {chain}, not signet. Start it with `-signet`, then press {button}."
+                "This node is on {chain}, not signet. Start it with -signet, then press {button}."
             ),
             TipFail::Syncing { blocks, headers } => format!(
                 "Your node is still syncing (block {blocks} of {headers}). Press {button} when it has caught up."

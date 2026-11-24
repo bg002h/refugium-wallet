@@ -5,7 +5,7 @@
 // rule and text is refugium-node's (src/node_screen.rs sets NodeBridge);
 // this screen only shows it and forwards the holder's actions.
 import { Motion, Theme } from "../theme.slint";
-import { ArriveIn, Heading, IceButton } from "../widgets.slint";
+import { ArriveIn, FadeInText, Heading, IceButton } from "../widgets.slint";
 import { GuardedField, PageTitle, RoundPage, SelectableNotice, SelectableText, StepKicker } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
@@ -15,6 +15,8 @@ export global NodeBridge {
     in property <string> state-name: "Not connected";
     in property <string> state-text;
     in property <bool> show-retry;
+    // The rail's node mark's second line, "Block <height>" (architect Q20); empty for none.
+    in property <string> block-line;
     // The node state is Synced (the Node screen's opener shows only while it
     // is not: §4.2.1 "Screen 'Node'", D23-8 STOP 1 (a)).
     in property <bool> synced;
@@ -337,7 +339,8 @@ export component NodeForm inherits Rectangle {
                 enabled: NodeBridge.can-connect;
                 clicked => { NodeBridge.connect(); }
             }
-            if NodeBridge.job-running: Text {
+            // M4: the line arrives over 220 ms (it was the Footer's; the Footer left this round, E21).
+            if NodeBridge.job-running: FadeInText {
                 text: NodeBridge.job-line;
                 font-family: Theme.body;
                 font-size: Theme.body-size;

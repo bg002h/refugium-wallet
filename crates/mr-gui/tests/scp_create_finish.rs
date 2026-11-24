@@ -1212,6 +1212,30 @@ fn finish_scenario(stage: u8) {
         );
         return;
     }
+    if stage == 4 {
+        // rw#170-review G5-8 (SPEC_create_6_9 C9-8 items 1 to 3): at Watching the run is started and
+        // only its own actions start it again, so no plain "Check"; the ready note is a bordered
+        // notice with the check icon.
+        assert!(
+            by_role(&app, AccessibleRole::Button, "Check").is_none(),
+            "no Check button once the run stands at Watching"
+        );
+        let texts = common::text_items(app.window());
+        let title = texts
+            .iter()
+            .find(|t| t.text == "Your Refugium is ready")
+            .expect("the ready note's title");
+        let boxed = common::boxes(app.window()).into_iter().any(|b| {
+            b.within("FinishBlock")
+                && b.border_width >= 1.0
+                && b.rect.0 <= title.rect.0
+                && b.rect.1 <= title.rect.1
+                && b.rect.0 + b.rect.2 >= title.rect.0 + title.rect.2
+                && b.rect.1 + b.rect.3 >= title.rect.1 + title.rect.3
+        });
+        assert!(boxed, "the ready note sits in a bordered notice");
+        return;
+    }
     app.global::<CreateBridge>()
         .invoke_first_address_tick(false);
     settle(&app);
@@ -1220,6 +1244,24 @@ fn finish_scenario(stage: u8) {
         "unticked: T-EN-01 off again"
     );
     assert!(!has_label(&app, "Your Refugium is ready"));
+    if stage == 5 {
+        assert!(
+            by_role(&app, AccessibleRole::Button, "Check").is_none(),
+            "no Check button after the tick is withdrawn at Watching"
+        );
+    }
+}
+
+/// G5-8: a step becoming not done does not bring the plain Check back while the run stands at Watching.
+#[test]
+fn canvas_g5_8_no_check_after_untick() {
+    finish_scenario(5);
+}
+
+/// G5-8: no Check button at Watching; the ready note is a bordered notice.
+#[test]
+fn canvas_g5_8_finish_block() {
+    finish_scenario(4);
 }
 
 #[test]
@@ -1518,7 +1560,9 @@ fn w_a3_answered_question_ends_at_ready_note() {
 }
 
 /// W-A2-4 (b) (walk A2): after a Check from Create's step 9 the ready note is gone and "Open your
-/// Refugium" is off; the bar says why, with Restore's own line for the same state.
+/// Refugium" is off; the bar says why, with Restore's own line for the same state. Board D7 frame
+/// 3 draws the finish at Watching with no Check button (C2 G5-8), so the Check is pressed on its
+/// other home, Restore's step 5 page, and Create is then shown again.
 #[test]
 fn w_a2_4_open_reason_after_check() {
     let sc = script();
@@ -1535,8 +1579,16 @@ fn w_a2_4_open_reason_after_check() {
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
     });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Check").is_none(),
+        "G5-8: no Check at Watching"
+    );
+    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
+    assert!(app.global::<RestoreBridge>().invoke_open_step(5));
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Check");
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
     pump_until(&app, "the Check ends", |a| {
         idle(a) && !has_label(a, "Your Refugium is ready")
     });

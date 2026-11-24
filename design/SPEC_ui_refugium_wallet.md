@@ -1772,7 +1772,7 @@ which carries its own actions [D24-E15]. The reason is the one the check or row 
 |---|---|---|
 | U1 | the cookie file does not exist (check 1, or before a later request: row R12): reading it fails with error kind `NotFound` [D24-E15] | the whole state text is: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet but was started without `-server` (the Bitcoin Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option "Enable RPC server"), restart it with that, then press Retry. If it is running on signet with `-server`, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only in this version." |
 | U1a | the cookie file exists but cannot be read (check 1, or row R12): reading it fails with any other error [D24-E15] | the whole state text is "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <path> (<the error's text, as the system gives it>)." and then, when <path> is a folder (whatever the error): " This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect."; else, when the error is a permission refusal (error kind `PermissionDenied`): " Run Refugium as the user that runs Bitcoin Core, then press Retry."; else: " Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect." |
-| U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" |
+| U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" (the shown text has no backticks: SPEC_screens_plan E23) |
 | U3 | an HTTP 503 reply whose body is not a JSON-RPC reply (check 2, row R4; Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) | "Bitcoin Core is shutting down" |
 | U4 | JSON-RPC error -28 (check 2a, row R2) | "Bitcoin Core is starting: <its error message, verbatim>" |
 | U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core refused the sign-in from the cookie file <path>" |
@@ -4077,14 +4077,14 @@ engraving (§4.6.2); step 1's card says so [B5-M8, B6-M8].
 Start screen: pick a profile (§4.2), open a setup from its plates (§12), or report a
 lost or compromised Refugium computer (§7). Then a left
 sidebar: Overview, Receive, Epochs, Setups, Plates & kits, Signers, Recovery manual.
-The footer shows the node state, the network band when not mainnet, and "Cold keys stay on
+The footer (removed this round: SPEC_screens_plan E21) showed the node state, the network band when not mainnet, and "Cold keys stay on
 your signers and plates". On a narrow window the sidebar and the wizard's step rail stack above
 the content.
 
 **This round (draft 23).** The start screen offers four buttons: "Create a setup" (§8.3), "Open a setup from its plates" (§12.1), "Open saved work" and "Connect to your node" (§4.2.1).
 There is no profile picker (one Signet profile) and no lost-computer report (it
 belongs to the spending wallet, which this round does not have). The network band
-reads "Signet" on every screen. This round has no sidebar: Balance opens from Restore
+is gone with the footer (SPEC_screens_plan E21; v1 is signet only). This round has no sidebar: Balance opens from Restore
 step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7].
 
 ## 7. Dashboard
@@ -4447,13 +4447,13 @@ to start only changes the screen.) It is not a selectable block. Each reached st
 (steps 1 to 5 that can be opened) shows its status after its title, also while it is the
 current step: **done**, a 16 px check mark in `ice` (`M5 12l5 5 9-10`), spoken ", done"
 after the row's state; or **needs attention**, a 16 px warning icon in `amber`, spoken ",
-needs attention". The disc keeps its numeral and its current, reached or locked look. The
+needs attention". The disc keeps its numeral and its current, reached or locked look, except that a done step's disc draws a tick in place of the numeral and the 16 px check after the title is dropped (SPEC_screens_plan E24). The
 rules: step 1 is done while a preset is chosen. Step 2 is done while step 2's gate passes.
 Step 3 needs attention while any of its key fields shows the Cleared text ("Key fields
 after a change"); otherwise it is done while every seat has an accepted key record and the
 other-cards tick is ticked. Step 4 is done while a card is Minted; it needs attention from
 a change that clears a Minted card ("Gating this round") until the next Mint gives
-Minted. Step 5 has no status. A step with none of these has no status.
+Minted. Step 5 is done once a later step is reached (architect Q21, G5-5). A step with none of these has no status.
 
 **Step 1's cards** [D24-E22] (signet walk 2, W-4, W-35). Under the intro, the detail
 switch: a pill group (`panel` ground, 1 px `line` border, radius 12 px, 4 px padding, 4 px

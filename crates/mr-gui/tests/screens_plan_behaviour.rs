@@ -1368,7 +1368,7 @@ fn scpp_wallet_frame() {
     pump_until(&app, "the wallet", |_| true);
     assert_eq!(route(&app), Route::Wallet);
     let (r, e) = split_cell(&label);
-    let want_first = ["All refuges", r.as_str(), e.as_str(), "Esc up one level"];
+    let want_first = ["All refuges", r.as_str(), e.as_str(), "Esc", "up one level"];
     let texts = texts_of(&app);
     for w in want_first {
         assert!(texts.contains(&w.to_string()), "{w:?} in {texts:?}");
@@ -3457,4 +3457,240 @@ fn walk_i6_rail_away_from_send_drops_typed() {
     assert_eq!(s.get_pay_to(), "", "Pay to kept after a rail press away");
     assert_eq!(s.get_amount(), "", "Amount kept after a rail press away");
     assert_eq!(s.get_fee(), "", "Fee rate kept after a rail press away");
+}
+
+// ---- canvas fix PR C2 (architect-canvas-q12-27.md; Brian 11-22: the boards win) ----------------
+
+/// Q20: the footer status bar is gone: no `Footer` element and no tagline on the dashboard.
+#[test]
+fn canvas_q20_no_status_bar() {
+    let app = dashboard_at(1440.0);
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+        0,
+        "no status bar"
+    );
+    assert!(
+        !texts_of_all(&app).contains(&refugium_view::texts::FOOTER_TAGLINE.to_string()),
+        "no tagline"
+    );
+}
+
+/// Q20: no round screen carries the status bar, whichever route shows.
+#[test]
+fn canvas_q20_no_status_bar_on_any_round_screen() {
+    use mr_gui::ui::Route;
+    let app = dashboard_at(1440.0);
+    let shell = app.global::<ShellBridge>();
+    for r in [
+        Route::Start,
+        Route::Node,
+        Route::CreateSetup,
+        Route::Restore,
+        Route::Dashboard,
+        Route::RoundSend,
+        Route::RoundRefresh,
+        Route::RoundMoveForward,
+        Route::Wallet,
+        Route::RailSettings,
+        Route::RailPlates,
+        Route::RailSigners,
+        Route::Tour,
+        Route::FindingYourWay,
+        Route::ManualPage,
+        Route::GlossaryPage,
+    ] {
+        shell.set_route(r);
+        pump_until(&app, "the route", |_| true);
+        assert_eq!(
+            ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+            0,
+            "no status bar on {r:?}"
+        );
+    }
+}
+
+/// Q20: the rail's node mark carries "Block <height>" under the state's name (board R2, D1).
+#[test]
+fn canvas_q20_rail_mark_block_line() {
+    let app = dashboard_at(1440.0);
+    let n = app.global::<NodeBridge>();
+    n.set_state_name("Synced".into());
+    n.set_block_line("Block 324,700".into());
+    pump_until(&app, "the mark", |_| true);
+    let texts = common::text_items(app.window());
+    let name = texts
+        .iter()
+        .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+        .expect("the state name");
+    let block = texts
+        .iter()
+        .find(|t| t.within("RailNodeMark") && t.text == "Block 324,700")
+        .expect("the Block line in the mark");
+    assert!(
+        block.rect.1 >= name.rect.1 + name.rect.3 - 0.5,
+        "under the name"
+    );
+    n.set_block_line("".into());
+    pump_until(&app, "no line", |_| true);
+    assert!(
+        !common::text_items(app.window())
+            .iter()
+            .any(|t| t.within("RailNodeMark") && t.text.starts_with("Block")),
+        "no Block line without a height"
+    );
+}
+
+/// Esc hint (board R2 frame 2, D5): at the top right of the wallet screen as a keycap "Esc" then
+/// "up one level" (SPEC_screens_plan SP-5 erratum: the board wins).
+#[test]
+fn canvas_esc_hint_top_right_keycap() {
+    let app = dashboard_at(1440.0);
+    let (_, cell) = stub_cells(&app).into_iter().next().expect("a cell");
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    let texts = common::text_items(app.window());
+    let key = texts
+        .iter()
+        .find(|t| t.text == "Esc")
+        .expect("the Esc keycap");
+    let rest = texts
+        .iter()
+        .find(|t| t.text == "up one level")
+        .expect("the words after it");
+    assert!(
+        key.rect.0 + key.rect.2 <= rest.rect.0 + 0.5,
+        "keycap, then the words"
+    );
+    assert!(
+        rest.rect.0 + rest.rect.2 >= 1440.0 - 80.0,
+        "at the right edge: {:?}",
+        rest.rect
+    );
+    let crumb_end = texts
+        .iter()
+        .filter(|t| t.within("Crumb") && t.text != "Esc" && t.text != "up one level")
+        .map(|t| t.rect.0 + t.rect.2)
+        .fold(0.0, f32::max);
+    assert!(crumb_end < key.rect.0 - 100.0, "well apart from the crumb");
+}
+
+/// Q25: the dashboard's eyebrow above the title reads what Rust sets (the open file's name).
+#[test]
+fn canvas_q25_eyebrow_shown_above_title() {
+    let app = dashboard_at(1440.0);
+    app.global::<SaveLoadBridge>()
+        .set_dashboard_eyebrow("Dashboard \u{b7} Probe".into());
+    pump_until(&app, "the eyebrow", |_| true);
+    let texts = common::text_items(app.window());
+    let e = texts
+        .iter()
+        .find(|t| t.text == "Dashboard \u{b7} Probe")
+        .expect("the eyebrow");
+    let title = texts
+        .iter()
+        .find(|t| t.text == "Where your bitcoin rests")
+        .expect("the title");
+    assert!(e.rect.1 + e.rect.3 <= title.rect.1 + 0.5, "above the title");
+}
+
+/// G5-N1 (cmp-G5, architect Q20): the Create and Restore step rails end in the node mark
+/// (dot, state word, "Block <height>"), at every width the step rails render (board D7).
+#[test]
+fn canvas_g5_n1_wizard_rails_node_mark() {
+    let app = dashboard_at(1440.0);
+    let n = app.global::<NodeBridge>();
+    n.set_state_name("Synced".into());
+    n.set_block_line("Block 324,700".into());
+    for r in [Route::CreateSetup, Route::Restore] {
+        for width in [1440.0, 1000.0, 960.0] {
+            app.global::<ShellBridge>().set_route(r);
+            resize(&app, width);
+            let texts = common::text_items(app.window());
+            let name = texts
+                .iter()
+                .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+                .unwrap_or_else(|| panic!("no node state word on {r:?} at {width}"));
+            let block = texts
+                .iter()
+                .find(|t| t.within("RailNodeMark") && t.text == "Block 324,700")
+                .unwrap_or_else(|| panic!("no Block line on {r:?} at {width}"));
+            assert!(
+                block.rect.1 >= name.rect.1 + name.rect.3 - 0.5,
+                "Block under the name on {r:?} at {width}"
+            );
+            assert_eq!(
+                ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+                0,
+                "no footer bar on {r:?}"
+            );
+        }
+    }
+}
+
+/// G5-N1 / rw194 I-1 (board D7): the node mark sits at the foot of the rail pane, the dot BESIDE
+/// the word (left of it, in its line), the word left-aligned, the Block line under it.
+#[test]
+fn canvas_g5_n1_rail_mark_at_foot_board_form() {
+    let app = dashboard_at(1440.0);
+    let n = app.global::<NodeBridge>();
+    n.set_state_name("Synced".into());
+    n.set_block_line("Block 324,700".into());
+    for r in [Route::CreateSetup, Route::Restore] {
+        for (width, height) in [(1440.0, 1500.0), (960.0, 1500.0), (960.0, 800.0)] {
+            app.global::<ShellBridge>().set_route(r);
+            app.window()
+                .set_size(slint::LogicalSize::new(width, height));
+            pump_until(&app, "the resize", |_| true);
+            let at = format!("{r:?} at {width}x{height}");
+            let pane = ElementHandle::find_by_element_type_name(&app, "Flickable")
+                .find(|f| (f.size().width - 279.0).abs() < 1.5)
+                .unwrap_or_else(|| panic!("no rail pane on {at}"));
+            let pane_bottom = pane.absolute_position().y + pane.size().height;
+            let pane_left = pane.absolute_position().x;
+            let mark = ElementHandle::find_by_element_type_name(&app, "RailNodeMark")
+                .next()
+                .unwrap_or_else(|| panic!("no mark on {at}"));
+            let mark_bottom = mark.absolute_position().y + mark.size().height;
+            assert!(
+                (pane_bottom - mark_bottom).abs() <= 8.0,
+                "mark bottom {mark_bottom} within 8 of the pane foot {pane_bottom} on {at}"
+            );
+            let texts = common::text_items(app.window());
+            let name = texts
+                .iter()
+                .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+                .unwrap_or_else(|| panic!("no state word on {at}"));
+            let dots: Vec<_> = common::boxes(app.window())
+                .into_iter()
+                .filter(|b| b.within("PulseDot") && b.within("RailNodeMark"))
+                .collect();
+            assert!(!dots.is_empty(), "no dot in the mark on {at}");
+            let dot = &dots[0];
+            let dot_mid = dot.rect.1 + dot.rect.3 / 2.0;
+            assert!(
+                dot_mid >= name.rect.1 && dot_mid <= name.rect.1 + name.rect.3,
+                "dot centre {dot_mid} in the word's line {:?} on {at}",
+                name.rect
+            );
+            assert!(
+                dot.rect.0 + dot.rect.2 <= name.rect.0 + 0.5,
+                "dot {:?} left of the word {:?} on {at}",
+                dot.rect,
+                name.rect
+            );
+            assert!(
+                dot.rect.0 - pane_left <= 40.0,
+                "dot left-aligned in the rail on {at}: {:?}",
+                dot.rect
+            );
+            // Left-aligned: the word's box is no wider than its text needs, so it does not centre.
+            assert!(
+                name.rect.0 - pane_left <= 80.0,
+                "word left-aligned on {at}: {:?}",
+                name.rect
+            );
+        }
+    }
 }

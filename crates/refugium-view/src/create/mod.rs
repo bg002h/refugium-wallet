@@ -3722,6 +3722,8 @@ impl CreateModel {
             3 => done(self.all_records() && self.sibling),
             4 if self.minted.is_some() => RailStatus::Done,
             4 if self.mint_cleared => RailStatus::Attention,
+            // G5-5 (architect Q21): step 5 is done once a later step is reached.
+            5 if self.current > 5 => RailStatus::Done,
             _ => RailStatus::None,
         }
     }

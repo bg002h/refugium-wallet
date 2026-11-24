@@ -169,7 +169,6 @@ fn node_screen_only_when_defaults_fail() {
     assert!(silent.events().is_empty(), "shell::install made a call");
     assert!(silent.made_jobs().is_empty());
     assert_eq!(status(&app), "Not connected");
-    assert!(has_label(&app, "Not connected"));
     // "Connect to your node" opens the Node screen, and opening it calls nothing.
     open_node_screen(&app);
     assert!(
@@ -201,7 +200,7 @@ fn node_screen_only_when_defaults_fail() {
     assert!(has_label(
         &app,
         "Refugium Wallet cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin \
-         Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running."
+         Core with -signet and -server, or correct the port. Press Retry when Bitcoin Core is running."
     ));
 }
 
@@ -246,14 +245,14 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
             "Node not reachable",
             format!(
                 "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at {cookie}. If Bitcoin \
-                 Core is not running on signet, start it with `-signet` and `-server`, then press \
-                 Retry. If it is running on signet but was started without `-server` (the Bitcoin \
-                 Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option \
+                 Core is not running on signet, start it with -signet and -server, then press \
+                 Retry. If it is running on signet but was started without -server (the Bitcoin \
+                 Core app needs -server, server=1 in its bitcoin.conf, or its option \
                  \"Enable RPC server\"), restart it with that, then press Retry. If it is running \
-                 on signet with `-server`, it keeps its files in another folder: on the Node \
-                 screen, put in Cookie file the file `signet/.cookie` inside the folder it was \
-                 started with (its `-datadir`), or the file its `-rpccookiefile` names, then press \
-                 Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and \
+                 on signet with -server, it keeps its files in another folder: on the Node \
+                 screen, put in Cookie file the file signet/.cookie inside the folder it was \
+                 started with (its -datadir), or the file its -rpccookiefile names, then press \
+                 Connect. A Bitcoin Core started with -rpcpassword writes no cookie file, and \
                  Refugium Wallet signs in with the cookie file only in this version."
             ),
             ScriptedCore::new(),
@@ -263,9 +262,9 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
             "Node not reachable",
             format!(
                 "Refugium Wallet cannot reach Bitcoin Core: it cannot read the cookie file {cookie} (Is a \
-                 directory (os error 21)). This is a folder: Cookie file needs the file `.cookie` \
-                 in the `signet` folder inside the folder Bitcoin Core was started with (its \
-                 `-datadir`). Put that file in Cookie file, then press Connect."
+                 directory (os error 21)). This is a folder: Cookie file needs the file .cookie \
+                 in the signet folder inside the folder Bitcoin Core was started with (its \
+                 -datadir). Put that file in Cookie file, then press Connect."
             ),
             cookie_error(ReadKind::Folder, "Is a directory (os error 21)"),
         ),
@@ -291,7 +290,7 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "U2",
             "Node not reachable",
-            nr("no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port"),
+            nr("no node answers at 127.0.0.1:38332. Start Bitcoin Core with -signet and -server, or correct the port"),
             failing(Method::GetNetworkInfo, Failure::NoReply),
         ),
         (
@@ -327,7 +326,7 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "check 5",
             "Wrong network",
-            "This node is on main, not signet. Start it with `-signet`, then press Retry.".into(),
+            "This node is on main, not signet. Start it with -signet, then press Retry.".into(),
             ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, bci(json!({"chain": "main"}))),
         ),
         (
@@ -350,7 +349,7 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "check 8",
             "Wallets disabled",
-            "Your node runs with wallets disabled. Restart it without `-disablewallet`, then press Retry."
+            "Your node runs with wallets disabled. Restart it without -disablewallet, then press Retry."
                 .into(),
             ScriptedCore::new().synced_failing(
                 now(),
@@ -390,12 +389,7 @@ fn node_screen_state_text_and_retry() {
         open_node_screen(&app);
         by_label(&app, "Connect").invoke_accessible_default_action();
         settle(&app);
-        assert_eq!(
-            status(&app),
-            name,
-            "{case}: the status bar shows the state's name"
-        );
-        assert!(has_label(&app, name), "{case}: status bar");
+        assert_eq!(status(&app), name, "{case}: the node state's name");
         if case == "Node error" {
             let shown = app.global::<NodeBridge>().get_state_text().to_string();
             assert!(
@@ -1504,11 +1498,13 @@ fn node_screen_keeps_focused_block_in_view() {
     let header = ElementHandle::find_by_element_type_name(&app, "StartFlowHeader")
         .next()
         .unwrap();
-    let footer = ElementHandle::find_by_element_type_name(&app, "Footer")
-        .next()
-        .unwrap();
+    // No status bar (SPEC_screens_plan E21): the view ends at the window's bottom.
     let (_, hy, _, hh) = rect(&header);
-    let (_, fy, _, _) = rect(&footer);
+    let fy = app
+        .window()
+        .size()
+        .to_logical(app.window().scale_factor())
+        .height;
     let (_, _, _, ch) = rect(&column(&app));
     assert!(
         ch + 80.0 > fy - (hy + hh),

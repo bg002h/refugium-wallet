@@ -48,14 +48,14 @@ fn closed_port() -> u16 {
 fn u1_text(path: &std::path::Path) -> String {
     format!(
         "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
-         not running on signet, start it with `-signet` and `-server`, then press Retry. If it \
-         is running on signet but was started without `-server` (the Bitcoin Core app needs \
-         `-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), \
-         restart it with that, then press Retry. If it is running on signet with `-server`, it \
+         not running on signet, start it with -signet and -server, then press Retry. If it \
+         is running on signet but was started without -server (the Bitcoin Core app needs \
+         -server, server=1 in its bitcoin.conf, or its option \"Enable RPC server\"), \
+         restart it with that, then press Retry. If it is running on signet with -server, it \
          keeps its files in another folder: on the Node screen, put in Cookie file the file \
-         `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file \
-         its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with \
-         `-rpcpassword` writes no cookie file, and Refugium Wallet signs in with the cookie file only \
+         signet/.cookie inside the folder it was started with (its -datadir), or the file \
+         its -rpccookiefile names, then press Connect. A Bitcoin Core started with \
+         -rpcpassword writes no cookie file, and Refugium Wallet signs in with the cookie file only \
          in this version.",
         path.display()
     )
@@ -107,8 +107,8 @@ fn check_1_cookie_unreadable_u1a() {
     assert_eq!(
         n.state().text().unwrap(),
         format!(
-            "{} This is a folder: Cookie file needs the file `.cookie` in the `signet` folder \
-             inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in \
+            "{} This is a folder: Cookie file needs the file .cookie in the signet folder \
+             inside the folder Bitcoin Core was started with (its -datadir). Put that file in \
              Cookie file, then press Connect.",
             head(&d, &e)
         ),
@@ -169,7 +169,7 @@ fn check_2_not_reachable() {
     assert_eq!(
         n.state().text().unwrap(),
         not_reachable(&format!(
-            "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with `-signet` and `-server`, or correct the port"
+            "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with -signet and -server, or correct the port"
         ))
     );
     // A connection closed before a reply: the same, not Node error.
@@ -261,7 +261,7 @@ fn check_5_wrong_network() {
     assert_eq!(n.state().name(), "Wrong network");
     assert_eq!(
         n.state().text().unwrap(),
-        "This node is on main, not signet. Start it with `-signet`, then press Retry."
+        "This node is on main, not signet. Start it with -signet, then press Retry."
     );
 }
 
@@ -338,7 +338,7 @@ fn check_8_wallets_disabled() {
     assert_eq!(n.state().name(), "Wallets disabled");
     assert_eq!(
         n.state().text().unwrap(),
-        "Your node runs with wallets disabled. Restart it without `-disablewallet`, then press Retry."
+        "Your node runs with wallets disabled. Restart it without -disablewallet, then press Retry."
     );
 }
 
