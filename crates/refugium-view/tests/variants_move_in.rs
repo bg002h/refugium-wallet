@@ -2076,7 +2076,11 @@ fn vm_no_seed_prompt() {
 fn vm_notice_real_label() {
     let f = fx(Spec::kind(1, "deposits", MAIN_52)
         .with_main(&[("0.35000000", 10)])
-        .with_variant(1, &format!("{VAR_26}; row: keep keep"), &[("0.02000000", 2)]));
+        .with_variant(
+            1,
+            &format!("{VAR_26}; row: keep keep"),
+            &[("0.02000000", 2)],
+        ));
     let n = notice(&f, 1);
     assert_eq!(
         n.heading,
@@ -2087,7 +2091,13 @@ fn vm_notice_real_label() {
     );
     assert_eq!(
         n.body,
-        t11(26_280, 52_560, opens(2, 26_280), "0.37000000 sBTC", ", before any coins here")
+        t11(
+            26_280,
+            52_560,
+            opens(2, 26_280),
+            "0.37000000 sBTC",
+            ", before any coins here"
+        )
     );
 }
 
