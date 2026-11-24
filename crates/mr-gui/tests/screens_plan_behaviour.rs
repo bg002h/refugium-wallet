@@ -3622,3 +3622,69 @@ fn canvas_g5_n1_wizard_rails_node_mark() {
         }
     }
 }
+
+/// G5-N1 / rw194 I-1 (board D7): the node mark sits at the foot of the rail pane, the dot BESIDE
+/// the word (left of it, in its line), the word left-aligned, the Block line under it.
+#[test]
+fn canvas_g5_n1_rail_mark_at_foot_board_form() {
+    let app = dashboard_at(1440.0);
+    let n = app.global::<NodeBridge>();
+    n.set_state_name("Synced".into());
+    n.set_block_line("Block 324,700".into());
+    for r in [Route::CreateSetup, Route::Restore] {
+        for (width, height) in [(1440.0, 1500.0), (960.0, 1500.0), (960.0, 800.0)] {
+            app.global::<ShellBridge>().set_route(r);
+            app.window()
+                .set_size(slint::LogicalSize::new(width, height));
+            pump_until(&app, "the resize", |_| true);
+            let at = format!("{r:?} at {width}x{height}");
+            let pane = ElementHandle::find_by_element_type_name(&app, "Flickable")
+                .find(|f| (f.size().width - 279.0).abs() < 1.5)
+                .unwrap_or_else(|| panic!("no rail pane on {at}"));
+            let pane_bottom = pane.absolute_position().y + pane.size().height;
+            let pane_left = pane.absolute_position().x;
+            let mark = ElementHandle::find_by_element_type_name(&app, "RailNodeMark")
+                .next()
+                .unwrap_or_else(|| panic!("no mark on {at}"));
+            let mark_bottom = mark.absolute_position().y + mark.size().height;
+            assert!(
+                (pane_bottom - mark_bottom).abs() <= 8.0,
+                "mark bottom {mark_bottom} within 8 of the pane foot {pane_bottom} on {at}"
+            );
+            let texts = common::text_items(app.window());
+            let name = texts
+                .iter()
+                .find(|t| t.within("RailNodeMark") && t.text == "Synced")
+                .unwrap_or_else(|| panic!("no state word on {at}"));
+            let dots: Vec<_> = common::boxes(app.window())
+                .into_iter()
+                .filter(|b| b.within("PulseDot") && b.within("RailNodeMark"))
+                .collect();
+            assert!(!dots.is_empty(), "no dot in the mark on {at}");
+            let dot = &dots[0];
+            let dot_mid = dot.rect.1 + dot.rect.3 / 2.0;
+            assert!(
+                dot_mid >= name.rect.1 && dot_mid <= name.rect.1 + name.rect.3,
+                "dot centre {dot_mid} in the word's line {:?} on {at}",
+                name.rect
+            );
+            assert!(
+                dot.rect.0 + dot.rect.2 <= name.rect.0 + 0.5,
+                "dot {:?} left of the word {:?} on {at}",
+                dot.rect,
+                name.rect
+            );
+            assert!(
+                dot.rect.0 - pane_left <= 40.0,
+                "dot left-aligned in the rail on {at}: {:?}",
+                dot.rect
+            );
+            // Left-aligned: the word's box is no wider than its text needs, so it does not centre.
+            assert!(
+                name.rect.0 - pane_left <= 80.0,
+                "word left-aligned on {at}: {:?}",
+                name.rect
+            );
+        }
+    }
+}

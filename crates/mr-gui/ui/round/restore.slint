@@ -406,8 +406,10 @@ component Step6 inherits VerticalLayout {
 // The step rail: a tab per step.
 component RestoreRail inherits VerticalLayout {
     padding: 20px;
+    // The node mark stands at the pane's foot (board D7), close to its edge.
+    padding-bottom: 4px;
     spacing: 4px;
-    alignment: start;
+    alignment: stretch;
     for r in RestoreBridge.rail: RailStep {
         number: r.number;
         item: {
@@ -422,8 +424,10 @@ component RestoreRail inherits VerticalLayout {
         };
         picked => { let ok = RestoreBridge.open-step(r.number); }
     }
-    // G5-N1 (SP-3, E21): the node mark at the rail's foot.
-    RailNodeMark { min-height: 72px; }
+    // G5-N1 (SP-3, E21): the node mark at the rail's foot: the stretch takes
+    // the pane's spare height, so the mark ends at the pane's bottom.
+    Rectangle { vertical-stretch: 1; }
+    RailNodeMark { wide: true; min-height: 40px; }
 }
 
 // UI §6: on a narrow window the step rail stacks above the step, in the
@@ -463,10 +467,10 @@ export component RestoreScreen inherits Rectangle {
         if !root.narrow: Rectangle {
             width: 280px;
             Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
-            Flickable {
+            rail-pane := Flickable {
                 width: parent.width - 1px;
-                content-height: rail.preferred-height;
-                rail := RestoreRail { }
+                content-height: rail.height;
+                rail := RestoreRail { height: max(self.preferred-height, rail-pane.height); }
             }
         }
         page := RoundPage {

@@ -6207,7 +6207,6 @@ fn round_type_roles() {
         for t in &items {
             if t.color.alpha() == 0
                 || t.within("StartFlowHeader")
-                || t.within("Footer")
                 || (name == "Restore step 1" && t.within("NodeForm"))
                 || t.ancestor_roles
                     .contains(&i_slint_core::items::AccessibleRole::Button)
