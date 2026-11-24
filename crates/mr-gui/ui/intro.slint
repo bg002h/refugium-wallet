@@ -2,55 +2,11 @@
 // one sentence and a drawing for each of three steps, with Back, Next (Done on the last) and
 // Skip. The texts are refugium-view's, set on `HelpBridge` by Rust. The drawings use the app's
 // own pieces (grid cell, calendar page, stopwatch, Origin shield; amber = act now) and carry no
-// words. The calendar, stopwatch and outline shield are drawn here from the boards' SVG paths
-// until the shared line icons (fix/walk-icons-1122) are on main; the coordinator dedupes.
+// words. The calendar, stopwatch and Origin shield are the shared line icons of widgets.slint.
 import { Theme } from "theme.slint";
-import { Heading, IceButton } from "widgets.slint";
+import { CalendarIcon, Heading, IceButton, OriginShield, StopwatchIcon } from "widgets.slint";
 
-// A calendar line icon (board SynthGrid, viewBox 0 0 24 24).
-component CalendarIcon inherits Path {
-    in property <color> tint: Theme.text-muted;
-    commands: "M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M3.5 10h17 M8 3v4 M16 3v4";
-    viewbox-width: 24;
-    viewbox-height: 24;
-    width: 22px;
-    height: 22px;
-    fill: transparent;
-    stroke: root.tint;
-    stroke-width: 1.8px;
-    accessible-role: none;
-}
-
-// A stopwatch line icon (board SynthGrid, viewBox 0 0 24 24).
-component StopwatchIcon inherits Path {
-    in property <color> tint: Theme.text-muted;
-    commands: "M4.5 13.5a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0z M12 13.5V9.5 M10 2.5h4 M12 2.5V6";
-    viewbox-width: 24;
-    viewbox-height: 24;
-    width: 22px;
-    height: 22px;
-    fill: transparent;
-    stroke: root.tint;
-    stroke-width: 1.8px;
-    accessible-role: none;
-}
-
-// The Origin outline shield (board SynthGrid, viewBox 2 1.5 20 21).
-component ShieldIcon inherits Path {
-    in property <color> tint: Theme.ice;
-    commands: "M12 2.8 4.5 5.8v5.4c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.8z";
-    viewbox-x: 2;
-    viewbox-y: 1.5;
-    viewbox-width: 20;
-    viewbox-height: 21;
-    width: 16px;
-    height: 17px;
-    fill: transparent;
-    stroke: root.tint;
-    stroke-width: 2px;
-    accessible-role: none;
-}
-
+// A right arrow between two pieces of a drawing.
 component Arrow inherits Path {
     in property <color> tint: Theme.text-muted;
     commands: "M3 12h17 M14 6l6 6-6 6";
@@ -116,13 +72,13 @@ component RefugeRow inherits HorizontalLayout {
     alignment: center;
     Rectangle {
         width: 30px;
-        if root.by-date: CalendarIcon { tint: Theme.heir; }
-        if !root.by-date: StopwatchIcon { tint: Theme.heir; }
+        if root.by-date: CalendarIcon { stroke: Theme.heir; width: 22px; height: 22px; accessible-role: none; }
+        if !root.by-date: StopwatchIcon { stroke: Theme.heir; width: 22px; height: 22px; accessible-role: none; }
     }
     Cell {
         edge: Theme.ice;
         tint: Theme.card;
-        ShieldIcon { }
+        OriginShield { stroke: Theme.ice; accessible-role: none; }
     }
     Cell { edge: Theme.heir; tint: Theme.card; }
     Cell { edge: Theme.heir; tint: Theme.card; }
@@ -145,13 +101,13 @@ component DrawingThree inherits VerticalLayout {
         Cell {
             edge: Theme.amber;
             tint: Theme.amber-ground;
-            ShieldIcon { tint: Theme.amber; }
+            OriginShield { stroke: Theme.amber; accessible-role: none; }
         }
         Arrow { tint: Theme.amber; }
         Cell {
             edge: Theme.ice;
             tint: Theme.card;
-            ShieldIcon { }
+            OriginShield { stroke: Theme.ice; accessible-role: none; }
         }
     }
 }
