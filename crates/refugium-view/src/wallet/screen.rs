@@ -98,6 +98,12 @@ pub struct WalletScreen {
 pub const LANE_SPAN: i64 = 52_560;
 
 impl Visual {
+    /// Canvas Q14: an open wallet's picture is an amber ring with a solid centre dot, no arc and
+    /// no figure.
+    pub fn dot(&self) -> bool {
+        self.is_wait && self.tag == Some(crate::dashboard::grid::Tag::OpenToHeir)
+    }
+
     /// The picture's state word: a wait wallet's are Plenty of time, Refresh soon and Open to
     /// heir; a date wallet's are the grid's tag words (Funded, Move soon, Open to heir).
     pub fn state(&self) -> &'static str {
@@ -156,6 +162,10 @@ pub struct Visual {
     pub tag: Option<crate::dashboard::grid::Tag>,
     /// The first coins' blocks left, with thousands separators; empty when none.
     pub left: String,
+    /// Canvas Q12: the ring centre's big figure, the months left rounded up; empty with no arc.
+    pub ring_n: String,
+    /// "of <M> months left", under the figure; empty with no arc.
+    pub ring_of: String,
     /// Funded with nothing opening the coins inside the lead: the only case a wait picture
     /// says Plenty of time (architect rw169 Q1).
     pub plenty: bool,

@@ -81,7 +81,7 @@ failed=0
 
 expect() { # expect WANT NAME EVENT ACTION REF BEFORE AFTER [REASON_TEXT]
   local want=$1 name=$2 out got
-  out=$(RD_EVENT=$3 RD_ACTION=$4 RD_REF=$5 RD_BEFORE=$6 RD_AFTER=$7 bash "$decide")
+  out=$(RD_EVENT=$3 RD_ACTION=$4 RD_REF=$5 RD_BEFORE=$6 RD_AFTER=$7 RD_BASE=${RD_TEST_BASE-$base} bash "$decide")
   got=$(sed -n 's/^run=//p' <<<"$out")
   # With REASON_TEXT the reason must hold it too, so a row decided by another
   # rule (e.g. the run lookup) fails.
@@ -303,6 +303,23 @@ expect true "push to a ci/land branch: a green run" push "" refs/heads/ci/land-x
 expect true "pull_request opened at a green sha" pull_request opened "$PR" "" "$m_same" "always runs"
 expect true "pull_request synchronize with a green after and a code change" pull_request synchronize "$PR" "$f1" "$nonmerge"
 
+# --- a pull request that changes ci/run-decision.sh (sec ci-decide-self-test) ---
+# The base's copy decides; it never skips while the PR's copy differs from it.
+git checkout -q -b pr-script "$base"
+s1=$(commit ci/run-decision.sh)
+sd=$(commit design/after-script.md)
+ran "$s1" success
+expect true "docs-only synchronize after the PR changed ci/run-decision.sh" pull_request synchronize "$PR" "$s1" "$sd" "the pull request changes ci/run-decision.sh"
+RD_TEST_BASE= expect true "docs-only synchronize, no base commit" pull_request synchronize "$PR" "$c1" "$docs2" "no usable base commit"
+RD_TEST_BASE=1234567890abcdef1234567890abcdef12345678 expect true "docs-only synchronize, base not in the clone" pull_request synchronize "$PR" "$c1" "$docs2" "is not in the clone"
+git checkout -q -b base-script "$base"
+bs=$(commit ci/run-decision.sh)
+git checkout -q -b pr-docs "$base"
+pd1=$(commit design/p1.md)
+pd2=$(commit design/p2.md)
+ran "$pd1" success
+RD_TEST_BASE=$bs expect false "docs-only synchronize, only the base changed ci/run-decision.sh" pull_request synchronize "$PR" "$pd1" "$pd2" "touch only docs"
+
 # --- workflow_dispatch and unknown events ------------------------------
 expect true "workflow_dispatch" workflow_dispatch "" "$MAIN" "" "$m_same"
 expect true "unknown event" schedule "" "$MAIN" "" "$m_same"
@@ -393,6 +410,56 @@ check_case "ci.yml's path filter re-includes an unlisted file" 1 "ci.yml: its pa
 cp "$here/../.github/workflows/ci.yml" .github/workflows/
 git add -A
 check_case "the real workflows again" 0 "code-docs check: ok"
+cd "$work/repo"
+
+# --- the Decide step of ci.yml's decide job (sec ci-decide-self-test) ---
+# Runs the step's own run: block from the real ci.yml, as GitHub does
+# (bash -e), in a repo whose PR head carries a ci/run-decision.sh that
+# always says run=false. The base's copy (this checkout's script) decides.
+awk '
+  /^ *- name: Decide$/ { s = 1; next }
+  s == 1 && match($0, /^ *run: \|$/) { s = 2; ind = RLENGTH - length("run: |"); next }
+  s == 2 { if ($0 ~ /^ *$/) { print ""; next }
+           match($0, /^ */); if (RLENGTH <= ind) exit; print substr($0, ind + 3) }
+' "$here/../.github/workflows/ci.yml" > "$work/decide-step.sh"
+grep -q . "$work/decide-step.sh" || { failed=$((failed + 1)); echo "FAIL decide step: no run block found in ci.yml" >&2; }
+grep -qF 'RD_BASE: ${{ github.event.pull_request.base.sha }}' "$here/../.github/workflows/ci.yml" &&
+  { passed=$((passed + 1)); echo "ok   decide step: env RD_BASE is the pull request's base sha"; } ||
+  { failed=$((failed + 1)); echo "FAIL decide step: ci.yml's Decide step does not set RD_BASE from github.event.pull_request.base.sha" >&2; }
+mkdir "$work/step" "$work/runner-temp"
+cd "$work/step"
+git init -q -b main .
+mkdir ci
+cp "$decide" ci/run-decision.sh
+git add -A
+git commit -q -m base
+sb=$(git rev-parse HEAD)
+git checkout -q -b pr
+printf '#!/usr/bin/env bash\necho run=false\necho reason=self-approved\n' > ci/run-decision.sh
+git commit -q -am self
+ss=$(git rev-parse HEAD)
+sdoc=$(commit design/n.md)
+ran "$ss" success
+step_case() { # step_case WANT(true|false|fail) NAME EVENT ACTION REF BEFORE AFTER BASE TEXT
+  local want=$1 name=$2 out st=0
+  : > "$work/gh-out"; : > "$work/gh-summary"
+  out=$(RD_EVENT=$3 RD_ACTION=$4 RD_REF=$5 RD_BEFORE=$6 RD_AFTER=$7 RD_BASE=$8 \
+    GITHUB_OUTPUT="$work/gh-out" GITHUB_STEP_SUMMARY="$work/gh-summary" RUNNER_TEMP="$work/runner-temp" \
+    bash -e "$work/decide-step.sh" 2>&1) || st=$?
+  if { [ "$want" = fail ] && [ "$st" != 0 ] && ! grep -q '^run=' "$work/gh-out" && grep -qF -- "$9" <<<"$out"; } ||
+     { [ "$want" != fail ] && [ "$st" = 0 ] && grep -qx "run=$want" "$work/gh-out" && grep -qF -- "$9" "$work/gh-out"; }; then
+    passed=$((passed + 1)); echo "ok   decide step: $name"
+  else
+    failed=$((failed + 1)); echo "FAIL decide step: $name: want $want and '$9', got exit $st, output:" >&2
+    echo "$out" >&2; echo "GITHUB_OUTPUT:" >&2; cat "$work/gh-out" >&2
+  fi
+}
+step_case true "synchronize, the PR's own script says run=false" pull_request synchronize "$PR" "$ss" "$sdoc" "$sb" "the pull request changes ci/run-decision.sh"
+step_case true "opened, the PR's own script says run=false" pull_request opened "$PR" "" "$ss" "$sb" "always runs"
+step_case fail "pull_request with no base sha" pull_request synchronize "$PR" "$ss" "$sdoc" "" "cannot read ci/run-decision.sh at base commit ''"
+step_case fail "pull_request whose base is not in the clone" pull_request synchronize "$PR" "$ss" "$sdoc" 1234567890abcdef1234567890abcdef12345678 "cannot read ci/run-decision.sh at base commit '1234567890abcdef1234567890abcdef12345678'"
+git checkout -q main
+step_case true "push to a feature branch runs the checked-out script" push "" refs/heads/feat "$sb" "$sb" "" "push to refs/heads/feat always runs"
 cd "$work/repo"
 
 echo "run-decision tests: $passed passed, $failed failed"

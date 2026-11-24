@@ -9,8 +9,9 @@
 #      [workspace.lints].
 #   2. Planted: in a scratch copy of the tree, an `unwrap()` added to a
 #      hand-written mr-gui module, one added to refugium-view and one added to
-#      refugium-node (plan lane D23), each fail clippy, while the unplanted
-#      tree (generated module included) passes.
+#      refugium-node (plan lane D23), each fail clippy naming unwrap_used. There
+#      is no unplanted control run: the CI clippy job covers the unplanted tree
+#      (generated module included).
 # usage: scripts/check-unwrap-deny.sh [--static-only | --self-test]
 set -euo pipefail
 
@@ -171,6 +172,8 @@ plant crates/mr-gui/src/shell.rs mr-gui
 plant crates/refugium-view/src/app.rs refugium-view
 plant crates/refugium-node/src/node.rs refugium-node
 rm -rf "$scratch" "$scratch.log"
-cargo clippy --locked -p mr-gui --lib -- -D warnings > /dev/null 2>&1 \
-  || { echo "unwrap-deny: the unplanted tree fails clippy" >&2; exit 1; }
-echo "unwrap-deny: the unplanted tree, generated Slint module included, passes"
+# No unplanted control run here (CI speed-up B4, Brian 2026-11-24): the CI
+# clippy job already runs `cargo clippy --workspace --all-targets -- -D warnings`
+# on the unplanted tree, and each plant above must fail naming unwrap_used, so a
+# plant that failed for another reason is still caught.
+echo "unwrap-deny: every planted unwrap() fails clippy"

@@ -149,7 +149,7 @@ if [[ ${1:-} == --self-test ]]; then
   plant witem  '0,/(W71)/s//(W971)/'
   plant uitem  '0,/(U18)/s//(U98)/'
   plant test   's/create_round::create_step1_guided_presets |/create_round::no_such_test_s4 |/'
-  plant mrout  's/^out spending path 3: @2 (heir1) alone, 164 days/out spending path 3: @2 (heir1) alone, 165 days/'
+  plant mrout  's/^out spending path 3: @2 (heir1) alone, 26,280 blocks (164 to 201 days)/out spending path 3: @2 (heir1) alone, 26,280 blocks (165 to 201 days)/'
   plant mrexit '0,/^exit 1$/s//exit 0/'
   rm -rf "$t"; exit $rc
 fi

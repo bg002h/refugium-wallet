@@ -6,6 +6,8 @@ import { Motion, Theme } from "theme.slint";
 import { Brand, EntranceStep, FadeInText, Kicker, IceButton, PageKey, Paging } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
+    // A modal (the minted overview) covers the screen: its buttons are off.
+    in property <bool> covered: false;
     callback create-setup();
     callback open-from-plates();
     callback open-saved-work();
@@ -14,7 +16,7 @@ export component StartScreen inherits Rectangle {
     callback return-to-work();
     // The file line (T48), under the START kicker; empty: none.
     in property <string> file-line;
-    // Up from "Create a Refugium" moves the focus to "Return to your work".
+    // Up from "Create a New Refugium" moves the focus to "Return to your work".
     property <int> return-tick: 0;
     property <bool> return-focused: false;
     // T8, under the button, while the start screen shows it (SL-5).
@@ -100,6 +102,7 @@ export component StartScreen inherits Rectangle {
                             if root.work-held: HorizontalLayout {
                                 alignment: start;
                                 return-button := IceButton {
+                                    enabled: !root.covered;
                                     label: "Return to your work";
                                     property <int> tick: root.return-tick;
                                     changed tick => { self.focus(); }
@@ -112,7 +115,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    create-button := IceButton { label: "Create a Refugium"; clicked => { root.create-setup(); } }
+                                    create-button := IceButton { label: "Create a New Refugium"; enabled: !root.covered; clicked => { root.create-setup(); } }
                                 }
                             }
                             EntranceStep {
@@ -120,7 +123,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    plates-button := IceButton { label: "Open a Refugium from its plates"; clicked => { root.open-from-plates(); } }
+                                    plates-button := IceButton { label: "Open a Refugium from its plates"; enabled: !root.covered; clicked => { root.open-from-plates(); } }
                                 }
                             }
                             EntranceStep {
@@ -128,7 +131,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    saved-button := IceButton { label: "Open saved work"; clicked => { root.open-saved-work(); } }
+                                    saved-button := IceButton { label: "Open saved work"; enabled: !root.covered; clicked => { root.open-saved-work(); } }
                                 }
                             }
                             // M4: the refusal arrives over 220 ms.
@@ -144,7 +147,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    node-button := IceButton { label: "Connect to your node"; clicked => { root.connect-node(); } }
+                                    node-button := IceButton { label: "Connect to your node"; enabled: !root.covered; clicked => { root.connect-node(); } }
                                 }
                             }
                         }

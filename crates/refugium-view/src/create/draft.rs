@@ -17,7 +17,7 @@ use super::menu::{Band, RefugeId};
 use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_entry};
 
 /// The schema this build writes (D-6).
-const SCHEMA: u64 = 2;
+pub(super) const SCHEMA: u64 = 2;
 
 // ---- writing ---------------------------------------------------------------
 

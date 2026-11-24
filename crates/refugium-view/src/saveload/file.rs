@@ -5,7 +5,8 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::format::{
@@ -41,6 +42,22 @@ pub enum LockError {
     Held,
     /// Any other reason (a folder that refuses locks).
     Failed(io::Error),
+}
+
+/// The identity of a file on its volume: two paths name one file exactly when their ids are equal
+/// (SL-6 "Exports and the open file", SL-E39). Unix: device and inode; Windows: volume serial
+/// number and file index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileId {
+    volume: u64,
+    index: u64,
+}
+
+impl FileId {
+    /// An identity, for a test's `FileOps` to return.
+    pub fn new(volume: u64, index: u64) -> Self {
+        FileId { volume, index }
+    }
 }
 
 /// A file being written.
@@ -80,6 +97,44 @@ pub trait FileOps: Send + Sync {
             Ok(path.to_path_buf())
         }
     }
+    /// The identity of the file `path` names (links followed; `NotFound` when nothing is there)
+    /// (SL-E39).
+    fn file_id(&self, path: &Path) -> io::Result<FileId> {
+        hold_sys::file_id(path)
+    }
+    /// Take the shared lock on the save file `path` itself (opened for reading, never created),
+    /// without waiting: the hold (SL-6 "Exports and the open file", SL-E40).
+    fn hold(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        let file = File::open(path).map_err(LockError::Failed)?;
+        match hold_sys::try_lock(&file, false) {
+            Ok(()) => Ok(Box::new(DiskHold(file))),
+            Err(fs::TryLockError::WouldBlock) => Err(LockError::Held),
+            Err(fs::TryLockError::Error(e)) => Err(LockError::Failed(e)),
+        }
+    }
+    /// Whether some process holds a lock on the regular file `path` names (links followed): an
+    /// exclusive lock is tried without waiting and let go at once. `Ok(false)` for anything that
+    /// is not a regular file; `NotFound` when nothing is there (SL-E40).
+    fn is_held(&self, path: &Path) -> io::Result<bool> {
+        if !fs::metadata(path)?.is_file() {
+            return Ok(false);
+        }
+        let file = match hold_sys::open_probe(path) {
+            Ok(f) => f,
+            // Every export writes with `std::fs::write`, which needs the same write access: it
+            // fails on its own as today and cannot overwrite the file.
+            Err(e) if hold_sys::probe_unwritable(&e) => return Ok(false),
+            Err(e) => return Err(e),
+        };
+        match hold_sys::try_lock(&file, true) {
+            Ok(()) => {
+                hold_sys::unlock(&file);
+                Ok(false)
+            }
+            Err(fs::TryLockError::WouldBlock) => Ok(true),
+            Err(fs::TryLockError::Error(e)) => Err(e),
+        }
+    }
 }
 
 /// The real file system.
@@ -103,6 +158,207 @@ struct DiskLock {
 }
 
 impl LockGuard for DiskLock {}
+
+/// The hold on a save file (SL-E40): its lock goes before its handle closes.
+struct DiskHold(File);
+
+impl LockGuard for DiskHold {}
+
+impl Drop for DiskHold {
+    fn drop(&mut self) {
+        hold_sys::unlock(&self.0);
+    }
+}
+
+/// The hold's lock and the file identity, per target (SL-E39, SL-E40). Unix: flock on the whole
+/// file (`try_lock_shared` for the hold, `try_lock` for the probe), which stops no read or write.
+/// Windows: one byte at 2^62, past any file's end (the range restore/lock_diag.rs locks), so it
+/// stops no read or write either; std's whole-range lock would.
+#[cfg(unix)]
+mod hold_sys {
+    use std::fs::{File, OpenOptions, TryLockError};
+    use std::io;
+    use std::os::unix::fs::MetadataExt;
+    use std::path::Path;
+
+    use super::FileId;
+
+    pub(super) fn file_id(path: &Path) -> io::Result<FileId> {
+        let m = std::fs::metadata(path)?;
+        Ok(FileId::new(m.dev(), m.ino()))
+    }
+
+    /// Read and write, never created or truncated: an NFS client takes flock's exclusive lock only
+    /// on a file open for writing (flock(2), "NFS details").
+    pub(super) fn open_probe(path: &Path) -> io::Result<File> {
+        OpenOptions::new().read(true).write(true).open(path)
+    }
+
+    pub(super) fn probe_unwritable(e: &io::Error) -> bool {
+        matches!(
+            e.kind(),
+            io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+        )
+    }
+
+    pub(super) fn try_lock(f: &File, exclusive: bool) -> Result<(), TryLockError> {
+        if exclusive {
+            f.try_lock()
+        } else {
+            f.try_lock_shared()
+        }
+    }
+
+    pub(super) fn unlock(f: &File) {
+        let _ = f.unlock();
+    }
+}
+
+#[cfg(windows)]
+mod hold_sys {
+    use std::fs::{File, OpenOptions, TryLockError};
+    use std::io;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::path::Path;
+
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, GetFileInformationByHandle, LOCKFILE_EXCLUSIVE_LOCK,
+        LOCKFILE_FAIL_IMMEDIATELY, LockFileEx, UnlockFileEx,
+    };
+    use windows_sys::Win32::System::IO::OVERLAPPED;
+
+    use super::FileId;
+
+    /// The locked byte's offset, high half: 2^62.
+    const OFFSET_HIGH: u32 = 0x4000_0000;
+    /// `ERROR_LOCK_VIOLATION`: another handle holds the range.
+    const ERROR_LOCK_VIOLATION: i32 = 33;
+
+    /// The identity, read from a handle opened with no access and every share (so a file another
+    /// program holds without sharing still opens); backup semantics lets a folder path open too.
+    pub(super) fn file_id(path: &Path) -> io::Result<FileId> {
+        let file = OpenOptions::new()
+            .access_mode(0)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)?;
+        // SAFETY: `BY_HANDLE_FILE_INFORMATION` is plain data, for which all zeroes is a value.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: `file`'s handle is open for the call and `info` is a live out-parameter.
+        let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle() as HANDLE, &mut info) };
+        if ok == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(FileId::new(
+            u64::from(info.dwVolumeSerialNumber),
+            (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+        ))
+    }
+
+    pub(super) fn open_probe(path: &Path) -> io::Result<File> {
+        File::open(path)
+    }
+
+    pub(super) fn probe_unwritable(_: &io::Error) -> bool {
+        false
+    }
+
+    fn range() -> OVERLAPPED {
+        // SAFETY: `OVERLAPPED` is plain data, for which all zeroes is a value.
+        let mut ov: OVERLAPPED = unsafe { std::mem::zeroed() };
+        ov.Anonymous.Anonymous.Offset = 0;
+        ov.Anonymous.Anonymous.OffsetHigh = OFFSET_HIGH;
+        ov
+    }
+
+    pub(super) fn try_lock(f: &File, exclusive: bool) -> Result<(), TryLockError> {
+        let mut ov = range();
+        let flags = if exclusive {
+            LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY
+        } else {
+            LOCKFILE_FAIL_IMMEDIATELY
+        };
+        // SAFETY: `f`'s handle is open for the call; `ov` is alive across it (a synchronous
+        // handle, so the call completes before it returns).
+        let ok = unsafe { LockFileEx(f.as_raw_handle() as HANDLE, flags, 0, 1, 0, &mut ov) };
+        if ok != 0 {
+            return Ok(());
+        }
+        let e = io::Error::last_os_error();
+        if e.raw_os_error() == Some(ERROR_LOCK_VIOLATION) {
+            Err(TryLockError::WouldBlock)
+        } else {
+            Err(TryLockError::Error(e))
+        }
+    }
+
+    pub(super) fn unlock(f: &File) {
+        let mut ov = range();
+        // SAFETY: as in `try_lock`; the same one-byte range.
+        let _ = unsafe { UnlockFileEx(f.as_raw_handle() as HANDLE, 0, 1, 0, &mut ov) };
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+mod hold_sys {
+    use std::fs::{File, TryLockError};
+    use std::io;
+    use std::path::Path;
+
+    use super::FileId;
+
+    pub(super) fn file_id(_: &Path) -> io::Result<FileId> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    pub(super) fn open_probe(path: &Path) -> io::Result<File> {
+        File::open(path)
+    }
+
+    pub(super) fn probe_unwritable(_: &io::Error) -> bool {
+        false
+    }
+
+    pub(super) fn try_lock(_: &File, _: bool) -> Result<(), TryLockError> {
+        Err(TryLockError::Error(io::ErrorKind::Unsupported.into()))
+    }
+
+    pub(super) fn unlock(_: &File) {}
+}
+
+/// The paths of the save files this process holds open: one entry per `OpenFile` from the moment
+/// it is returned until its `close` runs (SL-E39). An export compares its path with each.
+static OPEN_FILES: Mutex<Vec<(u64, PathBuf)>> = Mutex::new(Vec::new());
+static NEXT_TOKEN: AtomicU64 = AtomicU64::new(0);
+
+/// Enter `path` in the list; the token removes exactly this entry.
+fn register(path: &Path) -> u64 {
+    let token = NEXT_TOKEN.fetch_add(1, Ordering::Relaxed);
+    OPEN_FILES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push((token, path.to_path_buf()));
+    token
+}
+
+fn unregister(token: u64) {
+    OPEN_FILES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .retain(|(t, _)| *t != token);
+}
+
+fn open_paths() -> Vec<PathBuf> {
+    OPEN_FILES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .map(|(_, p)| p.clone())
+        .collect()
+}
 
 /// On Unix a file this opens is created with mode 0600 (the mask can only narrow it); Windows keeps
 /// its default.
@@ -273,6 +529,10 @@ pub struct OpenFile {
     svc: SaveServices,
     path: PathBuf,
     lock: Option<Box<dyn LockGuard>>,
+    /// The hold: a shared lock on the save file itself (SL-E40).
+    hold: Option<Box<dyn LockGuard>>,
+    /// This file's entry in the process's list of open files.
+    token: Option<u64>,
     k1: Option<SecretBytes>,
     salt: [u8; SALT_LEN],
     body_nonce: [u8; NONCE_LEN],
@@ -297,16 +557,69 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
-/// Whether `path` names a save file a window has open, this window or another: its lock file is
-/// there and held, the test of Open's T11 (SL-6 "Exports and the open file", SL-E23). A free lock
-/// is taken and released at once; a lock file that is not there is not created.
-pub fn is_open_save_file(ops: &dyn FileOps, path: &Path) -> bool {
+/// Whether `path`'s `.lock` is there and held: the test of Open's T11, for a name that is the
+/// open file's own (a free lock is taken and released at once; a lock file that is not there is
+/// not created).
+fn lock_name_held(ops: &dyn FileOps, path: &Path) -> bool {
     let Ok(file) = ops.resolve(path) else {
         return false;
     };
     let lock = lock_path(&file);
     matches!(ops.is_regular_file(&lock), Ok(true))
         && matches!(ops.lock(&lock), Err(LockError::Held))
+}
+
+/// The export check (SL-6 "Exports and the open file", SL-E23, SL-E39, SL-E40): `Some(text)` when
+/// an export to `path` must be refused: T29 for a name of a save file this window has open, T50
+/// for a file some other process holds, T49 when that cannot be told (fail closed).
+pub fn export_refusal(ops: &dyn FileOps, path: &Path) -> Option<String> {
+    let t49 = |e: &io::Error| {
+        super::texts::fill(
+            super::texts::T49,
+            &[
+                ("path", &path.display().to_string()),
+                ("error", &e.to_string()),
+            ],
+        )
+    };
+    let t29 = || super::texts::T29.to_owned();
+    // 1. The name's own `.lock`.
+    if lock_name_held(ops, path) {
+        return Some(t29());
+    }
+    // 2. The same file as one this process holds open, under any name.
+    let open = open_paths();
+    if !open.is_empty() {
+        let target = match ops.file_id(path) {
+            Ok(id) => id,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+            Err(e) => return Some(t49(&e)),
+        };
+        for listed in &open {
+            match ops.file_id(listed) {
+                Ok(id) if id == target => return Some(t29()),
+                Ok(_) => {}
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Some(t49(&e)),
+            }
+        }
+    }
+    // 3. A file another process holds.
+    match ops.is_held(path) {
+        Ok(true) => Some(super::texts::T50.to_owned()),
+        Ok(false) => None,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => Some(t49(&e)),
+    }
+}
+
+/// A hold's failure as the `io::Error` T19 names: `Held` is an exclusive lock (an export's probe
+/// at that instant, or another program), never a Refugium Wallet window.
+fn held_io(e: LockError) -> io::Error {
+    match e {
+        LockError::Held => io::Error::from(io::ErrorKind::WouldBlock),
+        LockError::Failed(e) => e,
+    }
 }
 
 /// The lock file's path: the whole file name with `.lock` appended.
@@ -477,11 +790,20 @@ impl OpenFile {
                 return Err(CreateError::Write(e));
             }
         }
+        let hold = match svc.ops.hold(&tmp) {
+            Ok(h) => h,
+            Err(e) => {
+                let _ = svc.ops.remove(&tmp);
+                return Err(CreateError::LockFailed(held_io(e)));
+            }
+        };
         finish_rename(svc, &tmp, path).map_err(CreateError::Write)?;
         Ok(OpenFile {
             svc: svc.clone(),
             path: path.to_path_buf(),
             lock: Some(lock),
+            hold: Some(hold),
+            token: Some(register(path)),
             k1: Some(k1),
             salt,
             body_nonce,
@@ -513,6 +835,10 @@ impl OpenFile {
         if len != FILE_SIZE as u64 {
             return Err(OpenError::Unreadable);
         }
+        let hold = svc
+            .ops
+            .hold(path)
+            .map_err(|e| OpenError::LockFailed(held_io(e)))?;
         let bytes = svc.ops.read(path).map_err(OpenError::Read)?;
         if bytes.len() != FILE_SIZE {
             return Err(OpenError::Unreadable);
@@ -543,6 +869,8 @@ impl OpenFile {
             svc: svc.clone(),
             path: path.to_path_buf(),
             lock: Some(lock),
+            hold: Some(hold),
+            token: Some(register(path)),
             k1: Some(k1),
             salt,
             body_nonce,
@@ -697,7 +1025,21 @@ impl OpenFile {
             TmpError::Write(e) => SaveError::Write(e),
             TmpError::InTheWay(e) => SaveError::TmpInTheWay(e),
         })?;
-        finish_rename(&self.svc, &tmp, &self.path).map_err(SaveError::Write)?;
+        let hold = match self.svc.ops.hold(&tmp) {
+            Ok(h) => h,
+            Err(e) => {
+                let _ = self.svc.ops.remove(&tmp);
+                return Err(SaveError::Write(held_io(e)));
+            }
+        };
+        // The old file's hold goes before the rename (a Windows file system may not replace a
+        // file another handle holds open); the new file is held already.
+        self.hold = None;
+        if let Err(e) = finish_rename(&self.svc, &tmp, &self.path) {
+            self.hold = self.svc.ops.hold(&self.path).ok();
+            return Err(SaveError::Write(e));
+        }
+        self.hold = Some(hold);
         self.body = body;
         self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);
         Ok(made)
@@ -712,7 +1054,11 @@ impl OpenFile {
     /// Release the lock and zeroize K1. The file is no longer open.
     pub fn close(&mut self) {
         self.k1 = None;
+        self.hold = None;
         self.lock = None;
+        if let Some(token) = self.token.take() {
+            unregister(token);
+        }
         // The decrypted body goes now, not when this value drops (its records zeroize on drop).
         self.body = Body::default();
     }

@@ -57,7 +57,7 @@ pub struct PictureView {
     pub before: TileView,
     /// Under it.
     pub before_caption: String,
-    /// "Same wallet" or "New wallet".
+    /// "Into" (canvas Q16: both actions).
     pub into_head: &'static str,
     /// The refuge's name.
     pub into_refuge: String,
@@ -118,7 +118,8 @@ pub struct Facts<'a> {
     pub fee: Option<u64>,
 }
 
-fn months(blocks: u64) -> u64 {
+/// The months a wait of `wait` blocks is drawn as (the ring's M).
+pub fn months(blocks: u64) -> u64 {
     ((blocks + MONTH_BLOCKS / 2) / MONTH_BLOCKS).max(1)
 }
 
@@ -149,6 +150,16 @@ fn date_clause(r: &Reading, h: u64) -> Option<String> {
         (None, Some(c)) => Some(format!("or on {c} if that comes first")),
         (None, None) => None,
     }
+}
+
+/// The ring's centre for `left` blocks of a `wait`-block wait (canvas Q12): "<n>" and
+/// "of <M> months left", n = months left rounded up, 1 to M. One helper for both rings.
+pub fn ring_centre(left: u64, wait: u64) -> (String, String) {
+    let of = months(wait);
+    (
+        left.div_ceil(MONTH_BLOCKS).clamp(1, of).to_string(),
+        format!("of {of} months left"),
+    )
 }
 
 /// The ring of a wait still running or full again.
@@ -301,7 +312,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 before_head: "Before, oldest coins".to_owned(),
                 before,
                 before_caption,
-                into_head: "Same wallet",
+                into_head: "Into",
                 into_refuge: f.refuge.to_owned(),
                 into_epoch: epoch_title(f.e),
                 into_amount: sbtc(f.confirmed),
@@ -354,7 +365,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 before_head: format!("Before, in {}", epoch_title(f.e)),
                 before,
                 before_caption,
-                into_head: "New wallet",
+                into_head: "Into",
                 into_refuge: f.refuge.to_owned(),
                 into_epoch: epoch_title(f.t),
                 into_amount: amount_pair(f.target_existing, f.confirmed),
@@ -412,6 +423,37 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             rows.extend([fee, stays]);
             if let Some(r) = read_label(f.src_label) {
                 let (_, open) = after_line(&r, f);
+                if f.src_kind == Some(Kind::Open) {
+                    // Canvas Q15 (board R5 f2 Details): the heirs can spend now, and the
+                    // refresh does not change that.
+                    if let Some(wait) = r.wait_blocks {
+                        let h = f.blocks + 1 + wait;
+                        rows.push(row(
+                            "Their new wait ends",
+                            match about(h, f) {
+                                Some(a) => format!("{}, {a}", format::block(h as i64)),
+                                None => format::block(h as i64),
+                            },
+                        ));
+                    }
+                    if let Some(d) = r.epoch_date.and_then(|d| u64::try_from(d).ok()) {
+                        rows.push(row(
+                            "Your heirs can spend them",
+                            match about(d, f) {
+                                Some(a) => format!(
+                                    "now: {} opened at {}, {a}",
+                                    epoch_title(f.e),
+                                    format::block(d as i64)
+                                ),
+                                None => format!(
+                                    "now: {} opened at {}",
+                                    epoch_title(f.e),
+                                    format::block(d as i64)
+                                ),
+                            },
+                        ));
+                    }
+                }
                 if let Some(h) = open.filter(|_| f.src_kind != Some(Kind::Open)) {
                     let mut lines = vec![match about(h, f) {
                         Some(a) => format!("{a} · {}", format::block(h as i64)),
@@ -773,5 +815,49 @@ mod tests {
             (p.after.big.as_str(), p.after.small.as_str()),
             ("24", "of 24 months left")
         );
+    }
+
+    /// Canvas Q15 (board R5 f2 Details): an open wallet's Refresh keeps the tiles and adds the
+    /// rows "Their new wait ends" (tip + 1 + wait) and "Your heirs can spend them" (the date).
+    #[test]
+    fn c1_q15_open_refresh_adds_two_details_rows() {
+        let mut f = facts(Some(100), None);
+        f.src_label = PAST_H;
+        f.src_kind = Some(Kind::Open);
+        f.mediantime = 1_763_000_000;
+        let d = details(&f);
+        let new_wait = d
+            .iter()
+            .find(|r| r.label == "Their new wait ends")
+            .expect("new wait row");
+        assert!(
+            new_wait.value.starts_with("block 1,052,561"),
+            "{}",
+            new_wait.value
+        );
+        let now = d
+            .iter()
+            .find(|r| r.label == "Your heirs can spend them")
+            .expect("spend row");
+        assert!(
+            now.value
+                .starts_with("now: Epoch I opened at block 300,000"),
+            "{}",
+            now.value
+        );
+        // Not open: the built "Opens to your heirs" row stays and neither new row shows.
+        let d = details(&facts(Some(22_001), None));
+        assert!(d.iter().any(|r| r.label == "Opens to your heirs"));
+        assert!(!d.iter().any(|r| r.label == "Their new wait ends"));
+    }
+
+    /// Canvas Q16: both actions label the middle box "Into".
+    #[test]
+    fn c1_q16_into_head_both_actions() {
+        let mut f = facts(Some(22_001), None);
+        assert_eq!(picture(&f).unwrap().into_head, "Into");
+        f.kind = ActionKind::Move;
+        f.t = 2;
+        assert_eq!(picture(&f).unwrap().into_head, "Into");
     }
 }

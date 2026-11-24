@@ -739,7 +739,19 @@ impl BalanceModel {
             // them (GR-6 "no arc once due"; architect rw169 Q1, s2 M-2).
             let drawn = !date_soon && tag != Some(Tag::OpenToHeir);
             let arc = ring.and_then(|r| r.arc).filter(|_| drawn);
+            // Canvas Q12: the ring's centre is months, from the oldest coins' blocks left and the
+            // wallet's wait; drawn only with an arc.
+            let (ring_n, ring_of) = c
+                .first
+                .filter(|f| f.l > 0 && arc.is_some())
+                .zip(c.reading.as_ref().and_then(|r| r.wait_blocks))
+                .map(|(f, wait)| {
+                    crate::action::picture::ring_centre(u64::try_from(f.l).unwrap_or(0), wait)
+                })
+                .unwrap_or_default();
             crate::wallet::Visual {
+                ring_n,
+                ring_of,
                 is_wait: ring.is_some(),
                 arc,
                 amber: ring.is_some_and(|r| r.amber) && drawn,
