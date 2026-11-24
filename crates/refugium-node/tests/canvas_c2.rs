@@ -70,3 +70,35 @@ fn canvas_q20_block_line() {
     let s = synced("c2_block_line_synced");
     assert_eq!(s.node.block_line().as_deref(), Some("Block 324,700"));
 }
+
+/// Q20: while Synced the line follows the session tip, the newest tip a job read.
+#[test]
+fn canvas_q20_block_line_follows_the_session_tip() {
+    use refugium_node::core::Method;
+    use refugium_node::fake::ScriptedCore;
+    use refugium_node::job::{JobKind, JobRun};
+    use serde_json::json;
+    use support::{FakeClock, bci_with};
+    let sc = ScriptedCore::new().synced_but(
+        support::NOW,
+        Method::GetBlockchainInfo,
+        bci_with(json!({"blocks": 100, "headers": 100})),
+    );
+    let clock = FakeClock::new();
+    let mut n = Node::new(Network::signet(), PathBuf::from("c"));
+    n.connect_with(&sc.factory(), &clock, &|| PathBuf::from("c"))
+        .unwrap();
+    assert_eq!(n.block_line().as_deref(), Some("Block 100"), "the Connect's");
+    let sc = ScriptedCore::new();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        bci_with(json!({"blocks": 1101, "headers": 1101})),
+    );
+    let t = n.begin_job(JobKind::Mint).unwrap();
+    let mut core = (sc.factory())(t.values());
+    let mut run = JobRun::new(&t, core.as_mut(), &clock);
+    run.call(None, Method::GetBlockchainInfo, vec![]).unwrap();
+    let end = run.end();
+    n.finish_job(t, end);
+    assert_eq!(n.block_line().as_deref(), Some("Block 1,101"), "the Mint's");
+}

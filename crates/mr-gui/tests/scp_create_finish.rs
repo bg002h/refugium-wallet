@@ -1244,6 +1244,18 @@ fn finish_scenario(stage: u8) {
         "unticked: T-EN-01 off again"
     );
     assert!(!has_label(&app, "Your Refugium is ready"));
+    if stage == 5 {
+        assert!(
+            by_role(&app, AccessibleRole::Button, "Check").is_none(),
+            "no Check button after the tick is withdrawn at Watching"
+        );
+    }
+}
+
+/// G5-8: a step becoming not done does not bring the plain Check back while the run stands at Watching.
+#[test]
+fn canvas_g5_8_no_check_after_untick() {
+    finish_scenario(5);
 }
 
 /// G5-8: no Check button at Watching; the ready note is a bordered notice.

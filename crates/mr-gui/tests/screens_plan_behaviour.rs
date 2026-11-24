@@ -3383,6 +3383,40 @@ fn canvas_q20_no_status_bar() {
     );
 }
 
+/// Q20: no round screen carries the status bar, whichever route shows.
+#[test]
+fn canvas_q20_no_status_bar_on_any_round_screen() {
+    use mr_gui::ui::Route;
+    let app = dashboard_at(1440.0);
+    let shell = app.global::<ShellBridge>();
+    for r in [
+        Route::Start,
+        Route::Node,
+        Route::CreateSetup,
+        Route::Restore,
+        Route::Dashboard,
+        Route::RoundSend,
+        Route::RoundRefresh,
+        Route::RoundMoveForward,
+        Route::Wallet,
+        Route::RailSettings,
+        Route::RailPlates,
+        Route::RailSigners,
+        Route::Tour,
+        Route::FindingYourWay,
+        Route::ManualPage,
+        Route::GlossaryPage,
+    ] {
+        shell.set_route(r.clone());
+        pump_until(&app, "the route", |_| true);
+        assert_eq!(
+            ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+            0,
+            "no status bar on {r:?}"
+        );
+    }
+}
+
 /// Q20: the rail's node mark carries "Block <height>" under the state's name (board R2, D1).
 #[test]
 fn canvas_q20_rail_mark_block_line() {
