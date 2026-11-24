@@ -651,11 +651,25 @@ impl SendModel {
     }
 
     /// Leaving Send by Back, Esc or the crumb (SP-5): what it built is dropped,
-    /// as a field change drops it. Not while a Build runs.
+    /// as a field change drops it, and so is what was typed (Pay to, Amount, "everything",
+    /// Fee rate and the fallback block's entries). Not while a Build runs.
     pub fn drop_result(&mut self) {
         if !self.building {
             self.changed();
+            self.clear_typed();
         }
+    }
+
+    /// Forget what was typed and the fallback block (every fresh open of Send and `drop_result`).
+    fn clear_typed(&mut self) {
+        self.pay_to = GuardedText::default();
+        self.amount = GuardedText::default();
+        self.fee = GuardedText::default();
+        self.everything = false;
+        self.pay_to_invalid = false;
+        self.ismine = false;
+        self.sum_short = None;
+        self.fallback = None;
     }
 
     /// Send opened from wallet (k, e) (SP-10): From is that wallet's member (e, 0) of shape k.
@@ -668,6 +682,7 @@ impl SendModel {
         e: u64,
     ) {
         self.opened += 1;
+        self.clear_typed();
         self.wallet = Some((k, e));
         self.fallback = None;
         self.from = None;
@@ -700,6 +715,7 @@ impl SendModel {
     /// Send opened from the dashboard's own Send button (no wallet): From is the list.
     pub fn open_without_wallet(&mut self) {
         self.opened += 1;
+        self.clear_typed();
         self.wallet = None;
         self.fallback = None;
     }
