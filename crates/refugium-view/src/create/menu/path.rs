@@ -609,12 +609,25 @@ impl Path {
         self.keys_after
     }
 
+    /// The path's wait (S4-5) in seconds and as step 3 prints it ("<wait> after each
+    /// deposit" minus its tail); `None` when the path has no wait.
+    pub fn wait_phrase_of(&self, now: u64) -> Option<(u64, String)> {
+        let v = self.wait_value(Field::Wait, now)?;
+        Some((self.wait_seconds(Field::Wait, now)?, self.wait_phrase(v)))
+    }
+
     fn wait_phrase(&self, v: u32) -> String {
         match self.unit {
             // The library's own form already names the blocks (SP-23).
             Unit::Blocks => wait_text(v),
             Unit::Days => format!("{v} {}", if v == 1 { "day" } else { "days" }),
         }
+    }
+
+    /// The Not before as step 3 prints it ("52,560 blocks after Mint", "<date> (UTC)"); `None`
+    /// when it is off or refused.
+    pub fn nb_phrase_of(&self, now: u64) -> Option<String> {
+        self.nb_phrase(now)
     }
 
     fn nb_phrase(&self, now: u64) -> Option<String> {
