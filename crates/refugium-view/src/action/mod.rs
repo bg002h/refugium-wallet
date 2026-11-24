@@ -972,7 +972,13 @@ impl ActionModel {
             unconfirmed: (all.unconfirmed > 0).then(|| vm::unconfirmed_line(all.unconfirmed, slot)),
             picture,
             details,
-            block: None,
+            block: Some(BlockView {
+                heading: None,
+                lines: Vec::new(),
+                move_button: None,
+                sentence: None,
+                tick: None,
+            }), // RED placeholder (S8): replaced by group E
             fee: FieldView {
                 text: self.fee.text().to_owned(),
                 refusal: fee_refusal,
