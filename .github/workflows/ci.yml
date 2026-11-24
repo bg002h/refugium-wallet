@@ -53,7 +53,7 @@ name: CI
 #
 # Self-hosted Windows runner prerequisites: CARGO_TARGET_DIR set in the
 # runner's own `.env` (one per runner, never shared between runners: the
-# "Stop processes left in the target dirs" step stops every process whose image
+# "Stop processes left in the target, rustup and cargo dirs" step stops every process whose image
 # is under it), and RUNNER_TOOL_CACHE, which the runner itself sets, per runner
 # (scripts/ci-windows-mingw.sh keeps its MinGW tree there).
 
@@ -176,6 +176,12 @@ env:
   # every job that builds Rust inherits it, including through `nix develop -c`.
   CARGO_PROFILE_TEST_DEBUG: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
+  # CI speed-up option 1. Compile jobs capped at 6 on every job (16 vCPU shared
+  # by 3 Linux jobs). The cap does not separate mr-gui's lib from its lib unit
+  # test, so it does not cure the Windows rustc out-of-memory (run
+  # 45411586949); CARGO_INCREMENTAL=0 was measured and rejected (no memory
+  # gain, slower).
+  CARGO_BUILD_JOBS: '6'
 
 jobs:
   decide:
@@ -242,9 +248,14 @@ jobs:
           { echo '### Run decision'; echo; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   linux:
-    # nextest, doctests and clippy (native, and cross for the shipped
-    # x86_64-pc-windows-gnu target through the devShell's mingw), rustfmt.
-    name: linux (nextest, clippy, clippy windows-gnu, fmt)
+    # rustfmt, nextest, doctests, then the real-window tests (the Xvfb job's
+    # steps, folded in: CI speed-up B3) in the same target directory, so the
+    # mr-gui build is shared. The xvfb steps use the flake's xvfb devShell,
+    # whose PKG_CONFIG_PATH, NIX_CFLAGS_COMPILE and NIX_LDFLAGS equal the
+    # default shell's (B8), so cargo reuses the build. Addendum G-4's
+    # real-window tests and the Linux no-write test (REVIEW R1 I9): the real
+    # launcher, UI child and message-only child under Xvfb.
+    name: linux (fmt, nextest, doctest, xvfb)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
@@ -276,9 +287,42 @@ jobs:
       # stay on. Never --release here.
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
+
+  clippy:
+    # clippy, native and cross for the shipped x86_64-pc-windows-gnu target
+    # through the devShell's mingw (CI speed-up B3: its own job, so the two
+    # clippy passes run beside the test job, not after it).
+    name: clippy (native, windows-gnu)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
+    steps:
+      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
+      # longer touches this workspace. This clears read-only store trees under
+      # target/g13 that G-13 runs from before that runner left here, which
+      # checkout's clean cannot remove.
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Enter the devShell once (realises it; fails early without Nix)
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
-
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
     name: windows (nextest; x86_64-pc-windows-gnu)
@@ -300,27 +344,39 @@ jobs:
       # locked file ("failed to remove file ... mr-gui.exe: Access is denied").
       # It runs BEFORE checkout, whose clean would hit that file first, and it
       # needs nothing from checkout. It stops only processes whose image is
-      # under one of two directories: this runner's CARGO_TARGET_DIR, and the
+      # under one of these directories: this runner's CARGO_TARGET_DIR, RUSTUP_HOME and CARGO_HOME, and the
       # workspace's own target\. CARGO_TARGET_DIR is not set by this workflow:
       # on the self-hosted runner it comes from the runner's own `.env` file
       # (one per runner, see the prerequisites above), and it must be an
       # absolute path (a relative one would resolve against this step's working
       # directory, not the build's). The step prints what it checked, so a
       # runner without it shows only the workspace line.
-      - name: Stop processes left in the target dirs by a cancelled run
+      - name: Stop processes left in the target, rustup and cargo dirs by a cancelled run
         if: inputs.runners != 'github'
         shell: pwsh
         run: |
           $dirs = @()
           if ($env:CARGO_TARGET_DIR) { $dirs += $env:CARGO_TARGET_DIR } else { Write-Output "CARGO_TARGET_DIR is not set on this runner (its .env); checking the workspace's target\ only" }
           $dirs += (Join-Path $env:GITHUB_WORKSPACE 'target')
+          # Leftover compilers of a cancelled earlier job (CI speed-up, Brian
+          # 2026-11-24): a rustc, cargo or cargo-nextest still running holds
+          # memory (a leftover mr-gui rustc is about 12 GiB). They are found the
+          # same way, by image path, under this runner's own RUSTUP_HOME and
+          # CARGO_HOME only, and only when those are set in the runner's `.env`
+          # (an unset one would default to the user's shared profile directory,
+          # which another runner may share, so it is never guessed). A process
+          # under another runner's directories cannot match.
+          foreach ($v in 'RUSTUP_HOME', 'CARGO_HOME') {
+            $val = [Environment]::GetEnvironmentVariable($v)
+            if ($val) { $dirs += $val } else { Write-Output "$v is not set on this runner (its .env); not checking it" }
+          }
           $dirs = $dirs | ForEach-Object { [System.IO.Path]::GetFullPath($_).TrimEnd('\') + '\' } | Select-Object -Unique
           foreach ($dir in $dirs) {
             # The listing is never silenced: a failure there must show.
             $found = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) })
             Write-Output "checked $dir : $($found.Count) process(es) with an image under it"
             foreach ($p in $found) {
-              Write-Output "stopping $($p.Id) $($p.Path)"
+              Write-Output "stopping $($p.ProcessName) pid $($p.Id) $($p.Path)"
               # Only this call tolerates failure: a process may exit between
               # the listing and here.
               Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -372,13 +428,23 @@ jobs:
         run: scripts/ci-fetch.sh
       - run: cargo nextest run --locked --workspace --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
       - run: cargo test --locked --workspace --doc --target x86_64-pc-windows-gnu
-      # No clippy here: the linux job runs the same clippy for this target on
+      # No clippy here: the clippy job runs the same clippy for this target on
       # every event this job runs on.
 
   policy:
     # cargo-deny against the pinned advisory DB, the codec check, and the
-    # unwrap/expect deny check (each with its self-test).
-    name: deny, codec check, unwrap deny
+    # unwrap/expect deny check (each with its self-test), then (folded in from
+    # the regtest job, CI speed-up B3) plan lane D23 (D23-2): the regtest rows
+    # on Bitcoin Core 31.1 and 26.0 (scripts/regtest.sh; each fails on a short
+    # or failing count), clippy on the feature-gated code, and checks that
+    # neither the release graph nor any Cargo.toml dependency enables
+    # `test-regtest` (PMD-1). Core is fetched by ci/regtest/get-core.sh,
+    # pinned by SHA-256; every build step runs offline. scripts/regtest.sh
+    # reads nextest's `Summary` line from its log; with the workflow's
+    # CARGO_TERM_COLOR=always that line carries colour codes and the script
+    # finds no count ("no rows run"), so its two steps set CARGO_TERM_COLOR
+    # to never.
+    name: regtest, deny, codec check, unwrap deny
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
@@ -412,80 +478,8 @@ jobs:
         run: bash ci/run-decision-test.sh
       - name: No code reads a docs file the run decision skips
         run: bash ci/code-docs-check.sh
-
-  xvfb:
-    # Addendum G-4's real-window tests and the Linux no-write test (REVIEW R1
-    # I9): the real launcher, UI child and message-only child under Xvfb, from
-    # the flake's xvfb shell. Needs Nix with flakes.
-    name: real windows (Xvfb)
-    needs: decide
-    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
-    steps:
-      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
-      # longer touches this workspace. This clears read-only store trees under
-      # target/g13 that G-13 runs from before that runner left here, which
-      # checkout's clean cannot remove.
-      - name: Remove read-only G-13 stores left by a stopped run
-        if: inputs.runners != 'github'
-        run: |
-          if [ -d target/g13 ]; then
-            chmod -R u+w target/g13
-            rm -rf target/g13
-          fi
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
-        if: inputs.runners == 'github'
-      - name: Check Nix
-        run: nix --extra-experimental-features 'nix-command flakes' --version
-      - name: Fetch dependencies (the only step with the read token)
-        env:
-          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
-        run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/ci-fetch.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
-
-  regtest:
-    # Plan lane D23 (D23-2): the regtest rows on Bitcoin Core 31.1 and 26.0
-    # (scripts/regtest.sh; each fails on a short or failing count), clippy on
-    # the feature-gated code, and checks that neither the release graph nor
-    # any Cargo.toml dependency enables `test-regtest` (PMD-1). Core is
-    # fetched by ci/regtest/get-core.sh, pinned by SHA-256; every build step
-    # runs offline. The preamble is the linux job's.
-    name: regtest (Core 31.1 and 26.0)
-    needs: decide
-    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
-    env:
-      # scripts/regtest.sh reads nextest's `Summary` line from its log; with
-      # the workflow's CARGO_TERM_COLOR=always that line carries colour codes
-      # and the script finds no count ("no rows run").
-      CARGO_TERM_COLOR: never
-    steps:
-      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
-      # longer touches this workspace. This clears read-only store trees under
-      # target/g13 that G-13 runs from before that runner left here, which
-      # checkout's clean cannot remove.
-      - name: Remove read-only G-13 stores left by a stopped run
-        if: inputs.runners != 'github'
-        run: |
-          if [ -d target/g13 ]; then
-            chmod -R u+w target/g13
-            rm -rf target/g13
-          fi
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
-        if: inputs.runners == 'github'
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
-      - name: Fetch dependencies (the only step with the read token)
-        env:
-          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
-        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
       - name: Fetch Bitcoin Core 31.1 and 26.0 (pinned SHA-256)
         run: |
           core31=$(ci/regtest/get-core.sh 31.1)
@@ -493,7 +487,11 @@ jobs:
           echo "CORE31=$core31" >> "$GITHUB_ENV"
           echo "CORE26=$core26" >> "$GITHUB_ENV"
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE31"
+        env:
+          CARGO_TERM_COLOR: never
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE26"
+        env:
+          CARGO_TERM_COLOR: never
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings
       - name: No release graph enables test-regtest
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'
