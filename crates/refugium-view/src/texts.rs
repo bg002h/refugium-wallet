@@ -133,14 +133,14 @@ pub const NV_CLOSE: &str = "Close";
 /// T-FW-01: the title of "Finding your way".
 pub const FW_TITLE: &str = "Finding your way in Refugium Wallet";
 /// T-FW-02: its lead.
-pub const FW_LEAD: &str = "Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.";
+pub const FW_LEAD: &str = "Everything starts at the dashboard. The rail (on the left, or along the top in a narrow window) takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.";
 /// T-FW-03 to T-FW-15, in order: each item is a bold name (up to and
 /// including its first full stop) and a line (the rest).
 pub const FW_ITEMS: [&str; 13] = [
     "Dashboard: home. Every time you open your Refugium you land here. It shows each refuge on one time line, and what needs you next.",
     "Plates. Every plate of your Refugium and when it was last checked. The Recovery manual button is at the top of this page.",
     "Signers. Which signer has each wallet's policy registered, as this app recorded it.",
-    "Node. Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it.",
+    "Node. Your Bitcoin Core node. The mark at the end of the rail says whether it is synced: amounts and addresses need it.",
     "Settings. This computer's settings: Help while you learn, and rows for the Recovery manual and the glossary.",
     "Any cell opens its wallet. Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too.",
     "Recheck balance. Reads this Refugium from your node again. The time of the last read is beside it.",
@@ -244,7 +244,7 @@ pub const OFF_KEEP_OFF: &str = "Keep them off";
 
 /// T-SH-02: the crumb's first part (SP-5).
 pub const ALL_REFUGES: &str = "All refuges";
-/// T-SH-03's keycap (SP-5 E15: top right of the screen, as the boards draw it).
+/// T-SH-03's keycap (SP-5 E22: top right of the screen, as the boards draw it).
 pub const ESC_KEY: &str = "Esc";
 /// T-SH-03's words after the keycap.
 pub const ESC_HINT: &str = "up one level";

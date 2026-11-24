@@ -78,8 +78,7 @@ pub const RECEIVE_HERE_HEADING: &str = "Receive here";
 /// T-RH-02: the section's button.
 pub const SHOW_NEXT_LABEL: &str = "Show the next address";
 /// T-RH-03: the empty address box.
-pub const EMPTY_BOX_TEXT: &str =
-    "Press Show the next address to see where to send coins into this wallet.";
+pub const EMPTY_BOX_TEXT: &str = "Press Receive to get this wallet's next address.";
 /// T-RH-04: No unused address, naming wallet `w` (`<W>`).
 pub fn no_unused_for(w: &str) -> String {
     format!(

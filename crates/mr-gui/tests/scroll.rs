@@ -25,7 +25,7 @@ use slint::platform::WindowEvent;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 
 /// The footer's top edge: the scrolled content ends above it. This round's screens have no footer
-/// (SPEC_screens_plan E14): then the window's bottom.
+/// (SPEC_screens_plan E21): then the window's bottom.
 fn footer_top(app: &AppWindow) -> f32 {
     match i_slint_backend_testing::ElementQuery::from_root(app)
         .match_descendants()

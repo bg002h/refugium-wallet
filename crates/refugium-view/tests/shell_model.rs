@@ -406,3 +406,76 @@ fn continue_place_labels() {
         )
     );
 }
+
+/// W-I1: Node opened from a page the rail counts (a manual, glossary or Finding-your-way page,
+/// the tour, Refresh the wait, Move forward) continues to that place, not to the start screen.
+#[test]
+fn walk_i1_continue_returns_to_the_page_the_rail_left() {
+    for (from, label) in [
+        (Route::ManualPage, "Continue to Recovery manual"),
+        (Route::GlossaryPage, "Continue to Glossary"),
+        (Route::FindingYourWay, "Continue to Finding your way"),
+        (Route::Tour, "Continue to How Refugium works"),
+    ] {
+        let mut app = AppView::new(fixtures::profiles());
+        app.navigate(Route::Dashboard).unwrap();
+        app.navigate(from).unwrap();
+        app.navigate(Route::Node).unwrap();
+        assert_eq!(app.continue_to(), (from, label.to_owned()), "from {from:?}");
+    }
+    for from in [Route::Refresh, Route::MoveForward] {
+        let mut app = AppView::new(fixtures::profiles());
+        app.navigate(Route::Dashboard).unwrap();
+        app.open_wallet(0, 2, "Family vault");
+        app.navigate(from).unwrap();
+        app.navigate(Route::Node).unwrap();
+        assert_eq!(
+            app.continue_to(),
+            (
+                Route::Wallet,
+                "Continue to Family vault, Epoch II".to_owned()
+            ),
+            "from {from:?}"
+        );
+    }
+}
+
+/// W-I3: Send reached through the Node screen's Continue keeps that it came from the wallet.
+#[test]
+fn walk_i3_send_keeps_its_wallet_through_node_continue() {
+    let mut app = AppView::new(fixtures::profiles());
+    app.navigate(Route::Dashboard).unwrap();
+    app.open_wallet(0, 0, "Family vault");
+    app.navigate(Route::Send).unwrap();
+    assert!(app.send_from_wallet());
+    app.navigate(Route::Node).unwrap();
+    let (to, _) = app.continue_to();
+    app.navigate(to).unwrap();
+    assert_eq!(app.route(), Route::Send);
+    assert!(app.send_from_wallet(), "Send forgot its wallet");
+    assert_eq!(app.crumb().last().map(String::as_str), Some("Send"));
+    assert_eq!(app.up_target(), Some(Route::Wallet));
+    // Send opened from the dashboard stays from the dashboard.
+    let mut app = AppView::new(fixtures::profiles());
+    app.navigate(Route::Dashboard).unwrap();
+    app.navigate(Route::Send).unwrap();
+    app.navigate(Route::Node).unwrap();
+    app.navigate(Route::Send).unwrap();
+    assert!(!app.send_from_wallet());
+}
+
+/// W-I1: after Continue, Close on the page still goes where the page was first opened from.
+#[test]
+fn walk_i1_page_keeps_its_opener_through_node_continue() {
+    let mut app = AppView::new(fixtures::profiles());
+    app.navigate(Route::Dashboard).unwrap();
+    app.navigate(Route::RailPlates).unwrap();
+    app.navigate(Route::ManualPage).unwrap();
+    assert_eq!(app.close_target(), Some(Route::RailPlates));
+    app.navigate(Route::Node).unwrap();
+    let (to, _) = app.continue_to();
+    app.navigate(to).unwrap();
+    assert_eq!(app.route(), Route::ManualPage);
+    assert_eq!(app.close_target(), Some(Route::RailPlates));
+    assert_eq!(app.rail_selected(), 1);
+}

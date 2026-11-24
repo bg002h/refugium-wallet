@@ -1498,7 +1498,7 @@ fn node_screen_keeps_focused_block_in_view() {
     let header = ElementHandle::find_by_element_type_name(&app, "StartFlowHeader")
         .next()
         .unwrap();
-    // No status bar (SPEC_screens_plan E14): the view ends at the window's bottom.
+    // No status bar (SPEC_screens_plan E21): the view ends at the window's bottom.
     let (_, hy, _, hh) = rect(&header);
     let fy = app
         .window()

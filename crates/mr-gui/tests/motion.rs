@@ -407,7 +407,7 @@ fn assert_pulse(win: &slint::Window, start: impl Fn(), stop: impl Fn(), what: &s
 
 #[test]
 fn m3_status_dot_pulses_while_a_node_job_runs() {
-    // The status mark is the rail's node mark now (SPEC_screens_plan E14): the Node screen with
+    // The status mark is the rail's node mark now (SPEC_screens_plan E21): the Node screen with
     // the rail shown.
     let app = start_app();
     let shell = app.global::<mr_gui::ui::ShellBridge>();

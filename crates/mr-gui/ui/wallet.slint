@@ -36,7 +36,7 @@ export component Crumb inherits HorizontalLayout {
         }
     }
     Rectangle { horizontal-stretch: 1; }
-    // T-SH-03 at the top right, a keycap "Esc" then "up one level" (board R2 frame 2, SP-5 E15).
+    // T-SH-03 at the top right, a keycap "Esc" then "up one level" (board R2 frame 2, SP-5 E22).
     VerticalLayout {
         alignment: center;
         horizontal-stretch: 0;
@@ -139,7 +139,7 @@ component WaitRing inherits Rectangle {
         height: 71.4px;
         border-radius: 35.7px;
         border-width: 8px;
-        border-color: Theme.line;
+        border-color: ShellBridge.wallet-dot ? Theme.amber : Theme.line;
     }
     if ShellBridge.wallet-arc-full: Rectangle {
         x: 24.3px;
@@ -161,6 +161,15 @@ component WaitRing inherits Rectangle {
         stroke-line-cap: round;
         stroke: ShellBridge.wallet-ring-amber ? Theme.amber : Theme.ice;
     }
+    // Canvas Q14: the open glyph's solid centre dot (an amber ring, no arc, no figure).
+    if ShellBridge.wallet-dot: Rectangle {
+        x: 48px;
+        y: 52px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: Theme.amber;
+    }
     // The stopwatch's crown.
     Rectangle {
         x: 50px;
@@ -176,13 +185,22 @@ component WaitRing inherits Rectangle {
         y: 4px;
         width: 120px;
         height: 120px;
-        if ShellBridge.wallet-left != "": Text {
-            text: ShellBridge.wallet-left;
+        if ShellBridge.wallet-ring-n != "": Text {
+            text: ShellBridge.wallet-ring-n;
             horizontal-alignment: center;
             font-family: Theme.mono;
-            font-size: 13px;
-            font-weight: 600;
+            font-size: 22px;
+            font-weight: 700;
             color: Theme.text;
+        }
+        if ShellBridge.wallet-ring-of != "": Text {
+            text: ShellBridge.wallet-ring-of;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            width: 56px;
+            font-family: Theme.body;
+            font-size: 9px;
+            color: Theme.text-muted;
         }
     }
 }
@@ -313,7 +331,7 @@ component RingCard inherits Card {
             if !ShellBridge.wallet-is-wait: DateTile { }
         }
         if ShellBridge.wallet-is-wait && ShellBridge.wallet-left != "": Text {
-            text: "blocks left";
+            text: ShellBridge.wallet-left + " blocks left";
             horizontal-alignment: center;
             font-family: Theme.body;
             font-size: Theme.tag-min;
@@ -408,7 +426,9 @@ component ActionsCard inherits Card {
         // The actions card (SP-8 item 6): each button with its line or off reason beside it;
         // Receive's T-WS-17 button and T-WS-18 under it; mr's panel once; then T-WS-15. Send
         // is also off while the built Send gate is (its reason then stands).
-        for c[i] in ShellBridge.wallet-controls: VerticalLayout {
+        // Canvas Q10 (boards win): Receive and Send stand in the page header; the card keeps the two
+        // actions on the coins (Refresh the wait, Move forward).
+        for c in ShellBridge.wallet-action-controls: VerticalLayout {
             spacing: 6px;
             HorizontalLayout {
                 spacing: 16px;
@@ -417,28 +437,28 @@ component ActionsCard inherits Card {
                     max-height: Theme.min-target;
                     fit-label: true;
                     label: c.label;
-                    enabled: i == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
-                    reason: i == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
+                    enabled: c.idx == 1 ? c.enabled && BalanceBridge.send-enabled : c.enabled;
+                    reason: c.idx == 1 && c.enabled ? BalanceBridge.send-reason : c.line;
                     clicked => {
-                        if (i == 0) {
+                        if (c.idx == 0) {
                             root.go-receive();
                         }
-                        if (i == 1) {
+                        if (c.idx == 1) {
                             BalanceBridge.send-opened();
                             ShellBridge.navigate(Route.round-send);
                         }
-                        if (i == 2) {
+                        if (c.idx == 2) {
                             BalanceBridge.action-opened(0);
                             ShellBridge.navigate(Route.round-refresh);
                         }
-                        if (i == 3) {
+                        if (c.idx == 3) {
                             BalanceBridge.action-opened(1);
                             ShellBridge.navigate(Route.round-move-forward);
                         }
                     }
                 }
                 Text {
-                    text: i == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
+                    text: c.idx == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
                     font-family: Theme.body;
                     font-size: Theme.body-size;
                     color: Theme.text-muted;
@@ -596,6 +616,22 @@ component ReceiveCard inherits Card {
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }
+            // Canvas Q10 (boards win): "Open Epoch <D>" and the hands-out line stand here, under the
+            // Receive off reason.
+            if ShellBridge.wallet-controls.length > 0 && ShellBridge.wallet-controls[0].open-label != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: ShellBridge.wallet-controls[0].open-label;
+                    clicked => { ShellBridge.open-wallet(ShellBridge.wallet-k, ShellBridge.wallet-controls[0].open-epoch, ShellBridge.wallet-title); }
+                }
+            }
+            if ShellBridge.wallet-controls.length > 0 && ShellBridge.wallet-controls[0].note != "": Text {
+                text: ShellBridge.wallet-controls[0].note;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
             if root.receive-on: VerticalLayout {
                 spacing: 12px;
                 HorizontalLayout {
@@ -671,7 +707,6 @@ export component WalletScreen inherits RoundPage {
     in property <bool> medium;
     // Set from the window's width (below 480 px the kind icon before the title is left out, so the title keeps its width).
     in property <bool> compact;
-    in-out property <bool> details-open: false;
     // The actions card's Receive, and a wallet opened with Receive pressed (SP-9): scroll to the
     // Receive here section, focus its button and press it when no address shows yet.
     property <int> focus-tick: 0;
@@ -720,7 +755,7 @@ export component WalletScreen inherits RoundPage {
                     padding-top: 10px;
                     CalendarIcon { name: "Opens on a date"; width: 30px; height: 30px; stroke: Theme.frost; }
                 }
-                PageTitle { text: ShellBridge.wallet-title; horizontal-stretch: 0; }
+                PageTitle { text: ShellBridge.wallet-heading; horizontal-stretch: 0; }
                 if ShellBridge.wallet-body && ShellBridge.wallet-tag != "": VerticalLayout {
                     alignment: center;
                     StatePill { text: ShellBridge.wallet-tag; kind: ShellBridge.wallet-tag-kind; }
@@ -764,6 +799,38 @@ export component WalletScreen inherits RoundPage {
                     show-reason: BalanceBridge.refresh-reason-shown;
                     pressed => { BalanceBridge.refresh(); }
                 }
+                // Canvas Q10 (boards win): Receive and Send beside Recheck balance, as D3 and D4 draw.
+                if ShellBridge.wallet-controls.length > 1: HorizontalLayout {
+                    alignment: end;
+                    spacing: 12px;
+                    WizButton {
+                        max-height: Theme.min-target;
+                        fit-label: true;
+                        label: ShellBridge.wallet-controls[0].label;
+                        enabled: ShellBridge.wallet-controls[0].enabled;
+                        reason: ShellBridge.wallet-controls[0].line;
+                        clicked => { root.go-receive(); }
+                    }
+                    WizButton {
+                        max-height: Theme.min-target;
+                        fit-label: true;
+                        label: ShellBridge.wallet-controls[1].label;
+                        enabled: ShellBridge.wallet-controls[1].enabled && BalanceBridge.send-enabled;
+                        reason: ShellBridge.wallet-controls[1].enabled ? BalanceBridge.send-reason : ShellBridge.wallet-controls[1].line;
+                        clicked => {
+                            BalanceBridge.send-opened();
+                            ShellBridge.navigate(Route.round-send);
+                        }
+                    }
+                }
+                if ShellBridge.wallet-controls.length > 1 && (!ShellBridge.wallet-controls[1].enabled || !BalanceBridge.send-enabled): Text {
+                    text: ShellBridge.wallet-controls[1].enabled ? BalanceBridge.send-reason : ShellBridge.wallet-controls[1].line;
+                    horizontal-alignment: right;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
             }
         }
         Text {
@@ -773,34 +840,8 @@ export component WalletScreen inherits RoundPage {
             color: Theme.text-muted;
             wrap: word-wrap;
         }
-        // The plain line of the label and "Show details" holding it, or the label itself,
-        // unfolded, when the rule reads none (SP-8 item 1).
-        if ShellBridge.wallet-body: VerticalLayout {
-            spacing: 8px;
-            if ShellBridge.wallet-plain != "": Text {
-                text: ShellBridge.wallet-plain;
-                font-family: Theme.body;
-                font-size: Theme.body-size;
-                color: Theme.text;
-                wrap: word-wrap;
-            }
-            if ShellBridge.wallet-plain != "": HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: root.details-open ? "Hide details" : "Show details";
-                    expandable: true;
-                    expanded: root.details-open;
-                    clicked => { root.details-open = !root.details-open; }
-                }
-            }
-            if ShellBridge.wallet-plain == "" || root.details-open: Text {
-                text: ShellBridge.wallet-label;
-                font-family: Theme.body;
-                font-size: Theme.body-min;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-            }
-        }
+        // Canvas Q10 (boards win, G2-W4): the boards draw no plain line, no "Show details" and no mr
+        // label on the wallet screen; the subtitle, the picture cards and the lanes carry the facts.
         if ShellBridge.wallet-has-note: Rectangle {
             border-width: 1px;
             border-color: Theme.amber;

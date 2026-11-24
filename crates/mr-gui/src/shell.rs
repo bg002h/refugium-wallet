@@ -206,7 +206,13 @@ pub fn install_round(
         }
         let sb = app.global::<ShellBridge>();
         if i == 1 {
-            sb.set_focus_k(i32::try_from(wallet.k).unwrap_or(-1));
+            let k = i32::try_from(wallet.k).unwrap_or(-1);
+            sb.set_focus_k(k);
+            // The refuge's first cell by the grid's own request, as "All refuges" names its cell: it
+            // stays until the cell takes the focus, and the cell shows whole (W-I2).
+            let g = app.global::<crate::ui::GridBridge>();
+            g.set_focus_k(k);
+            g.set_focus_e(-1);
         } else if i == 0 {
             // GR-10.6: "All refuges" lands on the wallet's cell too.
             crate::grid_round::returning(&app, wallet.k, wallet.e);

@@ -1255,7 +1255,7 @@ fn round_entry_points() {
     let app = app_with(&sc, &TestClock::default());
     assert!(
         !has_label(&app, "Network: Signet"),
-        "no network band (SPEC_screens_plan E14)"
+        "no network band (SPEC_screens_plan E21)"
     );
     let labels: Vec<String> = interactive(&app).into_iter().map(|n| n.label).collect();
     assert_eq!(
@@ -2390,6 +2390,8 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             if s.get_enabled() {
                 // D1: the lead T-SD-02 heads the screen.
                 some("send-lead-text", s.get_lead_text(), &mut out);
+                // Canvas Q11: the footer line under the form is a selectable block too.
+                some("send-footer", s.get_footer(), &mut out);
                 // [W4a] Each From item's sum, plain line and (when there is
                 // no plain line) mr's label, as blocks under its tick box.
                 for f in s.get_from().iter() {
@@ -4569,7 +4571,7 @@ fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
     };
     let h = edge("StartFlowHeader")?;
     let top = h.absolute_position().y + h.size().height;
-    // No status bar (SPEC_screens_plan E14): the area ends at the window's bottom.
+    // No status bar (SPEC_screens_plan E21): the area ends at the window's bottom.
     let win = app.window().size().to_logical(app.window().scale_factor());
     Ok((top, win.height))
 }
@@ -6459,7 +6461,7 @@ fn create_action_bar_on_screen() {
         if (bar_rect(&app)?.1 - by).abs() > 0.5 {
             return Err("the bar moved with the page".to_owned());
         }
-        // No status bar (SPEC_screens_plan E14): the bar's bottom is the window's.
+        // No status bar (SPEC_screens_plan E21): the bar's bottom is the window's.
         let win_h = app
             .window()
             .size()

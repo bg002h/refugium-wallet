@@ -1144,7 +1144,7 @@ fn scpp_finding_your_way_page() {
         ),
         (
             "Node.",
-            "Your Bitcoin Core node. The mark at the foot of the rail says whether it is synced: amounts and addresses need it.",
+            "Your Bitcoin Core node. The mark at the end of the rail says whether it is synced: amounts and addresses need it.",
         ),
         (
             "Settings.",
@@ -1185,7 +1185,7 @@ fn scpp_finding_your_way_page() {
     ];
     let mut want: Vec<String> = vec![
         "Finding your way in Refugium Wallet".into(),
-        "Everything starts at the dashboard. The rail on the left takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.".into(),
+        "Everything starts at the dashboard. The rail (on the left, or along the top in a narrow window) takes you to the five places of your Refugium. A click on a cell takes you into one wallet. The path at the top of a wallet screen, or the Esc key, takes you back up.".into(),
     ];
     for (n, l) in items {
         want.push(n.into());
@@ -1475,14 +1475,11 @@ fn scpp_send_fourth_crumb_back() {
         .filter(|t| t.text == "Send" && t.within("Crumb"))
         .collect();
     assert_eq!(sends.len(), 1, "the fourth part T-SD-01");
-    assert!(
-        by_role(&app, AccessibleRole::Button, "Cancel").is_none(),
-        "no Cancel button"
-    );
+    // Canvas Q10 (boards win, board R1): Send's leaving button reads Cancel.
     assert_eq!(
-        ElementHandle::find_by_accessible_label(&app, "Back").count(),
+        ElementHandle::find_by_accessible_label(&app, "Cancel").count(),
         1,
-        "Back is one button"
+        "Cancel is one button"
     );
     ElementHandle::find_by_accessible_label(&app, &e)
         .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
@@ -1492,9 +1489,9 @@ fn scpp_send_fourth_crumb_back() {
     assert_eq!(route(&app), Route::Wallet, "<E> opens the wallet");
     press(&app, "Send");
     pump_until(&app, "Send", |_| true);
-    press(&app, "Back");
+    press(&app, "Cancel");
     pump_until(&app, "the wallet", |_| true);
-    assert_eq!(route(&app), Route::Wallet, "Back returns to the wallet");
+    assert_eq!(route(&app), Route::Wallet, "Cancel returns to the wallet");
     press(&app, "Send");
     esc(&app);
     assert_eq!(route(&app), Route::Wallet, "Esc on Send is Back");
@@ -1553,9 +1550,10 @@ fn scpp_wallet_texts_on_screen() {
             .any(|t| t == "Your heirs can spend these coins now"),
         "no open note while the epoch takes deposits: {texts:?}"
     );
+    // Canvas Q10 (boards win): no plain line and no Show details on the wallet screen.
     assert!(
-        texts.iter().any(|t| t == "Show details"),
-        "the plain line's Show details in {texts:?}"
+        !texts.iter().any(|t| t == "Show details"),
+        "no Show details in {texts:?}"
     );
 }
 
@@ -1652,14 +1650,25 @@ fn scpp_actions_card_layout() {
     let app = dashboard_at(1440.0);
     open_first_wallet(&app);
     let order = ["Receive", "Send", "Refresh the wait", "Move forward"];
-    let ys: Vec<f32> = order
+    let pos: Vec<_> = order
         .iter()
-        .map(|l| button(&app, l).absolute_position().y)
+        .map(|l| button(&app, l).absolute_position())
         .collect();
+    // Canvas Q10 (boards win): Receive then Send in the header, on one row; the card's two below.
     assert!(
-        ys.windows(2).all(|w| w[0] < w[1]),
-        "buttons top to bottom {ys:?}"
+        pos[0].x < pos[1].x && (pos[0].y - pos[1].y).abs() < 1.0,
+        "header row {pos:?}"
     );
+    assert!(
+        pos[1].y < pos[2].y && pos[2].y < pos[3].y,
+        "buttons top to bottom {pos:?}"
+    );
+    for l in order {
+        let n = ElementHandle::find_by_accessible_label(&app, l)
+            .filter(|x| x.accessible_role() == Some(AccessibleRole::Button))
+            .count();
+        assert_eq!(n, 1, "one {l} button, not a copy in the card");
+    }
     // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
     let on = order.map(|l| enabled(&app, l));
     assert_eq!(on, [true, true, false, false], "the on and off states");
@@ -1707,7 +1716,7 @@ fn scp_receive_off_outside_deposit_epoch() {
     let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
     assert_eq!(
         count_of(&app, &reason),
-        2, // the card's line and the Receive here section's (SP-9)
+        1, // the Receive here section's (SP-9); the card no longer holds Receive (canvas Q10)
         "T-WS-16 in {:?}",
         texts_of(&app)
     );
@@ -1748,8 +1757,8 @@ fn scp_deposit_epoch_refused_kinds() {
     );
     assert_eq!(
         count_of(&app, &t_ws_19),
-        4, // three buttons and the Receive here section (SP-9)
-        "T-WS-19 on three buttons and the section: {:?}",
+        3, // two buttons and the Receive here section (SP-9); Receive stands in the header
+        "T-WS-19 on two buttons and the section: {:?}",
         texts_of(&app)
     );
     for l in ["Receive", "Refresh the wait", "Move forward"] {
@@ -2159,7 +2168,7 @@ fn scpp_picker_none_row() {
 
 const T_RH_01: &str = "Receive here";
 const T_RH_02: &str = "Show the next address";
-const T_RH_03: &str = "Press Show the next address to see where to send coins into this wallet.";
+const T_RH_03: &str = "Press Receive to get this wallet's next address.";
 const T_RB_06: &str = "Shown until a payment to it arrives. Before you give it to a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new address.";
 
 /// Core's and mr's address of index `i` of wallet (0, 0) of the restore set (signet).
@@ -2265,7 +2274,11 @@ fn scpp_receive_section() {
     );
     assert_eq!(count_of(&app, T_RH_03), 0, "no box while off");
     let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
-    assert_eq!(count_of(&app, &reason), 2, "the card's and the section's");
+    assert_eq!(
+        count_of(&app, &reason),
+        1,
+        "the section's only (canvas Q10)"
+    );
 }
 
 /// SP-9: the actions card's Receive scrolls to the section, focuses its button and presses it only
@@ -2909,7 +2922,7 @@ fn scpp_walk_refresh() {
     assert!(
         a.get_step2_text()
             .as_str()
-            .starts_with(&format!("{target}: 0.00199859 sBTC (")),
+            .contains(&format!("{target}: 0.00199859 sBTC (")),
         "the output with T-AC-30: {}",
         a.get_step2_text()
     );
@@ -2918,6 +2931,17 @@ fn scpp_walk_refresh() {
         "Back to What changes",
         "T-AC-32"
     );
+    // Canvas Q11 (board D6): step 2's lead, footer, Cancel and the save dialog's heading.
+    assert!(
+        a.get_step2_lead()
+            .starts_with("Save this transaction as an unsigned PSBT file")
+    );
+    assert_eq!(
+        a.get_step2_footer(),
+        "Nothing moves until the signed transaction is sent and confirms."
+    );
+    assert_eq!(a.get_step2_cancel_label(), "Cancel");
+    assert_eq!(a.get_save_heading(), "Save unsigned PSBT");
     // Esc before a save: step 1 again, the sentence kept.
     a.invoke_escaped();
     pump_until(&app, "step 1", |a| {
@@ -3041,7 +3065,7 @@ fn scpp_walk_move_forward() {
     assert!(
         a.get_step2_text()
             .as_str()
-            .starts_with(&format!("{target}: 0.00199859 sBTC (")),
+            .contains(&format!("{target}: 0.00199859 sBTC (")),
         "the output with T-AC-30: {}",
         a.get_step2_text()
     );
@@ -3155,6 +3179,21 @@ fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
     // Open to heir: no arc and no blocks left (architect rw169 Q1, s2 M-2).
     assert_eq!(sb.get_wallet_left(), "", "no blocks left once open");
     assert_eq!(sb.get_wallet_arc_path(), "", "no arc once open");
+    // Canvas Q10: the title is "<R>, <E>".
+    assert_eq!(
+        sb.get_wallet_heading().as_str(),
+        format!(
+            "{}, {}",
+            sb.get_wallet_title(),
+            refugium_view::dashboard::format::epoch_title(
+                u64::try_from(sb.get_wallet_e()).unwrap()
+            )
+        )
+    );
+    // Canvas Q14: an amber ring with a solid centre dot, no figure.
+    assert!(sb.get_wallet_dot(), "the open glyph's dot");
+    assert_eq!(sb.get_wallet_ring_n(), "", "no figure once open");
+    assert_eq!(sb.get_wallet_ring_of(), "", "no months line once open");
     assert!(sb.get_wallet_lanes().row_count() >= 1);
     assert_eq!(
         sb.get_wallet_lanes().row_count(),
@@ -3364,6 +3403,54 @@ fn canvas_n15_after_caption_colour() {
     a.set_pic_after(mr_gui::ui::PicTile::default());
     pump_until(&app, "ice", |_| true);
     assert_eq!(colour(&app), [0x7C, 0xC4, 0xFF], "ice tile, ice caption");
+}
+
+/// W-I3: Send of wallet (k, e) reached again by Node's Continue keeps its wallet in the shell AND in
+/// Send's model (the fixed From card, SP-10).
+#[test]
+fn walk_i3_node_continue_send_keeps_from_card() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    assert!(s.get_has_card(), "before: the fixed From card");
+    app.invoke_rail_picked(3);
+    pump_until(&app, "Node", |a| route(a) == Route::Node);
+    app.global::<mr_gui::ui::NodeBridge>()
+        .invoke_continue_pressed();
+    pump_until(&app, "Send again", |a| route(a) == Route::RoundSend);
+    let crumb_send = common::text_items(app.window())
+        .into_iter()
+        .any(|t| t.text == "Send" && t.within("Crumb"));
+    assert!(crumb_send, "the shell: Send of the wallet");
+    assert!(
+        s.get_has_card(),
+        "the model: Send of the wallet (fixed From card)"
+    );
+}
+
+/// W-I6: a rail press away from Send drops what was typed too; the next Send opens empty.
+#[test]
+fn walk_i6_rail_away_from_send_drops_typed() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    app.invoke_rail_picked(0);
+    pump_until(&app, "dashboard", |a| route(a) == Route::Dashboard);
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |a| route(a) == Route::RoundSend);
+    assert_eq!(s.get_pay_to(), "", "Pay to kept after a rail press away");
+    assert_eq!(s.get_amount(), "", "Amount kept after a rail press away");
+    assert_eq!(s.get_fee(), "", "Fee rate kept after a rail press away");
 }
 
 // ---- canvas fix PR C2 (architect-canvas-q12-27.md; Brian 11-22: the boards win) ----------------

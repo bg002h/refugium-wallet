@@ -339,7 +339,7 @@ export component NodeForm inherits Rectangle {
                 enabled: NodeBridge.can-connect;
                 clicked => { NodeBridge.connect(); }
             }
-            // M4: the line arrives over 220 ms (it was the Footer's; the Footer left this round, E14).
+            // M4: the line arrives over 220 ms (it was the Footer's; the Footer left this round, E21).
             if NodeBridge.job-running: FadeInText {
                 text: NodeBridge.job-line;
                 font-family: Theme.body;

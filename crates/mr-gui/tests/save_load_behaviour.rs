@@ -865,6 +865,118 @@ fn slp1_gui_export_refuses_open_file() {
     );
 }
 
+/// The shared setup of the export-by-identity rows: a window with `work.dat` saved and open
+/// (`.lock` held, the file's own lock held), its bytes read, and Create's "Save as text file…"
+/// dialog open. Returns the window, the home folder, the open file's path and its bytes.
+fn export_fixture(name: &str) -> (AppWindow, PathBuf, PathBuf, Vec<u8>) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let home = dir.join("home");
+    let path = home.join("work.dat");
+    first_save(&app, &path);
+    let before = std::fs::read(&path).unwrap();
+    press(&app, "Save as text file…");
+    assert!(
+        app.global::<CreateBridge>().get_save_open(),
+        "the dialog did not open"
+    );
+    (app, home, path, before)
+}
+
+/// Save and then Replace at each of `names`: the dialog stays open on T29, no Replace question.
+fn assert_names_refused(app: &AppWindow, names: &[PathBuf]) {
+    const REFUSED: &str = "This is the open save file. Choose another name.";
+    let b = app.global::<CreateBridge>();
+    for name in names {
+        let shown = name.display().to_string();
+        b.set_save_path(shown.as_str().into());
+        b.invoke_save();
+        assert!(
+            !b.get_save_ask_replace(),
+            "{shown}: the Replace question was asked for an alias of the open save file"
+        );
+        assert!(b.get_save_open(), "{shown}: the dialog closed");
+        assert_eq!(b.get_save_message(), REFUSED, "{shown}");
+        b.invoke_replace();
+        assert_eq!(b.get_save_message(), REFUSED, "{shown}: Replace");
+    }
+}
+
+#[test]
+fn sl1_export_refuses_hard_link() {
+    // SL-6 "Exports and the open file" (SL-E39): a hard link to the open save file, and a
+    // symbolic link to that hard link, are the open file under another name.
+    let (app, home, path, before) = export_fixture("export_hard_link");
+    let alias = home.join("alias.dat");
+    std::fs::hard_link(&path, &alias).unwrap();
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut names = vec![alias.clone()];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&alias, home.join("via-alias.dat")).unwrap();
+        names.push(home.join("via-alias.dat"));
+    }
+    assert_names_refused(&app, &names);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the open save file was written"
+    );
+    assert!(
+        !home.join("alias.dat.lock").exists(),
+        "a lock file was made"
+    );
+    // A different file still asks Replace and is written.
+    let b = app.global::<CreateBridge>();
+    let notes = home.join("notes.txt");
+    std::fs::write(&notes, b"notes").unwrap();
+    b.set_save_path(notes.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace(), "a different file asks Replace");
+    b.invoke_replace();
+    assert!(
+        !b.get_save_open(),
+        "Replace of a different file closes the dialog"
+    );
+    assert_ne!(
+        std::fs::read(&notes).unwrap(),
+        b"notes",
+        "the export was not written"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn sl1_export_refuses_open_file_lock_gone() {
+    // SL-6 "Exports and the open file" (SL-E39): the open file with its `.lock` deleted.
+    let (app, home, path, before) = export_fixture("export_lock_gone");
+    std::fs::remove_file(home.join("work.dat.lock")).unwrap();
+    assert_names_refused(&app, std::slice::from_ref(&path));
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the open save file was written"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn sl1_export_refuses_stream_name_windows() {
+    // SL-6 "Exports and the open file" (SL-E39): a stream name and a hard link of the open file.
+    let (app, home, path, before) = export_fixture("export_stream_name");
+    let alias = home.join("alias.dat");
+    std::fs::hard_link(&path, &alias).unwrap();
+    let stream = PathBuf::from(format!("{}::$DATA", path.display()));
+    assert_names_refused(&app, &[stream, alias]);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the open save file was written"
+    );
+}
+
 // ---- P6: the synced-folder warning (SL-12) ----------------------------------------------
 
 /// The text item `text` (as drawn), if the window shows one.

@@ -46,8 +46,10 @@ pub const FEE_REFUSED_TEXT: &str =
     "Fee rate: from 1 to 1000 sat/vB, digits with \".\" as the decimal point, at most 3 decimals.";
 /// The own-address warning.
 pub const ISMINE_TEXT: &str = "This address belongs to this Refugium.";
-/// Review: the change output's mark.
-pub const CHANGE_MARK: &str = "Change, back to this Refugium";
+/// Review: the change output's mark (canvas Q10, board R1 f2): "Change, <R>, <E>".
+pub fn change_mark(wallet: &str) -> String {
+    format!("Change, {wallet}")
+}
 /// Review: the fee warning.
 pub const FEE_WARNING_TEXT: &str = "The fee is more than a tenth of the amount.";
 /// After Save.
@@ -90,6 +92,13 @@ pub fn not_signed(parts: &[String]) -> String {
     )
 }
 
+/// The save dialog's heading (canvas Q11, board R1 f3 and D6 f2).
+pub const SAVE_HEADING: &str = "Save unsigned PSBT";
+/// Under the Send form and its Review (canvas Q11, board R1 f1 and f2).
+pub const FORM_FOOTER: &str = "Nothing moves until the PSBT is signed and sent.";
+/// Under the Send form after a save (canvas Q11, board R1 f4).
+pub const SAVED_FOOTER: &str = "The PSBT is saved. Nothing moves until it is signed and sent.";
+
 /// After Save.
 pub fn saved_to(path: &str) -> String {
     format!("Saved to {path}.")
@@ -98,9 +107,9 @@ pub fn saved_to(path: &str) -> String {
 /// Review: one output (D23-7 STOP 2, ratified, Brian 2026-10-21 ratification
 /// batch): its address and amount,
 /// the change marked.
-pub fn output_line(address: &str, sats: u64, change: bool) -> String {
-    if change {
-        format!("{address}: {} ({CHANGE_MARK})", sbtc(sats))
+pub fn output_line(address: &str, sats: u64, change: Option<&str>) -> String {
+    if let Some(wallet) = change {
+        format!("{address}: {} ({})", sbtc(sats), change_mark(wallet))
     } else {
         format!("{address}: {}", sbtc(sats))
     }

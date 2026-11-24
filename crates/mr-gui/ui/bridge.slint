@@ -71,6 +71,8 @@ export struct WalletControl {
     open-label: string,
     open-epoch: int,
     note: string,
+    // Its place in the card's list: 0 Receive, 1 Send, 2 Refresh the wait, 3 Move forward.
+    idx: int,
 }
 
 // The wallet picture's deposit lane (D3): the bar runs x0 to x1 (0 to 1) on the time axis.
@@ -120,6 +122,8 @@ export global ShellBridge {
     in property <[string]> crumb;
     callback crumb-pressed(int);
     in property <string> wallet-title;
+    // "<R>, <E>" as the page's title (canvas Q10); wallet-title stays the refuge's name.
+    in property <string> wallet-heading;
     in property <string> wallet-subtitle;
     // The wallet being shown (SP-5) and its body (SP-8 items 1 to 5), drawn by balance_round from
     // the latest read: `wallet-body` is false until a read with amounts exists.
@@ -148,6 +152,10 @@ export global ShellBridge {
     in property <int> wallet-tag-kind;
     in property <string> wallet-state;
     in property <string> wallet-left;
+    // Canvas Q12 and Q14: the ring centre's figure and its months line; the open glyph's dot.
+    in property <string> wallet-ring-n;
+    in property <string> wallet-ring-of;
+    in property <bool> wallet-dot;
     in property <string> wallet-numeral;
     in property <bool> wallet-origin;
     in property <[WalletLane]> wallet-lanes;
@@ -158,6 +166,8 @@ export global ShellBridge {
     // The actions card (SP-8 item 6): the four buttons in order, mr's panel text (empty when none
     // shows) and T-WS-15.
     in property <[WalletControl]> wallet-controls;
+    // The controls from Refresh the wait on: the actions card's own (canvas Q10).
+    in property <[WalletControl]> wallet-action-controls;
     in property <string> wallet-panel;
     in property <string> wallet-foot;
     in property <string> esc-key;
