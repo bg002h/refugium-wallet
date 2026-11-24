@@ -156,3 +156,68 @@ fn w3e_forms_not_read_are_none() {
         None
     );
 }
+
+/// W-F2 (walk F 2026-11-22): mr's wait label carries " (<a> to <b> days)"
+/// after the unit; the rule read "days)" as the unit and gave no line.
+#[test]
+fn wf2_wait_label_with_mr_day_range_reads() {
+    let walk = "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 26,280 blocks (164 to 201 days); shape 0 (id c4456e04)";
+    assert_eq!(
+        plain_conditions(walk, false).as_deref(),
+        Some(
+            "Owner: any time · Heir or emergency key: 26,280 blocks (164 to 201 days) after each deposit"
+        )
+    );
+    // Every range unit mr prints (days, hours, minutes; "1 block"), built by mr's own text.
+    for n in [1i128, 6, 144, 4_320, 26_280] {
+        let wait = mr_codec::hot::blocks_wait_text(n);
+        let label = format!(
+            "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + {wait}; shape 0 (id c4456e04)"
+        );
+        assert_eq!(
+            plain_conditions(&label, true),
+            Some(format!("Owner: any time · Heir: {wait} after each deposit")),
+            "{label}"
+        );
+    }
+    // With a date lock joined by " and ".
+    let both = "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 from height 1,260,000 (estimated between 2043-08-27 and 2045-06-02) and each UTXO's confirmation + 4,320 blocks (27 to 33 days); shape 0 (id c4456e04)";
+    assert_eq!(
+        plain_conditions(both, true).as_deref(),
+        Some(
+            "Owner: any time · Heir: from about 2043-2045 and 4,320 blocks (27 to 33 days) after each deposit"
+        )
+    );
+}
+
+/// W-F2: the other reader of mr's lock labels (wallet::label) takes the range too.
+#[test]
+fn wf2_read_label_takes_mr_day_range() {
+    let wait = mr_codec::hot::blocks_wait_text(26_280);
+    let label = format!(
+        "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + {wait}; shape 0 (id c4456e04)"
+    );
+    assert!(
+        refugium_view::wallet::label::read_label(&label).is_some(),
+        "{label}"
+    );
+}
+
+/// W-F2: a parenthesis that is not mr's " (<a> to <b> <unit>)" range is not read.
+#[test]
+fn wf2_wait_label_with_bad_range_is_not_read() {
+    for bad in [
+        "4,320 blocks (bogus)",
+        "4,320 blocks (27 to 33 weeks)",
+        "4,320 blocks (27 to 33)",
+        "4,320 blocks (x to 33 days)",
+        "4,320 blocks (27 to y days)",
+        "4,320 blocks (27 to 33 days",
+        "4,320 blocks (27 to 33 days))",
+    ] {
+        let label = format!(
+            "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + {bad}; shape 0 (id c4456e04)"
+        );
+        assert_eq!(plain_conditions(&label, true), None, "{label}");
+    }
+}

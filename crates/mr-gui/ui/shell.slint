@@ -20,7 +20,8 @@ import { RailFrame } from "rail.slint";
 import { FindingPage, NvPage } from "pages.slint";
 import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
-import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlReopenQuestion, SlSaveDialog } from "round/save_dialog.slint";
+import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
+import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlSaveDialog } from "round/save_dialog.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -288,6 +289,10 @@ component StartFlowHeader inherits Rectangle {
     // P3: Close right of Save while a file is open.
     in property <bool> close-shown: false;
     callback close();
+    // FH-10: Done, left of Save, while a target of an open file is edited.
+    in property <bool> done-shown: false;
+    in property <bool> done-enabled: true;
+    callback done();
     min-height: 72px;
     // At the AppWindow's minimum width the brand's words and "Back to start"
     // do not fit side by side: the brand shows its shield only (walk1 N-8).
@@ -303,6 +308,12 @@ component StartFlowHeader inherits Rectangle {
         spacing: 16px;
         Brand { compact: root.compact; }
         Rectangle { horizontal-stretch: 1; }
+        if root.done-shown: header-done := IceButton {
+            label: "Done";
+            primary: true;
+            enabled: root.done-enabled;
+            clicked => { root.done(); }
+        }
         if root.save-shown: header-save := IceButton {
             label: "Save";
             clicked => { root.save(); }
@@ -385,7 +396,7 @@ export component AppWindow inherits Window {
     // key): the screen's PageKeys takes it back (H-13).
     property <bool> modal-open: CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
         || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
-        || SaveLoadBridge.reopen-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open;
+        || OverviewBridge.minted-open || OverviewBridge.add-open || OverviewBridge.delete-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open;
     changed modal-open => {
         if (!root.modal-open) { Paging.typing = false; Paging.scrolled += 1; }
     }
@@ -399,6 +410,7 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 start-screen := StartScreen {
                     vertical-stretch: 1;
+                    covered: OverviewBridge.minted-open;
                     // One Refugium per file: both buttons start new work through the save
                     // state, which asks the New question when the window holds work.
                     create-setup => { SaveLoadBridge.start-create(); }
@@ -461,13 +473,17 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 StartFlowHeader {
                     back => { root.switch-profile(); }
-                    save-shown: true;
+                    // On the overview only "Back to start" (the footer has the rest).
+                    save-shown: !OverviewBridge.open;
                     save-line: SaveLoadBridge.save-line;
                     save => { SaveLoadBridge.header-save(); }
-                    save-as-shown: SaveLoadBridge.file-open;
+                    save-as-shown: SaveLoadBridge.file-open && !OverviewBridge.open;
                     save-as => { SaveLoadBridge.header-save-as(); }
-                    close-shown: SaveLoadBridge.file-open;
+                    close-shown: SaveLoadBridge.file-open && !OverviewBridge.open;
                     close => { SaveLoadBridge.header-close(); }
+                    done-shown: OverviewBridge.done-shown && !OverviewBridge.open;
+                    done-enabled: OverviewBridge.done-enabled;
+                    done => { OverviewBridge.done(); }
                 }
                 create-screen := CreateScreen {
                     vertical-stretch: 1;
@@ -591,7 +607,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: root.narrow; medium: root.width < 1200px; }
+                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: root.narrow; medium: root.width < 1200px; compact: root.width < 480px; }
                     Footer {
                         round: true;
                         node-label: NodeBridge.state-name;
@@ -754,7 +770,9 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.list-open: SlItemList { }
     if SaveLoadBridge.delete-question != "": SlDeleteQuestion { }
     if SaveLoadBridge.mint-question != "": SlMintQuestion { }
-    if SaveLoadBridge.reopen-question != "": SlReopenQuestion { }
+    if OverviewBridge.minted-open: SlReopenQuestion { }
+    if OverviewBridge.add-open: SlAddDialog { }
+    if OverviewBridge.delete-question != "": SlRefugeDelete { }
     if SaveLoadBridge.open-question != "" && SaveLoadBridge.open-question-saved: SlOpenQuestionSaved { }
     if SaveLoadBridge.open-question != "" && !SaveLoadBridge.open-question-saved: SlOpenQuestionUnsaved { }
     // The first-open explainer (C9-9) over the dashboard, and the modal of the switch going Off

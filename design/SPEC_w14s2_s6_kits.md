@@ -50,10 +50,12 @@ S5 spec merged, #75); rw origin/design/w14s2-staging 53776c35; mr origin/master 
 `(at <repo>:<path>@<commit>:L<n> "<anchor>")`, `<repo>` one of rw, mr, coord; the gate
 reads it with `git show <commit>:<path>`.
 
-**Pins.** The gate runs the installed `mr 0.1.0-alpha.1 (93643997)`. 93643997 is an
+**Pins.** (Superseded by the re-baselined pin below.) The gate ran the installed `mr 0.1.0-alpha.1 (93643997)`. 93643997 is an
 ancestor of mr master e329ab29 and `git diff --stat 93643997 e329ab29 -- crates/` is
 empty, so its `create`, `verify` and `procedure` are master's. rw pins mr-codec by rev in
 `Cargo.lock`; this delta needs no mr change.
+
+**Re-baselined pin (2026-11-23).** The `mr-row` outputs below were re-run on the installed `mr 0.1.0-alpha.2 (34300ff2)` (errata E88 block waits, E92 `--seeds -`); `scripts/spec-gates.sh` refuses to run on any other `mr`.
 
 **The example.** Signet test wallets only. S4's people with S5's one seed per role
 (S5-3): Alice, Creator (bacon, B) with her emergency key (flag, F); Bob, Co-signer (slice,
@@ -387,7 +389,7 @@ template wsh(thresh(2,pk(@0),s:pk(@1),s:pk(@2),sln:older(52560)))
 slots none
 name Vault
 exit 0
-out spending path 2: 1 of @0 (creator), @1 (cosigner1) and @2 (cosigner2), 328 days after each deposit
+out spending path 2: 1 of @0 (creator), @1 (cosigner1) and @2 (cosigner2), 52,560 blocks (328 to 402 days) after each deposit
 out kit cosigner1 (co-signer):
 out kit cosigner2 (co-signer):
 out! sealed in a tamper-evident bag
@@ -484,8 +486,8 @@ out 0 kit mk1 plates + 2 extra plates
 out~ extra plate, set 
 out~ extra mk1 plate for seat @0 (seed B): store it with the creator's copy of seed F's ms1 plate
 out~ extra mk1 plate for seat @1 (seed F): store it with the creator's copy of seed B's ms1 plate
-out~ for seed B: run `mr verify MR1_CARD --network signet --seeds "SEED_F" --keys
-out~ for seed F: run `mr verify MR1_CARD --network signet --seeds "SEED_B" --keys
+out~ for seed B: run `mr verify MR1_CARD --network signet --seeds - --keys "EXTRA_PLATE_1" "EXTRA_PLATE_2"` (at its seeds prompt, SEED_F)
+out~ for seed F: run `mr verify MR1_CARD --network signet --seeds - --keys "EXTRA_PLATE_1" "EXTRA_PLATE_2"` (at its seeds prompt, SEED_B)
 out~ extra plate for seat @0: `mk encode
 out~ extra plate for seat @1: `mk encode
 ```

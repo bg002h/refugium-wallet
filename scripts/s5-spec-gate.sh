@@ -18,7 +18,8 @@
 #      (values put in for <name>, files written from signet test words, stdin
 #      typed) and checks the exit status, the lines printed (`out` lines, when
 #      given with no `out~`, must be the whole stdout) and `then count <k>`
-#      (seed-<L>.txt then holds k words).
+#      (seed-<L>.txt then holds k words). `out>= <name> <x.y.z>` checks a
+#      stdout line `<name> <a.b.c>` with a.b.c at or above x.y.z.
 #   6. no `[ARCHITECT` placeholder is left, unless --allow-placeholders is given.
 #
 # It does NOT check: screen wording, layout or roles; the soundness of a rule;
@@ -93,9 +94,19 @@ else:
         src = open(f, encoding="utf-8").read() if os.path.isfile(f) else ""
         (ok if re.search(rf"\bfn {name}\(", src) else lambda m: fail(m + ": not found"))(f"test {crate} {file}::{name}")
 
+def ver_ge(line, v):
+    # `out>= <name> <x.y.z>`: a stdout line "<name> <a.b.c>[ ...]" with a.b.c >= x.y.z.
+    name, _, want = v.rpartition(" ")
+    m = re.fullmatch(re.escape(name) + r" (\d+)\.(\d+)\.(\d+)\b.*", line)
+    return bool(m) and tuple(map(int, m.groups())) >= tuple(map(int, want.split(".")))
+
 def check_expects(r, expects, exact_out):
     bad = []
     for k, v in expects:
+        if k == "out>=":
+            if not any(ver_ge(x.strip(), v) for x in r.stdout.split("\n")):
+                bad.append(f"out>= not printed: {v[:90]!r} (stdout {r.stdout[:80]!r})")
+            continue
         s = r.stdout if k.startswith("out") else r.stderr
         lines = [x.strip() for x in s.split("\n")]
         hit = (v in lines) if not k.endswith("~") else any(v in x for x in lines)
@@ -167,7 +178,7 @@ for rid, body in crows:
         elif k == "file": n, _, w = v.partition(" "); files[n] = w.strip()
         elif k == "stdin": stdin += v + "\n"
         elif k == "exit": exp_exit = int(v)
-        elif k in ("out", "err", "out~", "err~"): expects.append((k, v.strip()))
+        elif k in ("out", "err", "out~", "err~", "out>="): expects.append((k, v.strip()))
         elif k == "then": counts.append(v.split())
         else: fail(f"{rid}: unknown row line {line!r}")
     if uses not in guis: fail(f"cmd-row {rid}: uses unknown gui-cmd {uses!r}"); continue
@@ -213,6 +224,7 @@ if [[ ${1:-} == --self-test ]]; then
   plant test     's/create_menu::s4_seed_letters |/create_menu::no_such_test_s5 |/'
   plant mrout    's/^out template, in the stored numbering: wsh(sortedmulti(2,@0,@1,@2))/out template, in the stored numbering: wsh(sortedmulti(2,@1,@0,@2))/'
   plant mrexit   '0,/^exit 1$/s//exit 0/'
+  plant ver      's/^out>= mnemonic 0.106.0$/out>= mnemonic 99.0.0/'
   plant cmdout   's/^out cupboard$/out cupbord/'
   plant cmdtext  's/^   cat >> seed-<L>.txt$/   cat > seed-<L>.txt/'
   plant unused   's/^uses count$/uses final-word/'

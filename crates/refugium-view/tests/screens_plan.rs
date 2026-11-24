@@ -4436,6 +4436,21 @@ fn wv_activity_rows_with_opens() {
     assert_eq!(s.activity[1].when, "5 confirmations");
 }
 
+/// W-A2-2: the list names coins, not receipts: a payment's change or a moved coin is not "Received".
+#[test]
+fn w_a2_2_activity_rows_are_coins_not_receipts() {
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(15_000_000, 5), (1_000, 0)])
+        .screen();
+    assert_eq!(s.activity[0].what, "Coin, unconfirmed");
+    assert_eq!(s.activity[1].what, "Coin");
+    assert_eq!(s.activity_heading, "Activity");
+    assert_eq!(
+        s.activity_note,
+        "Each row is a coin you hold now. Payments and moves out of this wallet are not listed."
+    );
+}
+
 /// D4 Activity on a date wallet: Opens is the epoch date, or "open" when the epoch is open.
 #[test]
 fn wv_activity_opens_on_a_date_wallet() {

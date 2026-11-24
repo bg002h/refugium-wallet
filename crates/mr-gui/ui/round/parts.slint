@@ -55,6 +55,8 @@ export struct PanelView {
 }
 
 export global RoundBridge {
+    // The Create overview covers the page: the controls under it are off (FH).
+    in property <bool> covered: false;
     // The seed rule, then the length rule, on a field's whole text, for the
     // field's class (0 a one-line value, 1 a name, 2 multi-line; Rust holds
     // each class's limit). Rust also clears the clipboard after a paste the
@@ -413,6 +415,8 @@ export component GuardedField inherits VerticalLayout {
     callback edited(string);
     // Enter in a one-line field (a dialog presses its default button, M4f).
     callback accepted();
+    // The field lost the keyboard focus.
+    callback left();
     forward-focus: input;
     spacing: 6px;
     Text {
@@ -450,6 +454,7 @@ export component GuardedField inherits VerticalLayout {
             // multi-line field, under the status bar (whole-diff r1 I-1). The
             // round page keeps the whole frame in view.
             changed has-focus => {
+                if (!self.has-focus) { root.left(); }
                 Paging.typing = self.has-focus && root.in-page;
                 if (self.has-focus && root.in-page) {
                     PanelFocus.y = frame.absolute-position.y;
@@ -639,6 +644,7 @@ export component DetailsButton inherits HorizontalLayout {
         label: root.open ? root.hide-label : root.show-label;
         expandable: true;
         expanded: root.open;
+        enabled: !RoundBridge.covered;
         clicked => { root.toggled(); }
     }
 }

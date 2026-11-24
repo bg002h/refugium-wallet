@@ -1513,6 +1513,7 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
         .activity
         .iter()
         .map(|a| crate::ui::WalletActivity {
+            what: a.what.as_str().into(),
             when: a.when.as_str().into(),
             block: a.block.as_str().into(),
             amount: a.amount.as_str().into(),
@@ -1520,6 +1521,8 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
         })
         .collect();
     sb.set_wallet_activity(ModelRc::new(VecModel::from(activity)));
+    sb.set_wallet_activity_heading(s.activity_heading.as_str().into());
+    sb.set_wallet_activity_note(s.activity_note.as_str().into());
     let who: Vec<crate::ui::WalletWho> = s
         .who
         .iter()

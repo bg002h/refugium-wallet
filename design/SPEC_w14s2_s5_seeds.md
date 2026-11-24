@@ -41,14 +41,16 @@ history) is a later item and is not S5 text (Q12); FOLLOWUPS carries it (§S5-13
 - The sort fact-check: coordinator `agent-reports/s5-sortedmulti-factcheck.md`.
 - mr facts: mnemonic-refugium origin/master e329ab29.
 
-**Pins.** The gate runs the installed `mr 0.1.0-alpha.1 (93643997)`, an ancestor of
+**Pins.** (Superseded by the re-baselined pin below.) The gate ran the installed `mr 0.1.0-alpha.1 (93643997)`, an ancestor of
 mr master e329ab29 with no change to `create`, `child` or `root` between them, and
 `mnemonic 0.106.0`, the least version §S5-6's lead text names (the toolkit installer's
 pin, mnemonic-toolkit-v0.106.0; no older version is run). rw pins mr-codec by rev in
 `Cargo.lock`; this delta needs no mr change.
 
+**Re-baselined pin (2026-11-23).** The `mr-row` outputs below were re-run on the installed `mr 0.1.0-alpha.2 (34300ff2)` (errata E88 block waits, E92 `--seeds -`); `scripts/spec-gates.sh` refuses to run on any other `mr`. It also refuses a `mnemonic` below 0.106.0, the version S5-C00 checks with `out>=`.
+
 **The example.** Signet test wallets only (memory walks-supply-test-seeds). S4's people
-(at design/SPEC_w14s2_s4_create.md:50 "| Person | Role | Main seed | Letter |"):
+(at design/SPEC_w14s2_s4_create.md:52 "| Person | Role | Main seed | Letter |"):
 Alice Creator (bacon, B), Alice's emergency key (flag, F), Bob Heir (gas, G), Carol Heir
 (zebra, P), Dave Co-signer (slice, M). A made-at-step-4 seed in the command rows is
 "bacon" × 23 plus the final word the command prints.
@@ -67,7 +69,7 @@ The text under step 4's title (body role), drafted: "Here you make every seed th
 needs, on this computer, and bring each seat's public key back to this page. Refugium
 shows the commands; it never sees a seed's words."
 
-Step 4 has no gate of its own (today's rule, at design/SPEC_w14s2_s4_create.md:122 "Step 4 has no gate of its own"). Mint at step 5 waits for every key field, as today.
+Step 4 has no gate of its own (today's rule, at design/SPEC_w14s2_s4_create.md:124 "Step 4 has no gate of its own"). Mint at step 5 waits for every key field, as today.
 
 ## S5-2 The explanation (Q3b; s5-direction pt 6)
 
@@ -151,7 +153,7 @@ today's title), its letter (§S5-4) and, at each seat index it still fills, its 
 takes one of two away, the seed whose kind stays is the same seed; the other is new (it
 takes the default letter) or gone.
 
-**The request** (replaces S4-8's role-value letters, at design/SPEC_w14s2_s4_create.md:646 "each value of one person lists the same letters"): each `role` value lists only the letters of
+**The request** (replaces S4-8's role-value letters, at design/SPEC_w14s2_s4_create.md:648 "each value of one person lists the same letters"): each `role` value lists only the letters of
 that role's own seeds: the Creator's `creator=creator:<seed>,<emergency key>` as today; a
 person with two seeds `<token>=cosigner:<Co-signer seed's letter>` and
 `<token>=heir:<Heir seed's letter>`; a person with one seed lists it in each of their
@@ -172,7 +174,7 @@ refuge) for each seed the refuge's paths name.
 **The story** (walk Q2). No seed exists yet. Each seed gets a proposed letter, and the
 holder makes the seed to fit it. The page never asks "what letter is your seed".
 
-**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_create.md:554 "**Letter defaults.**"): a seed with no letter starts on the first letter, from B (E-W2-7: A is a root's letter), that no other seed has; a seed keeps its letter while it lasts (which seed is the same seed: §S5-3's Identity). A is
+**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_create.md:556 "**Letter defaults.**"): a seed with no letter starts on the first letter, from B (E-W2-7: A is a root's letter), that no other seed has; a seed keeps its letter while it lasts (which seed is the same seed: §S5-3's Identity). A is
 offered: every S5 seed is independent (architect Q-A), and mr mints an independent seed
 of letter A (row S5-M05); A is a root's letter only when roots come (the W-14 note's
 "ordinary seeds skip A" belongs to the stage with roots, FOLLOWUPS §S5-13 item 4).
@@ -181,7 +183,7 @@ of letter A (row S5-M05); A is a root's letter only when roots come (the W-14 no
 S5-E2). mr refuses two different seeds with one letter on a card
 (at crates/mr-codec/src/error.rs@e329ab29:2537 "are two different seeds with letter"),
 row S5-M03, exit 1, so a warning the holder could go past would always fail at Mint.
-`Letters::set` keeps its refusal (at crates/refugium-view/src/create/menu/seeds.rs:187 "self.other_with(s, l).is_some()"): a letter another seed has is disabled, as today, and its reason, spoken as the pill's description as today, becomes (drafted from the architect's text, the clearer content Q11 asked for):
+`Letters::set` keeps its refusal (at crates/refugium-view/src/create/menu/seeds.rs:209 "self.other_with(s, l).is_some()"): a letter another seed has is disabled, as today, and its reason, spoken as the pill's description as today, becomes (drafted from the architect's text, the clearer content Q11 asked for):
 "<L> is already <other seed's title>'s letter. The letter is engraved on each plate so
 people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate
 picked up and the wrong seed restored, so a card never holds two seeds with the same
@@ -296,7 +298,7 @@ prints `24` after the last word is added. A file of 22 words makes `final-word` 
 first seat block, one line (hint role), shown once on the page: "Use a signer that can
 load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later
 on a Mk4 or Mk5, 6.6.1QX or later on a Q)." Once, because Coldcard is the only v1 signer
-(at design/SPEC_ui_refugium_wallet.md:1967 "Coldcard is the only signer in v1"), so the
+(at design/SPEC_ui_refugium_wallet.md:1982 "Coldcard is the only signer in v1"), so the
 line holds for every seat; the GUI asks no signer. Refugium cannot read the firmware.
 
 Today's seat blocks (S4-7 part 2 and 3: first line, Spends line, key field, path line,
@@ -445,13 +447,13 @@ out template, in the stored numbering: wsh(sortedmulti(2,@0,@1))
 `cmd-row` blocks run the printed commands (`gui-cmd` blocks above) in a fresh folder:
 `uses` names the `gui-cmd`; `set` gives each `<name>` its value; `file <name>` writes the
 file from the words after it (test seeds only); `stdin` is the input typed at the
-command; `exit`, `out`, `out~`, `err~` as in `mr-row`. The gate checks each `gui-cmd` is
+command; `exit`, `out`, `out~`, `err~` as in `mr-row`. `out>= <name> <x.y.z>` (cmd-rows only) passes when a stdout line is `<name> <a.b.c>` with a.b.c at or above x.y.z. The gate checks each `gui-cmd` is
 used by at least one row, and runs the command text with the values put in.
 
 ```cmd-row S5-C00 the program's version
 uses version
 exit 0
-out mnemonic 0.106.0
+out>= mnemonic 0.106.0
 ```
 
 ```cmd-row S5-C01 make the file: the 23 words typed
@@ -546,14 +548,14 @@ exit 1
 One line each: the text, the ruling, why (Brian's words, or the architect's where an
 architect answer changed a ruling).
 
-- **S5-E1 (walk Q12).** SPEC_ui "The online app takes no seed (D13)" (at design/SPEC_ui_refugium_wallet.md:4304 "The online app takes no seed (D13)") and "typed only on their own offline computer, never on" this one (at design/SPEC_ui_refugium_wallet.md:4932 "typed only on their own offline computer, never on"): for the Build my own entry, the GUI machine is the offline computer; it still takes no seed words, and step 4 prints the commands run on it. Why: "GUI itself is offline".
-- **S5-E2 (walk Q11, changed by architect Q-D).** S4-7's letter refusal stands ("Two seeds never share a letter", at design/SPEC_w14s2_s4_create.md:555 "Two seeds never share a letter"); its reason text becomes §S5-4's. Walk Q11 ("Warned but needs a more clear warning.") and staging U2 become a refusal with the clearer text. Why (architect): mr `create` refuses two different seeds with one letter on a card, so a holder who went past a warning would always be refused at Mint (row S5-M03).
-- **S5-E3 (sort ruling).** S4-8's fragment row "Multisig, n ≥ 2" (at design/SPEC_w14s2_s4_create.md:610 "| Multisig, n ≥ 2 |"): sorted for a sole-path lock-free refuge of 2 to 15 keys (§S5-8). Why: "Only sort for multisig without other paths or locks."
-- **S5-E4 (walk Q14).** S4-7's derived seeds, one main seed per person (at design/SPEC_w14s2_s4_create.md:533 "For each person in step 2's row order"), S4-3's "A person keeps one seed whatever their roles" (at design/SPEC_w14s2_s4_create.md:150 "A person keeps one seed whatever their"), S4-8's role values (at design/SPEC_w14s2_s4_create.md:646 "each value of one person lists the same letters"), and the W-14 note's "per person their seeds" (at design/DESIGN_w14_refugium_roles_seeds.md@e329ab29:2347 "per person their seeds"): one seed per role (§S5-3). Why: Brian chose "A" (one seed per role).
+- **S5-E1 (walk Q12).** SPEC_ui "The online app takes no seed (D13)" (at design/SPEC_ui_refugium_wallet.md:4373 "The online app takes no seed (D13)") and "typed only on their own offline computer, never on" this one (at design/SPEC_ui_refugium_wallet.md:4970 "typed only on their own offline computer, never on"): for the Build my own entry, the GUI machine is the offline computer; it still takes no seed words, and step 4 prints the commands run on it. Why: "GUI itself is offline".
+- **S5-E2 (walk Q11, changed by architect Q-D).** S4-7's letter refusal stands ("Two seeds never share a letter", at design/SPEC_w14s2_s4_create.md:557 "Two seeds never share a letter"); its reason text becomes §S5-4's. Walk Q11 ("Warned but needs a more clear warning.") and staging U2 become a refusal with the clearer text. Why (architect): mr `create` refuses two different seeds with one letter on a card, so a holder who went past a warning would always be refused at Mint (row S5-M03).
+- **S5-E3 (sort ruling).** S4-8's fragment row "Multisig, n ≥ 2" (at design/SPEC_w14s2_s4_create.md:612 "| Multisig, n ≥ 2 |"): sorted for a sole-path lock-free refuge of 2 to 15 keys (§S5-8). Why: "Only sort for multisig without other paths or locks."
+- **S5-E4 (walk Q14).** S4-7's derived seeds, one main seed per person (at design/SPEC_w14s2_s4_create.md:535 "For each person in step 2's row order"), S4-3's "A person keeps one seed whatever their roles" (at design/SPEC_w14s2_s4_create.md:152 "A person keeps one seed whatever their"), S4-8's role values (at design/SPEC_w14s2_s4_create.md:648 "each value of one person lists the same letters"), and the W-14 note's "per person their seeds" (at design/DESIGN_w14_refugium_roles_seeds.md@e329ab29:2347 "per person their seeds"): one seed per role (§S5-3). Why: Brian chose "A" (one seed per role).
 - **S5-E5 (walk Q8a).** U3 (the copy question, staging): dropped; no copy question, and kits never mention extra copies. Why: Brian "no" ("Even if I do keep a copy of wife's seed, her kit needs a copy of it").
-- **S5-E6 (walk Q2).** S4-7's letter help "Pick the letter of this seed phrase" (at design/SPEC_w14s2_s4_create.md:546 "Pick the letter of this seed phrase"): replaced by §S5-4's help, since the seed is made after its letter. Why: "assume keys don't exist yet".
+- **S5-E6 (walk Q2).** S4-7's letter help "Pick the letter of this seed phrase" (at design/SPEC_w14s2_s4_create.md:548 "Pick the letter of this seed phrase"): replaced by §S5-4's help, since the seed is made after its letter. Why: "assume keys don't exist yet".
 - **S5-E7 (walk Q5, changed by architect Q-A).** Staging S5's "Each seed is chosen as independent or derived" and U5 ("S5 offers only root parents until mr's stage 5a ships"): S5 offers independent seeds only; W47's parent warning, W48's parent pick, W57's growing and U5 move to the stage that ships grown seeds, where Brian's Q5 ("Could be any but default to creator") stands. Why (architect): a GUI Mint of a root-grown seat would leave out `--root`, skipping the day-0 check and naming ms1 plates the holder never engraves (wrong kits); `mr child --parent` is unbuilt.
-- **S5-E8 (architect s5-r3 I-3).** S4-7's key-field rule, "same person and kind, main or emergency" (at design/SPEC_w14s2_s4_create.md:580 "kind, main or emergency"): the kinds are now Creator, Co-signer, Heir and emergency key, and a person's one seed whose kind changes is the same seed (§S5-3's Identity). Why (architect): a one-seed person's title shows no kind, so a new letter and a cleared field would change a block that looks the same, and the seat's record does not depend on the kind.
+- **S5-E8 (architect s5-r3 I-3).** S4-7's key-field rule, "same person and kind, main or emergency" (at design/SPEC_w14s2_s4_create.md:582 "kind, main or emergency"): the kinds are now Creator, Co-signer, Heir and emergency key, and a person's one seed whose kind changes is the same seed (§S5-3's Identity). Why (architect): a one-seed person's title shows no kind, so a new letter and a cleared field would change a block that looks the same, and the seat's record does not depend on the kind.
 - **S5-E9 (plan Q-1, architect).** §S5-6's "each with a Copy button as today's command lines have": no command line has one today (the Create round's only Copy buttons are the glance card's and "What Mint makes"'s). Every command line on step 4's page (`mnemonic --version`, each seed's four, each seat's record command; not the `cat > seed-<L>.txt` inside the record's remedy text) is a selectable block in monospace with a secondary button "Copy" to its right. "Copy" puts the line's text as drawn on the clipboard, its values put in and no line break added, as the glance card's Copy does: not excluded from clipboard history and not cleared (no command holds a secret); nothing else shows. Spoken: "Copy the command that checks mnemonic's version"; "Copy the command that makes seed-<L>.txt"; "Copy the command that lists the words that can end seed-<L>.txt"; "Copy the command that adds the last word to seed-<L>.txt"; "Copy the command that counts the words in seed-<L>.txt"; "Copy the key record command for <seat name>" (§S4-7's seat name). Why: the record command is one line of about 250 characters whose `--path` and `awk` label must agree; retyping it can print a record whose origin is not its key's.
 - No spec text affected: Q1 (shape), Q3b (no spec text said order never matters), Q6 (no S5 text; binds the grown-seed stage), Q13 (§4.3's EDGE text stands; the GUI line is new), Q15.
 
