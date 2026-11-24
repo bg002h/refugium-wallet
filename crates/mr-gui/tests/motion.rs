@@ -643,7 +643,10 @@ fn m4_job_line_after_a_key_arrives_at_once() {
     n.set_show_retry(true);
     n.set_state_text("The node is not reachable.".into());
     n.set_job_line("Connecting to your node".into());
-    pointer_origin(&app, "Create a New Refugium");
+    app.global::<ShellBridge>().set_route(Route::Node);
+    let _ = rects(app.window());
+    ms(900);
+    origin(&app, true);
     key_origin(&app);
     let before = rects(app.window());
     n.set_job_running(true);
